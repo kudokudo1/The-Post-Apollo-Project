@@ -102,8 +102,9 @@ test("K8d3 places modes beside the primary instrument and actions above divider"
     const review=ui.indexOf('objectName: "cpuPlusResourceReviewDraft"',actions);
     assert.match(ui.slice(clear,review),/accentColor: Colors.red/);
     assert.match(ui.slice(review,divider),/accentColor: Colors.yellow/);
-    assert.match(ui.slice(apply),/accentColor: Colors.green/);
-    assert.match(ui.slice(apply),/available: false/);
+    assert.match(ui.slice(apply),/Colors.orange : Colors.green/);
+    assert.match(ui.slice(apply),/available: root.priorityCanCapture/);
+    assert.match(ui.slice(apply),/onLeftClicked: if \(root.priorityCanCapture\) root.priorityCaptureRequested\(\)/);
     assert.match(ui,/objectName: "cpuPlusResourceFooterDivider"[\s\S]*?color: Colors.red/);
     assert.ok(ui.includes('objectName: "cpuPlusResourceDraftActionsStrip"'));
     assert.ok(ui.includes('anchors.bottom: draftActionsStrip.top'));
@@ -183,7 +184,7 @@ test("K8d5 header uses two rules, no enclosing box, and no status before resourc
     assert.ok(!header.slice(titleRule,tabs).includes('SELECT VERIFIED PROCESS'));
     assert.match(ui,/anchors.top: resourceHeaderSection.bottom/);
     assert.ok(ui.includes('objectName: "cpuPlusResourceInformationButton"'));
-    assert.ok(ui.includes('label: "APPLY LOCKED // UNVERIFIED"'));
+    assert.ok(ui.includes('"APPLY LOCKED // UNVERIFIED"'));
 });
 
 test("K8e1a priority presets stage only explicit priority; quota is not implied",()=>{
@@ -447,4 +448,15 @@ test("K8e9 GPU and network evidence is explicit, identity-bound and read only",(
     assert.ok(service.includes('repeat: false'));
     assert.ok(service.includes('helper.exec(["/usr/bin/python3",path'));
     assert.ok(!service.includes("repeat: true"));
+});
+
+test("K9a5a existing footer captures exact priority custody without admitting mutation",()=>{
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(ui,/priorityCanCapture: selectedKey==="cpu" && selectionReady\s*&& priorityCaptureReady && !hasDraft/);
+    assert.match(ui,/NO REVERSIBLE RANGE/);
+    assert.match(ui,/RECOVERY REQUIRED/);
+    assert.match(parent,/priorityRecord: workspace.exactTargetAvailable[\s\S]*?workspace.gate.priorityRecordFor\(workspace.selectedPid,\s*workspace.selectedStartTicks,workspace.selectedComm\)/);
+    assert.match(parent,/onPriorityCaptureRequested:[\s\S]*?if \(priorityCanCapture && workspace.exactTargetAvailable\)[\s\S]*?workspace.gate.capturePriority\(workspace.selectedPid,\s*workspace.selectedStartTicks,workspace.selectedComm\)/);
+    assert.doesNotMatch(ui,/preparePriority\(|confirmPriority\(|startPriority\(/);
 });

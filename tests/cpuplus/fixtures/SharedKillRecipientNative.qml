@@ -994,7 +994,7 @@ ShellRoot {
                     state:"observed",classification:"single_member_snapshot",memberCount:1,descendantCount:0,
                     localCpuMax:{quota:"max",periodUs:100000},ownership:"not_established",mutationAdmitted:false,
                     localLimits:{swap:{state:"observed",max:"max"},tasks:{state:"observed",max:"max",current:"3"},
-                        io:{state:"observed",rows:[{device:"8:0",rbps:"max",wbps:"max",riops:"max",wiops:"max"}]}}}};
+                        io:{state:"observed",rows:[],devices:[{device:"8:0",name:"test",diskseq:"1"}]}}}};
                 cpuFilter.leftClicked(null);
                 consolePane.stageQuota("budget",75);
                 if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY GROUP LIMIT // REVIEW",

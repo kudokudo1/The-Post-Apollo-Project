@@ -59,9 +59,10 @@ native shared control sizes: close 34×32, reload 35×32, diagnostics 38×32,
 resize cube 34×32 (Tesseract default, matching CloseButton). The badge yields space on narrow headers before the controls
 are compressed (hidden below 48px of available badge width). The cube's full
 allocation and matched SVG planes follow its native 34×32px footprint.
-A left click cycles compact → expanded → large → compact using the existing
-chassis policy; the cycle is a provisional Prism-only interaction, not a new
-universal resize rule. The title uses the remaining width. At all three chassis
+Left/right click and wheel step the existing chassis policy without wrapping.
+Middle click or long left press opens the shared SoulPopup-derived Tesseract
+menu; its size selectors set Prism’s real chassis level directly. Other
+widget management capabilities remain unconnected. The title uses the remaining width. At all three chassis
 sizes Prism grows upward from Trash's shared bottom edge (85px above the
 screen), rather than hanging from the top of the screen. The shared
 `PrismBorderGlow` component reads the same spectral stops and corner

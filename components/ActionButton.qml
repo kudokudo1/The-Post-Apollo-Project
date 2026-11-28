@@ -38,6 +38,7 @@ Rectangle {
     property bool destructive: false
 
     property int acceptedButtons: Qt.LeftButton | Qt.RightButton
+    property bool leftHoldEnabled: false
     property int pointerCursorShape: Qt.PointingHandCursor
 
     // Convenience label. Rich actions can leave label empty and provide
@@ -372,6 +373,7 @@ Rectangle {
     signal clicked(var mouseEvent)
     signal leftClicked(var mouseEvent)
     signal rightClicked(var mouseEvent)
+    signal leftHeld(var mouseEvent)
     signal hoverEntered()
     signal hoverExited()
     signal pointerMoved(var mouseEvent)
@@ -460,6 +462,7 @@ Rectangle {
 
     MouseArea {
         id: mouse
+        property bool holdConsumed: false
 
         anchors.fill: parent
         z: 10
@@ -497,8 +500,20 @@ Rectangle {
             );
         }
 
+        onPressed: function(mouseEvent) { holdConsumed = false }
+
+        onPressAndHold: function(mouseEvent) {
+            if (!actionButton.leftHoldEnabled || !actionButton.interactive
+                    || mouseEvent.button !== Qt.LeftButton) {
+                mouseEvent.accepted = false;
+                return;
+            }
+            holdConsumed = true;
+            actionButton.leftHeld(mouseEvent);
+        }
+
         onClicked: function(mouseEvent) {
-            if (!actionButton.interactive)
+            if (holdConsumed || !actionButton.interactive)
                 return;
 
             actionButton.clicked(mouseEvent);

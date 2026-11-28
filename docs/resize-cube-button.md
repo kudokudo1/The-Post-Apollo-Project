@@ -18,7 +18,12 @@ ResizeCubeButton {
 The example names are caller-owned. This component does not open a popup, cycle
 levels, change focus or resize any window on its own. It inherits normal input,
 hover/press/selected, availability, keyboard-navigation and accessible activation
-from ActionButton. Left click only; no second mouse handler. Use actual open
+from ActionButton. Legacy consumers remain left-click-only; opt in with
+`managementEnabled: true` to receive `resizeStepRequested(delta)` and
+`menuRequested()`. Left/right click and vertical wheel request bounded size
+steps; middle click or a held left press requests the menu, without a release
+resize after the hold. A wheel detent is 120 angle units. No second mouse
+handler. The owning widget implements the resize and menu actions. Use actual open
 state for selection if it opens a surface.
 
 The V14-A path order is canonical: preserve rear vertical behind inner top,
@@ -41,3 +46,15 @@ synchronized and run the regression check before edits.
 Verify with `python3 tests/components/test_resize_cube_button_contract.py`.
 Native QuickShell inspection at compact, native 34×32 and enlarged sizes and interaction/availability/keyboard
 checks remain necessary. No widget migration or automatic size action in this PR.
+
+## Tesseract contextual menu pilot
+
+`TesseractMenu` inherits `SoulPopup` and uses `SoulPopupText`, the shared
+process-information chassis and glow recipe. Prism supplies three real size
+levels and owns the open state, bounded stepping and selection. Escape closes
+the menu before the widget; closing the widget closes the menu. The menu
+is an in-window overlay, not a new desktop window. Its header cube retains
+SoulPopup's existing menu-size cycle and does not recursively open another
+Tesseract menu. Position, movement, lock and respawn remain explicitly
+unconnected pending the real widget-management backend; no fake toggles or
+persistence writes. Existing SoulPopup callers retain their legacy behavior.

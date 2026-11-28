@@ -282,3 +282,163 @@ with tempfile.TemporaryDirectory(prefix="cpu-favorites-native-") as tmp:
     print(result.stdout)
     if result.returncode or "CPU_P2_FAVORITES_PASS" not in result.stdout or "CPU_P2_FAVORITES_FAIL" in result.stdout:
         raise SystemExit("Native FAVORITES result model witness failed")
+
+
+# Native witness for the actual COMBI scheduling and rebuild functions.
+# Real timers and policy, synthetic source rows; no desktop access.
+start=source.index("    property var combiStaticCatalog:")
+end=source.index("    // Source filter shared",start)
+catalog_state=source[start:end]
+start=source.index("    function rebuildCombiStaticCatalog()")
+end=source.index("    function setFavoritesScopeMode(",start)
+catalog_lifecycle=source[start:end]
+assert catalog_lifecycle.count("[...DesktopEntries.applications.values]")==1
+catalog_lifecycle=catalog_lifecycle.replace("[...DesktopEntries.applications.values]","appControlWindow.fixtureApps")
+catalog_scene=r"""
+import QtQuick
+import Quickshell
+import "FavoritesAppControlCombiPolicy.js" as FavoriteCombi
+ShellRoot {
+    id: appControlWindow
+    property bool menuOpen: false
+    property int selectedModeIndex: 0
+    readonly property int favoritesModeIndex: 0
+    readonly property int favoritesScopeCombi: 1
+    property int favoritesScopeMode: 1
+    readonly property int runPrefixNormal: 0
+    readonly property int windowsModeIndex: 2
+    readonly property int thermalModeIndex: 3
+    readonly property int systemModeIndex: 4
+    property var fixtureApps: [{id:"app",name:"app"}]
+    property var runAllCommands: []
+    property var runHistory: []
+    property var swayWindows: []
+    property var appTabs: []
+    property var thermalRows: []
+    property var fanRows: []
+    property var systemRows: []
+    property var taskRows: []
+    property var audit: ({staticReads:0,taskReads:0})
+    property int phase: 0
+    property int ticks: 0
+    property int baselineStatic: 0
+    property int baselineTask: 0
+    function favoriteRecordForApp(entry) {
+        audit.staticReads++;
+        return {id:entry.id,name:entry.name,_sourceModeIndex:1};
+    }
+    function favoriteRecordForRunCommand(command,prefix) {
+        return {id:command,name:command,_sourceModeIndex:2};
+    }
+    function favoriteRecordForModeItem(entry,mode) { return entry; }
+    function taskPersistentIdentity(entry) { audit.taskReads++; return entry.id; }
+    function favoriteRecordForTaskIdentity(identity,entry) {
+        return {id:identity,name:identity,_sourceModeIndex:5};
+    }
+    function captureResultListState() { return null; }
+    function restoreResultListState(state) {}
+    function check(ok,message) {
+        if(!ok){console.error("CPU_P2B_COMBI_FAIL "+message);Qt.exit(1);return false;}
+        return true;
+    }
+    function advance() { phase++; ticks=0; }
+    function contains(rows,id) { return rows.some(row=>row.id===id); }
+"""+catalog_state+catalog_lifecycle+r"""
+    Timer {
+        interval: 50; running: true; repeat: true
+        onTriggered: {
+            const root=appControlWindow;
+            root.ticks++;
+            if(root.ticks>60){root.check(false,"timeout phase "+root.phase);return;}
+            switch(root.phase){
+            case 0:
+                root.runAllCommands=["cmd-one"];
+                root.taskRows=[{id:"task-one"}];
+                // Queue and cancel both timers in the same event.
+                root.menuOpen=true;
+                root.scheduleCombiStaticCatalogRefresh();
+                root.scheduleCombiTaskCatalogRefresh();
+                root.menuOpen=false;
+                root.advance();return;
+            case 1:
+                if(root.ticks<18)return;
+                if(!root.check(root.audit.staticReads===0 && root.audit.taskReads===0 &&
+                    !combiStaticCatalogRefreshTimer.running && !combiTaskCatalogRefreshTimer.running &&
+                    root.combiStaticCatalogDirty && root.combiTaskCatalogDirty,
+                    "hidden startup and canceled work preserve dirty flags"))return;
+                root.menuOpen=true;
+                root.advance();return;
+            case 2:
+                if(root.combiStaticCatalogDirty || root.combiTaskCatalogDirty)return;
+                if(!root.check(root.audit.staticReads===1 && root.audit.taskReads===1 &&
+                    root.contains(root.combiStaticCatalog,"cmd-one") &&
+                    root.contains(root.combiTaskCatalog,"task-one"),
+                    "reopen refreshes both catalogs without another source signal"))return;
+                root.baselineStatic=root.audit.staticReads;
+                root.baselineTask=root.audit.taskReads;
+                root.runAllCommands=["cmd-two"];
+                root.taskRows=[{id:"task-two"}];
+                root.selectedModeIndex=9;
+                root.advance();return;
+            case 3:
+                if(root.ticks<18)return;
+                if(!root.check(root.audit.staticReads===root.baselineStatic &&
+                    root.audit.taskReads===root.baselineTask &&
+                    !combiStaticCatalogRefreshTimer.running && !combiTaskCatalogRefreshTimer.running &&
+                    root.combiStaticCatalogDirty && root.combiTaskCatalogDirty,
+                    "leaving main mode cancels pending rebuilds"))return;
+                root.selectedModeIndex=root.favoritesModeIndex;
+                root.advance();return;
+            case 4:
+                if(root.combiStaticCatalogDirty || root.combiTaskCatalogDirty)return;
+                if(!root.check(root.contains(root.combiStaticCatalog,"cmd-two") &&
+                    root.contains(root.combiTaskCatalog,"task-two") &&
+                    !root.contains(root.combiTaskCatalog,"task-one"),
+                    "mode reentry refreshes current identity set"))return;
+                root.baselineStatic=root.audit.staticReads;
+                root.baselineTask=root.audit.taskReads;
+                root.favoritesScopeMode=0;
+                root.runAllCommands=["cmd-three"];
+                root.taskRows=[{id:"task-three"}];
+                root.ensureCombiCatalog();
+                root.advance();return;
+            case 5:
+                if(root.ticks<18)return;
+                if(!root.check(root.audit.staticReads===root.baselineStatic &&
+                    root.audit.taskReads===root.baselineTask &&
+                    !combiStaticCatalogRefreshTimer.running && !combiTaskCatalogRefreshTimer.running,
+                    "ordinary favorites and explicit ensure remain inactive"))return;
+                root.favoritesScopeMode=root.favoritesScopeCombi;
+                root.advance();return;
+            case 6:
+                if(root.combiStaticCatalogDirty || root.combiTaskCatalogDirty)return;
+                if(!root.check(root.contains(root.combiStaticCatalog,"cmd-three") &&
+                    root.contains(root.combiTaskCatalog,"task-three"),
+                    "scope reentry refreshes pending catalogs"))return;
+                root.taskRows=[{id:"task-three",metric:42}];
+                root.advance();return;
+            case 7:
+                if(root.combiTaskCatalogDirty)return;
+                if(!root.check(root.contains(root.combiTaskCatalog,"task-three"),
+                    "same identity clears dirty flag without replacing catalog"))return;
+                console.log("CPU_P2B_COMBI_PASS"); Qt.quit(); return;
+            }
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory(prefix="cpu-combi-native-") as tmp:
+    base=Path(tmp)
+    qml=base/"combi.qml"
+    qml.write_text(catalog_scene)
+    (base/"FavoritesAppControlCombiPolicy.js").write_text(
+        (ROOT/"services/favorites/FavoritesAppControlCombiPolicy.js").read_text())
+    env=os.environ.copy()
+    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
+        d=base/key;d.mkdir(mode=0o700);env[key]=str(d)
+    env.update(QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")
+    result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=15,check=False)
+    print(result.stdout)
+    if result.returncode or "CPU_P2B_COMBI_PASS" not in result.stdout or "CPU_P2B_COMBI_FAIL" in result.stdout:
+        raise SystemExit("Native COMBI catalog lifecycle witness failed")

@@ -63,6 +63,7 @@ Column {
     readonly property var memoryDetails: memoryBreakdown(selectedReport, report, true, true)
     readonly property var hostDetails: memoryDetails ? memoryDetails.hostContext : null
     readonly property var dumpDetails: selectedReport==="dump" && report ? Policy.dumpEvidence(report.text) : null
+    readonly property var dumpLifecycleEvidence: dumpDetails ? (dumpDetails.observedPrefix || dumpDetails) : null
     property bool showHostDetails: true
     function memoryBreakdown(selected, report, includePrivate = false, includeHost = false) {
         // Presentation only: reuse the existing completed JSONL capture.
@@ -969,9 +970,10 @@ Column {
         objectName: "cpuplusDumpEvidence"
         width: parent.width
         spacing: 3
-        visible: root.viewMode==="REPORT" && root.dumpDetails!==null && !!root.dumpDetails.stats
+        visible: root.viewMode==="REPORT" && root.dumpDetails!==null
         GohuText {
             width: parent.width
+            visible: !!(root.dumpDetails && root.dumpDetails.resource && root.dumpDetails.resource.evidence)
             text: "SHELL SAMPLES // actual offsets; interval CPU / PSS / RSS / SWAP PSS"
             color: Colors.magenta; font.pixelSize: 10; wrapMode: Text.Wrap
         }
@@ -987,11 +989,12 @@ Column {
         }
         GohuText {
             width: parent.width
-            text: "SPECIALIZED HANDLER TIMINGS // elapsed wall time, not exclusive CPU"
+            visible: !!(root.dumpLifecycleEvidence && root.dumpLifecycleEvidence.timings)
+            text: (root.dumpDetails && root.dumpDetails.observedPrefix?"RECORDED PREFIX ONLY // ":"")+"SPECIALIZED HANDLER TIMINGS // elapsed wall time, not exclusive CPU"
             color: Colors.cyan; font.pixelSize: 10; wrapMode: Text.Wrap
         }
         Repeater {
-            model: root.viewMode==="REPORT" && root.dumpDetails && root.dumpDetails.timings ? root.dumpDetails.timings : []
+            model: root.viewMode==="REPORT" && root.dumpLifecycleEvidence && root.dumpLifecycleEvidence.timings ? root.dumpLifecycleEvidence.timings : []
             GohuText {
                 required property var modelData
                 width: root.width; color: Colors.white; font.pixelSize: 10; wrapMode: Text.Wrap

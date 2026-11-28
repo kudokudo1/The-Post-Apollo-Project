@@ -213,7 +213,7 @@ def real_witness():
     # existing session or caller-supplied target.
     path=unified_membership(Path("/proc/self/cgroup").read_text())
     unit=os.environ.get("POST_APOLLO_QUOTA_TEST_UNIT","")
-    if not unit.startswith("post-apollo-quota-ci-") or not unit.endswith(".service") or path.rsplit("/",1)[-1]!=unit:
+    if not unit.startswith("post-apollo-group-ci-") or not unit.endswith(".service") or path.rsplit("/",1)[-1]!=unit:
         raise RuntimeError("disposable unit identity required")
     mid=group_mount(Path("/proc/self/mountinfo").read_text())
     parent=open_group(path,mid)

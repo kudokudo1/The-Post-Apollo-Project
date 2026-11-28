@@ -76,6 +76,184 @@ def cgroup_directory(pid):
         return "invalid", None
     return "observed", destination
 
+def cpu_max_value(raw):
+    """Exact local quota and period; max is distinct from any finite value."""
+    words = raw.split()
+    if len(words) != 2:
+        raise ValueError("invalid cpu.max")
+    quota, period = words
+    if not period.isascii() or not period.isdecimal() or len(period) > 7:
+        raise ValueError("invalid period")
+    period = int(period)
+    if not 1000 <= period <= 1000000:
+        raise ValueError("period outside supported range")
+    if quota == "max":
+        return {"quota": "max", "periodUs": period}
+    if not quota.isascii() or not quota.isdecimal() or len(quota) > 19:
+        raise ValueError("invalid quota")
+    quota = int(quota)
+    if not 1000 <= quota <= 2**63 - 1:
+        raise ValueError("quota outside supported range")
+    return {"quota": quota, "periodUs": period}
+
+
+def unified_membership(raw):
+    paths = [line[3:] for line in raw.splitlines() if line.startswith("0::")]
+    if len(paths) != 1:
+        raise ValueError("unified membership unavailable")
+    path = paths[0]
+    parts = path.split("/")[1:]
+    if not path.startswith("/") or "\x00" in path or "\\" in path or (
+            path != "/" and any(p in ("", ".", "..") for p in parts)):
+        raise ValueError("noncanonical cgroup path")
+    return path
+
+
+def group_mount(raw):
+    """Only a full, canonical cgroup2 mount is resolved in this milestone."""
+    matches = []
+    for line in raw.splitlines():
+        left, sep, right = line.partition(" - ")
+        fields, fs = left.split(), right.split()
+        if sep and len(fields) >= 6 and fields[4] == "/sys/fs/cgroup":
+            if not fs or fs[0] != "cgroup2" or fields[3] != "/":
+                raise ValueError("unsupported cgroup mount")
+            matches.append(int(fields[0]))
+    if len(matches) != 1 or matches[0] <= 0:
+        raise ValueError("ambiguous cgroup mount")
+    return matches[0]
+
+
+def group_members(raw):
+    values = raw.split()
+    if len(values) > 1024 or any(not n.isascii() or not n.isdecimal()
+                               or len(n) > 10 for n in values):
+        raise ValueError("membership outside observation bounds")
+    pids = [int(n) for n in values]
+    if any(n <= 0 or n >= 2**31 for n in pids):
+        raise ValueError("invalid group PID")
+    # cgroup.procs can repeat a PID during migration; duplicates mean uncertain.
+    if len(set(pids)) != len(pids):
+        raise ValueError("unstable group membership")
+    return sorted(pids)
+
+
+def group_descendants(raw):
+    values = [line.split() for line in raw.splitlines()]
+    matches = [v[1] for v in values if len(v) == 2 and v[0] == "nr_descendants"]
+    if len(matches) != 1 or not matches[0].isascii() or not matches[0].isdecimal() or len(matches[0]) > 10:
+        raise ValueError("invalid cgroup descendant count")
+    return int(matches[0])
+
+
+def group_fd_read(fd, name):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    handle = os.open(name, flags, dir_fd=fd)
+    with os.fdopen(handle, "rb") as source:
+        data = source.read(MAX_READ + 1)
+    if len(data) > MAX_READ:
+        raise ValueError("group evidence exceeds observation bound")
+    return data.decode("utf-8", "strict")
+
+
+def mount_id(fd):
+    state, body = bounded_read(f"/proc/self/fdinfo/{fd}")
+    if state != "observed":
+        raise ValueError("mount identity unavailable")
+    entries = [line.split()[1:] for line in body.splitlines() if line.startswith("mnt_id:")]
+    if len(entries) != 1 or len(entries[0]) != 1:
+        raise ValueError("mount identity unavailable")
+    return int(entries[0][0])
+
+
+def open_group(path, expected_mount):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/sys/fs/cgroup", flags)
+    try:
+        if mount_id(fd) != expected_mount:
+            raise ValueError("cgroup mount changed")
+        for part in path.split("/")[1:]:
+            if not part:
+                continue
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+            if mount_id(fd) != expected_mount:
+                raise ValueError("nested mount refused")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def observe_cpu_group(pid):
+    """Read-only group scope evidence, NEVER an ownership or write grant.
+
+    One apparent member is not proof of exclusive delegation. The result is
+    a bounded snapshot of the local cgroup, not effective ancestor capacity.
+    Do not move tasks or open controller files for writing.
+    """
+    result = {"state": "unavailable", "scope": "cgroup", "writePermission": "not_verified",
+              "ownership": "not_established", "mutationAdmitted": False}
+    fd = None
+    try:
+        for ns in ("cgroup", "mnt", "pid"):
+            if os.readlink(f"/proc/self/ns/{ns}") != os.readlink(f"/proc/{pid}/ns/{ns}"):
+                raise ValueError("namespace mismatch")
+        state, raw = bounded_read(f"/proc/{pid}/cgroup")
+        if state != "observed":
+            raise ValueError("membership unavailable")
+        path = unified_membership(raw)
+        # mountinfo can be larger than a normal proc sample; still bound it.
+        with open("/proc/self/mountinfo", "rb") as source:
+            mount_data = source.read(131073)
+        if len(mount_data) > 131072:
+            raise ValueError("mount evidence exceeds observation bound")
+        expected_mount = group_mount(mount_data.decode("utf-8", "strict"))
+        fd = open_group(path, expected_mount)
+        st = os.fstat(fd)
+
+        def sample():
+            kind = group_fd_read(fd, "cgroup.type").strip()
+            if kind != "domain":
+                raise ValueError("non-domain group")
+            return (group_members(group_fd_read(fd, "cgroup.procs")),
+                    group_descendants(group_fd_read(fd, "cgroup.stat")),
+                    cpu_max_value(group_fd_read(fd, "cpu.max")))
+
+        first = sample()
+        second = sample()
+        if first != second or pid not in second[0]:
+            raise ValueError("group evidence changed")
+        state, raw = bounded_read(f"/proc/{pid}/cgroup")
+        if state != "observed" or unified_membership(raw) != path:
+            raise ValueError("target membership changed")
+        for ns in ("cgroup", "mnt", "pid"):
+            if os.readlink(f"/proc/self/ns/{ns}") != os.readlink(f"/proc/{pid}/ns/{ns}"):
+                raise ValueError("namespace changed")
+        check = open_group(path, expected_mount)
+        try:
+            current = os.fstat(check)
+            if (current.st_dev, current.st_ino) != (st.st_dev, st.st_ino):
+                raise ValueError("group identity changed")
+        finally:
+            os.close(check)
+        members, descendants, quota = second
+        result.update(state="observed", path=path, mountId=expected_mount,
+                      device=str(st.st_dev), inode=str(st.st_ino),
+                      memberCount=len(members), descendantCount=descendants,
+                      localCpuMax=quota,
+                      classification="root" if path=="/" else
+                          "shared_or_nested" if len(members)!=1 or descendants else "single_member_snapshot")
+    except (OSError, ValueError, UnicodeError, OverflowError):
+        # No partial scope is authoritative. No fallback to guessed paths.
+        pass
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return result
+
+
 def drm_fdinfo(pid):
     directory = f"/proc/{pid}/fdinfo"
     try:
@@ -146,6 +324,8 @@ def observe(pid, birth, comm):
         sources[group]["cgroup_v2"] = cstate
         for name in names:
             sources[group][name] = source_observation(os.path.join(directory,name)) if directory else "unavailable"
+    group_scope = observe_cpu_group(pid) if directory else {"state":"unavailable", "scope":"cgroup",
+        "writePermission":"not_verified", "ownership":"not_established", "mutationAdmitted":False}
     sources["gpu"]["per_process_gpu_control"] = "not_verified"
     sources["network"]["per_process_bandwidth_control"] = "not_verified"
     # A namespace-wide /proc/PID/net/dev counter is not per-process traffic.
@@ -162,7 +342,7 @@ def observe(pid, birth, comm):
                 "observation":sources[category],
                 "actuation":"not_verified",
                 "permission_to_change":"not_verified",
-                **({"priority_evidence":priority} if category=="cpu" else {})
+                **({"priority_evidence":priority, "group_scope":group_scope} if category=="cpu" else {})
             } for category in CATEGORIES
         },
         "limits":{

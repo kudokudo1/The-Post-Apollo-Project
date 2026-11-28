@@ -1524,6 +1524,33 @@ test("K9b2 affinity custody validates exact sparse masks, recovery and shared ac
     const restore={...capture,...api.request(owned,"restore",original),serial:3};
     assert.deepEqual(api.consume(owned,restore,envelope(restore,{state:"restored",attempted:true,before:after,after:before,original,journalState:"restored"})),rec);
     assert.match(gate,/if \(req.action==="affinity"\) return confirmAffinity\(req\)/);
-    assert.match(gate,/Qt.resolvedUrl\(isAffinity \? "affinity_control.py" : "priority_control.py"\)/);
+    assert.match(gate,/Qt.resolvedUrl\(isIo \? "io_priority_control.py" : isAffinity \? "affinity_control.py" : "priority_control.py"\)/);
     assert.match(gate,/isAffinity \? Affinity.consume/);
+});
+
+test("K9c2 exact I/O priority receipts preserve default and refuse realtime",()=>{
+    const api=new Function(read("services/kill/KillIoPriorityCustody.js")+"\nreturn {raw,snapshot,equal,request,consume};")();
+    const before={raw:0,uid:1000},after={raw:16389,uid:1000};
+    const capture={serial:1,pid:123,startTicks:456,comm:"child",operation:"capture"};
+    const envelope=(req,extra)=>JSON.stringify({schema:"post-apollo-kill-io-priority-v1",
+        serial:req.serial,pid:req.pid,startTicks:req.startTicks,comm:req.comm,operation:req.operation,...extra});
+    const rec=api.consume(null,capture,envelope(capture,{state:"observed",attempted:false,before,original:0,journalState:"fresh"}));
+    assert.equal(rec.state,"observed");
+    for (const target of [0,8192,16392,24577,true]) assert.equal(api.request(rec,"apply",target),null);
+    assert.equal(api.request(rec,"restore",0),null);
+    assert.equal(api.request(rec,"apply",24576).target,24576);
+    const apply={...capture,...api.request(rec,"apply",16389),serial:2};
+    const receipt={state:"applied",attempted:true,before,after,original:0,journalState:"managed"};
+    const owned=api.consume(rec,apply,envelope(apply,receipt));
+    assert.equal(owned.state,"managed");
+    assert.deepEqual(api.consume(null,capture,envelope(capture,{state:"observed",attempted:false,before:after,original:0,journalState:"managed"})),owned);
+    assert.equal(api.consume(rec,apply,envelope(apply,{...receipt,journalState:undefined})).state,"unknown");
+    assert.equal(api.consume(rec,apply,envelope({...apply,serial:3},receipt)).state,"unknown");
+    assert.equal(api.consume(rec,apply,envelope(apply,{...receipt,after:{raw:24576,uid:1000}})).state,"unknown");
+    assert.equal(api.request(owned,"restore",16388),null);
+    const restore={...capture,...api.request(owned,"restore",0),serial:3};
+    assert.deepEqual(api.consume(owned,restore,envelope(restore,{state:"restored",attempted:true,before:after,after:before,original:0,journalState:"restored"})),rec);
+    assert.match(gate,/if \(req.action==="ioPriority"\) return confirmIoPriority\(req\)/);
+    assert.match(gate,/isIo \? IoPriority.consume/);
+    assert.match(gate,/if \(isIo\) ioPriorityRecords=Object.assign/);
 });

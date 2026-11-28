@@ -149,6 +149,8 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
     import json
     import pwd
     import sys
+    sys.path.insert(0, str(ROOT / "services/kill"))
+    from io_priority_control import syscall_io
     base = Path(tmp)
     config = base / "scene"
     (config / "services/system").mkdir(parents=True)
@@ -195,6 +197,7 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
                     stat[stat.index("(") + 1:end]]
         original = os.getpriority(os.PRIO_PROCESS, child.pid)
         original_mask = os.sched_getaffinity(child.pid)
+        original_io = syscall_io(child.pid)
         if len(original_mask)<2:
             raise SystemExit("Native affinity witness requires at least two allowed CPUs")
         env["POST_APOLLO_KILL_PRIORITY_CHILD"] = json.dumps(identity, separators=(",", ":"))
@@ -211,9 +214,11 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
         if (proc.returncode or "KILL_PRIORITY_NATIVE_PASS" not in proc.stdout
                 or "KILL_PRIORITY_NATIVE_FAIL" in proc.stdout
                 or "KILL_AFFINITY_NATIVE_PASS ROUNDTRIP" not in proc.stdout
+                or "KILL_IO_PRIORITY_NATIVE_PASS ROUNDTRIP" not in proc.stdout
                 or child.poll() is not None
                 or os.getpriority(os.PRIO_PROCESS, child.pid) != original
-                or os.sched_getaffinity(child.pid) != original_mask):
+                or os.sched_getaffinity(child.pid) != original_mask
+                or syscall_io(child.pid) != original_io):
             raise SystemExit("Priority gateway native lifecycle failed")
     finally:
         if child.poll() is None:

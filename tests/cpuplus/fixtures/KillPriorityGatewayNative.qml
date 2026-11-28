@@ -18,6 +18,12 @@ ShellRoot {
     property var originalMask: []
     property var affinityBaseline: null
     property var narrowMask: []
+    property var ioBaseline: null
+    property int ioOriginal: -1
+    property int ioTarget: -1
+    function ioRecord() { return gate.ioPriorityRecordFor(identity[0],identity[1],identity[2]); }
+    function captureIo() { return gate.captureIoPriority(identity[0],identity[1],identity[2]); }
+    function prepareIo(operation,value) { return gate.prepareIoPriority(identity[0],identity[1],identity[2],operation,value); }
     function affinityRecord() { return gate.affinityRecordFor(identity[0],identity[1],identity[2]); }
     function captureMask() { return gate.captureAffinity(identity[0],identity[1],identity[2]); }
     function prepareMask(operation,cpus) { return gate.prepareAffinity(identity[0],identity[1],identity[2],operation,cpus); }
@@ -169,6 +175,48 @@ ShellRoot {
                     && JSON.stringify(smoke.record())===smoke.baseline && !gate.pending,
                     "restore mask and preserve independent priority record")) return;
                 console.log("KILL_AFFINITY_NATIVE_PASS ROUNDTRIP");
+                smoke.phase=10;
+            } else if (smoke.phase===10 && !gate.busy) {
+                gate.bulkBlocked=true;
+                if (!smoke.check(!smoke.captureIo(),"I/O bulk exclusion")) return;
+                gate.bulkBlocked=false;
+                if (!smoke.check(!smoke.prepareIo("apply",16389) && smoke.captureIo()
+                    && gate.busy && !smoke.captureMask() && !smoke.capture(),
+                    "I/O capture shares resource busy gate")) return;
+                smoke.phase=11;
+            } else if (smoke.phase===11 && !gate.busy) {
+                const rec=smoke.ioRecord();
+                if (!smoke.check(rec && rec.state==="observed" && rec.original===rec.current.raw,
+                    "real I/O original captured")) return;
+                smoke.ioOriginal=rec.original;
+                smoke.ioTarget=rec.original===16389 ? 24576 : 16389;
+                smoke.ioBaseline=JSON.stringify(rec);
+                if (!smoke.check(!smoke.prepareIo("apply",8192) && !smoke.prepareIo("apply",0)
+                    && smoke.prepareIo("apply",smoke.ioTarget) && gate.cancel()
+                    && JSON.stringify(smoke.ioRecord())===smoke.ioBaseline,
+                    "realtime and default apply refused, cancel does not dispatch")) return;
+                if (!smoke.check(smoke.prepareIo("apply",smoke.ioTarget) && gate.confirm()
+                    && gate.busy && !gate.confirm() && !smoke.captureMask(),
+                    "single I/O confirmation excludes other resources")) return;
+                smoke.phase=12;
+            } else if (smoke.phase===12 && !gate.busy) {
+                const rec=smoke.ioRecord();
+                if (!smoke.check(rec && rec.state==="managed" && rec.current.raw===smoke.ioTarget
+                    && rec.original===smoke.ioOriginal && !gate.pending && smoke.captureIo(),
+                    "kernel I/O apply and fresh helper capture")) return;
+                smoke.phase=13;
+            } else if (smoke.phase===13 && !gate.busy) {
+                const rec=smoke.ioRecord();
+                if (!smoke.check(rec && rec.state==="managed" && rec.original===smoke.ioOriginal
+                    && smoke.prepareIo("restore",smoke.ioOriginal) && gate.confirm(),
+                    "explicit exact original I/O restore")) return;
+                smoke.phase=14;
+            } else if (smoke.phase===14 && !gate.busy) {
+                if (!smoke.check(JSON.stringify(smoke.ioRecord())===smoke.ioBaseline
+                    && JSON.stringify(smoke.affinityRecord())===smoke.affinityBaseline
+                    && JSON.stringify(smoke.record())===smoke.baseline && !gate.pending,
+                    "I/O restoration preserves independent CPU records")) return;
+                console.log("KILL_IO_PRIORITY_NATIVE_PASS ROUNDTRIP");
                 smoke.done=true;
                 Qt.quit();
             }

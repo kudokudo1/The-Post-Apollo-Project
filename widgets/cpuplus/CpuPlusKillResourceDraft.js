@@ -274,3 +274,25 @@ function summary(previous) {
     }
     return lines;
 }
+
+// UI intent only; the shared gateway independently revalidates every request.
+function priorityIntent(staged,memoryPercent,record) {
+    if (memoryPercent!==-1 || !record || !record.current
+            || (record.state!=="observed" && record.state!=="managed")) return null;
+    const keys=Object.keys(staged);
+    let target, operation;
+    if (!keys.length && record.state==="managed") {
+        target=record.original; operation="restore";
+    } else {
+        if (keys.length!==1 || keys[0]!=="cpu" || staged.cpu.mode!=="manual"
+                || !staged.cpu.values || Object.keys(staged.cpu.values).length!==1
+                || !hasValue(staged,"cpu","nice")) return null;
+        target=staged.cpu.values.nice;
+        operation=record.state==="managed" && target===record.original ? "restore" : "apply";
+    }
+    const s=record.current;
+    if (![target,record.original,s.nice].every(n=>Number.isInteger(n)&&n>=-20&&n<=19)
+            || !Number.isInteger(s.soft)||s.soft<1||s.soft>40
+            || Math.min(target,record.original,s.nice)<20-s.soft || target===s.nice) return null;
+    return {operation:operation,target:target};
+}

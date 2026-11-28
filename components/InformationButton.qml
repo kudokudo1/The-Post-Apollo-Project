@@ -1,6 +1,6 @@
 import QtQuick
 
-// Compatibility name: existing contextual information controls now show Joy.
+// Compatibility name: existing contextual information controls now show Kudo.
 SoulButton {
-    Accessible.name: "Information"
+    Accessible.name: soulName + " // Information"
 }

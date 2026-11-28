@@ -138,42 +138,51 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
             assert item.setProperty("keyboardSelected", False)
             app.processEvents()
             assert color(item, "color") == color(item, "idleFillColor")
-        joy = window.findChild(QObject, "joyGlowButton")
-        assert joy is not None
-        art = joy.findChild(QObject, "soulArtwork")
+        kudo = window.findChild(QObject, "kudoGlowButton")
+        assert kudo is not None
+        art = kudo.findChild(QObject, "soulArtwork")
         assert art is not None
-        assert joy.property("contentGlowEnabled") is False
-        def inspect_joy(stage, extent):
+        assert kudo.property("contentGlowEnabled") is False
+        assert kudo.property("soulName") == "Kudo//Kudo2"
+        assert kudo.property("creatorHandle") == "kudokudo1"
+        for prop, expected in (
+            ("contentGlowIdleOpacity", 0.35), ("contentGlowHoverOpacity", 0.65),
+            ("contentGlowPressedOpacity", 0.85), ("contentGlowSelectedOpacity", 1.0),
+            ("contentGlowKeyboardSelectedOpacity", 0.65),
+            ("contentGlowRadius", 7), ("contentGlowSamples", 7),
+        ):
+            nearly(kudo.property(prop), expected, "Kudo inherited " + prop)
+        def inspect_kudo(stage, extent):
             app.processEvents()
-            nearly(joy.property("artworkExtent"), extent, stage + " extent")
+            nearly(kudo.property("artworkExtent"), extent, stage + " extent")
             nearly(art.property("width"), extent, stage + " image width")
             nearly(art.property("height"), extent, stage + " image height")
-            nearly(art.property("x"), (joy.property("width")-extent)/2, stage + " x")
-            nearly(art.property("y"), (joy.property("height")-extent)/2, stage + " y")
+            nearly(art.property("x"), (kudo.property("width")-extent)/2, stage + " x")
+            nearly(art.property("y"), (kudo.property("height")-extent)/2, stage + " y")
         move(450, 210)
-        inspect_joy("Joy idle", 24)
-        assert joy.property("artworkGlowActive") is True
-        assert joy.setProperty("width", 42)
-        inspect_joy("Joy resized", 36)
-        assert joy.property("artworkGlowActive") is True
-        assert joy.setProperty("selected", True)
-        inspect_joy("Joy selected", 36)
-        assert joy.property("artworkGlowActive") is True
-        assert art.property("source").toString().endswith("soul-joy-compact-active.svg")
-        assert joy.setProperty("visible", False)
+        inspect_kudo("Kudo idle", 24)
+        assert kudo.property("artworkGlowActive") is True
+        assert kudo.setProperty("width", 42)
+        inspect_kudo("Kudo resized", 36)
+        assert kudo.property("artworkGlowActive") is True
+        assert kudo.setProperty("selected", True)
+        inspect_kudo("Kudo selected", 36)
+        assert kudo.property("artworkGlowActive") is True
+        assert art.property("source").toString().endswith("soul-kudo-compact-active.svg")
+        assert kudo.setProperty("visible", False)
         app.processEvents()
-        assert joy.property("artworkGlowActive") is False
-        assert joy.setProperty("visible", True)
-        inspect_joy("Joy reopened", 36)
-        assert joy.property("artworkGlowActive") is True
-        assert joy.setProperty("selected", False)
-        inspect_joy("Joy closed", 36)
-        assert art.property("source").toString().endswith("soul-joy-compact.svg")
-        assert joy.setProperty("available", False)
-        inspect_joy("Joy disabled", 36)
-        assert joy.setProperty("available", True)
-        assert joy.setProperty("width", 28)
-        inspect_joy("Joy restored size", 24)
+        assert kudo.property("artworkGlowActive") is False
+        assert kudo.setProperty("visible", True)
+        inspect_kudo("Kudo reopened", 36)
+        assert kudo.property("artworkGlowActive") is True
+        assert kudo.setProperty("selected", False)
+        inspect_kudo("Kudo closed", 36)
+        assert art.property("source").toString().endswith("soul-kudo-compact.svg")
+        assert kudo.setProperty("available", False)
+        inspect_kudo("Kudo disabled", 36)
+        assert kudo.setProperty("available", True)
+        assert kudo.setProperty("width", 28)
+        inspect_kudo("Kudo restored size", 24)
 
         special = window.findChild(QObject, "deliberateBroadComparison")
         quiet = window.findChild(QObject, "quietComparison")

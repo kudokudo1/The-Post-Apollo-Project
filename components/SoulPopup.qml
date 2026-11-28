@@ -17,11 +17,16 @@ Rectangle {
     property real fullTop: expandedTop
     property real maximumHeight: 0
     property int sizeLevel: 0
-    property real naturalHeight: 2 * inset + header.height + gap + body.implicitHeight
-    property real minimumReadableHeight: 2 * inset + header.height + gap
+    property real naturalHeight: 2 * inset + headerHeight + bodyGap + body.implicitHeight
+    property real minimumReadableHeight: 2 * inset + headerHeight + bodyGap
     readonly property int inset: 7
     readonly property int gap: 6
-    readonly property real headerHeight: header.height
+    // Compact equivalent of the 56px widget header: 12px side inset,
+    // 2px divider, 8px body clearance; CPU++ supplies the 6px top gap.
+    readonly property int dividerInset: Math.max(1, Math.round(header.height * 12 / 56))
+    readonly property int dividerTopGap: Math.max(1, Math.round(header.height * 6 / 56))
+    readonly property int bodyGap: Math.max(1, Math.round(header.height * 8 / 56))
+    readonly property real headerHeight: header.height + dividerTopGap + headerDivider.height
     readonly property real availableHeight: Math.max(0, maximumHeight - Math.max(0, y - fullTop))
     y: sizeLevel === 2 ? fullTop : sizeLevel === 1 ? expandedTop : compactTop
     height: Math.max(0, Math.min(availableHeight,
@@ -54,7 +59,7 @@ Rectangle {
             height: 26
             spacing: 4
             SoulPopupText {
-                width: Math.max(0, parent.width - cube.width - close.width - 2 * parent.spacing)
+                width: Math.max(0, parent.width - prism.width - cube.width - close.width - 3 * parent.spacing)
                 height: parent.height
                 text: root.title
                 textFormat: root.titleFormat
@@ -62,6 +67,15 @@ Rectangle {
                 font.pixelSize: 12
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
+            }
+            PrismButton {
+                id: prism
+                objectName: "soulPopupPrism"
+                width: 26
+                height: 26
+                available: PrismPopupRoute.hostAvailable
+                selected: PrismPopupRoute.menuOpen
+                onLeftClicked: PrismPopupRoute.toggleRequested()
             }
             ResizeCubeButton {
                 id: cube
@@ -78,10 +92,19 @@ Rectangle {
                 onCloseRequested: root.closeRequested()
             }
         },
+        Rectangle {
+            id: headerDivider
+            objectName: "soulPopupHeaderDivider"
+            x: root.dividerInset
+            y: header.y + header.height + root.dividerTopGap
+            width: Math.max(0, root.width - 2 * root.dividerInset)
+            height: Math.max(1, Math.round(header.height * 2 / 56))
+            color: Colors.cyan
+        },
         Column {
             id: body
             x: root.inset
-            y: header.y + header.height + root.gap
+            y: headerDivider.y + headerDivider.height + root.bodyGap
             width: Math.max(0, root.width - 2 * root.inset)
             spacing: root.gap
         }

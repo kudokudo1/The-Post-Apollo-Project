@@ -26,6 +26,7 @@ SoulButton 1.0 SoulButton.qml
 SoulPopup 1.0 SoulPopup.qml
 SoulPopupText 1.0 SoulPopupText.qml
 PrismButton 1.0 PrismButton.qml
+singleton PrismPopupRoute 1.0 PrismPopupRoute.qml
 PrismBorderGlow 1.0 PrismBorderGlow.qml
 PrismTextGlow 1.0 PrismTextGlow.qml
 DiagnosticsDockButton 1.0 DiagnosticsDockButton.qml

@@ -14,14 +14,14 @@ SoulPopup {
     titleColor: Colors.magenta
     resizeObjectName: "tesseractMenuSize"
     closeObjectName: "tesseractMenuClose"
-    naturalHeight: 2 * inset + headerHeight + gap + controls.implicitHeight
+    naturalHeight: 2 * inset + headerHeight + bodyGap + controls.implicitHeight
     minimumReadableHeight: naturalHeight
     onOpenChanged: if (open) { sizeLevel = 0; scroll.contentY = 0 }
 
     Item {
         id: viewportHost
         width: parent.width
-        height: Math.max(0, root.height - 2 * root.inset - root.headerHeight - root.gap)
+        height: Math.max(0, root.height - 2 * root.inset - root.headerHeight - root.bodyGap)
         Flickable {
             id: scroll
             anchors.fill: parent

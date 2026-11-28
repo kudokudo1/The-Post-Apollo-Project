@@ -1680,6 +1680,22 @@ PanelWindow {
         chassisTopY: 80   // Trash full frame begins below the 70px top bar
     }
 
+    // Soul's embedded Prism trigger uses the same window as the dock.
+    Binding {
+        target: PrismPopupRoute
+        property: "hostAvailable"
+        value: true
+    }
+    Binding {
+        target: PrismPopupRoute
+        property: "menuOpen"
+        value: prismWindow.menuOpen
+    }
+    Connections {
+        target: PrismPopupRoute
+        function onToggleRequested() { prismWindow.toggle() }
+    }
+
     // ===== POWER ================================================
 
     Power {}

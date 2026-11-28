@@ -21,3 +21,24 @@ jobs:
         run: python3 -B tests/cpuplus/test_kill_priority_control.py
       - name: Verify persistent priority journal without resource mutations
         run: python3 -B tests/cpuplus/test_kill_priority_journal.py
+  reversible-disposable-priority:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify real reversible nice change in disposable test process tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          uid="$(id -u)"
+          gid="$(id -g)"
+          test "$uid" -ne 0
+          # Hosted VM setup only: establish an inherited RLIMIT_NICE for
+          # this test tree, drop credentials and all capabilities before
+          # running repository code. No persistent PAM/host config change.
+          sudo -n /usr/bin/prlimit --nice=20:20 -- /usr/bin/setpriv \
+            --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs \
+            --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
+            /usr/bin/python3 -B tests/cpuplus/test_kill_priority_control.py \
+            2>&1 | tee "${RUNNER_TEMP}/kill-priority-roundtrip.log"
+          grep -Fx 'KILL_PRIORITY_REAL_ROUNDTRIP' "${RUNNER_TEMP}/kill-priority-roundtrip.log"

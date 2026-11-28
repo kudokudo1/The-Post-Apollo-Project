@@ -169,9 +169,22 @@ class PriorityControlTest(unittest.TestCase):
                 applied = invoke(dict(apply, target=candidate))
                 self.assertEqual(applied["state"], "applied", applied)
                 self.assertEqual(os.getpriority(os.PRIO_PROCESS, child.pid), candidate)
+                self.assertEqual(applied["journalState"], "managed")
+                # Each invoke launches a new helper process; recover original
+                # custody from disk, not the previous helper's memory.
+                recovered = invoke(req)
+                self.assertEqual(recovered["state"], "observed", recovered)
+                self.assertEqual(recovered["journalState"], "managed")
+                self.assertEqual(recovered["original"], initial)
+                self.assertEqual(recovered["before"], applied["after"])
                 restored = invoke(dict(apply, operation="restore", expected=candidate,
-                                       expectedSnapshot=applied["after"]))
+                                       expectedSnapshot=recovered["before"]))
                 self.assertEqual(restored["state"], "restored", restored)
+                self.assertEqual(restored["journalState"], "restored")
+                self.assertEqual(os.getpriority(os.PRIO_PROCESS, child.pid), initial)
+                recovered = invoke(req)
+                self.assertEqual(recovered["journalState"], "fresh")
+                self.assertEqual(recovered["original"], initial)
                 print("KILL_PRIORITY_REAL_ROUNDTRIP")
             else:
                 candidate = initial+1 if initial < 19 else initial-1

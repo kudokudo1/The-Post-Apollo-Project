@@ -1518,6 +1518,26 @@ Item {
                 inspectionStatus: resourceInspection.status
                 inspectionBusy: resourceInspection.busy
                 onInspectionRequested: resourceInspection.inspect()
+                priorityRecord: workspace.exactTargetAvailable
+                    && typeof workspace.gate.priorityRecordFor==="function"
+                    ? workspace.gate.priorityRecordFor(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm) : null
+                priorityCaptureReady: workspace.exactTargetAvailable
+                    && typeof workspace.gate.capturePriority==="function"
+                    && typeof workspace.gate.priorityEligible==="function"
+                    && workspace.gate.priorityEligible(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm)
+                    && (!priorityRecord || priorityRecord.state!=="unknown")
+                priorityCaptureBusy: workspace.exactTargetAvailable && !!workspace.gate.priorityRequest
+                    && workspace.gate.priorityRequest.operation==="capture"
+                    && workspace.gate.priorityRequest.pid===workspace.selectedPid
+                    && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
+                    && workspace.gate.priorityRequest.comm===workspace.selectedComm
+                onPriorityCaptureRequested: {
+                    if (priorityCanCapture && workspace.exactTargetAvailable)
+                        workspace.gate.capturePriority(workspace.selectedPid,
+                            workspace.selectedStartTicks,workspace.selectedComm);
+                }
                 memoryDraftPercent: workspace.stagedLimitPercent
                 memoryMinimumMiB: processView.presentation && workspace.currentTask
                     ? processView.limitMinimumMiB(workspace.currentTask) : 0

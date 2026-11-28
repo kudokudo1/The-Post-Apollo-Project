@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "KillPriorityCustody.js" as Priority
 import "KillAffinityCustody.js" as Affinity
+import "KillIoPriorityCustody.js" as IoPriority
 
 // AppControl-owned bridge. Hub never receives ProcessControl, TaskSafety,
 // ProcessLimits or raw ProcessTelemetry. Only explicit typed requests and
@@ -32,6 +33,7 @@ Scope {
     // No UI admission is enabled until restoration lifetime is qualified.
     property var priorityRecords: ({})
     property var affinityRecords: ({})
+    property var ioPriorityRecords: ({})
     property var priorityRequest: null
     property int prioritySerial: 0
     property bool priorityExited: false
@@ -126,12 +128,53 @@ Scope {
         }
         return true;
     }
+    function ioPriorityRecordFor(pid,birth,name) {
+        return ioPriorityRecords[Priority.key(pid,birth,name)] || null;
+    }
+    function ioPriorityEligible(pid,birth,name) {
+        return priorityEligible(pid,birth,name);
+    }
+    function captureIoPriority(pid,birth,name) {
+        if (busy || pending || !ioPriorityEligible(pid,birth,name)) return false;
+        const record=ioPriorityRecordFor(pid,birth,name);
+        if (record && record.state==="unknown") return false;
+        return startPriority({pid:pid,startTicks:birth,comm:name,operation:"capture",resource:"ioPriority"});
+    }
+    function prepareIoPriority(pid,birth,name,operation,target) {
+        if (busy || pending || !ioPriorityEligible(pid,birth,name)) return false;
+        const plan=IoPriority.request(ioPriorityRecordFor(pid,birth,name),operation,target);
+        if (!plan) {
+            feedback="I/O PRIORITY BASELINE UNAVAILABLE // REFUSED";
+            return false;
+        }
+        pending=Object.assign({pid:pid,startTicks:birth,name:name,action:"ioPriority"},plan);
+        feedback="REVIEW AND CONFIRM I/O PRIORITY // NOT EXECUTED";
+        return true;
+    }
+    function confirmIoPriority(req) {
+        if (busy || !req || req!==pending || req.action!=="ioPriority") return false;
+        if (!ioPriorityEligible(req.pid,req.startTicks,req.name)) {
+            finishRequest("I/O PRIORITY TARGET OR SAFETY STATE CHANGED // REFUSED");
+            return false;
+        }
+        const plan=IoPriority.request(ioPriorityRecordFor(req.pid,req.startTicks,req.name),req.operation,req.target);
+        if (!plan || plan.original!==req.original || !IoPriority.equal(plan.expectedSnapshot,req.expectedSnapshot)) {
+            finishRequest("I/O PRIORITY BASELINE CHANGED // REFUSED");
+            return false;
+        }
+        if (!startPriority(Object.assign({pid:req.pid,startTicks:req.startTicks,comm:req.name,resource:"ioPriority"},plan))) {
+            finishRequest("I/O PRIORITY HELPER UNAVAILABLE // NO ACTION");
+            return false;
+        }
+        return true;
+    }
     function startPriority(plan) {
         if (busy || priorityRequest) return false;
         const isAffinity=plan.resource==="affinity";
-        if (plan.resource!==undefined && !isAffinity) return false;
-        const label=isAffinity ? "AFFINITY" : "PRIORITY";
-        const url=String(Qt.resolvedUrl(isAffinity ? "affinity_control.py" : "priority_control.py"));
+        const isIo=plan.resource==="ioPriority";
+        if (plan.resource!==undefined && !isAffinity && !isIo) return false;
+        const label=isIo ? "I/O PRIORITY" : isAffinity ? "AFFINITY" : "PRIORITY";
+        const url=String(Qt.resolvedUrl(isIo ? "io_priority_control.py" : isAffinity ? "affinity_control.py" : "priority_control.py"));
         if (!url.startsWith("file:///")) return false;
         let path;
         try { path=decodeURIComponent(url.slice(7)); } catch(error) { return false; }
@@ -152,12 +195,15 @@ Scope {
         const req=priorityRequest;
         const k=Priority.key(req.pid,req.startTicks,req.comm);
         const isAffinity=req.resource==="affinity";
-        const label=isAffinity ? "AFFINITY" : "PRIORITY";
-        const prior=(isAffinity ? affinityRecords : priorityRecords)[k] || null;
+        const isIo=req.resource==="ioPriority";
+        const label=isIo ? "I/O PRIORITY" : isAffinity ? "AFFINITY" : "PRIORITY";
+        const prior=(isIo ? ioPriorityRecords : isAffinity ? affinityRecords : priorityRecords)[k] || null;
         const valid=!priorityTimedOut && priorityExitCode===0 && priorityExitStatus===0 && !priorityErrors.trim();
-        const record=isAffinity ? Affinity.consume(prior,req,valid ? priorityOutput : null)
+        const record=isIo ? IoPriority.consume(prior,req,valid ? priorityOutput : null)
+            : isAffinity ? Affinity.consume(prior,req,valid ? priorityOutput : null)
             : Priority.consume(prior,req,valid ? priorityOutput : null);
-        if (isAffinity) affinityRecords=Object.assign({},affinityRecords,{[k]:record});
+        if (isIo) ioPriorityRecords=Object.assign({},ioPriorityRecords,{[k]:record});
+        else if (isAffinity) affinityRecords=Object.assign({},affinityRecords,{[k]:record});
         else priorityRecords=Object.assign({},priorityRecords,{[k]:record});
         priorityRequest=null;
         finishRequest(label+(record.state==="unknown" ? " OUTCOME OR OWNERSHIP UNKNOWN // NO RETRY"
@@ -173,7 +219,8 @@ Scope {
         repeat: false
         onTriggered: {
             gate.priorityTimedOut=true;
-            gate.feedback=(gate.priorityRequest && gate.priorityRequest.resource==="affinity"
+            gate.feedback=(gate.priorityRequest && gate.priorityRequest.resource==="ioPriority"
+                ? "I/O PRIORITY" : gate.priorityRequest && gate.priorityRequest.resource==="affinity"
                 ? "AFFINITY" : "PRIORITY")+" TIMEOUT // DRAINING";
             priorityProcess.running=false;
             gate.finishPriority();
@@ -309,7 +356,7 @@ Scope {
         if (busy) return false;
         if (pending) {
             const row = exactRow(pending.pid,pending.startTicks,pending.name);
-            if (row && pending.action!=="priority" && pending.action!=="affinity")
+            if (row && pending.action!=="priority" && pending.action!=="affinity" && pending.action!=="ioPriority")
                 safetyOwner.relockDangerAction(row,
                     actionLockKind(pending.action));
         }
@@ -325,6 +372,7 @@ Scope {
         if (!row) { pending=null; feedback="PROCESS CHANGED // REFUSED"; return false; }
         if (req.action==="priority") return confirmPriority(req);
         if (req.action==="affinity") return confirmAffinity(req);
+        if (req.action==="ioPriority") return confirmIoPriority(req);
         const kind = actionLockKind(req.action);
         if (!kind) { pending=null; feedback="UNSUPPORTED ACTION"; return false; }
         if (safetyOwner.requiresDangerUnlock(row)

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "KillPriorityCustody.js" as Priority
+import "KillAffinityCustody.js" as Affinity
 
 // AppControl-owned bridge. Hub never receives ProcessControl, TaskSafety,
 // ProcessLimits or raw ProcessTelemetry. Only explicit typed requests and
@@ -30,6 +31,7 @@ Scope {
     // Shared action gate projects durable helper custody and owns subprocess lifecycle.
     // No UI admission is enabled until restoration lifetime is qualified.
     property var priorityRecords: ({})
+    property var affinityRecords: ({})
     property var priorityRequest: null
     property int prioritySerial: 0
     property bool priorityExited: false
@@ -83,9 +85,53 @@ Scope {
         }
         return true;
     }
+    function affinityRecordFor(pid,birth,name) {
+        return affinityRecords[Priority.key(pid,birth,name)] || null;
+    }
+    function affinityEligible(pid,birth,name) {
+        return priorityEligible(pid,birth,name);
+    }
+    function captureAffinity(pid,birth,name) {
+        if (busy || pending || !affinityEligible(pid,birth,name)) return false;
+        const record=affinityRecordFor(pid,birth,name);
+        if (record && record.state==="unknown") return false;
+        return startPriority({pid:pid,startTicks:birth,comm:name,operation:"capture",resource:"affinity"});
+    }
+    function prepareAffinity(pid,birth,name,operation,target) {
+        if (busy || pending || !affinityEligible(pid,birth,name)) return false;
+        const plan=Affinity.request(affinityRecordFor(pid,birth,name),operation,target);
+        if (!plan) {
+            feedback="AFFINITY BASELINE OR MASK UNAVAILABLE // REFUSED";
+            return false;
+        }
+        pending=Object.assign({pid:pid,startTicks:birth,name:name,action:"affinity"},plan);
+        feedback="REVIEW AND CONFIRM AFFINITY // NOT EXECUTED";
+        return true;
+    }
+    function confirmAffinity(req) {
+        if (busy || !req || req!==pending || req.action!=="affinity") return false;
+        if (!affinityEligible(req.pid,req.startTicks,req.name)) {
+            finishRequest("AFFINITY TARGET OR SAFETY STATE CHANGED // REFUSED");
+            return false;
+        }
+        const plan=Affinity.request(affinityRecordFor(req.pid,req.startTicks,req.name),req.operation,req.target);
+        if (!plan || !Affinity.same(plan.original,req.original)
+                || !Affinity.equal(plan.expectedSnapshot,req.expectedSnapshot)) {
+            finishRequest("AFFINITY BASELINE CHANGED // REFUSED");
+            return false;
+        }
+        if (!startPriority(Object.assign({pid:req.pid,startTicks:req.startTicks,comm:req.name,resource:"affinity"},plan))) {
+            finishRequest("AFFINITY HELPER UNAVAILABLE // NO ACTION");
+            return false;
+        }
+        return true;
+    }
     function startPriority(plan) {
         if (busy || priorityRequest) return false;
-        const url=String(Qt.resolvedUrl("priority_control.py"));
+        const isAffinity=plan.resource==="affinity";
+        if (plan.resource!==undefined && !isAffinity) return false;
+        const label=isAffinity ? "AFFINITY" : "PRIORITY";
+        const url=String(Qt.resolvedUrl(isAffinity ? "affinity_control.py" : "priority_control.py"));
         if (!url.startsWith("file:///")) return false;
         let path;
         try { path=decodeURIComponent(url.slice(7)); } catch(error) { return false; }
@@ -94,8 +140,8 @@ Scope {
         priorityTimedOut=false; priorityExitCode=-1; priorityExitStatus=-1;
         priorityOutput=""; priorityErrors="";
         busy=true;
-        feedback=plan.operation==="capture" ? "PRIORITY // CAPTURING ORIGINAL"
-            : "PRIORITY // VERIFYING KERNEL RESULT";
+        feedback=label+(plan.operation==="capture" ? " // CAPTURING ORIGINAL"
+            : " // VERIFYING KERNEL RESULT");
         priorityWatchdog.restart();
         priorityProcess.exec(["/usr/bin/python3","-B",path,"--request",JSON.stringify(priorityRequest)]);
         return true;
@@ -105,16 +151,20 @@ Scope {
         priorityWatchdog.stop();
         const req=priorityRequest;
         const k=Priority.key(req.pid,req.startTicks,req.comm);
-        const prior=priorityRecords[k] || null;
+        const isAffinity=req.resource==="affinity";
+        const label=isAffinity ? "AFFINITY" : "PRIORITY";
+        const prior=(isAffinity ? affinityRecords : priorityRecords)[k] || null;
         const valid=!priorityTimedOut && priorityExitCode===0 && priorityExitStatus===0 && !priorityErrors.trim();
-        const record=Priority.consume(prior,req,valid ? priorityOutput : null);
-        priorityRecords=Object.assign({},priorityRecords,{[k]:record});
+        const record=isAffinity ? Affinity.consume(prior,req,valid ? priorityOutput : null)
+            : Priority.consume(prior,req,valid ? priorityOutput : null);
+        if (isAffinity) affinityRecords=Object.assign({},affinityRecords,{[k]:record});
+        else priorityRecords=Object.assign({},priorityRecords,{[k]:record});
         priorityRequest=null;
-        finishRequest(record.state==="unknown" ? "PRIORITY OUTCOME OR OWNERSHIP UNKNOWN // NO RETRY"
-            : record.state==="unavailable" ? "PRIORITY EVIDENCE UNAVAILABLE // REFUSED"
+        finishRequest(label+(record.state==="unknown" ? " OUTCOME OR OWNERSHIP UNKNOWN // NO RETRY"
+            : record.state==="unavailable" ? " EVIDENCE UNAVAILABLE // REFUSED"
             : req.operation==="capture" ? (record.state==="managed"
-                ? "PRIORITY // SAVED ORIGINAL RECOVERED" : "PRIORITY // ORIGINAL OBSERVED")
-            : "PRIORITY // KERNEL AND JOURNAL VERIFIED");
+                ? " // SAVED ORIGINAL RECOVERED" : " // ORIGINAL OBSERVED")
+            : " // KERNEL AND JOURNAL VERIFIED"));
         if (req.operation!=="capture") refreshOwner.restart();
     }
     Timer {
@@ -123,7 +173,8 @@ Scope {
         repeat: false
         onTriggered: {
             gate.priorityTimedOut=true;
-            gate.feedback="PRIORITY TIMEOUT // DRAINING";
+            gate.feedback=(gate.priorityRequest && gate.priorityRequest.resource==="affinity"
+                ? "AFFINITY" : "PRIORITY")+" TIMEOUT // DRAINING";
             priorityProcess.running=false;
             gate.finishPriority();
         }
@@ -258,7 +309,7 @@ Scope {
         if (busy) return false;
         if (pending) {
             const row = exactRow(pending.pid,pending.startTicks,pending.name);
-            if (row && pending.action!=="priority")
+            if (row && pending.action!=="priority" && pending.action!=="affinity")
                 safetyOwner.relockDangerAction(row,
                     actionLockKind(pending.action));
         }
@@ -273,6 +324,7 @@ Scope {
         const row = exactRow(req.pid,req.startTicks,req.name);
         if (!row) { pending=null; feedback="PROCESS CHANGED // REFUSED"; return false; }
         if (req.action==="priority") return confirmPriority(req);
+        if (req.action==="affinity") return confirmAffinity(req);
         const kind = actionLockKind(req.action);
         if (!kind) { pending=null; feedback="UNSUPPORTED ACTION"; return false; }
         if (safetyOwner.requiresDangerUnlock(row)

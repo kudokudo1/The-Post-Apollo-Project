@@ -10,6 +10,7 @@ recreate the creator's live descriptor authority.
 import os
 import uuid
 from group_quota_journal import journal_for_owner
+from owned_group_limits import OwnedGroupLimits
 
 from resource_capability_probe import (
     birth_identity, cpu_max_value, group_fd_read, group_members,
@@ -71,6 +72,7 @@ class OwnedCpuQuotaLeaf:
                     "new leaf not empty")
             self.group = dict(name=self.name, mountId=self.mount, device=self.identity[0], inode=self.identity[1])
             self.journal = journal_for_owner()
+            self.limits = OwnedGroupLimits(self)
             self.target = None
             self.original = None
             self.current = None
@@ -158,3 +160,4 @@ class OwnedCpuQuotaLeaf:
         self.phase = "closed"
         if self.target is not None:
             self.journal.close(self.group)
+            self.limits.close_records()

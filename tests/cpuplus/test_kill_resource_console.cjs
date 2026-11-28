@@ -41,7 +41,7 @@ test("K8d QML is a contained presentation, no process mutator or helper",()=>{
     const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
     assert.match(parent,/id: resourceBay[\s\S]*?CpuPlusKillResourceConsole \{/);
     assert.match(parent,/visible: !reviewPanel.visible/);
-    assert.match(ui,/onTargetIdentityChanged:\s*\{ root.clearDraft\(\); cpuControlFamily="priority"; \}/);
+    assert.match(ui,/onTargetIdentityChanged:\s*\{ root.clearDraft\(\); cpuControlFamily="priority"; groupDevice=""; \}/);
     assert.ok(ui.includes("CpuPlusDiagnosticSlider {"));
     assert.ok(ui.includes("id: resourceFilters"));
     assert.ok(ui.includes("model: root.categories"));
@@ -103,7 +103,7 @@ test("K8d3 places modes beside the primary instrument and actions above divider"
     assert.match(ui.slice(clear,review),/accentColor: Colors.red/);
     assert.match(ui.slice(review,divider),/accentColor: Colors.yellow/);
     assert.match(ui.slice(apply),/Colors.orange : Colors.green/);
-    assert.match(ui.slice(apply),/available: root.priorityCanReview \|\| root.priorityCanCapture/);
+    assert.match(ui.slice(apply),/available: root.groupReviewAvailable \|\| !!root.groupIntent \|\| root.priorityCanReview \|\| root.priorityCanCapture/);
     assert.match(ui.slice(apply),/else if \(root.priorityCanCapture\) root.priorityCaptureRequested\(\)/);
     assert.match(ui,/objectName: "cpuPlusResourceFooterDivider"[\s\S]*?color: Colors.red/);
     assert.ok(ui.includes('objectName: "cpuPlusResourceDraftActionsStrip"'));
@@ -440,7 +440,7 @@ test("K8e9 GPU and network evidence is explicit, identity-bound and read only",(
     assert.ok(ui.includes('objectName: "cpuPlusResourceInspect"'));
     assert.ok(ui.includes("NAMESPACE COUNTERS ARE NOT PER-PROCESS TRAFFIC"));
     assert.ok(ui.includes("inspectionResult.key===targetIdentity"));
-    assert.ok(parent.includes("onInspectionRequested: resourceInspection.inspect()"));
+    assert.ok(parent.includes("onInspectionRequested: { workspace.abandonGroupReview(); resourceInspection.inspect(); }"));
     assert.ok(service.includes("if (!eligible || busy || !targetKey) return false;"));
     assert.ok(service.includes("onTargetKeyChanged: invalidate()"));
     assert.ok(service.includes('requestKey=""'));

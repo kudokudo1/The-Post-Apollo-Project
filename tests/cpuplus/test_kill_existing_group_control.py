@@ -37,7 +37,7 @@ class ExistingGroupTest(unittest.TestCase):
     def test_apply_and_restart_restore(self):
         desired={"quota":75000,"periodUs":100000}
         with mock.patch.object(g,"group_for",side_effect=self.fake_group), \
-             mock.patch.object(g,"read_value",side_effect=[self.current]*3+[desired]*3+[self.current]), \
+             mock.patch.object(g,"read_value",side_effect=[self.current]*3+[desired]*4+[self.current]), \
              mock.patch.object(g,"write_cpu_max") as write:
             reviewed=g.review(self.target,"cpu","apply",75000,journal=self.journal)
             self.assertEqual(g.confirm(reviewed,self.journal)["state"],"applied")

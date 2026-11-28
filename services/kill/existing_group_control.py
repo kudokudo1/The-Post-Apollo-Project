@@ -106,7 +106,6 @@ def group_for(target, control):
             require(control["kind"] in user_manager.PROPERTIES,
                     "manager-owned disk bandwidth not qualified")
             # Never fall back to direct cgroup writes in the manager's app subtree.
-            user_manager.resolve(target["pid"],path)
         else:
             require(os.fstat(parent).st_uid==uid
                     and group_fd_read(parent,"cgroup.type").strip()=="domain"
@@ -139,7 +138,8 @@ def group_for(target, control):
             if manager_path:
                 witness=user_manager.resolve(target["pid"],path)
                 user_manager.verify_value(witness,control,read_value(fd,control))
-                require(group_members(group_fd_read(fd,"cgroup.procs"))==pids,
+                require(group_members(group_fd_read(fd,"cgroup.procs"))==pids
+                        and [member(pid,path,uid,namespaces,excluded) for pid in pids]==members,
                         "membership changed during manager observation")
                 result["manager"]=witness
             return result

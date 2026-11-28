@@ -365,3 +365,40 @@ function ioIntent(staged,memoryPercent,record) {
     if (target===0&&!restore) return null;
     return {operation:restore?"restore":"apply",target:target};
 }
+
+
+// One group operation per review. No implicit device, direction or mixed intent.
+function groupIntent(staged,memoryPercent,selected,period,device) {
+    if (memoryPercent!==-1 || Object.keys(staged).length!==1 || !staged[selected]
+        || staged[selected].mode!=="manual" || !staged[selected].values) return null;
+    const v=staged[selected].values;
+    const keys=Object.keys(v);
+    const exact=(...names)=>keys.length===names.length&&names.every(k=>keys.includes(k));
+    const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+    const plan=(kind,amount,direction=null,dev=null)=>({kind,change:"apply",amount,direction,device:dev});
+    if (selected==="cpu"&&integer(period,1000,1000000)) {
+        if (exact("quotaKind")&&v.quotaKind==="uncapped") return plan("cpu","max");
+        if (exact("quotaKind","quota")&&v.quotaKind==="budget"&&integer(v.quota,1,25600)) {
+            const amount=period*v.quota/100;
+            if (integer(amount,1000,period*256)) return plan("cpu",amount);
+        }
+    }
+    if (selected==="swap") {
+        if (exact("swapKind")&&v.swapKind==="uncapped") return plan("swap","max");
+        if (exact("swapKind","budget")&&v.swapKind==="budget"&&integer(v.budget,0,8192)) return plan("swap",v.budget);
+    }
+    if (selected==="threads") {
+        if (exact("taskKind")&&v.taskKind==="uncapped") return plan("tasks","max");
+        if (exact("taskKind","tasks")&&v.taskKind==="budget"&&integer(v.tasks,1,512)) return plan("tasks",v.tasks);
+    }
+    if (selected==="disk"&&typeof device==="string"&&/^[1-9][0-9]{0,6}:(0|[1-9][0-9]{0,6})$/.test(device)
+        &&device.split(":").every(n=>Number(n)<1048576)) {
+        for (const direction of ["read","write"]) {
+            const k=direction+"Kind";
+            if (exact(k)&&v[k]==="uncapped") return plan("io","max",direction,device);
+            if (exact(k,direction)&&v[k]==="budget"&&integer(v[direction],1,512))
+                return plan("io",v[direction],direction,device);
+        }
+    }
+    return null;
+}

@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 import uuid
@@ -104,56 +105,101 @@ def run(*args):
     return cp.stdout.strip()
 
 
-def witness():
-    """Only a randomly named transient unit created and stopped by this test."""
+def disposable_properties():
+    return ["--slice=app.slice","--property=CPUQuota=100%",
+            "--property=CPUQuotaPeriodSec=100ms","--property=MemorySwapMax=512M",
+            "--property=TasksMax=64","--property=Delegate=no","--property=RuntimeMaxSec=90"]
+
+
+def exercise_unit(name,pid,kind_label):
+    state,ident=birth_identity(pid)
+    if state!="observed":
+        raise RuntimeError("disposable unit PID not observed")
+    comm,birth=ident
+    target=dict(pid=pid,startTicks=birth,comm=comm)
+    path=unified_membership(Path(f"/proc/{pid}/cgroup").read_text())
+    if not m.user_app_path(path,os.geteuid()) or path.rsplit("/",1)[-1]!=name:
+        raise RuntimeError("disposable unit path mismatch")
+    with tempfile.TemporaryDirectory() as directory:
+        journal=g.ExistingGroupJournal(directory)
+        for kind,amount in (("cpu",75000),("swap",128),("tasks",16)):
+            plan=g.review(target,kind,"apply",amount,journal=journal)
+            if plan["scope"]["manager"]["unit"]!=name or target not in plan["scope"]["members"]:
+                raise RuntimeError("unexpected unit scope")
+            if g.confirm(plan,journal)["state"]!="applied":
+                raise RuntimeError("manager apply failed")
+            # Reopen custody and read manager properties plus kernel files.
+            fresh=g.ExistingGroupJournal(directory)
+            restore=g.review(target,kind,"restore",journal=fresh)
+            if restore["original"]!=plan["original"] or restore["current"]!=plan["requested"]:
+                raise RuntimeError("manager custody mismatch")
+            if g.confirm(restore,fresh)["state"]!="restored":
+                raise RuntimeError("manager restore failed")
+            control=plan["control"]
+            with g.group_for(target,control) as (fd,sample):
+                if sample()!=plan["scope"] or g.read_value(fd,control)!=plan["original"]:
+                    raise RuntimeError("independent final readback mismatch")
+            print("KILL_USER_MANAGER_"+kind_label+"_"+kind.upper()+"_REAL_ROUNDTRIP",flush=True)
+
+
+def witness(scope=False):
+    """Only randomly named transient units created and stopped by this test."""
     if os.geteuid()==0 or os.environ.get("POST_APOLLO_MANAGER_CI")!="DISPOSABLE_ONLY":
         raise RuntimeError("hosted unprivileged disposable witness required")
-    name="app-post-apollo-kill-ci-"+uuid.uuid4().hex+".service"
+    name="app-post-apollo-kill-ci-"+uuid.uuid4().hex+(".scope" if scope else ".service")
+    child=None
     created=False
     try:
-        run("/usr/bin/systemd-run","--user","--unit="+name,"--slice=app.slice",
-            "--property=CPUQuota=100%","--property=CPUQuotaPeriodSec=100ms",
-            "--property=MemorySwapMax=512M","--property=TasksMax=64",
-            "--property=Restart=no","--property=Delegate=no","--property=RuntimeMaxSec=90",
-            "/usr/bin/sleep","90")
-        created=True
-        pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
-        state,ident=birth_identity(pid)
-        if state!="observed":
-            raise RuntimeError("disposable unit PID not observed")
-        comm,birth=ident
-        target=dict(pid=pid,startTicks=birth,comm=comm)
-        path=unified_membership(Path(f"/proc/{pid}/cgroup").read_text())
-        if not m.user_app_path(path,os.geteuid()) or path.rsplit("/",1)[-1]!=name:
-            raise RuntimeError("disposable unit path mismatch")
-        with tempfile.TemporaryDirectory() as directory:
-            journal=g.ExistingGroupJournal(directory)
-            for kind,amount in (("cpu",75000),("swap",128),("tasks",16)):
-                plan=g.review(target,kind,"apply",amount,journal=journal)
-                if plan["scope"]["manager"]["unit"]!=name or plan["scope"]["members"]!=[target]:
-                    raise RuntimeError("unexpected unit scope")
-                if g.confirm(plan,journal)["state"]!="applied":
-                    raise RuntimeError("manager apply failed")
-                # New object recovers saved original; the group helper checks
-                # both actual cgroup file values and manager property values.
-                fresh=g.ExistingGroupJournal(directory)
-                restore=g.review(target,kind,"restore",journal=fresh)
-                if restore["original"]!=plan["original"] or restore["current"]!=plan["requested"]:
-                    raise RuntimeError("manager custody mismatch")
-                if g.confirm(restore,fresh)["state"]!="restored":
-                    raise RuntimeError("manager restore failed")
-                control=plan["control"]
-                with g.group_for(target,control) as (fd,sample):
-                    if sample()!=plan["scope"] or g.read_value(fd,control)!=plan["original"]:
-                        raise RuntimeError("independent final readback mismatch")
-                print("KILL_USER_MANAGER_"+kind.upper()+"_REAL_ROUNDTRIP",flush=True)
+        if scope:
+            # CI invokes this harness from another transient user service, so
+            # scope creation does not migrate any unrelated runner process.
+            child=subprocess.Popen(["/usr/bin/systemd-run","--user","--scope","--unit="+name,
+                 *disposable_properties(),"/usr/bin/sleep","90"],
+                 stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+            pid=None
+            deadline=time.monotonic()+10
+            while time.monotonic()<deadline and child.poll() is None:
+                try:
+                    path=run("/usr/bin/systemctl","--user","show",name,"-p","ControlGroup","--value")
+                    if path and m.user_app_path(path,os.geteuid()) and path.rsplit("/",1)[-1]==name:
+                        created=True
+                        pids=(Path("/sys/fs/cgroup")/path.lstrip("/")/"cgroup.procs").read_text().split()
+                        sleeping=[int(p) for p in pids if birth_identity(int(p))[0]=="observed"
+                                  and birth_identity(int(p))[1][0]=="sleep"]
+                        if len(sleeping)==1:
+                            pid=sleeping[0]
+                            break
+                except (OSError,ValueError,subprocess.SubprocessError):
+                    pass
+                time.sleep(0.1)
+            if pid is None:
+                raise RuntimeError("disposable scope did not start")
+        else:
+            run("/usr/bin/systemd-run","--user","--unit="+name,*disposable_properties(),
+                "--property=Restart=no","/usr/bin/sleep","90")
+            created=True
+            pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
+        exercise_unit(name,pid,"SCOPE" if scope else "SERVICE")
     finally:
-        if created:
-            run("/usr/bin/systemctl","--user","stop",name)
+        try:
+            if created:
+                run("/usr/bin/systemctl","--user","stop",name)
+        finally:
+            if child is not None:
+                if child.poll() is None:
+                    child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=5)
+                child.stderr.close()
 
 
 if __name__=="__main__":
     if sys.argv[1:]==["--disposable-user-unit"]:
         witness()
+    elif sys.argv[1:]==["--disposable-user-scope"]:
+        witness(scope=True)
     else:
         unittest.main()

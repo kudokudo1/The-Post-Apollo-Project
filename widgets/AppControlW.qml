@@ -7603,8 +7603,13 @@ PanelWindow {
 
     ScriptModel {
         id: favoriteResults
+        values: []
 
-        values: {
+        // Favorites records are presentation, not membership or live task authority.
+        // Do not read provider dependencies while the donor is closed.
+        readonly property var presentationCandidate: {
+            if (!appControlWindow.menuOpen)
+                return null;
             const query = searchInput.text.trim().toLowerCase();
             const inCombi = appControlWindow.favoritesScopeMode
                             === appControlWindow.favoritesScopeCombi;
@@ -7657,6 +7662,15 @@ PanelWindow {
                 }
             });
         }
+
+        function publishPresentationCandidate() {
+            if (appControlWindow.menuOpen && presentationCandidate !== null
+                    && presentationCandidate !== undefined)
+                values = presentationCandidate;
+        }
+
+        onPresentationCandidateChanged: publishPresentationCandidate()
+        Component.onCompleted: publishPresentationCandidate()
     }    function resultCount() {
         if (selectedModeIndex === favoritesModeIndex)
             return favoriteResults.values.length;

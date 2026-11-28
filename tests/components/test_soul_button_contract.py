@@ -25,6 +25,24 @@ class SoulButtonContract(unittest.TestCase):
         self.assertNotIn("MouseArea", s)
         self.assertNotIn("Timer {", s)
 
+    def test_shared_information_state(self):
+        s = (ROOT / "components/SoulButton.qml").read_text()
+        for fragment in ("readonly property bool pinned:", "readonly property bool informationOpen:",
+                         "(hovered || pinned)", "selected: informationOpen",
+                         "pinState.held = !pinState.held", "onContextIdChanged: dismissInformation()",
+                         "onVisibleChanged: if (!visible) dismissInformation()",
+                         "onAvailableChanged: if (!available) dismissInformation()",
+                         "onInteractiveChanged: if (!interactive) dismissInformation()",
+                         "onInformationEnabledChanged: if (!informationEnabled) dismissInformation()"):
+            self.assertIn(fragment, s)
+        for file, button in (
+            ("CpuPlusMemoryActuatorPane.qml", "memoryDiagnosticInfo"),
+            ("CpuPlusResourceDiagnosticsPane.qml", "resourceInfoButton"),
+        ):
+            source = (ROOT / "widgets/cpuplus" / file).read_text()
+            self.assertIn(button + ".informationOpen", source)
+            self.assertNotIn(button + ".hovered", source)
+
     def test_vector_artwork(self):
         ns = {"s": "http://www.w3.org/2000/svg"}
         geometries = []

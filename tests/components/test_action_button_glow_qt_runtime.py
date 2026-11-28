@@ -165,18 +165,48 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert kudo.setProperty("width", 42)
         inspect_kudo("Kudo resized", 36)
         assert kudo.property("artworkGlowActive") is True
-        assert kudo.setProperty("selected", True)
+        # Real pointer hover, click-to-pin, then leave; no external selected writes.
+        move(180, 185)
+        assert kudo.property("informationOpen") is True
+        assert kudo.property("pinned") is False
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(180,185))
+        app.processEvents()
+        assert kudo.property("pinned") is True
+        move(450, 210)
+        assert kudo.property("informationOpen") is True
+        assert kudo.property("selected") is True
         inspect_kudo("Kudo selected", 36)
         assert kudo.property("artworkGlowActive") is True
         assert art.property("source").toString().endswith("soul-kudo-compact-active.svg")
         assert kudo.setProperty("visible", False)
         app.processEvents()
         assert kudo.property("artworkGlowActive") is False
+        assert kudo.property("pinned") is False
+        assert kudo.property("informationOpen") is False
         assert kudo.setProperty("visible", True)
         inspect_kudo("Kudo reopened", 36)
         assert kudo.property("artworkGlowActive") is True
-        assert kudo.setProperty("selected", False)
+        move(180, 185)
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(180,185))
+        app.processEvents()
+        assert kudo.property("pinned") is True
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(180,185))
+        app.processEvents()
+        assert kudo.property("pinned") is False
+        assert kudo.property("informationOpen") is True
+        move(450, 210)
+        assert kudo.property("informationOpen") is False
         inspect_kudo("Kudo closed", 36)
+        # A context switch must not retain an unrelated explanation.
+        move(180, 185)
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(180,185))
+        app.processEvents()
+        assert kudo.property("pinned") is True
+        move(450, 210)
+        assert kudo.setProperty("contextId", "test.other")
+        app.processEvents()
+        assert kudo.property("pinned") is False
+        assert kudo.property("informationOpen") is False
         assert art.property("source").toString().endswith("soul-kudo-compact.svg")
         assert kudo.setProperty("available", False)
         inspect_kudo("Kudo disabled", 36)

@@ -1,8 +1,8 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 
-// Kudo//Kudo2 (kudokudo1) / Soul: contextual creator information. The owner retains popup state
-// and click handlers. Use the ordinary ActionButton input and glow lifecycle.
+// Kudo//Kudo2 (kudokudo1) / Soul: contextual creator information.
+// One shared preview/pin state; consumers bind their existing popup visibility.
 ActionButton {
     id: root
     implicitWidth: 28
@@ -11,6 +11,35 @@ ActionButton {
     height: width
     readonly property string soulName: "Kudo//Kudo2"
     readonly property string creatorHandle: "kudokudo1"
+    // Context changes invalidate a pin even if the same button is reused.
+    property string contextId: ""
+    property bool informationEnabled: true
+    readonly property bool pinned: pinState.held
+    readonly property bool informationOpen:
+        informationEnabled && visible && available && interactive
+        && (hovered || pinned)
+    selected: informationOpen
+
+    QtObject {
+        id: pinState
+        property bool held: false
+    }
+    function dismissInformation() { pinState.held = false }
+    onContextIdChanged: dismissInformation()
+    onVisibleChanged: if (!visible) dismissInformation()
+    onAvailableChanged: if (!available) dismissInformation()
+    onInteractiveChanged: if (!interactive) dismissInformation()
+    onInformationEnabledChanged: if (!informationEnabled) dismissInformation()
+
+    // A connection preserves callers' existing onLeftClicked handlers.
+    Connections {
+        target: root
+        function onLeftClicked(mouseEvent) {
+            if (root.informationEnabled && root.visible && root.available && root.interactive)
+                pinState.held = !pinState.held
+        }
+    }
+
     label: "i"
     showLabel: false
     contentPadding: Math.max(2, Math.round(Math.min(width, height) / 7))

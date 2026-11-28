@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'services/kill/owned_cpu_quota.py'
+      - 'services/kill/group_quota_journal.py'
+      - 'services/kill/priority_journal.py'
+      - 'services/kill/resource_state_directory.py'
       - 'services/kill/resource_capability_probe.py'
       - 'tests/cpuplus/test_kill_owned_cpu_quota.py'
       - '.github/workflows/cpuplus-kill-cgroup-quota.yml'

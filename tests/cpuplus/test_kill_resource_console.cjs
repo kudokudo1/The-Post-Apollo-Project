@@ -311,7 +311,7 @@ test("K8e5 swap finite zero, max and restoration have separate semantics",()=>{
     const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
     assert.ok(ui.includes('objectName: "cpuPlusSwapBudgetSlider"'));
     assert.ok(ui.includes('objectName: "cpuPlusSwapExactInput"'));
-    assert.ok(ui.includes('modelData.key!=="restore"'));
+    assert.ok(ui.includes('modelData.key==="restore" ? root.groupCanInspect'));
     assert.ok(ui.includes('editIdentity===root.targetIdentity'));
     assert.ok(ui.includes('NO CAP IS NOT RESTORE'));
 });
@@ -564,4 +564,26 @@ test("K10a3 observed group CPU quota is explicit and cannot grant control",()=>{
     assert.match(ui,/modelData.key==="restore" && root.quotaCanInspect\) root.inspectionRequested\(\)/);
     assert.match(ui,/GROUP CAPACITY UNVERIFIED \/\/ RESTORE LOCKED/);
     assert.doesNotMatch(ui,/prepareQuota\(|confirmQuota\(|startQuota\(/);
+});
+
+test("K11b local group controller evidence remains exact and non-authorizing",()=>{
+    const source=fs.readFileSync(path.resolve(__dirname,"../../services/kill/KillResourceEvidence.js"),"utf8");
+    const decode=new Function(source+"\nreturn decodeLocalLimits;")();
+    const row={device:"8:0",rbps:"33554432",wbps:"max",riops:"15",wiops:"max"};
+    const raw={swap:{state:"observed",max:"9223372036854775807"},
+        tasks:{state:"observed",max:"0",current:"7"},io:{state:"observed",rows:[row]}};
+    assert.deepEqual(decode(raw),raw);
+    assert.deepEqual(decode({...raw,swap:{state:"observed",max:"9223372036854775808"}}).swap,{state:"unavailable"});
+    assert.deepEqual(decode({...raw,swap:{state:"observed",max:"0"}}).swap,{state:"observed",max:"0"});
+    assert.deepEqual(decode({...raw,io:{state:"observed",rows:[row,row]}}).io,{state:"unavailable"});
+    assert.deepEqual(decode({...raw,io:{state:"observed",rows:[]}}).io,{state:"observed",rows:[]});
+    assert.deepEqual(decode({...raw,io:{state:"observed",rows:[{...row,device:"8:00"}]}}).io,{state:"unavailable"});
+    assert.deepEqual(decode({...raw,io:{state:"observed",rows:[{...row,rbps:"0"}]}}).io,{state:"unavailable"});
+    assert.deepEqual(decode({...raw,tasks:{state:"observed",max:"max",current:7}}).tasks,{state:"unavailable"});
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    assert.ok(ui.includes('root.groupLimitSummary("swap","")'));
+    assert.ok(ui.includes('root.groupLimitSummary("tasks","")'));
+    assert.ok(ui.includes('root.groupLimitSummary("io",field.modelData.key)'));
+    assert.ok(ui.includes('RESTORE LOCKED // GROUP NOT OWNED'));
+    assert.doesNotMatch(ui,/prepareGroupLimit\(|confirmGroupLimit\(|startGroupLimit\(/);
 });

@@ -1524,7 +1524,7 @@ test("K9b2 affinity custody validates exact sparse masks, recovery and shared ac
     const restore={...capture,...api.request(owned,"restore",original),serial:3};
     assert.deepEqual(api.consume(owned,restore,envelope(restore,{state:"restored",attempted:true,before:after,after:before,original,journalState:"restored"})),rec);
     assert.match(gate,/if \(req.action==="affinity"\) return confirmAffinity\(req\)/);
-    assert.match(gate,/Qt.resolvedUrl\(isIo \? "io_priority_control.py" : isAffinity \? "affinity_control.py" : "priority_control.py"\)/);
+    assert.match(gate,/Qt.resolvedUrl\(isGroup \? "existing_group_control.py"\s*: isIo \? "io_priority_control.py" : isAffinity \? "affinity_control.py" : "priority_control.py"\)/);
     assert.match(gate,/isAffinity \? Affinity.consume/);
 });
 
@@ -1553,4 +1553,33 @@ test("K9c2 exact I/O priority receipts preserve default and refuse realtime",()=
     assert.match(gate,/if \(req.action==="ioPriority"\) return confirmIoPriority\(req\)/);
     assert.match(gate,/isIo \? IoPriority.consume/);
     assert.match(gate,/if \(isIo\) ioPriorityRecords=Object.assign/);
+});
+
+test("K11d group review and confirmation receipts correlate exact member scope and values",()=>{
+    const api=new Function(read("services/kill/KillGroupReview.js")+"\nreturn {equal,validPlan,decode};")();
+    const target={pid:123,startTicks:456,comm:"child"};
+    const scope={path:"/delegated/workload",mountId:30,device:"1",inode:"2",
+        members:[target,{pid:124,startTicks:457,comm:"peer"}]};
+    const req={...target,serial:1,resource:"groupLimit",operation:"review",kind:"cpu",
+        change:"apply",amount:75000,direction:null,device:null};
+    const original={quota:"max",periodUs:100000},requested={quota:75000,periodUs:100000};
+    const plan={target,scope,control:{kind:"cpu",device:null},operation:"apply",original,current:original,requested};
+    const envelope=(q,extra)=>JSON.stringify({schema:"post-apollo-existing-group-transport-v1",
+        serial:q.serial,pid:q.pid,startTicks:q.startTicks,comm:q.comm,operation:q.operation,...extra});
+    assert.deepEqual(api.decode(req,envelope(req,{state:"reviewed",plan})),plan);
+    assert.equal(api.decode(req,envelope({...req,serial:2},{state:"reviewed",plan})),null);
+    assert.equal(api.decode(req,envelope(req,{state:"reviewed",plan:{...plan,requested:{...requested,quota:1000}}})),null);
+    assert.equal(api.decode(req,envelope(req,{state:"reviewed",plan:{...plan,scope:{...scope,members:[scope.members[1]]}}})),null);
+    assert.equal(api.decode(req,envelope(req,{state:"reviewed",plan:{...plan,scope:{...scope,members:[target,target]}}})),null);
+    assert.equal(api.decode(req,envelope(req,{state:"reviewed",plan:{...plan,original:{quota:9007199254740992,periodUs:100000}}})),null);
+    const confirm={...target,serial:2,operation:"confirm",resource:"groupLimit",plan};
+    const result={state:"applied",current:requested,original,scope};
+    assert.deepEqual(api.decode(confirm,envelope(confirm,{state:"applied",result})),result);
+    assert.equal(api.decode(confirm,envelope(confirm,{state:"applied",result:{...result,scope:{...scope,members:[target]}}})),null);
+    assert.equal(api.decode(confirm,envelope(confirm,{state:"unknown"})),null);
+    assert.match(gate,/plan!==groupReview/);
+    assert.match(gate,/JSON.stringify\(plan.plan\)!==groupPendingBytes/);
+    assert.match(gate,/groupMembersEligible\(req.plan\)/);
+    assert.match(gate,/if \(!result\) groupOutcomeUnknown=true/);
+    assert.match(gate,/if \(req.action==="groupLimit"\) return confirmGroupLimit\(req\)/);
 });

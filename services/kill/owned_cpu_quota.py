@@ -122,9 +122,11 @@ class OwnedCpuQuotaLeaf:
         else:
             requested = quota_request(quota, self.original["periodUs"])
         require(requested != self.current, "no change")
-        if self.snapshot(self.target) != self.current:
+        try:
+            require(self.snapshot(self.target) == self.current, "quota ownership drift")
+        except (OSError, ValueError):
             self.phase = "unknown"
-            raise ValueError("quota ownership drift")
+            raise
         # This is an in-memory attempt fence for this live lease only.
         # Durable write-ahead custody is mandatory before product admission.
         self.phase = "pending_unknown"

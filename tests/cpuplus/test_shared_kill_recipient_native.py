@@ -194,6 +194,9 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
         identity = [child.pid, int(stat[end + 2:].split()[19]),
                     stat[stat.index("(") + 1:end]]
         original = os.getpriority(os.PRIO_PROCESS, child.pid)
+        original_mask = os.sched_getaffinity(child.pid)
+        if len(original_mask)<2:
+            raise SystemExit("Native affinity witness requires at least two allowed CPUs")
         env["POST_APOLLO_KILL_PRIORITY_CHILD"] = json.dumps(identity, separators=(",", ":"))
         try:
             proc = subprocess.run(
@@ -206,8 +209,11 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
             raise SystemExit("Priority gateway native fixture timed out") from exc
         print(proc.stdout)
         if (proc.returncode or "KILL_PRIORITY_NATIVE_PASS" not in proc.stdout
-                or "KILL_PRIORITY_NATIVE_FAIL" in proc.stdout or child.poll() is not None
-                or os.getpriority(os.PRIO_PROCESS, child.pid) != original):
+                or "KILL_PRIORITY_NATIVE_FAIL" in proc.stdout
+                or "KILL_AFFINITY_NATIVE_PASS ROUNDTRIP" not in proc.stdout
+                or child.poll() is not None
+                or os.getpriority(os.PRIO_PROCESS, child.pid) != original
+                or os.sched_getaffinity(child.pid) != original_mask):
             raise SystemExit("Priority gateway native lifecycle failed")
     finally:
         if child.poll() is None:

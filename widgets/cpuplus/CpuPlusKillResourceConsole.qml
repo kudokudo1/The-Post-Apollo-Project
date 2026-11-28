@@ -20,12 +20,16 @@ Item {
     property bool priorityCaptureReady: false
     property bool priorityCaptureBusy: false
     signal priorityCaptureRequested()
+    signal priorityReviewRequested(string operation,int target)
+    readonly property var priorityIntent: selectedKey==="cpu" && selectionReady && priorityCaptureReady
+        ? Draft.priorityIntent(staged,memoryDraftPercent,priorityRecord) : null
+    readonly property bool priorityCanReview: !!priorityIntent
     readonly property bool priorityCanCapture: selectedKey==="cpu" && selectionReady
         && priorityCaptureReady && !hasDraft
     readonly property string priorityCapability: {
         if (priorityCaptureBusy) return "PRIORITY // CHECKING";
         const record=priorityRecord;
-        if (!record) return "PRIORITY // CHECK ORIGINAL AND PERMISSIONS";
+        if (!record) return "PRIORITY // NOT VERIFIED";
         if (record.state==="unknown") return "PRIORITY // RECOVERY REQUIRED";
         if (!record.current || (record.state!=="observed" && record.state!=="managed"))
             return "PRIORITY // EVIDENCE UNAVAILABLE";
@@ -87,11 +91,13 @@ Item {
     }
     function priorityValue() {
         if (Draft.hasValue(staged,"cpu","nice")) return Draft.value(staged,"cpu","nice");
-        const v=exactEvidence ? exactEvidence.niceValue : null;
+        const v=priorityRecord && priorityRecord.current ? priorityRecord.current.nice
+            : exactEvidence ? exactEvidence.niceValue : null;
         return Number.isInteger(v)&&v>=-20&&v<=19 ? v : 0;
     }
     function priorityObserved() {
-        const v=exactEvidence ? exactEvidence.niceValue : null;
+        const v=priorityRecord && priorityRecord.current ? priorityRecord.current.nice
+            : exactEvidence ? exactEvidence.niceValue : null;
         return Number.isInteger(v)&&v>=-20&&v<=19;
     }
     function setAffinity(ids) {
@@ -391,6 +397,8 @@ Item {
                     width: parent.width
                     text: root.selectedKey==="memory"
                         ? "RLIMIT_AS LIMITS VIRTUAL ADDRESS SPACE. RESTORE RETURNS THE ORIGINAL KILL-CAPTURED SOFT LIMIT. REVIEW AND CONFIRM THROUGH THE EXISTING OWNER."
+                        : root.selectedKey==="cpu"
+                        ? "CHECK PRIORITY FIRST. NICE CHANGES ONLY THE LEADER THREAD. REVIEW ONE PRIORITY CHANGE AT A TIME. RESTORE RETURNS THE SAVED ORIGINAL. OTHER CPU DRAFTS ARE NOT APPLIED."
                         : "OFF / MANUAL / AUTO / HOLD ARE DRAFTS ONLY. "
                         + "APPLY REMAINS LOCKED UNTIL THE RESOURCE BACKEND IS VERIFIED."
                     color: Colors.yellow
@@ -1468,16 +1476,24 @@ Item {
             visible: root.selectedKey!=="memory"
             width: parent.width
             height: 32
-            label: root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
-                ? root.priorityCaptureBusy ? "CHECKING PRIORITY" : root.hasDraft
-                    ? "CLEAR DRAFT TO CHECK" : root.priorityRecord ? "REFRESH PRIORITY" : "CHECK PRIORITY"
-                : "APPLY LOCKED // UNVERIFIED"
+            label: root.priorityCanReview
+                ? root.priorityIntent.operation==="restore" ? "RESTORE PRIORITY // REVIEW" : "APPLY PRIORITY // REVIEW"
+                : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
+                    ? root.priorityCaptureBusy ? "CHECKING PRIORITY" : root.hasDraft
+                        ? root.priorityRecord ? "APPLY LOCKED // CHECK DRAFT" : "CLEAR DRAFT TO CHECK"
+                        : root.priorityRecord ? "REFRESH PRIORITY" : "CHECK PRIORITY"
+                    : "APPLY LOCKED // UNVERIFIED"
             labelPixelSize: 10
             normalFace: true
-            accentColor: root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
-                ? Colors.orange : Colors.green
-            available: root.priorityCanCapture
-            onLeftClicked: if (root.priorityCanCapture) root.priorityCaptureRequested()
+            accentColor: root.priorityCanReview ? Colors.green
+                : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
+                    ? Colors.orange : Colors.green
+            available: root.priorityCanReview || root.priorityCanCapture
+            onLeftClicked: {
+                if (root.priorityCanReview)
+                    root.priorityReviewRequested(root.priorityIntent.operation,root.priorityIntent.target);
+                else if (root.priorityCanCapture) root.priorityCaptureRequested();
+            }
         }
         ActionButton {
             objectName: "cpuPlusMemoryApplyReview"

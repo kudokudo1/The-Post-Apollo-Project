@@ -65,6 +65,32 @@ ShellRoot {
             return !!exactRow(pid,ticks,name) && (!isProtected(pid,ticks,name) || fakeOwner.taskDangerActionUnlockMode(
                 exactRow(pid,ticks,name),action)!=="");
         }
+        property bool priorityTestEnabled: false
+        property var priorityRequest: null
+        property var priorityRecord: null
+        property int priorityCaptures: 0
+        property int priorityReviews: 0
+        property int priorityConfirms: 0
+        property int priorityCancels: 0
+        function priorityEligible(pid,ticks,name) {
+            return priorityTestEnabled && !!exactRow(pid,ticks,name) && !isProtected(pid,ticks,name);
+        }
+        function priorityRecordFor(pid,ticks,name) {
+            return priorityTestEnabled && exactRow(pid,ticks,name) ? priorityRecord : null;
+        }
+        function capturePriority(pid,ticks,name) {
+            if (!priorityEligible(pid,ticks,name) || busy || pending) return false;
+            priorityCaptures++;
+            priorityRecord={state:"observed",original:0,current:{nice:0,soft:20,hard:20,scheduler:0,uid:1000}};
+            return true;
+        }
+        function preparePriority(pid,ticks,name,operation,target) {
+            if (!priorityEligible(pid,ticks,name) || busy || pending || !priorityRecord) return false;
+            pending={pid:pid,startTicks:ticks,name:name,action:"priority",operation:operation,
+                expected:priorityRecord.current.nice,target:target,original:priorityRecord.original};
+            priorityReviews++;
+            return true;
+        }
         function currentLimitPercent(pid, ticks, name) { return 100; }
         function toggleOneShotUnlock(pid, ticks, name) {
             if (!exactRow(pid,ticks,name)) return false;
@@ -82,15 +108,20 @@ ShellRoot {
         }
         function cancel() {
             if (!pending || busy) return false;
+            if (pending.action==="priority") priorityCancels++;
+            else cancels++;
             pending = null;
-            cancels++;
             feedback = "CANCELLED";
             return true;
         }
         function confirm() {
             if (!pending || !exactRow(pending.pid,pending.startTicks,pending.name))
                 return false;
-            confirmations++;
+            if (pending.action==="priority") {
+                priorityConfirms++;
+                priorityRecord={state:pending.target===pending.original?"observed":"managed",
+                    original:pending.original,current:{nice:pending.target,soft:20,hard:20,scheduler:0,uid:1000}};
+            } else confirmations++;
             pending = null;
             feedback = "SYNTHETIC CONFIRMATION";
             return true;
@@ -702,6 +733,47 @@ ShellRoot {
                 clearDraft.leftClicked(null);
                 if (!smoke.check(!consolePane.hasDraft && consolePane.taskDraft.kind==="preview",
                         "clear task draft returns to preview")) return;
+                // Exercise the actual recipient controls with a synthetic owner;
+                // the separate native gateway and real kernel tests own effects.
+                fakeOwner.protectTargets=false;
+                fakeGate.priorityTestEnabled=true;
+                cpuFilter.leftClicked(null);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="CHECK PRIORITY",
+                        "explicit capture uses existing footer")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(fakeGate.priorityCaptures===1 && fakeGate.priorityReviews===0
+                        && headerCapability.text.indexOf("ORIGINAL 0")>=0,
+                        "capture only projects original and range")) return;
+                consolePane.stageNumber("cpu","nice",5);
+                consolePane.stageNumber("cpu","quota",50);
+                if (!smoke.check(!applyLocked.available && !view.reviewResourcePriority("apply",5),
+                        "mixed CPU draft refused")) return;
+                clearDraft.leftClicked(null);
+                consolePane.stageNumber("cpu","nice",5);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY PRIORITY // REVIEW"
+                        && fakeGate.priorityConfirms===0,"priority-only draft admits review")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.action==="priority"
+                        && fakeGate.pending.target===5 && fakeGate.priorityReviews===1
+                        && smoke.find(view,"cpuPlusProcessReviewWarning").text.indexOf("SAVED ORIGINAL 0")>=0
+                        && fakeGate.priorityConfirms===0,"priority review carries exact original and target")) return;
+                view.cancelOwned();
+                if (!smoke.check(fakeGate.priorityCancels===1 && fakeGate.priorityConfirms===0,
+                        "cancel sends no priority action")) return;
+                consolePane.stageNumber("cpu","nice",5);
+                applyLocked.leftClicked(null);
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.priorityConfirms===1 && !view.hasOwnedPending
+                        && applyLocked.label==="RESTORE PRIORITY // REVIEW" && applyLocked.available,
+                        "confirmed priority uses owner; restore offered")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.operation==="restore"
+                        && fakeGate.pending.target===0 && fakeGate.priorityConfirms===1,
+                        "restore reviews saved value")) return;
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.priorityConfirms===2 && fakeGate.priorityRecord.current.nice===0
+                        && !view.hasOwnedPending,"restore confirmation delegates once")) return;
+                fakeGate.priorityTestEnabled=false;
                 fakeOwner.protectTargets=true;
                 cpuFilter.leftClicked(null);
                 const header=smoke.find(view,"cpuPlusProcessIdentity");

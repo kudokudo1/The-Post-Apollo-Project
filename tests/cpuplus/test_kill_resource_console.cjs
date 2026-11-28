@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const source=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceDraft.js"),"utf8");
-const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks};")();
+const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent};")();
 test("K8d seven distinct resource categories without imaginary GPU/network actuators",()=>{
     const rows=draft.cards();
     assert.deepEqual(rows.map(x=>x.key),["cpu","memory","swap","disk","threads","gpu","network"]);
@@ -103,8 +103,8 @@ test("K8d3 places modes beside the primary instrument and actions above divider"
     assert.match(ui.slice(clear,review),/accentColor: Colors.red/);
     assert.match(ui.slice(review,divider),/accentColor: Colors.yellow/);
     assert.match(ui.slice(apply),/Colors.orange : Colors.green/);
-    assert.match(ui.slice(apply),/available: root.priorityCanCapture/);
-    assert.match(ui.slice(apply),/onLeftClicked: if \(root.priorityCanCapture\) root.priorityCaptureRequested\(\)/);
+    assert.match(ui.slice(apply),/available: root.priorityCanReview \|\| root.priorityCanCapture/);
+    assert.match(ui.slice(apply),/else if \(root.priorityCanCapture\) root.priorityCaptureRequested\(\)/);
     assert.match(ui,/objectName: "cpuPlusResourceFooterDivider"[\s\S]*?color: Colors.red/);
     assert.ok(ui.includes('objectName: "cpuPlusResourceDraftActionsStrip"'));
     assert.ok(ui.includes('anchors.bottom: draftActionsStrip.top'));
@@ -450,7 +450,7 @@ test("K8e9 GPU and network evidence is explicit, identity-bound and read only",(
     assert.ok(!service.includes("repeat: true"));
 });
 
-test("K9a5a existing footer captures exact priority custody without admitting mutation",()=>{
+test("K9a5 existing footer captures exact priority custody and delegates reviewed intent",()=>{
     const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
     const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
     assert.match(ui,/priorityCanCapture: selectedKey==="cpu" && selectionReady\s*&& priorityCaptureReady && !hasDraft/);
@@ -459,4 +459,26 @@ test("K9a5a existing footer captures exact priority custody without admitting mu
     assert.match(parent,/priorityRecord: workspace.exactTargetAvailable[\s\S]*?workspace.gate.priorityRecordFor\(workspace.selectedPid,\s*workspace.selectedStartTicks,workspace.selectedComm\)/);
     assert.match(parent,/onPriorityCaptureRequested:[\s\S]*?if \(priorityCanCapture && workspace.exactTargetAvailable\)[\s\S]*?workspace.gate.capturePriority\(workspace.selectedPid,\s*workspace.selectedStartTicks,workspace.selectedComm\)/);
     assert.doesNotMatch(ui,/preparePriority\(|confirmPriority\(|startPriority\(/);
+});
+
+test("K9a5b priority review refuses mixed, unowned, irreversible and unchanged drafts",()=>{
+    const rec={state:"observed",original:0,current:{nice:0,soft:20}};
+    const change=draft.stageValue({},"cpu","nice",5);
+    assert.deepEqual(draft.priorityIntent(change,-1,rec),{operation:"apply",target:5});
+    assert.equal(draft.priorityIntent(change,42,rec),null);
+    assert.equal(draft.priorityIntent(draft.stageValue(change,"cpu","quota",50),-1,rec),null);
+    assert.equal(draft.priorityIntent(draft.stageMode(change,"disk","manual"),-1,rec),null);
+    assert.equal(draft.priorityIntent(draft.stageMode(change,"cpu","hold"),-1,rec),null);
+    assert.equal(draft.priorityIntent(change,-1,{...rec,state:"unknown"}),null);
+    assert.equal(draft.priorityIntent(change,-1,{...rec,current:{nice:0,soft:0}}),null);
+    assert.equal(draft.priorityIntent(draft.stageValue({},"cpu","nice",0),-1,rec),null);
+    assert.equal(draft.priorityIntent(draft.stageValue({},"cpu","nice",-1),-1,rec),null);
+    assert.equal(draft.priorityIntent({},-1,rec),null);
+    const managed={state:"managed",original:0,current:{nice:5,soft:20}};
+    assert.deepEqual(draft.priorityIntent({},-1,managed),{operation:"restore",target:0});
+    assert.deepEqual(draft.priorityIntent(draft.stageValue({},"cpu","nice",0),-1,managed),{operation:"restore",target:0});
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(parent,/function reviewResourcePriority\(operation,target\)[\s\S]*?gate.preparePriority\(selectedPid,selectedStartTicks,selectedComm,operation,target\)[\s\S]*?ownedPendingRef=gate.pending/);
+    assert.match(parent,/CHANGE LEADER THREAD NICE/);
+    assert.match(parent,/SAVED ORIGINAL/);
 });

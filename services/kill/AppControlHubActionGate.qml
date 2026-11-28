@@ -4,6 +4,7 @@ import Quickshell.Io
 import "KillPriorityCustody.js" as Priority
 import "KillAffinityCustody.js" as Affinity
 import "KillIoPriorityCustody.js" as IoPriority
+import "KillGroupReview.js" as GroupReview
 
 // AppControl-owned bridge. Hub never receives ProcessControl, TaskSafety,
 // ProcessLimits or raw ProcessTelemetry. Only explicit typed requests and
@@ -34,6 +35,16 @@ Scope {
     property var priorityRecords: ({})
     property var affinityRecords: ({})
     property var ioPriorityRecords: ({})
+    property var groupReview: null
+    property string groupReviewBytes: ""
+    property string groupPendingBytes: ""
+    property bool groupOutcomeUnknown: false
+    onBusyChanged: if (busy) clearGroupReview()
+    onPendingChanged: {
+        if (pending) clearGroupReview();
+        if (!pending) groupPendingBytes="";
+    }
+    onBulkBlockedChanged: if (bulkBlocked) clearGroupReview()
     property var priorityRequest: null
     property int prioritySerial: 0
     property bool priorityExited: false
@@ -168,13 +179,77 @@ Scope {
         }
         return true;
     }
+    function clearGroupReview() {
+        groupReview=null;
+        groupReviewBytes="";
+    }
+    function groupMembersEligible(plan) {
+        return !!plan && plan.scope && Array.isArray(plan.scope.members)
+            && plan.scope.members.length>0
+            && plan.scope.members.every(m=>priorityEligible(m.pid,m.startTicks,m.comm));
+    }
+    function requestGroupReview(pid,birth,name,kind,change,amount,direction,device) {
+        if (busy || pending || groupOutcomeUnknown || !priorityEligible(pid,birth,name)
+            || !GroupReview.control({kind:kind,device:device})
+            || !["apply","restore"].includes(change)) return false;
+        clearGroupReview();
+        return startPriority({pid:pid,startTicks:birth,comm:name,resource:"groupLimit",
+            operation:"review",kind:kind,change:change,amount:amount,direction:direction,device:device});
+    }
+    // Review output is not a pending action. The requesting UI must claim
+    // the exact returned reference while its selection is still current.
+    function claimGroupReview(plan) {
+        if (busy || pending || groupOutcomeUnknown || !plan || plan!==groupReview
+            || JSON.stringify(plan)!==groupReviewBytes || !groupMembersEligible(plan)) return false;
+        const bytes=groupReviewBytes;
+        const exact=JSON.parse(bytes);
+        clearGroupReview();
+        groupPendingBytes=bytes;
+        pending={pid:exact.target.pid,startTicks:exact.target.startTicks,name:exact.target.comm,
+            action:"groupLimit",plan:exact};
+        feedback="REVIEW ALL AFFECTED GROUP MEMBERS // NOT EXECUTED";
+        return true;
+    }
+    function confirmGroupLimit(req) {
+        if (busy || !req || req!==pending || groupOutcomeUnknown || req.action!=="groupLimit"
+            || !groupPendingBytes || JSON.stringify(req.plan)!==groupPendingBytes
+            || !groupMembersEligible(req.plan)) {
+            finishRequest("GROUP REVIEW OR SAFETY STATE CHANGED // REFUSED");
+            return false;
+        }
+        if (!startPriority({pid:req.pid,startTicks:req.startTicks,comm:req.name,
+                resource:"groupLimit",operation:"confirm",plan:JSON.parse(groupPendingBytes)})) {
+            finishRequest("GROUP HELPER UNAVAILABLE // NO ACTION");
+            return false;
+        }
+        return true;
+    }
+    function finishGroupTransport(req,raw) {
+        const result=GroupReview.decode(req,raw);
+        priorityRequest=null;
+        if (req.operation==="review") {
+            finishRequest(result && groupMembersEligible(result)
+                ? "GROUP SCOPE OBSERVED // REVIEW REQUIRED" : "GROUP SCOPE UNAVAILABLE // REFUSED");
+            if (result && groupMembersEligible(result)) {
+                groupReviewBytes=JSON.stringify(result);
+                groupReview=result;
+            }
+        } else {
+            if (!result) groupOutcomeUnknown=true;
+            finishRequest(result ? "GROUP KERNEL AND JOURNAL VERIFIED"
+                : "GROUP OUTCOME UNKNOWN // NO RETRY");
+            refreshOwner.restart();
+        }
+    }
     function startPriority(plan) {
         if (busy || priorityRequest) return false;
         const isAffinity=plan.resource==="affinity";
         const isIo=plan.resource==="ioPriority";
-        if (plan.resource!==undefined && !isAffinity && !isIo) return false;
-        const label=isIo ? "I/O PRIORITY" : isAffinity ? "AFFINITY" : "PRIORITY";
-        const url=String(Qt.resolvedUrl(isIo ? "io_priority_control.py" : isAffinity ? "affinity_control.py" : "priority_control.py"));
+        const isGroup=plan.resource==="groupLimit";
+        if (plan.resource!==undefined && !isAffinity && !isIo && !isGroup) return false;
+        const label=isGroup ? "GROUP LIMIT" : isIo ? "I/O PRIORITY" : isAffinity ? "AFFINITY" : "PRIORITY";
+        const url=String(Qt.resolvedUrl(isGroup ? "existing_group_control.py"
+            : isIo ? "io_priority_control.py" : isAffinity ? "affinity_control.py" : "priority_control.py"));
         if (!url.startsWith("file:///")) return false;
         let path;
         try { path=decodeURIComponent(url.slice(7)); } catch(error) { return false; }
@@ -183,7 +258,8 @@ Scope {
         priorityTimedOut=false; priorityExitCode=-1; priorityExitStatus=-1;
         priorityOutput=""; priorityErrors="";
         busy=true;
-        feedback=label+(plan.operation==="capture" ? " // CAPTURING ORIGINAL"
+        feedback=label+(plan.operation==="review" ? " // CHECKING AFFECTED MEMBERS"
+            : plan.operation==="capture" ? " // CAPTURING ORIGINAL"
             : " // VERIFYING KERNEL RESULT");
         priorityWatchdog.restart();
         priorityProcess.exec(["/usr/bin/python3","-B",path,"--request",JSON.stringify(priorityRequest)]);
@@ -193,6 +269,11 @@ Scope {
         if (!priorityRequest || !priorityExited || !priorityOutDone || !priorityErrDone) return;
         priorityWatchdog.stop();
         const req=priorityRequest;
+        if (req.resource==="groupLimit") {
+            const valid=!priorityTimedOut && priorityExitCode===0 && priorityExitStatus===0 && !priorityErrors.trim();
+            finishGroupTransport(req,valid ? priorityOutput : null);
+            return;
+        }
         const k=Priority.key(req.pid,req.startTicks,req.comm);
         const isAffinity=req.resource==="affinity";
         const isIo=req.resource==="ioPriority";
@@ -219,7 +300,8 @@ Scope {
         repeat: false
         onTriggered: {
             gate.priorityTimedOut=true;
-            gate.feedback=(gate.priorityRequest && gate.priorityRequest.resource==="ioPriority"
+            gate.feedback=(gate.priorityRequest && gate.priorityRequest.resource==="groupLimit"
+                ? "GROUP LIMIT" : gate.priorityRequest && gate.priorityRequest.resource==="ioPriority"
                 ? "I/O PRIORITY" : gate.priorityRequest && gate.priorityRequest.resource==="affinity"
                 ? "AFFINITY" : "PRIORITY")+" TIMEOUT // DRAINING";
             priorityProcess.running=false;
@@ -356,11 +438,12 @@ Scope {
         if (busy) return false;
         if (pending) {
             const row = exactRow(pending.pid,pending.startTicks,pending.name);
-            if (row && pending.action!=="priority" && pending.action!=="affinity" && pending.action!=="ioPriority")
+            if (row && pending.action!=="priority" && pending.action!=="affinity" && pending.action!=="ioPriority" && pending.action!=="groupLimit")
                 safetyOwner.relockDangerAction(row,
                     actionLockKind(pending.action));
         }
         pending = null;
+        clearGroupReview();
         feedback = "CANCELLED // NO ACTION";
         return true;
     }
@@ -373,6 +456,7 @@ Scope {
         if (req.action==="priority") return confirmPriority(req);
         if (req.action==="affinity") return confirmAffinity(req);
         if (req.action==="ioPriority") return confirmIoPriority(req);
+        if (req.action==="groupLimit") return confirmGroupLimit(req);
         const kind = actionLockKind(req.action);
         if (!kind) { pending=null; feedback="UNSUPPORTED ACTION"; return false; }
         if (safetyOwner.requiresDangerUnlock(row)

@@ -11,6 +11,13 @@ var placements = [
         location: "BOTTOM DOCK // BESIDE TRASH",
         source: "modules/PrismDock.qml",
         definitions: 0
+    },
+    {
+        id: "soul-popup",
+        name: "SOUL // INFORMATION",
+        location: "APP CONTROL / CPU++ // KILL // PROCESS INFORMATION",
+        source: "components/SoulPopup.qml",
+        definitions: 0
     }
 ];
 

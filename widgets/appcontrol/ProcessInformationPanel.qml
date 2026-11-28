@@ -22,7 +22,7 @@ SoulPopup {
     readonly property real argumentsMinimum: Math.min(28, argumentsNeed)
     // Only the two variable-length bodies consume flexible space. Titles, purpose
     // and technical fields remain stationary at every supported panel size.
-    readonly property real fixedHeight: 2 * inset + headerHeight + 5 * gap
+    readonly property real fixedHeight: 2 * inset + headerHeight + bodyGap + 4 * gap
         + identity.implicitHeight + purposeBlock.implicitHeight
         + technicalBlock.implicitHeight + scopeFrame.chromeHeight + argumentsFrame.chromeHeight
     naturalHeight: fixedHeight + scopeNeed + argumentsNeed

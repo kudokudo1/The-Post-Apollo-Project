@@ -141,17 +141,21 @@ test("diagnostics button opens and closes an actual index within this widget",()
     assert.match(widget,/text: modelData\.definitions/);
 });
 
-test("placement index includes exactly the currently installed Prism context",()=>{
+test("placement index includes exactly the currently installed Prism contexts",()=>{
     assert.match(widget,/import "\.\.\/services\/prism\/PrismIndex\.js" as PrismIndex/);
     assert.match(widget,/PrismIndex\.registered\(\)/);
     const entries=context.registered();
-    assert.equal(entries.length,1);
+    assert.equal(entries.length,2);
     assert.equal(entries[0].id,"post-apollo");
     assert.equal(entries[0].name,"POST APOLLO");
     assert.equal(entries[0].location,"BOTTOM DOCK // BESIDE TRASH");
     assert.equal(entries[0].definitions,0);
     assert.equal(entries[0].source,"modules/PrismDock.qml");
     assert.ok(fs.existsSync(path.join(repo,entries[0].source)));
+    assert.equal(entries[1].id,"soul-popup");
+    assert.equal(entries[1].source,"components/SoulPopup.qml");
+    assert.equal(entries[1].definitions,0);
+    assert.ok(fs.existsSync(path.join(repo,entries[1].source)));
     assert.match(shell,/PrismDock\s*\{/);
     assert.match(shell,/PrismW\s*\{/);
     const changed=context.registered();
@@ -210,7 +214,7 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
     const copy=atlas.mapZones();
     copy[0].entries[0].name="EDIT";
     assert.equal(atlas.mapZones()[0].entries[0].name,"APP CONTROL");
-    assert.equal(context.registered().length,1,"Atlas does not fabricate Prism registrations");
+    assert.equal(context.registered().length,2,"Atlas does not fabricate Prism registrations");
 });
 
 test("Atlas is a functional guide with normal navigation buttons, not just a dock schematic",()=>{
@@ -252,4 +256,28 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.match(file("widgets/CpuPlusW.qml"),/collectionSource: KillBackend\.KillStore/);
     assert.match(file("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/TaskManagerView\s*\{/);
     assert.match(file("widgets/appcontrol/AppControlTaskHost.qml"),/controller\.killModeIndex/);
+});
+
+test("Soul header reuses the one Prism window and compact widget divider proportions",()=>{
+    const popup=file("components/SoulPopup.qml");
+    const route=file("components/PrismPopupRoute.qml");
+    const info=file("widgets/appcontrol/ProcessInformationPanel.qml");
+    assert.match(popup,/PrismButton\s*\{/);
+    assert.match(popup,/objectName: "soulPopupPrism"/);
+    assert.match(popup,/available: PrismPopupRoute.hostAvailable/);
+    assert.match(popup,/selected: PrismPopupRoute.menuOpen/);
+    assert.match(popup,/onLeftClicked: PrismPopupRoute.toggleRequested\(\)/);
+    assert.ok(popup.indexOf("PrismButton {")<popup.indexOf("ResizeCubeButton {"));
+    assert.match(popup,/parent.width - prism.width - cube.width - close.width - 3 \* parent.spacing/);
+    assert.match(route,/pragma Singleton/);
+    assert.match(file("components/qmldir"),/singleton PrismPopupRoute 1.0 PrismPopupRoute.qml/);
+    assert.match(shell,/target: PrismPopupRoute\s+property: "menuOpen"\s+value: prismWindow.menuOpen/);
+    assert.match(shell,/function onToggleRequested\(\) \{ prismWindow.toggle\(\) \}/);
+    assert.equal((shell.match(/\bPrismW\s*\{/g)||[]).length,1);
+    assert.match(popup,/Math.round\(header.height \* 12 \/ 56\)/);
+    assert.match(popup,/Math.round\(header.height \* 6 \/ 56\)/);
+    assert.match(popup,/Math.round\(header.height \* 8 \/ 56\)/);
+    assert.match(popup,/Math.round\(header.height \* 2 \/ 56\)/);
+    assert.match(popup,/y: headerDivider.y \+ headerDivider.height \+ root.bodyGap/);
+    assert.match(info,/2 \* inset \+ headerHeight \+ bodyGap \+ 4 \* gap/);
 });

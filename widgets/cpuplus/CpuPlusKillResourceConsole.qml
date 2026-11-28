@@ -15,6 +15,29 @@ Item {
     property string inspectionStatus: "NOT INSPECTED"
     property bool inspectionBusy: false
     signal inspectionRequested()
+    // Read-only custody and permission evidence from the shared action gate.
+    property var priorityRecord: null
+    property bool priorityCaptureReady: false
+    property bool priorityCaptureBusy: false
+    signal priorityCaptureRequested()
+    readonly property bool priorityCanCapture: selectedKey==="cpu" && selectionReady
+        && priorityCaptureReady && !hasDraft
+    readonly property string priorityCapability: {
+        if (priorityCaptureBusy) return "PRIORITY // CHECKING";
+        const record=priorityRecord;
+        if (!record) return "PRIORITY // CHECK ORIGINAL AND PERMISSIONS";
+        if (record.state==="unknown") return "PRIORITY // RECOVERY REQUIRED";
+        if (!record.current || (record.state!=="observed" && record.state!=="managed"))
+            return "PRIORITY // EVIDENCE UNAVAILABLE";
+        const s=record.current;
+        const floor=20-s.soft;
+        const saved="ORIGINAL "+String(record.original);
+        if (!Number.isInteger(s.soft) || s.soft<1 || s.soft>40
+                || Math.min(record.original,s.nice)<floor
+                || (floor===19 && s.nice===19))
+            return saved+" // NO REVERSIBLE RANGE";
+        return saved+" // NICE "+String(floor)+" TO 19";
+    }
     readonly property var exactInspection: inspectionResult && inspectionResult.key===targetIdentity ? inspectionResult : null
     function observationLabel(value) {
         return (value || "not_inspected").replace(/_/g," ").toUpperCase();
@@ -316,8 +339,9 @@ Item {
                 height: 13
                 text: root.selectedKey==="memory"
                     ? "EXISTING LIMIT OWNER // CONFIRMATION REQUIRED"
+                    : root.selectedKey==="cpu" ? root.priorityCapability
                     : "CAPABILITY / WRITE PERMISSION // NOT VERIFIED"
-                color: Colors.yellow
+                color: root.selectedKey==="cpu" ? Colors.orange : Colors.yellow
                 font.pixelSize: 9
                 elide: Text.ElideRight
             }
@@ -1444,11 +1468,16 @@ Item {
             visible: root.selectedKey!=="memory"
             width: parent.width
             height: 32
-            label: "APPLY LOCKED // UNVERIFIED"
+            label: root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
+                ? root.priorityCaptureBusy ? "CHECKING PRIORITY" : root.hasDraft
+                    ? "CLEAR DRAFT TO CHECK" : root.priorityRecord ? "REFRESH PRIORITY" : "CHECK PRIORITY"
+                : "APPLY LOCKED // UNVERIFIED"
             labelPixelSize: 10
             normalFace: true
-            accentColor: Colors.green
-            available: false
+            accentColor: root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
+                ? Colors.orange : Colors.green
+            available: root.priorityCanCapture
+            onLeftClicked: if (root.priorityCanCapture) root.priorityCaptureRequested()
         }
         ActionButton {
             objectName: "cpuPlusMemoryApplyReview"

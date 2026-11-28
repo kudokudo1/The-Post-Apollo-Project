@@ -116,7 +116,14 @@ class LocalJournalFiles:
     @classmethod
     def _read(cls, fd, context, target):
         record = cls._load_named(fd, context, filename(context, target))
-        return None if record is None else cls.validate_record(record, context, target)
+        return None if record is None else cls._validate_loaded(record, context, target)
+
+    @classmethod
+    def _validate_loaded(cls, record, context, target):
+        try:
+            return cls.validate_record(record, context, target)
+        except (ValueError, TypeError, KeyError, UnicodeError, AttributeError) as exc:
+            raise JournalRefused("invalid existing journal") from exc
 
     @classmethod
     def _load_named(cls, fd, context, name):
@@ -189,7 +196,7 @@ class ProcessJournalFiles(LocalJournalFiles):
         name = process_filename(context, target)
         record = cls._load_named(fd, context, name)
         if record is not None:
-            cls.validate_record(record, context, target)
+            cls._validate_loaded(record, context, target)
         matches = []
         with os.scandir(fd) as entries:
             for index, entry in enumerate(entries):
@@ -213,7 +220,7 @@ class ProcessJournalFiles(LocalJournalFiles):
                     require(len(matches) == 1 and record is None, "duplicate process custody")
         if matches:
             old_name, old_record = matches[0]
-            cls.validate_record(old_record, context, target)
+            cls._validate_loaded(old_record, context, target)
             return old_name, old_record
         return name, record
 

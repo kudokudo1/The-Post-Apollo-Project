@@ -7,7 +7,7 @@ import stat
 
 def private_state_directory(name):
     if name not in ("post-apollo-kill-priority", "post-apollo-kill-affinity",
-                    "post-apollo-kill-io-priority"):
+                    "post-apollo-kill-io-priority", "post-apollo-kill-group-quota"):
         raise ValueError("unknown resource state directory")
     uid = os.geteuid()
     if uid == 0 or uid != os.getuid():

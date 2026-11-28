@@ -670,6 +670,13 @@ PanelWindow {
         });
     }
 
+    // Ordering slots are presentation state, not process identity authority.
+    function updateKillTaskOrderForSnapshot(rows) {
+        if (!menuOpen || selectedModeIndex !== killModeIndex)
+            return;
+        appendNewKillTaskOrderIds(rows);
+    }
+
     function appendNewKillTaskOrderIds(rows) {
         const source = Array.isArray(rows) ? rows : [];
         const known = ({});
@@ -945,7 +952,7 @@ PanelWindow {
             appControlWindow.prepareTaskSnapshot();
         }
         function onSnapshotOrdering(rows) {
-            appControlWindow.appendNewKillTaskOrderIds(rows);
+            appControlWindow.updateKillTaskOrderForSnapshot(rows);
         }
         function onSnapshotStage(stage, sequence, startMs, rowCount) {
             appControlWindow.traceTaskSnapshotDuration(stage, sequence, startMs, rowCount);
@@ -27915,8 +27922,12 @@ PanelWindow {
 
             saveInputForMode(selectedModeIndex);
             selectedModeIndex = reopenMode;
-            if (selectedModeIndex === killModeIndex)
+            if (selectedModeIndex === killModeIndex) {
+                // Keep existing slots on a recent reopen; append currently
+                // eligible newcomers once rather than recording hidden arrivals.
+                updateKillTaskOrderForSnapshot(taskRows);
                 fireKillRailOnce();
+            }
             restoreInputForMode(selectedModeIndex);
             openStage = traceAppControlOpen("mode-restore", openTrace, openStage);
             const selectionStart = openStage;

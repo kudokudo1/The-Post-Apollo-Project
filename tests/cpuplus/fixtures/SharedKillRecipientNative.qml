@@ -117,6 +117,31 @@ ShellRoot {
             affinityReviews++;
             return true;
         }
+        property bool ioTestEnabled: false
+        property var ioRecord: null
+        property int ioCaptures: 0
+        property int ioReviews: 0
+        property int ioConfirms: 0
+        property int ioCancels: 0
+        function ioPriorityEligible(pid,ticks,name) {
+            return ioTestEnabled && !!exactRow(pid,ticks,name) && !isProtected(pid,ticks,name);
+        }
+        function ioPriorityRecordFor(pid,ticks,name) {
+            return ioTestEnabled && exactRow(pid,ticks,name) ? ioRecord : null;
+        }
+        function captureIoPriority(pid,ticks,name) {
+            if (!ioPriorityEligible(pid,ticks,name) || busy || pending) return false;
+            ioCaptures++;
+            ioRecord={state:"observed",original:0,current:{raw:0,uid:1000}};
+            return true;
+        }
+        function prepareIoPriority(pid,ticks,name,operation,target) {
+            if (!ioPriorityEligible(pid,ticks,name) || busy || pending || !ioRecord) return false;
+            pending={pid:pid,startTicks:ticks,name:name,action:"ioPriority",operation:operation,
+                expectedSnapshot:ioRecord.current,target:target,original:ioRecord.original};
+            ioReviews++;
+            return true;
+        }
         function currentLimitPercent(pid, ticks, name) { return 100; }
         function toggleOneShotUnlock(pid, ticks, name) {
             if (!exactRow(pid,ticks,name)) return false;
@@ -136,6 +161,7 @@ ShellRoot {
             if (!pending || busy) return false;
             if (pending.action==="priority") priorityCancels++;
             else if (pending.action==="affinity") affinityCancels++;
+            else if (pending.action==="ioPriority") ioCancels++;
             else cancels++;
             pending = null;
             feedback = "CANCELLED";
@@ -152,6 +178,10 @@ ShellRoot {
                 affinityConfirms++;
                 affinityRecord={state:pending.target.join(",")===pending.original.join(",")?"observed":"managed",
                     original:pending.original.slice(),current:Object.assign({},pending.expectedSnapshot,{cpus:pending.target.slice()})};
+            } else if (pending.action==="ioPriority") {
+                ioConfirms++;
+                ioRecord={state:pending.target===pending.original?"observed":"managed",
+                    original:pending.original,current:{raw:pending.target,uid:1000}};
             } else confirmations++;
             pending = null;
             feedback = "SYNTHETIC CONFIRMATION";
@@ -851,6 +881,46 @@ ShellRoot {
                         && fakeGate.affinityRecord.current.cpus.join(",")==="0,2,8",
                         "affinity restore confirmed once")) return;
                 fakeGate.affinityTestEnabled=false;
+                fakeGate.ioTestEnabled=true;
+                diskFilter.leftClicked(null);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="CHECK I/O PRIORITY",
+                        "disk capture uses existing footer")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(fakeGate.ioCaptures===1 && fakeGate.ioReviews===0
+                        && headerCapability.text.indexOf("DEFAULT (NONE)")>=0,
+                        "default I/O class captured without inventing level 4")) return;
+                consolePane.stageIoClass("best_effort");
+                consolePane.stageIoLevel(2);
+                consolePane.stageBandwidth("read","budget",40);
+                if (!smoke.check(!applyLocked.available && !view.reviewResourceIoPriority("apply",16386),
+                        "mixed disk priority and bandwidth refused")) return;
+                clearDraft.leftClicked(null);
+                consolePane.stageIoClass("best_effort");
+                consolePane.stageIoLevel(2);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY I/O PRIORITY // REVIEW",
+                        "isolated disk intent uses existing review")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.action==="ioPriority"
+                        && fakeGate.pending.target===16386 && fakeGate.ioConfirms===0
+                        && smoke.find(view,"cpuPlusProcessReviewWarning").text.indexOf("SAVED ORIGINAL DEFAULT (NONE)")>=0,
+                        "review carries exact original default and new class")) return;
+                view.cancelOwned();
+                if (!smoke.check(fakeGate.ioCancels===1 && fakeGate.ioConfirms===0,
+                        "disk review cancel dispatches nothing")) return;
+                consolePane.stageIoClass("idle");
+                applyLocked.leftClicked(null);
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.ioConfirms===1 && !view.hasOwnedPending
+                        && fakeGate.ioRecord.current.raw===24576
+                        && applyLocked.label==="RESTORE I/O PRIORITY // REVIEW",
+                        "IDLE apply preserves default restoration")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.operation==="restore"
+                        && fakeGate.pending.target===0,"restore exact default raw zero")) return;
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.ioConfirms===2 && !view.hasOwnedPending
+                        && fakeGate.ioRecord.current.raw===0,"default restore confirmed once")) return;
+                fakeGate.ioTestEnabled=false;
                 fakeOwner.protectTargets=true;
                 cpuFilter.leftClicked(null);
                 const header=smoke.find(view,"cpuPlusProcessIdentity");

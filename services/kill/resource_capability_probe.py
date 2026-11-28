@@ -186,7 +186,43 @@ def open_group(path, expected_mount):
         raise
 
 
-def observe_cpu_group(pid):
+def sample_group_limits(fd):
+    """Read only local controller values; retain exact decimal text for QML.
+
+    Missing controllers and unsupported rows are individually unavailable.
+    An empty io.max is not proof of an available device or effective capacity.
+    No device selection, writes, or ownership inference.
+    """
+    from cgroup_limit_values import limit_token, number, parse_io
+    result = {}
+    for kind, name in (("swap", "memory.swap.max"), ("tasks", "pids.max")):
+        try:
+            value = limit_token(group_fd_read(fd, name).strip())
+            entry = {"state": "observed", "max": str(value)}
+            if kind == "tasks":
+                entry["current"] = str(number(group_fd_read(fd, "pids.current").strip()))
+            result[kind] = entry
+        except (OSError, ValueError):
+            result[kind] = {"state": "unavailable"}
+    try:
+        rows = parse_io(group_fd_read(fd, "io.max"))
+        if len(rows) > 32:
+            raise ValueError("too many I/O rows")
+        result["io"] = {"state": "observed", "rows": [
+            {"device": dev, **{field: str(value) for field, value in values.items()}}
+            for dev, values in sorted(rows.items())
+        ]}
+    except (OSError, ValueError):
+        result["io"] = {"state": "unavailable"}
+    return result
+
+
+def stable_group_limits(first, second):
+    return {key: first[key] if first[key] == second[key] else {"state": "unavailable"}
+            for key in ("swap", "tasks", "io")}
+
+
+def observe_cpu_group(pid, include_limits=False):
     """Read-only group scope evidence, NEVER an ownership or write grant.
 
     One apparent member is not proof of exclusive delegation. The result is
@@ -222,6 +258,8 @@ def observe_cpu_group(pid):
                     cpu_max_value(group_fd_read(fd, "cpu.max")))
 
         first = sample()
+        limits_first = sample_group_limits(fd) if include_limits else None
+        limits_second = sample_group_limits(fd) if include_limits else None
         second = sample()
         if first != second or pid not in second[0]:
             raise ValueError("group evidence changed")
@@ -245,6 +283,8 @@ def observe_cpu_group(pid):
                       localCpuMax=quota,
                       classification="root" if path=="/" else
                           "shared_or_nested" if len(members)!=1 or descendants else "single_member_snapshot")
+        if include_limits:
+            result["localLimits"] = stable_group_limits(limits_first, limits_second)
     except (OSError, ValueError, UnicodeError, OverflowError):
         # No partial scope is authoritative. No fallback to guessed paths.
         pass
@@ -324,7 +364,7 @@ def observe(pid, birth, comm):
         sources[group]["cgroup_v2"] = cstate
         for name in names:
             sources[group][name] = source_observation(os.path.join(directory,name)) if directory else "unavailable"
-    group_scope = observe_cpu_group(pid) if directory else {"state":"unavailable", "scope":"cgroup",
+    group_scope = observe_cpu_group(pid, include_limits=True) if directory else {"state":"unavailable", "scope":"cgroup",
         "writePermission":"not_verified", "ownership":"not_established", "mutationAdmitted":False}
     sources["gpu"]["per_process_gpu_control"] = "not_verified"
     sources["network"]["per_process_bandwidth_control"] = "not_verified"

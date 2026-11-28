@@ -630,10 +630,16 @@ ShellRoot {
                 const priorInspection=consolePane.inspectionResult;
                 consolePane.inspectionResult={key:consolePane.targetIdentity,cpuGroup:{
                     state:"observed",classification:"shared_or_nested",memberCount:2,descendantCount:1,
-                    localCpuMax:{quota:75000,periodUs:100000},ownership:"not_established",mutationAdmitted:false}};
+                    localCpuMax:{quota:75000,periodUs:100000},ownership:"not_established",mutationAdmitted:false,
+                    localLimits:{swap:{state:"observed",max:"0"},tasks:{state:"observed",max:"16",current:"7"},
+                        io:{state:"observed",rows:[{device:"8:0",rbps:"33554432",wbps:"max",riops:"15",wiops:"max"}]}}}};
                 if (!smoke.check(quotaRestore.label==="REFRESH GROUP"
                         && consolePane.quotaGroupSummary.indexOf("75000 / 100000")>=0
                         && consolePane.quotaGroupSummary.indexOf("2 PROCESSES / 1 DESCENDANTS")>=0
+                        && consolePane.groupLimitSummary("swap","").indexOf("0 B")>=0
+                        && consolePane.groupLimitSummary("tasks","").indexOf("CURRENT 7 TASKS")>=0
+                        && consolePane.groupLimitSummary("io","read").indexOf("33554432 B/s")>=0
+                        && consolePane.groupLimitSummary("io","write").indexOf("NO LOCAL CAP")>=0
                         && !applyLocked.available && fakeGate.preparations===0,
                         "group evidence is visible without quota admission")) return;
                 consolePane.inspectionResult=priorInspection;
@@ -699,7 +705,7 @@ ShellRoot {
                 const readRestore=smoke.find(view,"cpuPlusBandwidth-read-restore");
                 const writeRestore=smoke.find(view,"cpuPlusBandwidth-write-restore");
                 if (!smoke.check(readSlider && writeSlider && readMax && writeMax && readRestore && writeRestore
-                        && !readRestore.available && !writeRestore.available
+                        && readRestore.available && writeRestore.available && readRestore.label==="CHECK GROUP" && writeRestore.label==="CHECK GROUP"
                         && consolePane.bandwidthChoice("read").kind==="preview"
                         && consolePane.bandwidthChoice("write").kind==="preview",
                         "both disk rate controls open with unstaged previews and locked restore")) return;
@@ -760,7 +766,7 @@ ShellRoot {
                 const swapMax=smoke.find(view,"cpuPlusSwapChoice-uncapped");
                 const swapRestore=smoke.find(view,"cpuPlusSwapChoice-restore");
                 if (!smoke.check(swapSlider && swapSlider.adjustable && swapZero && swapMax
-                        && swapRestore && !swapRestore.available && !consolePane.hasDraft,
+                        && swapRestore && swapRestore.available && swapRestore.label==="CHECK GROUP" && !consolePane.hasDraft,
                         "swap opens ready with no draft and restoration locked")) return;
                 swapSlider.valueRequested(512);
                 if (!smoke.check(consolePane.swapDraft.mib===512 && consolePane.reviewLines[0].includes("512 MiB"),
@@ -786,7 +792,7 @@ ShellRoot {
                 const taskMax=smoke.find(view,"cpuPlusTaskChoice-uncapped");
                 const taskRestore=smoke.find(view,"cpuPlusTaskChoice-restore");
                 if (!smoke.check(taskMinus && taskPlus && taskInput && taskMax && taskRestore
-                        && taskMinus.available && taskPlus.available && !taskRestore.available
+                        && taskMinus.available && taskPlus.available && taskRestore.available && taskRestore.label==="CHECK GROUP"
                         && !consolePane.hasDraft && consolePane.taskDraft.kind==="preview",
                         "task budget opens ready, no default draft")) return;
                 taskMinus.leftClicked(null);

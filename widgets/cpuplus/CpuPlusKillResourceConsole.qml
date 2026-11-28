@@ -262,6 +262,26 @@ Item {
             +"GROUP // "+String(quotaGroup.memberCount)+" PROCESSES / "
             +String(quotaGroup.descendantCount)+" DESCENDANTS";
     }
+    readonly property bool groupCanInspect: selectionReady && !inspectionBusy
+        && ["cpu","swap","disk","threads"].includes(selectedKey)
+    function groupLimitSummary(kind,direction) {
+        if (inspectionBusy) return "GROUP // CHECKING";
+        if (!quotaGroupObserved) return "GROUP // "+(exactInspection ? "EVIDENCE UNAVAILABLE" : "NOT INSPECTED");
+        const entry=quotaGroup.localLimits && quotaGroup.localLimits[kind];
+        const scope="GROUP // "+quotaGroup.memberCount+" PROCESSES / "+quotaGroup.descendantCount+" DESCENDANTS";
+        if (!entry || entry.state!=="observed") return "LOCAL LIMIT // UNAVAILABLE\n"+scope;
+        if (kind==="swap")
+            return "LOCAL SWAP.MAX // "+(entry.max==="max"?"NO LOCAL CAP":entry.max+" B")+"\n"+scope;
+        if (kind==="tasks")
+            return "LOCAL PIDS.MAX // "+(entry.max==="max"?"NO LOCAL CAP":entry.max)
+                +" / CURRENT "+entry.current+" TASKS\n"+scope;
+        const field=direction==="read"?"rbps":"wbps";
+        const label=direction==="read"?"READ":"WRITE";
+        // Show bounded configured rows; do not select a device from these values.
+        const rows=entry.rows.slice(0,4).map(row=>row.device+" // "+(row[field]==="max"?"NO LOCAL CAP":row[field]+" B/s"));
+        return "LOCAL IO.MAX "+label+" // "+(rows.length?rows.join("\n"):"NO CONFIGURED DEVICE ROWS")
+            +(entry.rows.length>4?"\n+"+(entry.rows.length-4)+" MORE DEVICE ROWS":"")+"\n"+scope;
+    }
     readonly property var quotaDraft: Draft.quotaChoice(staged)
     readonly property int quotaMaximum: Draft.quotaRange(staged,allowedCpuIds)
     function quotaPreviewPercent() { return quotaDraft.kind==="uncapped" ? 75 : quotaDraft.percent; }
@@ -797,15 +817,16 @@ Item {
                                                 objectName: "cpuPlusBandwidth-"+field.modelData.key+"-"+modelData.key
                                                 width: Math.max(1,(bandwidthChoices.width-2*bandwidthChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.label
+                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
                                                 accentColor: Colors.blue
-                                                available: root.selectionReady && root.modeFor("disk")==="manual" && modelData.key!=="restore"
+                                                available: modelData.key==="restore" ? root.groupCanInspect : root.selectionReady && root.modeFor("disk")==="manual"
                                                 selected: field.bandwidthField && root.modeFor("disk")==="manual" && field.bandwidth.kind===modelData.key
                                                 onLeftClicked: {
                                                     if (!available) return;
+                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
                                                     if (modelData.key==="budget") root.stageBandwidth(field.modelData.key,"budget",root.bandwidthPreview(field.modelData.key));
                                                     else if (modelData.key==="uncapped") root.stageBandwidth(field.modelData.key,"uncapped",0);
                                                 }
@@ -816,10 +837,11 @@ Item {
                                         width: parent.width
                                         visible: field.bandwidthField
                                         height: visible ? implicitHeight : 0
-                                        text: !field.bandwidthField ? "" : field.bandwidth.kind==="preview"
+                                        text: !field.bandwidthField ? "" : (field.bandwidth.kind==="preview"
                                             ? "64 MiB/s // PREVIEW, NOT OBSERVED"
                                             : field.bandwidth.kind==="uncapped" ? "DRAFT // NO LOCAL CAP"
-                                            : "DRAFT // "+field.bandwidth.mib+" MiB/s"
+                                            : "DRAFT // "+field.bandwidth.mib+" MiB/s")
+                                            +"\n"+root.groupLimitSummary("io",field.modelData.key)+"\nRESTORE LOCKED // GROUP NOT OWNED"
                                         color: Colors.white
                                         font.pixelSize: 9
                                         wrapMode: Text.Wrap
@@ -1051,15 +1073,16 @@ Item {
                                                 objectName: "cpuPlusTaskChoice-"+modelData.key
                                                 width: Math.max(1,(taskChoices.width-2*taskChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.label
+                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
                                                 accentColor: Colors.omnitrix
-                                                available: root.selectionReady && modelData.key!=="restore"
+                                                available: modelData.key==="restore" ? root.groupCanInspect : root.selectionReady
                                                 selected: root.taskDraft.kind===modelData.key
                                                 onLeftClicked: {
                                                     if (!available) return;
+                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
                                                     if (modelData.key==="budget") root.stageTasks("budget",root.taskPreviewCount());
                                                     else if (modelData.key==="uncapped") root.stageTasks("uncapped",0);
                                                 }
@@ -1084,7 +1107,7 @@ Item {
                                     }
                                     GohuText {
                                         width: parent.width
-                                        text: "GROUP COUNT / MEMBERSHIP UNVERIFIED. NO CAP IS NOT RESTORE. RESTORE LOCKED."
+                                        text: root.groupLimitSummary("tasks","")+"\nNO CAP IS NOT RESTORE. RESTORE LOCKED // GROUP NOT OWNED."
                                         color: Colors.yellow
                                         font.pixelSize: 9
                                         wrapMode: Text.Wrap
@@ -1144,17 +1167,18 @@ Item {
                                                     objectName: "cpuPlusSwapChoice-"+modelData.key
                                                     width: Math.max(1,(swapButtons.width-swapButtons.columnSpacing)/2)
                                                     height: 28
-                                                    label: modelData.label
+                                                    label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                     labelPixelSize: 9
                                                     labelMinimumPixelSize: 7
                                                     normalFace: true
                                                     accentColor: Colors.yellow
-                                                    available: root.selectionReady && modelData.key!=="restore"
+                                                    available: modelData.key==="restore" ? root.groupCanInspect : root.selectionReady
                                                     selected: modelData.key==="uncapped" ? root.swapDraft.kind==="uncapped"
                                                         : modelData.key==="zero" ? root.swapDraft.kind==="budget" && root.swapDraft.mib===0
                                                         : modelData.key==="budget" && root.swapDraft.kind==="budget" && root.swapDraft.mib>0
                                                     onLeftClicked: {
                                                         if (!available) return;
+                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
                                                         if (modelData.key==="zero") root.stageSwap("budget",0);
                                                         else if (modelData.key==="uncapped") root.stageSwap("uncapped",0);
                                                         else if (modelData.key==="budget") root.stageSwap("budget",Math.max(1,root.swapPreviewMiB()));
@@ -1217,7 +1241,7 @@ Item {
                                     }
                                     GohuText {
                                         width: parent.width
-                                        text: "0 DOES NOT PURGE EXISTING SWAP. NO CAP IS NOT RESTORE. RESTORE LOCKED // ORIGINAL NOT CAPTURED."
+                                        text: root.groupLimitSummary("swap","")+"\n0 DOES NOT PURGE EXISTING SWAP. RESTORE LOCKED // GROUP NOT OWNED."
                                         color: Colors.yellow
                                         wrapMode: Text.Wrap
                                         font.pixelSize: 9

@@ -43,7 +43,41 @@ function decodeCpuGroup(g) {
     if (g.classification!==classification || !value || !Number.isSafeInteger(value.periodUs)
         || value.periodUs<1000 || value.periodUs>1000000
         || (value.quota!=="max" && (!Number.isSafeInteger(value.quota)||value.quota<1000))) return null;
-    return {state:"observed",classification:classification,memberCount:g.memberCount,
+    const result={state:"observed",classification:classification,memberCount:g.memberCount,
         descendantCount:g.descendantCount,localCpuMax:{quota:value.quota,periodUs:value.periodUs},
         ownership:"not_established",mutationAdmitted:false};
+    if (g.localLimits) result.localLimits=decodeLocalLimits(g.localLimits);
+    return result;
+}
+
+// Decimal strings retain exact 64-bit controller evidence without JS rounding.
+function exactLimit(v,allowMax,positive) {
+    if (allowMax && v==="max") return true;
+    if (typeof v!=="string" || !/^(0|[1-9][0-9]{0,18})$/.test(v)
+        || (positive && v==="0")) return false;
+    return v.length<19 || v<="9223372036854775807";
+}
+function decodeLocalLimits(value) {
+    const unavailable={state:"unavailable"};
+    const result={swap:unavailable,tasks:unavailable,io:unavailable};
+    if (!value || typeof value!=="object") return result;
+    if (value.swap && value.swap.state==="observed" && exactLimit(value.swap.max,true,false))
+        result.swap={state:"observed",max:value.swap.max};
+    if (value.tasks && value.tasks.state==="observed"
+        && exactLimit(value.tasks.max,true,false) && exactLimit(value.tasks.current,false,false))
+        result.tasks={state:"observed",max:value.tasks.max,current:value.tasks.current};
+    const io=value.io;
+    if (!io || io.state!=="observed" || !Array.isArray(io.rows) || io.rows.length>32) return result;
+    const fields=["rbps","wbps","riops","wiops"];
+    const seen=[];
+    const rows=[];
+    for (const row of io.rows) {
+        if (!row || typeof row.device!=="string" || !/^[1-9][0-9]{0,6}:(0|[1-9][0-9]{0,6})$/.test(row.device)
+            || seen.includes(row.device) || row.device.split(":").some(n=>Number(n)>=1048576)
+            || fields.some(k=>!exactLimit(row[k],true,true))) return result;
+        seen.push(row.device);
+        rows.push({device:row.device,rbps:row.rbps,wbps:row.wbps,riops:row.riops,wiops:row.wiops});
+    }
+    result.io={state:"observed",rows:rows};
+    return result;
 }

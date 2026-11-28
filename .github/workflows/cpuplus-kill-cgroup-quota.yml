@@ -9,6 +9,7 @@ on:
       - 'services/kill/priority_journal.py'
       - 'services/kill/resource_state_directory.py'
       - 'services/kill/resource_capability_probe.py'
+      - 'services/kill/cgroup_limit_values.py'
       - 'tests/cpuplus/test_kill_owned_cpu_quota.py'
       - '.github/workflows/cpuplus-kill-cgroup-quota.yml'
   workflow_dispatch:

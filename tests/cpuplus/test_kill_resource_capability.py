@@ -12,6 +12,7 @@ from unittest import mock
 
 HERE=pathlib.Path(__file__).resolve()
 SOURCE=HERE.parents[2]/"services"/"kill"/"resource_capability_probe.py"
+sys.path.insert(0,str(SOURCE.parent))
 spec=importlib.util.spec_from_file_location("resource_capability_probe",SOURCE)
 cap=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cap)
@@ -164,6 +165,40 @@ class ProbeTest(unittest.TestCase):
                 with mock.patch.object(cap,"cgroup_directory",return_value=("missing",None)):
                     with mock.patch.object(cap,"drm_fdinfo",return_value="not_observed"):
                         self.assertEqual(cap.observe(99,1,"x")["state"],"stale_during_observation")
+
+    def test_group_limit_exact_values_and_independent_missing_controller(self):
+        values={"memory.swap.max":"0\n","pids.max":"max\n","pids.current":"7\n",
+                "io.max":"8:0 rbps=33554432 wbps=max riops=15 wiops=max\n"}
+        with mock.patch.object(cap,"group_fd_read",side_effect=lambda fd,name:values[name]):
+            result=cap.sample_group_limits(123)
+        self.assertEqual(result["swap"],{"state":"observed","max":"0"})
+        self.assertEqual(result["tasks"],{"state":"observed","max":"max","current":"7"})
+        self.assertEqual(result["io"]["rows"],[{"device":"8:0","rbps":"33554432","wbps":"max","riops":"15","wiops":"max"}])
+        def missing(fd,name):
+            if name=="memory.swap.max":
+                raise FileNotFoundError(name)
+            return values[name]
+        with mock.patch.object(cap,"group_fd_read",side_effect=missing):
+            result=cap.sample_group_limits(123)
+        self.assertEqual(result["swap"],{"state":"unavailable"})
+        self.assertEqual(result["tasks"]["state"],"observed")
+
+    def test_group_limit_drift_is_independently_unavailable(self):
+        before={"swap":{"state":"observed","max":"0"},"tasks":{"state":"observed","max":"16","current":"2"},
+                "io":{"state":"observed","rows":[]}}
+        after=dict(before,tasks={"state":"observed","max":"16","current":"3"})
+        result=cap.stable_group_limits(before,after)
+        self.assertEqual(result["tasks"],{"state":"unavailable"})
+        self.assertEqual(result["swap"],before["swap"])
+        self.assertEqual(result["io"],before["io"])
+
+    def test_group_io_evidence_bound_and_exact_decimal(self):
+        values={"memory.swap.max":"9223372036854775807","pids.max":"0","pids.current":"1",
+                "io.max":"\n".join(f"8:{i} rbps=1" for i in range(33))}
+        with mock.patch.object(cap,"group_fd_read",side_effect=lambda fd,name:values[name]):
+            result=cap.sample_group_limits(123)
+        self.assertEqual(result["swap"]["max"],"9223372036854775807")
+        self.assertEqual(result["io"],{"state":"unavailable"})
 
 if __name__=="__main__":
     unittest.main()

@@ -60,10 +60,13 @@ test("To-do's exact portrait levels and sizing function own Prism geometry",()=>
         assert.equal(target.width,w,level+" width");
         assert.equal(target.height,h,level+" height");
     }
-    assert.match(panel,/direction: "down"/);
-    assert.match(panel,/direction: "up"/);
-    assert.match(panel,/available: root\.chassisLevel !== "compact"/);
-    assert.match(panel,/available: root\.chassisLevel !== "large"/);
+    assert.equal((panel.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(panel,/\bResizeButton\s*\{/);
+    const cube=panel.slice(panel.indexOf("ResizeCubeButton {"),panel.indexOf("ResizeCubeButton {")+650);
+    assert.match(cube,/width: prismToolbar\.controlWidth/);
+    assert.match(cube,/onLeftClicked:\s*\{\s*if \(root\.chassisLevel === "large"\)\s*root\.chassisLevel = "compact";\s*else\s*root\.expandChassis\(\);/);
+    assert.deepEqual(Array.from(policy.levels).map(level =>
+        level==="large"?"compact":policy.step(level,1)),["expanded","large","compact"]);
 });
 
 test("Prism inherits Trash's actual 165-pixel vertical reserve",()=>{
@@ -85,7 +88,7 @@ test("Prism inherits Trash's actual 165-pixel vertical reserve",()=>{
 
 test("Full Prism uses standard window controls but claims no invented dictionary",()=>{
     assert.match(panel,/WindowPanelFrame\s*\{/);
-    assert.match(panel,/ResizeButton\s*\{/);
+    assert.match(panel,/ResizeCubeButton\s*\{/);
     assert.match(panel,/CloseButton\s*\{/);
     assert.match(panel,/borderWidth: 1/);
     assert.match(panel,/PrismHelpContent\s*\{/);

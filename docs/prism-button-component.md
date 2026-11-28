@@ -51,9 +51,13 @@ header title, divider, index-card borders and source label use one border
 identity, not copied color values. This does **not** replace the Prism
 button's multicolored ray/glow artwork with a monochrome image.
 
-The header follows the operator's exact one-row right-to-left order:
-close, reload, compact `COLOR // SYNTAGMA` badge, diagnostics, resize up,
-resize down. The title uses the remaining width. At all three chassis
+The header follows the one-row right-to-left order:
+close, reload, compact `COLOR // SYNTAGMA` badge, diagnostics, and the shared
+`ResizeCubeButton` (V14-A pilot, replacing both directional arrows at the
+operator's request). It retains the existing toolbar control width (up to 28px).
+A left click cycles compact → expanded → large → compact using the existing
+chassis policy; the cycle is a provisional Prism-only interaction, not a new
+universal resize rule. The title uses the remaining width. At all three chassis
 sizes Prism grows upward from Trash's shared bottom edge (85px above the
 screen), rather than hanging from the top of the screen. The shared
 `PrismBorderGlow` component reads the same spectral stops and corner

@@ -191,7 +191,7 @@ PanelWindow {
                     id: prismSourceIndicator
                     objectName: "prismSourceIndicator"
                     width: Math.max(0, Math.min(94, prismHeader.width
-                        - 5 * prismToolbar.controlWidth - prismToolbar.spacing * 5 - 45))
+                        - 4 * prismToolbar.controlWidth - prismToolbar.spacing * 4 - 45))
                     height: prismToolbar.controlWidth
                     radius: 0
                     color: Colors.dark
@@ -221,22 +221,16 @@ PanelWindow {
                     Accessible.description: "Registered Prism locations index"
                     onToggleRequested: root.indexOpen = !root.indexOpen
                 }
-                ResizeButton {
-                    id: expandPrismButton
+                ResizeCubeButton {
+                    id: prismResizeButton
+                    objectName: "prismResizeButton"
                     width: prismToolbar.controlWidth
-                    direction: "up"
-                    available: root.chassisLevel !== "large"
-                    onResizeRequested: function(delta) {
-                        if (delta === 1) root.expandChassis();
-                    }
-                }
-                ResizeButton {
-                    id: collapsePrismButton
-                    width: prismToolbar.controlWidth
-                    direction: "down"
-                    available: root.chassisLevel !== "compact"
-                    onResizeRequested: function(delta) {
-                        if (delta === -1) root.collapseChassis();
+                    Accessible.name: "Cycle Prism window size"
+                    onLeftClicked: {
+                        if (root.chassisLevel === "large")
+                            root.chassisLevel = "compact";
+                        else
+                            root.expandChassis();
                     }
                 }
             }

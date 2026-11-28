@@ -326,3 +326,42 @@ function affinityIntent(staged,memoryPercent,record) {
     return {operation:record.state==="managed"&&sameAffinityMask(target,record.original)?"restore":"apply",
         target:target.slice()};
 }
+
+// Raw kernel NONE/default must not be silently converted to BEST EFFORT 4.
+function validIoRaw(n) {
+    return Number.isInteger(n)&&(n===0||(n>=16384&&n<=16391)||n===24576);
+}
+function ioCustody(record) {
+    return !!record&&(record.state==="observed"||record.state==="managed")
+        &&validIoRaw(record.original)&&record.current&&validIoRaw(record.current.raw);
+}
+function ioRawLabel(n) {
+    return n===0?"DEFAULT (NONE)":n===24576?"IDLE"
+        :validIoRaw(n)?"BEST EFFORT "+String(n-16384):"UNAVAILABLE";
+}
+function ioDisplay(staged,record) {
+    if (hasValue(staged,"disk","ioPriority")||!ioCustody(record)) return ioPriority(staged);
+    const n=record.current.raw;
+    return n===0?{kind:"default"}:n===24576?{kind:"idle"}:{kind:"best_effort",level:n-16384};
+}
+function ioIntent(staged,memoryPercent,record) {
+    if (memoryPercent!==-1||!ioCustody(record)) return null;
+    const keys=Object.keys(staged);
+    let target;
+    if (!keys.length&&record.state==="managed") target=record.original;
+    else {
+        if (keys.length!==1||keys[0]!=="disk"||staged.disk.mode!=="manual"
+            ||!staged.disk.values||Object.keys(staged.disk.values).length!==1
+            ||!hasValue(staged,"disk","ioPriority")) return null;
+        const p=staged.disk.values.ioPriority;
+        if (!p) return null;
+        if (p.kind==="idle") target=24576;
+        else if (p.kind==="best_effort"&&Number.isInteger(p.level)&&p.level>=0&&p.level<=7)
+            target=16384+p.level;
+        else return null;
+    }
+    if (!validIoRaw(target)||target===record.current.raw) return null;
+    const restore=record.state==="managed"&&target===record.original;
+    if (target===0&&!restore) return null;
+    return {operation:restore?"restore":"apply",target:target};
+}

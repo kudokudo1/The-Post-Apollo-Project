@@ -306,3 +306,67 @@ def confirm(approved, journal=None):
         journal._write(lock,ctx,key,record)
         return dict(state="restored" if requested==original else "applied",current=requested,
                     original=original,scope=scope)
+
+
+# One request per existing shared resource subprocess. No daemon or replay.
+TRANSPORT_SCHEMA = "post-apollo-existing-group-transport-v1"
+
+
+def json_safe(value):
+    if type(value) is int:
+        return abs(value) <= 2**53 - 1
+    if type(value) is dict:
+        return all(json_safe(v) for v in value.values())
+    if type(value) is list:
+        return all(json_safe(v) for v in value)
+    return value is None or type(value) in (str, bool)
+
+
+def transport(request):
+    reply = {"schema": TRANSPORT_SCHEMA, "state": "refused"}
+    phase = None
+    try:
+        require(type(request) is dict and json_safe(request), "invalid transport request")
+        serial, pid, birth, comm, phase = (request.get(k) for k in
+            ("serial", "pid", "startTicks", "comm", "operation"))
+        target = identity(pid, birth, comm)
+        require(type(serial) is int and 0 < serial < 2**53
+                and request.get("resource") == "groupLimit"
+                and phase in ("review", "confirm"), "invalid transport operation")
+        reply.update(serial=serial, pid=pid, startTicks=birth, comm=comm, operation=phase)
+        if phase == "review":
+            require(set(request) == {"serial","pid","startTicks","comm","operation",
+                "resource","kind","change","amount","direction","device"}, "invalid review envelope")
+            plan = review(target, request["kind"], request["change"], request["amount"],
+                          request["direction"], request["device"])
+            require(json_safe(plan), "exact values outside UI representation")
+            reply.update(state="reviewed", plan=plan)
+        else:
+            require(set(request) == {"serial","pid","startTicks","comm","operation",
+                "resource","plan"}, "invalid confirm envelope")
+            plan = request["plan"]
+            require(type(plan) is dict and plan.get("target") == target, "review target mismatch")
+            result = confirm(plan)
+            require(json_safe(result), "exact receipt outside UI representation")
+            reply.update(state=result["state"], result=result)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+        # Once confirmation is attempted, never infer whether a write occurred.
+        reply.update(state="unknown" if phase == "confirm" else "refused",
+                     error=str(exc)[:512])
+    return reply
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Explicit existing-group review and confirmation")
+    parser.add_argument("--request", required=True)
+    args = parser.parse_args()
+    try:
+        request = json.loads(args.request) if len(args.request) <= 32768 else None
+    except ValueError:
+        request = None
+    print(json.dumps(transport(request), separators=(",", ":"), ensure_ascii=True))
+
+
+if __name__ == "__main__":
+    main()

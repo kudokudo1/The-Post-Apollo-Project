@@ -7439,16 +7439,14 @@ PanelWindow {
         // remove/insert churn.
         objectProp: "id"
         values: []
-    }
 
-    // Keep the last presentation while hidden, without reevaluating the
-    // filter/order binding or publishing new model diffs. Authoritative
-    // KillStore.rows, histories, alerts and the shared action gate stay live.
-    // The target-property form of Binding does not evaluate while disabled.
-    Binding {
-        when: appControlWindow.menuOpen
-        restoreMode: Binding.RestoreNone
-        killTaskResults.values: {
+        // A null candidate means no presentation publication, not empty rows.
+        // Branch before reading telemetry, search or ordering dependencies.
+        // The last visible result stays retained; authoritative rows stay live.
+        readonly property var presentationCandidate: {
+            if (!appControlWindow.menuOpen)
+                return null;
+
             // Never ask ScriptModel to diff/reorder live KILL rows during a
             // NORMAL <-> HUNTER transition. The crash backtrace lands in
             // QQmlDelegateModel::_q_itemsMoved()/QAbstractItemModel::rowsMoved.
@@ -7485,6 +7483,15 @@ PanelWindow {
                 rows, appControlWindow.killTaskOrderPositions
             );
         }
+
+        function publishPresentationCandidate() {
+            if (appControlWindow.menuOpen && presentationCandidate !== null
+                    && presentationCandidate !== undefined)
+                values = presentationCandidate;
+        }
+
+        onPresentationCandidateChanged: publishPresentationCandidate()
+        Component.onCompleted: publishPresentationCandidate()
     }
 
     ScriptModel {

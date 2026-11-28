@@ -27,6 +27,10 @@ The prototype swatches are replaced with the existing Colors.qml values
 perimeter persist; standard interaction fills are retained. A narrow dark
 contrast backing is shown only on bright fills. The separate three-color
 halo is drawn from the same strokes and viewBox beneath the unmodified core.
+The shared artwork occupies the full allocation (iconScale 1.0); all three
+SVG planes share a tighter -6 -3 76 76 viewBox with room for the halo.
+The V14-A coordinates, stroke widths and stacking remain unchanged. At 28px,
+the colored core is approximately 23px across, rather than the previous 12px.
 No detached effect sources, per-frame timer, or new resize engine. Static
 SVG rings approximate a soft halo; native appearance is subject to operator
 acceptance. The core SVG is authoritative; keep glow and contrast geometry

@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const source=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceDraft.js"),"utf8");
-const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent,affinityIntent,affinityCustody,validAffinityMask,sameAffinityMask,ioIntent,ioDisplay,ioRawLabel};")();
+const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent,affinityIntent,affinityCustody,validAffinityMask,sameAffinityMask,ioIntent,ioDisplay,ioRawLabel,groupIntent};")();
 test("K8d seven distinct resource categories without imaginary GPU/network actuators",()=>{
     const rows=draft.cards();
     assert.deepEqual(rows.map(x=>x.key),["cpu","memory","swap","disk","threads","gpu","network"]);
@@ -561,7 +561,7 @@ test("K10a3 observed group CPU quota is explicit and cannot grant control",()=>{
     assert.equal(decode({...group,localCpuMax:{quota:"max",periodUs:100000}}).localCpuMax.quota,"max");
     const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
     assert.match(ui,/quotaGroup: exactInspection \? exactInspection.cpuGroup : null/);
-    assert.match(ui,/modelData.key==="restore" && root.quotaCanInspect\) root.inspectionRequested\(\)/);
+    assert.match(ui,/modelData.key==="restore" && root.quotaCanInspect\)[\s\S]*?root.requestGroupRestore\("cpu",null\)[\s\S]*?root.inspectionRequested\(\)/);
     assert.match(ui,/GROUP CAPACITY UNVERIFIED \/\/ RESTORE LOCKED/);
     assert.doesNotMatch(ui,/prepareQuota\(|confirmQuota\(|startQuota\(/);
 });
@@ -586,4 +586,36 @@ test("K11b local group controller evidence remains exact and non-authorizing",()
     assert.ok(ui.includes('root.groupLimitSummary("io",field.modelData.key)'));
     assert.ok(ui.includes('RESTORE LOCKED // GROUP NOT OWNED'));
     assert.doesNotMatch(ui,/prepareGroupLimit\(|confirmGroupLimit\(|startGroupLimit\(/);
+});
+
+test("K11e four exact group intents require isolated draft, observed period and explicit device",()=>{
+    const intent=(s,k,p=100000,d="")=>draft.groupIntent(s,-1,k,p,d);
+    const cpu=draft.stageQuota({},"budget",75,400);
+    assert.deepEqual(intent(cpu,"cpu"),{kind:"cpu",change:"apply",amount:75000,direction:null,device:null});
+    assert.equal(intent(cpu,"cpu",0),null);
+    assert.equal(intent(draft.stageQuota({},"budget",1,100),"cpu",1001),null);
+    assert.equal(intent(draft.stageValue(cpu,"cpu","nice",5),"cpu"),null);
+    assert.equal(intent(draft.stageQuota({},"budget",25601,30000),"cpu"),null);
+    assert.equal(intent(draft.stageQuota({},"uncapped",0,100),"cpu").amount,"max");
+    assert.equal(intent(draft.stageSwap({},"budget",0),"swap").amount,0);
+    assert.equal(intent(draft.stageSwap({},"uncapped",0),"swap").amount,"max");
+    assert.equal(intent(draft.stageTasks({},"budget",16),"threads").amount,16);
+    const read=draft.stageBandwidth({},"read","budget",32);
+    assert.equal(intent(read,"disk"),null);
+    assert.deepEqual(intent(read,"disk",100000,"8:0"),{kind:"io",change:"apply",amount:32,direction:"read",device:"8:0"});
+    assert.equal(intent(read,"disk",100000,"8:00"),null);
+    assert.equal(intent(draft.stageBandwidth(read,"write","budget",64),"disk",100000,"8:0"),null);
+    assert.equal(intent(draft.stageIoPriority(read,"idle",0),"disk",100000,"8:0"),null);
+    assert.equal(draft.groupIntent(cpu,20,"cpu",100000,""),null);
+    assert.equal(intent({},"cpu"),null);
+    assert.equal(intent(draft.stageMode(cpu,"cpu","auto"),"cpu"),null);
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(ui,/root.groupReviewClaimRequested\(\)/);
+    assert.match(ui,/objectName: "cpuPlusGroupDeviceSelector"/);
+    assert.match(parent,/groupReviewIdentity===resourceConsole.targetIdentity/);
+    assert.match(parent,/groupReviewSerial>=0 && gate.prioritySerial===groupReviewSerial/);
+    assert.match(parent,/gate.claimGroupReview\(plan\)/);
+    assert.match(parent,/plan.scope.members.map\(m=>m.comm/);
+    assert.match(parent,/onSelectedKeyChanged: workspace.abandonGroupReview\(\)/);
 });

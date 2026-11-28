@@ -15,6 +15,12 @@ ShellRoot {
     property int original: 0
     property int requested: 0
     property var baseline: null
+    property var originalMask: []
+    property var affinityBaseline: null
+    property var narrowMask: []
+    function affinityRecord() { return gate.affinityRecordFor(identity[0],identity[1],identity[2]); }
+    function captureMask() { return gate.captureAffinity(identity[0],identity[1],identity[2]); }
+    function prepareMask(operation,cpus) { return gate.prepareAffinity(identity[0],identity[1],identity[2],operation,cpus); }
     function row(birth,name) {
         return {_taskRecord:true,pid:identity[0],startTicks:birth,comm:name,user:"ci-child"};
     }
@@ -34,8 +40,7 @@ ShellRoot {
     }
     function pass(label) {
         console.log("KILL_PRIORITY_NATIVE_PASS " + label);
-        done=true;
-        Qt.quit();
+        phase=5;
     }
     TaskSafety { id: safety }
     QtObject {
@@ -119,6 +124,53 @@ ShellRoot {
                 if (!smoke.check(JSON.stringify(smoke.record())===smoke.baseline && !gate.pending,
                     "real original restoration readback")) return;
                 smoke.pass("ROUNDTRIP");
+            } else if (smoke.phase===5 && !gate.busy) {
+                gate.bulkBlocked=true;
+                if (!smoke.check(!smoke.captureMask(),"affinity bulk exclusion")) return;
+                gate.bulkBlocked=false;
+                if (!smoke.check(!smoke.prepareMask("apply",[0]) && smoke.captureMask()
+                    && gate.busy && !smoke.capture() && !smoke.captureMask(),
+                    "affinity capture shares priority busy gate")) return;
+                smoke.phase=6;
+            } else if (smoke.phase===6 && !gate.busy) {
+                const rec=smoke.affinityRecord();
+                if (!smoke.check(rec && rec.state==="observed" && rec.original.length>=2
+                    && JSON.stringify(rec.original)===JSON.stringify(rec.current.cpus),
+                    "real affinity mask with at least two CPUs")) return;
+                smoke.originalMask=rec.original.slice();
+                smoke.narrowMask=[rec.original[rec.original.length-1]];
+                smoke.affinityBaseline=JSON.stringify(rec);
+                if (!smoke.check(!smoke.prepareMask("apply",[]) &&
+                    !smoke.prepareMask("apply",[1048576]) &&
+                    smoke.prepareMask("apply",smoke.narrowMask) && gate.cancel()
+                    && JSON.stringify(smoke.affinityRecord())===smoke.affinityBaseline,
+                    "invalid masks refused and review cancellation does not dispatch")) return;
+                if (!smoke.check(smoke.prepareMask("apply",smoke.narrowMask) && gate.confirm()
+                    && gate.busy && !gate.confirm() && !smoke.capture(),
+                    "one affinity dispatch excludes priority")) return;
+                smoke.phase=7;
+            } else if (smoke.phase===7 && !gate.busy) {
+                const rec=smoke.affinityRecord();
+                if (!smoke.check(rec && rec.state==="managed"
+                    && JSON.stringify(rec.current.cpus)===JSON.stringify(smoke.narrowMask)
+                    && JSON.stringify(rec.original)===JSON.stringify(smoke.originalMask)
+                    && !gate.pending,"actual narrowed mask verified")) return;
+                if (!smoke.check(smoke.captureMask(),"explicit fresh helper capture")) return;
+                smoke.phase=8;
+            } else if (smoke.phase===8 && !gate.busy) {
+                const rec=smoke.affinityRecord();
+                if (!smoke.check(rec && rec.state==="managed"
+                    && JSON.stringify(rec.original)===JSON.stringify(smoke.originalMask)
+                    && smoke.prepareMask("restore",smoke.originalMask) && gate.confirm(),
+                    "recover original and review restore")) return;
+                smoke.phase=9;
+            } else if (smoke.phase===9 && !gate.busy) {
+                if (!smoke.check(JSON.stringify(smoke.affinityRecord())===smoke.affinityBaseline
+                    && JSON.stringify(smoke.record())===smoke.baseline && !gate.pending,
+                    "restore mask and preserve independent priority record")) return;
+                console.log("KILL_AFFINITY_NATIVE_PASS ROUNDTRIP");
+                smoke.done=true;
+                Qt.quit();
             }
         }
     }

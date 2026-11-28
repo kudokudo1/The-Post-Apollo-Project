@@ -25,6 +25,46 @@ class ManagerTest(unittest.TestCase):
         self.assertFalse(m.user_app_path("/user.slice/user-1001.slice/user@1001.service/app.slice/app-a.scope",1000))
         self.assertFalse(m.user_app_path("/system.slice/app-a.service",1000))
 
+    def test_public_bus_command_is_pinned_and_nonactivating(self):
+        from types import SimpleNamespace
+        import stat
+        runtime=SimpleNamespace(st_mode=stat.S_IFDIR|0o700,st_uid=1000)
+        socket=SimpleNamespace(st_mode=stat.S_IFSOCK|0o600,st_uid=1000)
+        result=SimpleNamespace(returncode=0,stdout='s ":1.7"\\n',stderr="")
+        with mock.patch.object(m.os,"geteuid",return_value=1000), \
+             mock.patch.object(m.os,"getuid",return_value=1000), \
+             mock.patch.object(m.os,"stat",side_effect=[runtime,socket]), \
+             mock.patch.object(m.subprocess,"run",return_value=result) as run:
+            self.assertEqual(m.owner(),":1.7")
+            args=run.call_args.args[0]
+            self.assertIn("--address=unix:path=/run/user/1000/bus",args)
+            self.assertIn("--auto-start=no",args)
+            self.assertIn("--allow-interactive-authorization=no",args)
+            self.assertEqual(args[-2:],["s",m.BUS])
+            self.assertEqual(run.call_args.kwargs["timeout"],2)
+
+    def test_bus_failure_preserves_bounded_diagnostic_and_refuses(self):
+        from types import SimpleNamespace
+        import stat
+        runtime=SimpleNamespace(st_mode=stat.S_IFDIR|0o700,st_uid=1000)
+        socket=SimpleNamespace(st_mode=stat.S_IFSOCK|0o600,st_uid=1000)
+        result=SimpleNamespace(returncode=1,stdout="",stderr="Call failed: NameHasNoOwner\\n"+"x"*500)
+        with mock.patch.object(m.os,"geteuid",return_value=1000), \
+             mock.patch.object(m.os,"getuid",return_value=1000), \
+             mock.patch.object(m.os,"stat",side_effect=[runtime,socket]), \
+             mock.patch.object(m.subprocess,"run",return_value=result) as run:
+            with self.assertRaisesRegex(ValueError,"NameHasNoOwner") as refusal:
+                m.owner()
+            self.assertLess(len(str(refusal.exception)),360)
+            run.assert_called_once()
+        with mock.patch.object(m.os,"geteuid",return_value=1000), \
+             mock.patch.object(m.os,"getuid",return_value=1000), \
+             mock.patch.object(m.os,"stat",side_effect=[runtime,SimpleNamespace(st_mode=stat.S_IFREG,st_uid=1000)]), \
+             mock.patch.object(m.subprocess,"run") as run:
+            with self.assertRaises(ValueError):
+                m.owner()
+            run.assert_not_called()
+
     def test_exact_scalar_mapping_and_no_device_route(self):
         cpu=g.normalize_control("cpu")
         swap=g.normalize_control("swap")

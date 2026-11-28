@@ -27,7 +27,7 @@ Scope {
     property int limitDispatchSerial: 0
     property int probeExitCode: -1
 
-    // Same shared action gate owns both the baseline and subprocess lifecycle.
+    // Shared action gate projects durable helper custody and owns subprocess lifecycle.
     // No UI admission is enabled until restoration lifetime is qualified.
     property var priorityRecords: ({})
     property var priorityRequest: null
@@ -112,8 +112,9 @@ Scope {
         priorityRequest=null;
         finishRequest(record.state==="unknown" ? "PRIORITY OUTCOME OR OWNERSHIP UNKNOWN // NO RETRY"
             : record.state==="unavailable" ? "PRIORITY EVIDENCE UNAVAILABLE // REFUSED"
-            : req.operation==="capture" ? "PRIORITY // ORIGINAL OBSERVED"
-            : "PRIORITY // KERNEL READBACK VERIFIED");
+            : req.operation==="capture" ? (record.state==="managed"
+                ? "PRIORITY // SAVED ORIGINAL RECOVERED" : "PRIORITY // ORIGINAL OBSERVED")
+            : "PRIORITY // KERNEL AND JOURNAL VERIFIED");
         if (req.operation!=="capture") refreshOwner.restart();
     }
     Timer {

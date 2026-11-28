@@ -111,3 +111,17 @@ vm.runInContext(`
 assert(shell.includes("resourceCapture: universalResources"));
 assert(shell.includes("universalLifecycle.loopTick(elapsed,now)"));
 assert(adapter.includes("readonly property bool active: observing || awaitingResource"));
+
+vm.runInContext(`
+    const liveLate=lifecycleStart(["git"],{git:false},1000,60000);
+    assert(lifecycleObserve(liveLate,"git",true,2000));
+    assert(lifecycleLoopTick(liveLate,400,2400));
+    assert(lifecycleTiming(liveLate,"git","dock","toggle","",5,2500));
+    const lateReport=lifecycleFinishObserved(liveLate,79132);
+    assert(lateReport.status==="FAILED"&&lateReport.completionDelayMs===18132);
+    assert(lateReport.requestedMs===60000&&lateReport.observedPrefix.elapsedMs===1500);
+    assert(lateReport.observedPrefix.events.length===1&&lateReport.observedPrefix.stats[0].openMs===500);
+    assert(lateReport.observedPrefix.eventLoop.gapCount===1&&lateReport.observedPrefix.timings.length===1);
+    assert(lifecycleCombined(lateReport,{status:"NOT VERIFIED",evidence:null},true,false).status==="FAILED");
+    assert(lifecycleCombined(lateReport,{status:"NOT VERIFIED",evidence:null},true,false).observedPrefix.elapsedMs===1500);
+`,ctx);

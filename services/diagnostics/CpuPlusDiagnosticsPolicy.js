@@ -40,10 +40,21 @@ function dumpEvidence(text) {
             }else if(r.evidence!==null)return null;
         }
         if(d.status==="FAILED"){
-            return keys(d,["schema","status","reason"],["completionDelayMs","lifecycleStatus","resource"])&&
-                reasons.includes(d.reason)&&
-                (d.completionDelayMs===undefined||int(d.completionDelayMs,0,Number.MAX_SAFE_INTEGER))&&
-                (d.lifecycleStatus===undefined||d.lifecycleStatus==="FAILED")?d:null;
+            if(!keys(d,["schema","status","reason"],["completionDelayMs","lifecycleStatus","resource","requestedMs","observedPrefix"])||
+                !reasons.includes(d.reason)||
+                (d.completionDelayMs!==undefined&&!int(d.completionDelayMs,0,Number.MAX_SAFE_INTEGER))||
+                (d.lifecycleStatus!==undefined&&d.lifecycleStatus!=="FAILED"))return null;
+            const hasPrefix=Object.prototype.hasOwnProperty.call(d,"observedPrefix");
+            if(hasPrefix!==Object.prototype.hasOwnProperty.call(d,"requestedMs"))return null;
+            if(hasPrefix){
+                const prefix=d.observedPrefix;
+                if(d.reason!=="COMPLETION CALLBACK LATE"||!int(d.completionDelayMs,251,Number.MAX_SAFE_INTEGER)||
+                    !int(d.requestedMs,1000,120000)||!prefix||prefix.status!=="CANCELLED"||
+                    !keys(prefix,["schema","status","elapsedMs","targets","events","stats","timings","timingRejected","eventLoop"])||
+                    !int(prefix.elapsedMs,0,d.requestedMs)||!dumpEvidence(JSON.stringify(prefix))||
+                    (d.resource&&d.resource.evidence&&d.resource.evidence.requestedMs!==d.requestedMs))return null;
+            }
+            return d;
         }
         if(!keys(d,["schema","status","elapsedMs","targets","events","stats","timings","timingRejected","eventLoop"],["completionDelayMs","lifecycleStatus","resource"])||
             !int(d.elapsedMs,0,120000)||!Array.isArray(d.targets)||!d.targets.length||d.targets.length>15||
@@ -114,7 +125,20 @@ function dumpArchiveStatus(d) {
 }
 function dumpSummary(d) {
     if(!d)return null;
-    if(d.status==="FAILED")return "DUMP FAILED // "+d.reason;
+    if(d.status==="FAILED"){
+        // Keep legacy failed-report summaries byte-identical for old receipts.
+        if(!d.observedPrefix)return "DUMP FAILED // "+d.reason;
+        const a=d.observedPrefix;
+        const e=d.resource&&d.resource.evidence;
+        return "DUMP FAILED // "+d.reason+" / "+d.completionDelayMs+" ms late"+
+            "\nRECORDED PREFIX ONLY // "+(a.elapsedMs/1000).toFixed(2)+"s / "+(d.requestedMs/1000).toFixed(2)+"s requested; no extrapolation"+
+            "\nWIDGET TRANSITIONS // "+a.events.length+" / "+a.targets.length+" selected widgets"+
+            "\nEVENT LOOP // "+a.eventLoop.ticks+" ticks / "+a.eventLoop.gapCount+" gaps / "+a.eventLoop.maxIntervalMs+" ms max observed"+
+            "\nSPECIALIZED TIMING // "+a.timings.length+" groups / "+a.timingRejected+" rejected"+
+            "\nSHELL RESOURCE // "+(d.resource?d.resource.status:"NOT REQUESTED")+
+            (e?" / PID "+e.pid+" / "+(e.overlapMs/1000).toFixed(2)+"s overlap":"")+
+            "\nIncomplete observations; recorded signals only. No verified final widget state or exclusive CPU attribution.";
+    }
     const r=d.resource,e=r&&r.evidence,l=d.eventLoop;
     const fmt=n=>(n/1024).toFixed(1)+" MiB";
     return "DUMP "+d.status+" // "+d.targets.length+" WIDGETS / "+(d.elapsedMs/1000).toFixed(2)+"s"+

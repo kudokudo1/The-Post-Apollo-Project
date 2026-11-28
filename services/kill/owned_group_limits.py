@@ -6,6 +6,7 @@ I/O restore preserves the selected device's other limits; max is explicit.
 """
 import os
 from copy import deepcopy
+from functools import wraps
 import re
 import uuid
 from pathlib import Path
@@ -19,6 +20,21 @@ MAX = 2**63 - 1
 MIB = 1024 * 1024
 IO_FIELDS = ("rbps", "wbps", "riops", "wiops")
 FILES = {"swap": "memory.swap.max", "tasks": "pids.max", "io": "io.max"}
+
+
+def serialized(resolve):
+    """Refuse overlapping requests on the same live creator lease."""
+    def decorate(method):
+        @wraps(method)
+        def run(self,*args,**kwargs):
+            lock=resolve(self).operation_lock
+            require(lock.acquire(blocking=False),"group action already in progress")
+            try:
+                return method(self,*args,**kwargs)
+            finally:
+                lock.release()
+        return run
+    return decorate
 
 
 def number(raw, low=0):
@@ -243,6 +259,7 @@ class OwnedGroupLimits:
             self.leaf.phase="unknown"
             raise
 
+    @serialized(lambda self:self.leaf)
     def capture(self, kind, device=None):
         key=control_key(kind,device)
         self.scope()
@@ -268,6 +285,7 @@ class OwnedGroupLimits:
         self.records[slot]=record
         return deepcopy(record)
 
+    @serialized(lambda self:self.leaf)
     def change(self, kind, operation, expected, amount=None, direction=None, device=None):
         key=control_key(kind,device)
         self.scope()
@@ -308,6 +326,6 @@ class OwnedGroupLimits:
         self.leaf.phase=phase
         return deepcopy(result)
 
-    def close_records(self):
+    def _close_records(self):
         for kind,device in self.records:
             self.journal.close(self.leaf.group,control_key(kind,device))

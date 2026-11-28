@@ -12,8 +12,10 @@ source=(ROOT/"widgets/AppControlW.qml").read_text()
 start=source.index("    ScriptModel {\n        id: killTaskResults")
 end=source.index("    ScriptModel {\n        id: thermalResults",start)
 model=source[start:end]
-assert "when: appControlWindow.menuOpen" in model
-assert "restoreMode: Binding.RestoreNone" in model
+assert "readonly property var presentationCandidate:" in model
+assert "if (!appControlWindow.menuOpen)\n                return null;" in model
+assert "onPresentationCandidateChanged: publishPresentationCandidate()" in model
+assert "values = presentationCandidate" in model
 scene=r"""
 import QtQuick
 import Quickshell
@@ -81,10 +83,14 @@ ShellRoot {
                 appControlWindow.phase=4;return;
             }
             if(appControlWindow.phase===4){
-                if(!appControlWindow.check(appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations &&
-                    killTaskResults.values.length===1 &&
-                    killTaskResults.values[0].cpu===appControlWindow.hiddenMetric &&
-                    appControlWindow.taskRows[0].cpu===79,"hidden presentation frozen, live rows advance"))return;
+                if(!appControlWindow.check(appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations,
+                    "hidden evaluation count "+appControlWindow.audit.evaluations+" expected "+appControlWindow.hiddenEvaluations))return;
+                if(!appControlWindow.check(killTaskResults.values.length===1,
+                    "hidden presentation row count "+killTaskResults.values.length+" expected 1"))return;
+                if(!appControlWindow.check(killTaskResults.values[0].cpu===appControlWindow.hiddenMetric,
+                    "hidden presentation metric "+killTaskResults.values[0].cpu+" expected "+appControlWindow.hiddenMetric))return;
+                if(!appControlWindow.check(appControlWindow.taskRows[0].cpu===79,
+                    "authoritative rows advance while hidden"))return;
                 appControlWindow.menuOpen=true;
                 appControlWindow.phase=5;return;
             }

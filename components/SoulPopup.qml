@@ -17,6 +17,10 @@ Rectangle {
     property real fullTop: expandedTop
     property real maximumHeight: 0
     property int sizeLevel: 0
+    // Opt-in management for a surface that can itself own a Tesseract menu.
+    property bool headerManagementEnabled: false
+    property bool headerManagementOpen: false
+    signal headerManagementRequested()
     property real naturalHeight: 2 * inset + headerHeight + bodyGap + body.implicitHeight
     property real minimumReadableHeight: 2 * inset + headerHeight + bodyGap
     readonly property int inset: 7
@@ -81,8 +85,12 @@ Rectangle {
                 id: cube
                 objectName: root.resizeObjectName
                 width: 26
-                Accessible.name: "Cycle information size"
-                onLeftClicked: root.cycleSize()
+                Accessible.name: root.headerManagementEnabled ? "Manage this surface" : "Cycle information size"
+                managementEnabled: root.headerManagementEnabled
+                selected: root.headerManagementOpen
+                onLeftClicked: if (!root.headerManagementEnabled) root.cycleSize()
+                onResizeStepRequested: delta => root.resizeBy(delta)
+                onMenuRequested: root.headerManagementRequested()
             }
             CloseButton {
                 id: close
@@ -100,6 +108,12 @@ Rectangle {
             width: Math.max(0, root.width - 2 * root.dividerInset)
             height: Math.max(1, Math.round(header.height * 2 / 56))
             color: Colors.cyan
+            HaloGlow {
+                glowEnabled: root.headerManagementEnabled
+                color: Colors.cyan
+                baseOpacity: 0.45
+                spread: 3
+            }
         },
         Column {
             id: body

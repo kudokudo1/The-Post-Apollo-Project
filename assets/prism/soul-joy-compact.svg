@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- Compact Joy: geometry and ink only. Native QuickShell supplies the glow. -->
+<defs><linearGradient id="ink" x1="0" y1="29" x2="0" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F2BE4E"/><stop offset=".45" stop-color="#ED981A"/><stop offset="1" stop-color="#C74EC7"/></linearGradient></defs>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 29 C8 29 3.5 23.5 5.5 17.5 C6.4 14.7 8.5 13.2 7 9.5 C11.4 11.1 13 14.2 11.4 16 C16 13.1 11.4 10.1 13 7 C14.1 4.9 17.1 3.8 16 1.8 C22.1 5.2 23.5 10.1 21.4 14.3 C19.8 17.2 23.1 18.5 24.1 15.5 C24.9 13.2 24.5 11.3 27 9.8 C25.8 14.7 29.8 17.4 27.6 23 C25.8 27.1 21.1 29 16 29 Z" stroke="url(#ink)" stroke-width="1.95"/>
+<path d="M16 16 C17 19.3 18 20 21.7 21 C18 22 17 22.7 16 25.3 C15 22.7 14 22 10.3 21 C14 20 15 19.3 16 16 Z" stroke="#FFF4DC" stroke-width="1.55"/>
+<path d="M10.7 25.1 Q16 30 21.3 25.1" stroke="#FFF4DC" stroke-width="1.55"/>
+</g></svg>

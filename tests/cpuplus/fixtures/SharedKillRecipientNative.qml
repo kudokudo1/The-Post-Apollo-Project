@@ -1179,11 +1179,10 @@ ShellRoot {
                 const info=smoke.find(view,"cpuPlusProcessInformation");
                 const scope=smoke.find(info,"processInformationScopeScroll");
                 const args=smoke.find(info,"processInformationArgumentsScroll");
-                const grow=smoke.find(info,"processInformationGrow");
-                const shrink=smoke.find(info,"processInformationShrink");
+                const cube=smoke.find(info,"processInformationTesseract");
                 const command=smoke.find(info,"processInformationCommandFrame");
-                if (!smoke.check(scope && args && grow && shrink && command
-                    && info.sizeLevel===0 && grow.available && !shrink.available
+                if (!smoke.check(scope && args && cube && command
+                    && info.sizeLevel===0 && cube.available
                     && scope.height>0 && args.height>0
                     && scope.contentHeight>scope.height && args.contentHeight>args.height,
                     "compact level has two bounded independent scroll bodies")) return;
@@ -1198,7 +1197,7 @@ ShellRoot {
                 smoke.previousInfoY=info.y;
                 smoke.previousScopeHeight=scope.height;
                 smoke.previousArgumentsHeight=args.height;
-                grow.resizeRequested(1);
+                cube.leftClicked(null);
                 smoke.phase=16;
                 return;
             }
@@ -1206,7 +1205,7 @@ ShellRoot {
                 const info=smoke.find(view,"cpuPlusProcessInformation");
                 const scope=smoke.find(info,"processInformationScopeScroll");
                 const args=smoke.find(info,"processInformationArgumentsScroll");
-                const grow=smoke.find(info,"processInformationGrow");
+                const cube=smoke.find(info,"processInformationTesseract");
                 if (!smoke.check(info.sizeLevel===1 && info.height>smoke.previousInfoHeight
                     && info.y < smoke.previousInfoY && info.y===info.expandedTop
                     && scope.height>=smoke.previousScopeHeight && args.height>=smoke.previousArgumentsHeight,
@@ -1215,7 +1214,7 @@ ShellRoot {
                 smoke.previousInfoY=info.y;
                 smoke.previousScopeHeight=scope.height;
                 smoke.previousArgumentsHeight=args.height;
-                grow.resizeRequested(1);
+                cube.leftClicked(null);
                 smoke.phase=17;
                 return;
             }
@@ -1223,9 +1222,8 @@ ShellRoot {
                 const info=smoke.find(view,"cpuPlusProcessInformation");
                 const scope=smoke.find(info,"processInformationScopeScroll");
                 const args=smoke.find(info,"processInformationArgumentsScroll");
-                const grow=smoke.find(info,"processInformationGrow");
-                const shrink=smoke.find(info,"processInformationShrink");
-                if (!smoke.check(info.sizeLevel===2 && !grow.available && shrink.available
+                const cube=smoke.find(info,"processInformationTesseract");
+                if (!smoke.check(info.sizeLevel===2 && cube.available
                     && info.y===info.fullTop && info.y < smoke.previousInfoY
                     && info.y < smoke.find(view,"cpuPlusProcessStateHeader").y
                     && Math.abs(info.height-info.maximumHeight)<1
@@ -1234,9 +1232,8 @@ ShellRoot {
                     "full usable bay with independently grown section bodies")) return;
                 info.resizeBy(1);
                 if (!smoke.check(info.sizeLevel===2,"maximum step clamps")) return;
-                shrink.resizeRequested(-1);
-                shrink.resizeRequested(-1);
-                if (!smoke.check(info.sizeLevel===0 && info.y===info.compactTop,"shrink restores compact position")) return;
+                cube.leftClicked(null);
+                if (!smoke.check(info.sizeLevel===0 && info.y===info.compactTop,"Tesseract cycles full to compact")) return;
                 info.open=false;
                 if (!smoke.check(detail.cpuCanvas.graphRevision>smoke.previousRevision,
                     "new owner sample repaints shared detail")) return;

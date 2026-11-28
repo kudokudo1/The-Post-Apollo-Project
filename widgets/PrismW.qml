@@ -16,6 +16,7 @@ PanelWindow {
     // The owning shell binds this to the actual Prism dock border color.
     property color prismBorderColor: Colors.white
     property bool indexOpen: false
+    property bool tesseractOpen: false
     property string helpPage: "syntagma"
     readonly property var helpModes: [
         { id: "syntagma", label: "SYNTAGMA" },
@@ -28,7 +29,10 @@ PanelWindow {
     }
     // Source-backed registered placements. Not a service scan or heartbeat.
     readonly property var registeredLocations: PrismIndex.registered()
-    onMenuOpenChanged: if (!menuOpen) indexOpen = false
+    onMenuOpenChanged: if (!menuOpen) {
+        indexOpen = false;
+        tesseractOpen = false;
+    }
     // The shell binds this to trashWindow.fullHeightReserve. This fallback
     // keeps standalone previews safe before the parent supplies a Trash owner.
     property int fullHeightReserve: 165
@@ -109,7 +113,8 @@ PanelWindow {
         focus: root.menuOpen
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen) return;
-            root.menuOpen = false;
+            if (root.tesseractOpen) root.tesseractOpen = false;
+            else root.menuOpen = false;
             event.accepted = true;
         }
 
@@ -224,15 +229,38 @@ PanelWindow {
                 ResizeCubeButton {
                     id: prismResizeButton
                     objectName: "prismResizeButton"
-                    Accessible.name: "Cycle Prism window size"
-                    onLeftClicked: {
-                        if (root.chassisLevel === "large")
-                            root.chassisLevel = "compact";
-                        else
-                            root.expandChassis();
+                    Accessible.name: "Prism Tesseract"
+                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
+                    managementEnabled: true
+                    selected: root.tesseractOpen
+                    onResizeStepRequested: function(delta) {
+                        if (delta > 0) root.expandChassis();
+                        else if (delta < 0) root.collapseChassis();
                     }
+                    onMenuRequested: root.tesseractOpen = !root.tesseractOpen
                 }
             }
+        }
+
+        TesseractMenu {
+            id: prismTesseractMenu
+            open: root.tesseractOpen
+            contextActive: root.menuOpen
+            widgetName: "PRISM"
+            width: Math.max(0, Math.min(310, prismFrame.width - 20))
+            x: Math.max(0, prismFrame.width - width - 10)
+            compactTop: prismHeader.height + 6
+            maximumHeight: Math.max(0, prismFrame.height - compactTop - 8)
+            currentSize: root.chassisLevel
+            sizeOptions: [
+                { id: "compact", label: "COMPACT" },
+                { id: "expanded", label: "EXPANDED" },
+                { id: "large", label: "LARGE" }
+            ]
+            onSizeRequested: function(level) {
+                if (TasksChassisPolicy.levels.indexOf(level) >= 0) root.chassisLevel = level;
+            }
+            onCloseRequested: root.tesseractOpen = false
         }
 
         Rectangle {

@@ -63,10 +63,17 @@ test("To-do's exact portrait levels and sizing function own Prism geometry",()=>
     assert.equal((panel.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\bResizeButton\s*\{/);
     const cube=panel.slice(panel.indexOf("ResizeCubeButton {"),panel.indexOf("ResizeCubeButton {")+650);
-    assert.doesNotMatch(cube.slice(0,cube.indexOf("onLeftClicked:")),/\b(?:width|height|iconScale)\s*:/);
-    assert.match(cube,/onLeftClicked:\s*\{\s*if \(root\.chassisLevel === "large"\)\s*root\.chassisLevel = "compact";\s*else\s*root\.expandChassis\(\);/);
-    assert.deepEqual(Array.from(policy.levels).map(level =>
-        level==="large"?"compact":policy.step(level,1)),["expanded","large","compact"]);
+    assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\b(?:width|height|iconScale)\s*:/);
+    assert.match(cube,/managementEnabled: true/);
+    assert.match(cube,/onResizeStepRequested:\s*function\(delta\)\s*\{/);
+    assert.match(cube,/root\.expandChassis\(\)/);
+    assert.match(cube,/root\.collapseChassis\(\)/);
+    assert.deepEqual(Array.from(policy.levels).map(level => policy.step(level,1)),["expanded","large","large"]);
+    assert.deepEqual(Array.from(policy.levels).map(level => policy.step(level,-1)),["compact","compact","expanded"]);
+    assert.match(panel,/TesseractMenu\s*\{/);
+    assert.match(panel,/onMenuRequested: root\.tesseractOpen = !root\.tesseractOpen/);
+    assert.match(panel,/currentSize: root\.chassisLevel/);
+    assert.match(panel,/onCloseRequested: root\.tesseractOpen = false/);
 });
 
 test("Prism inherits Trash's actual 165-pixel vertical reserve",()=>{

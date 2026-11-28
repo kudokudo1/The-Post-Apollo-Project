@@ -134,7 +134,7 @@ test("diagnostics button opens and closes an actual index within this widget",()
     assert.match(widget,/onToggleRequested: root\.indexOpen = !root\.indexOpen/);
     assert.match(widget,/objectName: "prismPlacementIndex"/);
     assert.match(widget,/visible: root\.indexOpen/);
-    assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) indexOpen = false/);
+    assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) \{\s*indexOpen = false;\s*tesseractOpen = false;/);
     assert.match(widget,/model: root\.registeredLocations/);
     assert.match(widget,/text: modelData\.name/);
     assert.match(widget,/text: modelData\.location/);

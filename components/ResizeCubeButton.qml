@@ -14,7 +14,14 @@ ActionButton {
     label: ""
     showLabel: false
     accentColor: Colors.yellow
-    acceptedButtons: Qt.LeftButton
+    // Opt-in management gestures preserve existing click-only popup callers.
+    property bool managementEnabled: false
+    property real wheelRemainder: 0
+    signal resizeStepRequested(int delta)
+    signal menuRequested()
+    acceptedButtons: managementEnabled
+        ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton : Qt.LeftButton
+    leftHoldEnabled: managementEnabled
     keyboardActivationSignal: "leftClicked"
     Accessible.role: Accessible.Button
     Accessible.name: "Resize window"
@@ -23,6 +30,34 @@ ActionButton {
             root.clicked(null)
             root.leftClicked(null)
             root.triggered(null)
+        }
+    }
+
+    onLeftClicked: if (managementEnabled && interactive && available) resizeStepRequested(1)
+    onRightClicked: if (managementEnabled && interactive && available) resizeStepRequested(-1)
+    onClicked: function(mouseEvent) {
+        if (managementEnabled && interactive && available && mouseEvent
+                && mouseEvent.button === Qt.MiddleButton)
+            menuRequested();
+    }
+    onLeftHeld: if (managementEnabled && interactive && available) menuRequested()
+    onHoverExited: wheelRemainder = 0
+    onManagementEnabledChanged: wheelRemainder = 0
+    onWheel: function(wheelEvent) {
+        if (!managementEnabled) return;
+        if (!interactive || !available || wheelEvent.angleDelta.y === 0) {
+            wheelEvent.accepted = false;
+            return;
+        }
+        wheelEvent.accepted = true;
+        // Accumulate partial wheel detents; never wrap or open a menu.
+        const delta = wheelEvent.angleDelta.y;
+        if (wheelRemainder * delta < 0) wheelRemainder = 0;
+        wheelRemainder += delta;
+        if (Math.abs(wheelRemainder) >= 120) {
+            const step = wheelRemainder > 0 ? 1 : -1;
+            wheelRemainder = wheelRemainder % 120;
+            resizeStepRequested(step);
         }
     }
 

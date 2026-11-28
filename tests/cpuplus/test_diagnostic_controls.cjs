@@ -872,3 +872,21 @@ assert.match(ui,/objectName: "cpuplusDumpEvidence"/);
     assert.equal(policy.dumpEvidence(JSON.stringify({...d,reason:"private payload"})),null);
     assert.equal(policy.argumentsFor("dump",p=>p,"/tmp"),null);
 }
+
+{
+    const lifecycleVM=vm.createContext({});
+    vm.runInContext(read("services/diagnostics/DiagnosticWidgetLifecycle.js"),lifecycleVM);
+    const late=vm.runInContext(`(()=>{
+        const r=lifecycleStart(["git"],{git:false},1000,60000);
+        lifecycleObserve(r,"git",true,2000);
+        lifecycleLoopTick(r,400,2400);
+        return lifecycleFinishObserved(r,79132);
+    })()`,lifecycleVM);
+    assert.ok(policy.dumpEvidence(JSON.stringify(late)));
+    assert.equal(policy.dumpArchiveStatus(late),"NOT VERIFIED");
+    assert.match(policy.dumpSummary(late),/RECORDED PREFIX ONLY/);
+    assert.equal(policy.dumpEvidence(JSON.stringify({...late,requestedMs:1000})),null);
+    assert.equal(policy.dumpEvidence(JSON.stringify({...late,completionDelayMs:250})),null);
+    assert.equal(policy.dumpEvidence(JSON.stringify({...late,observedPrefix:{...late.observedPrefix,status:"COMPLETE"}})),null);
+    assert.equal(policy.dumpSummary({schema:late.schema,status:"FAILED",reason:late.reason}),"DUMP FAILED // COMPLETION CALLBACK LATE");
+}

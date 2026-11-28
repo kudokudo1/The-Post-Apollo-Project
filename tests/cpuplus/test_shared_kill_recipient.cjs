@@ -1501,3 +1501,29 @@ test("K9a2: priority owner captures exact baseline, refuses drift and quarantine
     assert.match(gate,/!priorityExited \|\| !priorityOutDone \|\| !priorityErrDone/);
     assert.match(gate,/priorityProcess.exec\(\["\/usr\/bin\/python3","-B",path/);
 });
+
+test("K9b2 affinity custody validates exact sparse masks, recovery and shared action route",()=>{
+    const api=new Function(read("services/kill/KillAffinityCustody.js")+"\nreturn {mask,same,subset,snapshot,request,consume};")();
+    const original=[0,2,8],before={cpus:original,uid:1000,cgroup:"0::/test\n",online:"0-8\n"};
+    const after={...before,cpus:[2]};
+    const capture={serial:1,pid:123,startTicks:456,comm:"child",operation:"capture"};
+    const envelope=(req,extra)=>JSON.stringify({schema:"post-apollo-kill-affinity-v1",
+        serial:req.serial,pid:req.pid,startTicks:req.startTicks,comm:req.comm,operation:req.operation,...extra});
+    const rec=api.consume(null,capture,envelope(capture,{state:"observed",attempted:false,before,original,journalState:"fresh"}));
+    assert.equal(rec.state,"observed");
+    const apply={...capture,...api.request(rec,"apply",[2]),serial:2};
+    const receipt={state:"applied",attempted:true,before,after,original,journalState:"managed"};
+    const owned=api.consume(rec,apply,envelope(apply,receipt));
+    assert.equal(owned.state,"managed");
+    for (const invalid of [[],[3],[2,2],original]) assert.equal(api.request(rec,"apply",invalid),null);
+    assert.equal(api.request(rec,"restore",original),null);
+    assert.equal(api.request(owned,"restore",[0]),null);
+    assert.deepEqual(api.consume(null,capture,envelope(capture,{state:"observed",attempted:false,before:after,original,journalState:"managed"})),owned);
+    assert.equal(api.consume(rec,apply,envelope(apply,{...receipt,journalState:undefined})).state,"unknown");
+    assert.equal(api.consume(rec,apply,envelope({...apply,serial:3},receipt)).state,"unknown");
+    const restore={...capture,...api.request(owned,"restore",original),serial:3};
+    assert.deepEqual(api.consume(owned,restore,envelope(restore,{state:"restored",attempted:true,before:after,after:before,original,journalState:"restored"})),rec);
+    assert.match(gate,/if \(req.action==="affinity"\) return confirmAffinity\(req\)/);
+    assert.match(gate,/Qt.resolvedUrl\(isAffinity \? "affinity_control.py" : "priority_control.py"\)/);
+    assert.match(gate,/isAffinity \? Affinity.consume/);
+});

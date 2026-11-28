@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const source=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceDraft.js"),"utf8");
-const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent};")();
+const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent,affinityIntent,affinityCustody,validAffinityMask,sameAffinityMask};")();
 test("K8d seven distinct resource categories without imaginary GPU/network actuators",()=>{
     const rows=draft.cards();
     assert.deepEqual(rows.map(x=>x.key),["cpu","memory","swap","disk","threads","gpu","network"]);
@@ -41,7 +41,7 @@ test("K8d QML is a contained presentation, no process mutator or helper",()=>{
     const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
     assert.match(parent,/id: resourceBay[\s\S]*?CpuPlusKillResourceConsole \{/);
     assert.match(parent,/visible: !reviewPanel.visible/);
-    assert.match(ui,/onTargetIdentityChanged:\s*root.clearDraft\(\)/);
+    assert.match(ui,/onTargetIdentityChanged:\s*\{ root.clearDraft\(\); cpuControlFamily="priority"; \}/);
     assert.ok(ui.includes("CpuPlusDiagnosticSlider {"));
     assert.ok(ui.includes("id: resourceFilters"));
     assert.ok(ui.includes("model: root.categories"));
@@ -481,4 +481,35 @@ test("K9a5b priority review refuses mixed, unowned, irreversible and unchanged d
     assert.match(parent,/function reviewResourcePriority\(operation,target\)[\s\S]*?gate.preparePriority\(selectedPid,selectedStartTicks,selectedComm,operation,target\)[\s\S]*?ownedPendingRef=gate.pending/);
     assert.match(parent,/CHANGE LEADER THREAD NICE/);
     assert.match(parent,/SAVED ORIGINAL/);
+});
+
+test("K9b3 affinity intent uses captured original, excludes mixed drafts, restores sparse mask",()=>{
+    const original=[0,2,8];
+    const observed={state:"observed",original,current:{cpus:original}};
+    const managed={state:"managed",original,current:{cpus:[2]}};
+    const draftMask=draft.stageAffinity({},original,[2]);
+    assert.deepEqual(draft.affinityIntent(draftMask,-1,observed),{operation:"apply",target:[2]});
+    assert.deepEqual(draft.affinityIntent({},-1,managed),{operation:"restore",target:original});
+    assert.deepEqual(draft.affinityIntent(draft.stageAffinity({},original,original),-1,managed),{operation:"restore",target:original});
+    assert.deepEqual(draft.affinityIntent(draft.stageAffinity({},original,[8]),-1,managed),{operation:"apply",target:[8]});
+    assert.equal(draft.affinityIntent(draftMask,-1,managed),null);
+    assert.equal(draft.affinityIntent(draftMask,20,observed),null);
+    assert.equal(draft.affinityIntent(draft.stageValue(draftMask,"cpu","nice",5),-1,observed),null);
+    assert.equal(draft.affinityIntent(draft.stageValue(draftMask,"cpu","quota",50),-1,observed),null);
+    assert.equal(draft.affinityIntent(draft.stageMode(draftMask,"disk","manual"),-1,observed),null);
+    assert.equal(draft.affinityIntent(draft.stageMode(draftMask,"cpu","hold"),-1,observed),null);
+    assert.equal(draft.affinityIntent(draftMask,-1,{...managed,state:"unknown"}),null);
+    assert.equal(draft.affinityIntent(draftMask,-1,{...observed,original:[0,8]}),null);
+    assert.equal(draft.affinityIntent({cpu:{mode:"manual",values:{affinity:[0,0]}}},-1,observed),null);
+    assert.equal(draft.affinityIntent({},-1,observed),null);
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(ui,/affinityCpuIds: affinityOwned \? affinityRecord.original : allowedCpuIds/);
+    assert.match(ui,/affinityOwned \? affinityRecord.current.cpus : allowedCpuIds/);
+    assert.match(ui,/onLeftClicked: root.selectAllAffinity\(\)/);
+    assert.match(ui,/root.affinityReviewRequested\(root.affinityIntent.operation,root.affinityIntent.target\)/);
+    assert.match(parent,/function reviewResourceAffinity\(operation,target\)[\s\S]*?gate.prepareAffinity\(selectedPid,selectedStartTicks,selectedComm,operation,target\)[\s\S]*?ownedPendingRef=gate.pending/);
+    assert.match(parent,/workspace.gate.priorityRequest.resource!=="affinity"/);
+    assert.match(parent,/workspace.gate.priorityRequest.resource==="affinity"/);
+    assert.match(parent,/CHANGE LEADER THREAD CPU MASK/);
 });

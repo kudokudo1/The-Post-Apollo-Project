@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"services/kill"))
 import owned_cpu_quota as q
+import owned_group_limits as limits_backend
 from group_quota_journal import QuotaJournal
 from resource_capability_probe import (
     birth_identity, cpu_max_value, group_fd_read, group_members,
@@ -174,9 +175,10 @@ def real_witness():
         write_setup(supervisor,"cgroup.procs",os.getpid())
         if group_members(group_fd_read(parent,"cgroup.procs")):
             raise RuntimeError("parent not empty")
-        if "cpu" not in group_fd_read(parent,"cgroup.controllers").split():
-            raise RuntimeError("CPU delegation unavailable")
-        write_setup(parent,"cgroup.subtree_control","+cpu")
+        controllers={"cpu","memory","pids","io"}
+        if not controllers.issubset(group_fd_read(parent,"cgroup.controllers").split()):
+            raise RuntimeError("required test controllers unavailable")
+        write_setup(parent,"cgroup.subtree_control","+cpu +memory +pids +io")
         leaf=q.OwnedCpuQuotaLeaf(parent)
         child=subprocess.Popen([sys.executable,"-u","-c",
             "import time; print('ready'); time.sleep(30)"],stdout=subprocess.PIPE,text=True)
@@ -206,6 +208,51 @@ def real_witness():
         if QuotaJournal(leaf.journal.directory).inspect(leaf.group)["phase"]!="observed":
             raise RuntimeError("restored custody missing")
         print("KILL_CPU_QUOTA_REAL_ROUNDTRIP",flush=True)
+        # The same owned leaf and target, not a second group or service.
+        for kind,amount in (("swap",128),("tasks",16)):
+            captured=leaf.limits.capture(kind)
+            if captured["current"]["value"]!="max":
+                raise RuntimeError("fresh disposable controller baseline not max")
+            applied=leaf.limits.change(kind,"apply",captured["current"],amount)
+            key=limits_backend.control_key(kind)
+            expected=amount*limits_backend.MIB if kind=="swap" else amount
+            if applied["current"]["value"]!=expected or limits_backend.observe(leaf.fd,key)!=applied["current"]:
+                raise RuntimeError(kind+" readback mismatch")
+            persisted=limits_backend.GroupLimitJournal(leaf.journal.directory).inspect(leaf.group,key)
+            if persisted!=applied:
+                raise RuntimeError(kind+" custody mismatch")
+            restored=leaf.limits.change(kind,"restore",applied["current"])
+            if restored["current"]!=captured["current"] or limits_backend.observe(leaf.fd,key)!=captured["current"]:
+                raise RuntimeError(kind+" restore mismatch")
+            print("KILL_GROUP_"+kind.upper()+"_REAL_ROUNDTRIP",flush=True)
+        # Select an actual whole block device with stable disk sequence;
+        # only this disposable cgroup's controller is written, not the device.
+        device=None
+        for candidate in sorted(Path("/sys/dev/block").iterdir()):
+            try:
+                witness=limits_backend.device_witness(candidate.name)
+                if "/virtual/" not in witness["path"]:
+                    device=candidate.name
+                    break
+            except (OSError,ValueError):
+                continue
+        if device is None:
+            raise RuntimeError("no supported physical block device for real io.max witness")
+        captured=leaf.limits.capture("io",device)
+        read=leaf.limits.change("io","apply",captured["current"],32,"read",device)
+        both=leaf.limits.change("io","apply",read["current"],64,"write",device)
+        key=limits_backend.control_key("io",device)
+        expected=dict(captured["current"]["value"],rbps=32*limits_backend.MIB,wbps=64*limits_backend.MIB)
+        if both["current"]["value"]!=expected or limits_backend.observe(leaf.fd,key)!=both["current"]:
+            raise RuntimeError("bandwidth controller readback mismatch")
+        if limits_backend.GroupLimitJournal(leaf.journal.directory).inspect(leaf.group,key)!=both:
+            raise RuntimeError("bandwidth custody mismatch")
+        restored=leaf.limits.change("io","restore",both["current"],device=device)
+        if restored["current"]!=captured["current"] or limits_backend.observe(leaf.fd,key)!=captured["current"]:
+            raise RuntimeError("bandwidth original not restored")
+        if child.poll() is not None or leaf.snapshot(leaf.target)!=original:
+            raise RuntimeError("independent CPU quota or target changed")
+        print("KILL_GROUP_IO_REAL_ROUNDTRIP",flush=True)
     finally:
         if child is not None:
             if child.poll() is None:

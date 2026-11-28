@@ -465,8 +465,10 @@ Item {
         groupRequestedIntent=JSON.parse(JSON.stringify(intent));
         const ok=gate.requestGroupReview(selectedPid,selectedStartTicks,selectedComm,intent.kind,
             intent.change,intent.amount,intent.direction,intent.device);
-        if (ok) groupReviewSerial=gate.prioritySerial;
-        else abandonGroupReview();
+        if (ok) {
+            groupReviewSerial=gate.prioritySerial;
+            resourceConsole.clearDraft();
+        } else abandonGroupReview();
         return !!ok;
     }
     function claimResourceGroup() {
@@ -1640,7 +1642,8 @@ Item {
                 inspectionBusy: resourceInspection.busy
                 onInspectionRequested: { workspace.abandonGroupReview(); resourceInspection.inspect(); }
                 groupReviewReady: workspace.exactTargetAvailable && typeof workspace.gate.requestGroupReview==="function"
-                    && typeof workspace.gate.claimGroupReview==="function" && !workspace.gate.groupOutcomeUnknown
+                    && typeof workspace.gate.claimGroupReview==="function" && typeof workspace.gate.priorityEligible==="function"
+                    && !workspace.gate.groupOutcomeUnknown
                     && workspace.gate.priorityEligible(workspace.selectedPid,workspace.selectedStartTicks,workspace.selectedComm)
                 groupReviewAvailable: workspace.groupReviewMatches
                 groupReviewBusy: !!workspace.gate && !!workspace.gate.priorityRequest

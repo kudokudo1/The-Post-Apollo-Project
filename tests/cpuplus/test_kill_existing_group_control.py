@@ -111,5 +111,33 @@ class ExistingGroupTest(unittest.TestCase):
             group.assert_not_called()
 
 
+    def test_transport_review_never_dispatches_confirm(self):
+        req=dict(self.target,serial=1,resource="groupLimit",operation="review",
+                 kind="cpu",change="apply",amount=75000,direction=None,device=None)
+        plan=dict(target=self.target,scope=self.scope,control={"kind":"cpu","device":None},
+                  operation="apply",original=self.current,current=self.current,
+                  requested={"quota":75000,"periodUs":100000})
+        with mock.patch.object(g,"review",return_value=plan) as review, \
+             mock.patch.object(g,"confirm") as confirm:
+            result=g.transport(req)
+            self.assertEqual(result["state"],"reviewed")
+            self.assertEqual(result["plan"],plan)
+            self.assertEqual(result["serial"],1)
+            review.assert_called_once_with(self.target,"cpu","apply",75000,None,None)
+            confirm.assert_not_called()
+
+    def test_transport_confirmation_correlates_target_and_fails_unknown(self):
+        plan=dict(target=self.target,scope=self.scope,control={"kind":"cpu","device":None},
+                  operation="apply",original=self.current,current=self.current,
+                  requested={"quota":75000,"periodUs":100000})
+        req=dict(self.target,serial=2,resource="groupLimit",operation="confirm",plan=plan)
+        with mock.patch.object(g,"confirm",side_effect=OSError("uncertain")) as confirm:
+            self.assertEqual(g.transport(dict(req,pid=124))["state"],"unknown")
+            confirm.assert_not_called()
+            self.assertEqual(g.transport(req)["state"],"unknown")
+            confirm.assert_called_once_with(plan)
+        self.assertFalse(g.json_safe({"quota":2**53}))
+        self.assertTrue(g.json_safe({"quota":2**53-1}))
+
 if __name__=="__main__":
     unittest.main()

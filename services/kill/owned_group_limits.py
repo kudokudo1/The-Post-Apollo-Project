@@ -5,6 +5,7 @@ A local ceiling is not a promise of effective capacity or immediate reclaim.
 I/O restore preserves the selected device's other limits; max is explicit.
 """
 import os
+from copy import deepcopy
 import re
 import uuid
 from pathlib import Path
@@ -246,22 +247,26 @@ class OwnedGroupLimits:
         key=control_key(kind,device)
         self.scope()
         slot=(kind,device)
-        current=observe(self.leaf.fd,key)
         if slot in self.records:
             record=self.records[slot]
-            if record["current"]!=current:
+            try:
+                require(observe(self.leaf.fd,key)==record["current"],"controller drift")
+                self.scope()
+            except (OSError,ValueError):
                 self.leaf.phase="unknown"
-                raise ValueError("controller drift")
-            return record
+                raise
+            return deepcopy(record)
+        current=observe(self.leaf.fd,key)
         self.scope()
         try:
             self.journal.bind(self.leaf.group,key,self.leaf.target,current)
+            record=self.journal.inspect(self.leaf.group,key)
+            require(record is not None,"missing bound controller record")
         except (OSError,ValueError):
             self.leaf.phase="unknown"
             raise
-        record=self.journal.inspect(self.leaf.group,key)
         self.records[slot]=record
-        return record
+        return deepcopy(record)
 
     def change(self, kind, operation, expected, amount=None, direction=None, device=None):
         key=control_key(kind,device)
@@ -301,7 +306,7 @@ class OwnedGroupLimits:
         result=self.journal.finish(self.leaf.group,key,token,after)
         self.records[slot]=result
         self.leaf.phase=phase
-        return result
+        return deepcopy(result)
 
     def close_records(self):
         for kind,device in self.records:

@@ -327,6 +327,7 @@ Item {
     property string groupReviewCategory: ""
     property int groupReviewSerial: -1
     property var groupRequestedIntent: null
+    property string groupRequestedDiskseq: ""
     readonly property bool groupReviewMatches: active && exactTargetAvailable && !!gate
         && !gate.busy && !gate.pending && !gate.groupOutcomeUnknown
         && groupReviewSerial>=0 && gate.prioritySerial===groupReviewSerial
@@ -445,6 +446,7 @@ Item {
         groupReviewCategory="";
         groupReviewSerial=-1;
         groupRequestedIntent=null;
+        groupRequestedDiskseq="";
     }
     function requestResourceGroup(intent) {
         if (!active || !exactTargetAvailable || !resourceConsole.selectionReady
@@ -463,6 +465,12 @@ Item {
         groupReviewIdentity=resourceConsole.targetIdentity;
         groupReviewCategory=resourceConsole.selectedKey;
         groupRequestedIntent=JSON.parse(JSON.stringify(intent));
+        if (intent.kind==="io") {
+            if (!resourceConsole.groupDeviceEvidence || resourceConsole.groupDeviceEvidence.device!==intent.device) {
+                abandonGroupReview(); return false;
+            }
+            groupRequestedDiskseq=resourceConsole.groupDeviceEvidence.diskseq;
+        }
         const ok=gate.requestGroupReview(selectedPid,selectedStartTicks,selectedComm,intent.kind,
             intent.change,intent.amount,intent.direction,intent.device);
         if (ok) {
@@ -476,6 +484,11 @@ Item {
         const plan=gate.groupReview;
         if (plan.control.kind!==groupRequestedIntent.kind || plan.control.device!==groupRequestedIntent.device
                 || plan.operation!==groupRequestedIntent.change) return false;
+        if (plan.control.kind==="io" && (!resourceConsole.groupDeviceEvidence
+                || resourceConsole.groupDeviceEvidence.diskseq!==groupRequestedDiskseq
+                || plan.current.deviceWitness.diskseq!==groupRequestedDiskseq)) {
+            abandonGroupReview(); return false;
+        }
         const ok=gate.claimGroupReview(plan);
         if (ok) {
             ownedPendingRef=gate.pending;
@@ -493,7 +506,8 @@ Item {
         if (!plan || !plan.scope || !Array.isArray(plan.scope.members)) return "GROUP REVIEW UNAVAILABLE";
         return "\n"+(plan.operation==="restore"?"RESTORE SAVED GROUP LIMIT":"CHANGE GROUP LIMIT")
             +" // "+plan.control.kind.toUpperCase()
-            +(plan.control.device?" // DEVICE "+plan.control.device:"")
+            +(plan.control.device?" // DEVICE "+plan.control.device+" // "+plan.current.deviceWitness.path
+                +" // DISK SEQUENCE "+plan.current.deviceWitness.diskseq:"")
             +"\nGROUP "+plan.scope.path
             +"\nCURRENT "+groupValueText(plan.control,plan.current)
             +"\nREQUESTED "+groupValueText(plan.control,plan.requested)

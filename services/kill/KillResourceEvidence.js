@@ -79,5 +79,20 @@ function decodeLocalLimits(value) {
         rows.push({device:row.device,rbps:row.rbps,wbps:row.wbps,riops:row.riops,wiops:row.wiops});
     }
     result.io={state:"observed",rows:rows};
+    if (Object.prototype.hasOwnProperty.call(io,"devices")) result.io.devices=decodeDevices(io.devices);
+    return result;
+}
+
+function decodeDevices(devices) {
+    if (!Array.isArray(devices)||devices.length>32) return [];
+    const seen=[],result=[];
+    for (const d of devices) {
+        if (!d||typeof d.device!=="string"||!/^[1-9][0-9]{0,6}:(0|[1-9][0-9]{0,6})$/.test(d.device)
+            ||d.device.split(":").some(n=>Number(n)>=1048576)||seen.includes(d.device)
+            ||typeof d.name!=="string"||!/^[A-Za-z0-9_.!+-]{1,128}$/.test(d.name)
+            ||!exactLimit(d.diskseq,false,true)) return [];
+        seen.push(d.device);
+        result.push({device:d.device,name:d.name,diskseq:d.diskseq});
+    }
     return result;
 }

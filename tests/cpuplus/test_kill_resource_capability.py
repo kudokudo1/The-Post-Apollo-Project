@@ -200,5 +200,28 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(result["swap"]["max"],"9223372036854775807")
         self.assertEqual(result["io"],{"state":"unavailable"})
 
+    def test_discovery_uses_group_activity_even_without_configured_rows(self):
+        import cgroup_limit_values as values
+        sample={"memory.swap.max":"max","pids.max":"max","pids.current":"1",
+                "io.max":"","io.stat":"8:0 rbytes=4096 wbytes=0\n8:1 rbytes=0 wbytes=0\n"}
+        def witness(dev):
+            if dev=="8:1":
+                raise ValueError("partition")
+            return {"path":"/sys/devices/test/block/sda","diskseq":"7"}
+        with mock.patch.object(cap,"group_fd_read",side_effect=lambda fd,name:sample[name]), \
+             mock.patch.object(values,"device_witness",side_effect=witness):
+            result=cap.sample_group_limits(123,include_devices=True)
+        self.assertEqual(result["io"]["rows"],[])
+        self.assertEqual(result["io"]["devices"],[{"device":"8:0","name":"sda","diskseq":"7"}])
+
+    def test_discovery_refuses_device_reuse_and_overflow(self):
+        import cgroup_limit_values as values
+        one={"path":"/sys/devices/test/block/sda","diskseq":"7"}
+        two=dict(one,diskseq="8")
+        with mock.patch.object(values,"device_witness",side_effect=[one,two]):
+            self.assertEqual(values.discover_devices("8:0 rbytes=1",{}),[])
+        with self.assertRaises(ValueError):
+            values.discover_devices("\n".join(f"8:{i} rbytes=1" for i in range(33)),{})
+
 if __name__=="__main__":
     unittest.main()

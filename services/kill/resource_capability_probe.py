@@ -186,14 +186,14 @@ def open_group(path, expected_mount):
         raise
 
 
-def sample_group_limits(fd):
+def sample_group_limits(fd, include_devices=False):
     """Read only local controller values; retain exact decimal text for QML.
 
     Missing controllers and unsupported rows are individually unavailable.
     An empty io.max is not proof of an available device or effective capacity.
     No device selection, writes, or ownership inference.
     """
-    from cgroup_limit_values import limit_token, number, parse_io
+    from cgroup_limit_values import limit_token, number, parse_io, discover_devices
     result = {}
     for kind, name in (("swap", "memory.swap.max"), ("tasks", "pids.max")):
         try:
@@ -212,6 +212,11 @@ def sample_group_limits(fd):
             {"device": dev, **{field: str(value) for field, value in values.items()}}
             for dev, values in sorted(rows.items())
         ]}
+        if include_devices:
+            try:
+                result["io"]["devices"] = discover_devices(group_fd_read(fd, "io.stat"), rows)
+            except (OSError, ValueError):
+                result["io"]["devices"] = []
     except (OSError, ValueError):
         result["io"] = {"state": "unavailable"}
     return result
@@ -258,7 +263,7 @@ def observe_cpu_group(pid, include_limits=False):
                     cpu_max_value(group_fd_read(fd, "cpu.max")))
 
         first = sample()
-        limits_first = sample_group_limits(fd) if include_limits else None
+        limits_first = sample_group_limits(fd, include_devices=True) if include_limits else None
         limits_second = sample_group_limits(fd) if include_limits else None
         second = sample()
         if first != second or pid not in second[0]:

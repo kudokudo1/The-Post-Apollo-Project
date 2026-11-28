@@ -619,3 +619,20 @@ test("K11e four exact group intents require isolated draft, observed period and 
     assert.match(parent,/plan.scope.members.map\(m=>m.comm/);
     assert.match(parent,/onSelectedKeyChanged: workspace.abandonGroupReview\(\)/);
 });
+
+test("K12a observed unconfigured device candidates are bounded and identity-bound",()=>{
+    const source=fs.readFileSync(path.resolve(__dirname,"../../services/kill/KillResourceEvidence.js"),"utf8");
+    const decode=new Function(source+"\nreturn decodeLocalLimits;")();
+    const d={device:"8:0",name:"sda",diskseq:"7"};
+    const io={state:"observed",rows:[],devices:[d]};
+    assert.deepEqual(decode({io}).io,io);
+    assert.deepEqual(decode({io:{...io,devices:[d,d]}}).io.devices,[]);
+    assert.deepEqual(decode({io:{...io,devices:[{...d,diskseq:"0"}]}}).io.devices,[]);
+    assert.deepEqual(decode({io:{...io,devices:[{...d,device:"8:00"}]}}).io.devices,[]);
+    assert.deepEqual(decode({io:{...io,devices:[{...d,name:"../../disk"}]}}).io.devices,[]);
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(ui,/groupDeviceCandidates.map\(row=>row.device\)/);
+    assert.match(parent,/plan.current.deviceWitness.diskseq!==groupRequestedDiskseq/);
+    assert.match(parent,/DISK SEQUENCE/);
+});

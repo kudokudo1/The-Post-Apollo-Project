@@ -269,9 +269,11 @@ Item {
     property string groupDevice: ""
     signal groupReviewRequested(var intent)
     signal groupReviewClaimRequested()
-    readonly property var groupDevices: quotaGroupObserved && quotaGroup.localLimits
+    readonly property var groupDeviceCandidates: quotaGroupObserved && quotaGroup.localLimits
         && quotaGroup.localLimits.io && quotaGroup.localLimits.io.state==="observed"
-        ? quotaGroup.localLimits.io.rows.map(row=>row.device) : []
+        && Array.isArray(quotaGroup.localLimits.io.devices) ? quotaGroup.localLimits.io.devices : []
+    readonly property var groupDevices: groupDeviceCandidates.map(row=>row.device)
+    readonly property var groupDeviceEvidence: groupDeviceCandidates.find(row=>row.device===groupDevice) || null
     onGroupDevicesChanged: if (!groupDevices.includes(groupDevice)) groupDevice=""
     readonly property var groupIntent: groupReviewReady && selectionReady && quotaGroupObserved
         ? Draft.groupIntent(staged,memoryDraftPercent,selectedKey,quotaGroup.localCpuMax.periodUs,groupDevice) : null
@@ -1292,7 +1294,7 @@ Item {
                                 width: parent.width
                                 height: visible ? 28 : 0
                                 visible: resourcePanel.key==="disk" && root.groupReviewReady && root.groupDevices.length>0
-                                label: root.groupDevice ? "DEVICE // "+root.groupDevice : "SELECT BLOCK DEVICE"
+                                label: root.groupDeviceEvidence ? "DEVICE // "+root.groupDeviceEvidence.name+" / "+root.groupDevice : "SELECT BLOCK DEVICE"
                                 labelPixelSize: 9
                                 normalFace: true
                                 accentColor: Colors.blue

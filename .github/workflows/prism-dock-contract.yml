@@ -11,8 +11,13 @@ on:
       - 'shell.qml'
       - 'components/PrismButton.qml'
       - 'components/PrismPopupRoute.qml'
-      - 'components/SoulPopup.qml'
       - 'widgets/appcontrol/ProcessInformationPanel.qml'
+      - 'components/TesseractMenu.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'components/ActionButton.qml'
+      - 'components/SoulPopup.qml'
+      - 'components/SoulPopupText.qml'
+      - 'tests/components/test_tesseract_menu.cjs'
       - 'components/PrismBorderGlow.qml'
       - 'components/PrismTextGlow.qml'
       - 'components/qmldir'
@@ -32,8 +37,13 @@ on:
       - 'shell.qml'
       - 'components/PrismButton.qml'
       - 'components/PrismPopupRoute.qml'
-      - 'components/SoulPopup.qml'
       - 'widgets/appcontrol/ProcessInformationPanel.qml'
+      - 'components/TesseractMenu.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'components/ActionButton.qml'
+      - 'components/SoulPopup.qml'
+      - 'components/SoulPopupText.qml'
+      - 'tests/components/test_tesseract_menu.cjs'
       - 'components/PrismBorderGlow.qml'
       - 'components/PrismTextGlow.qml'
       - 'components/qmldir'
@@ -55,4 +65,4 @@ jobs:
         with:
           node-version: '22'
       - name: Verify Prism geometry and isolated dock placement
-        run: node --test tests/components/test_prism_artwork.cjs tests/components/test_prism_dock.cjs tests/components/test_prism_index.cjs
+        run: node --test tests/components/test_prism_artwork.cjs tests/components/test_prism_dock.cjs tests/components/test_prism_index.cjs tests/components/test_tesseract_menu.cjs

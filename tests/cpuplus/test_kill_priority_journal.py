@@ -67,11 +67,78 @@ class JournalTest(unittest.TestCase):
     def test_identity_and_boot_isolation(self):
         self.mark()
         self.assertIsNone(self.store.read(123, 457, "worker"))
-        self.assertIsNone(self.store.read(123, 456, "other"))
+        with self.assertRaises(j.JournalRefused):
+            self.store.read(123, 456, "other")
         scope = j.scope()
         with mock.patch.object(j, "scope", return_value=dict(scope, boot=str(j.uuid.uuid4()))):
             self.assertIsNone(self.store.read(*self.target))
         self.assertEqual(self.store.read(*self.target)["phase"], "pending_unknown")
+
+    def test_renamed_live_process_cannot_start_new_baseline(self):
+        token = self.mark()
+        self.store.finish(*self.target, token=token, after=self.after)
+        original = self.store.read(*self.target)
+        for name in ("other", "worker-2"):
+            other = j.PriorityJournal(self.directory)
+            with self.assertRaises(j.JournalRefused):
+                other.read(123, 456, name)
+            with self.assertRaises(j.JournalRefused):
+                other.mark(123, 456, name, operation="apply", original=5,
+                           before=self.after, requested=7)
+        self.assertEqual(self.store.read(*self.target), original)
+        self.assertEqual(len(list(self.directory.iterdir())), 1)
+
+    def test_legacy_original_retained_and_duplicate_refused(self):
+        token = self.mark()
+        stable, = self.directory.iterdir()
+        ctx, target = j.scope(), j.identity(*self.target)
+        legacy = self.directory / j.filename(ctx, target)
+        stable.rename(legacy)
+        with self.assertRaises(j.JournalRefused):
+            self.store.read(123, 456, "renamed")
+        managed = self.store.finish(*self.target, token=token, after=self.after)
+        self.assertEqual(managed["original"], 0)
+        restored_token = self.mark(operation="restore", before=self.after, requested=0)
+        self.store.finish(*self.target, token=restored_token, after=self.before)
+        self.assertEqual(list(self.directory.iterdir()), [legacy])
+        stable.write_bytes(legacy.read_bytes())
+        stable.chmod(0o600)
+        with self.assertRaises(j.JournalRefused):
+            self.store.read(*self.target)
+        self.assertEqual(legacy.read_bytes(), stable.read_bytes())
+
+    def test_affinity_and_io_share_stable_rename_fence(self):
+        from affinity_control import AffinityJournal
+        from io_priority_control import IoPriorityJournal
+        for cls, original, before, requested in (
+                (AffinityJournal,[0,1],{"cpus":[0,1],"uid":os.geteuid(),"cgroup":"0::/x","online":"0-1"},[0]),
+                (IoPriorityJournal,0,{"raw":0,"uid":os.geteuid()},16388)):
+            with tempfile.TemporaryDirectory() as directory:
+                journal=cls(directory)
+                journal.mark(*self.target,operation="apply",original=original,before=before,requested=requested)
+                for name in ("renamed","other"):
+                    with self.assertRaises(j.JournalRefused):
+                        cls(directory).read(123,456,name)
+                path,=Path(directory).iterdir()
+                path.rename(Path(directory)/j.filename(j.scope(),j.identity(*self.target)))
+                with self.assertRaises(j.JournalRefused):
+                    cls(directory).read(123,456,"renamed")
+                self.assertEqual(cls(directory).read(*self.target)["original"],original)
+
+    def test_legacy_scan_bound_refuses_new_baseline(self):
+        self.mark()
+        with mock.patch.object(j.PriorityJournal, "MAX_ENTRIES", 0):
+            with self.assertRaises(j.JournalRefused):
+                self.store.read(123, 457, "worker")
+        self.assertEqual(len(list(self.directory.iterdir())), 1)
+
+    def test_directory_fsync_failure_leaves_pending_marker(self):
+        with mock.patch.object(j.os, "fsync", side_effect=[None,OSError("directory sync failure")]):
+            with self.assertRaises(OSError):
+                self.mark()
+        self.assertEqual(self.store.read(*self.target)["phase"], "pending_unknown")
+        with self.assertRaises(j.JournalRefused):
+            self.store.read(123,456,"renamed")
 
     def test_invalid_intents_write_nothing(self):
         for bad in [dict(requested=0), dict(requested=-1), dict(original=1),

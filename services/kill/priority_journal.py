@@ -10,6 +10,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import stat
 import uuid
@@ -114,7 +115,18 @@ class LocalJournalFiles:
 
     @classmethod
     def _read(cls, fd, context, target):
-        name = filename(context, target)
+        record = cls._load_named(fd, context, filename(context, target))
+        return None if record is None else cls._validate_loaded(record, context, target)
+
+    @classmethod
+    def _validate_loaded(cls, record, context, target):
+        try:
+            return cls.validate_record(record, context, target)
+        except (ValueError, TypeError, KeyError, UnicodeError, AttributeError) as exc:
+            raise JournalRefused("invalid existing journal") from exc
+
+    @classmethod
+    def _load_named(cls, fd, context, name):
         try:
             handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
         except FileNotFoundError:
@@ -129,15 +141,18 @@ class LocalJournalFiles:
         try:
             record = json.loads(raw)
             require(raw == encode(record), "noncanonical journal")
-            return cls.validate_record(record, context, target)
+            return record
         except (ValueError, TypeError, KeyError, UnicodeError) as exc:
             raise JournalRefused("invalid existing journal") from exc
 
     @classmethod
     def _write(cls, fd, context, target, record):
         cls.validate_record(record, context, target)
+        cls._write_named(fd, filename(context, target), record)
+
+    @classmethod
+    def _write_named(cls, fd, name, record):
         raw = encode(record)
-        name = filename(context, target)
         temp = ".tmp-" + uuid.uuid4().hex
         handle = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                          0o600, dir_fd=fd)
@@ -161,7 +176,72 @@ class LocalJournalFiles:
             return self._read(fd, context, target)
 
 
-class PriorityJournal(LocalJournalFiles):
+def process_filename(context, target):
+    # comm is mutable. It remains in the validated record, not the stable key.
+    return "process-" + filename(context, {k: target[k] for k in ("pid", "startTicks")})
+
+
+class ProcessJournalFiles(LocalJournalFiles):
+    """Stable birth-key custody, with conservative legacy record compatibility.
+
+    Existing legacy records are retained and updated at their original filename.
+    Never create a second baseline, rewrite a saved name, or adopt a renamed
+    target. The bounded legacy scan runs under the existing directory lock.
+    Group journals continue to use LocalJournalFiles unchanged.
+    """
+    MAX_ENTRIES = 4096
+
+    @classmethod
+    def _locate(cls, fd, context, target):
+        name = process_filename(context, target)
+        record = cls._load_named(fd, context, name)
+        if record is not None:
+            cls._validate_loaded(record, context, target)
+        matches = []
+        # Use an independent directory cursor for every lookup; mark/finish
+        # can call _locate twice while retaining the same flock descriptor.
+        scan_fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        try:
+            with os.scandir(scan_fd) as entries:
+                for index, entry in enumerate(entries):
+                    require(index < cls.MAX_ENTRIES, "journal directory observation bound exceeded")
+                    if not re.fullmatch(r"[0-9a-f]{64}\.json", entry.name):
+                        continue
+                    legacy = cls._load_named(fd, context, entry.name)
+                    require(type(legacy) is dict, "legacy journal disappeared")
+                    try:
+                        saved_context, saved_target = legacy["scope"], legacy["target"]
+                        require(type(saved_context) is dict and set(saved_context) == set(context)
+                                and saved_context["uid"] == context["uid"], "invalid legacy scope")
+                        require(identity(saved_target["pid"], saved_target["startTicks"], saved_target["comm"])
+                                == saved_target, "invalid legacy target")
+                        require(filename(saved_context, saved_target) == entry.name, "legacy filename mismatch")
+                        cls.validate_record(legacy, saved_context, saved_target)
+                    except (ValueError, TypeError, KeyError, UnicodeError, AttributeError) as exc:
+                        raise JournalRefused("invalid legacy journal") from exc
+                    if saved_context == context and process_filename(saved_context, saved_target) == name:
+                        matches.append((entry.name, legacy))
+                        require(len(matches) == 1 and record is None, "duplicate process custody")
+        finally:
+            os.close(scan_fd)
+        if matches:
+            old_name, old_record = matches[0]
+            cls._validate_loaded(old_record, context, target)
+            return old_name, old_record
+        return name, record
+
+    @classmethod
+    def _read(cls, fd, context, target):
+        return cls._locate(fd, context, target)[1]
+
+    @classmethod
+    def _write(cls, fd, context, target, record):
+        cls.validate_record(record, context, target)
+        name, _ = cls._locate(fd, context, target)
+        cls._write_named(fd, name, record)
+
+
+class PriorityJournal(ProcessJournalFiles):
     def mark(self, pid, birth, comm, *, operation, original, before, requested):
         """Durably mark one future attempt before any kernel write."""
         context, target = scope(), identity(pid, birth, comm)

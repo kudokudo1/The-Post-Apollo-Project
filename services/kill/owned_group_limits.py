@@ -9,12 +9,11 @@ from copy import deepcopy
 from functools import wraps
 import re
 import uuid
-from pathlib import Path
 
 from group_quota_journal import context, group_key
 from priority_journal import LocalJournalFiles, identity, require
 from resource_capability_probe import group_fd_read
-from cgroup_limit_values import MAX, IO_FIELDS, number, limit_token, device_id, parse_io
+from cgroup_limit_values import MAX, IO_FIELDS, number, limit_token, device_id, parse_io, device_witness
 
 SCHEMA = "post-apollo-owned-group-limit-v1"
 MIB = 1024 * 1024
@@ -51,22 +50,6 @@ def value_for(key, value):
         return dict(value)
     require(value == "max" or type(value) is int and 0 <= value <= MAX, "invalid limit")
     return value
-
-
-def device_witness(device):
-    """Resolve only a kernel-reported whole block device; reject partitions.
-
-    Disk sequence guards device number reuse where supported. Older kernels
-    without diskseq are deliberately not admitted for mutation.
-    """
-    device_id(device)
-    path = Path("/sys/dev/block") / device
-    real = path.resolve(strict=True)
-    require(str(real).startswith("/sys/devices/") and not (real / "partition").exists(),
-            "whole block device required")
-    require((real / "dev").read_text().strip() == device, "device identity changed")
-    sequence = number((real / "diskseq").read_text().strip(), 1)
-    return {"path": str(real), "diskseq": str(sequence)}
 
 
 def observe(fd, key):

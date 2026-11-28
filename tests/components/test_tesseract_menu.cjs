@@ -1,0 +1,33 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const file=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
+test("Tesseract management is opt-in and uses the one existing pointer owner",()=>{
+    const a=file("components/ActionButton.qml"), c=file("components/ResizeCubeButton.qml");
+    assert.match(a,/property bool leftHoldEnabled: false/);
+    assert.match(a,/holdConsumed = true;\s*actionButton.leftHeld/);
+    assert.match(a,/if \(holdConsumed \|\| !actionButton.interactive\)/);
+    assert.match(c,/property bool managementEnabled: false/);
+    assert.match(c,/Qt.LeftButton \| Qt.RightButton \| Qt.MiddleButton : Qt.LeftButton/);
+    assert.match(c,/onLeftClicked:.*resizeStepRequested\(1\)/);
+    assert.match(c,/onRightClicked:.*resizeStepRequested\(-1\)/);
+    assert.match(c,/mouseEvent.button === Qt.MiddleButton\)\s*menuRequested\(\)/);
+    assert.match(c,/onLeftHeld:.*menuRequested\(\)/);
+    assert.match(c,/Math.abs\(wheelRemainder\) >= 120/);
+    assert.doesNotMatch(c,/MouseArea\s*\{/);
+});
+test("Tesseract menu inherits process-information chassis without invented state",()=>{
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    assert.match(m,/^SoulPopup\s*\{/m);
+    assert.match(m,/SoulPopupText\s*\{/);
+    assert.match(m,/selected: root.currentSize === modelData.id/);
+    assert.match(m,/onLeftClicked: root.sizeRequested\(modelData.id\)/);
+    assert.match(m,/not connected for this widget yet/);
+    assert.doesNotMatch(m,/\b(?:Process|FileView|PanelWindow)\s*\{/);
+    assert.match(p,/contextActive: root.menuOpen/);
+    assert.match(p,/selected: root.tesseractOpen/);
+    assert.match(p,/if \(root.tesseractOpen\) root.tesseractOpen = false/);
+    assert.match(p,/TasksChassisPolicy.levels.indexOf\(level\) >= 0/);
+    assert.match(file("components/qmldir"),/TesseractMenu 1.0 TesseractMenu.qml/);
+});

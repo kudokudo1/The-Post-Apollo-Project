@@ -39,10 +39,13 @@ def command(*args):
     address=runtime+"/bus"
     info=os.stat(address,follow_symlinks=False)
     require(stat.S_ISSOCK(info.st_mode) and info.st_uid==uid,"invalid local user bus")
-    result=subprocess.run(["/usr/bin/busctl","--address=unix:path="+address,
+    try:
+        result=subprocess.run(["/usr/bin/busctl","--address=unix:path="+address,
         "--timeout=1s","--allow-interactive-authorization=no","--no-pager",*args],
         stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
         text=True,timeout=2,check=False,env=dict(os.environ,LC_ALL="C"))
+    except subprocess.SubprocessError as exc:
+        raise ValueError("user manager request timed out or failed") from exc
     require(result.returncode==0 and not result.stderr.strip()
             and len(result.stdout)<=8192,"user manager request refused or unavailable")
     return shlex.split(result.stdout)

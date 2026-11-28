@@ -107,6 +107,24 @@ class JournalTest(unittest.TestCase):
             self.store.read(*self.target)
         self.assertEqual(legacy.read_bytes(), stable.read_bytes())
 
+    def test_affinity_and_io_share_stable_rename_fence(self):
+        from affinity_control import AffinityJournal
+        from io_priority_control import IoPriorityJournal
+        for cls, original, before, requested in (
+                (AffinityJournal,[0,1],{"cpus":[0,1],"uid":os.geteuid(),"cgroup":"0::/x","online":"0-1"},[0]),
+                (IoPriorityJournal,0,{"raw":0,"uid":os.geteuid()},16388)):
+            with tempfile.TemporaryDirectory() as directory:
+                journal=cls(directory)
+                journal.mark(*self.target,operation="apply",original=original,before=before,requested=requested)
+                for name in ("renamed","other"):
+                    with self.assertRaises(j.JournalRefused):
+                        cls(directory).read(123,456,name)
+                path,=Path(directory).iterdir()
+                path.rename(Path(directory)/j.filename(j.scope(),j.identity(*self.target)))
+                with self.assertRaises(j.JournalRefused):
+                    cls(directory).read(123,456,"renamed")
+                self.assertEqual(cls(directory).read(*self.target)["original"],original)
+
     def test_legacy_scan_bound_refuses_new_baseline(self):
         self.mark()
         with mock.patch.object(j.PriorityJournal, "MAX_ENTRIES", 0):

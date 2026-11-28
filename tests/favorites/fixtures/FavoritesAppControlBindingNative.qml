@@ -16,6 +16,7 @@ ShellRoot {
     // This fixture exercises the visible AppControl projection; production
     // now suppresses that projection while the donor menu is closed.
     property bool menuOpen: true
+    property int selectedModeIndex: favoritesModeIndex
     readonly property var favoriteStore: Favorites.FavoritesStore
     readonly property var service: Favorites.FavoritesService
     readonly property int appsModeIndex: 1

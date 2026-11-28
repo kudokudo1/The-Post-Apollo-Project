@@ -142,6 +142,7 @@ PanelWindow {
     property var combiStaticCatalog: []
     property var combiTaskCatalog: []
     property bool combiStaticCatalogDirty: true
+    property bool combiTaskCatalogDirty: true
     property string combiStaticStructureSignature: ""
     property string combiTaskIdentitySignature: ""
 
@@ -3225,6 +3226,7 @@ PanelWindow {
         // Metric values change continuously, but those changes do not alter
         // the COMBI row order. Only rebuild when the process identity set
         // changes; selected process details resolve against live taskRows.
+        combiTaskCatalogDirty = false;
         if (signature === combiTaskIdentitySignature
                 && combiTaskCatalog.length > 0)
             return;
@@ -3242,27 +3244,56 @@ PanelWindow {
             restoreResultListState(state);
     }
 
+    // Catalog preparation is needed only by the visible COMBI presentation.
+    // Dirty flags survive leaving the view; source providers remain live.
+    readonly property bool combiCatalogActive: menuOpen
+        && selectedModeIndex === favoritesModeIndex
+        && favoritesScopeMode === favoritesScopeCombi
+
+    onCombiCatalogActiveChanged: {
+        if (!combiCatalogActive) {
+            combiStaticCatalogRefreshTimer.stop();
+            combiTaskCatalogRefreshTimer.stop();
+            return;
+        }
+
+        // Reopen/mode/scope activation: restore pending work even when no
+        // new source signal arrives after activation.
+        if (combiStaticCatalogDirty || combiStaticCatalog.length === 0)
+            combiStaticCatalogRefreshTimer.start();
+        if (combiTaskCatalogDirty)
+            combiTaskCatalogRefreshTimer.start();
+    }
+
     function scheduleCombiStaticCatalogRefresh() {
         combiStaticCatalogDirty = true;
-        if (favoritesScopeMode !== favoritesScopeCombi
-                || selectedModeIndex !== favoritesModeIndex)
+        if (!combiCatalogActive)
             return;
         combiStaticCatalogRefreshTimer.restart();
     }
 
     function scheduleCombiTaskCatalogRefresh() {
-        if (favoritesScopeMode !== favoritesScopeCombi
-                || selectedModeIndex !== favoritesModeIndex)
+        combiTaskCatalogDirty = true;
+        if (!combiCatalogActive)
             return;
         if (!combiTaskCatalogRefreshTimer.running)
             combiTaskCatalogRefreshTimer.start();
     }
 
     function ensureCombiCatalog() {
-        if (combiStaticCatalogDirty || combiStaticCatalog.length === 0)
-            combiStaticCatalogRefreshTimer.restart();
-        if (combiTaskCatalog.length === 0)
+        if (!combiCatalogActive)
+            return;
+        if ((combiStaticCatalogDirty || combiStaticCatalog.length === 0)
+                && !combiStaticCatalogRefreshTimer.running)
+            combiStaticCatalogRefreshTimer.start();
+        if (combiTaskCatalogDirty && combiTaskCatalog.length === 0) {
+            // Preserve explicit cold-entry population and avoid a duplicate
+            // deferred rebuild scheduled by the activation handler.
+            combiTaskCatalogRefreshTimer.stop();
             rebuildCombiTaskCatalog();
+        } else if (combiTaskCatalogDirty && !combiTaskCatalogRefreshTimer.running) {
+            combiTaskCatalogRefreshTimer.start();
+        }
     }
 
     Timer {
@@ -3270,7 +3301,7 @@ PanelWindow {
         interval: 90
         repeat: false
         onTriggered: {
-            if (appControlWindow.favoritesScopeMode === appControlWindow.favoritesScopeCombi)
+            if (appControlWindow.combiCatalogActive)
                 appControlWindow.rebuildCombiStaticCatalog();
         }
     }
@@ -3280,7 +3311,8 @@ PanelWindow {
         interval: 700
         repeat: false
         onTriggered: {
-            if (appControlWindow.favoritesScopeMode === appControlWindow.favoritesScopeCombi)
+            if (appControlWindow.combiCatalogActive
+                    && appControlWindow.combiTaskCatalogDirty)
                 appControlWindow.rebuildCombiTaskCatalog();
         }
     }

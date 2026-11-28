@@ -1,7 +1,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 
-// Joy / Soul: contextual creator information. The owner retains popup state
+// Kudo//Kudo2 (kudokudo1) / Soul: contextual creator information. The owner retains popup state
 // and click handlers. Use the ordinary ActionButton input and glow lifecycle.
 ActionButton {
     id: root
@@ -9,6 +9,8 @@ ActionButton {
     implicitHeight: 28
     width: implicitWidth
     height: width
+    readonly property string soulName: "Kudo//Kudo2"
+    readonly property string creatorHandle: "kudokudo1"
     label: "i"
     showLabel: false
     contentPadding: Math.max(2, Math.round(Math.min(width, height) / 7))
@@ -31,18 +33,12 @@ ActionButton {
     // Source-local composition: no detached sampler or duplicate silhouette.
     contentGlowEnabled: false
     contentGlowSource: null
-    contentGlowRadius: Math.max(3, Math.min(8, Math.round(artworkExtent * 0.22)))
-    contentGlowSamples: 7
-    contentGlowIdleOpacity: 0.70
-    contentGlowHoverOpacity: 0.85
-    contentGlowPressedOpacity: 1.0
-    contentGlowSelectedOpacity: 1.0
-    contentGlowKeyboardSelectedOpacity: 0.85
+    // Inherit the ActionButton family's calibrated opacity, radius and samples.
     // Keep the normal ActionButton wash-safe perimeter and state fills.
     // The existing active ink variant preserves contrast on filled faces.
     acceptedButtons: Qt.LeftButton
     keyboardActivationSignal: "leftClicked"
-    Accessible.name: "Information"
+    Accessible.name: soulName + " // Information"
 
     Image {
         id: soulArtwork
@@ -52,8 +48,8 @@ ActionButton {
         height: root.artworkExtent
         source: Qt.resolvedUrl(root.pressed || root.selected || root.cursorPrimaryNotActivated
                                || (root.hovered && !root.pointerSecondaryHovered)
-                               ? "../assets/prism/soul-joy-compact-active.svg"
-                               : "../assets/prism/soul-joy-compact.svg")
+                               ? "../assets/prism/soul-kudo-compact-active.svg"
+                               : "../assets/prism/soul-kudo-compact.svg")
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: false
@@ -72,7 +68,6 @@ ActionButton {
             verticalOffset: 0
             radius: root.contentGlowRadius
             samples: root.contentGlowSamples
-            spread: 0.22
             transparentBorder: true
             cached: false
             color: root.withOpacity(root.contentGlowColor,

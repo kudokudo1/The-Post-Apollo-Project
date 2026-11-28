@@ -86,7 +86,7 @@ Window {
         labelText: "MODE"
     }
     Shared.SoulButton {
-        objectName: "joyGlowButton"
+        objectName: "kudoGlowButton"
         x: 165
         y: 170
     }

@@ -29,7 +29,7 @@ class SoulButtonContract(unittest.TestCase):
         ns = {"s": "http://www.w3.org/2000/svg"}
         geometries = []
         for suffix in ("", "-active"):
-            root = ET.parse(ROOT / f"assets/prism/soul-joy-compact{suffix}.svg").getroot()
+            root = ET.parse(ROOT / f"assets/prism/soul-kudo-compact{suffix}.svg").getroot()
             paths = root.findall(".//s:path", ns)
             self.assertEqual(len(paths), 3)
             geometries.append([p.attrib["d"] for p in paths])
@@ -37,11 +37,20 @@ class SoulButtonContract(unittest.TestCase):
                 self.assertFalse(root.findall(f".//s:{tag}", ns))
             self.assertEqual(root.find("s:g", ns).attrib["fill"], "none")
         self.assertEqual(*geometries)
-        self.assertTrue((ROOT / "assets/prism/soul-joy.svg").is_file())
+        self.assertTrue((ROOT / "assets/prism/soul-kudo.svg").is_file())
         s = (ROOT / "components/SoulButton.qml").read_text()
-        self.assertIn("soul-joy-compact.svg", s)
-        self.assertIn("soul-joy-compact-active.svg", s)
-        self.assertIn("contentGlowSamples: 7", s)
+        self.assertIn("soul-kudo-compact.svg", s)
+        self.assertIn("soul-kudo-compact-active.svg", s)
+        self.assertIn('soulName: "Kudo//Kudo2"', s)
+        self.assertIn('creatorHandle: "kudokudo1"', s)
+        # Inherit the shared ActionButton calibration, rather than copying it.
+        for prop in ("Radius", "Samples", "IdleOpacity", "HoverOpacity",
+                     "PressedOpacity", "SelectedOpacity", "KeyboardSelectedOpacity"):
+            self.assertNotRegex(s, rf"(?m)^\s*contentGlow{prop}:")
+        self.assertNotRegex(s, r"(?m)^\s*spread:")
+        self.assertIn("radius: root.contentGlowRadius", s)
+        self.assertIn("samples: root.contentGlowSamples", s)
+        self.assertIn("root.effectiveContentGlowOpacity", s)
         self.assertIn("width: root.artworkExtent", s)
         self.assertIn("height: root.artworkExtent", s)
         self.assertIn("height: width", s)

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="57" height="94" viewBox="4 -22 57 94">
-<!-- Joy / Soul V40 body. Native ActionButton owns all sampled and perimeter glow. -->
+<!-- Kudo / Soul V40 body. Native ActionButton owns all sampled and perimeter glow. -->
 <defs>
 <linearGradient id="flame" x1="32" y1="68" x2="32" y2="-18.5" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f2d34e"/><stop offset="0.13" stop-color="#ffbf38"/><stop offset="0.29" stop-color="#ff982b"/><stop offset="0.43" stop-color="#ff762f"/><stop offset="0.61" stop-color="#f018a6"/><stop offset="0.82" stop-color="#d80b9d"/><stop offset="1" stop-color="#870064"/></linearGradient>
 <radialGradient id="base" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(16 61) scale(17 17)"><stop offset="0" stop-color="#fffdf5" stop-opacity="1"/><stop offset="0.25" stop-color="#fffdf5" stop-opacity="0.98"/><stop offset="0.58" stop-color="#fff3a2" stop-opacity="0.65"/><stop offset="1" stop-color="#fff3a2" stop-opacity="0"/></radialGradient>

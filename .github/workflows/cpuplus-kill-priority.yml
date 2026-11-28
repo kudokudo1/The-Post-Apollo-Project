@@ -5,6 +5,8 @@ on:
       - 'services/kill/priority_control.py'
       - 'services/kill/priority_journal.py'
       - 'services/kill/affinity_control.py'
+      - 'services/kill/io_priority_control.py'
+      - 'tests/cpuplus/test_kill_io_priority_control.py'
       - 'services/kill/resource_state_directory.py'
       - 'tests/cpuplus/test_kill_affinity_control.py'
       - 'services/kill/resource_capability_probe.py'
@@ -30,6 +32,12 @@ jobs:
           set -euo pipefail
           python3 -B tests/cpuplus/test_kill_affinity_control.py 2>&1 | tee "${RUNNER_TEMP}/kill-affinity.log"
           grep -Fx 'KILL_AFFINITY_REAL_ROUNDTRIP' "${RUNNER_TEMP}/kill-affinity.log"
+      - name: Verify exact I/O priority restoration on disposable child
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B tests/cpuplus/test_kill_io_priority_control.py 2>&1 | tee "${RUNNER_TEMP}/kill-io-priority.log"
+          grep -Fx 'KILL_IO_PRIORITY_REAL_ROUNDTRIP' "${RUNNER_TEMP}/kill-io-priority.log"
   reversible-disposable-priority:
     runs-on: ubuntu-latest
     timeout-minutes: 5

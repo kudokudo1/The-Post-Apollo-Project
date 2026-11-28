@@ -1,12 +1,14 @@
 # ResizeCubeButton // V14-A
 
-Reusable 30x30 ActionButton for the operator-approved V14-A floating-chevron cube.
-Existing directional ResizeButton controls remain unchanged. Use the same width
-override as a neighboring arrow (28px compact, 30px default).
+The Tesseract (`ResizeCubeButton`) is the operator-approved default for new
+ordinary window and popup resize controls. Its V14-A floating-chevron artwork
+is unchanged. It matches the shared CloseButton footprint (34×32px, 17:16 ratio).
+Existing directional `ResizeButton` consumers remain compatible until their
+owner-scoped migration; preserve direction-specific controls where a single
+cycle would lose behavior. This component is presentation/input only.
 
 ```qml
 ResizeCubeButton {
-    width: 30
     available: resizeAvailable
     selected: resizePopup.visible
     onLeftClicked: resizePopup.visible = !resizePopup.visible
@@ -23,7 +25,7 @@ The V14-A path order is canonical: preserve rear vertical behind inner top,
 cyan back-right and magenta front-bottom junctions, outer foreground above
 the inner cube. Exact geometry and 110-degree floating chevrons are preserved.
 The prototype swatches are replaced with the existing Colors.qml values
-(magenta #C74EC7, cyan #55CFCA, yellow #F2BE4E). Yellow border and magenta
+(magenta #C74EC7, cyan #55CFCA, yellow #F2BE4E). Magenta border and magenta
 perimeter persist; standard interaction fills are retained. A narrow dark
 contrast backing is shown only on bright fills. The separate three-color
 halo is drawn from the same strokes and viewBox beneath the unmodified core.
@@ -37,5 +39,5 @@ acceptance. The core SVG is authoritative; keep glow and contrast geometry
 synchronized and run the regression check before edits.
 
 Verify with `python3 tests/components/test_resize_cube_button_contract.py`.
-Native QuickShell inspection at 28/30/44px and interaction/availability/keyboard
+Native QuickShell inspection at compact, native 34×32 and enlarged sizes and interaction/availability/keyboard
 checks remain necessary. No widget migration or automatic size action in this PR.

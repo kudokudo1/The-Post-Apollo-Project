@@ -1,0 +1,36 @@
+name: CPU++ KILL owned CPU quota
+on:
+  pull_request:
+    paths:
+      - 'services/kill/owned_cpu_quota.py'
+      - 'services/kill/resource_capability_probe.py'
+      - 'tests/cpuplus/test_kill_owned_cpu_quota.py'
+      - '.github/workflows/cpuplus-kill-cgroup-quota.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-quota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check exact quota contract and failure boundaries
+        run: python3 -B tests/cpuplus/test_kill_owned_cpu_quota.py
+      - name: Require real kernel quota roundtrip inside fresh delegated unit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          unit="post-apollo-quota-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.service"
+          # Hosted VM provisioning only: systemd creates a new temporary
+          # CPU-delegated service; repository code runs without root or caps.
+          sudo -n systemd-run --wait --pipe --collect --unit="$unit" \
+            --property="User=$(id -un)" --property="Group=$(id -gn)" \
+            --property=Delegate=cpu --property=NoNewPrivileges=yes \
+            --property=CapabilityBoundingSet= --property=RuntimeMaxSec=60 \
+            --working-directory="$GITHUB_WORKSPACE" \
+            --setenv="POST_APOLLO_QUOTA_TEST_UNIT=$unit" \
+            /usr/bin/python3 -B tests/cpuplus/test_kill_owned_cpu_quota.py --disposable-unit \
+            2>&1 | tee "${RUNNER_TEMP}/kill-cpu-quota.log"
+          grep -Fx 'KILL_CPU_QUOTA_REAL_ROUNDTRIP' "${RUNNER_TEMP}/kill-cpu-quota.log"

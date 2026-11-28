@@ -608,7 +608,7 @@ ShellRoot {
                 const quotaOne=smoke.find(view,"cpuPlusQuotaChoice-one");
                 const quotaMax=smoke.find(view,"cpuPlusQuotaChoice-uncapped");
                 const quotaRestore=smoke.find(view,"cpuPlusQuotaChoice-restore");
-                if (!smoke.check(quotaOne && quotaMax && quotaRestore && !quotaRestore.available
+                if (!smoke.check(quotaOne && quotaMax && quotaRestore && quotaRestore.available && quotaRestore.label==="CHECK GROUP"
                         && primarySlider.maximumValue===300 && consolePane.quotaDraft.kind==="preview",
                         "quota reference uses three observed sparse CPU IDs; no implicit quota")) return;
                 primarySlider.valueRequested(237);
@@ -625,6 +625,19 @@ ShellRoot {
                 if (!smoke.check(quotaOne.selected && consolePane.quotaDraft.percent===100
                         && fakeGate.preparations===0 && fakeGate.confirmations===0,
                         "one CPU time budget is a draft only")) return;
+                // Inject only an identity-correlated read-only projection here.
+                // The separate actual helper fixture owns the process probe.
+                const priorInspection=consolePane.inspectionResult;
+                consolePane.inspectionResult={key:consolePane.targetIdentity,cpuGroup:{
+                    state:"observed",classification:"shared_or_nested",memberCount:2,descendantCount:1,
+                    localCpuMax:{quota:75000,periodUs:100000},ownership:"not_established",mutationAdmitted:false}};
+                if (!smoke.check(quotaRestore.label==="REFRESH GROUP"
+                        && consolePane.quotaGroupSummary.indexOf("75000 / 100000")>=0
+                        && consolePane.quotaGroupSummary.indexOf("2 PROCESSES / 1 DESCENDANTS")>=0
+                        && !applyLocked.available && fakeGate.preparations===0,
+                        "group evidence is visible without quota admission")) return;
+                consolePane.inspectionResult=priorInspection;
+
                 // Fire the actual filter button signal, not the root helper,
                 // to verify the same handler a pointer press reaches.
                 netFilter.leftClicked(null);

@@ -73,7 +73,7 @@ ShellRoot {
         property int priorityConfirms: 0
         property int priorityCancels: 0
         function priorityEligible(pid,ticks,name) {
-            return priorityTestEnabled && !!exactRow(pid,ticks,name) && !isProtected(pid,ticks,name);
+            return (priorityTestEnabled || groupTestEnabled) && !!exactRow(pid,ticks,name) && !isProtected(pid,ticks,name);
         }
         function priorityRecordFor(pid,ticks,name) {
             return priorityTestEnabled && exactRow(pid,ticks,name) ? priorityRecord : null;
@@ -142,6 +142,49 @@ ShellRoot {
             ioReviews++;
             return true;
         }
+        property bool groupTestEnabled: false
+        property bool groupOutcomeUnknown: false
+        property int prioritySerial: 0
+        property var groupReview: null
+        property int groupRequests: 0
+        property int groupClaims: 0
+        property int groupConfirms: 0
+        property int groupCancels: 0
+        property var groupSaved: ({})
+        function clearGroupReview() { groupReview=null; }
+        function requestGroupReview(pid,birth,name,kind,change,amount,direction,device) {
+            if (!groupTestEnabled || !priorityEligible(pid,birth,name) || busy || pending) return false;
+            prioritySerial++;
+            groupRequests++;
+            const target={pid:pid,startTicks:birth,comm:name};
+            const control={kind:kind,device:device};
+            const scope={path:"/test.scope",mountId:30,device:"1",inode:"2",members:[target]};
+            const saved=groupSaved[kind];
+            const original=saved?saved.original:kind==="cpu"?{quota:"max",periodUs:100000}
+                :kind==="io"?{value:{rbps:"max",wbps:"max",riops:"max",wiops:"max"},
+                    deviceWitness:{path:"/sys/devices/test",diskseq:"1"}}
+                :{value:"max",deviceWitness:null};
+            const current=saved?saved.current:original;
+            let requested=original;
+            if (change==="apply") {
+                if (kind==="cpu") requested={quota:amount,periodUs:100000};
+                else if (kind==="io") requested={value:Object.assign({},current.value,
+                    {[direction==="read"?"rbps":"wbps"]:amount==="max"?amount:amount*1048576}),
+                    deviceWitness:current.deviceWitness};
+                else requested={value:kind==="swap"&&amount!=="max"?amount*1048576:amount,deviceWitness:null};
+            }
+            groupReview={target:target,scope:scope,control:control,operation:change,
+                original:original,current:current,requested:requested};
+            return true;
+        }
+        function claimGroupReview(plan) {
+            if (!groupTestEnabled || !plan || plan!==groupReview || pending || busy) return false;
+            groupClaims++;
+            pending={pid:plan.target.pid,startTicks:plan.target.startTicks,name:plan.target.comm,
+                action:"groupLimit",plan:plan};
+            groupReview=null;
+            return true;
+        }
         function currentLimitPercent(pid, ticks, name) { return 100; }
         function toggleOneShotUnlock(pid, ticks, name) {
             if (!exactRow(pid,ticks,name)) return false;
@@ -162,6 +205,7 @@ ShellRoot {
             if (pending.action==="priority") priorityCancels++;
             else if (pending.action==="affinity") affinityCancels++;
             else if (pending.action==="ioPriority") ioCancels++;
+            else if (pending.action==="groupLimit") groupCancels++;
             else cancels++;
             pending = null;
             feedback = "CANCELLED";
@@ -182,6 +226,10 @@ ShellRoot {
                 ioConfirms++;
                 ioRecord={state:pending.target===pending.original?"observed":"managed",
                     original:pending.original,current:{raw:pending.target,uid:1000}};
+            } else if (pending.action==="groupLimit") {
+                groupConfirms++;
+                const plan=pending.plan;
+                groupSaved=Object.assign({},groupSaved,{[plan.control.kind]:{original:plan.original,current:plan.requested}});
             } else confirmations++;
             pending = null;
             feedback = "SYNTHETIC CONFIRMATION";
@@ -940,6 +988,56 @@ ShellRoot {
                 if (!smoke.check(fakeGate.ioConfirms===2 && !view.hasOwnedPending
                         && fakeGate.ioRecord.current.raw===0,"default restore confirmed once")) return;
                 fakeGate.ioTestEnabled=false;
+                fakeGate.groupTestEnabled=true;
+                const groupPrior=consolePane.inspectionResult;
+                consolePane.inspectionResult={key:consolePane.targetIdentity,cpuGroup:{
+                    state:"observed",classification:"single_member_snapshot",memberCount:1,descendantCount:0,
+                    localCpuMax:{quota:"max",periodUs:100000},ownership:"not_established",mutationAdmitted:false,
+                    localLimits:{swap:{state:"observed",max:"max"},tasks:{state:"observed",max:"max",current:"3"},
+                        io:{state:"observed",rows:[{device:"8:0",rbps:"max",wbps:"max",riops:"max",wiops:"max"}]}}}};
+                cpuFilter.leftClicked(null);
+                consolePane.stageQuota("budget",75);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY GROUP LIMIT // REVIEW",
+                        "quota uses shared group review footer")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(fakeGate.groupRequests===1 && !fakeGate.pending
+                        && applyLocked.label==="OPEN GROUP REVIEW","group observation not a pending mutation")) return;
+                swapFilter.leftClicked(null);
+                if (!smoke.check(!fakeGate.groupReview && !consolePane.groupReviewAvailable
+                        && !fakeGate.pending,"resource change abandons unclaimed group review")) return;
+                const groupCases=[{filter:cpuFilter,kind:"cpu",stage:()=>consolePane.stageQuota("budget",75)},
+                    {filter:swapFilter,kind:"swap",stage:()=>consolePane.stageSwap("budget",128)},
+                    {filter:threadFilter,kind:"tasks",stage:()=>consolePane.stageTasks("budget",16)},
+                    {filter:diskFilter,kind:"io",stage:()=>{
+                        consolePane.cycleGroupDevice(); consolePane.stageBandwidth("read","budget",32);
+                    }}];
+                for (const item of groupCases) {
+                    item.filter.leftClicked(null);
+                    item.stage();
+                    if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY GROUP LIMIT // REVIEW",
+                            "isolated "+item.kind+" review ready")) return;
+                    applyLocked.leftClicked(null);
+                    if (!smoke.check(applyLocked.available && applyLocked.label==="OPEN GROUP REVIEW"
+                            && !fakeGate.pending,"unclaimed "+item.kind+" review")) return;
+                    applyLocked.leftClicked(null);
+                    if (!smoke.check(view.hasOwnedPending && fakeGate.pending.action==="groupLimit"
+                            && fakeGate.pending.plan.control.kind===item.kind
+                            && smoke.find(view,"cpuPlusProcessReviewWarning").text.indexOf("AFFECTED 1 PROCESSES")>=0,
+                            "complete "+item.kind+" review")) return;
+                    smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                    if (!smoke.check(!view.hasOwnedPending,"group confirmation releases review")) return;
+                }
+                if (!smoke.check(fakeGate.groupConfirms===4 && fakeGate.groupClaims===4,
+                        "one explicit confirmation for each group family")) return;
+                consolePane.requestGroupRestore("io","8:0");
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.plan.operation==="restore",
+                        "disk restore uses exact group original")) return;
+                view.cancelOwned();
+                if (!smoke.check(fakeGate.groupCancels===1 && fakeGate.groupConfirms===4,
+                        "group restore cancellation dispatches nothing")) return;
+                fakeGate.groupTestEnabled=false;
+                consolePane.inspectionResult=groupPrior;
                 fakeOwner.protectTargets=true;
                 cpuFilter.leftClicked(null);
                 const header=smoke.find(view,"cpuPlusProcessIdentity");

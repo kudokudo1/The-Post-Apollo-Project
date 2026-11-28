@@ -54,7 +54,11 @@ button's multicolored ray/glow artwork with a monochrome image.
 The header follows the one-row right-to-left order:
 close, reload, compact `COLOR // SYNTAGMA` badge, diagnostics, and the shared
 `ResizeCubeButton` (V14-A pilot, replacing both directional arrows at the
-operator's request). It retains the existing toolbar control width (up to 28px).
+operator's request). The header uses the standard 56px height and 17px title, with 4px gaps and
+native shared control sizes: close 34×32, reload 35×32, diagnostics 38×32,
+resize cube 30×30. The badge yields space on narrow headers before the controls
+are compressed (hidden below 48px of available badge width). The cube's full
+allocation and matched SVG planes follow its native 30px footprint.
 A left click cycles compact → expanded → large → compact using the existing
 chassis policy; the cycle is a provisional Prism-only interaction, not a new
 universal resize rule. The title uses the remaining width. At all three chassis

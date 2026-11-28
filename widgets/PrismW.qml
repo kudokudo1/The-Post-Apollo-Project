@@ -140,19 +140,19 @@ PanelWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 40
+            height: 56
             color: "transparent"
 
             PrismTextGlow { labelItem: prismTitleText }
             GohuText {
                 id: prismTitleText
                 anchors.left: parent.left
-                anchors.leftMargin: 8
+                anchors.leftMargin: 14
                 anchors.right: prismToolbar.left
-                anchors.rightMargin: 5
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: width >= 145 ? "PRISM // POST APOLLO" : "PRISM"
-                font.pixelSize: width >= 145 ? 14 : 12
+                text: width >= 210 ? "PRISM // POST APOLLO" : "PRISM"
+                font.pixelSize: 17
                 font.bold: true
                 color: root.prismBorderColor
                 elide: Text.ElideRight
@@ -162,25 +162,24 @@ PanelWindow {
             Row {
                 id: prismToolbar
                 anchors.right: parent.right
-                anchors.rightMargin: 7
+                anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 layoutDirection: Qt.RightToLeft
-                spacing: 3
-                readonly property int controlWidth:
-                    Math.max(16, Math.min(28, Math.floor((prismHeader.width - 100) / 6)))
+                spacing: 4
+                // Keep shared controls at their native footprints. Give up
+                // badge space before shrinking buttons or their artwork.
+                readonly property real fixedControlsWidth: closePrismButton.width
+                    + prismReloadButton.width + prismIndexButton.width + prismResizeButton.width
+                readonly property real titleReserve: 64
 
                 CloseButton {
                     id: closePrismButton
-                    width: prismToolbar.controlWidth
-                    height: width
                     Accessible.name: "Close Prism widget"
                     onCloseRequested: root.menuOpen = false
                 }
                 ReloadButton {
                     id: prismReloadButton
                     objectName: "prismReloadButton"
-                    width: prismToolbar.controlWidth
-                    height: width
                     available: false
                     unavailableOpacity: 0.80
                     semanticColor: Colors.yellow
@@ -191,8 +190,11 @@ PanelWindow {
                     id: prismSourceIndicator
                     objectName: "prismSourceIndicator"
                     width: Math.max(0, Math.min(94, prismHeader.width
-                        - 4 * prismToolbar.controlWidth - prismToolbar.spacing * 4 - 45))
-                    height: prismToolbar.controlWidth
+                        - prismToolbar.fixedControlsWidth - prismToolbar.spacing * 4
+                        - prismToolbar.anchors.rightMargin - prismTitleText.anchors.leftMargin
+                        - prismTitleText.anchors.rightMargin - prismToolbar.titleReserve))
+                    visible: width >= 48
+                    height: closePrismButton.height
                     radius: 0
                     color: Colors.dark
                     border.width: 1
@@ -215,8 +217,6 @@ PanelWindow {
                 DiagnosticsDockButton {
                     id: prismIndexButton
                     objectName: "prismIndexButton"
-                    width: prismToolbar.controlWidth
-                    height: width
                     diagnosticsOpen: root.indexOpen
                     Accessible.description: "Registered Prism locations index"
                     onToggleRequested: root.indexOpen = !root.indexOpen
@@ -224,7 +224,6 @@ PanelWindow {
                 ResizeCubeButton {
                     id: prismResizeButton
                     objectName: "prismResizeButton"
-                    width: prismToolbar.controlWidth
                     Accessible.name: "Cycle Prism window size"
                     onLeftClicked: {
                         if (root.chassisLevel === "large")

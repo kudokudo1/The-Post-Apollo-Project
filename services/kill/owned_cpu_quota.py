@@ -4,10 +4,12 @@ No CLI, existing-group adoption, process migration, service startup or UI
 admission. The future trusted launch owner supplies an already delegated
 parent descriptor and starts its own workload in the newly created leaf.
 The hosted witness does that setup for a disposable child only. This object
-does not grant delegation, and its memory-only custody is not restart-safe.
+does not grant delegation. Durable evidence survives restart, but cannot
+recreate the creator's live descriptor authority.
 """
 import os
 import uuid
+from group_quota_journal import journal_for_owner
 
 from resource_capability_probe import (
     birth_identity, cpu_max_value, group_fd_read, group_members,
@@ -67,6 +69,8 @@ class OwnedCpuQuotaLeaf:
             require(st.st_uid == uid, "leaf ownership changed")
             require(not group_members(group_fd_read(self.fd, "cgroup.procs")),
                     "new leaf not empty")
+            self.group = dict(name=self.name, mountId=self.mount, device=self.identity[0], inode=self.identity[1])
+            self.journal = journal_for_owner()
             self.target = None
             self.original = None
             self.current = None
@@ -106,6 +110,7 @@ class OwnedCpuQuotaLeaf:
         require(self.phase == "unbound", "already bound")
         target = (pid, birth, comm)
         current = self.snapshot(target)
+        self.journal.bind(self.group, target, current)
         self.target = target
         self.original = dict(current)
         self.current = dict(current)
@@ -127,12 +132,14 @@ class OwnedCpuQuotaLeaf:
         except (OSError, ValueError):
             self.phase = "unknown"
             raise
-        # This is an in-memory attempt fence for this live lease only.
-        # Durable write-ahead custody is mandatory before product admission.
+        # Once intent recording begins, any failure is conservatively uncertain.
         self.phase = "pending_unknown"
+        token = self.journal.mark(self.group, self.target, self.original, self.current, requested)
+        require(self.snapshot(self.target) == self.current, "quota drift after durable mark")
         write_cpu_max(self.fd, requested)
         after = self.snapshot(self.target)
         require(after == requested, "controller readback mismatch")
+        self.journal.finish(self.group, token, after)
         self.current = dict(after)
         self.phase = "observed" if after == self.original else "managed"
         return dict(after)
@@ -149,3 +156,5 @@ class OwnedCpuQuotaLeaf:
         os.close(self.parent)
         self.fd = None
         self.phase = "closed"
+        if self.target is not None:
+            self.journal.close(self.group)

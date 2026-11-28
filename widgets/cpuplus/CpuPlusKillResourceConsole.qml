@@ -249,6 +249,19 @@ Item {
         reviewing=false;
     }
     function swapPreviewMiB() { return swapDraft.kind==="uncapped" ? 1024 : swapDraft.mib; }
+    readonly property var quotaGroup: exactInspection ? exactInspection.cpuGroup : null
+    readonly property bool quotaGroupObserved: !!quotaGroup && quotaGroup.state==="observed"
+    readonly property bool quotaCanInspect: selectedKey==="cpu" && selectionReady && !inspectionBusy
+    readonly property string quotaGroupSummary: {
+        if (inspectionBusy) return "GROUP // CHECKING";
+        if (!quotaGroupObserved) return "GROUP // "+(exactInspection ? "EVIDENCE UNAVAILABLE" : "NOT INSPECTED");
+        const value=quotaGroup.localCpuMax;
+        const quota=value.quota==="max" ? "NO LOCAL CAP"
+            : String(value.quota)+" / "+String(value.periodUs)+" µs";
+        return "LOCAL CPU.MAX // "+quota+"\n"
+            +"GROUP // "+String(quotaGroup.memberCount)+" PROCESSES / "
+            +String(quotaGroup.descendantCount)+" DESCENDANTS";
+    }
     readonly property var quotaDraft: Draft.quotaChoice(staged)
     readonly property int quotaMaximum: Draft.quotaRange(staged,allowedCpuIds)
     function quotaPreviewPercent() { return quotaDraft.kind==="uncapped" ? 75 : quotaDraft.percent; }
@@ -824,12 +837,13 @@ Item {
                                                 objectName: "cpuPlusQuotaChoice-"+modelData.key
                                                 width: Math.max(1,(quotaChoices.width-2*quotaChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.label
+                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
                                                 accentColor: Colors.orange
-                                                available: root.selectionReady && root.modeFor("cpu")==="manual" && modelData.key!=="restore"
+                                                available: modelData.key==="restore" ? root.quotaCanInspect
+                                                    : root.selectionReady && root.modeFor("cpu")==="manual"
                                                 selected: root.modeFor("cpu")==="manual" && (modelData.key==="one"
                                                     ? root.quotaDraft.kind==="budget" && root.quotaDraft.percent===100
                                                     : modelData.key==="uncapped" && root.quotaDraft.kind==="uncapped")
@@ -837,6 +851,7 @@ Item {
                                                     if (!available) return;
                                                     if (modelData.key==="one") root.stageQuota("budget",100);
                                                     else if (modelData.key==="uncapped") root.stageQuota("uncapped",0);
+                                                    else if (modelData.key==="restore" && root.quotaCanInspect) root.inspectionRequested();
                                                 }
                                             }
                                         }
@@ -849,6 +864,7 @@ Item {
                                             : root.quotaDraft.kind==="uncapped" ? "DRAFT // NO LOCAL CAP"
                                             : "DRAFT // "+(root.quotaDraft.percent/100).toFixed(2)+" CPU EQUIVALENT")
                                             + "\n"+(root.allowedCpuIds.length ? "RANGE REFERENCE // "+root.allowedCpuIds.length+" OBSERVED LEADER CPUs" : "RANGE REFERENCE // ONE CPU")
+                                            + "\n"+root.quotaGroupSummary
                                             + "\nGROUP CAPACITY UNVERIFIED // RESTORE LOCKED"
                                         color: Colors.white
                                         font.pixelSize: 9

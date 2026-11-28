@@ -4,10 +4,12 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+import tempfile
 from unittest import mock
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"services/kill"))
 import owned_cpu_quota as q
+from group_quota_journal import QuotaJournal
 from resource_capability_probe import (
     birth_identity, cpu_max_value, group_fd_read, group_members,
     group_mount, open_group, unified_membership,
@@ -23,6 +25,11 @@ class ContractTest(unittest.TestCase):
         obj.original={"quota":"max","periodUs":100000}
         obj.current=dict(obj.original)
         obj.phase="observed"
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        obj.journal=QuotaJournal(tmp.name)
+        obj.group=dict(name="post-apollo-quota-"+"a"*32,mountId=30,device="1",inode="2")
+        obj.journal.bind(obj.group,obj.target,obj.original)
         return obj
 
     def test_quota_bounds(self):
@@ -39,13 +46,14 @@ class ContractTest(unittest.TestCase):
         lease=self.lease()
         original=dict(lease.original)
         desired={"quota":75000,"periodUs":100000}
-        with mock.patch.object(lease,"snapshot",side_effect=[original,desired,desired,original]), \
+        with mock.patch.object(lease,"snapshot",side_effect=[original,original,desired,desired,desired,original]), \
              mock.patch.object(q,"write_cpu_max") as write:
             self.assertEqual(lease.change("apply",original,75000),desired)
             self.assertEqual(lease.phase,"managed")
             self.assertEqual(lease.change("restore",desired),original)
             self.assertEqual(lease.phase,"observed")
         self.assertEqual(write.call_args_list,[mock.call(123,desired),mock.call(123,original)])
+        self.assertEqual(lease.journal.inspect(lease.group)["phase"],"observed")
 
     def test_stale_review_never_writes(self):
         lease=self.lease()
@@ -71,7 +79,7 @@ class ContractTest(unittest.TestCase):
     def test_write_failure_and_readback_mismatch_never_retry(self):
         for error in (OSError("write refused"),None):
             lease=self.lease()
-            with mock.patch.object(lease,"snapshot",side_effect=[lease.current,lease.current]), \
+            with mock.patch.object(lease,"snapshot",side_effect=[lease.current,lease.current,lease.current]), \
                  mock.patch.object(q,"write_cpu_max",side_effect=error) as write:
                 with self.assertRaises((OSError,ValueError)):
                     lease.change("apply",lease.current,75000)
@@ -79,6 +87,55 @@ class ContractTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lease.change("apply",lease.current,75000)
                 self.assertEqual(write.call_count,1)
+
+
+    def test_durable_pending_record_blocks_second_owner_and_replay(self):
+        lease=self.lease()
+        original=dict(lease.original)
+        desired={"quota":75000,"periodUs":100000}
+        token=lease.journal.mark(lease.group,lease.target,original,original,desired)
+        recovered=QuotaJournal(lease.journal.directory)
+        self.assertEqual(recovered.inspect(lease.group)["phase"],"pending_unknown")
+        with self.assertRaises(ValueError):
+            recovered.bind(lease.group,lease.target,original)
+        with self.assertRaises(ValueError):
+            recovered.mark(lease.group,lease.target,original,original,desired)
+        with self.assertRaises(ValueError):
+            recovered.finish(lease.group,"wrong-token",desired)
+        with self.assertRaises(ValueError):
+            recovered.finish(lease.group,token,original)
+        recovered.close(lease.group)
+        self.assertEqual(recovered.inspect(lease.group)["phase"],"pending_unknown")
+
+    def test_mark_failure_prevents_kernel_write(self):
+        lease=self.lease()
+        with mock.patch.object(lease,"snapshot",return_value=lease.current), \
+             mock.patch.object(lease.journal,"mark",side_effect=OSError("disk unavailable")), \
+             mock.patch.object(q,"write_cpu_max") as write:
+            with self.assertRaises(OSError):
+                lease.change("apply",lease.current,75000)
+            write.assert_not_called()
+            self.assertEqual(lease.phase,"pending_unknown")
+
+    def test_post_mark_drift_prevents_kernel_write(self):
+        lease=self.lease()
+        with mock.patch.object(lease,"snapshot",side_effect=[lease.current,ValueError("member joined")]), \
+             mock.patch.object(q,"write_cpu_max") as write:
+            with self.assertRaises(ValueError):
+                lease.change("apply",lease.current,75000)
+            write.assert_not_called()
+        self.assertEqual(lease.journal.inspect(lease.group)["phase"],"pending_unknown")
+
+    def test_completion_failure_keeps_durable_attempt(self):
+        lease=self.lease()
+        desired={"quota":75000,"periodUs":100000}
+        with mock.patch.object(lease,"snapshot",side_effect=[lease.current,lease.current,desired]), \
+             mock.patch.object(lease.journal,"finish",side_effect=OSError("disk unavailable")), \
+             mock.patch.object(q,"write_cpu_max") as write:
+            with self.assertRaises(OSError):
+                lease.change("apply",lease.current,75000)
+            self.assertEqual(write.call_count,1)
+        self.assertEqual(lease.journal.inspect(lease.group)["phase"],"pending_unknown")
 
 
 def write_setup(fd,name,value):
@@ -138,11 +195,16 @@ def real_witness():
         observed=leaf.change("apply",original,desired)
         if observed!=cpu_max_value(group_fd_read(leaf.fd,"cpu.max")) or observed["quota"]!=desired:
             raise RuntimeError("quota readback mismatch")
+        recovered=QuotaJournal(leaf.journal.directory).inspect(leaf.group)
+        if recovered["phase"]!="managed" or recovered["original"]!=original or recovered["current"]!=observed:
+            raise RuntimeError("persistent quota evidence missing")
         restored=leaf.change("restore",observed)
         if restored!=original or cpu_max_value(group_fd_read(leaf.fd,"cpu.max"))!=original:
             raise RuntimeError("original quota not restored")
         if child.poll() is not None:
             raise RuntimeError("disposable child lost")
+        if QuotaJournal(leaf.journal.directory).inspect(leaf.group)["phase"]!="observed":
+            raise RuntimeError("restored custody missing")
         print("KILL_CPU_QUOTA_REAL_ROUNDTRIP",flush=True)
     finally:
         if child is not None:
@@ -163,6 +225,8 @@ def real_witness():
 
 if __name__=="__main__":
     if sys.argv[1:]==["--disposable-unit"]:
-        real_witness()
+        with tempfile.TemporaryDirectory(prefix="kill-quota-journal-") as state_dir:
+            with mock.patch.dict(os.environ,{"XDG_STATE_HOME":state_dir}):
+                real_witness()
     else:
         unittest.main()

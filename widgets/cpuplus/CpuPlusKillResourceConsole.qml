@@ -17,6 +17,25 @@ Item {
     signal inspectionRequested()
     // Read-only custody and permission evidence from the shared action gate.
     property string cpuControlFamily: "priority"
+    property var ioPriorityRecord: null
+    property bool ioPriorityCaptureReady: false
+    property bool ioPriorityCaptureBusy: false
+    signal ioPriorityCaptureRequested()
+    signal ioPriorityReviewRequested(string operation,int target)
+    readonly property bool ioPriorityOwned: Draft.ioCustody(ioPriorityRecord)
+    readonly property var ioPriorityIntent: selectedKey==="disk" && selectionReady && ioPriorityCaptureReady
+        ? Draft.ioIntent(staged,memoryDraftPercent,ioPriorityRecord) : null
+    readonly property bool ioPriorityCanReview: !!ioPriorityIntent
+    readonly property bool ioPriorityCanCapture: selectedKey==="disk" && selectionReady
+        && ioPriorityCaptureReady && !hasDraft
+    readonly property string ioPriorityCapability: {
+        if (ioPriorityCaptureBusy) return "I/O PRIORITY // CHECKING";
+        if (!ioPriorityRecord) return "I/O PRIORITY // NOT VERIFIED";
+        if (ioPriorityRecord.state==="unknown") return "I/O PRIORITY // RECOVERY REQUIRED";
+        if (!ioPriorityOwned) return "I/O PRIORITY // EVIDENCE UNAVAILABLE";
+        return "CURRENT "+Draft.ioRawLabel(ioPriorityRecord.current.raw)
+            +" // ORIGINAL "+Draft.ioRawLabel(ioPriorityRecord.original);
+    }
     property var affinityRecord: null
     property bool affinityCaptureReady: false
     property bool affinityCaptureBusy: false
@@ -213,13 +232,13 @@ Item {
     }
     function stageIoClass(kind) {
         if (!selectionReady || selectedKey!=="disk") return;
-        const current=Draft.ioPriority(staged);
+        const current=Draft.ioDisplay(staged,ioPriorityRecord);
         staged=Draft.stageIoPriority(staged,kind,current.kind==="best_effort"?current.level:4);
         reviewing=false;
     }
     function stageIoLevel(level) {
         if (!selectionReady || selectedKey!=="disk" || modeFor("disk")!=="manual"
-                || Draft.ioPriority(staged).kind!=="best_effort") return;
+                || Draft.ioDisplay(staged,ioPriorityRecord).kind!=="best_effort") return;
         staged=Draft.stageIoPriority(staged,"best_effort",level);
         reviewing=false;
     }
@@ -384,8 +403,9 @@ Item {
                 text: root.selectedKey==="memory"
                     ? "EXISTING LIMIT OWNER // CONFIRMATION REQUIRED"
                     : root.selectedKey==="cpu" ? (root.cpuControlFamily==="affinity" ? root.affinityCapability : root.priorityCapability)
+                    : root.selectedKey==="disk" ? root.ioPriorityCapability
                     : "CAPABILITY / WRITE PERMISSION // NOT VERIFIED"
-                color: root.selectedKey==="cpu" ? Colors.orange : Colors.yellow
+                color: root.selectedKey==="cpu" ? Colors.orange : root.selectedKey==="disk" ? Colors.blue : Colors.yellow
                 font.pixelSize: 9
                 elide: Text.ElideRight
             }
@@ -1197,7 +1217,7 @@ Item {
                                 sourceComponent: Row {
                                     id: ioRow
                                     spacing: 5
-                                    readonly property var priority: Draft.ioPriority(root.staged)
+                                    readonly property var priority: Draft.ioDisplay(root.staged,root.ioPriorityRecord)
                                     readonly property bool bestEffort: priority.kind==="best_effort"
                                     SelectorDial {
                                         id: ioDial
@@ -1263,6 +1283,7 @@ Item {
                                         GohuText {
                                             width: parent.width
                                             text: Draft.hasValue(root.staged,"disk","ioPriority") ? "CLASS // DRAFT"
+                                                : root.ioPriorityOwned ? Draft.ioRawLabel(root.ioPriorityRecord.current.raw)
                                                 : "PREVIEW // NOT OBSERVED"
                                             color: Colors.white
                                             wrapMode: Text.Wrap
@@ -1514,7 +1535,13 @@ Item {
             visible: root.selectedKey!=="memory"
             width: parent.width
             height: 32
-            label: root.selectedKey==="cpu" && root.cpuControlFamily==="affinity"
+            label: root.selectedKey==="disk" && (root.ioPriorityCaptureReady || root.ioPriorityCaptureBusy || root.ioPriorityOwned)
+                ? root.ioPriorityCanReview
+                    ? root.ioPriorityIntent.operation==="restore" ? "RESTORE I/O PRIORITY // REVIEW" : "APPLY I/O PRIORITY // REVIEW"
+                    : root.ioPriorityCaptureBusy ? "CHECKING I/O PRIORITY"
+                    : root.hasDraft ? root.ioPriorityOwned ? "APPLY LOCKED // CHECK DRAFT" : "CLEAR DRAFT TO CHECK"
+                    : root.ioPriorityCanCapture ? root.ioPriorityOwned ? "REFRESH I/O PRIORITY" : "CHECK I/O PRIORITY" : "APPLY LOCKED // UNVERIFIED"
+                : root.selectedKey==="cpu" && root.cpuControlFamily==="affinity"
                 ? root.affinityCanReview
                     ? root.affinityIntent.operation==="restore" ? "RESTORE AFFINITY // REVIEW" : "APPLY AFFINITY // REVIEW"
                     : root.affinityCaptureBusy ? "CHECKING AFFINITY"
@@ -1529,13 +1556,17 @@ Item {
                     : "APPLY LOCKED // UNVERIFIED"
             labelPixelSize: 10
             normalFace: true
-            accentColor: root.priorityCanReview || root.affinityCanReview ? Colors.green
+            accentColor: root.priorityCanReview || root.affinityCanReview || root.ioPriorityCanReview ? Colors.green
+                : root.selectedKey==="disk" && (root.ioPriorityCanCapture || root.ioPriorityCaptureBusy) ? Colors.blue
                 : root.selectedKey==="cpu" && root.cpuControlFamily==="affinity" && (root.affinityCanCapture || root.affinityCaptureBusy) ? Colors.orange
                 : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
                     ? Colors.orange : Colors.green
-            available: root.priorityCanReview || root.priorityCanCapture || root.affinityCanReview || root.affinityCanCapture
+            available: root.priorityCanReview || root.priorityCanCapture || root.affinityCanReview || root.affinityCanCapture || root.ioPriorityCanReview || root.ioPriorityCanCapture
             onLeftClicked: {
-                if (root.affinityCanReview)
+                if (root.ioPriorityCanReview)
+                    root.ioPriorityReviewRequested(root.ioPriorityIntent.operation,root.ioPriorityIntent.target);
+                else if (root.ioPriorityCanCapture) root.ioPriorityCaptureRequested();
+                else if (root.affinityCanReview)
                     root.affinityReviewRequested(root.affinityIntent.operation,root.affinityIntent.target);
                 else if (root.affinityCanCapture) root.affinityCaptureRequested();
                 else if (root.priorityCanReview)

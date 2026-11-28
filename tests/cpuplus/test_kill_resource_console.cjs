@@ -541,3 +541,27 @@ test("K9c3 exact I/O priority intent and displayed original, no mixed bandwidth 
     assert.match(parent,/workspace.gate.priorityRequest.resource==="ioPriority"/);
     assert.match(parent,/SHARED CONTEXT POSSIBLE/);
 });
+
+test("K10a3 observed group CPU quota is explicit and cannot grant control",()=>{
+    const source=fs.readFileSync(path.resolve(__dirname,"../../services/kill/KillResourceEvidence.js"),"utf8");
+    const decode=new Function(source+"\nreturn decodeCpuGroup;")();
+    const group={state:"observed",scope:"cgroup",writePermission:"not_verified",
+        ownership:"not_established",mutationAdmitted:false,path:"/test.scope",
+        mountId:30,device:"1",inode:"2",memberCount:2,descendantCount:1,
+        classification:"shared_or_nested",localCpuMax:{quota:75000,periodUs:100000}};
+    assert.deepEqual(decode(group),{state:"observed",classification:"shared_or_nested",
+        memberCount:2,descendantCount:1,localCpuMax:{quota:75000,periodUs:100000},
+        ownership:"not_established",mutationAdmitted:false});
+    assert.equal(decode({...group,mutationAdmitted:true}),null);
+    assert.equal(decode({...group,ownership:"owned"}),null);
+    assert.equal(decode({...group,classification:"single_member_snapshot"}),null);
+    assert.equal(decode({...group,localCpuMax:{quota:9007199254740992,periodUs:100000}}),null);
+    assert.equal(decode({...group,localCpuMax:{quota:0,periodUs:100000}}),null);
+    assert.deepEqual(decode({...group,state:"unavailable"}),{state:"unavailable"});
+    assert.equal(decode({...group,localCpuMax:{quota:"max",periodUs:100000}}).localCpuMax.quota,"max");
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    assert.match(ui,/quotaGroup: exactInspection \? exactInspection.cpuGroup : null/);
+    assert.match(ui,/modelData.key==="restore" && root.quotaCanInspect\) root.inspectionRequested\(\)/);
+    assert.match(ui,/GROUP CAPACITY UNVERIFIED \/\/ RESTORE LOCKED/);
+    assert.doesNotMatch(ui,/prepareQuota\(|confirmQuota\(|startQuota\(/);
+});

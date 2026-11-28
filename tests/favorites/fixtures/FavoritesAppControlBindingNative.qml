@@ -13,6 +13,9 @@ import "services/favorites/FavoritesAppControlDisplayPolicy.js" as Display
 // synthetic; no real desktop applications or process actions are performed.
 ShellRoot {
     id: appControlWindow
+    // This fixture exercises the visible AppControl projection; production
+    // now suppresses that projection while the donor menu is closed.
+    property bool menuOpen: true
     readonly property var favoriteStore: Favorites.FavoritesStore
     readonly property var service: Favorites.FavoritesService
     readonly property int appsModeIndex: 1

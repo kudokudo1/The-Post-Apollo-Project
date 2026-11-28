@@ -200,7 +200,7 @@ Item {
         staged = ({});
         reviewing = false;
     }
-    onTargetIdentityChanged: { root.clearDraft(); cpuControlFamily="priority"; }
+    onTargetIdentityChanged: { root.clearDraft(); cpuControlFamily="priority"; groupDevice=""; }
     onSelectionReadyChanged: if (!selectionReady) root.clearDraft()
 
     function modeFor(key) { return Draft.mode(staged,key); }
@@ -261,6 +261,30 @@ Item {
         return "LOCAL CPU.MAX // "+quota+"\n"
             +"GROUP // "+String(quotaGroup.memberCount)+" PROCESSES / "
             +String(quotaGroup.descendantCount)+" DESCENDANTS";
+    }
+    property bool groupReviewReady: false
+    property bool groupReviewBusy: false
+    property bool groupReviewAvailable: false
+    property bool groupReviewUnknown: false
+    property string groupDevice: ""
+    signal groupReviewRequested(var intent)
+    signal groupReviewClaimRequested()
+    readonly property var groupDevices: quotaGroupObserved && quotaGroup.localLimits
+        && quotaGroup.localLimits.io && quotaGroup.localLimits.io.state==="observed"
+        ? quotaGroup.localLimits.io.rows.map(row=>row.device) : []
+    onGroupDevicesChanged: if (!groupDevices.includes(groupDevice)) groupDevice=""
+    readonly property var groupIntent: groupReviewReady && selectionReady && quotaGroupObserved
+        ? Draft.groupIntent(staged,memoryDraftPercent,selectedKey,quotaGroup.localCpuMax.periodUs,groupDevice) : null
+    readonly property bool groupCanRestore: groupReviewReady && selectionReady && quotaGroupObserved
+        && !hasDraft && memoryDraftPercent===-1 && !groupReviewAvailable
+    function requestGroupRestore(kind,device) {
+        if (!groupCanRestore || (kind==="io" && !groupDevices.includes(device))) return;
+        groupReviewRequested({kind:kind,change:"restore",amount:null,direction:null,device:device});
+    }
+    function cycleGroupDevice() {
+        if (!selectionReady || !groupDevices.length) return;
+        const index=groupDevices.indexOf(groupDevice);
+        groupDevice=groupDevices[(index+1)%groupDevices.length];
     }
     readonly property bool groupCanInspect: selectionReady && !inspectionBusy
         && ["cpu","swap","disk","threads"].includes(selectedKey)
@@ -817,7 +841,7 @@ Item {
                                                 objectName: "cpuPlusBandwidth-"+field.modelData.key+"-"+modelData.key
                                                 width: Math.max(1,(bandwidthChoices.width-2*bandwidthChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
+                                                label: modelData.key==="restore" ? root.groupCanRestore && root.groupDevices.includes(root.groupDevice) ? "RESTORE // REVIEW" : root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
@@ -826,7 +850,11 @@ Item {
                                                 selected: field.bandwidthField && root.modeFor("disk")==="manual" && field.bandwidth.kind===modelData.key
                                                 onLeftClicked: {
                                                     if (!available) return;
-                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
+                                                    if (modelData.key==="restore") {
+                                                        if (root.groupCanRestore && root.groupDevices.includes(root.groupDevice)) root.requestGroupRestore("io",root.groupDevice);
+                                                        else root.inspectionRequested();
+                                                        return;
+                                                    }
                                                     if (modelData.key==="budget") root.stageBandwidth(field.modelData.key,"budget",root.bandwidthPreview(field.modelData.key));
                                                     else if (modelData.key==="uncapped") root.stageBandwidth(field.modelData.key,"uncapped",0);
                                                 }
@@ -841,7 +869,7 @@ Item {
                                             ? "64 MiB/s // PREVIEW, NOT OBSERVED"
                                             : field.bandwidth.kind==="uncapped" ? "DRAFT // NO LOCAL CAP"
                                             : "DRAFT // "+field.bandwidth.mib+" MiB/s")
-                                            +"\n"+root.groupLimitSummary("io",field.modelData.key)+"\nRESTORE LOCKED // GROUP NOT OWNED"
+                                            +"\n"+root.groupLimitSummary("io",field.modelData.key)+(root.groupReviewReady ? "\nGROUP-WIDE CHANGE // REVIEW REQUIRED" : "\nRESTORE LOCKED // GROUP NOT OWNED")
                                         color: Colors.white
                                         font.pixelSize: 9
                                         wrapMode: Text.Wrap
@@ -859,7 +887,7 @@ Item {
                                                 objectName: "cpuPlusQuotaChoice-"+modelData.key
                                                 width: Math.max(1,(quotaChoices.width-2*quotaChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
+                                                label: modelData.key==="restore" ? root.groupCanRestore ? "RESTORE // REVIEW" : root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
@@ -873,7 +901,10 @@ Item {
                                                     if (!available) return;
                                                     if (modelData.key==="one") root.stageQuota("budget",100);
                                                     else if (modelData.key==="uncapped") root.stageQuota("uncapped",0);
-                                                    else if (modelData.key==="restore" && root.quotaCanInspect) root.inspectionRequested();
+                                                    else if (modelData.key==="restore" && root.quotaCanInspect) {
+                                                        if (root.groupCanRestore) root.requestGroupRestore("cpu",null);
+                                                        else root.inspectionRequested();
+                                                    }
                                                 }
                                             }
                                         }
@@ -1073,7 +1104,7 @@ Item {
                                                 objectName: "cpuPlusTaskChoice-"+modelData.key
                                                 width: Math.max(1,(taskChoices.width-2*taskChoices.spacing)/3)
                                                 height: 28
-                                                label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
+                                                label: modelData.key==="restore" ? root.groupCanRestore ? "RESTORE // REVIEW" : root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                 labelPixelSize: 9
                                                 labelMinimumPixelSize: 7
                                                 normalFace: true
@@ -1082,7 +1113,11 @@ Item {
                                                 selected: root.taskDraft.kind===modelData.key
                                                 onLeftClicked: {
                                                     if (!available) return;
-                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
+                                                    if (modelData.key==="restore") {
+                                                        if (root.groupCanRestore) root.requestGroupRestore("tasks",null);
+                                                        else root.inspectionRequested();
+                                                        return;
+                                                    }
                                                     if (modelData.key==="budget") root.stageTasks("budget",root.taskPreviewCount());
                                                     else if (modelData.key==="uncapped") root.stageTasks("uncapped",0);
                                                 }
@@ -1107,7 +1142,7 @@ Item {
                                     }
                                     GohuText {
                                         width: parent.width
-                                        text: root.groupLimitSummary("tasks","")+"\nNO CAP IS NOT RESTORE. RESTORE LOCKED // GROUP NOT OWNED."
+                                        text: root.groupLimitSummary("tasks","")+"\nNO CAP IS NOT RESTORE. "+(root.groupReviewReady ? "GROUP REVIEW REQUIRED." : "RESTORE LOCKED // GROUP NOT OWNED.")
                                         color: Colors.yellow
                                         font.pixelSize: 9
                                         wrapMode: Text.Wrap
@@ -1167,7 +1202,7 @@ Item {
                                                     objectName: "cpuPlusSwapChoice-"+modelData.key
                                                     width: Math.max(1,(swapButtons.width-swapButtons.columnSpacing)/2)
                                                     height: 28
-                                                    label: modelData.key==="restore" ? root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
+                                                    label: modelData.key==="restore" ? root.groupCanRestore ? "RESTORE // REVIEW" : root.inspectionBusy ? "CHECKING" : root.quotaGroupObserved ? "REFRESH GROUP" : "CHECK GROUP" : modelData.label
                                                     labelPixelSize: 9
                                                     labelMinimumPixelSize: 7
                                                     normalFace: true
@@ -1178,7 +1213,11 @@ Item {
                                                         : modelData.key==="budget" && root.swapDraft.kind==="budget" && root.swapDraft.mib>0
                                                     onLeftClicked: {
                                                         if (!available) return;
-                                                    if (modelData.key==="restore") { root.inspectionRequested(); return; }
+                                                    if (modelData.key==="restore") {
+                                                        if (root.groupCanRestore) root.requestGroupRestore("swap",null);
+                                                        else root.inspectionRequested();
+                                                        return;
+                                                    }
                                                         if (modelData.key==="zero") root.stageSwap("budget",0);
                                                         else if (modelData.key==="uncapped") root.stageSwap("uncapped",0);
                                                         else if (modelData.key==="budget") root.stageSwap("budget",Math.max(1,root.swapPreviewMiB()));
@@ -1241,12 +1280,24 @@ Item {
                                     }
                                     GohuText {
                                         width: parent.width
-                                        text: root.groupLimitSummary("swap","")+"\n0 DOES NOT PURGE EXISTING SWAP. RESTORE LOCKED // GROUP NOT OWNED."
+                                        text: root.groupLimitSummary("swap","")+"\n0 DOES NOT PURGE EXISTING SWAP. "+(root.groupReviewReady ? "GROUP REVIEW REQUIRED." : "RESTORE LOCKED // GROUP NOT OWNED.")
                                         color: Colors.yellow
                                         wrapMode: Text.Wrap
                                         font.pixelSize: 9
                                     }
                                 }
+                            }
+                            ActionButton {
+                                objectName: "cpuPlusGroupDeviceSelector"
+                                width: parent.width
+                                height: visible ? 28 : 0
+                                visible: resourcePanel.key==="disk" && root.groupReviewReady && root.groupDevices.length>0
+                                label: root.groupDevice ? "DEVICE // "+root.groupDevice : "SELECT BLOCK DEVICE"
+                                labelPixelSize: 9
+                                normalFace: true
+                                accentColor: Colors.blue
+                                available: root.selectionReady
+                                onLeftClicked: root.cycleGroupDevice()
                             }
                             Loader {
                                 objectName: "cpuPlusIoPrioritySlot"
@@ -1575,7 +1626,10 @@ Item {
             visible: root.selectedKey!=="memory"
             width: parent.width
             height: 32
-            label: root.selectedKey==="disk" && (root.ioPriorityCaptureReady || root.ioPriorityCaptureBusy || root.ioPriorityOwned)
+            label: root.groupReviewBusy ? "CHECKING GROUP MEMBERS"
+                : root.groupReviewAvailable ? "OPEN GROUP REVIEW"
+                : root.groupIntent ? "APPLY GROUP LIMIT // REVIEW"
+                : root.selectedKey==="disk" && (root.ioPriorityCaptureReady || root.ioPriorityCaptureBusy || root.ioPriorityOwned)
                 ? root.ioPriorityCanReview
                     ? root.ioPriorityIntent.operation==="restore" ? "RESTORE I/O PRIORITY // REVIEW" : "APPLY I/O PRIORITY // REVIEW"
                     : root.ioPriorityCaptureBusy ? "CHECKING I/O PRIORITY"
@@ -1596,14 +1650,17 @@ Item {
                     : "APPLY LOCKED // UNVERIFIED"
             labelPixelSize: 10
             normalFace: true
-            accentColor: root.priorityCanReview || root.affinityCanReview || root.ioPriorityCanReview ? Colors.green
+            accentColor: root.groupIntent || root.groupReviewAvailable ? Colors.green
+                : root.priorityCanReview || root.affinityCanReview || root.ioPriorityCanReview ? Colors.green
                 : root.selectedKey==="disk" && (root.ioPriorityCanCapture || root.ioPriorityCaptureBusy) ? Colors.blue
                 : root.selectedKey==="cpu" && root.cpuControlFamily==="affinity" && (root.affinityCanCapture || root.affinityCaptureBusy) ? Colors.orange
                 : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
                     ? Colors.orange : Colors.green
-            available: root.priorityCanReview || root.priorityCanCapture || root.affinityCanReview || root.affinityCanCapture || root.ioPriorityCanReview || root.ioPriorityCanCapture
+            available: root.groupReviewAvailable || !!root.groupIntent || root.priorityCanReview || root.priorityCanCapture || root.affinityCanReview || root.affinityCanCapture || root.ioPriorityCanReview || root.ioPriorityCanCapture
             onLeftClicked: {
-                if (root.ioPriorityCanReview)
+                if (root.groupReviewAvailable) root.groupReviewClaimRequested();
+                else if (root.groupIntent) root.groupReviewRequested(root.groupIntent);
+                else if (root.ioPriorityCanReview)
                     root.ioPriorityReviewRequested(root.ioPriorityIntent.operation,root.ioPriorityIntent.target);
                 else if (root.ioPriorityCanCapture) root.ioPriorityCaptureRequested();
                 else if (root.affinityCanReview)

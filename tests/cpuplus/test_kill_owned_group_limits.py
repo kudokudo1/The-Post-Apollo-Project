@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from threading import Lock
 from unittest import mock
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"services/kill"))
@@ -20,6 +21,7 @@ class GroupLimitsTest(unittest.TestCase):
         leaf=mock.Mock()
         leaf.fd=123
         leaf.phase="observed"
+        leaf.operation_lock=Lock()
         leaf.target=(123,456,"child")
         leaf.group=dict(name="post-apollo-quota-"+"a"*32,mountId=30,device="1",inode="2")
         leaf.current={"quota":"max","periodUs":100000}
@@ -128,6 +130,16 @@ class GroupLimitsTest(unittest.TestCase):
                 limits.change("io","apply",before,10,"read","8:0")
             write.assert_not_called()
         self.assertEqual(leaf.phase,"pending_unknown")
+
+    def test_shared_lock_rejects_overlapping_controller_operations(self):
+        leaf,limits=self.fixture()
+        with leaf.operation_lock, mock.patch.object(g,"observe") as observe:
+            with self.assertRaises(ValueError):
+                limits.capture("swap")
+            with self.assertRaises(ValueError):
+                limits.change("tasks","apply",{},16)
+            observe.assert_not_called()
+        self.assertEqual(leaf.phase,"observed")
 
     def test_finish_failure_and_no_adoption(self):
         leaf,limits=self.fixture()

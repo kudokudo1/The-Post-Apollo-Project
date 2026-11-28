@@ -30,7 +30,7 @@ class ManagerTest(unittest.TestCase):
         import stat
         runtime=SimpleNamespace(st_mode=stat.S_IFDIR|0o700,st_uid=1000)
         socket=SimpleNamespace(st_mode=stat.S_IFSOCK|0o600,st_uid=1000)
-        result=SimpleNamespace(returncode=0,stdout='s ":1.7"\\n',stderr="")
+        result=SimpleNamespace(returncode=0,stdout='s ":1.7"\n',stderr="")
         with mock.patch.object(m.os,"geteuid",return_value=1000), \
              mock.patch.object(m.os,"getuid",return_value=1000), \
              mock.patch.object(m.os,"stat",side_effect=[runtime,socket]), \
@@ -48,7 +48,7 @@ class ManagerTest(unittest.TestCase):
         import stat
         runtime=SimpleNamespace(st_mode=stat.S_IFDIR|0o700,st_uid=1000)
         socket=SimpleNamespace(st_mode=stat.S_IFSOCK|0o600,st_uid=1000)
-        result=SimpleNamespace(returncode=1,stdout="",stderr="Call failed: NameHasNoOwner\\n"+"x"*500)
+        result=SimpleNamespace(returncode=1,stdout="",stderr="Call failed: NameHasNoOwner\n"+"x"*500)
         with mock.patch.object(m.os,"geteuid",return_value=1000), \
              mock.patch.object(m.os,"getuid",return_value=1000), \
              mock.patch.object(m.os,"stat",side_effect=[runtime,socket]), \

@@ -5,10 +5,11 @@ import QtQuick
 ActionButton {
     id: root
     objectName: "resizeCubeButton"
-    implicitWidth: 30
-    implicitHeight: 30
+    // Default Tesseract chassis matches the shared CloseButton (17:16).
+    implicitWidth: 34
+    implicitHeight: 32
     width: implicitWidth
-    height: width
+    height: width * 16 / 17
 
     label: ""
     showLabel: false
@@ -25,13 +26,13 @@ ActionButton {
         }
     }
 
-    // Persistent yellow outline, independent magenta perimeter. Keep the
+    // Persistent magenta outline and perimeter. Keep the
     // shared black idle, yellow hover/selected and magenta press fills.
-    idleBorderColor: Colors.yellow
-    hoverBorderColor: Colors.yellow
-    pressedBorderColor: Colors.yellow
-    selectedBorderColor: Colors.yellow
-    keyboardSelectedBorderColor: Colors.yellow
+    idleBorderColor: Colors.magenta
+    hoverBorderColor: Colors.magenta
+    pressedBorderColor: Colors.magenta
+    selectedBorderColor: Colors.magenta
+    keyboardSelectedBorderColor: Colors.magenta
 
     softGlowEnabled: true
     idleSoftGlowColor: Colors.magenta

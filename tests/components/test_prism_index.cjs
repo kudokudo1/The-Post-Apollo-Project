@@ -51,7 +51,7 @@ test("header preserves the requested right-to-left single-row control order",()=
     assert.match(header,/visible: width >= 48/);
     assert.match(header,/text: "COLOR \/\/ SYNTAGMA"/);
     assert.match(header,/titleReserve: 64/);
-    const fixed=34+35+38+30, insets=10+14+8, gap=4, reserve=64;
+    const fixed=34+35+38+34, insets=10+14+8, gap=4, reserve=64;
     for(const frameWidth of [260,300,349,432,560,760]) {
         const badge=Math.max(0,Math.min(94,frameWidth-fixed-4*gap-insets-reserve));
         const visible=badge>=48;
@@ -59,8 +59,9 @@ test("header preserves the requested right-to-left single-row control order",()=
         assert.ok(remaining>=reserve,frameWidth+"px keeps title and native controls");
     }
     const cube=file("components/ResizeCubeButton.qml");
-    assert.match(cube,/implicitWidth: 30/);
-    assert.match(cube,/height: width/);
+    assert.match(cube,/implicitWidth: 34/);
+    assert.match(cube,/implicitHeight: 32/);
+    assert.match(cube,/height: width \* 16 \/ 17/);
     assert.match(cube,/property real iconScale: 1.0/);
     assert.match(cube,/width: root.artworkSize/);
     assert.match(cube,/Math.min\(width,height\)/);

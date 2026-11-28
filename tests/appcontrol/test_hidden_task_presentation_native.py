@@ -13,7 +13,7 @@ start=source.index("    ScriptModel {\n        id: killTaskResults")
 end=source.index("    ScriptModel {\n        id: thermalResults",start)
 model=source[start:end]
 assert "readonly property var presentationCandidate:" in model
-assert "if (!appControlWindow.menuOpen)\n                return null;" in model
+assert "|| appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex)\n                return null;" in model
 assert "onPresentationCandidateChanged: publishPresentationCandidate()" in model
 assert "values = presentationCandidate" in model
 scene=r"""
@@ -22,6 +22,8 @@ import Quickshell
 ShellRoot {
     id: appControlWindow
     property bool menuOpen: false
+    readonly property int killModeIndex: 7
+    property int selectedModeIndex: killModeIndex
     property bool killTaskModelBlank: false
     property int killViewMode: 0
     readonly property int killViewHunter: 1
@@ -109,6 +111,25 @@ ShellRoot {
             if(appControlWindow.phase===7){
                 if(!appControlWindow.check(killTaskResults.values.length===1 &&
                     killTaskResults.values[0].cpu===79,"transition restored"))return;
+                appControlWindow.selectedModeIndex=1;
+                appControlWindow.phase=8;return;
+            }
+            if(appControlWindow.phase===8){
+                appControlWindow.hiddenEvaluations=appControlWindow.audit.evaluations;
+                for(let i=80;i<120;i++)appControlWindow.taskRows=appControlWindow.sample(i);
+                searchInput.text="alpha";
+                appControlWindow.phase=9;return;
+            }
+            if(appControlWindow.phase===9){
+                if(!appControlWindow.check(appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations &&
+                    killTaskResults.values.length===1 && killTaskResults.values[0].cpu===79,
+                    "open non-KILL mode freezes KILL presentation"))return;
+                appControlWindow.selectedModeIndex=appControlWindow.killModeIndex;
+                appControlWindow.phase=10;return;
+            }
+            if(appControlWindow.phase===10){
+                if(!appControlWindow.check(killTaskResults.values.length===1 &&
+                    killTaskResults.values[0].cpu===119,"mode reentry uses latest rows and query"))return;
                 console.log("CPU_P1_DONOR_PASS");
                 Qt.quit();
             }
@@ -134,7 +155,7 @@ with tempfile.TemporaryDirectory(prefix="cpu-donor-native-") as tmp:
 start=source.index("    ScriptModel {\n        id: favoriteResults")
 end=source.index("    function resultCount()",start)
 favorite_model=source[start:end]
-assert "if (!appControlWindow.menuOpen)\n                return null;" in favorite_model
+assert "|| appControlWindow.selectedModeIndex !== appControlWindow.favoritesModeIndex)\n                return null;" in favorite_model
 assert "onPresentationCandidateChanged: publishPresentationCandidate()" in favorite_model
 assert "values = presentationCandidate" in favorite_model
 assert favorite_model.count("[...DesktopEntries.applications.values]")==1
@@ -146,6 +167,7 @@ import "FavoritesAppControlCombiPolicy.js" as FavoriteCombi
 ShellRoot {
     id: appControlWindow
     property bool menuOpen: false
+    property int selectedModeIndex: favoritesModeIndex
     property int phase: 0
     property int hiddenEvaluations: 0
     property int hiddenPublications: 0
@@ -260,6 +282,27 @@ ShellRoot {
             case 8:
                 if(!appControlWindow.check(favoriteResults.values.length===1 &&
                     favoriteResults.values[0].id==="d","COMBI reopen uses new cache"))return;
+                appControlWindow.selectedModeIndex=appControlWindow.appsModeIndex;
+                break;
+            case 9:
+                appControlWindow.hiddenPublications=appControlWindow.audit.publications;
+                appControlWindow.hiddenEvaluations=appControlWindow.audit.evaluations;
+                appControlWindow.favoritesScopeMode=0;
+                favoriteStore.favoriteKeys=["task:a"];
+                appControlWindow.taskRows=appControlWindow.sample(130);
+                searchInput.text="a";
+                break;
+            case 10:
+                if(!appControlWindow.check(appControlWindow.audit.publications===appControlWindow.hiddenPublications &&
+                    appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations &&
+                    favoriteResults.values.length===1 && favoriteResults.values[0].id==="d",
+                    "open non-FAVORITES mode freezes projection"))return;
+                appControlWindow.selectedModeIndex=appControlWindow.favoritesModeIndex;
+                break;
+            case 11:
+                if(!appControlWindow.check(favoriteResults.values.length===1 &&
+                    favoriteResults.values[0].id==="a" && favoriteResults.values[0].metric===130,
+                    "mode reentry uses latest membership, query and rows"))return;
                 console.log("CPU_P2_FAVORITES_PASS"); Qt.quit(); return;
             }
             appControlWindow.phase++;

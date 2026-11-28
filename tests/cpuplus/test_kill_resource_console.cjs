@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const source=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceDraft.js"),"utf8");
-const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent,affinityIntent,affinityCustody,validAffinityMask,sameAffinityMask};")();
+const draft=new Function(source+"\nreturn {cards,find,identity,stageMode,stageValue,mode,value,summary,priorityPresets,stagePriorityPreset,hasValue,cpuIds,stageAffinity,affinitySelection,dropAffinity,ioPriority,stageIoPriority,swapChoice,stageSwap,quotaChoice,quotaRange,stageQuota,bandwidthChoice,stageBandwidth,taskChoice,stageTasks,stepTasks,priorityIntent,affinityIntent,affinityCustody,validAffinityMask,sameAffinityMask,ioIntent,ioDisplay,ioRawLabel};")();
 test("K8d seven distinct resource categories without imaginary GPU/network actuators",()=>{
     const rows=draft.cards();
     assert.deepEqual(rows.map(x=>x.key),["cpu","memory","swap","disk","threads","gpu","network"]);
@@ -509,7 +509,35 @@ test("K9b3 affinity intent uses captured original, excludes mixed drafts, restor
     assert.match(ui,/onLeftClicked: root.selectAllAffinity\(\)/);
     assert.match(ui,/root.affinityReviewRequested\(root.affinityIntent.operation,root.affinityIntent.target\)/);
     assert.match(parent,/function reviewResourceAffinity\(operation,target\)[\s\S]*?gate.prepareAffinity\(selectedPid,selectedStartTicks,selectedComm,operation,target\)[\s\S]*?ownedPendingRef=gate.pending/);
-    assert.match(parent,/workspace.gate.priorityRequest.resource!=="affinity"/);
+    assert.match(parent,/workspace.gate.priorityRequest.resource===undefined/);
     assert.match(parent,/workspace.gate.priorityRequest.resource==="affinity"/);
     assert.match(parent,/CHANGE LEADER THREAD CPU MASK/);
+});
+
+test("K9c3 exact I/O priority intent and displayed original, no mixed bandwidth writes",()=>{
+    const observed={state:"observed",original:0,current:{raw:0}};
+    const managed={state:"managed",original:0,current:{raw:16386}};
+    const be=draft.stageIoPriority({},"best_effort",2);
+    assert.deepEqual(draft.ioDisplay({},observed),{kind:"default"});
+    assert.deepEqual(draft.ioDisplay({},managed),{kind:"best_effort",level:2});
+    assert.equal(draft.ioRawLabel(0),"DEFAULT (NONE)");
+    assert.deepEqual(draft.ioIntent(be,-1,observed),{operation:"apply",target:16386});
+    assert.deepEqual(draft.ioIntent(draft.stageIoPriority({},"idle",0),-1,observed),{operation:"apply",target:24576});
+    assert.deepEqual(draft.ioIntent({},-1,managed),{operation:"restore",target:0});
+    assert.equal(draft.ioIntent(be,-1,managed),null);
+    assert.equal(draft.ioIntent({},-1,observed),null);
+    assert.equal(draft.ioIntent(be,20,observed),null);
+    assert.equal(draft.ioIntent(draft.stageBandwidth(be,"read","budget",40),-1,observed),null);
+    assert.equal(draft.ioIntent(draft.stageValue(be,"cpu","nice",5),-1,observed),null);
+    assert.equal(draft.ioIntent(draft.stageMode(be,"disk","hold"),-1,observed),null);
+    assert.equal(draft.ioIntent(be,-1,{...observed,state:"unknown"}),null);
+    assert.equal(draft.ioIntent(be,-1,{...observed,original:8192}),null);
+    assert.equal(draft.ioIntent({disk:{mode:"manual",values:{ioPriority:{kind:"realtime",level:0}}}},-1,observed),null);
+    const ui=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillResourceConsole.qml"),"utf8");
+    const parent=fs.readFileSync(path.resolve(__dirname,"../../widgets/cpuplus/CpuPlusKillWorkspace.qml"),"utf8");
+    assert.match(ui,/Draft.ioDisplay\(root.staged,root.ioPriorityRecord\)/);
+    assert.match(ui,/root.ioPriorityReviewRequested\(root.ioPriorityIntent.operation,root.ioPriorityIntent.target\)/);
+    assert.match(parent,/function reviewResourceIoPriority\(operation,target\)[\s\S]*?gate.prepareIoPriority\(selectedPid,selectedStartTicks,selectedComm,operation,target\)[\s\S]*?ownedPendingRef=gate.pending/);
+    assert.match(parent,/workspace.gate.priorityRequest.resource==="ioPriority"/);
+    assert.match(parent,/SHARED CONTEXT POSSIBLE/);
 });

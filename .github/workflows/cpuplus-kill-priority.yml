@@ -4,6 +4,9 @@ on:
     paths:
       - 'services/kill/priority_control.py'
       - 'services/kill/priority_journal.py'
+      - 'services/kill/affinity_control.py'
+      - 'services/kill/resource_state_directory.py'
+      - 'tests/cpuplus/test_kill_affinity_control.py'
       - 'services/kill/resource_capability_probe.py'
       - 'tests/cpuplus/test_kill_priority_control.py'
       - 'tests/cpuplus/test_kill_priority_journal.py'
@@ -21,6 +24,12 @@ jobs:
         run: python3 -B tests/cpuplus/test_kill_priority_control.py
       - name: Verify persistent priority journal without resource mutations
         run: python3 -B tests/cpuplus/test_kill_priority_journal.py
+      - name: Verify durable affinity against disposable same-user child
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B tests/cpuplus/test_kill_affinity_control.py 2>&1 | tee "${RUNNER_TEMP}/kill-affinity.log"
+          grep -Fx 'KILL_AFFINITY_REAL_ROUNDTRIP' "${RUNNER_TEMP}/kill-affinity.log"
   reversible-disposable-priority:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1652,6 +1652,8 @@ Item {
                 onGroupReviewRequested: function(intent) { workspace.requestResourceGroup(intent); }
                 onGroupReviewClaimRequested: workspace.claimResourceGroup()
                 onSelectedKeyChanged: workspace.abandonGroupReview()
+                onStagedChanged: if (Object.keys(staged).length>0) workspace.abandonGroupReview()
+                onMemoryDraftPercentChanged: if (memoryDraftPercent>=0) workspace.abandonGroupReview()
                 onGroupDeviceChanged: if (!groupReviewBusy) workspace.abandonGroupReview()
                 ioPriorityRecord: workspace.exactTargetAvailable
                     && typeof workspace.gate.ioPriorityRecordFor==="function"

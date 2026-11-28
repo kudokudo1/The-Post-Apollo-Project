@@ -296,3 +296,33 @@ function priorityIntent(staged,memoryPercent,record) {
             || Math.min(target,record.original,s.nice)<20-s.soft || target===s.nice) return null;
     return {operation:operation,target:target};
 }
+
+// A managed original remains available after the effective mask narrows.
+function validAffinityMask(ids) {
+    return Array.isArray(ids)&&ids.length>0&&ids.length<=256
+        && ids.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<=1048575&&(i===0||n>ids[i-1]));
+}
+function sameAffinityMask(a,b) {
+    return validAffinityMask(a)&&validAffinityMask(b)&&a.length===b.length&&a.every((n,i)=>n===b[i]);
+}
+function affinityCustody(record) {
+    return !!record&&(record.state==="observed"||record.state==="managed")
+        && validAffinityMask(record.original)&&record.current&&validAffinityMask(record.current.cpus)
+        && record.current.cpus.every(n=>record.original.includes(n));
+}
+function affinityIntent(staged,memoryPercent,record) {
+    if (memoryPercent!==-1||!affinityCustody(record)) return null;
+    const keys=Object.keys(staged);
+    let target;
+    if (!keys.length&&record.state==="managed") target=record.original;
+    else {
+        if (keys.length!==1||keys[0]!=="cpu"||staged.cpu.mode!=="manual"
+            ||!staged.cpu.values||Object.keys(staged.cpu.values).length!==1
+            ||!hasValue(staged,"cpu","affinity")) return null;
+        target=staged.cpu.values.affinity;
+    }
+    if (!validAffinityMask(target)||!target.every(n=>record.original.includes(n))
+        ||sameAffinityMask(target,record.current.cpus)) return null;
+    return {operation:record.state==="managed"&&sameAffinityMask(target,record.original)?"restore":"apply",
+        target:target.slice()};
+}

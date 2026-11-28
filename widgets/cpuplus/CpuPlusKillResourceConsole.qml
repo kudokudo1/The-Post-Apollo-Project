@@ -16,16 +16,37 @@ Item {
     property bool inspectionBusy: false
     signal inspectionRequested()
     // Read-only custody and permission evidence from the shared action gate.
+    property string cpuControlFamily: "priority"
+    property var affinityRecord: null
+    property bool affinityCaptureReady: false
+    property bool affinityCaptureBusy: false
+    signal affinityCaptureRequested()
+    signal affinityReviewRequested(string operation,var target)
+    readonly property bool affinityOwned: Draft.affinityCustody(affinityRecord)
+    readonly property var affinityIntent: cpuControlFamily==="affinity" && selectedKey==="cpu"
+        && selectionReady && affinityCaptureReady
+        ? Draft.affinityIntent(staged,memoryDraftPercent,affinityRecord) : null
+    readonly property bool affinityCanReview: !!affinityIntent
+    readonly property bool affinityCanCapture: cpuControlFamily==="affinity" && selectedKey==="cpu"
+        && selectionReady && affinityCaptureReady && !hasDraft
+    readonly property string affinityCapability: {
+        if (affinityCaptureBusy) return "AFFINITY // CHECKING";
+        if (!affinityRecord) return "AFFINITY // NOT VERIFIED";
+        if (affinityRecord.state==="unknown") return "AFFINITY // RECOVERY REQUIRED";
+        if (!affinityOwned) return "AFFINITY // EVIDENCE UNAVAILABLE";
+        return "AFFINITY // CURRENT "+affinityRecord.current.cpus.length
+            +" / ORIGINAL "+affinityRecord.original.length+" CPUs";
+    }
     property var priorityRecord: null
     property bool priorityCaptureReady: false
     property bool priorityCaptureBusy: false
     signal priorityCaptureRequested()
     signal priorityReviewRequested(string operation,int target)
-    readonly property var priorityIntent: selectedKey==="cpu" && selectionReady && priorityCaptureReady
+    readonly property var priorityIntent: selectedKey==="cpu" && selectionReady && priorityCaptureReady && cpuControlFamily==="priority"
         ? Draft.priorityIntent(staged,memoryDraftPercent,priorityRecord) : null
     readonly property bool priorityCanReview: !!priorityIntent
     readonly property bool priorityCanCapture: selectedKey==="cpu" && selectionReady
-        && priorityCaptureReady && !hasDraft
+        && priorityCaptureReady && !hasDraft && cpuControlFamily==="priority"
     readonly property string priorityCapability: {
         if (priorityCaptureBusy) return "PRIORITY // CHECKING";
         const record=priorityRecord;
@@ -82,7 +103,10 @@ Item {
     readonly property var exactEvidence: resourceEvidence && resourceEvidence.key===targetIdentity ? resourceEvidence : null
     readonly property var allowedCpuIds: Draft.cpuIds(exactEvidence ? exactEvidence.cpuMask : "")
     readonly property string allowedCpuKey: allowedCpuIds.join(",")
-    readonly property var selectedCpuIds: Draft.affinitySelection(staged,allowedCpuIds)
+    readonly property var affinityCpuIds: affinityOwned ? affinityRecord.original : allowedCpuIds
+    readonly property var selectedCpuIds: Draft.hasValue(staged,"cpu","affinity")
+        ? Draft.affinitySelection(staged,affinityCpuIds)
+        : affinityOwned ? affinityRecord.current.cpus : allowedCpuIds
     // A changed effective mask invalidates the old selection; never silently
     // carry a narrowing request to a different kernel mask.
     onAllowedCpuKeyChanged: {
@@ -102,8 +126,18 @@ Item {
     }
     function setAffinity(ids) {
         if (!selectionReady || selectedKey!=="cpu" || modeFor("cpu")!=="manual") return;
-        staged = Draft.stageAffinity(staged,allowedCpuIds,ids);
+        cpuControlFamily="affinity";
+        staged = Draft.stageAffinity(staged,affinityCpuIds,ids);
         reviewing = false;
+    }
+    function selectAllAffinity() {
+        if (!selectionReady || selectedKey!=="cpu" || modeFor("cpu")!=="manual") return;
+        cpuControlFamily="affinity";
+        if (affinityCaptureReady && !affinityOwned && !hasDraft) {
+            affinityCaptureRequested();
+            return;
+        }
+        setAffinity(affinityCpuIds);
     }
     function toggleAffinity(cpu) {
         const next=selectedCpuIds.slice();
@@ -121,6 +155,8 @@ Item {
     readonly property var selectedResource: Draft.find(selectedKey)
     function selectResource(key) {
         if (!Draft.find(key)) return false;
+        if (key==="cpu" && selectedKey!=="cpu")
+            cpuControlFamily=Draft.hasValue(staged,"cpu","affinity") ? "affinity" : "priority";
         selectedKey = key;
         reviewing = false;
         bodyScroll.contentY = 0;
@@ -145,7 +181,7 @@ Item {
         staged = ({});
         reviewing = false;
     }
-    onTargetIdentityChanged: root.clearDraft()
+    onTargetIdentityChanged: { root.clearDraft(); cpuControlFamily="priority"; }
     onSelectionReadyChanged: if (!selectionReady) root.clearDraft()
 
     function modeFor(key) { return Draft.mode(staged,key); }
@@ -161,11 +197,13 @@ Item {
         if (key==="disk" && (field==="read" || field==="write")) {
             stageBandwidth(field,"budget",number); return;
         }
+        if (key==="cpu" && field==="nice") cpuControlFamily="priority";
         staged = Draft.stageValue(staged,key,field,number);
         reviewing = false;
     }
     function choosePriorityPreset(key) {
         if (!selectionReady || selectedKey !== "cpu") return;
+        cpuControlFamily="priority";
         staged = Draft.stagePriorityPreset(staged,key);
         reviewing = false;
     }
@@ -345,7 +383,7 @@ Item {
                 height: 13
                 text: root.selectedKey==="memory"
                     ? "EXISTING LIMIT OWNER // CONFIRMATION REQUIRED"
-                    : root.selectedKey==="cpu" ? root.priorityCapability
+                    : root.selectedKey==="cpu" ? (root.cpuControlFamily==="affinity" ? root.affinityCapability : root.priorityCapability)
                     : "CAPABILITY / WRITE PERMISSION // NOT VERIFIED"
                 color: root.selectedKey==="cpu" ? Colors.orange : Colors.yellow
                 font.pixelSize: 9
@@ -398,7 +436,7 @@ Item {
                     text: root.selectedKey==="memory"
                         ? "RLIMIT_AS LIMITS VIRTUAL ADDRESS SPACE. RESTORE RETURNS THE ORIGINAL KILL-CAPTURED SOFT LIMIT. REVIEW AND CONFIRM THROUGH THE EXISTING OWNER."
                         : root.selectedKey==="cpu"
-                        ? "CHECK PRIORITY FIRST. NICE CHANGES ONLY THE LEADER THREAD. REVIEW ONE PRIORITY CHANGE AT A TIME. RESTORE RETURNS THE SAVED ORIGINAL. OTHER CPU DRAFTS ARE NOT APPLIED."
+                        ? "CHECK PRIORITY OR CHECK AFFINITY FIRST. BOTH CONTROL ONLY THE LEADER THREAD. REVIEW ONE CHANGE AT A TIME. RESTORE RETURNS THE SAVED ORIGINAL. QUOTA DRAFTS ARE NOT APPLIED."
                         : "OFF / MANUAL / AUTO / HOLD ARE DRAFTS ONLY. "
                         + "APPLY REMAINS LOCKED UNTIL THE RESOURCE BACKEND IS VERIFIED."
                     color: Colors.yellow
@@ -1246,7 +1284,7 @@ Item {
                                 }
                                 GohuText {
                                     width: parent.width
-                                    text: root.allowedCpuIds.length ? root.selectedCpuIds.length+"/"+root.allowedCpuIds.length+" CURRENTLY ALLOWED CPUs"
+                                    text: root.affinityCpuIds.length ? root.selectedCpuIds.length+"/"+root.affinityCpuIds.length+(root.affinityOwned ? " SELECTED / ORIGINAL CPUs" : " CURRENTLY ALLOWED CPUs")
                                         : "CPU MASK NOT OBSERVED"
                                     color: Colors.white
                                     font.pixelSize: 9
@@ -1259,7 +1297,7 @@ Item {
                                     rowSpacing: 3
                                     columnSpacing: 3
                                     Repeater {
-                                        model: resourcePanel.key==="cpu" ? root.allowedCpuIds : []
+                                        model: resourcePanel.key==="cpu" ? root.affinityCpuIds : []
                                         delegate: ActionButton {
                                             required property int modelData
                                             objectName: "cpuPlusAffinityCpu-"+modelData
@@ -1281,13 +1319,13 @@ Item {
                                         objectName: "cpuPlusAffinityAll"
                                         width: (parent.width-parent.spacing)/2
                                         height: 28
-                                        label: "ALL ALLOWED"
+                                        label: root.affinityCaptureReady && !root.affinityOwned && !root.hasDraft ? "CHECK AFFINITY" : root.affinityOwned ? "ALL ORIGINAL" : "ALL ALLOWED"
                                         labelPixelSize: 9
                                         labelMinimumPixelSize: 7
                                         normalFace: true
                                         accentColor: Colors.orange
-                                        available: root.selectionReady && root.allowedCpuIds.length>0 && root.modeFor("cpu")==="manual"
-                                        onLeftClicked: root.setAffinity(root.allowedCpuIds)
+                                        available: root.selectionReady && (root.affinityCpuIds.length>0 || root.affinityCaptureReady) && root.modeFor("cpu")==="manual"
+                                        onLeftClicked: root.selectAllAffinity()
                                     }
                                     ActionButton {
                                         objectName: "cpuPlusAffinityOne"
@@ -1297,7 +1335,7 @@ Item {
                                         labelPixelSize: 9
                                         normalFace: true
                                         accentColor: Colors.orange
-                                        available: root.selectionReady && root.allowedCpuIds.length>0 && root.modeFor("cpu")==="manual"
+                                        available: root.selectionReady && root.affinityCpuIds.length>0 && root.modeFor("cpu")==="manual"
                                         onLeftClicked: root.setAffinity(root.selectedCpuIds.slice(0,1))
                                     }
                                 }
@@ -1476,7 +1514,13 @@ Item {
             visible: root.selectedKey!=="memory"
             width: parent.width
             height: 32
-            label: root.priorityCanReview
+            label: root.selectedKey==="cpu" && root.cpuControlFamily==="affinity"
+                ? root.affinityCanReview
+                    ? root.affinityIntent.operation==="restore" ? "RESTORE AFFINITY // REVIEW" : "APPLY AFFINITY // REVIEW"
+                    : root.affinityCaptureBusy ? "CHECKING AFFINITY"
+                    : root.hasDraft ? root.affinityOwned ? "APPLY LOCKED // CHECK DRAFT" : "CLEAR DRAFT TO CHECK"
+                    : root.affinityCanCapture ? root.affinityOwned ? "REFRESH AFFINITY" : "CHECK AFFINITY" : "APPLY LOCKED // UNVERIFIED"
+                : root.priorityCanReview
                 ? root.priorityIntent.operation==="restore" ? "RESTORE PRIORITY // REVIEW" : "APPLY PRIORITY // REVIEW"
                 : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
                     ? root.priorityCaptureBusy ? "CHECKING PRIORITY" : root.hasDraft
@@ -1485,12 +1529,16 @@ Item {
                     : "APPLY LOCKED // UNVERIFIED"
             labelPixelSize: 10
             normalFace: true
-            accentColor: root.priorityCanReview ? Colors.green
+            accentColor: root.priorityCanReview || root.affinityCanReview ? Colors.green
+                : root.selectedKey==="cpu" && root.cpuControlFamily==="affinity" && (root.affinityCanCapture || root.affinityCaptureBusy) ? Colors.orange
                 : root.selectedKey==="cpu" && (root.priorityCaptureReady || root.priorityCaptureBusy)
                     ? Colors.orange : Colors.green
-            available: root.priorityCanReview || root.priorityCanCapture
+            available: root.priorityCanReview || root.priorityCanCapture || root.affinityCanReview || root.affinityCanCapture
             onLeftClicked: {
-                if (root.priorityCanReview)
+                if (root.affinityCanReview)
+                    root.affinityReviewRequested(root.affinityIntent.operation,root.affinityIntent.target);
+                else if (root.affinityCanCapture) root.affinityCaptureRequested();
+                else if (root.priorityCanReview)
                     root.priorityReviewRequested(root.priorityIntent.operation,root.priorityIntent.target);
                 else if (root.priorityCanCapture) root.priorityCaptureRequested();
             }

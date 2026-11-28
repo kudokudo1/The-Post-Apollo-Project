@@ -424,6 +424,20 @@ Item {
             return false;
         return prepareAction("limit",percent);
     }
+    function reviewResourceAffinity(operation,target) {
+        const intent=resourceConsole.affinityIntent;
+        if (!active || !exactTargetAvailable || !gate || locallyPending
+                || hasBulkReview || bulkOperation || legacyActionBlocked
+                || !intent || intent.operation!==operation || !Array.isArray(target)
+                || JSON.stringify(intent.target)!==JSON.stringify(target)
+                || typeof gate.prepareAffinity!=="function") return false;
+        const ok=gate.prepareAffinity(selectedPid,selectedStartTicks,selectedComm,operation,target);
+        if (ok) {
+            ownedPendingRef=gate.pending;
+            locallyPending=!!ownedPendingRef;
+        }
+        return !!ok;
+    }
     function reviewResourcePriority(operation,target) {
         const intent=resourceConsole.priorityIntent;
         if (!active || !exactTargetAvailable || !gate || locallyPending
@@ -1531,6 +1545,30 @@ Item {
                 inspectionStatus: resourceInspection.status
                 inspectionBusy: resourceInspection.busy
                 onInspectionRequested: resourceInspection.inspect()
+                affinityRecord: workspace.exactTargetAvailable
+                    && typeof workspace.gate.affinityRecordFor==="function"
+                    ? workspace.gate.affinityRecordFor(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm) : null
+                affinityCaptureReady: workspace.exactTargetAvailable
+                    && typeof workspace.gate.captureAffinity==="function"
+                    && typeof workspace.gate.affinityEligible==="function"
+                    && workspace.gate.affinityEligible(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm)
+                    && (!affinityRecord || affinityRecord.state!=="unknown")
+                affinityCaptureBusy: workspace.exactTargetAvailable && !!workspace.gate.priorityRequest
+                    && workspace.gate.priorityRequest.resource==="affinity"
+                    && workspace.gate.priorityRequest.operation==="capture"
+                    && workspace.gate.priorityRequest.pid===workspace.selectedPid
+                    && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
+                    && workspace.gate.priorityRequest.comm===workspace.selectedComm
+                onAffinityReviewRequested: function(operation,target) {
+                    workspace.reviewResourceAffinity(operation,target);
+                }
+                onAffinityCaptureRequested: {
+                    if (affinityCanCapture && workspace.exactTargetAvailable)
+                        workspace.gate.captureAffinity(workspace.selectedPid,
+                            workspace.selectedStartTicks,workspace.selectedComm);
+                }
                 priorityRecord: workspace.exactTargetAvailable
                     && typeof workspace.gate.priorityRecordFor==="function"
                     ? workspace.gate.priorityRecordFor(workspace.selectedPid,
@@ -1542,6 +1580,7 @@ Item {
                         workspace.selectedStartTicks,workspace.selectedComm)
                     && (!priorityRecord || priorityRecord.state!=="unknown")
                 priorityCaptureBusy: workspace.exactTargetAvailable && !!workspace.gate.priorityRequest
+                    && workspace.gate.priorityRequest.resource!=="affinity"
                     && workspace.gate.priorityRequest.operation==="capture"
                     && workspace.gate.priorityRequest.pid===workspace.selectedPid
                     && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
@@ -1770,6 +1809,10 @@ Item {
                                             ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED ORIGINAL" : "CHANGE LEADER THREAD NICE")
                                                 +"\nCURRENT "+reviewPanel.singleTarget.expected+" → "+reviewPanel.singleTarget.target
                                                 +"\nSAVED ORIGINAL "+reviewPanel.singleTarget.original
+                                        : reviewPanel.singleTarget.action==="affinity"
+                                            ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED ORIGINAL MASK" : "CHANGE LEADER THREAD CPU MASK")
+                                                +"\nCURRENT "+reviewPanel.singleTarget.expectedSnapshot.cpus.join(",")+" → "+reviewPanel.singleTarget.target.join(",")
+                                                +"\nSAVED ORIGINAL "+reviewPanel.singleTarget.original.join(",")
                                             : "")
                                     + "\nNO COMMAND HAS BEEN SENT"
                                     + (workspace.isProtected(workspace.currentTask)

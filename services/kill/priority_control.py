@@ -11,6 +11,9 @@ import json
 import os
 import resource
 import select
+import stat
+from pathlib import Path
+import pwd
 
 from resource_capability_probe import birth_identity, bounded_read
 
@@ -62,9 +65,51 @@ def snapshot(pid, birth, comm, poll):
             "scheduler": scheduler, "uid": uid}
 
 
+def journal_for_user():
+    # Import lazily: the journal shares this module's value validation.
+    from priority_journal import PriorityJournal
+    uid = os.geteuid()
+    if uid == 0 or uid != os.getuid():
+        raise ValueError("unprivileged journal caller required")
+    root = Path(os.environ.get("XDG_STATE_HOME") or
+                (Path(pwd.getpwuid(uid).pw_dir) / ".local/state"))
+    if not root.is_absolute() or ".." in root.parts or root == Path("/"):
+        raise ValueError("invalid local state path")
+    path = root / "post-apollo-kill-priority"
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    try:
+        for part in path.parts[1:]:
+            parent = os.fstat(fd)
+            if (parent.st_uid not in (0, uid)
+                    or (parent.st_mode & 0o022 and not
+                        (parent.st_uid == 0 and parent.st_mode & stat.S_ISVTX))):
+                raise ValueError("unsafe state ancestor")
+            try:
+                child = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                if parent.st_uid != uid or parent.st_mode & 0o022:
+                    raise ValueError("state parent not owned")
+                try:
+                    os.mkdir(part, 0o700, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                os.fsync(fd)
+                child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        info = os.fstat(fd)
+        if info.st_uid != uid or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError("private owned journal required")
+    finally:
+        os.close(fd)
+    return PriorityJournal(path)
+
+
 def execute(req):
     reply = {"schema": SCHEMA, "state": "refused", "attempted": False}
     fd = None
+    custody_started = False
     try:
         if not isinstance(req, dict):
             raise ValueError("invalid request")
@@ -81,7 +126,18 @@ def execute(req):
         before = snapshot(pid, birth, comm, poll)
         reply["before"] = before
         if operation == "capture":
-            reply["state"] = "observed"
+            # No mutation and no replay; recover the retained baseline only.
+            custody_started = True
+            journal = journal_for_user()
+            retained = journal.read(pid, birth, comm)
+            if retained is not None and retained["phase"] != "restored":
+                reply["original"] = retained["original"]
+                if retained["phase"] != "managed" or retained["after"] != before:
+                    reply.update(state="unknown", journalState="unknown")
+                    return reply
+                reply.update(state="observed", journalState="managed")
+            else:
+                reply.update(state="observed", journalState="fresh", original=before["nice"])
             return reply
 
         original, expected, target, expected_soft = (req.get(k) for k in
@@ -101,8 +157,15 @@ def execute(req):
             return reply
         if not reversible_range(original, expected, target, before["soft"]):
             raise ValueError("reversible priority range not established")
-        # Last complete check before the numeric-PID syscall. There remains
-        # a race between this check and setpriority; never claim atomicity.
+        # Check live evidence before recording intent, then again after
+        # durable commit. A failed mark or interrupted attempt is uncertain.
+        if snapshot(pid, birth, comm, poll) != before:
+            raise ValueError("priority evidence changed before journal")
+        custody_started = True
+        journal = journal_for_user()
+        token = journal.mark(pid, birth, comm, operation=operation,
+                             original=original, before=before, requested=target)
+        # Numeric PID syscall still has a race; pidfd is not atomic with it.
         if snapshot(pid, birth, comm, poll) != before:
             raise ValueError("priority evidence changed before mutation")
         reply["attempted"] = True
@@ -110,10 +173,14 @@ def execute(req):
         after = snapshot(pid, birth, comm, poll)
         if after != dict(before, nice=target):
             raise ValueError("priority readback or permission evidence changed")
+        retained = journal.finish(pid, birth, comm, token=token, after=after)
         reply.update(state="restored" if operation == "restore" else "applied",
-                     after=after, original=original)
+                     after=after, original=original, journalState=retained["phase"])
     except (OSError, ValueError, TypeError, AttributeError, OverflowError) as exc:
-        reply.update(state="unknown" if reply["attempted"] else "refused", error=str(exc))
+        reply.update(state="unknown" if custody_started or reply["attempted"] else "refused",
+                     error=str(exc))
+        if custody_started:
+            reply["journalState"] = "unknown"
     finally:
         if fd is not None:
             os.close(fd)

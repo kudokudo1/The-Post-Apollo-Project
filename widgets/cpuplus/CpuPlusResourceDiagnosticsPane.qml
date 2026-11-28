@@ -42,8 +42,8 @@ Item {
             width: parent.width
             spacing: 4
             GohuText {
-                width: Math.max(0,parent.width-28)
-                height: 24
+                width: Math.max(0,parent.width-resourceInfoButton.width-parent.spacing)
+                height: resourceInfoButton.height
                 verticalAlignment: Text.AlignVCenter
                 text: root.subject+" // OBSERVATION"
                 color: root.subjectColor
@@ -52,6 +52,8 @@ Item {
             }
             InformationButton {
                 id: resourceInfoButton
+                // Preserve compact default; follow wider menu allocation.
+                width: Math.max(28, Math.min(36, Math.round(parent.width / 12)))
                 objectName: "cpuplusResourceDiagnosticsInfo"
                 selected: root.informationOpen
             }

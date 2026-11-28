@@ -16,7 +16,8 @@ class SoulButtonContract(unittest.TestCase):
         s = (ROOT / "components/SoulButton.qml").read_text()
         for fragment in ('ActionButton {', 'accentColor: Colors.yellow', 'showLabel: false',
                          'acceptedButtons: Qt.LeftButton', 'keyboardActivationSignal: "leftClicked"',
-                         'contentGlowSource: soulArtwork'):
+                         'contentGlowSource: null', 'contentGlowEnabled: false',
+                         'layer.effect: DropShadow {', 'layer.samplerName: "source"'):
             self.assertIn(fragment, s)
         for plane in ("Content", "Soft"):
             for state in ("idle", "hover", "pressed", "selected", "keyboardSelected"):
@@ -40,8 +41,25 @@ class SoulButtonContract(unittest.TestCase):
         s = (ROOT / "components/SoulButton.qml").read_text()
         self.assertIn("soul-joy-compact.svg", s)
         self.assertIn("soul-joy-compact-active.svg", s)
-        self.assertIn("contentGlowRadius: 4", s)
-        self.assertIn("contentGlowSamples: 5", s)
+        self.assertIn("contentGlowSamples: 7", s)
+        self.assertIn("width: root.artworkExtent", s)
+        self.assertIn("height: root.artworkExtent", s)
+        self.assertIn("height: width", s)
+        self.assertIn("sourceSize: Qt.size(192, 192)", s)
+        self.assertIn("status === Image.Ready", s)
+        self.assertEqual(s.count("layer.effect: DropShadow {"), 1)
+        self.assertNotIn("source: soulArtwork", s)
+        self.assertNotIn("mapToItem(", s)
+
+    def test_diagnostic_rows_scale_and_reserve_actual_width(self):
+        for file, name in (
+            ("CpuPlusMemoryActuatorPane.qml", "memoryDiagnosticInfo"),
+            ("CpuPlusResourceDiagnosticsPane.qml", "resourceInfoButton"),
+        ):
+            source = (ROOT / "widgets/cpuplus" / file).read_text()
+            self.assertIn(f"parent.width-{name}.width-parent.spacing", source)
+            self.assertIn(f"height: {name}.height", source)
+            self.assertIn("Math.min(36, Math.round(parent.width / 12))", source)
 
 
 if __name__ == "__main__":

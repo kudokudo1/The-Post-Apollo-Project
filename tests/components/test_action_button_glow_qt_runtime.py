@@ -138,6 +138,43 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
             assert item.setProperty("keyboardSelected", False)
             app.processEvents()
             assert color(item, "color") == color(item, "idleFillColor")
+        joy = window.findChild(QObject, "joyGlowButton")
+        assert joy is not None
+        art = joy.findChild(QObject, "soulArtwork")
+        assert art is not None
+        assert joy.property("contentGlowEnabled") is False
+        def inspect_joy(stage, extent):
+            app.processEvents()
+            nearly(joy.property("artworkExtent"), extent, stage + " extent")
+            nearly(art.property("width"), extent, stage + " image width")
+            nearly(art.property("height"), extent, stage + " image height")
+            nearly(art.property("x"), (joy.property("width")-extent)/2, stage + " x")
+            nearly(art.property("y"), (joy.property("height")-extent)/2, stage + " y")
+        move(450, 210)
+        inspect_joy("Joy idle", 24)
+        assert joy.property("artworkGlowActive") is True
+        assert joy.setProperty("width", 42)
+        inspect_joy("Joy resized", 36)
+        assert joy.property("artworkGlowActive") is True
+        assert joy.setProperty("selected", True)
+        inspect_joy("Joy selected", 36)
+        assert joy.property("artworkGlowActive") is True
+        assert art.property("source").toString().endswith("soul-joy-compact-active.svg")
+        assert joy.setProperty("visible", False)
+        app.processEvents()
+        assert joy.property("artworkGlowActive") is False
+        assert joy.setProperty("visible", True)
+        inspect_joy("Joy reopened", 36)
+        assert joy.property("artworkGlowActive") is True
+        assert joy.setProperty("selected", False)
+        inspect_joy("Joy closed", 36)
+        assert art.property("source").toString().endswith("soul-joy-compact.svg")
+        assert joy.setProperty("available", False)
+        inspect_joy("Joy disabled", 36)
+        assert joy.setProperty("available", True)
+        assert joy.setProperty("width", 28)
+        inspect_joy("Joy restored size", 24)
+
         special = window.findChild(QObject, "deliberateBroadComparison")
         quiet = window.findChild(QObject, "quietComparison")
         for item in (red, close, special):

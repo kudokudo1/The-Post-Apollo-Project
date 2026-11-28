@@ -151,7 +151,30 @@ def disposable_properties():
             "--property=TasksMax=64","--property=Delegate=no","--property=RuntimeMaxSec=90"]
 
 
+def wait_for_disposable_exec(pid, timeout=5):
+    # Type=simple can publish MainPID before exec; namespace links may be
+    # unreadable while systemd's executor is still setting up credentials.
+    # Only fixture readiness is retried. Product membership checks are unchanged.
+    deadline=time.monotonic()+timeout
+    last="process has not executed sleep"
+    while time.monotonic()<deadline:
+        try:
+            state, ident=birth_identity(pid)
+            if state=="observed" and ident[0]=="sleep":
+                exe=os.readlink(f"/proc/{pid}/exe")
+                if exe=="/usr/bin/sleep":
+                    for ns in ("user","pid","mnt","cgroup"):
+                        if os.readlink(f"/proc/{pid}/ns/{ns}")!=os.readlink(f"/proc/self/ns/{ns}"):
+                            raise RuntimeError("disposable target namespace differs: "+ns)
+                    return
+        except OSError as exc:
+            last=str(exc)
+        time.sleep(0.05)
+    raise RuntimeError("disposable process identity not ready: "+last)
+
+
 def exercise_unit(name,pid,kind_label):
+    wait_for_disposable_exec(pid)
     state,ident=birth_identity(pid)
     if state!="observed":
         raise RuntimeError("disposable unit PID not observed")
@@ -216,7 +239,7 @@ def witness(scope=False):
                 raise RuntimeError("disposable scope did not start")
         else:
             run("/usr/bin/systemd-run","--user","--unit="+name,*disposable_properties(),
-                "--property=Restart=no","/usr/bin/sleep","90")
+                "--property=Type=exec","--property=Restart=no","/usr/bin/sleep","90")
             created=True
             pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
         exercise_unit(name,pid,"SCOPE" if scope else "SERVICE")

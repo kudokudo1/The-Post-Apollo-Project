@@ -12,7 +12,7 @@ import os
 import select
 import uuid
 
-from priority_journal import LocalJournalFiles, identity, scope, require
+from priority_journal import ProcessJournalFiles, identity, scope, require
 from resource_capability_probe import birth_identity, bounded_read
 from resource_state_directory import private_state_directory
 
@@ -66,7 +66,7 @@ def validate(record, context, target):
     return record
 
 
-class AffinityJournal(LocalJournalFiles):
+class AffinityJournal(ProcessJournalFiles):
     validate_record = staticmethod(validate)
 
     def mark(self, pid, birth, comm, *, operation, original, before, requested):

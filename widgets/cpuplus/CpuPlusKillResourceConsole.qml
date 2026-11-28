@@ -155,6 +155,8 @@ Item {
     readonly property var selectedResource: Draft.find(selectedKey)
     function selectResource(key) {
         if (!Draft.find(key)) return false;
+        if (key==="cpu" && selectedKey!=="cpu")
+            cpuControlFamily=Draft.hasValue(staged,"cpu","affinity") ? "affinity" : "priority";
         selectedKey = key;
         reviewing = false;
         bodyScroll.contentY = 0;

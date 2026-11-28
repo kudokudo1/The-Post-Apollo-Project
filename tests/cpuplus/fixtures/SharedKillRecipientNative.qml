@@ -91,6 +91,32 @@ ShellRoot {
             priorityReviews++;
             return true;
         }
+        property bool affinityTestEnabled: false
+        property var affinityRecord: null
+        property int affinityCaptures: 0
+        property int affinityReviews: 0
+        property int affinityConfirms: 0
+        property int affinityCancels: 0
+        function affinityEligible(pid,ticks,name) {
+            return affinityTestEnabled && !!exactRow(pid,ticks,name) && !isProtected(pid,ticks,name);
+        }
+        function affinityRecordFor(pid,ticks,name) {
+            return affinityTestEnabled && exactRow(pid,ticks,name) ? affinityRecord : null;
+        }
+        function captureAffinity(pid,ticks,name) {
+            if (!affinityEligible(pid,ticks,name) || busy || pending) return false;
+            affinityCaptures++;
+            affinityRecord={state:"observed",original:[0,2,8],
+                current:{cpus:[0,2,8],uid:1000,cgroup:"0::/test",online:"0-8"}};
+            return true;
+        }
+        function prepareAffinity(pid,ticks,name,operation,target) {
+            if (!affinityEligible(pid,ticks,name) || busy || pending || !affinityRecord) return false;
+            pending={pid:pid,startTicks:ticks,name:name,action:"affinity",operation:operation,
+                expectedSnapshot:affinityRecord.current,target:target.slice(),original:affinityRecord.original.slice()};
+            affinityReviews++;
+            return true;
+        }
         function currentLimitPercent(pid, ticks, name) { return 100; }
         function toggleOneShotUnlock(pid, ticks, name) {
             if (!exactRow(pid,ticks,name)) return false;
@@ -109,6 +135,7 @@ ShellRoot {
         function cancel() {
             if (!pending || busy) return false;
             if (pending.action==="priority") priorityCancels++;
+            else if (pending.action==="affinity") affinityCancels++;
             else cancels++;
             pending = null;
             feedback = "CANCELLED";
@@ -121,6 +148,10 @@ ShellRoot {
                 priorityConfirms++;
                 priorityRecord={state:pending.target===pending.original?"observed":"managed",
                     original:pending.original,current:{nice:pending.target,soft:20,hard:20,scheduler:0,uid:1000}};
+            } else if (pending.action==="affinity") {
+                affinityConfirms++;
+                affinityRecord={state:pending.target.join(",")===pending.original.join(",")?"observed":"managed",
+                    original:pending.original.slice(),current:Object.assign({},pending.expectedSnapshot,{cpus:pending.target.slice()})};
             } else confirmations++;
             pending = null;
             feedback = "SYNTHETIC CONFIRMATION";
@@ -774,6 +805,52 @@ ShellRoot {
                 if (!smoke.check(fakeGate.priorityConfirms===2 && fakeGate.priorityRecord.current.nice===0
                         && !view.hasOwnedPending,"restore confirmation delegates once")) return;
                 fakeGate.priorityTestEnabled=false;
+                fakeGate.affinityTestEnabled=true;
+                if (!smoke.check(affinityAll.available && affinityAll.label==="CHECK AFFINITY",
+                        "affinity preset opens exact capture, not mutation")) return;
+                affinityAll.leftClicked(null);
+                if (!smoke.check(fakeGate.affinityCaptures===1 && fakeGate.affinityReviews===0
+                        && consolePane.cpuControlFamily==="affinity"
+                        && consolePane.affinityCpuIds.join(",")==="0,2,8"
+                        && headerCapability.text.indexOf("ORIGINAL 3")>=0,
+                        "captured sparse original projected into existing CPU grid")) return;
+                consolePane.setAffinity([2]);
+                consolePane.stageNumber("cpu","nice",5);
+                if (!smoke.check(!applyLocked.available && !view.reviewResourceAffinity("apply",[2]),
+                        "mixed priority and affinity rejected")) return;
+                clearDraft.leftClicked(null);
+                consolePane.setAffinity([2]);
+                if (!smoke.check(applyLocked.available && applyLocked.label==="APPLY AFFINITY // REVIEW",
+                        "isolated affinity uses existing footer")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.action==="affinity"
+                        && fakeGate.pending.target.join(",")==="2"
+                        && smoke.find(view,"cpuPlusProcessReviewWarning").text.indexOf("SAVED ORIGINAL 0,2,8")>=0
+                        && fakeGate.affinityConfirms===0,"review exact sparse mask and original")) return;
+                view.cancelOwned();
+                if (!smoke.check(fakeGate.affinityCancels===1 && fakeGate.affinityConfirms===0,
+                        "affinity cancellation sends no action")) return;
+                consolePane.setAffinity([2]);
+                applyLocked.leftClicked(null);
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.affinityConfirms===1 && !view.hasOwnedPending
+                        && consolePane.selectedCpuIds.join(",")==="2"
+                        && consolePane.affinityCpuIds.join(",")==="0,2,8"
+                        && applyLocked.label==="RESTORE AFFINITY // REVIEW",
+                        "narrowing retains original CPU choices and restore")) return;
+                affinityAll.leftClicked(null);
+                if (!smoke.check(consolePane.selectedCpuIds.join(",")==="0,2,8"
+                        && applyLocked.label==="RESTORE AFFINITY // REVIEW",
+                        "ALL ORIGINAL stages exact restoration")) return;
+                applyLocked.leftClicked(null);
+                if (!smoke.check(view.hasOwnedPending && fakeGate.pending.operation==="restore"
+                        && fakeGate.pending.target.join(",")==="0,2,8",
+                        "restoration uses saved mask")) return;
+                smoke.find(view,"cpuPlusSingleConfirm").leftClicked(null);
+                if (!smoke.check(fakeGate.affinityConfirms===2 && !view.hasOwnedPending
+                        && fakeGate.affinityRecord.current.cpus.join(",")==="0,2,8",
+                        "affinity restore confirmed once")) return;
+                fakeGate.affinityTestEnabled=false;
                 fakeOwner.protectTargets=true;
                 cpuFilter.leftClicked(null);
                 const header=smoke.find(view,"cpuPlusProcessIdentity");

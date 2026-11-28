@@ -1,0 +1,25 @@
+name: AppControl hidden task presentation
+on:
+  pull_request:
+    paths:
+      - "widgets/AppControlW.qml"
+      - "tests/appcontrol/test_hidden_task_presentation_native.py"
+      - ".github/workflows/appcontrol-hidden-task-presentation.yml"
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: debian:unstable-slim
+    steps:
+      - name: Install native Quickshell and Qt runtime
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 coreutils quickshell=0.3.2-1 qt6-qpa-plugins qml6-module-qtquick qml6-module-qtqml
+      - uses: actions/checkout@v4
+      - name: Verify actual ScriptModel binding stops hidden work and refreshes on reopen
+        env:
+          POST_APOLLO_MEMORY_UI_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/appcontrol/test_hidden_task_presentation_native.py

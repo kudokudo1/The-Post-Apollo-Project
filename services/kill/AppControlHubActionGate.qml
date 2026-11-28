@@ -246,6 +246,12 @@ Scope {
         const isAffinity=plan.resource==="affinity";
         const isIo=plan.resource==="ioPriority";
         const isGroup=plan.resource==="groupLimit";
+        if (isGroup && (groupOutcomeUnknown || !priorityEligible(plan.pid,plan.startTicks,plan.comm)
+            || (plan.operation==="review" ? !!pending
+                : plan.operation!=="confirm" || !pending || pending.action!=="groupLimit"
+                    || pending.pid!==plan.pid || pending.startTicks!==plan.startTicks || pending.name!==plan.comm
+                    || !groupPendingBytes || JSON.stringify(plan.plan)!==groupPendingBytes
+                    || !groupMembersEligible(plan.plan)))) return false;
         if (plan.resource!==undefined && !isAffinity && !isIo && !isGroup) return false;
         const label=isGroup ? "GROUP LIMIT" : isIo ? "I/O PRIORITY" : isAffinity ? "AFFINITY" : "PRIORITY";
         const url=String(Qt.resolvedUrl(isGroup ? "existing_group_control.py"

@@ -198,26 +198,32 @@ class ProcessJournalFiles(LocalJournalFiles):
         if record is not None:
             cls._validate_loaded(record, context, target)
         matches = []
-        with os.scandir(fd) as entries:
-            for index, entry in enumerate(entries):
-                require(index < cls.MAX_ENTRIES, "journal directory observation bound exceeded")
-                if not re.fullmatch(r"[0-9a-f]{64}\.json", entry.name):
-                    continue
-                legacy = cls._load_named(fd, context, entry.name)
-                require(type(legacy) is dict, "legacy journal disappeared")
-                try:
-                    saved_context, saved_target = legacy["scope"], legacy["target"]
-                    require(type(saved_context) is dict and set(saved_context) == set(context)
-                            and saved_context["uid"] == context["uid"], "invalid legacy scope")
-                    require(identity(saved_target["pid"], saved_target["startTicks"], saved_target["comm"])
-                            == saved_target, "invalid legacy target")
-                    require(filename(saved_context, saved_target) == entry.name, "legacy filename mismatch")
-                    cls.validate_record(legacy, saved_context, saved_target)
-                except (ValueError, TypeError, KeyError, UnicodeError, AttributeError) as exc:
-                    raise JournalRefused("invalid legacy journal") from exc
-                if saved_context == context and process_filename(saved_context, saved_target) == name:
-                    matches.append((entry.name, legacy))
-                    require(len(matches) == 1 and record is None, "duplicate process custody")
+        # Use an independent directory cursor for every lookup; mark/finish
+        # can call _locate twice while retaining the same flock descriptor.
+        scan_fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        try:
+            with os.scandir(scan_fd) as entries:
+                for index, entry in enumerate(entries):
+                    require(index < cls.MAX_ENTRIES, "journal directory observation bound exceeded")
+                    if not re.fullmatch(r"[0-9a-f]{64}\.json", entry.name):
+                        continue
+                    legacy = cls._load_named(fd, context, entry.name)
+                    require(type(legacy) is dict, "legacy journal disappeared")
+                    try:
+                        saved_context, saved_target = legacy["scope"], legacy["target"]
+                        require(type(saved_context) is dict and set(saved_context) == set(context)
+                                and saved_context["uid"] == context["uid"], "invalid legacy scope")
+                        require(identity(saved_target["pid"], saved_target["startTicks"], saved_target["comm"])
+                                == saved_target, "invalid legacy target")
+                        require(filename(saved_context, saved_target) == entry.name, "legacy filename mismatch")
+                        cls.validate_record(legacy, saved_context, saved_target)
+                    except (ValueError, TypeError, KeyError, UnicodeError, AttributeError) as exc:
+                        raise JournalRefused("invalid legacy journal") from exc
+                    if saved_context == context and process_filename(saved_context, saved_target) == name:
+                        matches.append((entry.name, legacy))
+                        require(len(matches) == 1 and record is None, "duplicate process custody")
+        finally:
+            os.close(scan_fd)
         if matches:
             old_name, old_record = matches[0]
             cls._validate_loaded(old_record, context, target)

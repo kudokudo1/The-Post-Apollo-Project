@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/kill/resource_capability_probe.py'
+      - 'services/kill/cgroup_limit_values.py'
       - 'tests/cpuplus/test_kill_resource_capability.py'
       - 'docs/cpuplus-kill-k8c-capability-inventory.md'
       - '.github/workflows/cpuplus-kill-k8c-capability.yml'

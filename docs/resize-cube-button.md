@@ -53,8 +53,15 @@ checks remain necessary. No widget migration or automatic size action in this PR
 process-information chassis and glow recipe. Prism supplies three real size
 levels and owns the open state, bounded stepping and selection. Escape closes
 the menu before the widget; closing the widget closes the menu. The menu
-is an in-window overlay, not a new desktop window. Its header cube retains
-SoulPopup's existing menu-size cycle and does not recursively open another
-Tesseract menu. Position, movement, lock and respawn remain explicitly
+is an in-window overlay, not a new desktop window. V2 uses the shared cyan
+header divider from Soul S2a, a rotated SelectorSlider STEP control with
+owner-acknowledged detents, and a SoulButton that reveals contextual help.
+The inner header Tesseract opts into the same quick gestures as Prism; its
+left/right/wheel actions resize that popup, and middle/hold creates a child
+TesseractMenu lazily through Loader. Each child targets its immediate owner;
+full mode fills the immediate containing surface (Prism for the first menu).
+Descendants unload on parent close; Escape unwinds deepest first. There is
+no hardcoded nesting count, but actual usable space bounds readability.
+Other SoulPopup consumers retain legacy cycle behavior until opted in. Position, movement, lock and respawn remain explicitly
 unconnected pending the real widget-management backend; no fake toggles or
 persistence writes. Existing SoulPopup callers retain their legacy behavior.

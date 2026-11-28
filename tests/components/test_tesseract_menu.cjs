@@ -21,13 +21,45 @@ test("Tesseract menu inherits process-information chassis without invented state
     const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
     assert.match(m,/^SoulPopup\s*\{/m);
     assert.match(m,/SoulPopupText\s*\{/);
-    assert.match(m,/selected: root.currentSize === modelData.id/);
-    assert.match(m,/onLeftClicked: root.sizeRequested\(modelData.id\)/);
+    assert.match(m,/currentValue: Math.max\(0, root.ownerIndex\)/);
+    assert.match(m,/root.sizeRequested\(root.sizeOptions\[index\].id\)/);
     assert.match(m,/not connected for this widget yet/);
     assert.doesNotMatch(m,/\b(?:Process|FileView|PanelWindow)\s*\{/);
     assert.match(p,/contextActive: root.menuOpen/);
     assert.match(p,/selected: root.tesseractOpen/);
-    assert.match(p,/if \(root.tesseractOpen\) root.tesseractOpen = false/);
+    assert.match(p,/if \(!prismTesseractMenu.closeDescendant\(\)\) root.tesseractOpen = false/);
     assert.match(p,/TasksChassisPolicy.levels.indexOf\(level\) >= 0/);
     assert.match(file("components/qmldir"),/TesseractMenu 1.0 TesseractMenu.qml/);
+});
+
+test("Tesseract V2 uses shared STEP hardware and contextual Soul help",()=>{
+    const m=file("components/TesseractMenu.qml"), s=file("components/SoulPopup.qml");
+    assert.match(m,/SelectorSlider\s*\{/);
+    assert.match(m,/selectorProfile: "step"/);
+    assert.match(m,/horizontalStepPresentation: true/);
+    assert.match(m,/rotation: 90/);
+    assert.match(m,/valueStep: 1/);
+    assert.match(m,/SoulButton\s*\{/);
+    assert.match(m,/visible: help.informationOpen/);
+    assert.match(s,/id: headerDivider/);
+    assert.match(s,/property bool headerManagementEnabled: false/);
+    assert.match(s,/onLeftClicked: if \(!root.headerManagementEnabled\) root.cycleSize\(\)/);
+});
+test("nested menus load lazily, manage their immediate owner and fill that surface",()=>{
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml"), s=file("components/SoulPopup.qml");
+    assert.match(m,/active: root.visible && root.descendantOpen/);
+    assert.match(m,/source: active \? Qt.resolvedUrl\("TesseractMenu.qml"\) : ""/);
+    assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.width\)/);
+    assert.match(m,/child.hostHeight = Qt.binding\(\(\) => root.height\)/);
+    assert.match(m,/child.currentSize = Qt.binding\(\(\) => root.surfaceSizes\[root.sizeLevel\].id\)/);
+    assert.match(m,/if \(index >= 0\) root.sizeLevel = index/);
+    assert.match(m,/width: sizeLevel === 2 \? Math.max\(0, hostWidth\)/);
+    assert.match(m,/x: sizeLevel === 2 \? 0/);
+    assert.match(m,/fullTop: 0/);
+    assert.match(m,/maximumHeight: Math.max\(0, hostHeight\)/);
+    assert.match(s,/sizeLevel === 2 \? availableHeight/);
+    assert.match(m,/nestedLoader.item.closeDescendant\(\)/);
+    assert.match(m,/onVisibleChanged: if \(!visible\) descendantOpen = false/);
+    assert.match(p,/hostWidth: prismFrame.width/);
+    assert.match(p,/hostHeight: prismFrame.height/);
 });

@@ -1,22 +1,87 @@
 import QtQuick
 
-// A contextual management body on the SAME chassis as process information.
-// The host supplies real options and owns all window mutations.
+// Each instance manages its immediate owner; nested instances are loaded by
+// URL only after a real user gesture. No recursive inline QML type.
 SoulPopup {
     id: root
     objectName: "tesseractMenu"
     property string widgetName: ""
     property var sizeOptions: []
     property string currentSize: ""
+    property real hostWidth: 0
+    property real hostHeight: 0
+    property bool descendantOpen: false
+    readonly property var surfaceSizes: [
+        { id: "compact", label: "COMPACT" },
+        { id: "expanded", label: "EXPANDED" },
+        { id: "full", label: "FULL" }
+    ]
+    readonly property int ownerIndex: sizeOptions.findIndex(option => option.id === currentSize)
     signal sizeRequested(string level)
 
     title: "TESSERACT // " + widgetName
     titleColor: Colors.magenta
     resizeObjectName: "tesseractMenuSize"
     closeObjectName: "tesseractMenuClose"
+    headerManagementEnabled: true
+    headerManagementOpen: descendantOpen
+    onHeaderManagementRequested: descendantOpen = !descendantOpen
+    width: sizeLevel === 2 ? Math.max(0, hostWidth)
+        : Math.max(0, Math.min(310, hostWidth - (hostWidth > 330 ? 20 : 0)))
+    x: sizeLevel === 2 ? 0 : Math.max(0, hostWidth - width - (hostWidth > 330 ? 10 : 0))
+    fullTop: 0
+    maximumHeight: Math.max(0, hostHeight)
     naturalHeight: 2 * inset + headerHeight + bodyGap + controls.implicitHeight
     minimumReadableHeight: naturalHeight
-    onOpenChanged: if (open) { sizeLevel = 0; scroll.contentY = 0 }
+    onOpenChanged: {
+        if (open) { sizeLevel = 0; scroll.contentY = 0 }
+        else descendantOpen = false;
+    }
+    onVisibleChanged: if (!visible) descendantOpen = false
+
+    // Return true if a deeper menu was closed. The caller handles this
+    // instance's close; no descendant can close or resize an ancestor's owner.
+    function closeDescendant() {
+        if (!descendantOpen) return false;
+        if (nestedLoader.item && nestedLoader.item.closeDescendant()) return true;
+        descendantOpen = false;
+        return true;
+    }
+
+    // A separate layer inside the immediate surface, outside the body column.
+    // Loader has no explicit dimensions: the loaded item's own geometry wins.
+    property Item descendantLayer: Item {
+        parent: root
+        anchors.fill: root
+        z: 500
+        Loader {
+            id: nestedLoader
+            active: root.visible && root.descendantOpen
+            source: active ? Qt.resolvedUrl("TesseractMenu.qml") : ""
+            onLoaded: {
+                const child = item;
+                child.widgetName = "TESSERACT";
+                child.hostWidth = Qt.binding(() => root.width);
+                child.hostHeight = Qt.binding(() => root.height);
+                child.compactTop = Qt.binding(() => root.height >= 360
+                    ? root.inset + root.headerHeight + root.bodyGap : 0);
+                child.expandedTop = 0;
+                child.sizeOptions = root.surfaceSizes;
+                child.currentSize = Qt.binding(() => root.surfaceSizes[root.sizeLevel].id);
+                child.contextActive = Qt.binding(() => root.visible);
+                child.open = true;
+            }
+            onStatusChanged: if (status === Loader.Error) root.descendantOpen = false
+        }
+        Connections {
+            target: nestedLoader.item
+            function onSizeRequested(level) {
+                const index = root.surfaceSizes.findIndex(option => option.id === level);
+                if (index >= 0) root.sizeLevel = index;
+            }
+            function onCloseRequested() { root.descendantOpen = false }
+        }
+    }
 
     Item {
         id: viewportHost
@@ -44,34 +109,83 @@ SoulPopup {
                     color: Colors.yellow
                     font.pixelSize: 12
                 }
-                Row {
-                    id: sizeRow
+                SoulPopupText {
                     width: parent.width
-                    spacing: 4
-                    Repeater {
-                        model: root.sizeOptions
-                        delegate: ActionButton {
-                            required property var modelData
-                            width: Math.max(0, (sizeRow.width - (root.sizeOptions.length - 1) * sizeRow.spacing)
-                                / Math.max(1, root.sizeOptions.length))
-                            height: 30
-                            label: String(modelData.label)
-                            labelPixelSize: 10
-                            accentColor: Colors.yellow
-                            acceptedButtons: Qt.LeftButton
-                            keyboardActivationSignal: "leftClicked"
-                            selected: root.currentSize === modelData.id
-                            Accessible.name: "Set widget size to " + modelData.label
-                            onLeftClicked: root.sizeRequested(modelData.id)
+                    text: root.ownerIndex >= 0 ? root.sizeOptions[root.ownerIndex].label : "UNAVAILABLE"
+                    color: Colors.magenta
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                Item {
+                    width: parent.width
+                    height: 32
+                    SelectorSlider {
+                        id: sizeSlider
+                        objectName: "tesseractSizeSlider"
+                        anchors.centerIn: parent
+                        width: parent.height
+                        height: parent.width
+                        rotation: 90
+                        horizontalStepPresentation: true
+                        selectorProfile: "step"
+                        minimumValue: 0
+                        maximumValue: Math.max(0, root.sizeOptions.length - 1)
+                        valueStep: 1
+                        currentValue: Math.max(0, root.ownerIndex)
+                        enabledSlider: root.ownerIndex >= 0 && validStepDomain
+                        responsiveHardware: true
+                        energizedValueFill: true
+                        frameColor: Colors.white
+                        frameGlowColor: Colors.magenta
+                        accentColor: Colors.magenta
+                        valueFillColor: Colors.magenta
+                        handleGlowColor: Colors.magenta
+                        focusBorderColor: Colors.magenta
+                        onValueRequested: function(value) {
+                            const index = Math.round(value);
+                            if (index >= 0 && index < root.sizeOptions.length)
+                                root.sizeRequested(root.sizeOptions[index].id);
                         }
                     }
                 }
-                SoulPopupText {
+                Row {
                     width: parent.width
-                    text: "LEFT / RIGHT: SIZE  •  SCROLL: SIZE\nMIDDLE / HOLD LEFT: MENU"
-                    color: Colors.cyan
+                    Repeater {
+                        model: root.sizeOptions
+                        delegate: SoulPopupText {
+                            required property var modelData
+                            width: controls.width / Math.max(1, root.sizeOptions.length)
+                            text: String(modelData.label)
+                            color: root.currentSize === modelData.id ? Colors.magenta : Colors.white
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+                Row {
+                    width: parent.width
+                    spacing: 6
+                    SoulButton {
+                        id: help
+                        objectName: "tesseractSizeHelp"
+                        contextId: root.widgetName + "/dimensions"
+                        Accessible.description: "Explain Tesseract size and menu controls"
+                    }
+                    SoulPopupText {
+                        width: Math.max(0, parent.width - help.width - parent.spacing)
+                        height: help.height
+                        text: "SIZE // HELP"
+                        verticalAlignment: Text.AlignVCenter
+                        color: Colors.cyan
+                    }
+                }
+                SoulPopupText {
+                    visible: help.informationOpen
+                    width: parent.width
+                    text: "Slide to a fixed size. Left / right click or scroll the Tesseract to resize its owner. Middle click or hold left to open its management menu. Full fills the immediate containing surface."
+                    color: Colors.white
                     wrapMode: Text.Wrap
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                 }
                 Rectangle {
                     width: parent.width

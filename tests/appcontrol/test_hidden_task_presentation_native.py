@@ -485,3 +485,94 @@ with tempfile.TemporaryDirectory(prefix="cpu-combi-native-") as tmp:
     print(result.stdout)
     if result.returncode or "CPU_P2B_COMBI_PASS" not in result.stdout or "CPU_P2B_COMBI_FAIL" in result.stdout:
         raise SystemExit("Native COMBI catalog lifecycle witness failed")
+
+
+# Exact donor ordering routines: inactive publications do not maintain
+# display slots; short reopen appends current eligible newcomers, and
+# explicit mode entry still uses the existing full ranking.
+start=source.index("    function buildKillTaskOrderPositions(")
+end=source.index("    // HUNTER answers two separate questions",start)
+ordering=source[start:end]
+assert "function onSnapshotOrdering(rows) {\n            appControlWindow.updateKillTaskOrderForSnapshot(rows);" in source
+assert "updateKillTaskOrderForSnapshot(taskRows);\n                fireKillRailOnce();" in source
+assert "&& selectedModeIndex !== killModeIndex)\n            rebuildKillTaskOrderSnapshot(killViewMode);" in source
+ordering_scene=r"""
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: appControlWindow
+    property bool menuOpen: false
+    readonly property int killModeIndex: 7
+    property int selectedModeIndex: killModeIndex
+    readonly property int killViewNormal: 0
+    readonly property int killViewHunter: 1
+    property int killViewMode: killViewHunter
+    property var taskRows: []
+    property var killTaskOrderIds: ["known-b","known-a"]
+    readonly property var killTaskOrderPositions: buildKillTaskOrderPositions(killTaskOrderIds)
+    property var audit: ({eligibility:0})
+    function hunterTaskActive(entry) { audit.eligibility++; return entry.cpu >= 10; }
+    function hunterTaskClassVisible(entry) { return !entry.protected; }
+    function hunterTaskMetricScore(entry) { return entry.cpu; }
+    function check(ok,message) {
+        if(!ok){console.error("CPU_P3B_ORDER_FAIL "+message);Qt.exit(1);return false;}
+        return true;
+    }
+    function row(id,pid,cpu,protectedFlag) {
+        return {id:id,pid:pid,cpu:cpu,mem:0,protected:!!protectedFlag};
+    }
+    function ids(expected) { return JSON.stringify(killTaskOrderIds)===JSON.stringify(expected); }
+"""+ordering+r"""
+    Timer {
+        interval: 50; running: true; repeat: false
+        onTriggered: {
+            const root=appControlWindow;
+            const baseline=root.audit.eligibility;
+            for(let i=0;i<60;i++)
+                root.updateKillTaskOrderForSnapshot([root.row("transient-"+i,500+i,90,false)]);
+            if(!root.check(root.ids(["known-b","known-a"]) &&
+                root.audit.eligibility===baseline,"closed snapshots skip eligibility and slot mutation"))return;
+            root.menuOpen=true;
+            root.selectedModeIndex=1;
+            for(let i=0;i<60;i++)
+                root.updateKillTaskOrderForSnapshot([root.row("other-"+i,700+i,90,false)]);
+            if(!root.check(root.ids(["known-b","known-a"]) &&
+                root.audit.eligibility===baseline,"other mode skips ordering"))return;
+            root.taskRows=[root.row("known-a",10,90,false),root.row("known-b",20,10,false),
+                root.row("new-high-pid",300,70,false),root.row("new-low-pid",100,30,false),
+                root.row("protected",50,99,true),root.row("quiet",70,1,false)];
+            root.selectedModeIndex=root.killModeIndex;
+            // Same helper production invokes when reopening directly in KILL.
+            root.updateKillTaskOrderForSnapshot(root.taskRows);
+            if(!root.check(root.ids(["known-b","known-a","new-low-pid","new-high-pid"]),
+                "recent reopen retains old slots and appends eligible newcomers by PID"))return;
+            const visible=root.orderVisibleKillRows(root.taskRows.filter(entry=>
+                root.killTaskVisibleForView(entry,root.killViewMode)),root.killTaskOrderPositions);
+            if(!root.check(JSON.stringify(visible.map(entry=>entry.id))===JSON.stringify(root.killTaskOrderIds),
+                "visible result order matches retained slots"))return;
+            root.updateKillTaskOrderForSnapshot([root.row("known-a",10,1,false),
+                root.row("known-b",20,99,false),root.row("live-new",200,15,false)]);
+            if(!root.check(root.ids(["known-b","known-a","new-low-pid","new-high-pid","live-new"]),
+                "visible snapshot appends without moving prior slots"))return;
+            // Existing explicit mode-entry rerank still uses latest rows.
+            root.rebuildKillTaskOrderSnapshot(root.killViewHunter);
+            if(!root.check(root.ids(["known-a","new-high-pid","new-low-pid","known-b"]),
+                "explicit entry ranking retains existing metric comparator"))return;
+            console.log("CPU_P3B_ORDER_PASS"); Qt.quit();
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory(prefix="cpu-order-native-") as tmp:
+    base=Path(tmp)
+    qml=base/"ordering.qml"
+    qml.write_text(ordering_scene)
+    env=os.environ.copy()
+    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
+        d=base/key;d.mkdir(mode=0o700);env[key]=str(d)
+    env.update(QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")
+    result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=12,check=False)
+    print(result.stdout)
+    if result.returncode or "CPU_P3B_ORDER_PASS" not in result.stdout or "CPU_P3B_ORDER_FAIL" in result.stdout:
+        raise SystemExit("Native KILL ordering lifecycle witness failed")

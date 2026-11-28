@@ -1,5 +1,6 @@
 """Test only: exercise freshly created cgroup leaf, not existing applications."""
 import os
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -173,20 +174,37 @@ def existing_group_witness(parent,device):
                 raise RuntimeError("disposable identity missing")
             comm,birth=ident
             targets.append(dict(pid=child.pid,startTicks=birth,comm=comm))
+        serial=0
+        def invoke(target,operation,**extra):
+            nonlocal serial
+            serial+=1
+            req=dict(target,serial=serial,resource="groupLimit",operation=operation,**extra)
+            cp=subprocess.run([sys.executable,"-B",str(Path(existing.__file__)),
+                "--request",json.dumps(req)],capture_output=True,text=True,timeout=5,check=True)
+            result=json.loads(cp.stdout)
+            if cp.stderr or any(result.get(k)!=req[k] for k in ("serial","pid","startTicks","comm","operation")):
+                raise RuntimeError("group transport correlation failed")
+            if result["state"] in ("unknown","refused"):
+                raise RuntimeError("group transport refused: "+str(result.get("error")))
+            return result
         for kind,amount,direction,dev in (("cpu",75000,None,None),("swap",128,None,None),
                 ("tasks",16,None,None),("io",32,"read",device)):
-            plan=existing.review(targets[0],kind,"apply",amount,direction,dev)
-            if plan["scope"]["members"]!=sorted(targets,key=lambda t:t["pid"]):
-                raise RuntimeError("exact group review omitted a member")
-            result=existing.confirm(plan)
-            if result["state"]!="applied" or existing.read_value(fd,plan["control"])!=plan["requested"]:
+            key=existing.normalize_control(kind,dev)
+            original=existing.read_value(fd,key)
+            plan=invoke(targets[0],"review",kind=kind,change="apply",amount=amount,
+                direction=direction,device=dev)["plan"]
+            if plan["scope"]["members"]!=sorted(targets,key=lambda t:t["pid"]) or existing.read_value(fd,key)!=original:
+                raise RuntimeError("exact group review omitted a member or changed the controller")
+            result=invoke(targets[0],"confirm",plan=plan)
+            if result["state"]!="applied" or existing.read_value(fd,key)!=plan["requested"]:
                 raise RuntimeError("existing group apply mismatch")
-            # A new journal object and different selected member recover the same group original.
-            restore=existing.review(targets[1],kind,"restore",device=dev)
-            if restore["original"]!=plan["original"]:
-                raise RuntimeError("existing group original lost")
-            result=existing.confirm(restore)
-            if result["state"]!="restored" or existing.read_value(fd,plan["control"])!=plan["original"]:
+            # A separate process and different selected member recover the same original.
+            restore=invoke(targets[1],"review",kind=kind,change="restore",amount=None,
+                direction=None,device=dev)["plan"]
+            if restore["original"]!=plan["original"] or existing.read_value(fd,key)!=plan["requested"]:
+                raise RuntimeError("existing group original lost or review changed controller")
+            result=invoke(targets[1],"confirm",plan=restore)
+            if result["state"]!="restored" or existing.read_value(fd,key)!=original:
                 raise RuntimeError("existing group restore mismatch")
         if any(child.poll() is not None for child in children):
             raise RuntimeError("disposable group member lost")
@@ -213,7 +231,7 @@ def real_witness():
     # existing session or caller-supplied target.
     path=unified_membership(Path("/proc/self/cgroup").read_text())
     unit=os.environ.get("POST_APOLLO_QUOTA_TEST_UNIT","")
-    if not unit.startswith("post-apollo-quota-ci-") or not unit.endswith(".service") or path.rsplit("/",1)[-1]!=unit:
+    if not unit.startswith("post-apollo-group-ci-") or not unit.endswith(".service") or path.rsplit("/",1)[-1]!=unit:
         raise RuntimeError("disposable unit identity required")
     mid=group_mount(Path("/proc/self/mountinfo").read_text())
     parent=open_group(path,mid)

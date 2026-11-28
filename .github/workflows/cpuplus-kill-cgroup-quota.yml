@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(id -u)" -ne 0
-          unit="post-apollo-quota-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.service"
+          unit="post-apollo-group-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.service"
           # Hosted VM provisioning only: systemd creates a new temporary
           # controller-delegated service; repository code runs without root or caps.
           sudo -n systemd-run --wait --pipe --collect --unit="$unit" \

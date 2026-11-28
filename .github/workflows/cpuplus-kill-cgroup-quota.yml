@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'services/kill/owned_cpu_quota.py'
+      - 'services/kill/existing_group_control.py'
+      - 'tests/cpuplus/test_kill_existing_group_control.py'
       - 'services/kill/owned_group_limits.py'
       - 'tests/cpuplus/test_kill_owned_group_limits.py'
       - 'services/kill/group_quota_journal.py'
@@ -25,6 +27,7 @@ jobs:
         run: |
           python3 -B tests/cpuplus/test_kill_owned_cpu_quota.py
           python3 -B tests/cpuplus/test_kill_owned_group_limits.py
+          python3 -B tests/cpuplus/test_kill_existing_group_control.py
       - name: Require real kernel quota roundtrip inside fresh delegated unit
         shell: bash
         run: |
@@ -41,6 +44,6 @@ jobs:
             --setenv="POST_APOLLO_QUOTA_TEST_UNIT=$unit" \
             /usr/bin/python3 -B tests/cpuplus/test_kill_owned_cpu_quota.py --disposable-unit \
             2>&1 | tee "${RUNNER_TEMP}/kill-cpu-quota.log"
-          for marker in KILL_CPU_QUOTA_REAL_ROUNDTRIP KILL_GROUP_SWAP_REAL_ROUNDTRIP KILL_GROUP_TASKS_REAL_ROUNDTRIP KILL_GROUP_IO_REAL_ROUNDTRIP; do
+          for marker in KILL_CPU_QUOTA_REAL_ROUNDTRIP KILL_GROUP_SWAP_REAL_ROUNDTRIP KILL_GROUP_TASKS_REAL_ROUNDTRIP KILL_GROUP_IO_REAL_ROUNDTRIP KILL_EXISTING_GROUP_REAL_ROUNDTRIP; do
             grep -Fx "$marker" "${RUNNER_TEMP}/kill-cpu-quota.log"
           done

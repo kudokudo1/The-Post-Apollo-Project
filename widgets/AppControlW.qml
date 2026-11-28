@@ -7476,7 +7476,8 @@ PanelWindow {
         // Branch before reading telemetry, search or ordering dependencies.
         // The last visible result stays retained; authoritative rows stay live.
         readonly property var presentationCandidate: {
-            if (!appControlWindow.menuOpen)
+            if (!appControlWindow.menuOpen
+                    || appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex)
                 return null;
 
             // Never ask ScriptModel to diff/reorder live KILL rows during a
@@ -7517,7 +7518,9 @@ PanelWindow {
         }
 
         function publishPresentationCandidate() {
-            if (appControlWindow.menuOpen && presentationCandidate !== null
+            if (appControlWindow.menuOpen
+                    && appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
+                    && presentationCandidate !== null
                     && presentationCandidate !== undefined)
                 values = presentationCandidate;
         }
@@ -7640,7 +7643,8 @@ PanelWindow {
         // Favorites records are presentation, not membership or live task authority.
         // Do not read provider dependencies while the donor is closed.
         readonly property var presentationCandidate: {
-            if (!appControlWindow.menuOpen)
+            if (!appControlWindow.menuOpen
+                    || appControlWindow.selectedModeIndex !== appControlWindow.favoritesModeIndex)
                 return null;
             const query = searchInput.text.trim().toLowerCase();
             const inCombi = appControlWindow.favoritesScopeMode
@@ -7696,7 +7700,9 @@ PanelWindow {
         }
 
         function publishPresentationCandidate() {
-            if (appControlWindow.menuOpen && presentationCandidate !== null
+            if (appControlWindow.menuOpen
+                    && appControlWindow.selectedModeIndex === appControlWindow.favoritesModeIndex
+                    && presentationCandidate !== null
                     && presentationCandidate !== undefined)
                 values = presentationCandidate;
         }

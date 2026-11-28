@@ -1,6 +1,6 @@
 """Explicit existing-group review and mutation for user-delegated cgroup v2 leaves.
 
-Library only. Caller must present the complete review and receive explicit
+Caller must present the complete review and receive explicit
 confirmation of every affected member. No root, systemd-manager bypass,
 process migration, group creation, automatic retry or UI admission.
 Membership and controller observations are not atomic.
@@ -11,6 +11,7 @@ import json
 import os
 import stat
 import uuid
+import user_manager_limits as user_manager
 
 from priority_journal import LocalJournalFiles, identity, require
 from group_quota_journal import context, quota_value
@@ -97,17 +98,24 @@ def group_for(target, control):
     parent=open_group(path.rsplit("/",1)[0],mid)
     fd=None
     try:
-        require(os.fstat(parent).st_uid==uid
-                and group_fd_read(parent,"cgroup.type").strip()=="domain"
-                and not group_members(group_fd_read(parent,"cgroup.procs")),
-                "parent not an empty user-delegated domain")
+        manager_path=user_manager.user_app_path(path,uid)
         fd=open_group(path,mid)
         st=os.fstat(fd)
-        require(st.st_uid==uid,"group not user-owned")
         name="cpu.max" if control["kind"]=="cpu" else FILES[control["kind"]]
-        info=os.stat(name,dir_fd=fd,follow_symlinks=False)
-        require(stat.S_ISREG(info.st_mode) and info.st_uid==uid and info.st_mode&stat.S_IWUSR,
-                "controller not user-delegated; manager authorization required")
+        if manager_path:
+            require(control["kind"] in user_manager.PROPERTIES,
+                    "manager-owned disk bandwidth not qualified")
+            # Never fall back to direct cgroup writes in the manager's app subtree.
+            user_manager.resolve(target["pid"],path)
+        else:
+            require(os.fstat(parent).st_uid==uid
+                    and group_fd_read(parent,"cgroup.type").strip()=="domain"
+                    and not group_members(group_fd_read(parent,"cgroup.procs")),
+                    "parent not an empty user-delegated domain")
+            require(st.st_uid==uid,"group not user-owned")
+            info=os.stat(name,dir_fd=fd,follow_symlinks=False)
+            require(stat.S_ISREG(info.st_mode) and info.st_uid==uid and info.st_mode&stat.S_IWUSR,
+                    "controller not user-delegated; manager authorization required")
         namespaces={ns:os.readlink(f"/proc/self/ns/{ns}") for ns in ("user","pid","mnt","cgroup")}
         excluded=ancestry()
 
@@ -126,8 +134,15 @@ def group_for(target, control):
                 require((now.st_dev,now.st_ino)==(st.st_dev,st.st_ino),"group replaced")
             finally:
                 os.close(check)
-            return dict(path=path,mountId=mid,device=str(st.st_dev),inode=str(st.st_ino),
+            result=dict(path=path,mountId=mid,device=str(st.st_dev),inode=str(st.st_ino),
                         members=members)
+            if manager_path:
+                witness=user_manager.resolve(target["pid"],path)
+                user_manager.verify_value(witness,control,read_value(fd,control))
+                require(group_members(group_fd_read(fd,"cgroup.procs"))==pids,
+                        "membership changed during manager observation")
+                result["manager"]=witness
+            return result
 
         yield fd,sample
     finally:
@@ -223,6 +238,8 @@ def review(target, kind, operation, amount=None, direction=None, device=None, jo
         else:
             requested=proposal(control,current,amount,direction)
         require(requested!=current,"no change")
+        if "manager" in scope:
+            user_manager.manager_value(control,requested)
         return dict(target=target,scope=scope,control=control,operation=operation,
                     original=original,current=current,requested=requested)
 
@@ -275,6 +292,8 @@ def confirm(approved, journal=None):
                         entries={},pending=None)
         require(record["pending"] is None and record["reviewHash"]==fingerprint(scope),
                 "unresolved or changed group custody")
+        if "manager" in scope:
+            user_manager.manager_value(control,requested)
         name=slot(control)
         entry=record["entries"].get(name)
         if entry is None:
@@ -296,7 +315,9 @@ def confirm(approved, journal=None):
         if control["kind"]=="tasks" and requested["value"]!="max":
             require(number(group_fd_read(fd,"pids.current").strip())<=requested["value"],
                     "task count changed")
-        if control["kind"]=="cpu":
+        if "manager" in scope:
+            user_manager.write(scope["manager"],control,requested)
+        elif control["kind"]=="cpu":
             write_cpu_max(fd,requested)
         else:
             write_limit(fd,control,current["value"],requested["value"])

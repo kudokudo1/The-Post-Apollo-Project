@@ -152,6 +152,59 @@ def write_setup(fd,name,value):
         os.close(handle)
 
 
+def existing_group_witness(parent,device):
+    """A preexisting test leaf, separately created by the fixture, with two children."""
+    import existing_group_control as existing
+    name="witness-existing-group"
+    os.mkdir(name,dir_fd=parent)
+    fd=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=parent)
+    children=[]
+    try:
+        targets=[]
+        for _ in range(2):
+            child=subprocess.Popen([sys.executable,"-u","-c",
+                "import time; print('ready'); time.sleep(30)"],stdout=subprocess.PIPE,text=True)
+            children.append(child)
+            if child.stdout.readline().strip()!="ready":
+                raise RuntimeError("disposable child failed")
+            write_setup(fd,"cgroup.procs",child.pid)
+            state,ident=birth_identity(child.pid)
+            if state!="observed":
+                raise RuntimeError("disposable identity missing")
+            comm,birth=ident
+            targets.append(dict(pid=child.pid,startTicks=birth,comm=comm))
+        for kind,amount,direction,dev in (("cpu",75000,None,None),("swap",128,None,None),
+                ("tasks",16,None,None),("io",32,"read",device)):
+            plan=existing.review(targets[0],kind,"apply",amount,direction,dev)
+            if plan["scope"]["members"]!=sorted(targets,key=lambda t:t["pid"]):
+                raise RuntimeError("exact group review omitted a member")
+            result=existing.confirm(plan)
+            if result["state"]!="applied" or existing.read_value(fd,plan["control"])!=plan["requested"]:
+                raise RuntimeError("existing group apply mismatch")
+            # A new journal object and different selected member recover the same group original.
+            restore=existing.review(targets[1],kind,"restore",device=dev)
+            if restore["original"]!=plan["original"]:
+                raise RuntimeError("existing group original lost")
+            result=existing.confirm(restore)
+            if result["state"]!="restored" or existing.read_value(fd,plan["control"])!=plan["original"]:
+                raise RuntimeError("existing group restore mismatch")
+        if any(child.poll() is not None for child in children):
+            raise RuntimeError("disposable group member lost")
+        print("KILL_EXISTING_GROUP_REAL_ROUNDTRIP",flush=True)
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+            child.stdout.close()
+        os.close(fd)
+        os.rmdir(name,dir_fd=parent)
+
+
 def real_witness():
     if os.geteuid()==0 or os.getuid()!=os.geteuid():
         raise RuntimeError("unprivileged witness required")
@@ -255,6 +308,7 @@ def real_witness():
         if child.poll() is not None or leaf.snapshot(leaf.target)!=original:
             raise RuntimeError("independent CPU quota or target changed")
         print("KILL_GROUP_IO_REAL_ROUNDTRIP",flush=True)
+        existing_group_witness(parent,device)
     finally:
         if child is not None:
             if child.poll() is None:

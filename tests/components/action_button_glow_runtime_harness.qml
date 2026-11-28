@@ -85,6 +85,11 @@ Window {
         iconText: "M"
         labelText: "MODE"
     }
+    Shared.SoulButton {
+        objectName: "joyGlowButton"
+        x: 165
+        y: 170
+    }
     readonly property var sourceGlyph:
         labelButton.contentItem.children[0]
     readonly property var glyphEffect:

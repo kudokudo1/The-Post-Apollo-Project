@@ -498,8 +498,8 @@ Item {
             visible: root.page==="DIAG" && root.diagnosticSubject!=="ALL"
             spacing: 4
             GohuText {
-                width: Math.max(0,parent.width-28)
-                height: 24
+                width: Math.max(0,parent.width-memoryDiagnosticInfo.width-parent.spacing)
+                height: memoryDiagnosticInfo.height
                 verticalAlignment: Text.AlignVCenter
                 text: root.diagnosticSubject+" // OBSERVATION"
                 color: Colors.resourceColor(root.diagnosticSubject)
@@ -508,6 +508,8 @@ Item {
             }
             InformationButton {
                 id: memoryDiagnosticInfo
+                // Preserve compact default; follow wider menu allocation.
+                width: Math.max(28, Math.min(36, Math.round(parent.width / 12)))
                 objectName: "cpuplusMemoryDiagnosticsInfo"
                 selected: root.diagnosticInfoOpen
             }

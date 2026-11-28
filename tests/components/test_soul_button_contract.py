@@ -25,11 +25,24 @@ class SoulButtonContract(unittest.TestCase):
         self.assertNotIn("Timer {", s)
 
     def test_vector_artwork(self):
-        root = ET.parse(ROOT / "assets/prism/soul-joy.svg").getroot()
         ns = {"s": "http://www.w3.org/2000/svg"}
-        self.assertEqual(len(root.findall(".//s:rect", ns)), 10)
-        self.assertFalse(root.findall(".//s:filter", ns))
-        self.assertFalse(root.findall(".//s:image", ns))
+        geometries = []
+        for suffix in ("", "-active"):
+            root = ET.parse(ROOT / f"assets/prism/soul-joy-compact{suffix}.svg").getroot()
+            paths = root.findall(".//s:path", ns)
+            self.assertEqual(len(paths), 3)
+            geometries.append([p.attrib["d"] for p in paths])
+            for tag in ("rect", "filter", "image", "radialGradient", "circle"):
+                self.assertFalse(root.findall(f".//s:{tag}", ns))
+            self.assertEqual(root.find("s:g", ns).attrib["fill"], "none")
+        self.assertEqual(*geometries)
+        self.assertTrue((ROOT / "assets/prism/soul-joy.svg").is_file())
+        s = (ROOT / "components/SoulButton.qml").read_text()
+        self.assertIn("soul-joy-compact.svg", s)
+        self.assertIn("soul-joy-compact-active.svg", s)
+        self.assertIn("contentGlowRadius: 4", s)
+        self.assertIn("contentGlowSamples: 5", s)
+
 
 if __name__ == "__main__":
     unittest.main()

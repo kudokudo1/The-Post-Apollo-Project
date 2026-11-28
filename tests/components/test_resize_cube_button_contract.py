@@ -15,6 +15,7 @@ colors = (ROOT / "components/Colors.qml").read_text()
 assert "ResizeCubeButton 1.0 ResizeCubeButton.qml" in (ROOT / "components/qmldir").read_text()
 assert re.search(r"(?m)^ActionButton\s*\{", qml)
 for token in ("implicitWidth: 30", "implicitHeight: 30", "height: width",
+              "property real iconScale: 1.0",
               'keyboardActivationSignal: "leftClicked"', "contentGlowEnabled: false",
               "contentGlowSource: null", "sourceSize.width: root.rasterSize"):
     assert token in qml, token
@@ -22,7 +23,7 @@ assert "MouseArea" not in qml and "Timer" not in qml
 for prefix in ("idle", "hover", "pressed", "selected", "keyboardSelected"):
     assert prefix + "BorderColor: Colors.yellow" in qml
     assert prefix + "SoftGlowColor: Colors.magenta" in qml
-assert all(x.attrib["viewBox"] == "-12 -12 88 88" for x in (core, glow, contrast))
+assert all(x.attrib["viewBox"] == "-6 -3 76 76" for x in (core, glow, contrast))
 for color, rgb in (("magenta", "#C74EC7"), ("cyan", "#55CFCA"), ("yellow", "#F2BE4E"), ("black", "#1B0623")):
     assert re.search(r'property color '+color+r': "'+rgb+'"', colors)
 

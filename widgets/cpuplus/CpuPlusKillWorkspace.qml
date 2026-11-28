@@ -424,6 +424,19 @@ Item {
             return false;
         return prepareAction("limit",percent);
     }
+    function reviewResourcePriority(operation,target) {
+        const intent=resourceConsole.priorityIntent;
+        if (!active || !exactTargetAvailable || !gate || locallyPending
+                || hasBulkReview || bulkOperation || legacyActionBlocked
+                || !intent || intent.operation!==operation || intent.target!==target
+                || typeof gate.preparePriority!=="function") return false;
+        const ok=gate.preparePriority(selectedPid,selectedStartTicks,selectedComm,operation,target);
+        if (ok) {
+            ownedPendingRef=gate.pending;
+            locallyPending=!!ownedPendingRef;
+        }
+        return !!ok;
+    }
     function prepareAction(action, percent) {
         const row = currentTask;
         if (!active || !exactTargetAvailable || !gate || locallyPending
@@ -1533,6 +1546,9 @@ Item {
                     && workspace.gate.priorityRequest.pid===workspace.selectedPid
                     && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
                     && workspace.gate.priorityRequest.comm===workspace.selectedComm
+                onPriorityReviewRequested: function(operation,target) {
+                    workspace.reviewResourcePriority(operation,target);
+                }
                 onPriorityCaptureRequested: {
                     if (priorityCanCapture && workspace.exactTargetAvailable)
                         workspace.gate.capturePriority(workspace.selectedPid,
@@ -1749,7 +1765,12 @@ Item {
                             text: reviewPanel.single
                                 ? ("CONFIRM " + String(reviewPanel.singleTarget.action).toUpperCase()
                                     + (reviewPanel.singleTarget.action==="limit"
-                                        ? "\n"+(reviewPanel.singleTarget.percent===100 ? "RESTORE ORIGINAL LIMIT" : "LIMIT CONTROL RANGE "+reviewPanel.singleTarget.percent+"%") : "")
+                                        ? "\n"+(reviewPanel.singleTarget.percent===100 ? "RESTORE ORIGINAL LIMIT" : "LIMIT CONTROL RANGE "+reviewPanel.singleTarget.percent+"%")
+                                        : reviewPanel.singleTarget.action==="priority"
+                                            ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED ORIGINAL" : "CHANGE LEADER THREAD NICE")
+                                                +"\nCURRENT "+reviewPanel.singleTarget.expected+" → "+reviewPanel.singleTarget.target
+                                                +"\nSAVED ORIGINAL "+reviewPanel.singleTarget.original
+                                            : "")
                                     + "\nNO COMMAND HAS BEEN SENT"
                                     + (workspace.isProtected(workspace.currentTask)
                                         ? "\nWARNING // PROTECTED PROCESS\n" + workspace.protectedProcessRisk(workspace.currentTask)

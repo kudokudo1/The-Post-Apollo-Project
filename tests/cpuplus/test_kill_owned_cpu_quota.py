@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from threading import Lock
 import tempfile
 from unittest import mock
 
@@ -26,6 +27,7 @@ class ContractTest(unittest.TestCase):
         obj.original={"quota":"max","periodUs":100000}
         obj.current=dict(obj.original)
         obj.phase="observed"
+        obj.operation_lock=Lock()
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         obj.journal=QuotaJournal(tmp.name)

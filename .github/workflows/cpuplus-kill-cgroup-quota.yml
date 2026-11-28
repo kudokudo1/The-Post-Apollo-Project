@@ -65,6 +65,14 @@ jobs:
           systemctl --user show-environment >/dev/null
           POST_APOLLO_MANAGER_CI=DISPOSABLE_ONLY python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-unit \
             2>&1 | tee "${RUNNER_TEMP}/kill-user-manager.log"
-          for marker in KILL_USER_MANAGER_CPU_REAL_ROUNDTRIP KILL_USER_MANAGER_SWAP_REAL_ROUNDTRIP KILL_USER_MANAGER_TASKS_REAL_ROUNDTRIP; do
-            grep -Fx "$marker" "${RUNNER_TEMP}/kill-user-manager.log"
+          systemd-run --user --wait --pipe --collect \
+            --unit="app-post-apollo-scope-harness-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.service" \
+            --slice=app.slice --property=RuntimeMaxSec=120 \
+            --working-directory="$GITHUB_WORKSPACE" --setenv=POST_APOLLO_MANAGER_CI=DISPOSABLE_ONLY \
+            /usr/bin/python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-scope \
+            2>&1 | tee -a "${RUNNER_TEMP}/kill-user-manager.log"
+          for kind in SERVICE SCOPE; do
+            for controller in CPU SWAP TASKS; do
+              grep -Fx "KILL_USER_MANAGER_${kind}_${controller}_REAL_ROUNDTRIP" "${RUNNER_TEMP}/kill-user-manager.log"
+            done
           done

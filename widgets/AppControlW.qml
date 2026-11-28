@@ -1767,7 +1767,7 @@ PanelWindow {
     }
 
     function prepareTaskSnapshot() {
-        pendingSnapshotSelectionPid = selectedModeIndex === killModeIndex
+        pendingSnapshotSelectionPid = menuOpen && selectedModeIndex === killModeIndex
                 && selectedResultIsTask() ? Number(selectedResult().pid || 0) : 0;
     }
 
@@ -1791,8 +1791,12 @@ PanelWindow {
         checkTaskMetricAlerts(snapshotRows);
         traceTaskSnapshotDuration("metric-alerts", traceSequence, stageStart, traceRowCount);
 
+        // Metric alerts remain independent of presentation. A closed donor
+        // must not queue selection work on every authoritative snapshot.
+        if (!menuOpen || selectedModeIndex !== killModeIndex)
+            return;
         Qt.callLater(function() {
-            if (selectedModeIndex !== killModeIndex
+            if (!menuOpen || selectedModeIndex !== killModeIndex
                     || killViewSwitchPending)
                 return;
 
@@ -7434,8 +7438,17 @@ PanelWindow {
         // stable task identity so metric changes become dataChanged instead of
         // remove/insert churn.
         objectProp: "id"
+        values: []
+    }
 
-        values: {
+    // Keep the last presentation while hidden, without reevaluating the
+    // filter/order binding or publishing new model diffs. Authoritative
+    // KillStore.rows, histories, alerts and the shared action gate stay live.
+    // The target-property form of Binding does not evaluate while disabled.
+    Binding {
+        when: appControlWindow.menuOpen
+        restoreMode: Binding.RestoreNone
+        killTaskResults.values: {
             // Never ask ScriptModel to diff/reorder live KILL rows during a
             // NORMAL <-> HUNTER transition. The crash backtrace lands in
             // QQmlDelegateModel::_q_itemsMoved()/QAbstractItemModel::rowsMoved.

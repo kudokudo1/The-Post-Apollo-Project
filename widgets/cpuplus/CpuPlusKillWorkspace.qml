@@ -424,6 +424,23 @@ Item {
             return false;
         return prepareAction("limit",percent);
     }
+    function reviewResourceIoPriority(operation,target) {
+        const intent=resourceConsole.ioPriorityIntent;
+        if (!active || !exactTargetAvailable || !gate || locallyPending
+                || hasBulkReview || bulkOperation || legacyActionBlocked
+                || !intent || intent.operation!==operation || intent.target!==target
+                || typeof gate.prepareIoPriority!=="function") return false;
+        const ok=gate.prepareIoPriority(selectedPid,selectedStartTicks,selectedComm,operation,target);
+        if (ok) {
+            ownedPendingRef=gate.pending;
+            locallyPending=!!ownedPendingRef;
+        }
+        return !!ok;
+    }
+    function ioPriorityLabel(raw) {
+        return raw===0 ? "DEFAULT (NONE)" : raw===24576 ? "IDLE"
+            : Number.isInteger(raw)&&raw>=16384&&raw<=16391 ? "BEST EFFORT "+String(raw-16384) : "UNAVAILABLE";
+    }
     function reviewResourceAffinity(operation,target) {
         const intent=resourceConsole.affinityIntent;
         if (!active || !exactTargetAvailable || !gate || locallyPending
@@ -1545,6 +1562,30 @@ Item {
                 inspectionStatus: resourceInspection.status
                 inspectionBusy: resourceInspection.busy
                 onInspectionRequested: resourceInspection.inspect()
+                ioPriorityRecord: workspace.exactTargetAvailable
+                    && typeof workspace.gate.ioPriorityRecordFor==="function"
+                    ? workspace.gate.ioPriorityRecordFor(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm) : null
+                ioPriorityCaptureReady: workspace.exactTargetAvailable
+                    && typeof workspace.gate.captureIoPriority==="function"
+                    && typeof workspace.gate.ioPriorityEligible==="function"
+                    && workspace.gate.ioPriorityEligible(workspace.selectedPid,
+                        workspace.selectedStartTicks,workspace.selectedComm)
+                    && (!ioPriorityRecord || ioPriorityRecord.state!=="unknown")
+                ioPriorityCaptureBusy: workspace.exactTargetAvailable && !!workspace.gate.priorityRequest
+                    && workspace.gate.priorityRequest.resource==="ioPriority"
+                    && workspace.gate.priorityRequest.operation==="capture"
+                    && workspace.gate.priorityRequest.pid===workspace.selectedPid
+                    && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
+                    && workspace.gate.priorityRequest.comm===workspace.selectedComm
+                onIoPriorityReviewRequested: function(operation,target) {
+                    workspace.reviewResourceIoPriority(operation,target);
+                }
+                onIoPriorityCaptureRequested: {
+                    if (ioPriorityCanCapture && workspace.exactTargetAvailable)
+                        workspace.gate.captureIoPriority(workspace.selectedPid,
+                            workspace.selectedStartTicks,workspace.selectedComm);
+                }
                 affinityRecord: workspace.exactTargetAvailable
                     && typeof workspace.gate.affinityRecordFor==="function"
                     ? workspace.gate.affinityRecordFor(workspace.selectedPid,
@@ -1580,7 +1621,7 @@ Item {
                         workspace.selectedStartTicks,workspace.selectedComm)
                     && (!priorityRecord || priorityRecord.state!=="unknown")
                 priorityCaptureBusy: workspace.exactTargetAvailable && !!workspace.gate.priorityRequest
-                    && workspace.gate.priorityRequest.resource!=="affinity"
+                    && workspace.gate.priorityRequest.resource===undefined
                     && workspace.gate.priorityRequest.operation==="capture"
                     && workspace.gate.priorityRequest.pid===workspace.selectedPid
                     && workspace.gate.priorityRequest.startTicks===workspace.selectedStartTicks
@@ -1813,6 +1854,10 @@ Item {
                                             ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED ORIGINAL MASK" : "CHANGE LEADER THREAD CPU MASK")
                                                 +"\nCURRENT "+reviewPanel.singleTarget.expectedSnapshot.cpus.join(",")+" → "+reviewPanel.singleTarget.target.join(",")
                                                 +"\nSAVED ORIGINAL "+reviewPanel.singleTarget.original.join(",")
+                                        : reviewPanel.singleTarget.action==="ioPriority"
+                                            ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED I/O PRIORITY" : "CHANGE LEADER I/O PRIORITY (SHARED CONTEXT POSSIBLE)")
+                                                +"\nCURRENT "+workspace.ioPriorityLabel(reviewPanel.singleTarget.expectedSnapshot.raw)+" → "+workspace.ioPriorityLabel(reviewPanel.singleTarget.target)
+                                                +"\nSAVED ORIGINAL "+workspace.ioPriorityLabel(reviewPanel.singleTarget.original)
                                             : "")
                                     + "\nNO COMMAND HAS BEEN SENT"
                                     + (workspace.isProtected(workspace.currentTask)

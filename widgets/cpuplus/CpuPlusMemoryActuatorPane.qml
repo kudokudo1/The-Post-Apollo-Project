@@ -15,7 +15,7 @@ Item {
     property var recoverySession: null
     // Only the DIAG instrument scope changes; capacity and policy stay shared.
     property string diagnosticSubject: "MEMORY"
-    readonly property bool diagnosticInfoOpen: memoryDiagnosticInfo.hovered && root.page==="DIAG"
+    readonly property bool diagnosticInfoOpen: memoryDiagnosticInfo.informationOpen
     property var sample: null
     property var lastGoodSample: null
     readonly property var displaySample: lastGoodSample
@@ -511,7 +511,8 @@ Item {
                 // Preserve compact default; follow wider menu allocation.
                 width: Math.max(28, Math.min(36, Math.round(parent.width / 12)))
                 objectName: "cpuplusMemoryDiagnosticsInfo"
-                selected: root.diagnosticInfoOpen
+                contextId: "cpuplus.system." + root.diagnosticSubject.toLowerCase() + ".diag"
+                informationEnabled: root.page === "DIAG" && root.diagnosticSubject !== "ALL"
             }
         }
         LiveCapacityHeader {

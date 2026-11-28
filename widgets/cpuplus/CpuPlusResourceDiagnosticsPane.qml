@@ -11,7 +11,7 @@ Item {
     required property string subject
     readonly property color subjectColor: Colors.resourceColor(subject)
     readonly property var instrumentKinds: Calibration.workshopSubjectKinds(subject)
-    readonly property bool informationOpen: resourceInfoButton.hovered
+    readonly property bool informationOpen: resourceInfoButton.informationOpen
 
     Column {
         id: header
@@ -55,7 +55,7 @@ Item {
                 // Preserve compact default; follow wider menu allocation.
                 width: Math.max(28, Math.min(36, Math.round(parent.width / 12)))
                 objectName: "cpuplusResourceDiagnosticsInfo"
-                selected: root.informationOpen
+                contextId: "cpuplus.system." + root.subject.toLowerCase() + ".diag"
             }
         }
         Rectangle {

@@ -323,6 +323,18 @@ Item {
     property string selectedComm: ""
     property bool locallyPending: false
     property var ownedPendingRef: null
+    property string groupReviewIdentity: ""
+    property string groupReviewCategory: ""
+    property int groupReviewSerial: -1
+    property var groupRequestedIntent: null
+    readonly property bool groupReviewMatches: active && exactTargetAvailable && !!gate
+        && !gate.busy && !gate.pending && !gate.groupOutcomeUnknown
+        && groupReviewSerial>=0 && gate.prioritySerial===groupReviewSerial
+        && groupReviewIdentity===resourceConsole.targetIdentity
+        && groupReviewCategory===resourceConsole.selectedKey && !!gate.groupReview
+        && gate.groupReview.target.pid===selectedPid && gate.groupReview.target.startTicks===selectedStartTicks
+        && gate.groupReview.target.comm===selectedComm && !resourceConsole.hasDraft
+        && stagedLimitPercent===-1 && !hasBulkReview && !bulkOperation && !legacyActionBlocked
     property int stagedLimitPercent: -1
 
     function matchingRow() {
@@ -346,6 +358,7 @@ Item {
         && !!ownedPendingRef && gate.pending === ownedPendingRef && !gate.busy
 
     function cancelOwned() {
+        abandonGroupReview();
         if (gate && locallyPending && ownedPendingRef
                 && gate.pending === ownedPendingRef && !gate.busy)
             gate.cancel();
@@ -366,6 +379,7 @@ Item {
                         && String(candidate.comm || "")===String(row.comm || "");
                 })) return false;
         if (sameTarget(row)) return true; // hovering over the current row must not reset graphs
+        abandonGroupReview();
         stagedLimitPercent=-1;
         selectedPid=Number(row.pid || 0);
         selectedStartTicks=Number(row.startTicks || 0);
@@ -423,6 +437,68 @@ Item {
                 || !((percent>=0 && percent<=97) || (percent===100 && processView.hasSoftLimit())))
             return false;
         return prepareAction("limit",percent);
+    }
+    function abandonGroupReview() {
+        if (gate && groupReviewSerial>=0 && gate.prioritySerial===groupReviewSerial
+                && typeof gate.clearGroupReview==="function") gate.clearGroupReview();
+        groupReviewIdentity="";
+        groupReviewCategory="";
+        groupReviewSerial=-1;
+        groupRequestedIntent=null;
+    }
+    function requestResourceGroup(intent) {
+        if (!active || !exactTargetAvailable || !resourceConsole.selectionReady
+                || !resourceConsole.groupReviewReady || !intent || gate.busy || gate.pending
+                || hasBulkReview || bulkOperation || legacyActionBlocked) return false;
+        const apply=resourceConsole.groupIntent;
+        if (intent.change==="apply" && (!apply || JSON.stringify(apply)!==JSON.stringify(intent))) return false;
+        if (intent.change==="restore") {
+            const expectedKind={cpu:"cpu",swap:"swap",threads:"tasks",disk:"io"}[resourceConsole.selectedKey];
+            if (!resourceConsole.groupCanRestore || intent.kind!==expectedKind
+                    || intent.amount!==null || intent.direction!==null
+                    || intent.device!==(expectedKind==="io"?resourceConsole.groupDevice:null)
+                    || (expectedKind==="io"&&!resourceConsole.groupDevices.includes(intent.device))) return false;
+        } else if (intent.change!=="apply") return false;
+        abandonGroupReview();
+        groupReviewIdentity=resourceConsole.targetIdentity;
+        groupReviewCategory=resourceConsole.selectedKey;
+        groupRequestedIntent=JSON.parse(JSON.stringify(intent));
+        const ok=gate.requestGroupReview(selectedPid,selectedStartTicks,selectedComm,intent.kind,
+            intent.change,intent.amount,intent.direction,intent.device);
+        if (ok) groupReviewSerial=gate.prioritySerial;
+        else abandonGroupReview();
+        return !!ok;
+    }
+    function claimResourceGroup() {
+        if (!groupReviewMatches || !groupRequestedIntent) return false;
+        const plan=gate.groupReview;
+        if (plan.control.kind!==groupRequestedIntent.kind || plan.control.device!==groupRequestedIntent.device
+                || plan.operation!==groupRequestedIntent.change) return false;
+        const ok=gate.claimGroupReview(plan);
+        if (ok) {
+            ownedPendingRef=gate.pending;
+            locallyPending=!!ownedPendingRef;
+            abandonGroupReview();
+        }
+        return !!ok;
+    }
+    function groupValueText(control,value) {
+        if (control.kind==="cpu") return String(value.quota)+" / "+String(value.periodUs)+" µs";
+        if (control.kind==="io") return ["rbps","wbps","riops","wiops"].map(k=>k+"="+String(value.value[k])).join("  ");
+        return String(value.value)+(control.kind==="swap"&&value.value!=="max"?" B":"");
+    }
+    function groupReviewText(plan) {
+        if (!plan || !plan.scope || !Array.isArray(plan.scope.members)) return "GROUP REVIEW UNAVAILABLE";
+        return "\n"+(plan.operation==="restore"?"RESTORE SAVED GROUP LIMIT":"CHANGE GROUP LIMIT")
+            +" // "+plan.control.kind.toUpperCase()
+            +(plan.control.device?" // DEVICE "+plan.control.device:"")
+            +"\nGROUP "+plan.scope.path
+            +"\nCURRENT "+groupValueText(plan.control,plan.current)
+            +"\nREQUESTED "+groupValueText(plan.control,plan.requested)
+            +"\nSAVED ORIGINAL "+groupValueText(plan.control,plan.original)
+            +"\nAFFECTED "+plan.scope.members.length+" PROCESSES // NO DESCENDANTS"
+            +"\n"+plan.scope.members.map(m=>m.comm+" // PID "+m.pid+" // BIRTH "+m.startTicks).join("\n")
+            +"\nGROUP-WIDE CHANGE; NEW MEMBERS MAY JOIN AFTER REVIEW.";
     }
     function reviewResourceIoPriority(operation,target) {
         const intent=resourceConsole.ioPriorityIntent;
@@ -511,6 +587,7 @@ Item {
         if (!currentTask && locallyPending) cancelOwned();
     }
     onSelectedTargetVisibleChanged: {
+        if (!selectedTargetVisible) abandonGroupReview();
         // A live Hunter ranking can remove a row during review. Cancel only
         // our own unsent request; a submitted operation remains owner-owned.
         if (!selectedTargetVisible && locallyPending && gate && !gate.busy)
@@ -1561,7 +1638,18 @@ Item {
                 inspectionResult: resourceInspection.result
                 inspectionStatus: resourceInspection.status
                 inspectionBusy: resourceInspection.busy
-                onInspectionRequested: resourceInspection.inspect()
+                onInspectionRequested: { workspace.abandonGroupReview(); resourceInspection.inspect(); }
+                groupReviewReady: workspace.exactTargetAvailable && typeof workspace.gate.requestGroupReview==="function"
+                    && typeof workspace.gate.claimGroupReview==="function" && !workspace.gate.groupOutcomeUnknown
+                    && workspace.gate.priorityEligible(workspace.selectedPid,workspace.selectedStartTicks,workspace.selectedComm)
+                groupReviewAvailable: workspace.groupReviewMatches
+                groupReviewBusy: !!workspace.gate && !!workspace.gate.priorityRequest
+                    && workspace.gate.priorityRequest.resource==="groupLimit" && workspace.gate.priorityRequest.operation==="review"
+                    && workspace.groupReviewIdentity===targetIdentity
+                onGroupReviewRequested: function(intent) { workspace.requestResourceGroup(intent); }
+                onGroupReviewClaimRequested: workspace.claimResourceGroup()
+                onSelectedKeyChanged: workspace.abandonGroupReview()
+                onGroupDeviceChanged: if (!groupReviewBusy) workspace.abandonGroupReview()
                 ioPriorityRecord: workspace.exactTargetAvailable
                     && typeof workspace.gate.ioPriorityRecordFor==="function"
                     ? workspace.gate.ioPriorityRecordFor(workspace.selectedPid,
@@ -1858,6 +1946,7 @@ Item {
                                             ? "\n"+(reviewPanel.singleTarget.operation==="restore" ? "RESTORE SAVED I/O PRIORITY" : "CHANGE LEADER I/O PRIORITY (SHARED CONTEXT POSSIBLE)")
                                                 +"\nCURRENT "+workspace.ioPriorityLabel(reviewPanel.singleTarget.expectedSnapshot.raw)+" → "+workspace.ioPriorityLabel(reviewPanel.singleTarget.target)
                                                 +"\nSAVED ORIGINAL "+workspace.ioPriorityLabel(reviewPanel.singleTarget.original)
+                                        : reviewPanel.singleTarget.action==="groupLimit" ? workspace.groupReviewText(reviewPanel.singleTarget.plan)
                                             : "")
                                     + "\nNO COMMAND HAS BEEN SENT"
                                     + (workspace.isProtected(workspace.currentTask)

@@ -92,7 +92,10 @@ def validate(record, context, target):
     return record
 
 
-class PriorityJournal:
+class LocalJournalFiles:
+    """Shared private-directory locking and atomic validated record storage."""
+    validate_record = staticmethod(validate)
+
     def __init__(self, directory):
         self.directory = Path(directory)
         require(self.directory.is_absolute(), "absolute state directory required")
@@ -109,8 +112,8 @@ class PriorityJournal:
         finally:
             os.close(fd)
 
-    @staticmethod
-    def _read(fd, context, target):
+    @classmethod
+    def _read(cls, fd, context, target):
         name = filename(context, target)
         try:
             handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
@@ -126,13 +129,13 @@ class PriorityJournal:
         try:
             record = json.loads(raw)
             require(raw == encode(record), "noncanonical journal")
-            return validate(record, context, target)
+            return cls.validate_record(record, context, target)
         except (ValueError, TypeError, KeyError, UnicodeError) as exc:
             raise JournalRefused("invalid existing journal") from exc
 
-    @staticmethod
-    def _write(fd, context, target, record):
-        validate(record, context, target)
+    @classmethod
+    def _write(cls, fd, context, target, record):
+        cls.validate_record(record, context, target)
         raw = encode(record)
         name = filename(context, target)
         temp = ".tmp-" + uuid.uuid4().hex
@@ -157,6 +160,8 @@ class PriorityJournal:
         with self._locked() as fd:
             return self._read(fd, context, target)
 
+
+class PriorityJournal(LocalJournalFiles):
     def mark(self, pid, birth, comm, *, operation, original, before, requested):
         """Durably mark one future attempt before any kernel write."""
         context, target = scope(), identity(pid, birth, comm)

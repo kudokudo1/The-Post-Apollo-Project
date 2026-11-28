@@ -9,8 +9,9 @@ recreate the creator's live descriptor authority.
 """
 import os
 import uuid
+from threading import Lock
 from group_quota_journal import journal_for_owner
-from owned_group_limits import OwnedGroupLimits
+from owned_group_limits import OwnedGroupLimits, serialized
 
 from resource_capability_probe import (
     birth_identity, cpu_max_value, group_fd_read, group_members,
@@ -72,6 +73,7 @@ class OwnedCpuQuotaLeaf:
                     "new leaf not empty")
             self.group = dict(name=self.name, mountId=self.mount, device=self.identity[0], inode=self.identity[1])
             self.journal = journal_for_owner()
+            self.operation_lock = Lock()
             self.limits = OwnedGroupLimits(self)
             self.target = None
             self.original = None
@@ -108,6 +110,7 @@ class OwnedCpuQuotaLeaf:
         require(state == "observed" and observed == (comm, birth), "target identity changed")
         return group["localCpuMax"]
 
+    @serialized(lambda self:self)
     def bind(self, pid, birth, comm):
         require(self.phase == "unbound", "already bound")
         target = (pid, birth, comm)
@@ -119,6 +122,7 @@ class OwnedCpuQuotaLeaf:
         self.phase = "observed"
         return dict(current)
 
+    @serialized(lambda self:self)
     def change(self, operation, expected, quota=None):
         require(self.phase in ("observed", "managed"), "unresolved or absent custody")
         require(operation in ("apply", "restore"), "invalid operation")
@@ -146,6 +150,7 @@ class OwnedCpuQuotaLeaf:
         self.phase = "observed" if after == self.original else "managed"
         return dict(after)
 
+    @serialized(lambda self:self)
     def close_empty(self):
         """Explicit cleanup only. No killing, moving, restoring or recursive delete."""
         require(self.fd is not None, "lease closed")
@@ -160,4 +165,4 @@ class OwnedCpuQuotaLeaf:
         self.phase = "closed"
         if self.target is not None:
             self.journal.close(self.group)
-            self.limits.close_records()
+            self.limits._close_records()

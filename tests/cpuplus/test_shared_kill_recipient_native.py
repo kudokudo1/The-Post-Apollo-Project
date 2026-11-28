@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-shared-kill-") as tmp:
     (config / "widgets/cpuplus").mkdir(parents=True)
     (config / "services/system").mkdir(parents=True)
     shutil.copytree(ROOT / "components", config / "components")
+    shutil.copytree(ROOT / "assets/resize", config / "assets/resize")
+    shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
     shutil.copytree(ROOT / "services/kill", config / "services/kill")
     shutil.copytree(ROOT / "services/favorites", config / "services/favorites")
     for name in ("TaskManagerView.qml", "TaskGraphController.qml",
@@ -76,6 +78,8 @@ with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
     shutil.copytree(ROOT / "services/kill", config / "services/kill")
     shutil.copytree(ROOT / "services/favorites", config / "services/favorites")
     shutil.copytree(ROOT / "components", config / "components")
+    shutil.copytree(ROOT / "assets/resize", config / "assets/resize")
+    shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
     for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml",
                  "HunterPresentation.qml", "TaskSafety.qml",
                  "ProcessControl.qml", "ProcessLimits.qml", "HunterExecutor.qml",
@@ -159,6 +163,8 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
     # Match the existing standalone fixture's production dependency closure.
     shutil.copytree(ROOT / "services/favorites", config / "services/favorites")
     shutil.copytree(ROOT / "components", config / "components")
+    shutil.copytree(ROOT / "assets/resize", config / "assets/resize")
+    shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
     for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml",
                  "HunterPresentation.qml", "TaskSafety.qml",
                  "ProcessControl.qml", "ProcessLimits.qml", "HunterExecutor.qml",

@@ -232,11 +232,15 @@ test("P4b: three real size steps and only scope/command bodies scroll", () => {
     assert.match(button,/SoulButton\s*\{/);
     assert.match(read("components/SoulButton.qml"),/hoverForegroundColor: Colors.orange/);
     assert.equal((info.match(/^\s*Flickable\s*\{/gm)||[]).length,2);
-    assert.equal((info.match(/^\s*ResizeButton\s*\{/gm)||[]).length,2);
-    assert.match(info,/sizeLevel === 2 \? availableHeight/);
-    assert.match(info,/availableHeight \* 0\.78/);
-    assert.match(info,/availableHeight \* 0\.55/);
-    assert.match(info,/Math\.max\(0, Math\.min\(2, sizeLevel \+ delta\)\)/);
+    const popup=read("components/SoulPopup.qml");
+    assert.match(info,/SoulPopup\s*\{/);
+    assert.equal((popup.match(/^\s*ResizeCubeButton\s*\{/gm)||[]).length,1);
+    assert.doesNotMatch(popup,/\bResizeButton\s*\{/);
+    assert.match(popup,/sizeLevel = \(sizeLevel \+ 1\) % 3/);
+    assert.match(popup,/sizeLevel === 2 \? availableHeight/);
+    assert.match(popup,/availableHeight \* 0\.78/);
+    assert.match(popup,/availableHeight \* 0\.55/);
+    assert.match(popup,/Math\.max\(0, Math\.min\(2, sizeLevel \+ delta\)\)/);
     assert.match(info,/scopeMinimum \* baseFraction/);
     assert.match(info,/argumentsMinimum \* baseFraction/);
     assert.match(info,/geometryHost: scopeFrame/);
@@ -250,8 +254,9 @@ test("P4b: three real size steps and only scope/command bodies scroll", () => {
 test("P4c: expansion crosses state header and moves controls without duplicating actions", () => {
     const info=read("widgets/appcontrol/ProcessInformationPanel.qml");
     const app=read("widgets/AppControlW.qml");
-    assert.match(info,/y: sizeLevel === 2 \? fullTop : sizeLevel === 1 \? expandedTop : compactTop/);
-    assert.match(info,/maximumHeight - Math.max\(0, y - fullTop\)/);
+    const popup=read("components/SoulPopup.qml");
+    assert.match(popup,/y: sizeLevel === 2 \? fullTop : sizeLevel === 1 \? expandedTop : compactTop/);
+    assert.match(popup,/maximumHeight - Math.max\(0, y - fullTop\)/);
     assert.match(app,/expandedTop: detailStaticHeader.y \+ runningStateSection.y/);
     assert.match(recipient,/expandedTop: processStateHeader.y/);
     assert.match(recipient,/fullTop: 6/);
@@ -312,7 +317,11 @@ test("P4f: aligned safety slots and semantic information", () => {
     assert.match(info,/case "CPU": return Colors.orange/);
     assert.match(info,/case "MEM": case "MEMORY": return Colors.magenta/);
     assert.match(info,/case "I\/O": case "FREEZE"/);
-    assert.match(info,/GaussianBlur \{ anchors.fill: purposeText; source: purposeText/);
+    assert.match(info,/SoulPopupText\s*\{\s*id: purposeText/);
+    const glow=read("components/SoulPopupText.qml");
+    assert.match(glow,/radius: 6/);
+    assert.match(glow,/samples: 7/);
+    assert.match(glow,/root.glowColor.a \* 0\.60/);
 });
 
 test("P4g: real owner grants isolate restart, kill, freeze and limit; master grants all", () => {

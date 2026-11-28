@@ -30,22 +30,40 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
 
 test("header preserves the requested right-to-left single-row control order",()=>{
     const header=widget.slice(widget.indexOf("id: prismHeader"),widget.indexOf("id: prismDivider"));
-    assert.match(header,/height: 40/);
+    assert.match(header,/height: 56/);
+    assert.match(header,/font.pixelSize: 17/);
     assert.match(header,/layoutDirection: Qt.RightToLeft/);
-    const ids=["closePrismButton","prismReloadButton","prismSourceIndicator","prismIndexButton","expandPrismButton","collapsePrismButton"];
+    assert.match(header,/spacing: 4/);
+    const ids=["closePrismButton","prismReloadButton","prismSourceIndicator","prismIndexButton","prismResizeButton"];
     let last=-1;
     for(const id of ids) {
         const at=header.indexOf("id: "+id);
         assert.ok(at>last,id+" follows the preceding right-to-left control");
         last=at;
     }
-    assert.match(header,/Math.min\(94,/);
-    assert.match(header,/text: "COLOR \/\/ SYNTAGMA"/);
-    for(const frameWidth of [260,300,349,432,560,760]) {
-        const control=Math.max(16,Math.min(28,Math.floor((frameWidth-100)/6)));
-        const badge=Math.max(0,Math.min(94,frameWidth-5*control-15-45));
-        assert.ok(5*control+badge+15<=frameWidth-45);
+    assert.doesNotMatch(header,/controlWidth|expandPrismButton|collapsePrismButton/);
+    for(const type of ["CloseButton","ReloadButton","DiagnosticsDockButton","ResizeCubeButton"]) {
+        const block=header.match(new RegExp("\\b"+type+"\\s*\\{([\\s\\S]*?)\\n\\s*\\}"));
+        assert.ok(block,type);
+        assert.doesNotMatch(block[1],/\b(?:width|height|iconScale)\s*:/);
     }
+    assert.match(header,/Math.min\(94,/);
+    assert.match(header,/visible: width >= 48/);
+    assert.match(header,/text: "COLOR \/\/ SYNTAGMA"/);
+    assert.match(header,/titleReserve: 64/);
+    const fixed=34+35+38+30, insets=10+14+8, gap=4, reserve=64;
+    for(const frameWidth of [260,300,349,432,560,760]) {
+        const badge=Math.max(0,Math.min(94,frameWidth-fixed-4*gap-insets-reserve));
+        const visible=badge>=48;
+        const remaining=frameWidth-fixed-insets-(visible?4:3)*gap-(visible?badge:0);
+        assert.ok(remaining>=reserve,frameWidth+"px keeps title and native controls");
+    }
+    const cube=file("components/ResizeCubeButton.qml");
+    assert.match(cube,/implicitWidth: 30/);
+    assert.match(cube,/height: width/);
+    assert.match(cube,/property real iconScale: 1.0/);
+    assert.match(cube,/width: root.artworkSize/);
+    assert.match(cube,/Math.min\(width,height\)/);
 });
 
 test("structural glows reuse the Prism button spectrum",()=>{

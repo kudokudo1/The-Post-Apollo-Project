@@ -83,7 +83,19 @@ function lifecycleFinish(run,now,outcome) {
 function lifecycleFinishObserved(run,now) {
     if(!run||!validTime(now)||now<run.deadlineMs||now<run.lastMs)return null;
     const delay=now-run.deadlineMs;
-    if(delay>250)return {schema:lifecycleSchema,status:"FAILED",reason:"COMPLETION CALLBACK LATE",completionDelayMs:delay};
+    if(delay>250){
+        const failed={schema:lifecycleSchema,status:"FAILED",reason:"COMPLETION CALLBACK LATE",completionDelayMs:delay};
+        // Preserve only the recorded prefix, never extrapolate occupancy to
+        // the scheduled deadline or treat late completion as a successful run.
+        if(!run.fault){
+            const prefix=lifecycleFinish(run,run.lastMs,"CANCELLED");
+            if(prefix&&prefix.status==="CANCELLED"){
+                failed.requestedMs=run.deadlineMs-run.startedMs;
+                failed.observedPrefix=prefix;
+            }
+        }
+        return failed;
+    }
     const report=lifecycleFinish(run,run.deadlineMs,"COMPLETE");
     if(report)report.completionDelayMs=delay;
     return report;

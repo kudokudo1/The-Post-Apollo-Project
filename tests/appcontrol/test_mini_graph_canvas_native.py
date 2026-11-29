@@ -24,6 +24,8 @@ ShellRoot {
     property int beforeScroll: 0
     property var canvas: null
     property var detailCanvas: null
+    property int detailPaintCount: 0
+    property int beforeDetailPaint: 0
     function check(ok, message) {
         if (!ok) {
             console.error("CPU_P4B_CANVAS_FAIL " + message)
@@ -85,6 +87,10 @@ ShellRoot {
         target: host.canvas
         function onPainted() { host.paintCount++ }
     }
+    Connections {
+        target: host.detailCanvas
+        function onPainted() { host.detailPaintCount++ }
+    }
     Timer {
         interval: 100
         running: true
@@ -135,6 +141,28 @@ ShellRoot {
             case 5:
                 if(!host.hasPixels() || !host.hasPixels(host.detailCanvas) || graph.historyValues.length!==5)return
                 if(!host.check(graph.combiPoints.every(s=>s.points.length===5),"latest COMBI frame restored"))return
+                // Exercise the full selected-history capacity and the CPU/score
+                // recipe independently of the mini graph's short history.
+                const full=[]
+                for (let i=0;i<132;i++)
+                    full.push(Qt.point(i, 15+9*Math.sin(i/8)))
+                host.beforeDetailPaint=host.detailPaintCount
+                detailTrace.slotCount=132
+                detailTrace.fillExtra=1.4
+                detailTrace.accent="#F2BE4E"
+                detailTrace.points=full
+                host.phase=6
+                return
+            case 6:
+                if(host.detailPaintCount<=host.beforeDetailPaint || !host.hasPixels(host.detailCanvas))return
+                if(!host.check(detailTrace.points.length===132,"full detail timeline"))return
+                host.beforeDetailPaint=host.detailPaintCount
+                detailTrace.points=[]
+                host.phase=7
+                return
+            case 7:
+                if(host.detailPaintCount<=host.beforeDetailPaint)return
+                if(!host.check(!host.hasPixels(host.detailCanvas),"empty detail clears previous pixels"))return
                 console.log("CPU_P4B_CANVAS_PASS")
                 Qt.quit()
                 return

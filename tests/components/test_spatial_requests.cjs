@@ -63,8 +63,11 @@ test("single shell route, preserved owner guards, no focus or native writer clai
     const shell=read("shell.qml"),prism=read("widgets/PrismW.qml"),company=read("widgets/CompanyNetworkW.qml"),router=read("services/tesseract/SpatialRequestRouter.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialRequestRouter\s*\{/g)||[]).length,1);
     assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,2);
-    assert.match(shell,/prismOwner: prismWindow/);
-    assert.match(shell,/companyOwner: companyNetworkWindow/);
+    assert.match(shell,/registry: sharedWidgetRegistry/);
+    assert.match(shell,/owner: prismWindow/);
+    assert.match(shell,/owner: companyNetworkWindow/);
+    assert.match(router,/registry.ownerFor\("prism"\)/);
+    assert.match(router,/registry.ownerFor\("company"\)/);
     assert.match(router,/readonly property string backendName: "quickshell"/);
     assert.doesNotMatch(router,/Process\s*\{|Timer\s*\{|IpcHandler|stageDirector|onBackendNameChanged/);
     assert.match(prism,/root.submitSpatial\("move", \{output: captured.output/);

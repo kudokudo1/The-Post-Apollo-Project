@@ -17,3 +17,7 @@ Run python3 tests/hub/test_notes_record_storage_candidate.py. Fixtures are gener
 ## Cutover boundary
 
 Before native activation: finish CRUD and search parity, bounded async bridge, exact request correlation, explicit source-byte backup and readback, single-writer freeze/admission, durable recovery and rollback review. Never allow JSON and SQLite writers to operate simultaneously; unknown commit outcome requires reconciliation. No automatic migration, encryption or access grant. No production cutover is authorized by this PR.
+
+## N3b // Full explicit mutation families
+
+The candidate now implements creation in a folder, nested folder create/rename/empty-delete, note move, tags/favorite updates, link/unlink, guarded note deletion, folder counts, complete single-note detail and paged incoming/outgoing relationships. All mutation families use one SQLite transaction and revision guards where applicable. Link deletion is explicit; no cascade deletion of related notes. Stable IDs are not reused. Candidate remains unmounted. Search parity, async UI bridge and production migration remain separate work. Folder/name casing uses Python normalization in this isolated candidate; exact cross-language Unicode parity remains to be tested.

@@ -25,6 +25,10 @@ SoulPopup {
     property bool dimensionLocked: false
     signal locksRequested(bool lockPosition, bool lockDimensions)
     property bool ownerGeometryReady: true
+    property bool lifecycleSupported: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    signal lifecycleRequested(bool keep, bool reopen)
     property bool persistenceSupported: false
     property bool persistenceAvailable: false
     property bool persistenceDeferred: false
@@ -327,6 +331,44 @@ SoulPopup {
                     wrapMode: Text.Wrap
                 }
                 SoulPopupText {
+                    visible: root.lifecycleSupported
+                    width: parent.width
+                    text: "LIFECYCLE"
+                    color: Colors.magenta
+                    font.pixelSize: 12
+                }
+                ActionButton {
+                    visible: root.lifecycleSupported
+                    width: parent.width
+                    height: 30
+                    label: root.keepOpen ? "KEEP OPEN // ON" : "KEEP OPEN // OFF"
+                    accentColor: Colors.magenta
+                    selected: root.keepOpen
+                    available: root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.lifecycleRequested(!root.keepOpen, root.startupReopen)
+                }
+                ActionButton {
+                    visible: root.lifecycleSupported
+                    width: parent.width
+                    height: 30
+                    label: root.startupReopen ? "STARTUP RESPAWN // ON" : "STARTUP RESPAWN // OFF"
+                    accentColor: Colors.cyan
+                    selected: root.startupReopen
+                    available: root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.lifecycleRequested(root.keepOpen, !root.startupReopen)
+                }
+                SoulPopupText {
+                    visible: root.lifecycleSupported
+                    width: parent.width
+                    text: "Keep open blocks dock-toggle and Escape closure; Close still works. Save geometry to retain preferences. Startup respawn opens once after recovery on a matching output."
+                    color: Colors.white
+                    wrapMode: Text.Wrap
+                }
+                SoulPopupText {
                     visible: root.persistenceSupported
                     width: parent.width
                     text: "PERSISTENCE"
@@ -353,6 +395,7 @@ SoulPopup {
                 }
                 SoulPopupText {
                     width: parent.width
+                    visible: !root.lifecycleSupported
                     text: root.lockSupported ? "Respawn controls are not connected for this widget yet."
                         : "Lock and respawn controls are not connected for this widget yet."
                     color: Colors.white

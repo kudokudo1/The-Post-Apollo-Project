@@ -14,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTROLS = (
     ("widgets/FinanceW.qml", "collapseChassisButton", "down", 'root.chassisLevel !== "compact"', "root.collapseChassis();"),
     ("widgets/FinanceW.qml", "expandChassisButton", "up", 'root.chassisLevel !== "fullscreen"', "root.expandChassis();"),
-    ("widgets/CompanyNetworkW.qml", "collapseChassisButton", "down", 'root.chassisLevel !== "compact"', "root.collapseChassis();"),
-    ("widgets/CompanyNetworkW.qml", "expandChassisButton", "up", 'root.chassisLevel !== "fullscreen"', "root.expandChassis();"),
     ("widgets/TasksW.qml", "collapseChassisButton", "down", 'root.chassisLevel !== "compact"', "root.collapseChassis();"),
     ("widgets/TasksW.qml", "expandChassisButton", "up", 'root.chassisLevel !== "large"', "root.expandChassis();"),
     ("widgets/CameraW.qml", "cameraCollapseButton", "down", 'camera.chassisLevel !== "compact"', "camera.collapseChassis();"),
@@ -99,5 +97,20 @@ assert '"⮟"' in shared
 assert "pressedFillColor: accentColor" in shared
 assert "pressedBorderColor: Colors.black" in shared
 assert "pressedForegroundColor: Colors.black" in shared
+
+# Company is the first migrated legacy arrow pair. Continue enforcing the
+# old contract on every other registered host until its own migration lands.
+company = (ROOT / "widgets/CompanyNetworkW.qml").read_text(encoding="utf-8")
+assert company.count("ResizeCubeButton {") == 1
+assert "ResizeButton {" not in company
+assert "id: companyResizeButton" in company
+assert "managementEnabled: true" in company
+assert "root.expandChassis();" in company and "root.collapseChassis();" in company
+assert "TesseractMenu {" in company
+assert "currentSize: root.chassisLevel" in company
+assert "root.requestChassisLevel(level)" in company
+assert "CompanyChassisPolicy.levels.map" in company
+assert "if (!companyTesseractMenu.closeDescendant())" in company
+assert "positionSupported: true" not in company
 
 print(f"Universal chassis resize rollout PASS: {len(CONTROLS)} controls in {len(seen_sources)} hosts")

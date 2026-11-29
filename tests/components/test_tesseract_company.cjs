@@ -1,0 +1,48 @@
+const {test}=require("node:test"), assert=require("node:assert/strict");
+const fs=require("node:fs"), path=require("node:path"), vm=require("node:vm");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const q=read("widgets/CompanyNetworkW.qml");
+const policy=vm.createContext({});
+vm.runInContext(read("widgets/CompanyChassisPolicy.js").replace(/^\s*\.pragma library\s*/,""),policy);
+test("Company retains actual three dimensions and boundary behavior",()=>{
+    assert.deepEqual(Array.from(policy.levels),["compact","standard","fullscreen"]);
+    for(const [level,w,h] of [["compact",640,490],["standard",1000,700],["fullscreen",1920,1080]]){
+        const f=policy.frame(level,1920,1080,12,9,12);
+        assert.equal(f.width+24,w);
+        assert.equal(f.height+21,h);
+    }
+    assert.equal(policy.step("compact",-1),"compact");
+    assert.equal(policy.step("fullscreen",1),"fullscreen");
+});
+test("actual owner size handlers reject invalid and closed requests",()=>{
+    const src=q.slice(q.indexOf("    function requestChassisLevel("),q.indexOf("    onMenuOpenChanged:"));
+    const state={menuOpen:true,chassisLevel:"standard",CompanyChassisPolicy:policy};
+    const api=Function("state","with(state){"+src+";return {requestChassisLevel,expandChassis,collapseChassis};}")(state);
+    assert.equal(api.expandChassis(),true);
+    assert.equal(state.chassisLevel,"fullscreen");
+    assert.equal(api.expandChassis(),true);
+    assert.equal(state.chassisLevel,"fullscreen");
+    assert.equal(api.collapseChassis(),true);
+    assert.equal(state.chassisLevel,"standard");
+    assert.equal(api.requestChassisLevel("compact"),true);
+    assert.equal(api.requestChassisLevel("invalid"),false);
+    state.menuOpen=false;
+    assert.equal(api.expandChassis(),false);
+    assert.equal(state.chassisLevel,"compact");
+});
+test("Company shared menu is dimensions-only and preserves native map owner",()=>{
+    assert.equal((q.match(/ResizeCubeButton\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(q,/\bResizeButton\s*\{/);
+    assert.match(q,/managementEnabled: true/);
+    assert.match(q,/selected: root.tesseractOpen/);
+    assert.match(q,/if \(!menuOpen\) tesseractOpen = false/);
+    assert.match(q,/if \(!companyTesseractMenu.closeDescendant\(\)\) root.tesseractOpen = false/);
+    assert.match(q,/hostWidth: companyFrame.width/);
+    assert.match(q,/hostHeight: companyFrame.height/);
+    assert.match(q,/currentSize: root.chassisLevel/);
+    assert.match(q,/if \(!descendantOpen\) root.requestChassisLevel\(level\)/);
+    assert.doesNotMatch(q,/positionSupported: true|lockSupported: true|persistenceSupported: true|lifecycleSupported: true/);
+    assert.match(q,/active: root.coverageLoaded/);
+    assert.match(q,/bridgeEnabled: root.vectorBridgeOptIn/);
+    assert.match(q,/onCloseRequested: root.menuOpen = false/);
+});

@@ -138,6 +138,13 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(len(reply["rows"]), 1)
             a, b, c = before[0], reply["rows"][0], after[0]
             self.assertEqual(set(a), set(b))
+            for prefix in ("cpu", "rss", "io"):
+                begin, end = prefix + "ReadStartUs", prefix + "ReadEndUs"
+                for row in (a, b, c):
+                    self.assertIs(type(row[begin]), int)
+                    self.assertLessEqual(row[begin], row[end])
+                self.assertLessEqual(a[end], b[begin])
+                self.assertLessEqual(b[end], c[begin])
             for key in ("pid", "startTicks", "comm", "tickRate", "fallbackCpu"):
                 self.assertEqual(a[key], b[key], key)
                 self.assertEqual(b[key], c[key], key)

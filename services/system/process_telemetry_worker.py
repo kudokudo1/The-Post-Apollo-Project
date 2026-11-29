@@ -113,12 +113,18 @@ def collect_mini(items):
     for item in items:
         pid, expected = item["pid"], item["startTicks"]
         try:
+            cpu_begin = time.monotonic_ns() // 1000
             start, ticks = stat_fields(pid)
+            cpu_end = time.monotonic_ns() // 1000
             if start != expected:
                 unavailable.append({"pid": pid, "startTicks": expected, "reason": "birth-mismatch"})
                 continue
+            rss_begin = time.monotonic_ns() // 1000
             rss = observed_values(f"/proc/{pid}/status", ("VmRSS",))["VmRSS"]
+            rss_end = time.monotonic_ns() // 1000
+            io_begin = time.monotonic_ns() // 1000
             io = observed_values(f"/proc/{pid}/io", ("read_bytes", "write_bytes"))
+            io_end = time.monotonic_ns() // 1000
             comm = item.get("comm", "").strip()
             if not comm:
                 try:
@@ -134,7 +140,10 @@ def collect_mini(items):
             rows.append({"pid": pid, "startTicks": start, "comm": comm, "ticks": ticks,
                          "tickRate": clk, "read": io["read_bytes"], "write": io["write_bytes"],
                          "rss": rss, "mem": mem, "ageSeconds": age, "elapsed": elapsed_text(age),
-                         "fallbackCpu": item.get("fallbackCpu", 0)})
+                         "fallbackCpu": item.get("fallbackCpu", 0),
+                         "cpuReadStartUs": cpu_begin, "cpuReadEndUs": cpu_end,
+                         "rssReadStartUs": rss_begin, "rssReadEndUs": rss_end,
+                         "ioReadStartUs": io_begin, "ioReadEndUs": io_end})
         except (OSError, ValueError, IndexError):
             unavailable.append({"pid": pid, "startTicks": expected, "reason": "unavailable"})
     return rows, unavailable

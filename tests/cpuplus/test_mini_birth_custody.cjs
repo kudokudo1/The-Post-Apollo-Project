@@ -218,3 +218,31 @@ test('uncapped CPU candidate preserves multicore delta without altering legacy p
   now+=1000;row=read(340);assert.equal(row.cpuCorePercent,240);assert.equal(row.cpuInstant,100);
   assert.equal(row.cpuRateWindowMs,1000);assert.equal(row.cpuCoreQuality,'estimated');
 });
+
+test('source-clock CPU and storage rates ignore parse delay and wall clock changes',()=>{
+  let now=1000;
+  const parse=new Function('Date','let miniCpuSamples={},miniIoSamples={};'+
+    extract(source,'parseMiniProbe','resetDetailProbe')+'return parseMiniProbe;')({now:()=>now});
+  const item=(us,ticks,read=0)=>({pid:50,startTicks:100,ticks,tickRate:100,read,write:0,rss:1024,
+    cpuReadStartUs:us,cpuReadEndUs:us+20,rssReadStartUs:us+30,rssReadEndUs:us+50,
+    ioReadStartUs:us+60,ioReadEndUs:us+80});
+  let row=parse([item(1000000,100)])[0];
+  assert.equal(row.cpuCoreQuality,'warming');
+  now+=9000;row=parse([item(2000000,340,4096)])[0];
+  assert.equal(row.cpuCorePercent,240);assert.equal(row.cpuRateWindowMs,1000);
+  assert.equal(row.cpuCoreQuality,'derived');assert.equal(row.cpuCoreBasis,'monotonic-read-midpoint');
+  assert.equal(row.ioStorageRateBytesPerSecond,4096);assert.equal(row.ioStorageRateWindowMs,1000);
+  assert.equal(row.rssReadStartUs,2000030);
+  now-=15000;row=parse([item(3000000,440,8192)])[0];
+  assert.equal(row.cpuCorePercent,100);assert.equal(row.ioStorageRateBytesPerSecond,4096);
+  row=parse([{...item(4000000,540,9000),ticks:null,read:null}])[0];
+  assert.equal(row.cpuCoreQuality,'unavailable');assert.equal(row.ioStorageRateQuality,'unavailable');
+  row=parse([item(5000000,640,10000)])[0];
+  assert.equal(row.cpuCorePercent,null);assert.equal(row.ioStorageRateBytesPerSecond,null);
+  row=parse([item(6000000,740,11000)])[0];assert.equal(row.cpuCorePercent,100);
+  row=parse([item(5500000,840,12000)])[0];assert.equal(row.cpuCorePercent,null);
+  row=parse([{pid:50,startTicks:100,ticks:940,tickRate:100}])[0];
+  assert.equal(row.cpuCorePercent,null);
+  now+=1000;row=parse([{pid:50,startTicks:100,ticks:1040,tickRate:100}])[0];
+  assert.equal(row.cpuCorePercent,100);assert.equal(row.cpuCoreQuality,'estimated');
+});

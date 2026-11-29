@@ -463,22 +463,28 @@ Scope {
              + "    try:\n"
              + "        pid=int(item.get('pid',0));\n"
              + "        if pid<=1: continue\n"
+             + "        cpu_begin=time.monotonic_ns()//1000\n"
              + "        raw=open(f'/proc/{pid}/stat','r',encoding='utf-8').read().strip()\n"
+             + "        cpu_end=time.monotonic_ns()//1000\n"
              + "        r=raw.rfind(')'); parts=raw[r+2:].split()\n"
              + "        ticks=float(parts[11])+float(parts[12]); start=int(parts[19])\n"
              + "        expected=item.get('startTicks')\n"
              + "        if type(expected) is not int or start<=0 or start!=expected: continue\n"
              + "        rss=None\n"
+             + "        rss_begin=time.monotonic_ns()//1000\n"
              + "        try:\n"
              + "            for line in open(f'/proc/{pid}/status','r',encoding='utf-8'):\n"
              + "                if line.startswith('VmRSS:'): rss=float(line.split()[1]); break\n"
              + "        except Exception: pass\n"
+             + "        rss_end=time.monotonic_ns()//1000\n"
              + "        rb=None; wb=None\n"
+             + "        io_begin=time.monotonic_ns()//1000\n"
              + "        try:\n"
              + "            for line in open(f'/proc/{pid}/io','r',encoding='utf-8'):\n"
              + "                if line.startswith('read_bytes:'): rb=float(line.split()[1])\n"
              + "                elif line.startswith('write_bytes:'): wb=float(line.split()[1])\n"
              + "        except Exception: pass\n"
+             + "        io_end=time.monotonic_ns()//1000\n"
              + "        age=max(0.0,uptime-start/clk)\n"
              + "        comm=str(item.get('comm') or '').strip()\n"
              + "        if not comm:\n"
@@ -487,7 +493,7 @@ Scope {
              + "        final=open(f'/proc/{pid}/stat','r',encoding='utf-8').read().strip()\n"
              + "        if int(final[final.rfind(')')+2:].split()[19])!=start: continue\n"
              + "        mem=(rss/mem_total)*100.0 if rss is not None and mem_total is not None and mem_total>0 else None\n"
-             + "        rows.append({'pid':pid,'startTicks':start,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':mem,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0)})\n"
+             + "        rows.append({'pid':pid,'startTicks':start,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':mem,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0),'cpuReadStartUs':cpu_begin,'cpuReadEndUs':cpu_end,'rssReadStartUs':rss_begin,'rssReadEndUs':rss_end,'ioReadStartUs':io_begin,'ioReadEndUs':io_end})\n"
              + "    except Exception:\n"
              + "        continue\n"
              + "print(json.dumps(rows,separators=(',',':')))\n";
@@ -528,6 +534,22 @@ Scope {
             return [];
 
         const nowMs = Date.now();
+        // CLOCK_MONOTONIC read brackets, not publication/parse timestamps.
+        function bracket(sample, prefix) {
+            const start = sample[prefix + "ReadStartUs"];
+            const end = sample[prefix + "ReadEndUs"];
+            if (start === undefined && end === undefined) return {kind:"absent"};
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+                    || start < 0 || end < start) return {kind:"invalid"};
+            return {kind:"monotonic", start:start, end:end};
+        }
+        function windowUs(before, after) {
+            if (!before || before.kind !== "monotonic" || after.kind !== "monotonic"
+                    || after.start < before.end) return null;
+            const delta = (after.start - before.start) + ((after.end - after.start)
+                - (before.end - before.start)) / 2;
+            return Number.isFinite(delta) && delta > 0 ? delta : null;
+        }
         const previousCpu = miniCpuSamples;
         const previousIo = miniIoSamples;
         const nextCpu = ({});
@@ -560,6 +582,29 @@ Scope {
                 && Number.isFinite(sample.mem) && sample.mem >= 0;
             const oldCpu = previousCpu[key];
             const oldIo = previousIo[key];
+            const cpuClock = bracket(sample, "cpu");
+            const rssClock = bracket(sample, "rss");
+            const ioClock = bracket(sample, "io");
+            const ticksValid = Number.isSafeInteger(sample.ticks) && sample.ticks >= 0;
+            const rateValid = Number.isFinite(sample.tickRate) && sample.tickRate > 0;
+            let sourceCpu = null, sourceCpuWindow = null;
+            let sourceIo = null, sourceIoWindow = null;
+            if (ticksValid && rateValid && oldCpu && oldCpu.valid
+                    && oldCpu.rate === sample.tickRate && ticks >= oldCpu.ticks) {
+                sourceCpuWindow = windowUs(oldCpu.clock, cpuClock);
+                if (sourceCpuWindow !== null) {
+                    const v = (ticks - oldCpu.ticks) / sample.tickRate / (sourceCpuWindow / 1000000) * 100;
+                    if (Number.isFinite(v)) sourceCpu = v;
+                }
+            }
+            if (counterObserved && oldIo && readBytes >= oldIo.read && writeBytes >= oldIo.write) {
+                sourceIoWindow = windowUs(oldIo.clock, ioClock);
+                if (sourceIoWindow !== null) {
+                    const v = ((readBytes - oldIo.read) + (writeBytes - oldIo.write))
+                        / (sourceIoWindow / 1000000);
+                    if (Number.isFinite(v)) sourceIo = v;
+                }
+            }
             let cpuInstant = Math.max(0, Number(sample.fallbackCpu || 0));
             let cpuRateWindowMs = null;
             let ioRate = 0;
@@ -587,15 +632,23 @@ Scope {
                 if (!ioRateObserved) ioRate = 0;
             }
 
-            nextCpu[key] = { ticks: ticks, ms: nowMs };
+            nextCpu[key] = { ticks: ticks, ms: nowMs, clock: cpuClock,
+                valid: ticksValid && rateValid, rate: sample.tickRate };
             // A denied read breaks the rate baseline. A later successful
             // read must establish a fresh baseline instead of bridging a gap.
             if (counterObserved) nextIo[key] = {
                 read: readBytes,
                 write: writeBytes,
-                ms: nowMs
+                ms: nowMs,
+                clock: ioClock
             };
 
+            // Keep old policy fields during migration; no mixed-clock rate.
+            const parseEstimate = ticksValid && rateValid && oldCpu && oldCpu.valid
+                && oldCpu.rate === sample.tickRate && cpuClock.kind === "absent"
+                && oldCpu.clock.kind === "absent" && cpuRateWindowMs !== null
+                && Number.isFinite(cpuInstant);
+            const coreValue = sourceCpu !== null ? sourceCpu : parseEstimate ? cpuInstant : null;
             parsed.push({
                 _taskRecord: true,
                 id: "task:" + String(pid),
@@ -606,10 +659,23 @@ Scope {
                 label: String(sample.comm || "PROCESS"),
                 cpu: Math.min(100, cpuInstant),
                 cpuInstant: Math.min(100, cpuInstant),
-                cpuCorePercent: cpuRateWindowMs !== null && Number.isFinite(cpuInstant) ? cpuInstant : null,
-                cpuCoreQuality: cpuRateWindowMs !== null && Number.isFinite(cpuInstant) ? "estimated" : "warming",
-                cpuCoreBasis: cpuRateWindowMs !== null ? "parse-clock-delta" : "no-fresh-rate",
-                cpuRateWindowMs: cpuRateWindowMs,
+                cpuCorePercent: coreValue,
+                cpuCoreQuality: coreValue !== null ? (sourceCpu !== null ? "derived" : "estimated")
+                    : !ticksValid || !rateValid || cpuClock.kind === "invalid" ? "unavailable" : "warming",
+                cpuCoreBasis: sourceCpu !== null ? "monotonic-read-midpoint"
+                    : parseEstimate ? "parse-clock-delta" : "no-fresh-rate",
+                cpuRateWindowMs: sourceCpu !== null ? sourceCpuWindow / 1000
+                    : parseEstimate ? cpuRateWindowMs : null,
+                cpuReadStartUs: cpuClock.kind === "monotonic" ? cpuClock.start : null,
+                cpuReadEndUs: cpuClock.kind === "monotonic" ? cpuClock.end : null,
+                rssReadStartUs: rssObserved && rssClock.kind === "monotonic" ? rssClock.start : null,
+                rssReadEndUs: rssObserved && rssClock.kind === "monotonic" ? rssClock.end : null,
+                ioReadStartUs: counterObserved && ioClock.kind === "monotonic" ? ioClock.start : null,
+                ioReadEndUs: counterObserved && ioClock.kind === "monotonic" ? ioClock.end : null,
+                ioStorageRateBytesPerSecond: sourceIo,
+                ioStorageRateWindowMs: sourceIo !== null ? sourceIoWindow / 1000 : null,
+                ioStorageRateQuality: sourceIo !== null ? "derived"
+                    : !counterObserved || ioClock.kind === "invalid" ? "unavailable" : "warming",
                 cpuParsedAtMs: nowMs,
                 cpuTicks: Number.isSafeInteger(sample.ticks) && sample.ticks >= 0 ? sample.ticks : null,
                 cpuTickRate: Number.isFinite(sample.tickRate) && sample.tickRate > 0 ? sample.tickRate : null,

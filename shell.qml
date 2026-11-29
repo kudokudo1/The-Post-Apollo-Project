@@ -214,10 +214,10 @@ PanelWindow {
     }
 
     // One spatial request executor for the enrolled Tesseract widgets.
+    TesseractBackend.SpatialWidgetRegistry { id: sharedWidgetRegistry }
     TesseractBackend.SpatialRequestRouter {
         id: sharedSpatialRouter
-        prismOwner: prismWindow
-        companyOwner: companyNetworkWindow
+        registry: sharedWidgetRegistry
     }
 
     // Single ownership coordinator for the initial Git/Hospital pilot.
@@ -853,6 +853,12 @@ PanelWindow {
 
             AppControlW {
                 id: appControlWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: appControlWindow
+                    widgetId: "appcontrol"
+                    displayName: "APP CONTROL"
+                }
                 diagnosticCaptureActive: CpuPlusDiagnostics.appControlCaptureActive || universalLifecycle.measures("appcontrol")
                 onDiagnosticOpeningStage: function(stage, sequence, elapsedMs, timestampMs) {
                     CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
@@ -924,6 +930,12 @@ PanelWindow {
 
             CameraW {
                 id: cameraWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: cameraWindow
+                    widgetId: "camera"
+                    displayName: "CAMERA"
+                }
                 screen: shellRoot.screen
                 // The full Cleanup view and focus are in Trash++, not
                 // behind Camera's now three-mode window.
@@ -962,6 +974,12 @@ PanelWindow {
 
             HospitalW {
                 id: hospitalWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: hospitalWindow
+                    widgetId: "hospital"
+                    displayName: "HOSPITAL"
+                }
                 // Reuse the Notifications window's compositor-owned geometry.
                 notificationsReference: notificationsHubWindow
                 focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
@@ -1025,6 +1043,12 @@ PanelWindow {
 
             FinanceW {
                 id: financeWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: financeWindow
+                    widgetId: "finance"
+                    displayName: "FINANCE"
+                }
                 screen: shellRoot.screen
                 keyboardActive: relationshipFocus.active
                                 ? relationshipFocus.owner === "finance"
@@ -1077,6 +1101,12 @@ PanelWindow {
 
             GitW {
                 id: gitWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: gitWindow
+                    widgetId: "git"
+                    displayName: "GIT"
+                }
                 focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
@@ -1116,6 +1146,12 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: companyNetworkWindow
+                    widgetId: "company"
+                    displayName: "COMPANY NETWORK"
+                }
                 spatialRouter: sharedSpatialRouter
                 screen: shellRoot.screen
                 dockCenterX: shellRoot.margins.left + leftModules.x
@@ -1141,6 +1177,12 @@ PanelWindow {
 
             TasksW {
                 id: tasksWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: tasksWindow
+                    widgetId: "tasks"
+                    displayName: "TO-DO"
+                }
                 screen: shellRoot.screen
                 dockCenterX: shellRoot.margins.left + leftModules.x
                              + tasksHost.x + tasksButton.width / 2
@@ -1176,6 +1218,12 @@ PanelWindow {
 
             ForestW {
                 id: forestWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: forestWindow
+                    widgetId: "forest"
+                    displayName: "FOREST"
+                }
                 screen: shellRoot.screen
                 // Read Git's fullscreen cap without resizing or controlling Git.
                 gitFullscreenReference: gitWindow
@@ -1235,6 +1283,12 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
+            TesseractBackend.SpatialWidgetRegistration {
+                registry: sharedWidgetRegistry
+                owner: apolloHubWindow
+                widgetId: "hub"
+                displayName: "APOLLO HUB"
+            }
             screen: shellRoot.screen
             notificationsReference: notificationsHubWindow
             liveBridge: apolloHubLive
@@ -1352,6 +1406,12 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: cpuPlusWindow
+                    widgetId: "cpu"
+                    displayName: "CPU++"
+                }
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 notificationsReference: notificationsHubWindow
@@ -1449,6 +1509,12 @@ PanelWindow {
 
             WeatherStationW {
                 id: weatherStationWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: weatherStationWindow
+                    widgetId: "weather"
+                    displayName: "WEATHER STATION"
+                }
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
 
@@ -1484,6 +1550,13 @@ PanelWindow {
 
             MessagingW {
                 id: messagingWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: messagingWindow
+                    widgetId: "social"
+                    displayName: "SOCIAL"
+                    geometryMode: "social"
+                }
                 notificationsReference: notificationsHubWindow
 
                 anchors {
@@ -1517,6 +1590,12 @@ PanelWindow {
 
             TimeW {
                 id: timewWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: timewWindow
+                    widgetId: "time"
+                    displayName: "TIME MACHINE"
+                }
                 // Bind the Settings format buttons to the already-mounted
                 // dock Clock rather than duplicating the format preference.
                 dockClock: clockDock
@@ -1552,6 +1631,12 @@ PanelWindow {
 
             NotificationsHubW {
                 id: notificationsHubWindow
+                TesseractBackend.SpatialWidgetRegistration {
+                    registry: sharedWidgetRegistry
+                    owner: notificationsHubWindow
+                    widgetId: "notifications"
+                    displayName: "NOTIFICATIONS"
+                }
                 updatesController: softwareUpdateOffers
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
@@ -1683,6 +1768,13 @@ PanelWindow {
 
     PrismW {
         id: prismWindow
+        widgetRegistry: sharedWidgetRegistry
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: prismWindow
+            widgetId: "prism"
+            displayName: "PRISM"
+        }
         spatialRouter: sharedSpatialRouter
         geometryStore: widgetGeometryStore
         outputObserver: swayOutputObserver

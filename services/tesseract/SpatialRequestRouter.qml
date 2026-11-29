@@ -6,11 +6,11 @@ import "SpatialRequestPolicy.js" as Policy
 // until a native handoff protocol exists; no parallel or fallback executor.
 Scope {
     id: router
-    property var prismOwner: null
-    property var companyOwner: null
+    property var registry: null
     readonly property string backendName: "quickshell"
     function request(widget, operation, args) {
-        return Policy.dispatch(Policy.localBackend(prismOwner, companyOwner),
+        return Policy.dispatch(Policy.localBackend(registry ? registry.ownerFor("prism") : null,
+                                                 registry ? registry.ownerFor("company") : null),
                                widget, operation, args);
     }
 }

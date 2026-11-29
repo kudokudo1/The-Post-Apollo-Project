@@ -1,0 +1,30 @@
+name: Live widget registry and Prism Atlas
+on:
+  pull_request:
+    paths:
+      - 'services/tesseract/SpatialWidget*'
+      - 'services/tesseract/SpatialRequest*'
+      - 'widgets/Prism*.qml'
+      - 'shell.qml'
+      - 'tests/components/test_spatial_widget_registry.cjs'
+      - '.github/workflows/spatial-widget-atlas.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/tesseract/SpatialWidget*'
+      - 'services/tesseract/SpatialRequest*'
+      - 'widgets/Prism*.qml'
+      - 'shell.qml'
+      - 'tests/components/test_spatial_widget_registry.cjs'
+      - '.github/workflows/spatial-widget-atlas.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_spatial_widget_registry.cjs tests/components/test_spatial_requests.cjs tests/components/test_prism_dock.cjs

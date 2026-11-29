@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const read = path => fs.readFileSync(path, "utf8");
-const policy = Function(read("services/prism/SoulOrigins.js").replace(/^\.pragma library\s*/, "") + "\nreturn { orange, chapter };")();
+const policy = Function(read("services/prism/SoulOrigins.js").replace(/^\.pragma library\s*/, "") + "\nreturn { orange, chapter, artifact, subject, subjectIds, blocks, surfaceHeight };")();
 
 test("Orange contains one excerpt and seven unique ordered authored chapters", () => {
     const e = policy.orange();
@@ -49,7 +49,7 @@ test("mounted Prism route and independently scrolled reader remain bounded", () 
     assert.match(reader, /reading\.flickable\.cancelFlick\(\)/);
     assert.match(reader, /reading\.flickable\.contentY = 0/);
     assert.match(reader, /if \(tesseractOpen \|\| !Origins\.chapter\(entry, id\) \|\| \(id === chapterId && !selfHelp\)\) return/);
-    assert.match(reader, /visible: reader\.expanded/);
+    assert.match(reader, /visible: reader\.entry\.chapters\.length > 0/);
     assert.match(reader, /textFormat: Text\.PlainText/);
     assert.doesNotMatch(reader, /PanelWindow\s*\{|Process\s*\{|FileView\s*\{/);
 });
@@ -72,11 +72,56 @@ test("recursive header controls manage only the immediate Soul surface", () => {
     assert.doesNotMatch(reader, /submitSpatial|geometryStore|positionRequested|screen\.width/);
     assert.match(help, /page === "soul" && soulReader\.closeDescendant\(\)/);
     assert.match(prism, /else if \(!prismHelpContent\.closeDescendant\(\)\) root\.requestClose\(false\)/);
-    const expression = reader.match(/height: (Math\.max\(0, Math\.min\(reader\.height,[\s\S]*?Math\.floor\(reader\.height \* 0\.55\)\)\)\))/)[1];
-    const height = Function("reader", "return " + expression);
-    for (const h of [0, 200, 360, 420, 650, 1000, 1300]) {
-        const sizes = [0,1,2].map(sizeLevel => height({height:h,sizeLevel}));
-        assert.ok(sizes[0] >= 0 && sizes[0] <= sizes[1] && sizes[1] <= sizes[2]);
-        assert.equal(sizes[2], h);
+    assert.match(reader, /height: Origins.surfaceHeight\(reader.height, reader.navigationReserve, reader.sizeLevel === 1\)/);
+    for (const h of [0, 20, 200, 360, 420, 650, 1000, 1300]) {
+        assert.equal(policy.surfaceHeight(h, 43, false), Math.max(0, h-43));
+        assert.equal(policy.surfaceHeight(h, 43, true), h);
     }
+});
+
+test("Artifact preserves the operator-final author text and supports future chapters", () => {
+    const e = policy.artifact();
+    assert.equal(e.status, "author-approved");
+    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes"]);
+    const c = policy.chapter(e, "artist-eyes");
+    assert.match(c.markdown, /^# Artist Eyes\n\n## The Geometry of Intention/);
+    assert.match(c.markdown, /because they look pretty/);
+    assert.match(c.markdown, /thickness or even color of that line/);
+    assert.match(c.markdown, /it'self, another shape, and\/\/or the whole/);
+    assert.match(c.markdown, /Artist Eyes is what I call the ability to perceive, understand and appreciate/);
+    assert.match(c.markdown, /A tangent in a conversation can introduce an entirely new perspective, uncover an unexpected relationship, lead to the creation of something that would not have existed otherwise or completely derail a conversation or even start an argument or ruin a relationship\./);
+    assert.match(c.markdown, /Artist Eyes is one expression of that appreciation\.$/);
+    assert.deepEqual(policy.blocks(c.text).filter(b => b.heading).map(b => b.text), ["The Geometry of Intention", "The Anatomy of a Line", "Tangents and Intentional Proximity", "Precision and Relationships", "Designing for Transformation", "Perception and Creation", "Beyond Art"]);
+    assert.equal(policy.blocks(c.text).map(b => b.text).join("\n\n"), c.text.replace(/^#{2,3} /gm, ""));
+    e.chapters[0].text = "modified";
+    assert.notEqual(policy.artifact().chapters[0].text, "modified");
+    assert.equal(policy.subjectIds().length, 14);
+    assert.equal(new Set(policy.subjectIds()).size, 14);
+    assert.deepEqual(policy.subjectIds().slice(-2), ["prism", "artifact"]);
+    for (const id of policy.subjectIds()) {
+        const item = policy.subject(id);
+        assert.equal(item.id, id);
+        if (id !== "orange" && id !== "artifact") {
+            assert.equal(item.status, "not-authored");
+            assert.equal(item.chapters.length, 0);
+        }
+    }
+    assert.equal(policy.subject("unknown"), null);
+});
+
+test("subject navigation and local geometry remain independent", () => {
+    const reader = read("widgets/PrismSoulReader.qml");
+    const prism = read("widgets/PrismW.qml");
+    assert.match(reader, /model: Origins.subjectIds\(\).slice\(0, 12\)/);
+    assert.match(reader, /PrismButton\s*\{[\s\S]*?reader.selectSubject\("prism"\)[\s\S]*?SoulButton\s*\{[\s\S]*?objectName: "prismSoulArtifact"[\s\S]*?reader.selectSubject\("artifact"\)/);
+    assert.match(reader, /visible: reader.sizeLevel === 0\s+enabled: visible && !reader.tesseractOpen/);
+    assert.match(reader, /SectionFrame\s*\{[\s\S]*?id: readingFrame[\s\S]*?id: heading[\s\S]*?id: soulControl[\s\S]*?id: cube[\s\S]*?id: divider[\s\S]*?id: reading/);
+    assert.match(reader, /reader.readingEpoch === epoch && reader.readingKey\(\) === key/);
+    assert.match(reader, /chapterMemory\[subjectId\] = chapterId/);
+    assert.match(reader, /scrollMemory\[readingKey\(\)\] = reading.flickable.contentY/);
+    assert.match(prism, /objectName: "prismSoulModeDivider"/);
+    const fn = reader.slice(reader.indexOf("    function selectSubject("), reader.indexOf("    function showSelfHelp("));
+    assert.doesNotMatch(fn, /expanded\s*=|sizeLevel\s*=/);
+    const step = reader.slice(reader.indexOf("    function stepSize("), reader.indexOf("    function closeDescendant("));
+    assert.doesNotMatch(step, /subjectId\s*=|chapterId\s*=|expanded\s*=/);
 });

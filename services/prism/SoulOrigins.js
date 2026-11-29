@@ -146,3 +146,44 @@ function chapter(entry, id) {
     }
     return null;
 }
+
+
+// Operator-final wording, 2026-11-29. Only paragraph whitespace is normalized.
+// Keep the tangent as the grammatical subject; do not reinterpret this passage.
+function artifact() {
+    var markdown = "# Artist Eyes\n\n## The Geometry of Intention\n\nI don't simply place shapes next to each other because they look pretty. I examine the relationships between them.\n\nThe thickness of a line, the angle of a curve, the distance between two edges, the distribution of negative space, and the direction in which a shape leads the eye are all deliberate considerations in my work.\n\nSometimes I adjust something by half a pixel. Sometimes the difference between a good design and a bad design is not even the position of a line, but the thickness or even color of that line.\n\nTwo lines can have different coordinates and still appear aligned because their visible edges occupy the same space. Two shapes can be mathematically correct and still have an ugly visual relationship.\n\nI don't just design for the size at which I'm working. I design for the distance at which someone will experience the finished product.\n\n### The Anatomy of a Line\n\nA line is the path of a point traveling through space. When that line has thickness, it becomes a shape with boundaries of its own.\n\nA line has an angle, but so do the lines that form its edges and its ends.\n\nThe direction in which a line travels and the angle at which it terminates are two separate considerations. Its thickness, taper, curvature and termination can all be manipulated independently to influence its relationship with it'self, another shape, and//or the whole.\n\nEven the smallest part of a composition can contain relationships of its own.\n\n### Tangents and Intentional Proximity\n\nOne of the things I pay particular attention to is tangency.\n\nAn accidental near-tangent can be more visually distracting than an actual tangent. It creates uncertainty about whether two shapes are supposed to connect.\n\nHowever, proximity itself isn't the problem.\n\nIf two curves share directional movement, if their tips taper appropriately, and if their relationship feels intentional, they can exist extremely close to one another without looking wrong.\n\nSometimes a tangent is desirable. Sometimes it introduces a relationship that would not otherwise exist.\n\nThe important thing is understanding the relationship and knowing how to harness it.\n\n### Precision and Relationships\n\nI don't always want things to align perfectly.\n\nSometimes I want two edges to exist within the same visual territory without becoming a continuous line. I want them to feel related while retaining their individual identities.\n\nWhen I adjust a shape, I consider its relationship to everything around it.\n\nI am not just designing individual objects. I am designing the relationships between those objects.\n\nPrecision is not necessarily the pursuit of perfect alignment. It is the pursuit of the exact relationship I intend to create.\n\n### Designing for Transformation\n\nA strong composition should not immediately fall apart when its proportions change.\n\nThis is especially important in Post Apollo, where interfaces are intended to resize, adapt to different screens and accommodate different visual preferences.\n\nI want the geometry itself to possess enough visual coherence that it survives those transformations.\n\n### Perception and Creation\n\nArtist Eyes is not simply the ability to see things in greater detail.\n\nThere is a difference between seeing something, seeing its details, and seeing the underlying relationships that exist within and between those details.\n\nI can see two lines. I can observe their individual lengths, angles, thicknesses and colors. But recognizing those properties individually is different from understanding how they interact with one another.\n\nArtist Eyes is what I call the ability to perceive, understand and appreciate those underlying visual relationships.\n\nIt is not just about seeing more. It is about understanding more of what I see.\n\nArtistic ability is the ability to manipulate, re-harness and recombine those relationships to create something new.\n\nThese are distinct abilities, but they complement one another.\n\nI do not need to manipulate a relationship to appreciate it. There is beauty in recognizing and understanding a relationship that already exists.\n\nThe more relationships I can perceive and understand, the more relationships I have available to harness when creating something.\n\n### Beyond Art\n\nMy appreciation for relationships, precision, proximity and intention extends beyond visual art.\n\nEven tangents are not exclusively artistic concepts. A tangent in a conversation can introduce an entirely new perspective, uncover an unexpected relationship, lead to the creation of something that would not have existed otherwise or completely derail a conversation or even start an argument or ruin a relationship.\n\nI love relationships. I love being precise. I love discovering how seemingly independent things relate to one another and how those relationships can be harnessed to create something new.\n\nArtist Eyes is one expression of that appreciation.";
+    return {
+        id: "artifact", title: "ARTIFACT", revision: 1, status: "author-approved",
+        excerpt: "Artist Eyes is what I call the ability to perceive, understand and appreciate those underlying visual relationships.",
+        chapters: [{
+            id: "artist-eyes", label: "ARTIST EYES", title: "Artist Eyes",
+            markdown: markdown,
+            text: markdown.replace(/^# Artist Eyes\n\n/, ""),
+            swatches: [], note: ""
+        }]
+    };
+}
+
+function subjectIds() {
+    return ["red", "orange", "yellow", "green", "omnitrix", "cyan", "blue", "magenta", "purple", "white", "black", "dark", "prism", "artifact"];
+}
+
+function subject(id) {
+    if (id === "orange") return orange();
+    if (id === "artifact") return artifact();
+    if (subjectIds().indexOf(id) < 0) return null;
+    return { id: id, title: id.toUpperCase(), revision: 0, status: "not-authored",
+        excerpt: "Creator commentary has not yet been authored for this subject.", chapters: [] };
+}
+
+// Separate headings from literal paragraphs; no executable rich-text markup.
+function blocks(text) {
+    return String(text || "").split(/\n\n+/).filter(function (part) { return part.length > 0; })
+        .map(function (part) {
+            return { heading: /^#{2,3} /.test(part), text: part.replace(/^#{2,3} /, "") };
+        });
+}
+
+function surfaceHeight(height, reserve, full) {
+    return Math.max(0, height - (full ? 0 : Math.min(height, reserve)));
+}

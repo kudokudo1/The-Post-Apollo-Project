@@ -165,7 +165,7 @@ test("actual keep-open gates preserve explicit Close and nested controls",()=>{
     assert.equal(api.toggle(),true);
     assert.equal(state.menuOpen,false);
     assert.match(q,/onCloseRequested: root.requestClose\(true\)/);
-    assert.match(q,/else root.requestClose\(false\)/);
+    assert.match(q,/else if \(!prismHelpContent\.closeDescendant\(\)\) root\.requestClose\(false\)/);
     assert.match(q,/if \(!descendantOpen\) root.setLifecyclePreferences\(keep, reopen\)/);
     assert.match(menu,/property bool lifecycleSupported: false/);
     assert.doesNotMatch(menu,/child\.lifecycleSupported/);

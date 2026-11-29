@@ -582,6 +582,18 @@ PanelWindow {
             }
         }
 
+        Rectangle {
+            objectName: "prismSoulModeDivider"
+            anchors.top: prismMainModes.bottom
+            anchors.topMargin: 3
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            visible: !root.indexOpen && root.helpPage === "soul"
+            color: Colors.cyan
+            PrismBorderGlow { anchors.fill: parent; divider: true }
+        }
+
         Item {
             id: prismBody
             anchors.top: prismMainModes.bottom

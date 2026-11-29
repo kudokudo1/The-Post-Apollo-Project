@@ -12,7 +12,7 @@ function exactKeys(value, keys) {
 }
 
 function validColor(value) {
-    return typeof value==="string" && /^#[0-9a-fA-F]{6}$/.test(value);
+    return typeof value==="string" && value.length===7 && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
 function resultError(reason) { return {ok:false, reason:reason}; }
@@ -21,7 +21,7 @@ function normalize(document) {
     if (!exactKeys(document,["version","id","revision","palette"]))
         return resultError("INVALID_DOCUMENT");
     if (document.version!==1) return resultError("UNSUPPORTED_VERSION");
-    if (typeof document.id!=="string" || !/^[a-z][a-z0-9-]{0,63}$/.test(document.id))
+    if (typeof document.id!=="string" || document.id.length>64 || !/^[a-z]/.test(document.id) || /[^a-z0-9-]/.test(document.id))
         return resultError("INVALID_ID");
     if (!Number.isSafeInteger(document.revision) || document.revision<0)
         return resultError("INVALID_REVISION");

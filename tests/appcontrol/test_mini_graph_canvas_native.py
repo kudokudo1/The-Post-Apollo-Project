@@ -58,7 +58,7 @@ ShellRoot {
     Window {
         visible: true
         width: 180
-        height: 100
+        height: 150
         Graphs.ProcessMiniGraph {
             id: graph
             width: 82
@@ -81,6 +81,25 @@ ShellRoot {
             slotCount: graph.historyLimit
             accent: graph.accent
             visible: graph.visible
+        }
+        Item {
+            id: combiDetail
+            x: 20; y: 105; width: 132; height: 40
+            visible: graph.visible
+            Repeater {
+                model: graph.combiView ? graph.combiPoints : []
+                delegate: Graphs.GraphPointTrace {
+                    required property var modelData
+                    anchors.fill: parent
+                    points: modelData.points
+                    slotCount: graph.historyLimit
+                    accent: modelData.accent
+                    fillExtra: 1.0
+                    fillOpacity: 0.060
+                    glowWidth: 6
+                    glowOpacity: 0.18
+                }
+            }
         }
     }
     Connections {
@@ -128,6 +147,10 @@ ShellRoot {
                 if(host.paintCount<=host.beforeScroll || !host.hasPixels())return
                 if(!host.check(graph.combiPoints.length===4 &&
                     graph.combiPoints.every(s=>s.points.length===4),"four aligned COMBI series"))return
+                const tracks=[]
+                host.findCanvases(combiDetail,tracks,"processDetailTraceCanvas")
+                if(!host.check(tracks.length===4,"four detail track surfaces"))return
+                if(!tracks.every(surface=>host.hasPixels(surface)))return
                 graph.visible=false
                 host.samples=[2,4,1,3,5]
                 graph.historyRevision++
@@ -163,6 +186,13 @@ ShellRoot {
             case 7:
                 if(host.detailPaintCount<=host.beforeDetailPaint)return
                 if(!host.check(!host.hasPixels(host.detailCanvas),"empty detail clears previous pixels"))return
+                graph.combiView=false
+                host.phase=8
+                return
+            case 8:
+                const remaining=[]
+                host.findCanvases(combiDetail,remaining,"processDetailTraceCanvas")
+                if(!host.check(remaining.length===0,"leaving COMBI releases all four track surfaces"))return
                 console.log("CPU_P4B_CANVAS_PASS")
                 Qt.quit()
                 return

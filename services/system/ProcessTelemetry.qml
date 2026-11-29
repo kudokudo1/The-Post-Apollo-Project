@@ -340,6 +340,7 @@ Scope {
             const previousTick = birthKnown ? previousTickSamples[tickKey] : null;
             const previousIo = birthKnown ? previousIoSamples[tickKey] : null;
             let cpuInstant = Math.max(0, Number(fields[9] || 0));
+            let cpuRateWindowMs = null;
             let ioReadRate = 0;
             let ioWriteRate = 0;
             let ioRateObserved = false;
@@ -356,8 +357,13 @@ Scope {
                     cpuTicks - Number(previousTick.ticks || 0)
                 );
                 cpuInstant = ((tickDelta / tickRate) / elapsedSeconds) * 100.0;
+                cpuRateWindowMs = nowMs - previousTick.ms;
             }
 
+            // Preserve the uncapped candidate separately from the legacy
+            // policy/display field until consumers migrate. Parse clock is
+            // not the kernel observation clock; this remains an estimate.
+            const cpuCorePercent = Number.isFinite(cpuInstant) ? cpuInstant : null;
             cpuInstant = Math.max(0, Math.min(100, cpuInstant));
             if (birthKnown && ticksObserved) nextTickSamples[tickKey] = {
                 ticks: cpuTicks,
@@ -406,6 +412,13 @@ Scope {
                 tty: String(fields[8] || "?"),
                 cpu: Number(fields[9] || 0),
                 cpuInstant: cpuInstant,
+                cpuCorePercent: cpuCorePercent,
+                cpuCoreQuality: cpuCorePercent === null ? "unavailable" : "estimated",
+                cpuCoreBasis: cpuRateWindowMs === null ? "lifetime-ps" : "parse-clock-delta",
+                cpuRateWindowMs: cpuRateWindowMs,
+                cpuParsedAtMs: nowMs,
+                cpuTicks: ticksObserved ? cpuTicks : null,
+                cpuTickRate: /^\d+$/.test(fields[0]) && Number(fields[0]) > 0 ? tickRate : null,
                 mem: Number(fields[10] || 0),
                 rss: Number(fields[11] || 0),
                 vsz: Number(fields[12] || 0),
@@ -547,10 +560,8 @@ Scope {
                 && Number.isFinite(sample.mem) && sample.mem >= 0;
             const oldCpu = previousCpu[key];
             const oldIo = previousIo[key];
-            let cpuInstant = Math.max(
-                0,
-                Math.min(100, Number(sample.fallbackCpu || 0))
-            );
+            let cpuInstant = Math.max(0, Number(sample.fallbackCpu || 0));
+            let cpuRateWindowMs = null;
             let ioRate = 0;
             let ioRateObserved = false;
 
@@ -560,14 +571,9 @@ Scope {
                     0.001,
                     (nowMs - Number(oldCpu.ms || 0)) / 1000.0
                 );
-                cpuInstant = Math.max(
-                    0,
-                    Math.min(
-                        100,
-                        (((ticks - Number(oldCpu.ticks || 0)) / tickRate) / dt)
-                        * 100.0
-                    )
-                );
+                cpuInstant = Math.max(0,
+                    (((ticks - Number(oldCpu.ticks || 0)) / tickRate) / dt) * 100.0);
+                cpuRateWindowMs = nowMs - oldCpu.ms;
             }
 
             if (counterObserved && oldIo && nowMs > Number(oldIo.ms || 0)
@@ -598,8 +604,15 @@ Scope {
                 comm: String(sample.comm || "PROCESS"),
                 name: String(sample.comm || "PROCESS"),
                 label: String(sample.comm || "PROCESS"),
-                cpu: cpuInstant,
-                cpuInstant: cpuInstant,
+                cpu: Math.min(100, cpuInstant),
+                cpuInstant: Math.min(100, cpuInstant),
+                cpuCorePercent: cpuRateWindowMs !== null && Number.isFinite(cpuInstant) ? cpuInstant : null,
+                cpuCoreQuality: cpuRateWindowMs !== null && Number.isFinite(cpuInstant) ? "estimated" : "warming",
+                cpuCoreBasis: cpuRateWindowMs !== null ? "parse-clock-delta" : "no-fresh-rate",
+                cpuRateWindowMs: cpuRateWindowMs,
+                cpuParsedAtMs: nowMs,
+                cpuTicks: Number.isSafeInteger(sample.ticks) && sample.ticks >= 0 ? sample.ticks : null,
+                cpuTickRate: Number.isFinite(sample.tickRate) && sample.tickRate > 0 ? sample.tickRate : null,
                 mem: memObserved ? sample.mem : 0,
                 memObserved: memObserved,
                 rss: rssObserved ? sample.rss : 0,

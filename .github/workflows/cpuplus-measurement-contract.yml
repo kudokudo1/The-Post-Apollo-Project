@@ -1,0 +1,20 @@
+name: CPU++ measurement contract
+on:
+  pull_request:
+    paths:
+      - 'services/system/MeasurementContract.js'
+      - 'services/system/ProcessTelemetry.qml'
+      - 'tests/cpuplus/test_measurement_contract.cjs'
+      - '.github/workflows/cpuplus-measurement-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/cpuplus/test_measurement_contract.cjs

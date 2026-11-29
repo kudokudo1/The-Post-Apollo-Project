@@ -199,3 +199,22 @@ test('expired acquisitions cannot publish even after a successful drain',()=>{
   assert.equal(api.markAcquisitionExpired(state),false);
   assert.equal(api.markAcquisitionExpired(null),false);
 });
+
+test('uncapped CPU candidate preserves multicore delta without altering legacy policy input',()=>{
+  let now=1000;
+  const mini=new Function('Date','let miniCpuSamples={},miniIoSamples={};'+
+    extract(source,'parseMiniProbe','resetDetailProbe')+'return parseMiniProbe;')({now:()=>now});
+  const sample={pid:50,startTicks:100,ticks:100,tickRate:100,fallbackCpu:7};
+  let row=mini([sample])[0];
+  assert.equal(row.cpuCorePercent,null);assert.equal(row.cpuCoreQuality,'warming');
+  now+=1000;row=mini([{...sample,ticks:340}])[0];
+  assert.equal(row.cpuCorePercent,240);assert.equal(row.cpuInstant,100);
+  assert.equal(row.cpuCoreBasis,'parse-clock-delta');assert.equal(row.cpuRateWindowMs,1000);
+  assert.equal(row.cpuTicks,340);assert.equal(row.cpuTickRate,100);
+  const census=new Function('Date','let snapshotCpuSamples={},snapshotIoSamples={};'+
+    extract(source,'parseSnapshot','miniProbeScript')+'return parseSnapshot;')({now:()=>now});
+  const read=ticks=>census('100 '+ticks+' 0 0 50:100 1 user S ? 140 1 1024 2048 1 00:05 fixture fixture')[0];
+  row=read(100);assert.equal(row.cpuCorePercent,140);assert.equal(row.cpuCoreBasis,'lifetime-ps');
+  now+=1000;row=read(340);assert.equal(row.cpuCorePercent,240);assert.equal(row.cpuInstant,100);
+  assert.equal(row.cpuRateWindowMs,1000);assert.equal(row.cpuCoreQuality,'estimated');
+});

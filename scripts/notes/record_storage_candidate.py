@@ -13,7 +13,8 @@ MAX_ID = 1_000_000_000
 MAX_TIME = 9007199254740991
 MAX_BODY = 1_048_576  # candidate UTF-16 units, not an installed limit
 MAX_NOTES = 10_000
-SCHEMA = 1
+SCHEMA = 2
+SHORT_SCAN = 16
 
 class Rejected(ValueError):
     pass
@@ -122,6 +123,7 @@ DDL=(
     "CREATE INDEX notes_folder_recent ON notes(folder,updated DESC,ordinal DESC)",
     "CREATE INDEX tags_lookup ON tags(tag,note)",
     "CREATE INDEX links_backlink ON links(target,source)",
+    "CREATE VIRTUAL TABLE note_search USING fts5(title, body, content='', tokenize='trigram case_sensitive 1')",
 )
 
 def check_connection(con):
@@ -162,6 +164,15 @@ def reconstruct(con):
         notes.append(n)
     return {"version":4,"nextId":meta[0],"nextFolderId":meta[1],"folders":folders,"notes":notes}
 
+def index_add(con,ordinal,title,body):
+    con.execute("INSERT INTO note_search(rowid,title,body) VALUES(?,?,?)",
+                (ordinal,title.lower(),body.lower()))
+
+def index_remove(con,ordinal,title,body):
+    # FTS5 contentless deletion requires the exact previous indexed values.
+    con.execute("INSERT INTO note_search(note_search,rowid,title,body) VALUES('delete',?,?,?)",
+                (ordinal,title.lower(),body.lower()))
+
 def rehearse_import(con, legacy):
     model=canonical(legacy)
     source_hash=digest(model)
@@ -177,6 +188,7 @@ def rehearse_import(con, legacy):
         for n in model["notes"]:
             con.execute("INSERT INTO notes VALUES(?,?,?,?,?,?,?,?)",(n["id"],int(n["id"][1:]),n["title"],n["folderId"],int(n["favorite"]),n["revision"],n["createdAtMs"],n["updatedAtMs"]))
             con.execute("INSERT INTO bodies VALUES(?,?)",(n["id"],n["body"]))
+            index_add(con,int(n["id"][1:]),n["title"],n["body"])
             con.executemany("INSERT INTO tags VALUES(?,?,?)",[(n["id"],t,i) for i,t in enumerate(n["tags"])])
         for n in model["notes"]:
             con.executemany("INSERT INTO links VALUES(?,?,?)",[(n["id"],t,i) for i,t in enumerate(n["links"])])
@@ -184,7 +196,7 @@ def rehearse_import(con, legacy):
         # If supplied data was reordered, refuse rather than silently normalize.
         if reconstruct(con)!=model or con.execute("PRAGMA foreign_key_check").fetchone():
             raise Rejected("IMPORT_PARITY_FAILED")
-        con.execute("PRAGMA user_version=1")
+        con.execute("PRAGMA user_version=2")
     return {"notes":len(model["notes"]),"folders":len(model["folders"]),
             "sourceModelSha256":source_hash,"writeReady":False}
 
@@ -220,6 +232,7 @@ def create_note(con,title,body,now,folder=None):
         ident="n"+str(ordinal)
         con.execute("INSERT INTO notes VALUES(?,?,?,?,0,1,?,?)",(ident,ordinal,title,folder,now,now))
         con.execute("INSERT INTO bodies VALUES(?,?)",(ident,body))
+        index_add(con,ordinal,title,body)
         con.execute("UPDATE meta SET next_note=? WHERE id=1",(ordinal+1,))
     return {"id":ident,"revision":1}
 
@@ -239,9 +252,11 @@ def edit_note(con,ident,revision,title,body,now):
             raise Rejected("BODY_MISSING")
         if row[2]==title and current[0]==body:
             raise Rejected("NO_CHANGE")
+        index_remove(con,int(ident[1:]),row[2],current[0])
         con.execute("UPDATE notes SET title=?,revision=revision+1,updated=? WHERE id=? AND revision=?",(title,now,ident,revision))
         if current[0]!=body:
             con.execute("UPDATE bodies SET body=? WHERE id=?",(body,ident))
+        index_add(con,int(ident[1:]),title,body)
     return {"id":ident,"revision":revision+1}
 
 
@@ -398,6 +413,10 @@ def delete_note(con,ident,revision,confirmed):
         if (con.execute("SELECT 1 FROM links WHERE source=?",(ident,)).fetchone()
                 or con.execute("SELECT 1 FROM links WHERE target=?",(ident,)).fetchone()):
             raise Rejected("UNLINK_NOTE_FIRST")
+        old=con.execute("SELECT n.ordinal,n.title,b.body FROM notes n JOIN bodies b ON b.id=n.id WHERE n.id=?",(ident,)).fetchone()
+        if old is None:
+            raise Rejected("BODY_MISSING")
+        index_remove(con,*old)
         con.execute("DELETE FROM notes WHERE id=?",(ident,))
     return {"id":ident,"deleted":True}
 
@@ -448,3 +467,59 @@ def relationship_catalog(con,ident,after=0,limit=100):
         return {"items":[{"id":r[0],"title":r[1],"folderId":r[2],
                     "outgoing":bool(r[4]),"incoming":bool(r[5])} for r in rows[:limit]],
                 "nextAfter":rows[limit-1][3] if len(rows)>limit else None}
+
+
+# Search returns detached metadata, never body text or FTS snippets.
+# The title/body index is contentless; tags retain their existing SQL rows.
+def _search_rows(rows,limit):
+    more=len(rows)>limit
+    return {"items":[dict(zip(("id","title","folderId","favorite","revision","createdAtMs","updatedAtMs"),
+                  (*r[:3],bool(r[3]),*r[4:7]))) for r in rows[:limit]],
+            "nextAfter":rows[limit-1][7] if more else None}
+
+def search(con,query,after=0,limit=100,favorites=False):
+    if (type(query) is not str or units(query)>160 or "\x00" in query or
+            not integer(after,0,MAX_ID) or not integer(limit,1,100) or type(favorites) is not bool):
+        raise Rejected("INVALID_SEARCH")
+    term=query.strip().lower()
+    columns="n.id,n.title,n.folder,n.favorite,n.revision,n.created,n.updated,n.ordinal"
+    condition="n.ordinal>? AND (?=0 OR n.favorite=1)"
+    with transaction(con):
+        require_schema(con)
+        if not term:
+            return _search_rows(con.execute(
+                "SELECT "+columns+" FROM notes n WHERE "+condition+" ORDER BY n.ordinal LIMIT ?",
+                (after,int(favorites),limit+1)).fetchall(),limit)
+        if term.startswith("#"):
+            return _search_rows(con.execute(
+                "SELECT "+columns+" FROM notes n WHERE "+condition+
+                " AND n.id IN (SELECT note FROM tags WHERE tag=?) ORDER BY n.ordinal LIMIT ?",
+                (after,int(favorites),term[1:].strip(),limit+1)).fetchall(),limit)
+        if len(term)>=3:
+            # Quoted FTS phrase: punctuation/operators are literal, not query syntax.
+            phrase='"'+term.replace('"','""')+'"'
+            rows=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
+                " AND (n.ordinal IN (SELECT rowid FROM note_search WHERE note_search MATCH ?)"
+                " OR n.id IN (SELECT note FROM tags WHERE instr(tag,?)>0)) ORDER BY n.ordinal LIMIT ?",
+                (after,int(favorites),phrase,term,limit+1)).fetchall()
+            return _search_rows(rows,limit)
+        # Trigram cannot match one/two code points. Read at most 16 candidate
+        # bodies per call; advance across nonmatches, even on an empty page.
+        candidates=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
+            " ORDER BY n.ordinal LIMIT ?",(after,int(favorites),SHORT_SCAN+1)).fetchall()
+        matches=[]
+        scanned=after
+        for row in candidates[:SHORT_SCAN]:
+            ident=row[0]
+            body=con.execute("SELECT body FROM bodies WHERE id=?",(ident,)).fetchone()
+            if body is None:
+                raise Rejected("BODY_MISSING")
+            tagmatch=con.execute("SELECT 1 FROM tags WHERE note=? AND instr(tag,?)>0",(ident,term)).fetchone()
+            if term in row[1].lower() or term in body[0].lower() or tagmatch:
+                if len(matches)==limit:
+                    # Do not consume the first unreturned match.
+                    return {**_search_rows(matches,limit),"nextAfter":scanned}
+                matches.append(row)
+            scanned=row[7]
+        return {**_search_rows(matches,limit),
+                "nextAfter":scanned if len(candidates)>SHORT_SCAN else None}

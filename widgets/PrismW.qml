@@ -442,7 +442,7 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.leftMargin: 2
                         anchors.rightMargin: 2
-                        text: "COLOR // SYNTAGMA"
+                        text: root.helpPage === "soul" && !root.indexOpen ? "COLOR // SOUL" : "COLOR // SYNTAGMA"
                         color: root.prismBorderColor
                         font.pixelSize: 9
                         horizontalAlignment: Text.AlignHCenter

@@ -58,6 +58,17 @@ Scope {
         return matches.length === 1 ? matches[0] : null;
     }
 
+    // A one-shot deadline also covers failure to start the helper.
+    Timer {
+        interval: 4000
+        running: observer.busy
+        repeat: false
+        onTriggered: {
+            observer.reason = "READER_TIMEOUT";
+            observer.status = "unavailable";
+            reader.running = false;
+        }
+    }
     Process {
         id: reader
         running: false
@@ -65,12 +76,14 @@ Scope {
             Quickshell.shellPath("services/tesseract/SwayOutputObservation.py")]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!observer.busy) return;
                 observer.received = this.text;
                 observer.streamSeen = true;
                 observer.finish();
             }
         }
         onExited: function(code, exitStatus) {
+            if (!observer.busy) return;
             observer.exitCode = exitStatus === 0 ? code : -1;
             observer.exitSeen = true;
             observer.finish();

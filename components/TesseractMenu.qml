@@ -35,6 +35,10 @@ SoulPopup {
     property string persistenceReadout: ""
     signal geometrySaveRequested(bool replaceOtherOutput)
     readonly property bool ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady
+    property bool observationSupported: false
+    property bool observationBusy: false
+    property string observationReadout: ""
+    signal observationRequested()
     property bool positionSupported: false
     property bool positionAvailable: false
     property bool positionCustom: false
@@ -214,6 +218,31 @@ SoulPopup {
                     width: parent.width
                     height: 1
                     color: Colors.magenta
+                }
+                SoulPopupText {
+                    visible: root.observationSupported
+                    width: parent.width
+                    text: "SWAYPX // OUTPUT SAMPLE"
+                    color: Colors.cyan
+                    font.pixelSize: 12
+                }
+                SoulPopupText {
+                    visible: root.observationSupported
+                    width: parent.width
+                    text: root.observationReadout
+                    color: Colors.white
+                    wrapMode: Text.Wrap
+                }
+                ActionButton {
+                    visible: root.observationSupported
+                    width: parent.width
+                    height: 30
+                    label: root.observationBusy ? "READING" : "REFRESH OUTPUT SAMPLE"
+                    accentColor: Colors.cyan
+                    available: root.ownerControlsActive && !root.observationBusy
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.observationRequested()
                 }
                 SoulPopupText {
                     width: parent.width

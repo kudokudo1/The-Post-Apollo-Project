@@ -73,6 +73,24 @@ test('census rate caches do not mix process births or unknown birth',()=>{
   assert.equal(row.cpuInstant,7);assert.equal(row.ioRate,0);
 });
 
+test('acquisition tickets preserve launch order and invalidate old mode epochs',()=>{
+  const begin=source.indexOf('    function issueHistoryTicket(');
+  const end=source.indexOf('    property bool detailProbeLoading:',begin);
+  assert.ok(begin>=0 && end>begin);
+  const ticket=new Function('let historyRequestSequence=0,historyEpoch=0;'+
+      source.slice(begin,end)+'return {issueHistoryTicket,historyTicketCurrent,advance:()=>{historyEpoch+=1}};')();
+  const first=ticket.issueHistoryTicket('snapshot'), second=ticket.issueHistoryTicket('mini');
+  assert.equal(first.sequence,1);assert.equal(second.sequence,2);
+  assert.equal(ticket.historyTicketCurrent(first,'mini'),false);
+  assert.equal(ticket.historyTicketCurrent(second,'mini'),true);
+  ticket.advance();
+  assert.equal(ticket.historyTicketCurrent(second,'mini'),false);
+  const third=ticket.issueHistoryTicket('mini');
+  assert.equal(third.sequence,3);assert.equal(ticket.historyTicketCurrent(third,'mini'),true);
+  assert.equal(ticket.historyTicketCurrent(null,'mini'),false);
+});
+
+
 test('census requires producer success marker and does not mistake partial output for success',()=>{
   const start=source.indexOf('    function snapshotOutputComplete(');
   const end=source.indexOf('    function parseSnapshot(',start);

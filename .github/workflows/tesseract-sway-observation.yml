@@ -1,0 +1,27 @@
+name: Tesseract Sway output observation
+on:
+  pull_request:
+    paths:
+      - 'services/tesseract/SwayOutput*'
+      - 'widgets/PrismW.qml'
+      - 'components/TesseractMenu.qml'
+      - 'shell.qml'
+      - 'tests/components/test_tesseract_sway_observation.py'
+      - '.github/workflows/tesseract-sway-observation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/tesseract/SwayOutput*'
+      - 'widgets/PrismW.qml'
+      - 'components/TesseractMenu.qml'
+      - 'shell.qml'
+      - 'tests/components/test_tesseract_sway_observation.py'
+      - '.github/workflows/tesseract-sway-observation.yml'
+permissions:
+  contents: read
+jobs:
+  read-only-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B -I tests/components/test_tesseract_sway_observation.py -v

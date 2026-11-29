@@ -488,14 +488,19 @@ with tempfile.TemporaryDirectory(prefix="cpu-combi-native-") as tmp:
 
 
 # Exact donor ordering routines: inactive publications do not maintain
-# display slots; short reopen appends current eligible newcomers, and
-# explicit mode entry still uses the existing full ranking.
+# display slots; the retained dormant ordering routines still behave as
+# before, but ordinary mode entry now explicitly refuses the retired KILL ID.
 start=source.index("    function buildKillTaskOrderPositions(")
 end=source.index("    // HUNTER answers two separate questions",start)
 ordering=source[start:end]
 assert "function onSnapshotOrdering(rows) {\n            appControlWindow.updateKillTaskOrderForSnapshot(rows);" in source
 assert "updateKillTaskOrderForSnapshot(taskRows);\n                fireKillRailOnce();" in source
-assert "&& selectedModeIndex !== killModeIndex)\n            rebuildKillTaskOrderSnapshot(killViewMode);" in source
+switch_start = source.index("    function switchMode(")
+switch_end = source.index("    function ", switch_start + 10)
+switch_source = source[switch_start:switch_end]
+assert "if (!isNavigableMode(newModeIndex))\n            return;" in switch_source
+assert "rebuildKillTaskOrderSnapshot(" not in switch_source
+assert "mode !== killModeIndex;" in source
 ordering_scene=r"""
 import QtQuick
 import Quickshell

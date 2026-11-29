@@ -64,6 +64,14 @@ QtObject {
             ? MiniBank.readProcess(miniHistoryBank, entry, metric) : [];
     }
 
+    function circularCpuStats(entry) {
+        if (sharedMiniController)
+            return sharedMiniController.circularCpuStats(entry);
+        const revision = presentationState.taskMiniHistoryRevision;
+        return circularMiniEnabled && miniHistoryBank
+            ? MiniBank.cpuStats(miniHistoryBank, entry) : null;
+    }
+
     function circularFavoriteHistory(identity) {
         if (sharedMiniController)
             return sharedMiniController.circularFavoriteHistory(identity);
@@ -418,7 +426,9 @@ QtObject {
             const exact = miniTaskLookup.byPid[String(sourcePid)];
             if (exact !== undefined && (!circularMiniEnabled
                     || (Number(source.startTicks || 0) > 0
-                        && Number(source.startTicks) === Number(exact.startTicks))))
+                        && Number(source.startTicks) === Number(exact.startTicks)
+                        && (!entry._favoriteRecord
+                            || persistentIdentity(exact) === identityForEntry(entry)))))
                 return exact;
             if (!entry._favoriteRecord)
                 return source;
@@ -648,10 +658,19 @@ QtObject {
         if (!source || !source._taskRecord)
             return [];
 
-        const exact = miniCpuHistoryByIdentity(identityForEntry(entry), source);
-        if (circularMiniEnabled && entry && entry._favoriteRecord && !exact.length)
-            return miniCpuHistoryByIdentity(identityForEntry(entry), null);
-        return exact;
+        const identity = identityForEntry(entry);
+        if (circularMiniEnabled && entry && entry._favoriteRecord) {
+            // Only an explicitly wrapped task Favorite may use persistent
+            // aggregate history. A retained old birth or a changed comm
+            // cannot masquerade as the currently bound Favorite.
+            const live = miniTaskLookup.byPid[String(source.pid || 0)];
+            const same = live && Number(source.startTicks || 0) > 0
+                && Number(live.startTicks) === Number(source.startTicks)
+                && persistentIdentity(live) === identity;
+            const exact = same ? miniCpuHistoryByIdentity(identity, live) : [];
+            return exact.length ? exact : miniCpuHistoryByIdentity(identity, null);
+        }
+        return miniCpuHistoryByIdentity(identity, source);
     }
 
     function miniHunterHistoryForEntry(entry) {

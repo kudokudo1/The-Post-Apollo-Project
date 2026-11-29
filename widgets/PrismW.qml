@@ -5,6 +5,7 @@ import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/prism/PrismIndex.js" as PrismIndex
 import "../components"
+import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 
 // PRISM // One reusable widget chassis, no separate dictionary data yet.
 // Geometry follows TASKS' three portrait levels. Its height cannot exceed
@@ -13,6 +14,15 @@ PanelWindow {
     id: root
     objectName: "prismWindow"
     property bool menuOpen: false
+    property var spatialRouter: null
+    // Standalone previews use the same local adapter. A mounted router's
+    // refusal never falls through to a second executor.
+    function submitSpatial(operation, args) {
+        const result = spatialRouter
+            ? spatialRouter.request("prism", operation, args)
+            : SpatialPolicy.dispatch(SpatialPolicy.localBackend(root, null), "prism", operation, args);
+        return result.accepted === true;
+    }
     property string chassisLevel: "compact"
     // The owning shell binds this to the actual Prism dock border color.
     property color prismBorderColor: Colors.white
@@ -67,6 +77,20 @@ PanelWindow {
     property bool positionLocked: false
     property bool dimensionLocked: false
     property var geometryStore: null
+    property var outputObserver: null
+    readonly property var observedOutput: outputObserver && root.screen
+        ? outputObserver.outputFor(root.screen.name) : null
+    readonly property string observationReadout: !outputObserver ? "OBSERVER UNAVAILABLE"
+        : outputObserver.status === "reading" ? "READING SWAY IPC"
+        : outputObserver.status === "unavailable" ? "UNAVAILABLE // " + outputObserver.reason
+        : outputObserver.status !== "sampled" ? "NOT SAMPLED"
+        : !observedOutput ? "CURRENT OUTPUT NOT FOUND IN SAMPLE"
+        : observedOutput.name + " // " + observedOutput.rect.width + " × " + observedOutput.rect.height
+          + " // SCALE " + observedOutput.scale + " // " + observedOutput.transform
+          + "\n" + (observedOutput.layerInventoryAvailable
+              ? observedOutput.layers.length + " LAYER ENTRIES" : "LAYER INVENTORY UNAVAILABLE")
+          + " // SAMPLED " + new Date(outputObserver.sampledAt).toLocaleTimeString()
+          + "\nREAD-ONLY SAMPLE // NOT PLACEMENT PROOF"
     property bool geometryRecovered: false
     property bool keepOpen: false
     property bool startupReopen: false
@@ -235,10 +259,10 @@ PanelWindow {
         return false;
     }
     function expandChassis() {
-        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, 1));
+        return submitSpatial("size", {level: TasksChassisPolicy.step(chassisLevel, 1)});
     }
     function collapseChassis() {
-        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, -1));
+        return submitSpatial("size", {level: TasksChassisPolicy.step(chassisLevel, -1)});
     }
 
     implicitWidth: frameWidth + glowGutter * 2
@@ -361,10 +385,10 @@ PanelWindow {
                     var dx = mouse.x - pressX;
                     var dy = mouse.y - pressY;
                     var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
-                    if (mouse.button === Qt.RightButton && !moved) root.resetPosition();
+                    if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
                     else if (mouse.button === Qt.LeftButton && moved)
-                        root.requestPosition(captured.left + dx,
-                            captured.screenHeight - captured.bottom - captured.height + dy);
+                        root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
+                            y: captured.screenHeight - captured.bottom - captured.height + dy});
                 }
             }
 
@@ -457,6 +481,13 @@ PanelWindow {
             compactTop: prismHeader.height + 6
             expandedTop: 6
             currentSize: root.chassisLevel
+            observationSupported: !!root.outputObserver
+            observationBusy: root.outputObserver ? root.outputObserver.busy : false
+            observationReadout: root.observationReadout
+            onObservationRequested: {
+                if (root.menuOpen && root.tesseractOpen && !descendantOpen && root.outputObserver)
+                    root.outputObserver.refresh();
+            }
             ownerGeometryReady: root.geometryReady
             lifecycleSupported: true
             keepOpen: root.keepOpen
@@ -485,10 +516,11 @@ PanelWindow {
                   + " // X " + root.positionLeft + " / Y "
                   + (root.usableScreenHeight - root.positionBottom - root.implicitHeight)
             onPositionRequested: function(horizontal, vertical) {
-                if (!descendantOpen) root.requestPositionPreset(horizontal, vertical);
+                if (!descendantOpen && root.screen) root.submitSpatial("preset", {
+                    output: root.screen.name, horizontal: horizontal, vertical: vertical});
             }
             onPositionResetRequested: {
-                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.resetPosition();
+                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.submitSpatial("reset", {});
             }
             sizeOptions: [
                 { id: "compact", label: "COMPACT" },
@@ -496,7 +528,7 @@ PanelWindow {
                 { id: "large", label: "LARGE" }
             ]
             onSizeRequested: function(level) {
-                if (!descendantOpen) root.requestChassisLevel(level);
+                if (!descendantOpen) root.submitSpatial("size", {level: level});
             }
             onCloseRequested: root.tesseractOpen = false
         }

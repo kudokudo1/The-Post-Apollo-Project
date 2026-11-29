@@ -213,6 +213,13 @@ PanelWindow {
         }
     }
 
+    // One spatial request executor for the enrolled Tesseract widgets.
+    TesseractBackend.SpatialRequestRouter {
+        id: sharedSpatialRouter
+        prismOwner: prismWindow
+        companyOwner: companyNetworkWindow
+    }
+
     // Single ownership coordinator for the initial Git/Hospital pilot.
     // Existing property readers remain compatible with the shared owner.
     KeyboardOwnershipCoordinator {
@@ -1109,6 +1116,7 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                spatialRouter: sharedSpatialRouter
                 screen: shellRoot.screen
                 dockCenterX: shellRoot.margins.left + leftModules.x
                              + companyNetworkHost.x + companyNetworkButton.width / 2
@@ -1671,10 +1679,13 @@ PanelWindow {
 
     // One writer for the geometry preferences of all opted-in widgets.
     TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
+    TesseractBackend.SwayOutputObserver { id: swayOutputObserver }
 
     PrismW {
         id: prismWindow
+        spatialRouter: sharedSpatialRouter
         geometryStore: widgetGeometryStore
+        outputObserver: swayOutputObserver
         screen: shellRoot.screen
         // The widget's frame/title/dividers share the mounted Prism button's
         // actual border identity. This is one binding, not a second palette.

@@ -45,7 +45,7 @@ systemd-run --user --wait --pipe --collect \
   /usr/bin/python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-scope \
   2>&1 | tee -a "${RUNNER_TEMP}/kill-user-manager.log"
 for kind in SERVICE SCOPE; do
-  for controller in CPU SWAP TASKS; do
+  for controller in CPU SWAP TASKS IO; do
     grep -Fx "KILL_USER_MANAGER_${kind}_${controller}_REAL_ROUNDTRIP" "${RUNNER_TEMP}/kill-user-manager.log"
   done
 done

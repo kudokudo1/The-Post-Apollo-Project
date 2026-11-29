@@ -8303,13 +8303,6 @@ PanelWindow {
         if (selectedResultIsApplication())
             rememberCurrentAppSelection();
 
-        // KILL may have been hidden while telemetry kept changing. Re-rank once
-        // before its ScriptModel becomes the visible ListView model; after that,
-        // live telemetry updates values without moving existing delegates.
-        if (newModeIndex === killModeIndex
-                && selectedModeIndex !== killModeIndex)
-            rebuildKillTaskOrderSnapshot(killViewMode);
-
         selectedModeIndex = newModeIndex;
         modeRailCursorIndex = newModeIndex;
         restoreInputForMode(selectedModeIndex);
@@ -8340,10 +8333,9 @@ PanelWindow {
                 || selectedModeIndex === systemModeIndex)
             refreshKillMonitor();
 
-        if (selectedModeIndex === killModeIndex
-                || (selectedModeIndex === favoritesModeIndex
-                    && (hasTaskFavorites()
-                        || favoritesScopeMode === favoritesScopeCombi)))
+        if (selectedModeIndex === favoritesModeIndex
+                && (hasTaskFavorites()
+                    || favoritesScopeMode === favoritesScopeCombi))
             refreshTaskManager();
 
         if (selectedModeIndex === favoritesModeIndex
@@ -13413,7 +13405,7 @@ PanelWindow {
                                     || killMiniGraphBox.sourceItem
                                 return metricKey !== "normal"
                                     ? taskGraphController.miniHunterHistoryForEntry(live)
-                                    : taskGraphController.miniCpuHistoryByIdentity(killMiniGraphBox.taskIdentity, live)
+                                    : taskGraphController.miniCpuHistory(killMiniGraphBox.rowItem)
                             }
                             readMetricHistory: function(key) {
                                 const live = taskGraphController.liveTaskForMiniGraph(killMiniGraphBox.rowItem)

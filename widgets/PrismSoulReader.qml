@@ -33,6 +33,8 @@ Item {
     onVisibleChanged: if (!visible) tesseractOpen = false
     property string chapterId: "favorites"
     readonly property var currentChapter: Origins.chapter(entry, chapterId)
+    readonly property bool projectorExhibitActive: expanded && !selfHelp && subjectId === "artifact"
+        && currentChapter !== null && currentChapter.kind === "exhibit" && currentChapter.id === "projector"
     readonly property real railWidth: Math.min(112, Math.max(0, Math.floor((width - 6) * 0.34)))
 
     function resetReading() {
@@ -98,7 +100,7 @@ Item {
             anchors.bottomMargin: 2
             anchors.left: parent.left
             anchors.right: parent.right
-            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
+            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.projectorExhibitActive ? "NATIVE ARTWORK EXHIBIT" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
             color: Colors.white
             font.pixelSize: 9
             elide: Text.ElideRight
@@ -314,8 +316,15 @@ Item {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
+                        Loader {
+                            objectName: "prismProjectorExhibitLoader"
+                            width: prose.width
+                            active: reader.visible && reader.projectorExhibitActive
+                            visible: active
+                            sourceComponent: PrismProjectorExhibit { width: prose.width }
+                        }
                         Repeater {
-                            model: Origins.blocks(reader.selfHelp
+                            model: reader.projectorExhibitActive ? [] : Origins.blocks(reader.selfHelp
                                 ? "Soul contains creator commentary and design relationships. The header Soul button switches between the excerpt and full commentary. Tesseract expands only this reading surface. Middle-click or hold the cube for dimension management."
                                 : reader.expanded && reader.currentChapter ? reader.currentChapter.text : reader.entry.excerpt)
                             delegate: GohuText {

@@ -576,3 +576,113 @@ with tempfile.TemporaryDirectory(prefix="cpu-order-native-") as tmp:
     print(result.stdout)
     if result.returncode or "CPU_P3B_ORDER_PASS" not in result.stdout or "CPU_P3B_ORDER_FAIL" in result.stdout:
         raise SystemExit("Native KILL ordering lifecycle witness failed")
+
+
+# Extract the two real legacy delegate lookup bindings. The shared row is
+# represented by its activation flag; provider lookups are counted.
+def legacy_binding(anchor,prop):
+    start=source.index("readonly property var "+prop+": {",source.index(anchor))
+    end=source.index("\n                        }",start)
+    binding=source[start:end+len("\n                        }")]
+    assert "sharedKillRow.active || !appControlWindow.menuOpen" in binding
+    return binding
+
+legacy_graph=legacy_binding("id: killMiniGraphBox","sourceItem")
+legacy_text=legacy_binding("id: resultNameGlowBox","liveTaskItem")
+legacy_scene=r"""
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: appControlWindow
+    property bool menuOpen: true
+    readonly property int killModeIndex: 7
+    property int taskMiniHistoryRevision: 0
+    property var liveRow: ({pid:10,cpu:20})
+    property var audit: ({reads:0})
+    property int phase: 0
+    property int baseline: 0
+    property var modelData: ({pid:10,cpu:1})
+    function favoriteSourceItem(entry) { return entry; }
+    QtObject { id: sharedKillRow; property bool active: true }
+    QtObject {
+        id: taskGraphController
+        function liveTaskForMiniGraph(entry) {
+            appControlWindow.audit.reads++;
+            return appControlWindow.liveRow;
+        }
+    }
+    QtObject {
+        id: legacyGraph
+        property var rowItem: appControlWindow.modelData
+        property int sourceMode: appControlWindow.killModeIndex
+        """+legacy_graph+r"""
+    }
+    QtObject {
+        id: legacyText
+        property var sourceItem: appControlWindow.modelData
+        property int sourceMode: appControlWindow.killModeIndex
+        """+legacy_text+r"""
+    }
+    function check(ok,message) {
+        if(!ok){console.error("CPU_P4A_LEGACY_FAIL "+message);Qt.exit(1);return false;}
+        return true;
+    }
+    Timer {
+        interval: 50; running: true; repeat: true
+        onTriggered: {
+            switch(appControlWindow.phase){
+            case 0:
+                if(!appControlWindow.check(legacyGraph.sourceItem.cpu===1 &&
+                    legacyText.liveTaskItem.cpu===1 && appControlWindow.audit.reads===0,
+                    "shared row active: legacy fallback without lookup"))return;
+                for(let i=0;i<30;i++){
+                    appControlWindow.liveRow=({pid:10,cpu:30+i});
+                    appControlWindow.taskMiniHistoryRevision++;
+                }
+                break;
+            case 1:
+                if(!appControlWindow.check(appControlWindow.audit.reads===0,
+                    "hidden legacy bindings do not track graph revisions"))return;
+                sharedKillRow.active=false;
+                break;
+            case 2:
+                if(!appControlWindow.check(legacyGraph.sourceItem.cpu===59 &&
+                    legacyText.liveTaskItem.cpu===59 &&
+                    appControlWindow.audit.reads>0,"visible legacy row resumes current live lookup"))return;
+                appControlWindow.menuOpen=false;
+                break;
+            case 3:
+                if(!appControlWindow.check(legacyGraph.sourceItem.cpu===1 &&
+                    legacyText.liveTaskItem.cpu===1,"closed fallback"))return;
+                appControlWindow.baseline=appControlWindow.audit.reads;
+                appControlWindow.liveRow=({pid:10,cpu:88});
+                appControlWindow.taskMiniHistoryRevision++;
+                break;
+            case 4:
+                if(!appControlWindow.check(appControlWindow.audit.reads===appControlWindow.baseline,
+                    "closed legacy row ignores revisions"))return;
+                appControlWindow.menuOpen=true;
+                break;
+            case 5:
+                if(!appControlWindow.check(legacyGraph.sourceItem.cpu===88 &&
+                    legacyText.liveTaskItem.cpu===88,"reopen legacy row resolves latest"))return;
+                console.log("CPU_P4A_LEGACY_PASS"); Qt.quit(); return;
+            }
+            appControlWindow.phase++;
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory(prefix="cpu-legacy-row-native-") as tmp:
+    base=Path(tmp)
+    qml=base/"legacy.qml"
+    qml.write_text(legacy_scene)
+    env=os.environ.copy()
+    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
+        d=base/key;d.mkdir(mode=0o700);env[key]=str(d)
+    env.update(QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")
+    result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=12,check=False)
+    print(result.stdout)
+    if result.returncode or "CPU_P4A_LEGACY_PASS" not in result.stdout or "CPU_P4A_LEGACY_FAIL" in result.stdout:
+        raise SystemExit("Native legacy row lookup witness failed")

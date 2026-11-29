@@ -714,18 +714,14 @@ Scope {
 
         if (!miniProbeNeeded) {
             let started = sequence ? Date.now() : 0;
+            let accepted = true;
             if (graph.circularMiniEnabled) {
                 const ticket = sampler.snapshotHistoryTicket;
-                const accepted = sampler.historyTicketCurrent(ticket, "snapshot")
+                accepted = sampler.historyTicketCurrent(ticket, "snapshot")
                     && graph.appendCircularMiniBatch(snapshotRows, snapshotRows,
                         [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
                         ticket.sequence, true);
-                if (accepted) {
-                    if (sequence) snapshotStage("mini-bank", sequence, started, count);
-                    histories.taskMiniHistoryRevision += 1;
-                    histories.taskMiniDisplayRevision += 1;
-                    if (sequence) snapshotStage("history-revisions", sequence, started, count);
-                }
+                if (accepted && sequence) snapshotStage("mini-bank", sequence, started, count);
             } else {
                 graph.updateMiniCpuHistories(snapshotRows);
                 if (sequence) snapshotStage("cpu-history", sequence, started, count);
@@ -733,7 +729,7 @@ Scope {
                 graph.updateMiniHunterMetricHistories(snapshotRows);
                 if (sequence) snapshotStage("hunter-history", sequence, started, count);
             }
-            if (!graph.circularMiniEnabled) {
+            if (accepted) {
                 started = sequence ? Date.now() : 0;
                 histories.taskMiniHistoryRevision += 1;
                 histories.taskMiniDisplayRevision += 1;

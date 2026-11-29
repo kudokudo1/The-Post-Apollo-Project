@@ -617,6 +617,10 @@ Scope {
     // Both consumers read the authoritative graph-history state.
     // Each visible consumer contributes its own demand. CPU++ no longer
     // relies on AppControl to request immutable history publication.
+    // Review candidate is inactive in the installed shell. Only one
+    // storage path receives any given publication.
+    property bool circularMiniCandidateEnabled: false
+    property double circularMiniPublicationSequence: 0
     property bool donorGraphVisible: false
     readonly property bool graphVisible: cpuVisible || donorGraphVisible
     property int graphMetricMode: 0
@@ -637,11 +641,13 @@ Scope {
     HunterPresentation {
         id: hunter
         presentationState: histories
+        miniHistoryReader: graph
         metricMode: root.graphMetricMode
     }
 
     TaskGraphController {
         id: graph
+        circularMiniEnabled: root.circularMiniCandidateEnabled
         presentationState: histories
         telemetry: sampler
         hunterPresentation: hunter
@@ -670,6 +676,7 @@ Scope {
     HunterPresentation {
         id: cpuHunter
         presentationState: cpuHistories
+        miniHistoryReader: cpuGraph
     }
     TaskGraphController {
         id: cpuGraph
@@ -706,11 +713,18 @@ Scope {
 
         if (!miniProbeNeeded) {
             let started = sequence ? Date.now() : 0;
-            graph.updateMiniCpuHistories(snapshotRows);
-            if (sequence) snapshotStage("cpu-history", sequence, started, count);
-            started = sequence ? Date.now() : 0;
-            graph.updateMiniHunterMetricHistories(snapshotRows);
-            if (sequence) snapshotStage("hunter-history", sequence, started, count);
+            if (graph.circularMiniEnabled) {
+                graph.appendCircularMiniBatch(snapshotRows, snapshotRows,
+                    [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
+                    ++circularMiniPublicationSequence, true);
+                if (sequence) snapshotStage("mini-bank", sequence, started, count);
+            } else {
+                graph.updateMiniCpuHistories(snapshotRows);
+                if (sequence) snapshotStage("cpu-history", sequence, started, count);
+                started = sequence ? Date.now() : 0;
+                graph.updateMiniHunterMetricHistories(snapshotRows);
+                if (sequence) snapshotStage("hunter-history", sequence, started, count);
+            }
             started = sequence ? Date.now() : 0;
             histories.taskMiniHistoryRevision += 1;
             histories.taskMiniDisplayRevision += 1;
@@ -730,14 +744,22 @@ Scope {
 
     function publishMiniSamples(input) {
         const samples = Array.isArray(input) ? input : [];
-        if (!samples.length) return;
+        if (graph.circularMiniEnabled && !miniProbeNeeded) return;
+        if (!samples.length && !graph.circularMiniEnabled) return;
         const timed = miniTraceEnabled;
         let started = timed ? Date.now() : 0;
-        graph.updateMiniCpuHistories(samples);
-        if (timed) miniStage("mini-cpu-history", started);
-        started = timed ? Date.now() : 0;
-        graph.updateMiniHunterMetricHistories(samples);
-        if (timed) miniStage("mini-hunter-history", started);
+        if (graph.circularMiniEnabled) {
+            graph.appendCircularMiniBatch(rows, samples,
+                [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
+                ++circularMiniPublicationSequence, false);
+            if (timed) miniStage("mini-bank", started);
+        } else {
+            graph.updateMiniCpuHistories(samples);
+            if (timed) miniStage("mini-cpu-history", started);
+            started = timed ? Date.now() : 0;
+            graph.updateMiniHunterMetricHistories(samples);
+            if (timed) miniStage("mini-hunter-history", started);
+        }
         started = timed ? Date.now() : 0;
         histories.taskMiniHistoryRevision += 1;
         histories.taskMiniDisplayRevision += 1;

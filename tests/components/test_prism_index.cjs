@@ -79,8 +79,12 @@ test("structural glows reuse the Prism button spectrum",()=>{
     assert.doesNotMatch(halo,/ctx\.putImageData\(/);
     assert.match(widget,/borderVisible: false/);
     assert.match(widget,/border\.width: 1/);
-    assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,5);
-    assert.equal((widget.match(/divider: true/g)||[]).length,2);
+    assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,6);
+    assert.equal((widget.match(/divider: true/g)||[]).length,3);
+    const soulDivider=widget.slice(widget.indexOf('objectName: "prismSoulModeDivider"'),widget.indexOf("id: prismBody"));
+    assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "soul"/);
+    assert.match(soulDivider,/color: Colors.cyan/);
+    assert.match(soulDivider,/PrismBorderGlow\s*\{ anchors.fill: parent; divider: true \}/);
     assert.match(file("components/qmldir"),/PrismBorderGlow 1.0 PrismBorderGlow.qml/);
 });
 

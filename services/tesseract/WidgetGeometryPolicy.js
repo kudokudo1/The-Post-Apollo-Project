@@ -1,19 +1,21 @@
 .pragma library
 
-// Presentation preferences only. Never execute a command or reopen a window.
+// Presentation preferences only. Visibility intent is data; only the mounted widget owner acts.
 // Requested coordinates are output-local logical pixels, not observed margins.
-var version = 1;
+var version = 2;
 var maxBytes = 16384;
 var widgetIds = ["prism"]; // Explicit owner registration; expand with migrations.
 var sizeLevels = ["compact", "expanded", "large"];
 
 function record(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)
-            || Object.keys(value).sort().join(",") !== "dimensionLocked,level,position,positionLocked")
+            || Object.keys(value).sort().join(",") !== "dimensionLocked,keepOpen,level,position,positionLocked,startupReopen")
         return null;
     if (sizeLevels.indexOf(value.level) < 0
             || typeof value.positionLocked !== "boolean"
-            || typeof value.dimensionLocked !== "boolean") return null;
+            || typeof value.dimensionLocked !== "boolean"
+            || typeof value.keepOpen !== "boolean"
+            || typeof value.startupReopen !== "boolean") return null;
     var pos = value.position;
     if (pos !== null) {
         if (!pos || typeof pos !== "object" || Array.isArray(pos)
@@ -25,7 +27,8 @@ function record(value) {
     }
     if (value.positionLocked && pos === null) return null;
     return { level: value.level, position: pos,
-             positionLocked: value.positionLocked, dimensionLocked: value.dimensionLocked };
+             positionLocked: value.positionLocked, dimensionLocked: value.dimensionLocked,
+             keepOpen: value.keepOpen, startupReopen: value.startupReopen };
 }
 
 function initialDocument() { return { version: version, records: {} }; }
@@ -33,7 +36,7 @@ function initialDocument() { return { version: version, records: {} }; }
 function validate(doc) {
     if (!doc || typeof doc !== "object" || Array.isArray(doc))
         return { ok: false, reason: "INVALID_DOCUMENT" };
-    if (doc.version !== version)
+    if (doc.version !== 1 && doc.version !== version)
         return { ok: false, reason: "UNSUPPORTED_VERSION" };
     if (Object.keys(doc).sort().join(",") !== "records,version"
             || !doc.records || typeof doc.records !== "object" || Array.isArray(doc.records))
@@ -43,7 +46,18 @@ function validate(doc) {
     for (var i = 0; i < ids.length; i++) {
         var id = ids[i];
         if (widgetIds.indexOf(id) < 0) return { ok: false, reason: "UNKNOWN_WIDGET" };
-        var normalized = record(doc.records[id]);
+        var input = doc.records[id];
+        // V1 has no lifecycle consent. Migrate in memory only; explicit
+        // save writes V2 to the same path. Reject V1 with extra fields.
+        if (doc.version === 1) {
+            if (!input || typeof input !== "object" || Array.isArray(input)
+                    || Object.keys(input).sort().join(",") !== "dimensionLocked,level,position,positionLocked")
+                return { ok: false, reason: "INVALID_RECORD" };
+            input = { level: input.level, position: input.position,
+                positionLocked: input.positionLocked, dimensionLocked: input.dimensionLocked,
+                keepOpen: false, startupReopen: false };
+        }
+        var normalized = record(input);
         if (!normalized) return { ok: false, reason: "INVALID_RECORD" };
         clean.records[id] = normalized;
     }
@@ -75,8 +89,10 @@ function forOutput(doc, id, output) {
     if (!value) return null;
     if (value.position && value.position.output !== output)
         return { level: value.level, position: null, positionLocked: false,
-                 dimensionLocked: value.dimensionLocked, positionDeferred: true };
+                 dimensionLocked: value.dimensionLocked, keepOpen: value.keepOpen,
+                 startupReopen: value.startupReopen, positionDeferred: true };
     return { level: value.level, position: value.position,
              positionLocked: value.positionLocked, dimensionLocked: value.dimensionLocked,
+             keepOpen: value.keepOpen, startupReopen: value.startupReopen,
              positionDeferred: false };
 }

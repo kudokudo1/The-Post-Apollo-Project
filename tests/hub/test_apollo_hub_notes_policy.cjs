@@ -93,7 +93,7 @@ assert.equal(policy.parse(raw).document.notes[0].revision,2);
 assert.equal(policy.parse("{garbage").reason,"INVALID_JSON");
 assert.equal(policy.parse("").reason,"INVALID_FILE");
 assert.equal(policy.parse("x".repeat(1048577)).reason,"INVALID_FILE");
-assert.equal(policy.parse(JSON.stringify({version:3,nextId:1,notes:[]})).reason,
+assert.equal(policy.parse(JSON.stringify({version:4,nextId:1,notes:[]})).reason,
              "UNSUPPORTED_VERSION");
 assert.equal(policy.parse(JSON.stringify({version:1,nextId:1,notes:[{
     id:"n1",title:"A",body:"",revision:1,createdAtMs:1,updatedAtMs:1
@@ -229,5 +229,48 @@ for(let i=1;i<=8;i++){
 }
 assert.equal(policy.createFolder(deep,parent,"Too deep").reason,"FOLDER_DEPTH_LIMIT");
 assert.equal(policy.parse(policy.serialize(legacy)).document.version,1);
+
+// N2b metadata is explicit, independent of folder placement and source body.
+const tags=policy.parseTags("Forest,  Architecture");
+assert.equal(JSON.stringify(tags),'["forest","architecture"]');
+assert.equal(policy.parseTags("forest, FOREST"),null);
+assert.equal(policy.parseTags("#forest"),null);
+assert.equal(policy.parseTags("a,,b"),null);
+assert.equal(policy.parseTags("x".repeat(33)),null);
+const tagged=policy.setNoteMetadata(legacy,"n1",1,tags,true,time+1);
+assert.equal(tagged.ok,true);
+assert.equal(tagged.document.version,3);
+assert.equal(legacy.version,1);
+assert.equal(tagged.document.notes[0].body,"Preserve this");
+assert.equal(tagged.document.notes[0].folderId,null);
+assert.equal(tagged.document.notes[0].revision,2);
+assert.equal(policy.setNoteMetadata(tagged.document,"n1",1,[],false,time+2).reason,"STALE_REVISION");
+assert.equal(policy.setNoteMetadata(tagged.document,"n1",2,tags,true,time+2).reason,"NO_CHANGE");
+assert.equal(policy.setNoteMetadata(tagged.document,"n1",2,["Forest"],true,time+2).reason,"INVALID_NOTE_METADATA");
+assert.equal(policy.search("ready",tagged.document,"#forest",true).length,1);
+assert.equal(policy.search("ready",tagged.document,"#for",true).length,0);
+assert.equal(policy.search("ready",tagged.document,"architecture").length,1);
+const taggedFolder=policy.createFolder(tagged.document,null,"Plans");
+assert.equal(taggedFolder.document.version,3);
+const relocated=policy.moveNote(taggedFolder.document,"n1",2,"f1",time+2);
+assert.equal(relocated.document.notes[0].favorite,true);
+assert.equal(relocated.document.notes[0].tags[0],"forest");
+const retitled=policy.update(relocated.document,"n1",3,"Original","Edited",time+3);
+assert.equal(retitled.document.notes[0].tags[1],"architecture");
+assert.equal(retitled.document.notes[0].folderId,"f1");
+const extraNote=policy.create(retitled.document,"Other","Body",time+4);
+assert.equal(extraNote.document.notes[1].favorite,false);
+assert.equal(policy.search("ready",extraNote.document,"",true).length,1);
+assert.equal(policy.search("error",extraNote.document,"",true).length,0);
+const restoredMeta=policy.parse(policy.serialize(extraNote.document));
+assert.equal(restoredMeta.ok,true);
+assert.equal(restoredMeta.document.notes[0].favorite,true);
+const malformedMeta=JSON.parse(policy.serialize(extraNote.document));
+malformedMeta.notes[0].tags=["forest","forest"];
+assert.equal(policy.validate(malformedMeta).reason,"INVALID_NOTE_METADATA");
+const v2tagged=policy.setNoteMetadata(sub.document,"n1",1,["work"],false,time+5);
+assert.equal(v2tagged.document.version,3);
+assert.equal(v2tagged.document.folders.length,2);
+assert.equal(v2tagged.document.notes[0].tags[0],"work");
 
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");

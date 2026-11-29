@@ -28,11 +28,19 @@ Item {
     property bool moveOpen: false
     property string pendingMoveTarget: ""
     property bool fileContextHidden: false
+    property bool favoritesOnly: false
+    property bool metadataOpen: false
+    property bool openedFavorite: false
+    property var openedTags: []
+    property bool draftFavorite: false
+    readonly property var draftTags: NotesPolicy.parseTags(tagInput.text)
+    readonly property bool metadataDirty: metadataOpen && (draftFavorite !== openedFavorite || tagInput.text !== openedTags.join(", "))
     readonly property var folders: notesSnapshot && Array.isArray(notesSnapshot.folders) ? notesSnapshot.folders : []
     readonly property var currentFolder: NotesPolicy.folderById(folders,selectedFolderId)
     readonly property bool searching: searchInput.text.trim().length > 0
     readonly property var visibleEntries: !fullNotebookMode ? entries
-        : !visible || editorOpen ? [] : searching && notesStore
+        : !visible || editorOpen ? [] : favoritesOnly && notesStore
+            ? (notesSnapshot ? notesStore.searchFavorites(searchInput.text) : []) : searching && notesStore
             ? (notesSnapshot ? notesStore.searchNotes(searchInput.text) : [])
             : NotesPolicy.folderRows(entries,folders,currentFolder ? selectedFolderId : null)
     readonly property var moveTargets: fullNotebookMode && moveOpen
@@ -66,7 +74,7 @@ Item {
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
     readonly property bool typing:
-        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus
+        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus
     onTypingChanged: textFocusChanged(typing)
 
     readonly property bool titleValid:
@@ -79,7 +87,7 @@ Item {
     readonly property bool draftDirty:
         titleInput.text !== openedTitle || bodyInput.text !== openedBody
     readonly property bool canSave:
-        writable && editorOpen && titleValid && bodyValid
+        writable && editorOpen && !metadataOpen && titleValid && bodyValid
         && (openedId === "" || draftDirty)
     readonly property string statusLine: {
         if (fileBusy) return "NOTES // " + feedback;
@@ -167,6 +175,11 @@ Item {
         draftFolderId = "";
         openedFolderId = "";
         moveOpen = false;
+        metadataOpen = false;
+        openedFavorite = false;
+        openedTags = [];
+        draftFavorite = false;
+        tagInput.text = "";
         openedRevision = 0;
         openedTitle = "";
         openedBody = "";
@@ -199,6 +212,8 @@ Item {
         clearEditor();
         openedId = detail.id;
         openedFolderId = detail.folderId || "";
+        openedFavorite = detail.favorite === true;
+        openedTags = detail.tags || [];
         openedRevision = detail.revision;
         openedTitle = detail.title;
         openedBody = detail.body;
@@ -210,6 +225,7 @@ Item {
     function exitEditor() {
         if (!editorOpen || pendingAction !== "" || fileBusy)
             return;
+        if (metadataOpen) { closeMetadata(); return; }
         if (moveOpen) { moveOpen = false; return; }
         if (draftDirty && !discardArmed) {
             discardArmed = true;
@@ -218,6 +234,35 @@ Item {
             return;
         }
         clearEditor();
+    }
+
+    function beginMetadata() {
+        if (!writable || !editorOpen || openedId === "" || draftDirty || moveOpen) return;
+        draftFavorite = openedFavorite;
+        tagInput.text = openedTags.join(", ");
+        metadataOpen = true;
+    }
+    function closeMetadata() {
+        if (pendingAction !== "") return;
+        if (metadataDirty && !discardArmed) {
+            discardArmed = true;
+            feedback = "PRESS BACK AGAIN TO DISCARD TAG EDITS";
+            return;
+        }
+        metadataOpen = false;
+        discardArmed = false;
+        tagInput.focus = false;
+        feedback = "";
+    }
+    function saveMetadata() {
+        if (!writable || !metadataOpen || draftDirty || draftTags === null || !metadataDirty) return;
+        pendingAction = "metadata";
+        discardArmed = false;
+        deleteArmed = false;
+        if (!notesStore.saveNoteMetadata(openedId,openedRevision,draftTags,draftFavorite)) {
+            pendingAction = "";
+            feedback = notesStore.lastRejection || "METADATA SAVE REJECTED";
+        }
     }
 
     function saveDraft() {
@@ -244,7 +289,7 @@ Item {
     }
 
     function deleteNote() {
-        if (!writable || openedId === "")
+        if (!writable || openedId === "" || metadataOpen)
             return;
         if (!deleteArmed) {
             deleteArmed = true;
@@ -270,7 +315,7 @@ Item {
         feedback = "";
     }
     function beginFolderEdit(kind) {
-        if (!writable || editorOpen || searching || folderEdit !== "") return;
+        if (!writable || editorOpen || searching || favoritesOnly || folderEdit !== "") return;
         if (kind === "rename" && !currentFolder) return;
         folderEdit = kind;
         folderEditId = currentFolder ? currentFolder.id : "";
@@ -299,7 +344,7 @@ Item {
         }
     }
     function deleteCurrentFolder() {
-        if (!writable || !currentFolder || searching || folderEdit !== "" ||
+        if (!writable || !currentFolder || searching || favoritesOnly || folderEdit !== "" ||
                 currentFolder.total !== 0 || currentFolder.children !== 0) return;
         if (!folderDeleteArmed || folderDeleteId !== currentFolder.id || folderDeleteRevision !== currentFolder.revision) {
             folderDeleteArmed = true;
@@ -358,6 +403,18 @@ Item {
                 if (action === "folder-delete") selectedFolderId = folderEditId;
                 cancelFolderEdit();
                 feedback = "FOLDER SAVED";
+            } else if (action === "metadata") {
+                const updated = notesStore.getNote(openedId);
+                if (updated && updated.revision === openedRevision + 1 &&
+                        updated.favorite === draftFavorite &&
+                        JSON.stringify(updated.tags) === JSON.stringify(draftTags)) {
+                    openedRevision = updated.revision;
+                    openedFavorite = updated.favorite;
+                    openedTags = updated.tags;
+                    metadataOpen = false;
+                    tagInput.focus = false;
+                    feedback = "TAGS / FAVORITE SAVED";
+                } else feedback = "METADATA NOT VERIFIED";
             } else if (action === "move") {
                 const updated = notesStore.getNote(openedId);
                 if (updated && updated.revision === openedRevision + 1 && (updated.folderId || "") === pendingMoveTarget) {
@@ -395,6 +452,7 @@ Item {
             bodyInput.focus = false;
             searchInput.focus = false;
             folderNameInput.focus = false;
+            tagInput.focus = false;
             folderDeleteArmed = false;
             if (fileBusy) {
                 fileContextHidden = true;
@@ -516,7 +574,7 @@ Item {
             GohuText {
                 width: parent.width
                 height: 18
-                text: notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
+                text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
                 color: Colors.cyan
                 elide: Text.ElideLeft
                 textFormat: Text.PlainText
@@ -530,21 +588,21 @@ Item {
                 ActionButton {
                     width: 38; height: parent.height
                     label: "UP"
-                    available: notesMini.writable && notesMini.currentFolder !== null
+                    available: notesMini.writable && !notesMini.favoritesOnly && notesMini.currentFolder !== null
                     onLeftClicked: notesMini.navigateFolder(notesMini.currentFolder.parentId || "")
                 }
                 ActionButton {
                     width: 68; height: parent.height
                     label: "+ FOLDER"
                     labelPixelSize: 10
-                    available: notesMini.writable && !notesMini.searching
+                    available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly
                     onLeftClicked: notesMini.beginFolderEdit("create")
                 }
                 ActionButton {
                     width: 64; height: parent.height
                     label: "RENAME"
                     labelPixelSize: 10
-                    available: notesMini.writable && !notesMini.searching && notesMini.currentFolder !== null
+                    available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly && notesMini.currentFolder !== null
                     onLeftClicked: notesMini.beginFolderEdit("rename")
                 }
                 ActionButton {
@@ -552,7 +610,7 @@ Item {
                     label: notesMini.folderDeleteArmed ? "YES" : "DEL"
                     destructive: true
                     accentColor: Colors.red
-                    available: notesMini.writable && !notesMini.searching && notesMini.currentFolder !== null &&
+                    available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly && notesMini.currentFolder !== null &&
                         notesMini.currentFolder.total === 0 && notesMini.currentFolder.children === 0
                     onLeftClicked: notesMini.deleteCurrentFolder()
                 }
@@ -562,6 +620,12 @@ Item {
                     label: "NO"
                     onLeftClicked: { notesMini.folderDeleteArmed = false; notesMini.feedback = ""; }
                 }
+            }
+            ActionButton {
+                width: parent.width; height: 25
+                label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"
+                available: notesMini.writable && notesMini.folderEdit === ""
+                onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; }
             }
             Row {
                 visible: notesMini.folderEdit !== ""
@@ -641,7 +705,7 @@ Item {
                         color: Colors.white
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        text: (noteRow.modelData.kind === "folder" ? "▸ " : "") + String(noteRow.modelData.title || "")
+                        text: (noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || "")
                     }
                     GohuText {
                         width: parent.width
@@ -653,7 +717,7 @@ Item {
                         opacity: 0.7
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        text: notesMini.searching && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " + String(noteRow.modelData.preview || "") : String(noteRow.modelData.preview || "")
+                        text: ((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || "")
                     }
                 }
             }
@@ -672,7 +736,7 @@ Item {
                   : notesMini.storeState === "loading" ? "LOADING NOTES..."
                   : notesMini.storeState === "unsupported" ? "UNSUPPORTED FILE"
                   : notesMini.storeState === "error" ? "STORAGE LOCKED"
-                  : notesMini.searching ? "NO MATCHING NOTES" : "EMPTY FOLDER // NEW OR IMPORT"
+                  : notesMini.favoritesOnly ? "NO MATCHING FAVORITES" : notesMini.searching ? "NO MATCHING NOTES" : "EMPTY FOLDER // NEW OR IMPORT"
         }
     }
 
@@ -716,7 +780,7 @@ Item {
                     maximumLength: 120
                     selectByMouse: true
                     clip: true
-                    enabled: notesMini.writable
+                    enabled: notesMini.writable && !notesMini.metadataOpen
                     onAccepted: notesMini.saveDraft()
                     Keys.onEscapePressed: function(event) {
                         notesMini.exitEditor();
@@ -807,11 +871,17 @@ Item {
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
-                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
+                available: notesMini.writable && !notesMini.metadataOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
+            ActionButton {
+                width: 64; height: parent.height
+                label: notesMini.openedFavorite ? "★ TAGS" : "☆ TAGS"
+                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen
+                onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
+            }
             GohuText {
-                width: Math.max(0,parent.width-69)
+                width: Math.max(0,parent.width-138)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
@@ -838,7 +908,7 @@ Item {
 
             Flickable {
                 id: bodyFlick
-                visible: !notesMini.previewMode && !notesMini.moveOpen
+                visible: !notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen
                 anchors.fill: parent
                 anchors.margins: 4
                 clip: true
@@ -872,7 +942,7 @@ Item {
         Loader {
             anchors.fill: bodyFrame
             anchors.margins: 5
-            active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen
+            active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen
             sourceComponent: Component {
                 Flickable {
                     id: renderedFlick
@@ -911,6 +981,58 @@ Item {
                 labelPixelSize: 10
                 available: notesMini.writable && modelData.id !== notesMini.openedFolderId
                 onLeftClicked: notesMini.moveOpenedNote(modelData.id)
+            }
+        }
+        Column {
+            anchors.fill: bodyFrame
+            anchors.margins: 6
+            visible: notesMini.metadataOpen
+            spacing: 6
+            GohuText {
+                width: parent.width
+                text: "TAGS // COMMA SEPARATED"
+                color: Colors.cyan
+                wrapMode: Text.WordWrap
+            }
+            Rectangle {
+                width: parent.width; height: 32
+                color: Colors.black
+                border.color: tagInput.activeFocus ? Colors.magenta : Colors.cyan
+                TextInput {
+                    id: tagInput
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    color: Colors.white
+                    selectByMouse: true
+                    clip: true
+                    maximumLength: 512
+                    enabled: notesMini.writable
+                    Keys.onEscapePressed: function(event) { notesMini.closeMetadata(); event.accepted=true; }
+                }
+            }
+            GohuText {
+                width: parent.width
+                text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
+                color: notesMini.draftTags === null ? Colors.orange : Colors.cyan
+                wrapMode: Text.WordWrap
+            }
+            ActionButton {
+                width: parent.width; height: 30
+                label: notesMini.draftFavorite ? "★ FAVORITE" : "☆ NOT FAVORITE"
+                available: notesMini.writable
+                onLeftClicked: notesMini.draftFavorite = !notesMini.draftFavorite
+            }
+            ActionButton {
+                width: parent.width; height: 30
+                label: "SAVE TAGS / FAVORITE"
+                available: notesMini.writable && notesMini.metadataDirty && notesMini.draftTags !== null && !notesMini.draftDirty
+                onLeftClicked: notesMini.saveMetadata()
+            }
+            ActionButton {
+                width: parent.width; height: 30
+                label: notesMini.discardArmed ? "DISCARD" : "BACK"
+                available: notesMini.pendingAction === ""
+                onLeftClicked: notesMini.closeMetadata()
             }
         }
         Row {
@@ -979,7 +1101,7 @@ Item {
                 accentColor: Colors.red
                 labelPixelSize: 9
                 label: notesMini.deleteArmed ? "YES" : "DEL"
-                available: notesMini.writable && notesMini.openedId !== ""
+                available: notesMini.writable && !notesMini.metadataOpen && notesMini.openedId !== ""
                 onLeftClicked: notesMini.deleteNote()
             }
         }

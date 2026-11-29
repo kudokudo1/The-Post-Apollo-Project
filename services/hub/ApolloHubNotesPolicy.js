@@ -12,6 +12,8 @@ var MAX_PREVIEW_LENGTH = 160;
 var MAX_FOLDERS = 100;
 var MAX_FOLDER_DEPTH = 8;
 var MAX_FOLDER_NAME = 80;
+var MAX_TAGS = 12;
+var MAX_TAG_LENGTH = 32;
 
 function emptyDocument() {
     return {version:1, nextId:1, notes:[]};
@@ -77,7 +79,7 @@ function folderDepth(folders,id) {
     return depth;
 }
 function validFolderTarget(doc,id) {
-    return id===null || (doc.version===2 && folderById(doc.folders,id)!==null);
+    return id===null || (doc.version>=2 && folderById(doc.folders,id)!==null);
 }
 function validateFolders(doc) {
     if (!integerInRange(doc.nextFolderId,1,MAX_NEXT_ID) ||
@@ -104,12 +106,32 @@ function validateFolders(doc) {
             return {ok:false,reason:"INVALID_FOLDER_TREE"};
     return {ok:true,reason:""};
 }
+function validTag(tag) {
+    return typeof tag==="string" && tag.length>0 && tag.length<=MAX_TAG_LENGTH &&
+        tag.trim()===tag && tag.toLowerCase()===tag &&
+        !/[\x00-\x1f\x7f,#]/.test(tag);
+}
+function validTags(tags) {
+    if (!Array.isArray(tags) || tags.length>MAX_TAGS) return false;
+    var seen=Object.create(null);
+    for (var i=0;i<tags.length;i++) {
+        if (!validTag(tags[i]) || seen[tags[i]]) return false;
+        seen[tags[i]]=true;
+    }
+    return true;
+}
+function parseTags(text) {
+    if (typeof text!=="string" || text.length>512) return null;
+    if (!text.trim()) return [];
+    var tags=text.split(",").map(function(t){return t.trim().toLowerCase();});
+    return validTags(tags)?tags:null;
+}
 function validate(doc) {
     if (!doc || typeof doc !== "object" || Array.isArray(doc))
         return {ok:false,reason:"INVALID_DOCUMENT"};
-    if (doc.version !== 1 && doc.version !== 2)
+    if (doc.version !== 1 && doc.version !== 2 && doc.version !== 3)
         return {ok:false,reason:"UNSUPPORTED_VERSION"};
-    if (doc.version===2) {
+    if (doc.version>=2) {
         var folderCheck=validateFolders(doc);
         if (!folderCheck.ok) return folderCheck;
     }
@@ -123,8 +145,10 @@ function validate(doc) {
         var note = doc.notes[i];
         if (!validNote(note))
             return {ok:false,reason:"INVALID_NOTE"};
-        if (doc.version===2 && !validFolderTarget(doc,note.folderId))
+        if (doc.version>=2 && !validFolderTarget(doc,note.folderId))
             return {ok:false,reason:"INVALID_NOTE_FOLDER"};
+        if (doc.version===3 && (typeof note.favorite!=="boolean" || !validTags(note.tags)))
+            return {ok:false,reason:"INVALID_NOTE_METADATA"};
         if (Object.prototype.hasOwnProperty.call(seen,note.id))
             return {ok:false,reason:"DUPLICATE_ID"};
         seen[note.id] = true;
@@ -139,10 +163,11 @@ function clone(doc) {
     var result={version:doc.version,nextId:doc.nextId,notes:doc.notes.map(function(n) {
         var row={id:n.id,title:n.title,body:n.body,revision:n.revision,
                 createdAtMs:n.createdAtMs,updatedAtMs:n.updatedAtMs};
-        if (doc.version===2) row.folderId=n.folderId;
+        if (doc.version>=2) row.folderId=n.folderId;
+        if (doc.version===3) {row.favorite=n.favorite; row.tags=n.tags.slice();}
         return row;
     })};
-    if (doc.version===2) {
+    if (doc.version>=2) {
         result.nextFolderId=doc.nextFolderId;
         result.folders=doc.folders.map(function(f) {return {id:f.id,name:f.name,parentId:f.parentId,revision:f.revision};});
     }
@@ -183,7 +208,8 @@ function create(doc,titleValue,bodyValue,nowMs,folderId) {
     var next=clone(doc);
     next.notes.push({id:"n"+next.nextId,title:title,body:body,revision:1,
                      createdAtMs:nowMs,updatedAtMs:nowMs});
-    if (next.version===2) next.notes[next.notes.length-1].folderId=folderId;
+    if (next.version>=2) next.notes[next.notes.length-1].folderId=folderId;
+    if (next.version===3) {next.notes[next.notes.length-1].favorite=false; next.notes[next.notes.length-1].tags=[];}
     next.nextId++;
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
@@ -213,7 +239,8 @@ function update(doc,id,expectedRevision,titleValue,bodyValue,nowMs) {
     next.notes[index]={id:current.id,title:title,body:body,
                        revision:current.revision+1,
                        createdAtMs:current.createdAtMs,updatedAtMs:nowMs};
-    if (next.version===2) next.notes[index].folderId=current.folderId;
+    if (next.version>=2) next.notes[index].folderId=current.folderId;
+    if (next.version===3) {next.notes[index].favorite=current.favorite; next.notes[index].tags=current.tags.slice();}
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
@@ -307,6 +334,36 @@ function moveNote(doc,id,expectedRevision,folderId,nowMs) {
     next.notes[index].updatedAtMs=nowMs;
     return folderResult(next);
 }
+// Metadata upgrades are explicit. Older readers fail closed on v3.
+function setNoteMetadata(doc,id,expectedRevision,tags,favorite,nowMs) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    if (!validTags(tags) || typeof favorite!=="boolean")
+        return {ok:false,reason:"INVALID_NOTE_METADATA"};
+    var index=doc.notes.findIndex(function(n){return n.id===id;});
+    if (index<0) return {ok:false,reason:"UNKNOWN_ID"};
+    var current=doc.notes[index];
+    if (current.revision!==expectedRevision) return {ok:false,reason:"STALE_REVISION"};
+    if ((current.favorite===true)===favorite && JSON.stringify(current.tags||[])===JSON.stringify(tags))
+        return {ok:false,reason:"NO_CHANGE"};
+    if (current.revision>=MAX_REVISION) return {ok:false,reason:"REVISION_EXHAUSTED"};
+    if (!integerInRange(nowMs,current.updatedAtMs,Number.MAX_SAFE_INTEGER))
+        return {ok:false,reason:"INVALID_TIME"};
+    var next=clone(doc);
+    if (next.version===1) {
+        next.nextFolderId=1; next.folders=[];
+        next.notes.forEach(function(n){n.folderId=null;});
+    }
+    if (next.version<3) {
+        next.version=3;
+        next.notes.forEach(function(n){n.favorite=false; n.tags=[];});
+    }
+    next.notes[index].tags=tags.slice();
+    next.notes[index].favorite=favorite;
+    next.notes[index].revision++;
+    next.notes[index].updatedAtMs=nowMs;
+    return folderResult(next);
+}
 function folderPath(folders,id) {
     var parts=[], count=0;
     while (id!==null && id!=="" && count++<MAX_FOLDER_DEPTH) {
@@ -331,9 +388,10 @@ function displayList(storageState,doc,issue) {
     var items=usable ? doc.notes.map(function(n) {
         var preview=n.body.replace(/\s+/g," ").trim().slice(0,MAX_PREVIEW_LENGTH);
         return {id:n.id,title:n.title,preview:preview,revision:n.revision,
-                updatedAtMs:n.updatedAtMs,folderId:doc.version===2?n.folderId:null};
+                updatedAtMs:n.updatedAtMs,folderId:doc.version>=2?n.folderId:null,
+                favorite:doc.version===3?n.favorite:false,tags:doc.version===3?n.tags.slice():[]};
     }) : [];
-    var folders=usable && doc.version===2 ? doc.folders.map(function(f) {
+    var folders=usable && doc.version>=2 ? doc.folders.map(function(f) {
         var count=0;
         for (var i=0;i<doc.notes.length;++i) {
             var id=doc.notes[i].folderId;
@@ -360,17 +418,21 @@ function displayList(storageState,doc,issue) {
 }
 
 // Search confirmed bodies, not truncated previews. Return compact rows only.
-function search(storageState,doc,query) {
+function search(storageState,doc,query,favoritesOnly) {
     var listing=displayList(storageState,doc,"");
     if (typeof query !== "string" || query.length > 160) return [];
     var term=query.trim().toLowerCase();
-    if (!term || !listing.items.length) return listing.items;
+    var candidates=listing.items.filter(function(n){return favoritesOnly!==true || n.favorite===true;});
+    if (!term || !candidates.length) return candidates;
     var matched=Object.create(null);
     doc.notes.forEach(function(n) {
-        if (n.title.toLowerCase().indexOf(term)>=0 ||
-                n.body.toLowerCase().indexOf(term)>=0) matched[n.id]=true;
+        var tags=n.tags||[];
+        if (term.charAt(0)==="#") {
+            if (tags.indexOf(term.slice(1).trim())>=0) matched[n.id]=true;
+        } else if (n.title.toLowerCase().indexOf(term)>=0 || n.body.toLowerCase().indexOf(term)>=0 ||
+                tags.some(function(t){return t.indexOf(term)>=0;})) matched[n.id]=true;
     });
-    return listing.items.filter(function(n) { return matched[n.id]===true; });
+    return candidates.filter(function(n) { return matched[n.id]===true; });
 }
 
 // Limited inert Markdown preview. Only fixed tags; never interpret user HTML,
@@ -423,5 +485,6 @@ function detail(storageState,doc,id) {
         return null;
     var note=doc.notes.find(function(n) { return n.id===id; });
     return note ? {id:note.id,title:note.title,body:note.body,
-                   revision:note.revision,updatedAtMs:note.updatedAtMs,folderId:doc.version===2?note.folderId:null} : null;
+                   revision:note.revision,updatedAtMs:note.updatedAtMs,folderId:doc.version>=2?note.folderId:null,
+                   favorite:doc.version===3?note.favorite:false,tags:doc.version===3?note.tags.slice():[]} : null;
 }

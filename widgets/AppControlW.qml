@@ -1988,42 +1988,6 @@ PanelWindow {
     // Exact visible spacing between app rows and their neighboring edges.
     property int appSelectorRowGap: 6
 
-    // Only the KILL selector uses the shared process card. Other selector
-    // modes (including wrapped Favorites) retain their existing delegate.
-    QtObject {
-        id: appKillRowController
-        readonly property int killViewMode: appControlWindow.killViewMode
-        readonly property int killViewHunter: appControlWindow.killViewHunter
-        readonly property int hunterMetricMode: appControlWindow.hunterMetricMode
-        readonly property int hunterMetricCombined: appControlWindow.hunterMetricCombined
-        readonly property string metricKey: ["combined","cpu","mem","io","age"][hunterMetricMode]
-        readonly property int miniHistoryRevision: appControlWindow.taskMiniDisplayRevision
-        readonly property int miniHistoryLimit: appControlWindow.taskMiniHistoryLimit
-        readonly property int miniScrollDuration: appControlWindow.taskMiniGraphScrollDuration
-        readonly property var miniGeometry: graphHistory
-        function isProtected(row) { return appControlWindow.taskRequiresDangerUnlock(row); }
-        function hunterMetricAccent() { return appControlWindow.hunterMetricAccent(); }
-        function taskGlyph(row) { return appControlWindow.monitorResultIcon(row); }
-        function lockMode(row,action) { return appControlWindow.taskDangerUnlockMode(row); }
-        function taskDisplayName(row) { return appControlWindow.resultDisplayName(row,appControlWindow.killModeIndex); }
-        function taskRowMetric(row) {
-            if (killViewMode === killViewHunter) return appControlWindow.hunterMetricReason(row);
-            return "CPU " + Number(row.cpu || 0).toFixed(1) + "% • MEM " + Number(row.mem || 0).toFixed(1) + "%";
-        }
-        function isTaskFavorite(row) { return appControlWindow.isFavoriteItem(row,appControlWindow.killModeIndex); }
-        function toggleTaskFavorite(row) { appControlWindow.toggleFavorite(row,appControlWindow.killModeIndex); }
-        function miniHistory(row,key) {
-            const live = taskGraphController.liveTaskForMiniGraph(row) || row;
-            return key === "normal"
-                ? taskGraphController.miniCpuHistoryByIdentity(taskGraphController.identityForEntry(row),live)
-                : taskGraphController.miniHunterHistoryForMetric(live,key);
-        }
-        function miniRange(key) { return key === "io" ? 0.25 : key === "age" ? 1.0 : 5.0; }
-        function miniMetricRange(key) { return appControlWindow.hunterMetricRangeForKey(key); }
-    }
-
-
-
     // Keep the selected application stable while cycling through modes.
     property string rememberedAppKey: ""
 
@@ -12818,48 +12782,11 @@ PanelWindow {
                     && appControlWindow.hoveredResultIndex === index
                 z: isSelected || isHovered ? 10 : 0
 
-                Loader {
-                    id: sharedKillRow
-                    anchors.fill: parent
-                    active: appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-                        && !!resultDelegate.modelData && !!resultDelegate.modelData._taskRecord
-                    sourceComponent: ProcessTargetRow {
-                        entry: resultDelegate.modelData
-                        controller: appKillRowController
-                        // Keep a small margin for edge glow while scrolling.
-                        presentationActive: appControlWindow.menuOpen
-                            && resultDelegate.y + resultDelegate.height + 12 > resultList.contentY
-                            && resultDelegate.y - 12 < resultList.contentY + resultList.height
-                        selected: resultDelegate.isSelected
-                        hovered: resultDelegate.isHovered
-                        leftInset: appControlWindow.appSelectorRowGap
-                        rightInset: (resultList.width - resultScrollTrack.x) + appControlWindow.appSelectorRowGap
-                        onSelectedRequested: {
-                            appControlWindow.modeRailFocused = false;
-                            appControlWindow.detailFocused = false;
-                            appControlWindow.keyboardActive = false;
-                            appControlWindow.hoveredResultIndex = resultDelegate.index;
-                            appControlWindow.selectedResultIndex = resultDelegate.index;
-                            appControlWindow.resetDetailActionSelection();
-                            appControlWindow.activateSelectedResult();
-                        }
-                        onFavoriteHovered: {
-                            appControlWindow.keyboardActive = false;
-                            appControlWindow.modeRailFocused = false;
-                            appControlWindow.detailFocused = false;
-                            appControlWindow.hoveredResultIndex = resultDelegate.index;
-                            appControlWindow.selectedResultIndex = resultDelegate.index;
-                        }
-                        onFavoriteSelectedRequested: appControlWindow.selectedResultIndex = resultDelegate.index
-                    }
-                }
-
-                // The old multi-mode card is not a hidden sibling of the
-                // shared KILL card. Instantiate it only for the other modes.
+                // The remaining modes share the existing multi-mode card.
                 Loader {
                     id: legacyResultRow
                     anchors.fill: parent
-                    active: !sharedKillRow.active
+                    active: appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex
                     sourceComponent: Item {
                         Rectangle {
                     id: resultButton
@@ -12935,9 +12862,8 @@ PanelWindow {
                         readonly property var sourceItem: {
                             // Make the revision an explicit dependency so this
                             // binding re-resolves the live row on every snapshot.
-                            // The shared KILL row owns its own live display.
-                            // A hidden legacy row must not subscribe to graph ticks.
-                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                            // Closed rows must not subscribe to graph ticks.
+                            if (!appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return appControlWindow.favoriteSourceItem(rowItem) || rowItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
@@ -12946,7 +12872,7 @@ PanelWindow {
                                    || rowItem;
                         }
                         readonly property bool showingTask:
-                            !sharedKillRow.active && sourceMode === appControlWindow.killModeIndex
+                            sourceMode === appControlWindow.killModeIndex
                             && taskIdentity.length > 0
                         readonly property color accent:
                             appControlWindow.selectedModeIndex
@@ -13710,7 +13636,7 @@ PanelWindow {
                             // Force this binding to re-resolve on every task
                             // snapshot. FAVORITES wrappers do not themselves
                             // own live CPU/MEM/PID fields.
-                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                            if (!appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return sourceItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;

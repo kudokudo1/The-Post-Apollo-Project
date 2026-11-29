@@ -800,3 +800,104 @@ with tempfile.TemporaryDirectory(prefix="cpu-exclusive-row-native-") as tmp:
     print(result.stdout)
     if result.returncode or "CPU_P4A_ROW_PASS" not in result.stdout or "CPU_P4A_ROW_FAIL" in result.stdout:
         raise SystemExit("Native exclusive row lifecycle witness failed")
+
+
+# Exact shared-row demand and host viewport expressions; synthetic visual
+# objects test the binding lifecycle without mounting process actions.
+row_source=(ROOT/"widgets/appcontrol/ProcessTargetRow.qml").read_text()
+cpu_source=(ROOT/"widgets/cpuplus/CpuPlusKillWorkspace.qml").read_text()
+def demand_expression(text,anchor):
+    start=text.index("presentationActive:",text.index(anchor))
+    end=text.index("selected:",start)
+    return text[start+len("presentationActive:"):end].strip()
+app_demand=demand_expression(source,"id: sharedKillRow")
+cpu_demand=demand_expression(cpu_source,"delegate: ProcessTargetRow")
+assert "readonly property bool renderActive: visible && presentationActive" in row_source
+assert "showingTask: root.renderActive" in row_source
+assert "historyRevision: root.renderActive ? root.controller.miniHistoryRevision : -1" in row_source
+assert row_source.count("layer.enabled: root.renderActive")==4
+assert "visible: root.renderActive && (root.selected || root.hovered)" in row_source
+demand_scene=r"""
+import QtQuick
+import QtQuick.Window
+import Quickshell
+ShellRoot {
+    id: appControlWindow
+    property bool menuOpen: true
+    property int phase: 0
+    QtObject { id: workspace; property bool active: true }
+    Window {
+        visible: true
+        width: 320
+        height: 240
+    Item { id: resultList; property real contentY: 0; height: 100 }
+    Item { id: targets; property real contentY: 0; height: 100 }
+    Item { id: resultDelegate; y: 50; height: 50 }
+    Item {
+        id: donor
+        property bool presentationActive: """+app_demand+r"""
+        readonly property bool renderActive: visible && presentationActive
+    }
+    Item {
+        id: recipient
+        y: resultDelegate.y
+        height: resultDelegate.height
+        property bool presentationActive: """+cpu_demand+r"""
+        readonly property bool renderActive: visible && presentationActive
+    }
+    }
+    function check(want,message) {
+        if(donor.renderActive===want && recipient.renderActive===want)return true;
+        console.error("CPU_G6A_DEMAND_FAIL "+message+" donor="+donor.renderActive+" recipient="+recipient.renderActive+" visible="+donor.visible+"/"+recipient.visible+" demand="+donor.presentationActive+"/"+recipient.presentationActive);Qt.exit(1);return false;
+    }
+    Timer {
+        interval: 50; running: true; repeat:true
+        onTriggered: {
+            switch(appControlWindow.phase){
+            case 0:
+                if(!appControlWindow.check(true,"visible row"))return;
+                resultDelegate.y=108;break;
+            case 1:
+                if(!appControlWindow.check(true,"12px glow margin"))return;
+                resultDelegate.y=113;break;
+            case 2:
+                if(!appControlWindow.check(false,"offscreen bottom"))return;
+                resultList.contentY=100;targets.contentY=100;break;
+            case 3:
+                if(!appControlWindow.check(true,"scroll into view"))return;
+                resultDelegate.y=37;break;
+            case 4:
+                if(!appControlWindow.check(false,"offscreen top"))return;
+                resultDelegate.y=45;break;
+            case 5:
+                if(!appControlWindow.check(true,"top edge bleed"))return;
+                appControlWindow.menuOpen=false;workspace.active=false;break;
+            case 6:
+                if(!appControlWindow.check(false,"host closed"))return;
+                appControlWindow.menuOpen=true;workspace.active=true;
+                donor.visible=false;recipient.visible=false;break;
+            case 7:
+                if(!appControlWindow.check(false,"hidden item"))return;
+                donor.visible=true;recipient.visible=true;break;
+            case 8:
+                if(!appControlWindow.check(true,"restore active row"))return;
+                console.log("CPU_G6A_DEMAND_PASS");Qt.quit();return;
+            }
+            appControlWindow.phase++;
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory(prefix="cpu-g6a-native-") as tmp:
+    base=Path(tmp)
+    qml=base/"demand.qml"
+    qml.write_text(demand_scene)
+    env=os.environ.copy()
+    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
+        d=base/key;d.mkdir(mode=0o700);env[key]=str(d)
+    env.update(QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")
+    result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=12,check=False)
+    print(result.stdout)
+    if result.returncode or "CPU_G6A_DEMAND_PASS" not in result.stdout or "CPU_G6A_DEMAND_FAIL" in result.stdout:
+        raise SystemExit("Native viewport effect demand witness failed")

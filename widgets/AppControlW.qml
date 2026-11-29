@@ -13224,6 +13224,10 @@ PanelWindow {
                     sourceComponent: ProcessTargetRow {
                         entry: resultDelegate.modelData
                         controller: appKillRowController
+                        // Keep a small margin for edge glow while scrolling.
+                        presentationActive: appControlWindow.menuOpen
+                            && resultDelegate.y + resultDelegate.height + 12 > resultList.contentY
+                            && resultDelegate.y - 12 < resultList.contentY + resultList.height
                         selected: resultDelegate.isSelected
                         hovered: resultDelegate.isHovered
                         leftInset: appControlWindow.appSelectorRowGap

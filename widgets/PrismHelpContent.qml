@@ -81,6 +81,12 @@ Item {
         }
     }
 
+    PrismSoulReader {
+        anchors.fill: parent
+        anchors.margins: 14
+        visible: help.page === "soul"
+    }
+
     Flickable {
         id: atlas
         objectName: "prismAtlas"

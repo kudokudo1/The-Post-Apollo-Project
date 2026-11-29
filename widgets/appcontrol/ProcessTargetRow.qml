@@ -12,6 +12,10 @@ Item {
     required property var controller
     property bool selected: false
     property bool hovered: false
+    // Hosts supply viewport demand (including glow bleed); visibility alone
+    // does not exclude delegates clipped by a ListView.
+    property bool presentationActive: true
+    readonly property bool renderActive: visible && presentationActive
     property real leftInset: 6
     property real rightInset: 6
     signal selectedRequested()
@@ -40,6 +44,7 @@ Item {
             anchors.fill: parent
             spread: 3
             z: -1
+            visible: root.renderActive && (root.selected || root.hovered)
             opacity: root.selected || root.hovered ? 0.45 : 0.0
             color: Colors.red
         }
@@ -55,7 +60,7 @@ Item {
             font.pixelSize: 11
             color: clicker.pressed ? Colors.black
                  : root.selected || root.hovered ? Colors.orange : Colors.red
-            layer.enabled: !clicker.pressed
+            layer.enabled: root.renderActive && !clicker.pressed
             layer.effect: DropShadow {
                 radius: 6
                 samples: 5
@@ -73,7 +78,7 @@ Item {
             font.pixelSize: 8
             color: root.controller.lockMode(root.entry, "") !== ""
                 ? Colors.white : Colors.magenta
-            layer.enabled: visible
+            layer.enabled: root.renderActive && visible
             layer.effect: DropShadow { radius: 3; samples: 3; opacity: 0.24; color: protectedLock.color; transparentBorder: true }
         }
 
@@ -85,7 +90,7 @@ Item {
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
-            layer.enabled: !clicker.pressed && !root.selected && !root.hovered
+            layer.enabled: root.renderActive && !clicker.pressed && !root.selected && !root.hovered
             layer.effect: DropShadow { radius: 6; samples: 6; opacity: 0.38; color: Colors.red; transparentBorder: true }
             GohuText {
                 width: parent.width
@@ -133,7 +138,8 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 2
                 geometry: root.controller.miniGeometry
-                historyRevision: root.controller.miniHistoryRevision
+                showingTask: root.renderActive
+                historyRevision: root.renderActive ? root.controller.miniHistoryRevision : -1
                 historyLimit: root.controller.miniHistoryLimit
                 scrollDuration: root.controller.miniScrollDuration
                 taskIdentity: String(root.entry.pid || 0) + "|" + String(root.entry.startTicks || 0) + "|" + String(root.entry.comm || "")
@@ -169,7 +175,7 @@ Item {
                 color: root.favorite ? (root.accent === Colors.red ? Colors.magenta : root.accent)
                       : star.removalFlash ? Colors.black : Colors.white
                 opacity: root.favorite || star.removalFlash ? 1 : 0.62
-                layer.enabled: true
+                layer.enabled: root.renderActive
                 layer.effect: DropShadow {
                     radius: root.favorite || star.removalFlash ? 8 : 5
                     samples: 5

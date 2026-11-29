@@ -148,3 +148,13 @@ for depth in range(3,9):
 refuse(lambda:store.create_folder(con,p,"Too deep"),"FOLDER_DEPTH_LIMIT")
 con.close()
 print("Notes N3b: explicit folder CRUD, moves, metadata, directed links, guarded deletes and rollback PASS")
+
+# Explicit root-depth boundary, independent of the earlier fixture.
+con=sqlite3.connect(":memory:")
+store.rehearse_import(con,{"version":1,"nextId":1,"notes":[]})
+parent=None
+for i in range(8):
+    parent=store.create_folder(con,parent,"Level "+str(i+1))["id"]
+refuse(lambda:store.create_folder(con,parent,"Ninth"),"FOLDER_DEPTH_LIMIT")
+assert len(store.folder_catalog(con))==8
+con.close()

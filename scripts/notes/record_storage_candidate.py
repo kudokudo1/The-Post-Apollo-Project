@@ -291,6 +291,8 @@ def create_folder(con,parent,name):
             if row is None:
                 raise Rejected("INVALID_FOLDER_TREE")
             cursor=row[0]
+        if len(seen)>=8:
+            raise Rejected("FOLDER_DEPTH_LIMIT")
         if con.execute("SELECT count(*) FROM folders").fetchone()[0]>=100:
             raise Rejected("FOLDER_CAPACITY")
         meta=con.execute("SELECT next_folder FROM meta WHERE id=1").fetchone()

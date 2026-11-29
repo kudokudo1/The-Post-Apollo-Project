@@ -24,7 +24,13 @@ SoulPopup {
     property bool positionLocked: false
     property bool dimensionLocked: false
     signal locksRequested(bool lockPosition, bool lockDimensions)
-    readonly property bool ownerControlsActive: contextActive && open && !descendantOpen
+    property bool ownerGeometryReady: true
+    property bool persistenceSupported: false
+    property bool persistenceAvailable: false
+    property bool persistenceDeferred: false
+    property string persistenceReadout: ""
+    signal geometrySaveRequested(bool replaceOtherOutput)
+    readonly property bool ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady
     property bool positionSupported: false
     property bool positionAvailable: false
     property bool positionCustom: false
@@ -248,7 +254,7 @@ SoulPopup {
                             height: 28
                             label: modelData.label
                             accentColor: Colors.magenta
-                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked
+                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady
                             acceptedButtons: Qt.LeftButton
                             keyboardActivationSignal: "leftClicked"
                             Accessible.name: "Move owner to " + modelData.label
@@ -262,7 +268,7 @@ SoulPopup {
                     height: 30
                     label: "RESET TO DOCK"
                     accentColor: Colors.yellow
-                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked
+                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.positionResetRequested()
@@ -319,6 +325,31 @@ SoulPopup {
                     text: "Locks block manual changes. Screen bounds may still adjust the effective geometry."
                     color: Colors.white
                     wrapMode: Text.Wrap
+                }
+                SoulPopupText {
+                    visible: root.persistenceSupported
+                    width: parent.width
+                    text: "PERSISTENCE"
+                    color: Colors.magenta
+                    font.pixelSize: 12
+                }
+                SoulPopupText {
+                    visible: root.persistenceSupported
+                    width: parent.width
+                    text: root.persistenceReadout
+                    color: Colors.cyan
+                    wrapMode: Text.Wrap
+                }
+                ActionButton {
+                    visible: root.persistenceSupported
+                    width: parent.width
+                    height: 30
+                    label: root.persistenceDeferred ? "REPLACE SAVED OUTPUT" : "SAVE GEOMETRY"
+                    accentColor: root.persistenceDeferred ? Colors.yellow : Colors.green
+                    available: root.persistenceAvailable && root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.geometrySaveRequested(root.persistenceDeferred)
                 }
                 SoulPopupText {
                     width: parent.width

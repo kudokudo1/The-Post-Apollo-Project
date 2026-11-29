@@ -6,8 +6,38 @@ test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 : "${RUNNER_TEMP:?}" "${GITHUB_WORKSPACE:?}" "${GITHUB_RUN_ID:?}" "${GITHUB_RUN_ATTEMPT:?}"
 test "$(id -u)" -ne 0
 # Hosted VM provisioning only, not part of the product or test helper.
+uid="$(id -u)"
+manager_unit="user@${uid}.service"
+manager_group="/sys/fs/cgroup/user.slice/user-${uid}.slice/${manager_unit}"
+# The runner's user manager may lack io delegation even when the host has io.
+# Provision only its exact instance, with a runtime-only drop-in on this VM.
+grep -qw io /sys/fs/cgroup/cgroup.controllers
 sudo -n loginctl enable-linger "$(id -un)"
-sudo -n systemctl start "user@$(id -u).service"
+sudo -n systemctl start "$manager_unit"
+if ! grep -qw io "$manager_group/cgroup.controllers"; then
+  # Do not restart the unit hosting this script or its runner process.
+  if grep -Fq "/${manager_unit}/" /proc/self/cgroup; then
+    echo "Refusing to restart the current execution group" >&2
+    exit 1
+  fi
+  test "$GITHUB_RUN_ID" -eq "$GITHUB_RUN_ID"
+  test "$GITHUB_RUN_ATTEMPT" -eq "$GITHUB_RUN_ATTEMPT"
+  dropin_dir="/run/systemd/system/${manager_unit}.d"
+  dropin="$dropin_dir/99-post-apollo-io-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.conf"
+  sudo -n test ! -e "$dropin"
+  sudo -n install -d -m 0755 "$dropin_dir"
+  printf '%s\n' '[Service]' 'Delegate=cpu cpuset io memory pids' | sudo -n tee "$dropin" >/dev/null
+  cleanup_delegation() {
+    sudo -n rm -- "$dropin"
+    sudo -n systemctl daemon-reload
+  }
+  trap cleanup_delegation EXIT
+  sudo -n systemctl daemon-reload
+  sudo -n systemctl restart "$manager_unit"
+fi
+cat "$manager_group/cgroup.controllers"
+grep -qw io "$manager_group/cgroup.controllers"
+echo KILL_USER_MANAGER_IO_DELEGATION_READY
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 # systemctl can reach the private manager socket before the public
@@ -45,7 +75,7 @@ systemd-run --user --wait --pipe --collect \
   /usr/bin/python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-scope \
   2>&1 | tee -a "${RUNNER_TEMP}/kill-user-manager.log"
 for kind in SERVICE SCOPE; do
-  for controller in CPU SWAP TASKS; do
+  for controller in CPU SWAP TASKS IO; do
     grep -Fx "KILL_USER_MANAGER_${kind}_${controller}_REAL_ROUNDTRIP" "${RUNNER_TEMP}/kill-user-manager.log"
   done
 done

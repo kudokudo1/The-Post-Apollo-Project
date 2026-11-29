@@ -13,6 +13,7 @@ import uuid
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"services/kill"))
 import user_manager_limits as m
+import user_manager_io_limits as io
 import existing_group_control as g
 from resource_capability_probe import birth_identity, unified_membership
 
@@ -190,7 +191,7 @@ def wait_for_disposable_exec(ready, expected_pid=None, timeout=10):
     raise RuntimeError("disposable process identity not ready: "+last)
 
 
-def exercise_unit(name,pid,kind_label):
+def exercise_unit(name,pid,kind_label,device):
     state,ident=birth_identity(pid)
     if state!="observed":
         raise RuntimeError("disposable unit PID not observed")
@@ -220,6 +221,47 @@ def exercise_unit(name,pid,kind_label):
                     raise RuntimeError("independent final readback mismatch")
             print("KILL_USER_MANAGER_"+kind_label+"_"+kind.upper()+"_REAL_ROUNDTRIP",flush=True)
 
+        # Start with a finite write cap and IOPS cap, but no read cap.
+        # Apply both directions separately, then restore the exact row once.
+        control=g.normalize_control("io",device)
+        with g.group_for(target,control) as (fd,sample):
+            scope=sample()
+            original=g.read_value(fd,control)
+            baseline=io.snapshot(scope["manager"],fd)
+        if original["value"]!=dict(io.DEFAULT,wbps=64*1048576,riops=1000):
+            raise RuntimeError("disposable bandwidth baseline differs: "+repr(original))
+        read=g.review(target,"io","apply",32,"read",device,journal=journal)
+        if g.confirm(read,journal)["state"]!="applied":
+            raise RuntimeError("manager bandwidth read apply failed")
+        write=g.review(target,"io","apply",48,"write",device,journal=journal)
+        if g.confirm(write,journal)["state"]!="applied":
+            raise RuntimeError("manager bandwidth write apply failed")
+        expected=dict(original["value"],rbps=32*1048576,wbps=48*1048576)
+        with g.group_for(target,control) as (fd,sample):
+            if g.read_value(fd,control)["value"]!=expected or sample()!=scope:
+                raise RuntimeError("manager bandwidth kernel readback differs")
+        fresh=g.ExistingGroupJournal(directory)
+        restore=g.review(target,"io","restore",device=device,journal=fresh)
+        if restore["original"]!=original or restore["current"]["value"]!=expected:
+            raise RuntimeError("manager bandwidth saved original differs")
+        if g.confirm(restore,fresh)["state"]!="restored":
+            raise RuntimeError("manager bandwidth restore failed")
+        with g.group_for(target,control) as (fd,sample):
+            if sample()!=scope or g.read_value(fd,control)!=original or io.snapshot(scope["manager"],fd)!=baseline:
+                raise RuntimeError("full manager bandwidth restoration differs")
+        print("KILL_USER_MANAGER_"+kind_label+"_IO_REAL_ROUNDTRIP",flush=True)
+
+
+def choose_test_device():
+    for candidate in sorted(Path("/sys/dev/block").iterdir()):
+        try:
+            path,witness=io.canonical_node(candidate.name)
+            if "/virtual/" not in witness["path"]:
+                return candidate.name,path
+        except (OSError,ValueError):
+            continue
+    raise RuntimeError("no canonical whole block node for disposable manager witness")
+
 
 def witness(scope=False):
     """Only randomly named transient units created and stopped by this test."""
@@ -231,15 +273,19 @@ def witness(scope=False):
     receipt_dir=tempfile.TemporaryDirectory(prefix="kill-manager-witness-")
     ready=Path(receipt_dir.name)/"ready.json"
     payload=["/usr/bin/python3","-B","-c",DISPOSABLE_PROGRAM,str(ready)]
+    device,node=choose_test_device()
+    properties=disposable_properties()+["--property=IOAccounting=yes",
+        "--property=IOWriteBandwidthMax="+node+" 67108864",
+        "--property=IOReadIOPSMax="+node+" 1000"]
     try:
         if scope:
             child=subprocess.Popen(["/usr/bin/systemd-run","--user","--scope","--unit="+name,
-                 *disposable_properties(),*payload],
+                 *properties,*payload],
                  stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
             created=True
             pid=wait_for_disposable_exec(ready)
         else:
-            run("/usr/bin/systemd-run","--user","--unit="+name,*disposable_properties(),
+            run("/usr/bin/systemd-run","--user","--unit="+name,*properties,
                 "--property=Type=exec","--property=Restart=no",*payload)
             created=True
             main_pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
@@ -252,7 +298,7 @@ def witness(scope=False):
         pids=(Path("/sys/fs/cgroup")/path.lstrip("/")/"cgroup.procs").read_text().split()
         if pids!=[str(pid)]:
             raise RuntimeError("unexpected disposable membership: "+repr(pids))
-        exercise_unit(name,pid,"SCOPE" if scope else "SERVICE")
+        exercise_unit(name,pid,"SCOPE" if scope else "SERVICE",device)
     finally:
         try:
             if created:

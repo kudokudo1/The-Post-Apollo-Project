@@ -514,6 +514,14 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     assert.deepEqual(bad.calls,[]);
     assert.match(miniSource,/drawSegments\(ctx, points, color, 6, 2, 0.20\)/);
     assert.match(miniSource,/TracePaint.drawPointTrace\(ctx, points, w, h, slots, color,\s*1.5, 0.8, 0.055, 4, 1.5, 0.18\)/);
+    for (const color of ['orange','magenta','cyan','white']) {
+        const track=context();
+        painter.drawPointTrace(track,points,82,40,48,color,2,1.0,0.060,6,2,0.18);
+        const width=Math.max(2,82/47+1.0);
+        assert.deepEqual(track.calls.slice(0,3),points.map(p=>
+            ['rect',p.x-width/2,p.y,width,40-p.y-1,0.060,color]));
+        assert.deepEqual(track.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.18,1,0.18,1]);
+    }
     const mem=context(); painter.drawPointTrace(mem,points,82,40,48,'magenta',2,0.8,0.10,7,2,0.20);
     const memWidth=Math.max(2,82/47+0.8);
     assert.deepEqual(mem.calls.slice(0,3),points.map(p=>
@@ -945,15 +953,11 @@ test('COMBI CPU detail metric tracks translate shapes as groups while legends st
     assert.match(trace,/anchors\.fill:\s*parent\s+transform:\s*Translate\s*\{\s*x:\s*taskCpuCanvas\.graphScrollOffset\s*\}/);
     assert.equal((trace.match(/taskCpuCanvas\.graphScrollOffset/g)||[]).length,1,
         'one animation dependency per metric, not per fill/stroke rectangle');
-    assert.equal(trace.split('model: detailCombiTrace.metricPoints.length').length-1,1,
-        'same COMBI fill point count');
-    assert.equal(trace.split('detailCombiTrace.metricPoints.length - 1').length-1,1,
-        'same COMBI line segment count');
-    assert.match(trace,/x:\s*graphPoint\.x\s*-\s*width\s*\/\s*2\s+y:\s*graphPoint\.y/);
-    assert.equal((trace.match(/x:\s*parent\.p1\.x\s+y:\s*parent\.p1\.y/g)||[]).length,2,
-        'same soft and bright line geometry');
-    for (const alpha of ['0.060','0.18','1.0'])
-        assert.ok(trace.includes('opacity: '+alpha),'preserved '+alpha+' alpha');
+    assert.match(trace,/GraphPointTrace \{\s*anchors.fill: parent\s*points: detailCombiTrace.metricPoints\s*slotCount: presentationState.taskCombiRenderPointLimit\s*accent: detailCombiTrace.modelData.accent\s*fillExtra: 1.0\s*fillOpacity: 0.060\s*glowWidth: 6\s*glowOpacity: 0.18/);
+    assert.doesNotMatch(trace,/\bRepeater\s*\{/);
+    assert.match(stationary,/history.length/);
+    assert.match(stationary,/own.slice\(\s*Math.max\(0, own.length - commonLength\)/);
+    assert.match(stationary,/hunterGraph.metricRangeForKey\(\s*modelData.metric/);
     const cpuPrefix=detail.slice(detail.indexOf('id: taskCpuCanvas'),start);
     assert.match(cpuPrefix,/model:\s*taskCpuGraph\.combiView\s*\?\s*taskCpuCanvas\.combiSeries\s*:\s*\[\]/,
         'same four COMBI series');

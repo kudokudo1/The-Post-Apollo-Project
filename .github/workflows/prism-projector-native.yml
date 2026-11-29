@@ -1,0 +1,41 @@
+name: Prism Projector native exhibit
+on:
+  pull_request:
+    paths:
+      - 'widgets/PrismSoulReader.qml'
+      - 'widgets/PrismProjectorExhibit.qml'
+      - 'services/prism/SoulOrigins.js'
+      - 'components/Projector*.qml'
+      - 'assets/prism/projector-p42-*.svg'
+      - 'tests/fixtures/PrismProjectorNative.qml'
+      - '.github/workflows/prism-projector-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - name: Install disposable native runtime
+        run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon git
+      - uses: actions/checkout@v4
+      - name: Exercise real reader, SVG decoding and exhibit lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d -t projector-native.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/run" "$work/data" "$work/cache" "$work/config" "$work/scene"
+          cp -a components assets services "$work/scene/"
+          mkdir "$work/scene/widgets"
+          cp widgets/PrismSoulReader.qml widgets/PrismProjectorExhibit.qml "$work/scene/widgets/"
+          cp tests/fixtures/PrismProjectorNative.qml "$work/scene/shell.qml"
+          export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
+          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_LOGGING_RULES=qml.debug=true
+          timeout --kill-after=3s 30s xvfb-run -a quickshell --no-color -p "$work/scene/shell.qml" 2>&1 | tee "$work/native.log"
+          grep -F 'PROJECTOR_NATIVE_PASS' "$work/native.log"
+          if grep -E 'PROJECTOR_NATIVE_FAIL|ReferenceError:|TypeError:|SyntaxError:|Binding loop detected|Failed to load configuration' "$work/native.log"; then exit 1; fi

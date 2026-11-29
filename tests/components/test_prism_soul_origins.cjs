@@ -82,7 +82,9 @@ test("recursive header controls manage only the immediate Soul surface", () => {
 test("Artifact preserves the operator-final author text and supports future chapters", () => {
     const e = policy.artifact();
     assert.equal(e.status, "author-approved");
-    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes"]);
+    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes", "projector"]);
+    assert.equal(policy.chapter(e, "projector").kind, "exhibit");
+    assert.equal(policy.chapter(e, "projector").text, "");
     const c = policy.chapter(e, "artist-eyes");
     assert.match(c.markdown, /^# Artist Eyes\n\n## The Geometry of Intention/);
     assert.match(c.markdown, /because they look pretty/);
@@ -124,4 +126,19 @@ test("subject navigation and local geometry remain independent", () => {
     assert.doesNotMatch(fn, /expanded\s*=|sizeLevel\s*=/);
     const step = reader.slice(reader.indexOf("    function stepSize("), reader.indexOf("    function closeDescendant("));
     assert.doesNotMatch(step, /subjectId\s*=|chapterId\s*=|expanded\s*=/);
+});
+
+test("Projector exhibit is local, lazy, and never presented as authored commentary", () => {
+    const reader = read("widgets/PrismSoulReader.qml");
+    const exhibit = read("widgets/PrismProjectorExhibit.qml");
+    assert.match(reader, /projectorExhibitActive: expanded && !selfHelp && subjectId === "artifact"/);
+    assert.match(reader, /currentChapter.kind === "exhibit" && currentChapter.id === "projector"/);
+    assert.match(reader, /active: reader.visible && reader.projectorExhibitActive/);
+    assert.match(reader, /NATIVE ARTWORK EXHIBIT/);
+    assert.match(reader, /model: reader.projectorExhibitActive \? \[\] : Origins.blocks/);
+    assert.match(exhibit, /sizes: \[24, 32, 48, 96, 160\]/);
+    assert.match(exhibit, /actualSize: Math.min\(sampleSize, Math.max\(0, width - 16\)\)/);
+    assert.match(exhibit, /ProjectorArtwork\s*\{[\s\S]*?beamGlowEnabled: exhibit.glowEnabled/);
+    assert.match(exhibit, /onLeftClicked: exhibit.glowEnabled = !exhibit.glowEnabled/);
+    assert.doesNotMatch(exhibit, /ProjectorButton\s*\{|Process\s*\{|FileView\s*\{|XMLHttpRequest|paletteWrite|submitSpatial/);
 });

@@ -1,6 +1,10 @@
 """Disposable protocol tests; no production worker launch or control actions."""
 import json
+import math
 import os
+import re
+import statistics
+import time
 from pathlib import Path
 import selectors
 import subprocess
@@ -87,6 +91,84 @@ class ProtocolTests(unittest.TestCase):
                         self.request(1, [self.item] * (worker.MAX_ROWS + 1))):
             self.assertFalse(self.ask(request)["ok"])
         self.assertTrue(self.ask(self.request(1))["ok"])
+
+    def test_actual_legacy_mini_parity_and_reuse(self):
+        # Decode the actual current QML-embedded Python, not a duplicate.
+        source = (ROOT / "services/system/ProcessTelemetry.qml").read_text()
+        block = source.split("    function miniProbeScript() {", 1)[1].split(
+            "    function refreshMiniProbe(", 1)[0]
+        lines = block.strip().splitlines()
+        self.assertEqual(lines[-1].strip(), "}")
+        parts = []
+        for line in lines[:-1]:
+            match = re.fullmatch(r'\s*(?:return|\+)\s*("(?:[^"\\]|\\.)*");?\s*', line)
+            self.assertIsNotNone(match, "unexpected legacy producer source")
+            parts.append(json.loads(match.group(1)))
+        legacy_script = "".join(parts)
+        child = subprocess.Popen(
+            [sys.executable, "-u", "-c", "import time; print('ready'); time.sleep(60)"],
+            stdout=subprocess.PIPE)
+        self.addCleanup(self.stop, child)
+        with selectors.DefaultSelector() as ready:
+            ready.register(child.stdout, selectors.EVENT_READ)
+            self.assertTrue(ready.select(5))
+        self.assertEqual(child.stdout.readline(), b"ready\n")
+        item = {"pid": child.pid, "startTicks": worker.stat_fields(child.pid)[0],
+                "comm": "parity", "fallbackCpu": 7}
+        def legacy(items):
+            started = time.perf_counter_ns()
+            result = subprocess.run([sys.executable, "-c", legacy_script, json.dumps(items)],
+                                    capture_output=True, text=True, timeout=5, check=True)
+            return json.loads(result.stdout), time.perf_counter_ns() - started
+
+        # Bracket each persistent read with legacy reads. Counters may move.
+        legacy_ns, persistent_ns = [], []
+        pid = self.proc.pid
+        for seq in range(1, 13):
+            before, elapsed = legacy([item])
+            started = time.perf_counter_ns()
+            reply = self.ask(self.request(seq, [item]))
+            persistent_ns.append(time.perf_counter_ns() - started)
+            after, _ = legacy([item])
+            legacy_ns.append(elapsed)
+            self.assertTrue(reply["ok"])
+            self.assertEqual(reply["unavailable"], [])
+            self.assertEqual(len(before), 1)
+            self.assertEqual(len(after), 1)
+            self.assertEqual(len(reply["rows"]), 1)
+            a, b, c = before[0], reply["rows"][0], after[0]
+            self.assertEqual(set(a), set(b))
+            for key in ("pid", "startTicks", "comm", "tickRate", "fallbackCpu"):
+                self.assertEqual(a[key], b[key], key)
+                self.assertEqual(b[key], c[key], key)
+            for key in ("ticks", "read", "write", "rss"):
+                self.assertEqual(a[key] is None, b[key] is None, key)
+                self.assertEqual(b[key] is None, c[key] is None, key)
+                if b[key] is not None:
+                    self.assertLessEqual(min(a[key], c[key]), b[key], key)
+                    self.assertLessEqual(b[key], max(a[key], c[key]), key)
+            self.assertEqual(a["mem"] is None, b["mem"] is None)
+            self.assertEqual(b["mem"] is None, c["mem"] is None)
+            if b["mem"] is not None:
+                self.assertTrue(math.isclose(b["mem"], a["mem"], rel_tol=1e-6, abs_tol=1e-6)
+                                or min(a["mem"], c["mem"]) <= b["mem"] <= max(a["mem"], c["mem"]))
+            self.assertLessEqual(a["ageSeconds"] - 0.02, b["ageSeconds"])
+            self.assertLessEqual(b["ageSeconds"], c["ageSeconds"] + 0.02)
+            self.assertEqual(b["elapsed"], worker.elapsed_text(b["ageSeconds"]))
+            self.assertEqual(self.proc.pid, pid)
+        stale = {**item, "startTicks": item["startTicks"] + 1}
+        legacy_rows, _ = legacy([stale])
+        reply = self.ask(self.request(13, [stale]))
+        self.assertEqual(legacy_rows, [])
+        self.assertTrue(reply["ok"])
+        self.assertEqual(reply["rows"], [])
+        self.assertEqual(reply["unavailable"][0]["reason"], "birth-mismatch")
+        self.assertIsNone(child.poll())
+        print("MINI_LEGACY_PARITY " + json.dumps({
+            "trials": 12, "legacyMedianNs": statistics.median(legacy_ns),
+            "persistentMedianNs": statistics.median(persistent_ns),
+            "workerLaunches": 1, "legacyLaunches": 25,
+            "parity": "PASS"}), flush=True)
 
     def test_exit_is_unavailable_not_zero(self):
         self.child.terminate()

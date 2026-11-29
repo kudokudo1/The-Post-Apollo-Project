@@ -252,8 +252,6 @@ PanelWindow {
         if (pendingFavoriteSelection
                 && selectedModeIndex!==pendingFavoriteSelection.mode)
             clearFavoriteNavigation();
-        if (menuOpen && selectedModeIndex === killModeIndex)
-            fireKillRailOnce();
         scheduleRunKillProbe();
         scheduleWindowAudioProbe();
         scheduleAppAudioProbe();
@@ -275,16 +273,8 @@ PanelWindow {
     }
 
     // Kill/Hunter expressions are event-driven, not blink cycles.
-    property bool killRailFirePulse: false
     property bool favoritesKillFilterFirePulse: false
     property int favoritesKillViewFireMode: -1
-
-    Timer {
-        id: killRailFireTimer
-        interval: 420
-        repeat: false
-        onTriggered: appControlWindow.killRailFirePulse = false
-    }
 
     Timer {
         id: favoritesKillFilterFireTimer
@@ -298,11 +288,6 @@ PanelWindow {
         interval: 420
         repeat: false
         onTriggered: appControlWindow.favoritesKillViewFireMode = -1
-    }
-
-    function fireKillRailOnce() {
-        killRailFirePulse = true;
-        killRailFireTimer.restart();
     }
 
     function fireFavoritesKillViewOnce(viewMode) {
@@ -11874,13 +11859,6 @@ PanelWindow {
                     keyboardSelected: isRailCursor
                     customPrimaryGlowSource: modeSymbol
                     customLabelGlowSource: modeLabel
-                    // KILL swaps between differently sized Unicode faces.
-                    // Keep its sampled glow in the same moving local wrapper
-                    // as the face so both recenter together (not a stale
-                    // cross-parent mapToItem projection).
-                    primaryGlowHost:
-                        index === appControlWindow.killModeIndex
-                        ? modeSymbol.parent : null
                     primaryGlowEnabled: index !== appControlWindow.thermalModeIndex
                     bordered: false
                     readonly property bool isSelected: selected
@@ -11911,8 +11889,6 @@ PanelWindow {
                             appControlWindow.favoritesFaceClickPulse = true;
                             favoritesFaceClickPulseTimer.restart();
                         }
-                        if (index === appControlWindow.killModeIndex)
-                            appControlWindow.fireKillRailOnce();
                         appControlWindow.modeRailFocused = false;
                         appControlWindow.modeRailCursorIndex = index;
                         appControlWindow.switchMode(index, false);
@@ -11945,13 +11921,6 @@ PanelWindow {
                                        : appControlWindow.favoritesFaceBlinking
                                        ? "(˵-ᴗ-˵)"
                                        : modelData.symbol)
-                                    : index === appControlWindow.killModeIndex
-                                    ? (modeButton.isPressed || appControlWindow.killRailFirePulse
-                                       ? "(=ᗜ=)デ╾━ ๋࣭⭑"
-                                       : modeButton.isHovered
-                                         || (appControlWindow.menuOpen && modeButton.isSelected)
-                                       ? "ദ്ദി(-_•)︻デ═一"
-                                       : "(-_•)︻デ═一")
                                     : modelData.symbol
 
                                 font.pixelSize:
@@ -27684,10 +27653,8 @@ PanelWindow {
             appControlWindow.hiddenFaceBlinking = false;
             appControlWindow.hiddenFaceDoubleBlinkPending = false;
 
-            killRailFireTimer.stop();
             favoritesKillFilterFireTimer.stop();
             favoritesKillViewFireTimer.stop();
-            appControlWindow.killRailFirePulse = false;
             appControlWindow.favoritesKillFilterFirePulse = false;
             appControlWindow.favoritesKillViewFireMode = -1;
         }

@@ -135,6 +135,17 @@ with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
                 or "TELEMETRY_ACQUISITION_NATIVE_FAIL" in acquisition.stdout
                 or child.poll() is not None):
             raise SystemExit("Real telemetry acquisition lifecycle failed")
+        shutil.copy2(ROOT / "tests/cpuplus/fixtures/KillStoreCircularAcquisitionNative.qml",
+                     config / "ring-acquisition.qml")
+        ring = subprocess.run(
+            ["qs", "-p", str(config / "ring-acquisition.qml"), "--no-color"],
+            cwd=config, env=env, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, timeout=24, check=False)
+        print(ring.stdout)
+        if (ring.returncode or "KILL_RING_ACQUISITION_NATIVE_PASS" not in ring.stdout
+                or "KILL_RING_ACQUISITION_NATIVE_FAIL" in ring.stdout
+                or child.poll() is not None):
+            raise SystemExit("Real singleton ring acquisition failed")
         try:
             proc = subprocess.run(
                 ["qs", "-p", str(config / "inspection.qml"), "--no-color"],

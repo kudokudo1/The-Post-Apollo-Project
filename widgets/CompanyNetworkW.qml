@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 import "CompanyChassisPolicy.js" as CompanyChassisPolicy
 import "CompanyVectorViewportPolicy.js" as VectorViewportPolicy
 
@@ -12,6 +13,15 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    property var spatialRouter: null
+    // Standalone previews use the same local adapter. A mounted router's
+    // refusal never falls through to a second executor.
+    function submitSpatial(operation, args) {
+        const result = spatialRouter
+            ? spatialRouter.request("company", operation, args)
+            : SpatialPolicy.dispatch(SpatialPolicy.localBackend(null, root), "company", operation, args);
+        return result.accepted === true;
+    }
     property bool tesseractOpen: false
     property real dockCenterX: 0
     property real chassisTopY: 0
@@ -150,11 +160,11 @@ PanelWindow {
     }
 
     function expandChassis() {
-        return requestChassisLevel(CompanyChassisPolicy.step(chassisLevel, 1));
+        return submitSpatial("size", {level: CompanyChassisPolicy.step(chassisLevel, 1)});
     }
 
     function collapseChassis() {
-        return requestChassisLevel(CompanyChassisPolicy.step(chassisLevel, -1));
+        return submitSpatial("size", {level: CompanyChassisPolicy.step(chassisLevel, -1)});
     }
 
     onMenuOpenChanged: {
@@ -458,7 +468,7 @@ PanelWindow {
                 id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
             }))
             onSizeRequested: function(level) {
-                if (!descendantOpen) root.requestChassisLevel(level);
+                if (!descendantOpen) root.submitSpatial("size", {level: level});
             }
             onCloseRequested: root.tesseractOpen = false
         }

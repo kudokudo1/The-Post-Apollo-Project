@@ -1626,9 +1626,6 @@ PanelWindow {
         return KillBackend.KillStore.killAllEligibleTasks();
     }
 
-    function requestKillAllEligibleTasks() {
-        globalTaskActionController.requestKillAllEligibleTasks();
-    }
 
  
     function hunterTargetsFromRows(rows) {
@@ -1829,98 +1826,6 @@ PanelWindow {
 
     function hunterMouseCandidates() {
         return KillBackend.KillStore.hunterMouseCandidates();
-    }
-
-    function bulkTaskConfirmList(rows) {
-        return rows.map(function(entry) {
-            const reason = hunterMetricReason(entry);
-            return "• " + String(entry.comm || entry.name || "PROCESS")
-                   + "  [PID " + String(entry.pid || "?") + "]"
-                   + (reason ? "  •  " + reason : "");
-        }).join("\n");
-    }
-
-    function hunterMouseReason(entry) {
-        const age = hunterFormatAge(taskElapsedSeconds(entry && entry.elapsed || ""));
-        const avg = hunterTaskAverage(entry);
-        return "MOUSE CANDIDATE • " + age
-               + " • NO TTY • LEAF • CPU " + avg.toFixed(2) + "%";
-    }
-
-    function bulkMouseConfirmList(rows) {
-        return rows.map(function(entry) {
-            return "• " + String(entry.comm || entry.name || "PROCESS")
-                   + "  [PID " + String(entry.pid || "?") + "]"
-                   + "  •  " + hunterMouseReason(entry);
-        }).join("\n");
-    }
-
-    function requestKillHogs() {
-        // Repeated clicks during an active hunt or unacknowledged report
-        // reopen the single shared window and never send another TERM.
-        if (hunterOperationPhase !== "idle") {
-            showHunterOperationWindow();
-            return;
-        }
-
-        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
-            return;
-
-        const rows = hunterHogCandidates();
-        if (rows.length === 0)
-            return;
-
-        const captured = hunterTargetsFromRows(rows);
-        openDestructiveConfirm(
-            "kill-hogs",
-            "⚠︎ (-_•)デ╾━  ₍˄·͈⚇·͈˄₎  CONFIRM KILL HOGS  ⚠︎",
-            "HUNTER WILL TERMINATE THESE " + String(rows.length)
-            + " HIGH-PRESSURE PROCESSES:\n\n"
-            + bulkTaskConfirmList(rows)
-            + "\n\nFAVORITED PROCESSES ARE EXCLUDED AND RE-CHECKED "
-            + "BEFORE HUNTER FIRES. A NEW FAVORITE IS LET LOOSE AND "
-            + "REPORTED.\n\n"
-            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
-            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
-            "KILL HOGS"
-        );
-        hunterOperationController.pendingTargets = captured;
-        destructiveConfirmTargetPids = rows.map(function(entry) {
-            return Number(entry.pid || 0);
-        });
-    }
-
-    function requestKillMice() {
-        if (hunterOperationPhase !== "idle") {
-            showHunterOperationWindow();
-            return;
-        }
-        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
-            return;
-
-        const rows = hunterMouseCandidates();
-        if (rows.length === 0)
-            return;
-
-        const captured = hunterTargetsFromRows(rows);
-        openDestructiveConfirm(
-            "kill-mice",
-            "⚠︎ (-_•)デ╾━  (ᐢ..ᐢ)౨  CONFIRM KILL MICE  ⚠︎",
-            "HUNTER FOUND THESE DETACHED, NONINTERACTIVE, IDLE LEAF PROCESSES:\n\n"
-            + bulkMouseConfirmList(rows)
-            + "\n\nACTIVE GUI APP TREES, BROWSERS/ELECTRON HELPERS, DOWNLOAD/TRANSFER "
-            + "TOOLS, SHELL/TTY TREES, PROMPT HELPERS, PORTALS, AUDIO/SESSION "
-            + "SERVICES, FLATPAK AND CONTAINER INFRASTRUCTURE ARE PROTECTED.\n\n"
-            + "FAVORITED PROCESSES ARE ALSO EXCLUDED AND RE-CHECKED BEFORE "
-            + "HUNTER FIRES; A NEW FAVORITE IS LET LOOSE AND REPORTED.\n\n"
-            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
-            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
-            "KILL MICE"
-        );
-        hunterOperationController.pendingTargets = captured;
-        destructiveConfirmTargetPids = rows.map(function(entry) {
-            return Number(entry.pid || 0);
-        });
     }
 
     function selectedTaskIsFrozen() {
@@ -12681,9 +12586,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.bottomSelectorHeight
                 : 0
 
             // Permanent viewport gap: no app row can ever touch the
@@ -12710,9 +12612,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height + 8
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.topSelectorHeight + 8
                 : 8
 
             clip: true
@@ -15460,21 +15359,6 @@ PanelWindow {
         }
 
         // ========================================================
-        // KILL / HUNTER CONTROLS
-        // ========================================================
-
-        HunterControls {
-            id: killHunterControls
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: searchHeader.bottom
-            anchors.bottom: parent.bottom
-            controller: appControlWindow
-
-            onFocusSearchRequested: searchInput.forceActiveFocus()
-        }
-
-        // ========================================================
         // THERMAL / FAN VIEW SELECTOR
         // ========================================================
         ThermalViewSelector {
@@ -17193,9 +17077,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.topSelectorHeight
                 : 0
             anchors.bottomMargin:
                 appControlWindow.selectedModeIndex
@@ -17207,9 +17088,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height + 4
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.bottomSelectorHeight + 4
                 : 4
             anchors.rightMargin: 3
 

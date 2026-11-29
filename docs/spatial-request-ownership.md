@@ -21,3 +21,18 @@ Tesseract's Prism and Company user geometry requests go through one shell-owned 
 5. TimeW protected restore, Stage Director's existing Social/Company/Weather containment, and Autoscroll remain separate owner/gate scopes. Shared observations are not additional execution authority.
 
 This interface is a development foundation, not a second compositor. The present backend is fixed, not a user-switchable setting. Native focus, monitor movement, multi-window transactions and ownership transfer are not implemented here.
+
+## Live widget registry and Prism Atlas
+
+The shell owns one `SpatialWidgetRegistry`. At each new widget mount in shell.qml, add one `SpatialWidgetRegistration` inside the actual owner, referencing the shared registry:
+
+```qml
+TesseractBackend.SpatialWidgetRegistration {
+    registry: sharedWidgetRegistry
+    owner: myWidgetWindow
+    widgetId: "my-widget"
+    displayName: "MY WIDGET"
+}
+```
+
+Mount/unmount automatically enrolls/removes the exact registration. The CI inventory checks that future W-suffixed shell widget mounts each declare one unique registration. Do not add a second Atlas list. Prism → ATLAS → WIDGETS shows current owner state and a miniature output map, with positions and dimensions bound to the original owner. The existing static LOCATIONS map remains the module navigation guide, not a live spatial map. Layer-shell coordinates are requested estimates in desktop-global logical coordinates; Social uses its existing reported shared rectangle and does not invent an output assignment. Unsupported, hidden, ambiguous or missing geometry is disclosed. Closed widgets remain in the directory, not on the live map. No polling or independent geometry persistence. Native changes outside the exposed owner properties are not yet observed; Stage Director will replace estimates with authoritative geometry after recovery. Registration is discoverability, not permission to manipulate a surface; only the existing Prism/Company resize and Prism movement capabilities are routed. Koinoikos migration remains next.

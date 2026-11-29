@@ -1592,3 +1592,38 @@ test("K11d group review and confirmation receipts correlate exact member scope a
     assert.match(gate,/if \(!result\) groupOutcomeUnknown=true/);
     assert.match(gate,/if \(req.action==="groupLimit"\) return confirmGroupLimit\(req\)/);
 });
+
+test("K12b manager receipt binds exact application unit, invocation and scalar controller",()=>{
+    const api=new Function(read("services/kill/KillGroupReview.js")+"\nreturn {decode};")();
+    const target={pid:123,startTicks:456,comm:"child"};
+    const manager={route:"user-systemd",bus:":1.7",
+        object:"/org/freedesktop/systemd1/unit/app_2dx_2escope",
+        unit:"app-x.scope",invocation:"01".repeat(16)};
+    const scope={path:"/user.slice/user-1000.slice/user@1000.service/app.slice/app-x.scope",
+        mountId:30,device:"1",inode:"2",members:[target],manager};
+    const req={...target,serial:1,resource:"groupLimit",operation:"review",kind:"cpu",
+        change:"apply",amount:75000,direction:null,device:null};
+    const original={quota:"max",periodUs:100000},requested={quota:75000,periodUs:100000};
+    const plan={target,scope,control:{kind:"cpu",device:null},operation:"apply",original,current:original,requested};
+    const envelope=(q,extra)=>JSON.stringify({schema:"post-apollo-existing-group-transport-v1",
+        serial:q.serial,pid:q.pid,startTicks:q.startTicks,comm:q.comm,operation:q.operation,...extra});
+    assert.deepEqual(api.decode(req,envelope(req,{state:"reviewed",plan})),plan);
+    for (const changed of [{unit:"user@1000.service"},{route:"system-manager"},
+            {invocation:"0".repeat(32)},{bus:"org.freedesktop.systemd1"},{object:"/wrong"},
+            {unit:"app-other.scope"}]) {
+        assert.equal(api.decode(req,envelope(req,{state:"reviewed",
+            plan:{...plan,scope:{...scope,manager:{...manager,...changed}}}})),null);
+    }
+    const confirm={...target,serial:2,operation:"confirm",resource:"groupLimit",plan};
+    const result={state:"applied",current:requested,original,scope};
+    assert.deepEqual(api.decode(confirm,envelope(confirm,{state:"applied",result})),result);
+    assert.equal(api.decode(confirm,envelope(confirm,{state:"applied",
+        result:{...result,scope:{...scope,manager:{...manager,invocation:"02".repeat(16)}}}})),null);
+    const ioReq={...req,kind:"io",device:"8:0",direction:"read",amount:32};
+    const ioBefore={value:{rbps:"max",wbps:"max",riops:"max",wiops:"max"},
+        deviceWitness:{path:"/sys/devices/test",diskseq:"1"}};
+    const ioPlan={...plan,control:{kind:"io",device:"8:0"},original:ioBefore,current:ioBefore,
+        requested:{...ioBefore,value:{...ioBefore.value,rbps:32*1048576}}};
+    assert.equal(api.decode(ioReq,envelope(ioReq,{state:"reviewed",plan:ioPlan})),null);
+    assert.match(read("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/SYSTEMD USER UNIT/);
+});

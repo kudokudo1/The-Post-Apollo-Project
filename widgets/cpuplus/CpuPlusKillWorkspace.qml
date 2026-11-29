@@ -509,6 +509,7 @@ Item {
             +(plan.control.device?" // DEVICE "+plan.control.device+" // "+plan.current.deviceWitness.path
                 +" // DISK SEQUENCE "+plan.current.deviceWitness.diskseq:"")
             +"\nGROUP "+plan.scope.path
+            +(plan.scope.manager?"\nSYSTEMD USER UNIT "+plan.scope.manager.unit+" // RUNTIME PROPERTY CHANGE":"")
             +"\nCURRENT "+groupValueText(plan.control,plan.current)
             +"\nREQUESTED "+groupValueText(plan.control,plan.requested)
             +"\nSAVED ORIGINAL "+groupValueText(plan.control,plan.original)

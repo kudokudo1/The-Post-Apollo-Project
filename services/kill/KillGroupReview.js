@@ -44,6 +44,16 @@ function validPlan(p,req) {
         ||!Array.isArray(s.members)||s.members.length<1||s.members.length>16
         ||!s.members.every((m,i)=>identity(m)&&(i===0||m.pid>s.members[i-1].pid))
         ||!s.members.some(m=>equal(m,p.target))) return false;
+    if (Object.prototype.hasOwnProperty.call(s,"manager")) {
+        const m=s.manager;
+        if (!m || Object.keys(m).length!==5 || m.route!=="user-systemd" || p.control.kind==="io"
+            || typeof m.bus!=="string" || !/^:[0-9]+[.][0-9]+$/.test(m.bus)
+            || typeof m.object!=="string" || !/^\/org\/freedesktop\/systemd1\/unit\/[A-Za-z0-9_]+$/.test(m.object)
+            || typeof m.unit!=="string" || m.unit.length>255 || !/^app-[A-Za-z0-9_.@-]+[.](scope|service)$/.test(m.unit)
+            || !s.path.endsWith("/"+m.unit)
+            || typeof m.invocation!=="string" || !/^[0-9a-f]{32}$/.test(m.invocation)
+            || m.invocation==="0".repeat(32)) return false;
+    }
     if (p.operation==="restore") return equal(p.requested,p.original)&&req.amount===null&&req.direction===null;
     const a=req.amount;
     if (p.control.kind==="cpu") return req.direction===null

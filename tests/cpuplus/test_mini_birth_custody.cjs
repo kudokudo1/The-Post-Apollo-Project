@@ -136,3 +136,66 @@ test('census IO availability resets across denied observations and counter reset
   assert.equal(row(1,30,'-').cpuInstant,7);
   assert.equal(row(1,30,200).cpuInstant,7);
 });
+
+test('settlement waits for exit and both streams in every arrival order',()=>{
+  const start=source.indexOf('    function newAcquisitionSettlement(');
+  const end=source.indexOf('    function acceptSnapshotEvent(',start);
+  assert.ok(start>=0&&end>start);
+  const api=new Function(source.slice(start,end)+'return {newAcquisitionSettlement,recordAcquisitionEvent,acquisitionSucceeded};')();
+  const events=[['stdout','[]',0],['stderr','',0],['exit',0,0]];
+  for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){
+    const state=api.newAcquisitionSettlement();
+    for(let i=0;i<3;i++)assert.equal(api.recordAcquisitionEvent(state,...events[order[i]]),i===2);
+    assert.equal(api.acquisitionSucceeded(state),true);
+    assert.equal(api.recordAcquisitionEvent(state,'stdout','other',0),false);
+    assert.equal(state.stdout,'[]');
+  }
+  for(const [code,status,stderr] of [[1,0,''],[0,1,''],[0,0,'error']]){
+    const state=api.newAcquisitionSettlement();
+    api.recordAcquisitionEvent(state,'stdout','[]',0);
+    api.recordAcquisitionEvent(state,'stderr',stderr,0);
+    assert.equal(api.recordAcquisitionEvent(state,'exit',code,status),true);
+    assert.equal(api.acquisitionSucceeded(state),false);
+  }
+  const incomplete=api.newAcquisitionSettlement();
+  api.recordAcquisitionEvent(incomplete,'exit',0,0);
+  api.recordAcquisitionEvent(incomplete,'stdout','[]',0);
+  assert.equal(api.acquisitionSucceeded(incomplete),false);
+});
+test('actual completion handlers do not publish failed or malformed acquisitions',()=>{
+  const start=source.indexOf('    function newAcquisitionSettlement(');
+  const end=source.indexOf('    // Expiry revokes publication',start);
+  const code=source.slice(start,end);
+  const make=new Function('let snapshotSettlement=null,miniSettlement=null,snapshotStreamsPending=0,miniStreamsPending=0,snapshotLoading=true,miniProbeLoading=true,snapshotError="",miniProbeError="",historyMode="legacy",miniHistoryTicket=null;'+
+    'let snapshots=0,minis=0;const finishSnapshotAcquisition=()=>{snapshots++};const beginCompletionProbe=()=>null,endCompletionProbe=()=>{},miniProbeReady=()=>{minis++},parseMiniProbe=x=>x;'+code+
+    'return {start(){snapshotSettlement=newAcquisitionSettlement();miniSettlement=newAcquisitionSettlement();snapshotLoading=miniProbeLoading=true;},acceptSnapshotEvent,acceptMiniEvent,state:()=>({snapshots,minis,snapshotLoading,miniProbeLoading,snapshotError,miniProbeError})};');
+  const api=make();
+  api.start();api.acceptSnapshotEvent('stdout','partial',0);api.acceptSnapshotEvent('stderr','',0);
+  assert.equal(api.state().snapshots,0);assert.equal(api.state().snapshotLoading,true);
+  api.acceptSnapshotEvent('exit',1,0);
+  assert.equal(api.state().snapshots,0);assert.equal(api.state().snapshotLoading,false);
+  api.acceptMiniEvent('stdout','[]',0);api.acceptMiniEvent('exit',1,0);api.acceptMiniEvent('stderr','',0);
+  assert.equal(api.state().minis,0);assert.equal(api.state().miniProbeLoading,false);
+  api.start();api.acceptMiniEvent('exit',0,0);api.acceptMiniEvent('stderr','',0);api.acceptMiniEvent('stdout','broken',0);
+  assert.equal(api.state().minis,0);assert.equal(api.state().miniProbeError,'Mini acquisition invalid');
+  api.start();api.acceptMiniEvent('stderr','',0);api.acceptMiniEvent('stdout','[]',0);api.acceptMiniEvent('exit',0,0);
+  assert.equal(api.state().minis,1);assert.equal(api.state().miniProbeLoading,false);
+  api.acceptSnapshotEvent('exit',0,0);api.acceptSnapshotEvent('stderr','',0);api.acceptSnapshotEvent('stdout','complete',0);
+  assert.equal(api.state().snapshots,1);assert.equal(api.state().snapshotLoading,false);
+});
+
+test('expired acquisitions cannot publish even after a successful drain',()=>{
+  const start=source.indexOf('    function newAcquisitionSettlement(');
+  const end=source.indexOf('    function acceptSnapshotEvent(',start);
+  const api=new Function(source.slice(start,end)+'return {newAcquisitionSettlement,recordAcquisitionEvent,markAcquisitionExpired,acquisitionSucceeded};')();
+  const state=api.newAcquisitionSettlement();
+  assert.equal(api.recordAcquisitionEvent(state,'stdout','[]',0),false);
+  assert.equal(api.markAcquisitionExpired(state),true);
+  assert.equal(api.markAcquisitionExpired(state),false);
+  assert.equal(api.recordAcquisitionEvent(state,'exit',0,0),false);
+  assert.equal(api.acquisitionSucceeded(state),false);
+  assert.equal(api.recordAcquisitionEvent(state,'stderr','',0),true);
+  assert.equal(api.acquisitionSucceeded(state),false);
+  assert.equal(api.markAcquisitionExpired(state),false);
+  assert.equal(api.markAcquisitionExpired(null),false);
+});

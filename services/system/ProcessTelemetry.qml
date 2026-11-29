@@ -88,7 +88,126 @@ Scope {
     property var miniHistoryTicket: null
     property int snapshotStreamsPending: 0
     property int miniStreamsPending: 0
+    property var snapshotSettlement: null
+    property var miniSettlement: null
+    property string miniProbeError: ""
     onHistoryModeChanged: historyEpoch += 1
+
+    // Keep the launch ticket in custody until both streams and exit agree.
+    // No order of exit/stdout/stderr is assumed.
+    function newAcquisitionSettlement() {
+        return {stdoutDone:false, stderrDone:false, exited:false,
+            stdout:"", stderr:"", code:-1, status:-1, finished:false, expired:false};
+    }
+
+    function recordAcquisitionEvent(state, event, value, status) {
+        if (!state || state.finished) return false;
+        if (event === "stdout" && !state.stdoutDone) {
+            state.stdout = String(value || "");
+            state.stdoutDone = true;
+        } else if (event === "stderr" && !state.stderrDone) {
+            state.stderr = String(value || "");
+            state.stderrDone = true;
+        } else if (event === "exit" && !state.exited) {
+            state.code = value;
+            state.status = status;
+            state.exited = true;
+        } else return false;
+        if (!state.stdoutDone || !state.stderrDone || !state.exited) return false;
+        state.finished = true;
+        return true;
+    }
+
+    function markAcquisitionExpired(state) {
+        if (!state || state.finished || state.expired) return false;
+        state.expired = true;
+        return true;
+    }
+
+    function acquisitionSucceeded(state) {
+        return !!state && state.finished && !state.expired && state.code === 0
+            && state.status === 0 && !state.stderr.trim();
+    }
+
+    function acceptSnapshotEvent(event, value, status) {
+        const state = snapshotSettlement;
+        const settled = recordAcquisitionEvent(state, event, value, status);
+        if (!state) return;
+        snapshotStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
+        if (!settled) return;
+        try {
+            if (!acquisitionSucceeded(state)) {
+                snapshotError = state.expired ? "Process census timed out"
+                    : state.stderr.trim() || "Process census failed";
+                return;
+            }
+            finishSnapshotAcquisition(state.stdout);
+        } finally {
+            snapshotLoading = false;
+            snapshotSettlement = null;
+        }
+    }
+
+    function acceptMiniEvent(event, value, status) {
+        const state = miniSettlement;
+        const settled = recordAcquisitionEvent(state, event, value, status);
+        if (!state) return;
+        miniStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
+        if (!settled) return;
+        try {
+            if (!acquisitionSucceeded(state)) {
+                miniProbeError = state.expired ? "Mini acquisition timed out"
+                    : state.stderr.trim() || "Mini acquisition failed";
+                return;
+            }
+            if (historyMode.startsWith("ring:")
+                    && !historyTicketCurrent(miniHistoryTicket, "mini")) return;
+            let payload;
+            try { payload = JSON.parse(state.stdout); }
+            catch (error) { miniProbeError = "Mini acquisition invalid"; return; }
+            if (!Array.isArray(payload)) {
+                miniProbeError = "Mini acquisition invalid";
+                return;
+            }
+            miniProbeError = "";
+            const trace = beginCompletionProbe("mini-stdout", state.stdout.length);
+            try { miniProbeReady(parseMiniProbe(payload)); }
+            finally { endCompletionProbe("mini-stdout", trace); }
+        } finally {
+            miniProbeLoading = false;
+            miniSettlement = null;
+        }
+    }
+
+    // Expiry revokes publication before requesting termination of the
+    // owned collector only. Never recycle a ticket until all events drain.
+    function expireSnapshotAcquisition() {
+        if (!markAcquisitionExpired(snapshotSettlement)) return false;
+        snapshotError = "Process census timed out // draining";
+        snapshotProcess.running = false;
+        return true;
+    }
+
+    function expireMiniAcquisition() {
+        if (!markAcquisitionExpired(miniSettlement)) return false;
+        miniProbeError = "Mini acquisition timed out // draining";
+        miniProbeProcess.running = false;
+        return true;
+    }
+
+    Timer {
+        interval: 15000
+        repeat: false
+        running: processTelemetry.snapshotLoading && !processTelemetry.detailOnly
+        onTriggered: processTelemetry.expireSnapshotAcquisition()
+    }
+
+    Timer {
+        interval: 10000
+        repeat: false
+        running: processTelemetry.miniProbeLoading && !processTelemetry.detailOnly
+        onTriggered: processTelemetry.expireMiniAcquisition()
+    }
 
     function issueHistoryTicket(kind) {
         historyRequestSequence += 1;
@@ -129,6 +248,7 @@ Scope {
         // is still outstanding, even if another callback cleared loading.
         if (snapshotStreamsPending || snapshotProcess.running) return;
         snapshotHistoryTicket = issueHistoryTicket("snapshot");
+        snapshotSettlement = newAcquisitionSettlement();
         snapshotStreamsPending = 2;
         snapshotLoading = true;
         snapshotError = "";
@@ -370,6 +490,8 @@ Scope {
 
         if (miniStreamsPending || miniProbeProcess.running) return;
         miniHistoryTicket = issueHistoryTicket("mini");
+        miniSettlement = newAcquisitionSettlement();
+        miniProbeError = "";
         miniStreamsPending = 2;
         miniProbeLoading = true;
         miniProbeProcess.exec([
@@ -384,7 +506,7 @@ Scope {
         let payload = [];
 
         try {
-            payload = JSON.parse(String(output || "[]"));
+            payload = Array.isArray(output) ? output : JSON.parse(String(output || "[]"));
         } catch (error) {
             return [];
         }
@@ -676,110 +798,56 @@ Scope {
         }
     }
 
+    function finishSnapshotAcquisition(output) {
+        const completionTrace = beginCompletionProbe("snapshot-stdout", output.length);
+        try {
+            if (!snapshotOutputComplete(output)) {
+                snapshotError = "Process census incomplete";
+                return;
+            }
+            let parsed;
+            const parseTrace = beginSnapshotPhase("parse", completionTrace);
+            try { parsed = parseSnapshot(output); }
+            finally { endSnapshotPhase("parse", parseTrace); }
+            if (!parsed.length) {
+                snapshotError = "Process census unavailable";
+                return;
+            }
+            const publishTrace = beginSnapshotPhase("publish", completionTrace);
+            try { snapshotReady(parsed); }
+            finally { endSnapshotPhase("publish", publishTrace); }
+            const settleTrace = beginSnapshotPhase("settle", completionTrace);
+            try {
+                processCount = parsed.length;
+                snapshotError = "";
+            } finally { endSnapshotPhase("settle", settleTrace); }
+        } finally { endCompletionProbe("snapshot-stdout", completionTrace); }
+    }
+
     Process {
         id: snapshotProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("snapshot-stdout", this.text.length);
-                try {
-                    if (!processTelemetry.snapshotOutputComplete(text)) {
-                        processTelemetry.snapshotError = "Process census incomplete";
-                        processTelemetry.snapshotLoading = false;
-                        return;
-                    }
-                    let parsed;
-                    const parseTrace = processTelemetry.beginSnapshotPhase("parse", completionTrace);
-                    try {
-                        parsed = processTelemetry.parseSnapshot(text);
-                    } finally {
-                        processTelemetry.endSnapshotPhase("parse", parseTrace);
-                    }
-
-                    if (!parsed.length) {
-                        processTelemetry.snapshotError = "Process census unavailable";
-                        processTelemetry.snapshotLoading = false;
-                        return;
-                    }
-                    const publishTrace = processTelemetry.beginSnapshotPhase("publish", completionTrace);
-                    try {
-                        processTelemetry.snapshotReady(parsed);
-                    } finally {
-                        processTelemetry.endSnapshotPhase("publish", publishTrace);
-                    }
-
-                    const settleTrace = processTelemetry.beginSnapshotPhase("settle", completionTrace);
-                    try {
-                        processTelemetry.processCount = parsed.length;
-                        processTelemetry.snapshotLoading = false;
-                        processTelemetry.snapshotError = "";
-                    } finally {
-                        processTelemetry.endSnapshotPhase("settle", settleTrace);
-                    }
-                } finally {
-                    processTelemetry.snapshotStreamsPending = Math.max(0,
-                        processTelemetry.snapshotStreamsPending - 1);
-                    processTelemetry.endCompletionProbe("snapshot-stdout", completionTrace);
-                }
-            }
+        onExited: function(code, status) {
+            processTelemetry.acceptSnapshotEvent("exit", code, status);
         }
-
+        stdout: StdioCollector {
+            onStreamFinished: processTelemetry.acceptSnapshotEvent("stdout", text, 0)
+        }
         stderr: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("snapshot-stderr", this.text.length);
-                try {
-                    const message = String(text || "").trim();
-
-                    if (message.length > 0) {
-                        processTelemetry.snapshotError = message;
-                        console.log("ProcessTelemetry: task manager:", message);
-                    }
-
-                    processTelemetry.snapshotLoading = false;
-                } finally {
-                    processTelemetry.snapshotStreamsPending = Math.max(0,
-                        processTelemetry.snapshotStreamsPending - 1);
-                    processTelemetry.endCompletionProbe("snapshot-stderr", completionTrace);
-                }
-            }
+            onStreamFinished: processTelemetry.acceptSnapshotEvent("stderr", text, 0)
         }
     }
 
     Process {
         id: miniProbeProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("mini-stdout", this.text.length);
-                try {
-                    // Stale ring requests must not establish a new rate
-                    // baseline after a demand/lifecycle transition.
-                    if (!processTelemetry.historyMode.startsWith("ring:")
-                            || processTelemetry.historyTicketCurrent(
-                                processTelemetry.miniHistoryTicket, "mini")) {
-                        const parsed = processTelemetry.parseMiniProbe(text);
-                        processTelemetry.miniProbeReady(parsed);
-                    }
-                    processTelemetry.miniProbeLoading = false;
-                } finally {
-                    processTelemetry.miniStreamsPending = Math.max(0,
-                        processTelemetry.miniStreamsPending - 1);
-                    processTelemetry.endCompletionProbe("mini-stdout", completionTrace);
-                }
-            }
+        onExited: function(code, status) {
+            processTelemetry.acceptMiniEvent("exit", code, status);
         }
-
+        stdout: StdioCollector {
+            onStreamFinished: processTelemetry.acceptMiniEvent("stdout", text, 0)
+        }
         stderr: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("mini-stderr", this.text.length);
-                try {
-                    processTelemetry.miniProbeLoading = false;
-                } finally {
-                    processTelemetry.miniStreamsPending = Math.max(0,
-                        processTelemetry.miniStreamsPending - 1);
-                    processTelemetry.endCompletionProbe("mini-stderr", completionTrace);
-                }
-            }
+            onStreamFinished: processTelemetry.acceptMiniEvent("stderr", text, 0)
         }
     }
+
 }

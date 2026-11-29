@@ -104,6 +104,23 @@ ShellRoot {
             } else if (root.phase === 6 && root.censusSettled()) {
                 if (!root.check(root.snapshotCount===2 && root.exact(root.lastSnapshot)
                         && sampler.historyRequestSequence===6, "second real census delivery")) return;
+                sampler.historyMode = "ring:mini:enabled";
+                sampler.refreshMiniProbe(root.miniRequest(root.target[1]));
+                if (!root.check(sampler.historyRequestSequence===7
+                        && sampler.expireMiniAcquisition(), "expire real owned mini request")) return;
+                sampler.refreshMiniProbe(root.miniRequest(root.target[1]));
+                if (!root.check(sampler.historyRequestSequence===7,
+                        "expired request blocks reuse until drain")) return;
+                root.phase = 7;
+            } else if (root.phase === 7 && root.miniSettled()) {
+                if (!root.check(root.miniCount===3 && sampler.miniProbeError==="Mini acquisition timed out",
+                        "expired real mini cannot publish")) return;
+                sampler.refreshMiniProbe(root.miniRequest(root.target[1]));
+                root.phase = 8;
+            } else if (root.phase === 8 && root.miniSettled()) {
+                if (!root.check(root.miniCount===4 && root.exact(root.lastMini)
+                        && sampler.historyRequestSequence===8 && !sampler.miniProbeError,
+                        "fresh mini succeeds after cancellation drain")) return;
                 console.log("TELEMETRY_ACQUISITION_NATIVE_PASS");
                 root.done = true;
                 Qt.quit();

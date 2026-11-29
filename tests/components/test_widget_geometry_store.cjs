@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const policy=vm.createContext({});
 vm.runInContext(read("services/tesseract/WidgetGeometryPolicy.js").replace(/^\s*\.pragma library\s*/,""),policy);
 const plain=x=>JSON.parse(JSON.stringify(x));
-const snapshot={level:"expanded",position:{output:"DP-5",x:300,y:120},positionLocked:true,dimensionLocked:false};
+const snapshot={level:"expanded",position:{output:"DP-5",x:300,y:120},positionLocked:true,dimensionLocked:false,keepOpen:false,startupReopen:false};
 test("versioned roundtrip preserves requested geometry and locks",()=>{
     const d=policy.put(policy.initialDocument(),"prism",snapshot);
     assert.ok(d.ok);
@@ -17,14 +17,14 @@ test("missing or different output defers position without moving another monitor
     const d=policy.put(policy.initialDocument(),"prism",snapshot).document;
     for(const output of ["DP-1",null,""]){
         assert.deepEqual(plain(policy.forOutput(d,"prism",output)),
-            {level:"expanded",position:null,positionLocked:false,dimensionLocked:false,positionDeferred:true});
+            {level:"expanded",position:null,positionLocked:false,dimensionLocked:false,keepOpen:false,startupReopen:false,positionDeferred:true});
         assert.deepEqual(plain(d.records.prism),snapshot);
     }
 });
 test("reject invalid, unknown and future records without rewriting",()=>{
     assert.equal(policy.parse("{").reason,"INVALID_JSON");
     assert.equal(policy.parse(" ".repeat(16385)).reason,"INVALID_SIZE");
-    assert.equal(policy.parse('{"version":2,"records":{}}').reason,"UNSUPPORTED_VERSION");
+    assert.equal(policy.parse('{"version":3,"records":{}}').reason,"UNSUPPORTED_VERSION");
     assert.equal(policy.put(policy.initialDocument(),"other",snapshot).reason,"UNKNOWN_WIDGET");
     for(const next of [
         {...snapshot,level:"huge"},{...snapshot,position:null},
@@ -36,7 +36,7 @@ test("reject invalid, unknown and future records without rewriting",()=>{
     assert.equal(policy.parse('{"version":1,"records":{"__proto__":{}}}').reason,"UNKNOWN_WIDGET");
 });
 test("default dock placement and independent dimension lock are valid",()=>{
-    const v={level:"compact",position:null,positionLocked:false,dimensionLocked:true};
+    const v={level:"compact",position:null,positionLocked:false,dimensionLocked:true,keepOpen:false,startupReopen:false};
     const result=policy.put(policy.initialDocument(),"prism",v);
     assert.ok(result.ok);
     assert.deepEqual(plain(result.document.records.prism),v);
@@ -45,7 +45,7 @@ test("put is immutable and later accepted snapshot wins",()=>{
     const original=policy.initialDocument();
     const first=policy.put(original,"prism",snapshot).document;
     const next=policy.put(first,"prism",{...snapshot,level:"large"}).document;
-    assert.deepEqual(plain(original),{version:1,records:{}});
+    assert.deepEqual(plain(original),{version:2,records:{}});
     assert.equal(first.records.prism.level,"expanded");
     assert.equal(next.records.prism.level,"large");
 });
@@ -86,7 +86,7 @@ test("actual recovery/save owner functions never reopen, write at startup or ove
     const state={geometryRecovered:false,geometryStore:{save:(id,s)=>{writes.push({id,s});return true}},
         geometryStorageState:"loading",savedGeometry:{...snapshot,positionDeferred:false},
         root:{screen:{name:"DP-5"}},chassisLevel:"compact",requestedPosition:null,
-        positionLocked:false,dimensionLocked:false,menuOpen:false,tesseractOpen:false,
+        positionLocked:false,dimensionLocked:false,keepOpen:false,startupReopen:false,startupVisibilityTouched:false,menuOpen:false,tesseractOpen:false,
         geometrySaveAvailable:true,geometryDeferred:false};
     const api=Function("state","with(state){"+src+";return {recoverGeometry,saveGeometry,samePosition};}")(state);
     assert.equal(api.recoverGeometry(),false);
@@ -113,4 +113,60 @@ test("actual recovery/save owner functions never reopen, write at startup or ove
     assert.equal(api.saveGeometry(false),false);
     assert.equal(api.samePosition({x:1,y:2,output:"DP-5"},{output:"DP-5",y:2,x:1}),true);
     assert.equal(api.samePosition({x:1,y:2,output:"DP-5"},null),false);
+});
+
+test("V1 records migrate without enabling lifecycle; future or mixed schemas refuse",()=>{
+    const {keepOpen,startupReopen,...old}=snapshot;
+    const original={version:1,records:{prism:old}};
+    const loaded=policy.parse(JSON.stringify(original));
+    assert.ok(loaded.ok);
+    assert.equal(loaded.document.version,2);
+    assert.deepEqual(plain(loaded.document.records.prism),snapshot);
+    assert.equal(policy.parse(JSON.stringify({version:1,records:{prism:snapshot}})).reason,"INVALID_RECORD");
+    assert.equal(policy.put(policy.initialDocument(),"prism",{...snapshot,keepOpen:"true"}).reason,"INVALID_RECORD");
+    assert.equal(policy.put(policy.initialDocument(),"prism",{...snapshot,startupReopen:1}).reason,"INVALID_RECORD");
+    const opted=policy.put(loaded.document,"prism",{...snapshot,keepOpen:true,startupReopen:true}).document;
+    assert.equal(policy.forOutput(opted,"prism","DP-5").startupReopen,true);
+    assert.equal(policy.forOutput(opted,"prism","DP-1").positionDeferred,true);
+});
+test("startup respawn is one-shot, output-scoped and yields to prior operator visibility",()=>{
+    const q=read("widgets/PrismW.qml");
+    const src=q.slice(q.indexOf("    function samePosition("),q.indexOf("    onGeometryStoreChanged:"));
+    for(const deferred of [false,true]) for(const touched of [false,true]){
+        const state={geometryRecovered:false,geometryStore:{},geometryStorageState:"ready",
+            savedGeometry:{...snapshot,keepOpen:true,startupReopen:true,positionDeferred:deferred},
+            root:{screen:{name:"DP-5"}},chassisLevel:"compact",requestedPosition:null,
+            positionLocked:false,dimensionLocked:false,keepOpen:false,startupReopen:false,
+            startupVisibilityTouched:touched,menuOpen:false};
+        const api=Function("state","with(state){"+src+";return {recoverGeometry};}")(state);
+        assert.equal(api.recoverGeometry(),true);
+        assert.equal(state.menuOpen,!deferred&&!touched);
+        assert.equal(state.keepOpen,true);
+        state.menuOpen=false;
+        assert.equal(api.recoverGeometry(),false);
+        assert.equal(state.menuOpen,false);
+    }
+});
+test("actual keep-open gates preserve explicit Close and nested controls",()=>{
+    const q=read("widgets/PrismW.qml"),menu=read("components/TesseractMenu.qml");
+    const src=q.slice(q.indexOf("    function setLifecyclePreferences("),q.indexOf("    function requestChassisLevel("));
+    const state={menuOpen:true,tesseractOpen:true,geometryReady:true,keepOpen:false,startupReopen:false,startupVisibilityTouched:false};
+    const api=Function("state","with(state){"+src+";return {setLifecyclePreferences,toggle,requestClose};}")(state);
+    assert.equal(api.setLifecyclePreferences(true,true),true);
+    assert.equal(api.toggle(),false);
+    assert.equal(api.requestClose(false),false);
+    assert.equal(state.menuOpen,true);
+    assert.equal(api.requestClose(true),true);
+    assert.equal(state.menuOpen,false);
+    assert.equal(api.toggle(),true);
+    assert.equal(state.menuOpen,true);
+    assert.equal(state.startupVisibilityTouched,true);
+    assert.equal(api.setLifecyclePreferences(false,false),true);
+    assert.equal(api.toggle(),true);
+    assert.equal(state.menuOpen,false);
+    assert.match(q,/onCloseRequested: root.requestClose\(true\)/);
+    assert.match(q,/else root.requestClose\(false\)/);
+    assert.match(q,/if \(!descendantOpen\) root.setLifecyclePreferences\(keep, reopen\)/);
+    assert.match(menu,/property bool lifecycleSupported: false/);
+    assert.doesNotMatch(menu,/child\.lifecycleSupported/);
 });

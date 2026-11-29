@@ -107,3 +107,9 @@ assert "fileContextHidden" in editor
 
 assert "folderDeleteRevision !== currentFolder.revision" in editor
 assert "folderDeleteArmed = false" in editor
+
+assert "function saveNoteMetadata(id, revision, tags, favorite)" in store
+assert "NotesPolicy.setNoteMetadata(document,id,revision,tags,favorite,Date.now())" in store
+assert "notesStore.saveNoteMetadata(openedId,openedRevision,draftTags,draftFavorite)" in editor
+assert "notesStore.searchFavorites(searchInput.text)" in editor
+assert "metadataOpen &&" in editor

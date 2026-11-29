@@ -28,6 +28,13 @@ Scope {
         return NotesPolicy.search(storageState,document,query);
     }
 
+    function searchFavorites(query) {
+        return NotesPolicy.search(storageState,document,query,true);
+    }
+    function saveNoteMetadata(id, revision, tags, favorite) {
+        return stage(NotesPolicy.setNoteMetadata(document,id,revision,tags,favorite,Date.now()));
+    }
+
     function getNote(id) {
         return NotesPolicy.detail(storageState,document,id);
     }

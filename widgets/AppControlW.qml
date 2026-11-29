@@ -185,24 +185,30 @@ PanelWindow {
         modeRailHoveredIndex = -1;
     }
 
+    // Mode IDs remain stable for saved FAVORITES/COMBI records and old reports.
+    // The KILL owner is CPU++; index 7 is no longer a navigable donor mode.
+    function isNavigableMode(mode) {
+        return Number.isInteger(mode) && mode >= 0 && mode < modes.length
+            && mode !== killModeIndex;
+    }
+
+    function nextNavigableModeIndex(mode, direction) {
+        let next = isNavigableMode(mode) ? mode : appsModeIndex;
+        const step = direction < 0 ? -1 : 1;
+        do {
+            next = (next + step + modes.length) % modes.length;
+        } while (!isNavigableMode(next));
+        return next;
+    }
+
     function moveModeRailCursor(direction) {
         modeRailFocused = true;
         keyboardActive = true;
         modeRailHoveredIndex = -1;
 
-        let next = modeRailCursorIndex;
-
-        if (next < 0 || next >= modes.length)
-            next = selectedModeIndex;
-
-        next += direction;
-
-        if (next < 0)
-            next = modes.length - 1;
-        else if (next >= modes.length)
-            next = 0;
-
-        modeRailCursorIndex = next;
+        const current = isNavigableMode(modeRailCursorIndex)
+            ? modeRailCursorIndex : selectedModeIndex;
+        modeRailCursorIndex = nextNavigableModeIndex(current, direction);
     }
 
     function activateModeRailCursor() {
@@ -210,8 +216,8 @@ PanelWindow {
                      ? modeRailHoveredIndex
                      : modeRailCursorIndex;
 
-        if (target < 0 || target >= modes.length)
-            target = selectedModeIndex;
+        if (!isNavigableMode(target))
+            target = isNavigableMode(selectedModeIndex) ? selectedModeIndex : appsModeIndex;
 
         modeRailFocused = false;
         modeRailHoveredIndex = -1;
@@ -8286,6 +8292,8 @@ PanelWindow {
     }
 
     function switchMode(newModeIndex, preservePane) {
+        if (!isNavigableMode(newModeIndex))
+            return;
         const wasDetailFocused = detailFocused;
 
         hoveredResultIndex = -1;
@@ -8294,13 +8302,6 @@ PanelWindow {
 
         if (selectedResultIsApplication())
             rememberCurrentAppSelection();
-
-        // KILL may have been hidden while telemetry kept changing. Re-rank once
-        // before its ScriptModel becomes the visible ListView model; after that,
-        // live telemetry updates values without moving existing delegates.
-        if (newModeIndex === killModeIndex
-                && selectedModeIndex !== killModeIndex)
-            rebuildKillTaskOrderSnapshot(killViewMode);
 
         selectedModeIndex = newModeIndex;
         modeRailCursorIndex = newModeIndex;
@@ -8332,10 +8333,9 @@ PanelWindow {
                 || selectedModeIndex === systemModeIndex)
             refreshKillMonitor();
 
-        if (selectedModeIndex === killModeIndex
-                || (selectedModeIndex === favoritesModeIndex
-                    && (hasTaskFavorites()
-                        || favoritesScopeMode === favoritesScopeCombi)))
+        if (selectedModeIndex === favoritesModeIndex
+                && (hasTaskFavorites()
+                    || favoritesScopeMode === favoritesScopeCombi))
             refreshTaskManager();
 
         if (selectedModeIndex === favoritesModeIndex
@@ -12229,7 +12229,7 @@ PanelWindow {
                 model:
                     appControlWindow.modes.slice(
                         0,
-                        appControlWindow.systemModeIndex
+                        appControlWindow.killModeIndex
                     )
 
                 ModeButton {
@@ -13405,7 +13405,7 @@ PanelWindow {
                                     || killMiniGraphBox.sourceItem
                                 return metricKey !== "normal"
                                     ? taskGraphController.miniHunterHistoryForEntry(live)
-                                    : taskGraphController.miniCpuHistoryByIdentity(killMiniGraphBox.taskIdentity, live)
+                                    : taskGraphController.miniCpuHistory(killMiniGraphBox.rowItem)
                             }
                             readMetricHistory: function(key) {
                                 const live = taskGraphController.liveTaskForMiniGraph(killMiniGraphBox.rowItem)
@@ -27576,21 +27576,8 @@ PanelWindow {
                 return;
             }
 
-            let newModeIndex = selectedModeIndex;
-
-            if (backwards) {
-                newModeIndex--;
-
-                if (newModeIndex < 0)
-                    newModeIndex = modes.length - 1;
-            } else {
-                newModeIndex++;
-
-                if (newModeIndex >= modes.length)
-                    newModeIndex = 0;
-            }
-
-            switchMode(newModeIndex, true);
+            switchMode(nextNavigableModeIndex(selectedModeIndex,
+                backwards ? -1 : 1), true);
 
             event.accepted = true;
             return;
@@ -27937,8 +27924,7 @@ PanelWindow {
                 && (nowMs - lastMenuCloseMs) <= modeMemoryDurationMs;
             const reopenMode =
                 recentEnough
-                && recentModeIndex >= 0
-                && recentModeIndex < modes.length
+                && isNavigableMode(recentModeIndex)
                 ? recentModeIndex
                 : appsModeIndex;
 

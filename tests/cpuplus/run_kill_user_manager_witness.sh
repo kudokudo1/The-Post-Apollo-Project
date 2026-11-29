@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Never provision a developer workstation or self-hosted runner.
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+: "${RUNNER_TEMP:?}" "${GITHUB_WORKSPACE:?}" "${GITHUB_RUN_ID:?}" "${GITHUB_RUN_ATTEMPT:?}"
 test "$(id -u)" -ne 0
 # Hosted VM provisioning only, not part of the product or test helper.
 sudo -n loginctl enable-linger "$(id -un)"

@@ -137,15 +137,27 @@ with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
             raise SystemExit("Real telemetry acquisition lifecycle failed")
         shutil.copy2(ROOT / "tests/cpuplus/fixtures/KillStoreCircularAcquisitionNative.qml",
                      config / "ring-acquisition.qml")
+        ring_env = dict(env)
+        ring_env.pop("POST_APOLLO_LEGACY_MINI_HISTORY", None)
         ring = subprocess.run(
             ["qs", "-p", str(config / "ring-acquisition.qml"), "--no-color"],
-            cwd=config, env=env, text=True, stdout=subprocess.PIPE,
+            cwd=config, env=ring_env, text=True, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, timeout=24, check=False)
         print(ring.stdout)
         if (ring.returncode or "KILL_RING_ACQUISITION_NATIVE_PASS" not in ring.stdout
                 or "KILL_RING_ACQUISITION_NATIVE_FAIL" in ring.stdout
                 or child.poll() is not None):
             raise SystemExit("Real singleton ring acquisition failed")
+        legacy = subprocess.run(
+            ["qs", "-p", str(config / "ring-acquisition.qml"), "--no-color"],
+            cwd=config, env={**ring_env, "POST_APOLLO_LEGACY_MINI_HISTORY": "1"},
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=24, check=False)
+        print(legacy.stdout)
+        if (legacy.returncode or "KILL_RING_STARTUP_LEGACY_NATIVE_PASS" not in legacy.stdout
+                or "KILL_RING_ACQUISITION_NATIVE_FAIL" in legacy.stdout
+                or child.poll() is not None):
+            raise SystemExit("Explicit startup legacy override failed")
         try:
             proc = subprocess.run(
                 ["qs", "-p", str(config / "inspection.qml"), "--no-color"],

@@ -808,7 +808,7 @@ for phrase in (
     'pendingWriteKind === "add"',
     'pendingWriteKind === "rename"',
     'pendingWriteKind === "remove"',
-    "if (storeState === \"ready\" || storeState === \"empty\")",
+    "if (snapshotState === \"ready\" || snapshotState === \"empty\")",
     'storeState === "error" || storeState === "unsupported"',
     "todoStore.addTask(value)",
     "todoStore.renameTask(target, value)",

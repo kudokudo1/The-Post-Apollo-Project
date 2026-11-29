@@ -101,6 +101,9 @@ assert "function createFolder(parentId, name)" in store
 assert "function moveNote(id, revision, folderId)" in store
 assert "function createNoteInFolder(title, body, folderId)" in store
 assert "NotesPolicy.folderRows" in editor and "NotesPolicy.folderPath" in editor
-assert "notesStore.deleteFolder(folder.id,folder.revision,true)" in editor
+assert "notesStore.deleteFolder(folder.id,folderDeleteRevision,true)" in editor
 assert "notesStore.moveNote(openedId,openedRevision,id || null)" in editor
 assert "fileContextHidden" in editor
+
+assert "folderDeleteRevision !== currentFolder.revision" in editor
+assert "folderDeleteArmed = false" in editor

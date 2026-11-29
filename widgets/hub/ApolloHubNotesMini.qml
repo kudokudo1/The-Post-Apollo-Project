@@ -23,6 +23,8 @@ Item {
     property string folderEditId: ""
     property int folderEditRevision: 0
     property bool folderDeleteArmed: false
+    property string folderDeleteId: ""
+    property int folderDeleteRevision: 0
     property bool moveOpen: false
     property string pendingMoveTarget: ""
     property bool fileContextHidden: false
@@ -103,7 +105,7 @@ Item {
         if (action === "export" && (!editorOpen || !bodyValid)) return;
         if (action !== "import" && action !== "export") return;
         fileContextHidden = false;
-        draftFolderId = currentFolder ? selectedFolderId : "";
+        if (action === "import") draftFolderId = currentFolder ? selectedFolderId : "";
         exportBody = action === "export" ? bodyInput.text : "";
         fileAction = action;
         feedback = "OPENING FILE PICKER";
@@ -299,8 +301,10 @@ Item {
     function deleteCurrentFolder() {
         if (!writable || !currentFolder || searching || folderEdit !== "" ||
                 currentFolder.total !== 0 || currentFolder.children !== 0) return;
-        if (!folderDeleteArmed) {
+        if (!folderDeleteArmed || folderDeleteId !== currentFolder.id || folderDeleteRevision !== currentFolder.revision) {
             folderDeleteArmed = true;
+            folderDeleteId = currentFolder.id;
+            folderDeleteRevision = currentFolder.revision;
             feedback = "PRESS YES TO DELETE EMPTY FOLDER";
             return;
         }
@@ -308,7 +312,7 @@ Item {
         folderEditId = folder.parentId || "";
         folderDeleteArmed = false;
         pendingAction = "folder-delete";
-        if (!notesStore.deleteFolder(folder.id,folder.revision,true)) {
+        if (!notesStore.deleteFolder(folder.id,folderDeleteRevision,true)) {
             pendingAction = "";
             feedback = notesStore.lastRejection || "FOLDER DELETE REJECTED";
         }
@@ -339,6 +343,10 @@ Item {
     onNotesSnapshotChanged: {
         const snapshotState = notesSnapshot ? notesSnapshot.state : "loading";
         if (!pendingAction) {
+            if (folderDeleteArmed && (snapshotState !== "ready" && snapshotState !== "empty" ||
+                    !NotesPolicy.folderById(notesSnapshot.folders,folderDeleteId) ||
+                    NotesPolicy.folderById(notesSnapshot.folders,folderDeleteId).revision !== folderDeleteRevision))
+                folderDeleteArmed = false;
             if ((snapshotState === "ready" || snapshotState === "empty") && selectedFolderId !== "" &&
                     !NotesPolicy.folderById(notesSnapshot.folders,selectedFolderId)) selectedFolderId = "";
             return;
@@ -387,6 +395,7 @@ Item {
             bodyInput.focus = false;
             searchInput.focus = false;
             folderNameInput.focus = false;
+            folderDeleteArmed = false;
             if (fileBusy) {
                 fileContextHidden = true;
                 if (noteFileDialog.item) noteFileDialog.item.contextHidden();

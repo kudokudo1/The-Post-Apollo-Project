@@ -120,3 +120,14 @@ assert "notesStore.saveNoteLinks(openedId,openedRevision,next)" in editor
 assert "NotesPolicy.relationshipRows(entries,openedId" in editor
 assert "openRelatedNote(modelData.id)" in editor
 assert "UNLINK_NOTE_FIRST" in policy
+
+graph=(ROOT/"widgets/hub/NoteKnowledgeGraph.qml").read_text()
+assert 'label: notesMini.graphOpen ? "LIST" : "GRAPH"' in editor
+assert "active: notesMini.fullNotebookMode && notesMini.visible && !notesMini.editorOpen && notesMini.graphOpen" in editor
+assert "notes: notesMini.entries" in editor
+assert "notesMini.openNote({id:id})" in editor
+assert "GraphPolicy.project(notes)" in graph
+assert "GraphPolicy.starVertices" in graph
+assert "signal openRequested(string id)" in graph
+for forbidden in ("FileView {","Process {","Timer {","Animation {","saveNote","deleteNote","notesStore","Qt.openUrlExternally"):
+    assert forbidden not in graph, "Graph must remain a bounded read-only projection: "+forbidden

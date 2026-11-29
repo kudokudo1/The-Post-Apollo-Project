@@ -8,6 +8,9 @@ on:
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
+      - "widgets/hub/NoteKnowledgeGraph.qml"
+      - "widgets/hub/NoteKnowledgeGraphPolicy.js"
+      - "tests/hub/test_note_knowledge_graph.cjs"
       - "widgets/hub/NoteMarkdownFileDialog.qml"
       - "scripts/notes/markdown_file.py"
       - "tests/hub/test_notes_markdown_file.py"
@@ -23,6 +26,9 @@ on:
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
+      - "widgets/hub/NoteKnowledgeGraph.qml"
+      - "widgets/hub/NoteKnowledgeGraphPolicy.js"
+      - "tests/hub/test_note_knowledge_graph.cjs"
       - "widgets/hub/NoteMarkdownFileDialog.qml"
       - "scripts/notes/markdown_file.py"
       - "tests/hub/test_notes_markdown_file.py"
@@ -47,3 +53,6 @@ jobs:
 
       - name: Test explicit Markdown file transfer
         run: python3 tests/hub/test_notes_markdown_file.py
+
+      - name: Test read-only star graph projection and geometry
+        run: node tests/hub/test_note_knowledge_graph.cjs

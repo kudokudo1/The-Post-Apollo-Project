@@ -31,6 +31,7 @@ Item {
     property bool favoritesOnly: false
     property bool metadataOpen: false
     property bool linksOpen: false
+    property bool graphOpen: false
     property bool allLinkTargets: false
     property var openedLinks: []
     property var pendingLinks: []
@@ -45,7 +46,7 @@ Item {
     readonly property var currentFolder: NotesPolicy.folderById(folders,selectedFolderId)
     readonly property bool searching: searchInput.text.trim().length > 0
     readonly property var visibleEntries: !fullNotebookMode ? entries
-        : !visible || editorOpen ? [] : favoritesOnly && notesStore
+        : !visible || editorOpen || graphOpen ? [] : favoritesOnly && notesStore
             ? (notesSnapshot ? notesStore.searchFavorites(searchInput.text) : []) : searching && notesStore
             ? (notesSnapshot ? notesStore.searchNotes(searchInput.text) : [])
             : NotesPolicy.folderRows(entries,folders,currentFolder ? selectedFolderId : null)
@@ -199,6 +200,13 @@ Item {
         deleteArmed = false;
         discardArmed = false;
         feedback = "";
+    }
+
+    function toggleGraph() {
+        if (!fullNotebookMode || !visible || editorOpen || folderEdit !== "" || fileBusy || pendingAction !== "") return;
+        graphOpen = !graphOpen;
+        folderDeleteArmed = false;
+        searchInput.focus = false;
     }
 
     function newNote() {
@@ -545,7 +553,8 @@ Item {
             GohuText {
                 width: Math.max(20, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
-                                - (importButton.visible ? importButton.width + parent.spacing : 0))
+                                - (importButton.visible ? importButton.width + parent.spacing : 0)
+                                - (graphButton.visible ? graphButton.width + parent.spacing : 0))
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 11
@@ -555,7 +564,7 @@ Item {
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
                       : notesMini.feedback.length ? notesMini.feedback
-                      : notesMini.entries.length + " RECENT NOTES"
+                      : notesMini.graphOpen ? notesMini.entries.length + " GRAPH NODES" : notesMini.entries.length + " RECENT NOTES"
             }
 
             ActionButton {
@@ -573,8 +582,18 @@ Item {
             }
 
             ActionButton {
-                id: importButton
+                id: graphButton
                 visible: notesMini.fullNotebookMode
+                width: visible ? 56 : 0
+                height: parent.height
+                labelPixelSize: 9
+                label: notesMini.graphOpen ? "LIST" : "GRAPH"
+                available: notesMini.writable && notesMini.folderEdit === ""
+                onLeftClicked: notesMini.toggleGraph()
+            }
+            ActionButton {
+                id: importButton
+                visible: notesMini.fullNotebookMode && !notesMini.graphOpen
                 width: visible ? 53 : 0
                 height: parent.height
                 labelPixelSize: 9
@@ -584,7 +603,8 @@ Item {
             }
             ActionButton {
                 id: newButton
-                width: 43
+                visible: !notesMini.graphOpen
+                width: visible ? 43 : 0
                 height: parent.height
                 softGlowEnabled: false
                 trackLabelGlowLocally: true
@@ -597,7 +617,7 @@ Item {
 
         Rectangle {
             id: searchFrame
-            visible: notesMini.fullNotebookMode
+            visible: notesMini.fullNotebookMode && !notesMini.graphOpen
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: listHeader.bottom
@@ -630,7 +650,7 @@ Item {
 
         Column {
             id: folderBar
-            visible: notesMini.fullNotebookMode
+            visible: notesMini.fullNotebookMode && !notesMini.graphOpen
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: searchFrame.bottom
@@ -726,8 +746,28 @@ Item {
                 }
             }
         }
+        // Graph receives compact confirmed metadata only and has no writer.
+        Loader {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: listHeader.bottom
+            anchors.topMargin: 3
+            anchors.bottom: parent.bottom
+            active: notesMini.fullNotebookMode && notesMini.visible && !notesMini.editorOpen && notesMini.graphOpen
+            sourceComponent: Component {
+                NoteKnowledgeGraph {
+                    notes: notesMini.entries
+                    canOpen: notesMini.writable
+                    onOpenRequested: function(id) {
+                        if (notesMini.writable && notesMini.graphOpen)
+                            notesMini.openNote({id:id});
+                    }
+                }
+            }
+        }
         ListView {
             id: noteList
+            visible: !notesMini.graphOpen
             anchors {
                 top: notesMini.fullNotebookMode ? folderBar.bottom : listHeader.bottom
                 topMargin: 3
@@ -793,7 +833,7 @@ Item {
             anchors.centerIn: noteList
             width: parent.width
             height: 22
-            visible: notesMini.visibleEntries.length === 0
+            visible: !notesMini.graphOpen && notesMini.visibleEntries.length === 0
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

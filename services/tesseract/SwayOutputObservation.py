@@ -55,8 +55,8 @@ def rectangle(value, allow_zero=False):
     return rect
 
 
-def label(value):
-    if not isinstance(value, str) or not 1 <= len(value) <= 256:
+def label(value, allow_empty=False):
+    if not isinstance(value, str) or not (0 if allow_empty else 1) <= len(value) <= 256:
         raise ValueError("invalid label")
     if any(ord(c) < 32 or ord(c) == 127 for c in value):
         raise ValueError("invalid label")
@@ -69,7 +69,12 @@ def normalize(raw):
     outputs, names = [], set()
     total_layers = 0
     for output in raw:
-        if not isinstance(output, dict) or type(output.get("active")) is not bool:
+        if not isinstance(output, dict):
+            raise ValueError("invalid output")
+        # Sway serializes non-desktop devices without an active/rect field.
+        if output.get("non_desktop") is True:
+            continue
+        if type(output.get("active")) is not bool:
             raise ValueError("invalid output")
         if not output["active"]:
             continue
@@ -99,7 +104,7 @@ def normalize(raw):
                     "background", "bottom", "top", "overlay"):
                 raise ValueError("invalid layer")
             observations.append({
-                "namespace": label(layer.get("namespace")),
+                "namespace": label(layer.get("namespace"), allow_empty=True),
                 "layer": layer["layer"],
                 "extent": rectangle(layer.get("extent"), allow_zero=True),
             })

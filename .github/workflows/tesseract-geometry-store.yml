@@ -3,11 +3,17 @@ on:
   pull_request:
     paths:
       - 'services/tesseract/**'
+      - 'shell.qml'
+      - 'widgets/PrismW.qml'
+      - 'components/TesseractMenu.qml'
       - 'tests/components/test_widget_geometry_store.cjs'
       - '.github/workflows/tesseract-geometry-store.yml'
   push:
     paths:
       - 'services/tesseract/**'
+      - 'shell.qml'
+      - 'widgets/PrismW.qml'
+      - 'components/TesseractMenu.qml'
       - 'tests/components/test_widget_geometry_store.cjs'
       - '.github/workflows/tesseract-geometry-store.yml'
 permissions:

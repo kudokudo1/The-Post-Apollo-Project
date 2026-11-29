@@ -157,4 +157,20 @@ assert.equal(policy.create(crowded,"Overflow","x".repeat(65536),time+20).reason,
 assert.equal(policy.update(crowded,"n1",1,"Escaped","\\\\".repeat(32768),time+30).reason,"NOTEBOOK_CAPACITY");
 assert.equal(policy.parse(policy.serialize(crowded)).ok,true);
 
+const sought=policy.create(policy.emptyDocument(),"Title","A".repeat(200)+" Hidden Needle",time);
+assert.equal(policy.search("ready",sought.document,"NEEDLE")[0].id,"n1");
+assert.equal(policy.search("ready",sought.document,"title").length,1);
+assert.equal(policy.search("ready",sought.document,"missing").length,0);
+assert.equal(policy.search("error",sought.document,"needle").length,0);
+assert.equal(policy.search("ready",sought.document,"x".repeat(161)).length,0);
+assert.equal(JSON.stringify(policy.search("ready",sought.document,"needle")).includes("Hidden Needle"),false);
+const unsafe='# Heading\n**bold** and *italic*\n![x](https://example.org/evil)\n<img src="file:///private">\n`<script>`\n```\n<iframe>\n```';
+const preview=policy.markdownPreview(unsafe);
+assert.ok(preview.includes("<h1>Heading</h1>"));
+assert.ok(preview.includes("<b>bold</b>") && preview.includes("<i>italic</i>"));
+assert.ok(preview.includes("&lt;img") && preview.includes("&lt;iframe&gt;"));
+assert.ok(preview.includes("<code>&lt;script&gt;</code>"));
+assert.ok(!/<(?:img|iframe|script|a)(?:\s|>)/i.test(preview));
+assert.equal(policy.markdownPreview("x".repeat(65537)),"");
+
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");

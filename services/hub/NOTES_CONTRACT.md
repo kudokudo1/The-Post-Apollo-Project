@@ -77,3 +77,7 @@ B8 is intentionally **single-writer** and does not pretend to support concurrent
 ## N1 // TASKS Notes capture
 
 Operator-approved dedicated NOTES mode shares the same ApolloHubNotesStore and ApolloHubNotesMini. It is not a task description and does not enter TASKS recovery or synchronization. The visible Notes save indicator is indeterminate and follows the actual store saving state. Plain Markdown source is preserved (LF normalization as before); rendered Markdown, full content search, import/export, independent file writes and graph relationships remain future work. No new store, migration, automatic publication or protected access.
+
+## N1b // Reading and retrieval
+
+TASKS-only fullNotebookMode adds bounded case-insensitive title/full-body search of confirmed notes, source clipboard copy and an explicit inert Markdown reading view (headings, emphasis, inline/fenced code, lists, quotes and separators). Unsupported Markdown remains visible as source-like text; no active URLs, remote images or embedded HTML. Rendering is unloaded when hidden. No new writer, automatic writes or note-content disclosure. The Hub compact layout remains unchanged. Full Markdown fidelity, links/backlinks and file import/export remain future work.

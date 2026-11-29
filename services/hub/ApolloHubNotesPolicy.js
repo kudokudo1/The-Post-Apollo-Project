@@ -190,6 +190,64 @@ function displayList(storageState,doc,issue) {
     };
 }
 
+// Search confirmed bodies, not truncated previews. Return compact rows only.
+function search(storageState,doc,query) {
+    var listing=displayList(storageState,doc,"");
+    if (typeof query !== "string" || query.length > 160) return [];
+    var term=query.trim().toLowerCase();
+    if (!term || !listing.items.length) return listing.items;
+    var matched=Object.create(null);
+    doc.notes.forEach(function(n) {
+        if (n.title.toLowerCase().indexOf(term)>=0 ||
+                n.body.toLowerCase().indexOf(term)>=0) matched[n.id]=true;
+    });
+    return listing.items.filter(function(n) { return matched[n.id]===true; });
+}
+
+// Limited inert Markdown preview. Only fixed tags; never interpret user HTML,
+// images, links or commands. Original source is never changed.
+function escapePreview(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")
+            .replace(/>/g,"&gt;").replace(/"/g,"&quot;")
+            .replace(/'/g,"&#39;");
+}
+
+function previewInline(line) {
+    var re=/(\x60[^\x60]+\x60|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+    var out="", last=0, m;
+    while ((m=re.exec(line))!==null) {
+        out+=escapePreview(line.slice(last,m.index));
+        var t=m[0], bold=t.slice(0,2)==="**", code=t.charAt(0)==="\x60";
+        var tag=code?"code":bold?"b":"i", n=bold?2:1;
+        out+="<"+tag+">"+escapePreview(t.slice(n,-n))+"</"+tag+">";
+        last=re.lastIndex;
+    }
+    return out+escapePreview(line.slice(last));
+}
+
+function markdownPreview(body) {
+    if (typeof body !== "string" || body.length > MAX_BODY_LENGTH) return "";
+    var lines=body.split("\n"), out=[], fenced=false;
+    lines.forEach(function(line) {
+        if (/^\s*\x60\x60\x60/.test(line)) {
+            out.push(fenced?"</pre>":"<pre>"); fenced=!fenced; return;
+        }
+        if (fenced) { out.push(escapePreview(line)+"\n"); return; }
+        var heading=/^(#{1,6})\s+(.+)$/.exec(line);
+        if (heading) {
+            var tag="h"+heading[1].length;
+            out.push("<"+tag+">"+previewInline(heading[2])+"</"+tag+">");
+        } else if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) out.push("<hr>");
+        else if (/^\s*[-*+]\s+/.test(line))
+            out.push("<p>• "+previewInline(line.replace(/^\s*[-*+]\s+/,""))+"</p>");
+        else if (/^>\s?/.test(line))
+            out.push("<blockquote>"+previewInline(line.replace(/^>\s?/,""))+"</blockquote>");
+        else out.push(line.length?"<p>"+previewInline(line)+"</p>":"<br>");
+    });
+    if (fenced) out.push("</pre>");
+    return out.join("");
+}
+
 function detail(storageState,doc,id) {
     if ((storageState!=="ready" && storageState!=="empty")
             || !validate(doc).ok || typeof id!=="string")

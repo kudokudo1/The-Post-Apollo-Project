@@ -24,6 +24,10 @@ Scope {
 
     // The caller reads a detached copy (not the backing document) when
     // opening a note editor and passes its revision back on explicit SAVE.
+    function searchNotes(query) {
+        return NotesPolicy.search(storageState,document,query);
+    }
+
     function getNote(id) {
         return NotesPolicy.detail(storageState,document,id);
     }

@@ -89,3 +89,10 @@ assert "EnergyProgressFace {" in menu and 'progressMode: "indeterminate"' in men
 assert "notesStore.maxBodyLength" in editor
 assert "SAVE REJECTED // " in editor and "NOT CONFIRMED" in editor
 assert "FileView {" not in menu+editor
+
+assert "fullNotebookMode: true" in menu
+assert "function searchNotes(query)" in store
+assert "NotesPolicy.search(storageState,document,query)" in store
+assert "NotesPolicy.markdownPreview(bodyInput.text)" in editor
+assert "readOnly: true" in editor and "bodyInput.copy()" in editor
+assert "Qt.openUrlExternally" not in editor and "onLinkActivated" not in editor

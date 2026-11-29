@@ -885,7 +885,7 @@ for phrase in (
     'label: notesMini.discardArmed ? "DISCARD" : "BACK"',
     "maximumLength: 120", "bodyInput.text.length <= (notesStore ? notesStore.maxBodyLength : 0)",
     "textFormat: TextEdit.PlainText", "textFormat: Text.PlainText",
-    "notesMini.entries", "model: notesMini.entries",
+    "notesMini.entries", "model: notesMini.visibleEntries",
     "noteRow.modelData.preview", "noteRow.modelData.title",
     'id: titleInput', 'id: bodyInput', 'id: noteList',
 ):

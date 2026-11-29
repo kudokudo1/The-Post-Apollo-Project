@@ -78,6 +78,29 @@ Scope {
 
     property bool miniProbeLoading: false
 
+    // Tickets are issued at launch, not at stdout completion. The two
+    // existing collectors share a sequence, and demand changes fence
+    // old requests without changing the collection cadence.
+    property string historyMode: "legacy"
+    property double historyEpoch: 0
+    property double historyRequestSequence: 0
+    property var snapshotHistoryTicket: null
+    property var miniHistoryTicket: null
+    property int snapshotStreamsPending: 0
+    property int miniStreamsPending: 0
+    onHistoryModeChanged: historyEpoch += 1
+
+    function issueHistoryTicket(kind) {
+        historyRequestSequence += 1;
+        return {kind: kind, epoch: historyEpoch, sequence: historyRequestSequence};
+    }
+
+    function historyTicketCurrent(ticket, kind) {
+        return !!ticket && ticket.kind === kind && ticket.epoch === historyEpoch
+            && Number.isSafeInteger(ticket.sequence) && ticket.sequence > 0
+            && ticket.sequence <= historyRequestSequence;
+    }
+
     property bool detailProbeLoading: false
     property int detailProbePid: 0
     property real detailProbeLastTicks: -1
@@ -102,6 +125,11 @@ Scope {
         if (detailOnly || snapshotLoading)
             return;
 
+        // Do not reuse the ticket while a previous stdout/stderr callback
+        // is still outstanding, even if another callback cleared loading.
+        if (snapshotStreamsPending || snapshotProcess.running) return;
+        snapshotHistoryTicket = issueHistoryTicket("snapshot");
+        snapshotStreamsPending = 2;
         snapshotLoading = true;
         snapshotError = "";
 
@@ -321,6 +349,9 @@ Scope {
         if (items.length === 0)
             return;
 
+        if (miniStreamsPending || miniProbeProcess.running) return;
+        miniHistoryTicket = issueHistoryTicket("mini");
+        miniStreamsPending = 2;
         miniProbeLoading = true;
         miniProbeProcess.exec([
             "/usr/bin/python3",
@@ -657,6 +688,8 @@ Scope {
                         processTelemetry.endSnapshotPhase("settle", settleTrace);
                     }
                 } finally {
+                    processTelemetry.snapshotStreamsPending = Math.max(0,
+                        processTelemetry.snapshotStreamsPending - 1);
                     processTelemetry.endCompletionProbe("snapshot-stdout", completionTrace);
                 }
             }
@@ -675,6 +708,8 @@ Scope {
 
                     processTelemetry.snapshotLoading = false;
                 } finally {
+                    processTelemetry.snapshotStreamsPending = Math.max(0,
+                        processTelemetry.snapshotStreamsPending - 1);
                     processTelemetry.endCompletionProbe("snapshot-stderr", completionTrace);
                 }
             }
@@ -688,10 +723,18 @@ Scope {
             onStreamFinished: {
                 const completionTrace = processTelemetry.beginCompletionProbe("mini-stdout", this.text.length);
                 try {
-                    const parsed = processTelemetry.parseMiniProbe(text);
-                    processTelemetry.miniProbeReady(parsed);
+                    // Stale ring requests must not establish a new rate
+                    // baseline after a demand/lifecycle transition.
+                    if (!processTelemetry.historyMode.startsWith("ring:")
+                            || processTelemetry.historyTicketCurrent(
+                                processTelemetry.miniHistoryTicket, "mini")) {
+                        const parsed = processTelemetry.parseMiniProbe(text);
+                        processTelemetry.miniProbeReady(parsed);
+                    }
                     processTelemetry.miniProbeLoading = false;
                 } finally {
+                    processTelemetry.miniStreamsPending = Math.max(0,
+                        processTelemetry.miniStreamsPending - 1);
                     processTelemetry.endCompletionProbe("mini-stdout", completionTrace);
                 }
             }
@@ -703,6 +746,8 @@ Scope {
                 try {
                     processTelemetry.miniProbeLoading = false;
                 } finally {
+                    processTelemetry.miniStreamsPending = Math.max(0,
+                        processTelemetry.miniStreamsPending - 1);
                     processTelemetry.endCompletionProbe("mini-stderr", completionTrace);
                 }
             }

@@ -225,9 +225,20 @@ ShellRoot {
         store.circularMiniCandidateEnabled = true;
         store.cpuVisible = true;
         store.telemetry.snapshotReady([a]);
+        store.telemetry.miniHistoryTicket = store.telemetry.issueHistoryTicket("mini");
         store.telemetry.miniProbeReady([a]);
         const before = g.circularProcessHistory(a,"cpu");
+        store.telemetry.miniHistoryTicket = store.telemetry.issueHistoryTicket("mini");
         store.telemetry.miniProbeReady([Object.assign({},a,{cpuInstant:15})]);
+        const revision = first.graphState.taskMiniHistoryRevision;
+        store.telemetry.miniProbeReady([Object.assign({},a,{cpuInstant:99})]);
+        if (first.graphState.taskMiniHistoryRevision !== revision) return false;
+        const old = store.telemetry.issueHistoryTicket("mini");
+        store.cpuVisible = false;
+        store.cpuVisible = true;
+        store.telemetry.miniHistoryTicket = old;
+        store.telemetry.miniProbeReady([Object.assign({},a,{cpuInstant:99})]);
+        if (first.graphState.taskMiniHistoryRevision !== revision) return false;
         if (before.length!==1 || before[0]!==12
                 || other.circularProcessHistory(a,"cpu").join(",")!=="12,15"
                 || store.hunterPresentation.taskHistoryValues(a).join(",")!=="12,15"
@@ -236,6 +247,7 @@ ShellRoot {
                 || Object.keys(first.graphState.taskMiniHunterMetricHistories).length
                 || other.miniHistoryBank!==null) return false;
         store.telemetry.snapshotReady([b]);
+        store.telemetry.miniHistoryTicket = store.telemetry.issueHistoryTicket("mini");
         store.telemetry.miniProbeReady([a,b]);
         const valid = g.circularProcessHistory(a,"cpu").length===0
             && g.circularProcessHistory(b,"cpu").join(",")==="25"

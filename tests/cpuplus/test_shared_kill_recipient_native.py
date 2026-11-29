@@ -123,6 +123,18 @@ with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
         identity = [child.pid, int(stat[end + 2:].split()[19]),
                     stat[stat.index("(") + 1:end]]
         env["POST_APOLLO_KILL_INSPECTION_CHILD"] = json.dumps(identity, separators=(",", ":"))
+        shutil.copy2(ROOT / "tests/cpuplus/fixtures/ProcessTelemetryAcquisitionNative.qml",
+                     config / "acquisition.qml")
+        acquisition = subprocess.run(
+            ["qs", "-p", str(config / "acquisition.qml"), "--no-color"],
+            cwd=config, env=env, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, timeout=25, check=False)
+        print(acquisition.stdout)
+        if (acquisition.returncode
+                or "TELEMETRY_ACQUISITION_NATIVE_PASS" not in acquisition.stdout
+                or "TELEMETRY_ACQUISITION_NATIVE_FAIL" in acquisition.stdout
+                or child.poll() is not None):
+            raise SystemExit("Real telemetry acquisition lifecycle failed")
         try:
             proc = subprocess.run(
                 ["qs", "-p", str(config / "inspection.qml"), "--no-color"],

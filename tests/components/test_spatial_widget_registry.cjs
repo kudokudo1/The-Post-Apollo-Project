@@ -80,7 +80,9 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
           atlas=read("widgets/PrismWidgetAtlas.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialWidgetRegistry\s*\{/g)||[]).length,1);
     const mounts=[...shell.matchAll(/TesseractBackend\.SpatialWidgetRegistration\s*\{\s*registry: sharedWidgetRegistry\s*owner: (\w+)\s*widgetId: "([^"]+)"/g)];
-    assert.equal(mounts.length,15);
+    const widgetMounts=[...shell.matchAll(/^\s*\w+W\s*\{\s*id:\s*(\w+)\b/gm)];
+    assert.ok(widgetMounts.length >= 15);
+    assert.deepEqual(mounts.map(m=>m[1]).sort(),widgetMounts.map(m=>m[1]).sort());
     assert.equal(new Set(mounts.map(m=>m[1])).size,mounts.length);
     assert.equal(new Set(mounts.map(m=>m[2])).size,mounts.length);
     for(const m of mounts) assert.ok(shell.includes("id: "+m[1]+"\n"));

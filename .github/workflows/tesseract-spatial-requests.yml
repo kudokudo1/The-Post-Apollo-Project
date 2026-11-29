@@ -1,0 +1,31 @@
+name: Tesseract unified spatial requests
+on:
+  pull_request:
+    paths:
+      - 'services/tesseract/SpatialRequest*'
+      - 'widgets/PrismW.qml'
+      - 'widgets/CompanyNetworkW.qml'
+      - 'shell.qml'
+      - 'tests/components/test_spatial_requests.cjs'
+      - '.github/workflows/tesseract-spatial-requests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/tesseract/SpatialRequest*'
+      - 'widgets/PrismW.qml'
+      - 'widgets/CompanyNetworkW.qml'
+      - 'shell.qml'
+      - 'tests/components/test_spatial_requests.cjs'
+      - '.github/workflows/tesseract-spatial-requests.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_spatial_requests.cjs tests/components/test_widget_position_policy.cjs tests/components/test_tesseract_company.cjs tests/components/test_tesseract_menu.cjs tests/components/test_widget_geometry_store.cjs
+      - run: python3 -B -I tests/components/test_universal_resize_rollout.py

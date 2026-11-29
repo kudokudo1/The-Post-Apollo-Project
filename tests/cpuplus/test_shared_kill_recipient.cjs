@@ -1701,3 +1701,18 @@ test("K13b: Favorite/COMBI normal graph reader preserves the original wrapper", 
     assert.doesNotMatch(switchBody,/newModeIndex\s*===\s*killModeIndex/);
     assert.match(switchBody,/selectedModeIndex === favoritesModeIndex[\s\S]*?hasTaskFavorites\(\)[\s\S]*?refreshTaskManager\(\)/);
 });
+
+
+test("K13f: standalone Hunter controls and bulk request entry points belong to CPU++", () => {
+    const app=read("widgets/AppControlW.qml");
+    assert.doesNotMatch(app,/id: killHunterControls|HunterControls\s*\{/);
+    for (const method of ["requestKillAllEligibleTasks","requestKillHogs","requestKillMice"]) {
+        assert.doesNotMatch(app,new RegExp("function "+method+"\\("));
+        assert.match(recipient,new RegExp("function "+method+"\\("));
+    }
+    assert.match(recipient,/HunterControls\s*\{[\s\S]*?controller: workspace/);
+    assert.match(app,/function favoriteEntryMatchesCopiedSubmodes\(/);
+    assert.match(app,/function executeProtectedTaskSignal\(/);
+    assert.match(app,/function restartSelectedTask\(/);
+    assert.match(app,/function showHunterOperationWindow\(/);
+});

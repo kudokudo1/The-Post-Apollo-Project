@@ -1,5 +1,6 @@
 """Qualification of the current-user manager path, without desktop mutations."""
 import contextlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -151,30 +152,45 @@ def disposable_properties():
             "--property=TasksMax=64","--property=Delegate=no","--property=RuntimeMaxSec=90"]
 
 
-def wait_for_disposable_exec(pid, timeout=5):
-    # Type=simple can publish MainPID before exec; namespace links may be
-    # unreadable while systemd's executor is still setting up credentials.
-    # Only fixture readiness is retried. Product membership checks are unchanged.
+DISPOSABLE_PROGRAM = """
+import json, os, sys, time
+# Send readiness from the actual interpreter, not a transient systemd executor.
+with open(sys.argv[1], "x", encoding="utf-8") as stream:
+    json.dump({"pid": os.getpid(), "uid": os.getuid()}, stream)
+    stream.flush()
+time.sleep(90)
+"""
+
+
+def wait_for_disposable_exec(ready, expected_pid=None, timeout=10):
     deadline=time.monotonic()+timeout
-    last="process has not executed sleep"
+    last="no readiness receipt"
     while time.monotonic()<deadline:
         try:
-            state, ident=birth_identity(pid)
-            if state=="observed" and ident[0]=="sleep":
-                exe=os.readlink(f"/proc/{pid}/exe")
-                if exe=="/usr/bin/sleep":
-                    for ns in ("user","pid","mnt","cgroup"):
-                        if os.readlink(f"/proc/{pid}/ns/{ns}")!=os.readlink(f"/proc/self/ns/{ns}"):
-                            raise RuntimeError("disposable target namespace differs: "+ns)
-                    return
-        except OSError as exc:
-            last=str(exc)
+            receipt=json.loads(ready.read_text())
+            pid=receipt["pid"]
+            if type(pid) is not int or pid<=1 or receipt["uid"]!=os.getuid():
+                raise RuntimeError("unexpected disposable receipt")
+            if expected_pid is not None and pid!=expected_pid:
+                raise RuntimeError("disposable MainPID does not match readiness receipt")
+            state,ident=birth_identity(pid)
+            last=f"PID {pid}: state={state}, identity={ident!r}"
+            if state=="observed":
+                # Compare the underlying executable inode, not a distro-specific
+                # string spelling or process comm. All product checks still apply.
+                if not os.path.samefile(f"/proc/{pid}/exe","/usr/bin/python3"):
+                    raise RuntimeError("unexpected disposable executable: "+os.readlink(f"/proc/{pid}/exe"))
+                for ns in ("user","pid","mnt","cgroup"):
+                    if os.readlink(f"/proc/{pid}/ns/{ns}")!=os.readlink(f"/proc/self/ns/{ns}"):
+                        raise RuntimeError("disposable target namespace differs: "+ns)
+                return pid
+        except (OSError,ValueError) as exc:
+            last=f"{last}; {type(exc).__name__}: {exc}"
         time.sleep(0.05)
     raise RuntimeError("disposable process identity not ready: "+last)
 
 
 def exercise_unit(name,pid,kind_label):
-    wait_for_disposable_exec(pid)
     state,ident=birth_identity(pid)
     if state!="observed":
         raise RuntimeError("disposable unit PID not observed")
@@ -212,36 +228,30 @@ def witness(scope=False):
     name="app-post-apollo-kill-ci-"+uuid.uuid4().hex+(".scope" if scope else ".service")
     child=None
     created=False
+    receipt_dir=tempfile.TemporaryDirectory(prefix="kill-manager-witness-")
+    ready=Path(receipt_dir.name)/"ready.json"
+    payload=["/usr/bin/python3","-B","-c",DISPOSABLE_PROGRAM,str(ready)]
     try:
         if scope:
-            # CI invokes this harness from another transient user service, so
-            # scope creation does not migrate any unrelated runner process.
             child=subprocess.Popen(["/usr/bin/systemd-run","--user","--scope","--unit="+name,
-                 *disposable_properties(),"/usr/bin/sleep","90"],
+                 *disposable_properties(),*payload],
                  stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
-            pid=None
-            deadline=time.monotonic()+10
-            while time.monotonic()<deadline and child.poll() is None:
-                try:
-                    path=run("/usr/bin/systemctl","--user","show",name,"-p","ControlGroup","--value")
-                    if path and m.user_app_path(path,os.geteuid()) and path.rsplit("/",1)[-1]==name:
-                        created=True
-                        pids=(Path("/sys/fs/cgroup")/path.lstrip("/")/"cgroup.procs").read_text().split()
-                        sleeping=[int(p) for p in pids if birth_identity(int(p))[0]=="observed"
-                                  and birth_identity(int(p))[1][0]=="sleep"]
-                        if len(sleeping)==1:
-                            pid=sleeping[0]
-                            break
-                except (OSError,ValueError,subprocess.SubprocessError):
-                    pass
-                time.sleep(0.1)
-            if pid is None:
-                raise RuntimeError("disposable scope did not start")
+            created=True
+            pid=wait_for_disposable_exec(ready)
         else:
             run("/usr/bin/systemd-run","--user","--unit="+name,*disposable_properties(),
-                "--property=Type=exec","--property=Restart=no","/usr/bin/sleep","90")
+                "--property=Type=exec","--property=Restart=no",*payload)
             created=True
-            pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
+            main_pid=int(run("/usr/bin/systemctl","--user","show",name,"-p","MainPID","--value"))
+            pid=wait_for_disposable_exec(ready,main_pid)
+        # Confirm the named temporary unit contains exactly the ready process
+        # before any review. The production helper verifies membership again.
+        path=run("/usr/bin/systemctl","--user","show",name,"-p","ControlGroup","--value")
+        if not m.user_app_path(path,os.geteuid()) or path.rsplit("/",1)[-1]!=name:
+            raise RuntimeError("disposable manager path mismatch: "+path)
+        pids=(Path("/sys/fs/cgroup")/path.lstrip("/")/"cgroup.procs").read_text().split()
+        if pids!=[str(pid)]:
+            raise RuntimeError("unexpected disposable membership: "+repr(pids))
         exercise_unit(name,pid,"SCOPE" if scope else "SERVICE")
     finally:
         try:
@@ -257,6 +267,7 @@ def witness(scope=False):
                     child.kill()
                     child.wait(timeout=5)
                 child.stderr.close()
+            receipt_dir.cleanup()
 
 
 if __name__=="__main__":

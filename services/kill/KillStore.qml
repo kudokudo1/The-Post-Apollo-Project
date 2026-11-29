@@ -620,7 +620,8 @@ Scope {
     // Review candidate is inactive in the installed shell. Only one
     // storage path receives any given publication.
     property bool circularMiniCandidateEnabled: false
-    property double circularMiniPublicationSequence: 0
+    // Mode and collection admission are bound to the existing sampler's
+    // ticket epoch. The ring never uses a completion-time sequence.
     property bool donorGraphVisible: false
     readonly property bool graphVisible: cpuVisible || donorGraphVisible
     property int graphMetricMode: 0
@@ -714,11 +715,17 @@ Scope {
         if (!miniProbeNeeded) {
             let started = sequence ? Date.now() : 0;
             if (graph.circularMiniEnabled) {
-                circularMiniPublicationSequence += 1;
-                graph.appendCircularMiniBatch(snapshotRows, snapshotRows,
-                    [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
-                    circularMiniPublicationSequence, true);
-                if (sequence) snapshotStage("mini-bank", sequence, started, count);
+                const ticket = sampler.snapshotHistoryTicket;
+                const accepted = sampler.historyTicketCurrent(ticket, "snapshot")
+                    && graph.appendCircularMiniBatch(snapshotRows, snapshotRows,
+                        [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
+                        ticket.sequence, true);
+                if (accepted) {
+                    if (sequence) snapshotStage("mini-bank", sequence, started, count);
+                    histories.taskMiniHistoryRevision += 1;
+                    histories.taskMiniDisplayRevision += 1;
+                    if (sequence) snapshotStage("history-revisions", sequence, started, count);
+                }
             } else {
                 graph.updateMiniCpuHistories(snapshotRows);
                 if (sequence) snapshotStage("cpu-history", sequence, started, count);
@@ -726,10 +733,12 @@ Scope {
                 graph.updateMiniHunterMetricHistories(snapshotRows);
                 if (sequence) snapshotStage("hunter-history", sequence, started, count);
             }
-            started = sequence ? Date.now() : 0;
-            histories.taskMiniHistoryRevision += 1;
-            histories.taskMiniDisplayRevision += 1;
-            if (sequence) snapshotStage("history-revisions", sequence, started, count);
+            if (!graph.circularMiniEnabled) {
+                started = sequence ? Date.now() : 0;
+                histories.taskMiniHistoryRevision += 1;
+                histories.taskMiniDisplayRevision += 1;
+                if (sequence) snapshotStage("history-revisions", sequence, started, count);
+            }
         }
 
         let started = sequence ? Date.now() : 0;
@@ -750,10 +759,11 @@ Scope {
         const timed = miniTraceEnabled;
         let started = timed ? Date.now() : 0;
         if (graph.circularMiniEnabled) {
-            circularMiniPublicationSequence += 1;
-            graph.appendCircularMiniBatch(rows, samples,
-                [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
-                circularMiniPublicationSequence, false);
+            const ticket = sampler.miniHistoryTicket;
+            if (!sampler.historyTicketCurrent(ticket, "mini")
+                    || !graph.appendCircularMiniBatch(rows, samples,
+                        [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
+                        ticket.sequence, false)) return;
             if (timed) miniStage("mini-bank", started);
         } else {
             graph.updateMiniCpuHistories(samples);
@@ -770,6 +780,10 @@ Scope {
 
     ProcessTelemetry {
         id: sampler
+        historyMode: root.circularMiniCandidateEnabled
+            ? "ring:" + (root.miniProbeNeeded ? "mini:" : "snapshot:")
+                + (root.collectionEnabled ? "enabled" : "disabled")
+            : "legacy"
         onSnapshotReady: function(rows) { root.publishSnapshot(rows); }
         onMiniProbeReady: function(rows) { root.publishMiniSamples(rows); }
         onDetailProbeReady: function(sample) { selectedDetail.accept(sample); }

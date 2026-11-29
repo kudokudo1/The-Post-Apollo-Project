@@ -75,9 +75,9 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
     assert.doesNotMatch(m,/child\.position(?:Supported|Available|Requested|ResetRequested)/);
     assert.match(p,/positionSupported: true/);
     assert.match(p,/positionAvailable: root.positionPresetAvailable/);
-    assert.match(p,/root.requestPositionPreset\(horizontal, vertical\)/);
+    assert.match(p,/root.submitSpatial\("preset", \{/);
     assert.match(p,/target.ok && requestPosition\(target.x, target.y\)/);
-    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && !descendantOpen\) root.resetPosition\(\)/);
+    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && !descendantOpen\) root.submitSpatial\("reset", \{\}\)/);
 });
 
 test("lock controls reflect owner state and leave nested management independent",()=>{
@@ -94,6 +94,6 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/positionLocked: root.positionLocked/);
     assert.match(p,/dimensionLocked: root.dimensionLocked/);
     assert.match(p,/if \(!descendantOpen\) root.setGeometryLocks\(lockPosition, lockDimensions\)/);
-    assert.match(p,/if \(!descendantOpen\) root.requestChassisLevel\(level\)/);
+    assert.match(p,/if \(!descendantOpen\) root.submitSpatial\("size", \{level: level\}\)/);
     assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
 });

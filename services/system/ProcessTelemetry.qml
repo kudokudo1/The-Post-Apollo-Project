@@ -109,11 +109,12 @@ Scope {
             "/bin/sh",
             "-lc",
             "clk=$(getconf CLK_TCK 2>/dev/null || printf 100); "
-            + "LC_ALL=C ps -eo "
+            + "{ LC_ALL=C ps -eo "
             + "pid=,ppid=,user=,stat=,tty=,pcpu=,pmem=,rss=,vsz=,nlwp=,etime=,comm=,args= "
-            + "--sort=-pcpu | "
+            + "--sort=-pcpu && printf '%s\\n' '__POST_APOLLO_CENSUS_COMPLETE__'; } | "
             + "while read -r pid rest; do "
             + "[ -n \"$pid\" ] || continue; "
+            + "if [ \"$pid\" = '__POST_APOLLO_CENSUS_COMPLETE__' ]; then printf '%s\\n' \"$pid\"; continue; fi; "
             // Preserve the same stat field extraction without a sed child
             // and pipe for every PID in every live process snapshot.
             + "stat_pair=$(awk '{sub(/^[^)]*\\) /, \"\"); "
@@ -121,15 +122,22 @@ Scope {
             + "ticks=${stat_pair%% *}; start=${stat_pair#* }; "
             // One read and one awk per PID instead of separate reads/processes
             // for the two I/O counters. Keep first-key semantics and the
-            // existing zero fallback if procfs denies access or a key vanishes.
+            // first-key semantics; '-' preserves unavailable raw observations.
             + "io_pair=$(awk '$1==\"read_bytes:\" && !got_read {read=$2; got_read=1} "
             + "$1==\"write_bytes:\" && !got_write {write=$2; got_write=1} "
             + "END {print read \" \" write}' /proc/$pid/io 2>/dev/null); "
             + "readb=${io_pair%% *}; writeb=${io_pair#* }; "
-            + "printf '%s %s %s %s %s %s\\n' \"$clk\" \"${ticks:-0}\" "
-            + "\"${readb:-0}\" \"${writeb:-0}\" \"$pid:${start:-0}\" \"$rest\"; "
+            + "printf '%s %s %s %s %s %s\\n' \"$clk\" \"${ticks:--}\" "
+            + "\"${readb:--}\" \"${writeb:--}\" \"$pid:${start:-0}\" \"$rest\"; "
             + "done"
         ]);
+    }
+
+    function snapshotOutputComplete(output) {
+        // ps must finish successfully, even if its pipeline produces partial
+        // rows on failure. The sentinel is only emitted by the producer.
+        return String(output || "").trim().split("\n").pop()
+            === "__POST_APOLLO_CENSUS_COMPLETE__";
     }
 
     function parseSnapshot(output) {
@@ -153,9 +161,13 @@ Scope {
                 continue;
 
             const tickRate = Math.max(1, Number(fields[0] || 100));
-            const cpuTicks = Math.max(0, Number(fields[1] || 0));
-            const ioReadBytes = Math.max(0, Number(fields[2] || 0));
-            const ioWriteBytes = Math.max(0, Number(fields[3] || 0));
+            const observed = value => /^\d+$/.test(value)
+                && Number.isSafeInteger(Number(value));
+            const ticksObserved = observed(fields[1]);
+            const countersObserved = observed(fields[2]) && observed(fields[3]);
+            const cpuTicks = ticksObserved ? Number(fields[1]) : 0;
+            const ioReadBytes = countersObserved ? Number(fields[2]) : 0;
+            const ioWriteBytes = countersObserved ? Number(fields[3]) : 0;
             // Composite PID:birth keeps the existing ps field indexes and
             // appends no sensitive data. A legacy plain PID remains readable
             // but cannot authorize a Hub mutation without its birth token.
@@ -182,8 +194,9 @@ Scope {
             let cpuInstant = Math.max(0, Number(fields[9] || 0));
             let ioReadRate = 0;
             let ioWriteRate = 0;
+            let ioRateObserved = false;
 
-            if (previousTick
+            if (ticksObserved && previousTick
                     && cpuTicks >= Number(previousTick.ticks || 0)
                     && nowMs > Number(previousTick.ms || 0)) {
                 const elapsedSeconds = Math.max(
@@ -198,12 +211,13 @@ Scope {
             }
 
             cpuInstant = Math.max(0, Math.min(100, cpuInstant));
-            if (birthKnown) nextTickSamples[tickKey] = {
+            if (birthKnown && ticksObserved) nextTickSamples[tickKey] = {
                 ticks: cpuTicks,
                 ms: nowMs
             };
 
-            if (previousIo && nowMs > Number(previousIo.ms || 0)) {
+            if (countersObserved && previousIo && nowMs > Number(previousIo.ms || 0)
+                    && ioReadBytes >= previousIo.read && ioWriteBytes >= previousIo.write) {
                 const ioElapsedSeconds = Math.max(
                     0.001,
                     (nowMs - Number(previousIo.ms || 0)) / 1000.0
@@ -216,9 +230,10 @@ Scope {
                     0,
                     (ioWriteBytes - Number(previousIo.write || 0)) / ioElapsedSeconds
                 );
+                ioRateObserved = Number.isFinite(ioReadRate + ioWriteRate);
             }
 
-            if (birthKnown) nextIoSamples[tickKey] = {
+            if (birthKnown && countersObserved) nextIoSamples[tickKey] = {
                 read: ioReadBytes,
                 write: ioWriteBytes,
                 ms: nowMs
@@ -253,13 +268,17 @@ Scope {
                 ioReadRate: ioReadRate,
                 ioWriteRate: ioWriteRate,
                 ioRate: ioReadRate + ioWriteRate,
+                ioRateObserved: ioRateObserved,
                 name: String(fields[15] || "PROCESS"),
                 label: String(fields[15] || "PROCESS")
             });
         }
 
-        snapshotCpuSamples = nextTickSamples;
-        snapshotIoSamples = nextIoSamples;
+        // No usable census is not evidence that every process exited.
+        if (parsed.length) {
+            snapshotCpuSamples = nextTickSamples;
+            snapshotIoSamples = nextIoSamples;
+        }
         return parsed;
     }
 
@@ -633,6 +652,11 @@ Scope {
             onStreamFinished: {
                 const completionTrace = processTelemetry.beginCompletionProbe("snapshot-stdout", this.text.length);
                 try {
+                    if (!processTelemetry.snapshotOutputComplete(text)) {
+                        processTelemetry.snapshotError = "Process census incomplete";
+                        processTelemetry.snapshotLoading = false;
+                        return;
+                    }
                     let parsed;
                     const parseTrace = processTelemetry.beginSnapshotPhase("parse", completionTrace);
                     try {
@@ -641,6 +665,11 @@ Scope {
                         processTelemetry.endSnapshotPhase("parse", parseTrace);
                     }
 
+                    if (!parsed.length) {
+                        processTelemetry.snapshotError = "Process census unavailable";
+                        processTelemetry.snapshotLoading = false;
+                        return;
+                    }
                     const publishTrace = processTelemetry.beginSnapshotPhase("publish", completionTrace);
                     try {
                         processTelemetry.snapshotReady(parsed);

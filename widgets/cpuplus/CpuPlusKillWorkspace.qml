@@ -1573,6 +1573,9 @@ Item {
                     width: targets.width
                     entry: modelData
                     controller: workspace
+                    presentationActive: workspace.active
+                        && y + height + 12 > targets.contentY
+                        && y - 12 < targets.contentY + targets.height
                     selected: workspace.sameTarget(modelData)
                     hovered: workspace.hoveredIndex===index
                     onSelectedRequested: workspace.selectTarget(modelData)

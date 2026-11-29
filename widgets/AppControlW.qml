@@ -13211,7 +13211,10 @@ PanelWindow {
                     ? 50
                     : 42
 
-                z: resultButton.isSelected || resultButton.isHovered ? 10 : 0
+                readonly property bool isSelected: index === appControlWindow.selectedResultIndex
+                readonly property bool isHovered: !appControlWindow.keyboardActive
+                    && appControlWindow.hoveredResultIndex === index
+                z: isSelected || isHovered ? 10 : 0
 
                 Loader {
                     id: sharedKillRow
@@ -13221,8 +13224,8 @@ PanelWindow {
                     sourceComponent: ProcessTargetRow {
                         entry: resultDelegate.modelData
                         controller: appKillRowController
-                        selected: resultButton.isSelected
-                        hovered: resultButton.isHovered
+                        selected: resultDelegate.isSelected
+                        hovered: resultDelegate.isHovered
                         leftInset: appControlWindow.appSelectorRowGap
                         rightInset: (resultList.width - resultScrollTrack.x) + appControlWindow.appSelectorRowGap
                         onSelectedRequested: {
@@ -13245,14 +13248,18 @@ PanelWindow {
                     }
                 }
 
-                Rectangle {
+                // The old multi-mode card is not a hidden sibling of the
+                // shared KILL card. Instantiate it only for the other modes.
+                Loader {
+                    id: legacyResultRow
+                    anchors.fill: parent
+                    active: !sharedKillRow.active
+                    sourceComponent: Item {
+                        Rectangle {
                     id: resultButton
-                    visible: !sharedKillRow.active
 
-                    property bool isSelected: resultDelegate.index === appControlWindow.selectedResultIndex
-
-                    property bool isHovered: !appControlWindow.keyboardActive
-                                             && appControlWindow.hoveredResultIndex === resultDelegate.index
+                    readonly property bool isSelected: resultDelegate.isSelected
+                    readonly property bool isHovered: resultDelegate.isHovered
 
                     property bool isPressed: resultMouse.pressed
 
@@ -13322,7 +13329,10 @@ PanelWindow {
                         readonly property var sourceItem: {
                             // Make the revision an explicit dependency so this
                             // binding re-resolves the live row on every snapshot.
-                            if (sourceMode !== appControlWindow.killModeIndex)
+                            // The shared KILL row owns its own live display.
+                            // A hidden legacy row must not subscribe to graph ticks.
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                                    || sourceMode !== appControlWindow.killModeIndex)
                                 return appControlWindow.favoriteSourceItem(rowItem) || rowItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
                             return taskGraphController.liveTaskForMiniGraph(rowItem)
@@ -13359,11 +13369,15 @@ PanelWindow {
                             border.color: killMiniGraphBox.accent
                         }
 
-                        ProcessMiniGraph {
-                            id: killMiniCpuCanvas
+                        // FAVORITES/COMBI already use the same shared renderer.
+                        // Do not construct it for ordinary non-process rows.
+                        Loader {
+                            id: legacyTaskMiniRenderer
                             anchors.fill: parent
                             anchors.margins: 2
                             z: 2
+                            active: killMiniGraphBox.showingTask && appControlWindow.menuOpen
+                            sourceComponent: ProcessMiniGraph {
                             geometry: graphHistory
                             showingTask: killMiniGraphBox.showingTask
                             taskIdentity: killMiniGraphBox.taskIdentity + "|" + String(killMiniGraphBox.rowItem.pid || 0)
@@ -13395,6 +13409,7 @@ PanelWindow {
                                 return taskGraphController.miniHunterHistoryForMetric(live,key)
                             }
                             metricRange: function(key) { return appControlWindow.hunterMetricRangeForKey(key) }
+                            }
                         }
                     }
 
@@ -14089,7 +14104,8 @@ PanelWindow {
                             // Force this binding to re-resolve on every task
                             // snapshot. FAVORITES wrappers do not themselves
                             // own live CPU/MEM/PID fields.
-                            if (sourceMode !== appControlWindow.killModeIndex)
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                                    || sourceMode !== appControlWindow.killModeIndex)
                                 return sourceItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
                             return taskGraphController.liveTaskForMiniGraph(modelData)
@@ -14685,6 +14701,8 @@ PanelWindow {
                         opacity: resultButton.isSelected || resultButton.isHovered ? 0.45 : 0.0
 
                         color: appControlWindow.selectedModeIndex === appControlWindow.killModeIndex ? Colors.red : Colors.orange
+                    }
+                        }
                     }
                 }
             }

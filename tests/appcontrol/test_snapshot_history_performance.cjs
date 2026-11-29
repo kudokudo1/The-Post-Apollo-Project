@@ -444,7 +444,7 @@ test('mini COMBI histories align once on demand and preserve snapshot isolation'
 });
 
 test('mini graph scroll moves one trace layer, not every rectangle', () => {
-    const start = app.indexOf('id: killMiniCpuCanvas');
+    const start = app.indexOf('id: legacyTaskMiniRenderer');
     const stop = app.indexOf('id: selectorAppIconBox', start);
     assert.ok(start >= 0 && stop > start);
     const mini = miniSource;

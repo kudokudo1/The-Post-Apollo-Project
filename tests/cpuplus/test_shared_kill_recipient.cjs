@@ -274,13 +274,11 @@ test("P4c: expansion crosses state header and moves controls without duplicating
     assert.equal((recipient.match(/id: leftActions/g)||[]).length,1);
 });
 
-test("K13e: CPU++ owns process rows; AppControl retains Favorite mini renderer", () => {
+test("P4d: both hosts mount the same process row and mini renderer", () => {
     const app=read("widgets/AppControlW.qml");
     const row=read("widgets/appcontrol/ProcessTargetRow.qml");
     const mini=read("widgets/appcontrol/ProcessMiniGraph.qml");
-    assert.doesNotMatch(app,/sourceComponent: ProcessTargetRow|id: sharedKillRow|id: appKillRowController/);
-    assert.match(app,/sourceComponent: ProcessMiniGraph\s*\{/);
-    assert.match(app,/taskGraphController\.miniCpuHistory\(killMiniGraphBox\.rowItem\)/);
+    assert.match(app,/sourceComponent: ProcessTargetRow/);
     assert.match(recipient,/delegate: ProcessTargetRow/);
     assert.match(row,/ProcessMiniGraph\s*\{/);
     assert.match(mini,/historyFrame = \{values:Array.isArray\(next\)\?next.slice\(\):\[\],combi:combi\}/);
@@ -742,7 +740,7 @@ test("K3c.2b-2: one service-owned Hunter lifecycle and executor route results wi
     assert.doesNotMatch(owner,/property alias hunterOperation/);
 });
 
-test("K4a: service retains original bulk eligibility policy after donor retirement", () => {
+test("K4a: donor and service share original bulk eligibility policy", () => {
     const store=read("services/kill/KillStore.qml");
     const a=store.indexOf("    function taskEligibleForKillAll(");
     const b=store.indexOf("    function snapshotCadence(",a);
@@ -760,8 +758,8 @@ test("K4a: service retains original bulk eligibility policy after donor retireme
     assert.deepEqual(api.killAllEligibleTasks(),[rows[0]]);
     assert.equal(api.taskEligibleForKillAll(null),false);
     const owner=read("widgets/AppControlW.qml");
-    assert.doesNotMatch(owner,/function taskEligibleForKillAll\(|function killAllEligibleTasks\(/);
-    assert.match(recipient,/function killAllEligibleTasks\(\) \{ return bulkCandidates\("kill-all"\); \}/);
+    assert.match(owner,/return KillBackend\.KillStore\.taskEligibleForKillAll\(entry\)/);
+    assert.match(owner,/return KillBackend\.KillStore\.killAllEligibleTasks\(\)/);
 });
 
 test("K4b: Hunter uses canonical process identity and one Favorites singleton", () => {
@@ -835,9 +833,8 @@ test("K4c: shared HOG and MICE rules retain thresholds and refuse unknown window
         excluded=row(5004,{peak:80,favorite:true}), critical=row(5005,{peak:90,protected:true});
     rows.splice(0,rows.length,top,above,below,excluded,critical);
     assert.deepEqual(api.hunterHogCandidates(1),[top,above]);
-    assert.doesNotMatch(owner,/function hunterHogCandidates\(|function hunterMouseCandidates\(/);
-    assert.match(recipient,/function hunterHogCandidates\(\) \{ return bulkCandidates\("kill-hogs"\); \}/);
-    assert.match(recipient,/function hunterMouseCandidates\(\) \{ return bulkCandidates\("kill-mice"\); \}/);
+    assert.match(owner,/return KillBackend\.KillStore\.hunterHogCandidates\(/);
+    assert.match(owner,/return KillBackend\.KillStore\.hunterMouseCandidates\(\)/);
     assert.match(store,/readonly property var hunterVisibleWindows: compositor\.settled \? compositor\.windows : null/);
 });
 
@@ -1260,7 +1257,7 @@ test("K8b2: donor confirmations carry exact birth and reuse the individual gatew
     assert.doesNotMatch(legacy,/processControlObject\.sendSignal\(/);
     assert.doesNotMatch(presentation,/controlService\.sendSignal\(/);
     const begin=legacy.indexOf("    function taskEntryForCapturedIdentity(");
-    const end=legacy.indexOf("    function toggleSelectedTaskFreeze(",begin);
+    const end=legacy.indexOf("    function requestKillAllEligibleTasks(",begin);
     const row={pid:123,startTicks:456,comm:"test"};
     let prepared=[],confirmed=0,cancelled=0,accept=true;
     const ownerGate={
@@ -1640,126 +1637,4 @@ test("K12b/K12d manager receipt binds exact application unit, invocation and res
     assert.equal(api.decode(restoreIo,envelope(restoreIo,{state:"reviewed",plan:{...restorePlan,
         original:changedDisk,requested:changedDisk}})),null);
     assert.match(read("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/SYSTEMD USER UNIT/);
-});
-
-
-test("K13a: legacy process ID remains reserved but all ordinary donor navigation skips it", () => {
-    const donor=read("widgets/AppControlW.qml");
-    const start=donor.indexOf("    function isNavigableMode(");
-    const end=donor.indexOf("    function moveModeRailCursor(",start);
-    assert.ok(start>=0 && end>start);
-    const api=new Function("const modes=Array(9).fill(null), killModeIndex=7, appsModeIndex=1;\n"
-        + donor.slice(start,end)+"\nreturn {isNavigableMode,nextNavigableModeIndex};")();
-    const order=[0,1,2,3,4,5,6,8];
-    for (let i=0;i<order.length;i++) {
-        assert.equal(api.isNavigableMode(order[i]),true);
-        assert.equal(api.nextNavigableModeIndex(order[i],1),order[(i+1)%order.length]);
-        assert.equal(api.nextNavigableModeIndex(order[i],-1),order[(i+order.length-1)%order.length]);
-    }
-    for (const bad of [7,-1,9,1.5,NaN,"1",null]) {
-        assert.equal(api.isNavigableMode(bad),false);
-        assert.equal(api.nextNavigableModeIndex(bad,1),2);
-        assert.equal(api.nextNavigableModeIndex(bad,-1),0);
-    }
-    assert.match(donor,/readonly property int killModeIndex: 7/);
-    assert.match(donor,/readonly property int systemModeIndex: 8/);
-    assert.match(donor,/appControlWindow\.modes\.slice\(\s*0,\s*appControlWindow\.killModeIndex\s*\)/);
-    assert.match(donor,/function switchMode\(newModeIndex, preservePane\) \{\s*if \(!isNavigableMode\(newModeIndex\)\)\s*return;/);
-    assert.match(donor,/modeRailCursorIndex = nextNavigableModeIndex\(current, direction\)/);
-    assert.match(donor,/switchMode\(nextNavigableModeIndex\(selectedModeIndex,\s*backwards \? -1 : 1\), true\)/);
-    assert.match(donor,/if \(!isNavigableMode\(target\)\)\s*target = isNavigableMode\(selectedModeIndex\) \? selectedModeIndex : appsModeIndex/);
-    assert.match(donor,/recentEnough\s*&& isNavigableMode\(recentModeIndex\)\s*\? recentModeIndex\s*: appsModeIndex/);
-    assert.match(donor,/name: "KILL"/);
-    assert.match(donor,/function setFavoritesFilterMode\(modeIndex\) \{[\s\S]*?thermalModeIndex, killModeIndex, systemModeIndex/);
-    assert.match(donor,/function favoriteTaskRecord\(|FavoriteRecord\.taskRecord\(identity, liveEntry, killModeIndex\)/);
-});
-
-
-test("K13b: Favorite/COMBI normal graph reader preserves the original wrapper", () => {
-    const donor=read("widgets/AppControlW.qml");
-    const start=donor.indexOf("readHistory: function() {",donor.indexOf("id: legacyTaskMiniRenderer"));
-    const end=donor.indexOf("readMetricHistory:",start);
-    assert.ok(start>=0 && end>start);
-    const callback=donor.slice(start,end).trim().replace(/^readHistory:\s*/,"");
-    const wrapper={_favoriteRecord:true,_favoriteType:"task",_favoriteKey:"task|brave",_sourceItem:{pid:8,_taskRecord:true}};
-    const live={pid:9,_taskRecord:true};
-    const seen=[];
-    const controller={
-        liveTaskForMiniGraph(row){assert.equal(row,wrapper);return live;},
-        miniCpuHistory(row){seen.push(row);return [3,4];},
-        miniHunterHistoryForEntry(row){seen.push(row);return [8];}
-    };
-    const run=key=>new Function("taskGraphController","killMiniGraphBox","metricKey",
-        "return ("+callback+")()")(controller,{rowItem:wrapper,sourceItem:wrapper._sourceItem},key);
-    assert.deepEqual(run("normal"),[3,4]);
-    assert.equal(seen[0],wrapper);
-    assert.deepEqual(run("hunter"),[8]);
-    assert.equal(seen[1],live);
-    const switchStart=donor.indexOf("    function switchMode(");
-    const switchEnd=donor.indexOf("    function ",switchStart+10);
-    assert.ok(switchEnd>switchStart);
-    const switchBody=donor.slice(switchStart,switchEnd);
-    assert.doesNotMatch(switchBody,/newModeIndex\s*===\s*killModeIndex/);
-    assert.match(switchBody,/selectedModeIndex === favoritesModeIndex[\s\S]*?hasTaskFavorites\(\)[\s\S]*?refreshTaskManager\(\)/);
-});
-
-
-test("K13f: standalone Hunter controls and bulk request entry points belong to CPU++", () => {
-    const app=read("widgets/AppControlW.qml");
-    assert.doesNotMatch(app,/id: killHunterControls|HunterControls\s*\{/);
-    for (const method of ["requestKillAllEligibleTasks","requestKillHogs","requestKillMice"]) {
-        assert.doesNotMatch(app,new RegExp("function "+method+"\\("));
-        assert.match(recipient,new RegExp("function "+method+"\\("));
-    }
-    assert.match(recipient,/HunterControls\s*\{[\s\S]*?controller: workspace/);
-    assert.match(app,/function favoriteEntryMatchesCopiedSubmodes\(/);
-    assert.match(app,/function executeProtectedTaskSignal\(/);
-    assert.match(app,/function restartSelectedTask\(/);
-    assert.match(app,/function showHunterOperationWindow\(/);
-});
-
-
-test("K13g: retired bulk confirmations fail closed without changing individual dispatch", () => {
-    const app=read("widgets/AppControlW.qml");
-    const legacy=read("widgets/appcontrol/GlobalTaskActionController.qml");
-    assert.doesNotMatch(legacy,/function requestKillAllEligibleTasks\(/);
-    assert.doesNotMatch(app,/hunterPendingTargets|startHunterOperation\(/);
-    const start=app.indexOf("    function executeDestructiveConfirm(");
-    const end=app.indexOf("\n    function ",start+10);
-    assert.ok(start>=0 && end>start);
-    const run=new Function("kind","open","phase",`
-        let destructiveConfirmOpen=open,hunterOperationPhase=phase,destructiveConfirmKind=kind,
-            destructiveConfirmTargetPids=[11],destructiveConfirmTargetName="fixture",
-            destructiveConfirmTargetStartTicks=99,destructiveConfirmChoice=0;
-        const events=[],hunterOperationController={pendingTargets:[]};
-        const cancelDestructiveConfirm=()=>events.push("cancel");
-        const executeProtectedTaskSignal=(...args)=>events.push(args);
-        const executeTaskRestart=(...args)=>events.push(args);
-        const Quickshell={execDetached:(...args)=>events.push(args)};
-        `+app.slice(start,end)+";executeDestructiveConfirm();return events;");
-    for(const kind of ["kill-all","kill-hogs","kill-mice"])
-        assert.deepEqual(run(kind,true,"idle"),["cancel"]);
-    assert.deepEqual(run("protected-term",true,"idle"),[[11,"fixture","-TERM",99]]);
-    assert.deepEqual(run("task-freeze",true,"idle"),[[11,"fixture","-STOP",99]]);
-    assert.deepEqual(run("task-restart",true,"idle"),[[11,"fixture",99]]);
-    assert.deepEqual(run("kill-all",true,"running"),[]);
-    assert.deepEqual(run("task-term",false,"idle"),[]);
-});
-
-
-test("K13h: retired donor no longer exposes bulk adapters or raw mini maps", () => {
-    const app=read("widgets/AppControlW.qml");
-    const store=read("services/kill/KillStore.qml");
-    const retired=["donorKillVisible","cpuBulkCandidates","prepareCpuBulkReview","cancelCpuBulkReview",
-        "confirmCpuBulkReview","acknowledgeCpuBulkReport","hunterHogCandidates","hunterVisibleWindowPidSet",
-        "hunterTaskPidMap","hunterDescendsFromVisibleWindow","hunterTaskHasChildren","hunterInteractiveTask",
-        "hunterDescendsFromInteractiveTask","hunterMouseProtectedReason","hunterMouseCandidates",
-        "taskMiniCpuHistories","taskMiniHunterMetricHistories","taskMiniCpuIdentityHistories"];
-    for (const name of retired) assert.doesNotMatch(app,new RegExp("\\b"+name+"\\b"),name);
-    for (const name of ["donorResourceVisible","donorFavoritesVisible","donorFavoriteTasksVisible",
-        "donorCombiVisible","donorGraphVisible"]) assert.ok(app.includes('property: "'+name+'"'),name);
-    for (const name of ["cpuBulkCandidates","prepareCpuBulkReview","confirmCpuBulkReview",
-        "taskMiniCpuHistories","taskMiniHunterMetricHistories","taskMiniCpuIdentityHistories"])
-        assert.ok(store.includes(name),name);
-    assert.match(app,/taskGraphController\.miniCpuHistory\(killMiniGraphBox\.rowItem\)/);
 });

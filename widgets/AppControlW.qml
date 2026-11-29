@@ -185,30 +185,24 @@ PanelWindow {
         modeRailHoveredIndex = -1;
     }
 
-    // Mode IDs remain stable for saved FAVORITES/COMBI records and old reports.
-    // The KILL owner is CPU++; index 7 is no longer a navigable donor mode.
-    function isNavigableMode(mode) {
-        return Number.isInteger(mode) && mode >= 0 && mode < modes.length
-            && mode !== killModeIndex;
-    }
-
-    function nextNavigableModeIndex(mode, direction) {
-        let next = isNavigableMode(mode) ? mode : appsModeIndex;
-        const step = direction < 0 ? -1 : 1;
-        do {
-            next = (next + step + modes.length) % modes.length;
-        } while (!isNavigableMode(next));
-        return next;
-    }
-
     function moveModeRailCursor(direction) {
         modeRailFocused = true;
         keyboardActive = true;
         modeRailHoveredIndex = -1;
 
-        const current = isNavigableMode(modeRailCursorIndex)
-            ? modeRailCursorIndex : selectedModeIndex;
-        modeRailCursorIndex = nextNavigableModeIndex(current, direction);
+        let next = modeRailCursorIndex;
+
+        if (next < 0 || next >= modes.length)
+            next = selectedModeIndex;
+
+        next += direction;
+
+        if (next < 0)
+            next = modes.length - 1;
+        else if (next >= modes.length)
+            next = 0;
+
+        modeRailCursorIndex = next;
     }
 
     function activateModeRailCursor() {
@@ -216,8 +210,8 @@ PanelWindow {
                      ? modeRailHoveredIndex
                      : modeRailCursorIndex;
 
-        if (!isNavigableMode(target))
-            target = isNavigableMode(selectedModeIndex) ? selectedModeIndex : appsModeIndex;
+        if (target < 0 || target >= modes.length)
+            target = selectedModeIndex;
 
         modeRailFocused = false;
         modeRailHoveredIndex = -1;
@@ -252,6 +246,8 @@ PanelWindow {
         if (pendingFavoriteSelection
                 && selectedModeIndex!==pendingFavoriteSelection.mode)
             clearFavoriteNavigation();
+        if (menuOpen && selectedModeIndex === killModeIndex)
+            fireKillRailOnce();
         scheduleRunKillProbe();
         scheduleWindowAudioProbe();
         scheduleAppAudioProbe();
@@ -273,8 +269,16 @@ PanelWindow {
     }
 
     // Kill/Hunter expressions are event-driven, not blink cycles.
+    property bool killRailFirePulse: false
     property bool favoritesKillFilterFirePulse: false
     property int favoritesKillViewFireMode: -1
+
+    Timer {
+        id: killRailFireTimer
+        interval: 420
+        repeat: false
+        onTriggered: appControlWindow.killRailFirePulse = false
+    }
 
     Timer {
         id: favoritesKillFilterFireTimer
@@ -288,6 +292,11 @@ PanelWindow {
         interval: 420
         repeat: false
         onTriggered: appControlWindow.favoritesKillViewFireMode = -1
+    }
+
+    function fireKillRailOnce() {
+        killRailFirePulse = true;
+        killRailFireTimer.restart();
     }
 
     function fireFavoritesKillViewOnce(viewMode) {
@@ -544,6 +553,169 @@ PanelWindow {
     readonly property int killViewHunter: 1
     property int killViewMode: killViewNormal
 
+    // KILL view changes touch the filtered ScriptModel, the ListView delegates,
+    // the detail graph and the lower action strip at the same time.  Keep the
+    // switch outside the originating MouseArea/key event and hold selection/
+    // graph probes until the new model has had one event-loop turn to settle.
+    // This avoids delegate/model re-entrancy during NORMAL <-> HUNTER changes.
+    property bool killViewSwitchPending: false
+    property int killViewRequestedMode: killViewNormal
+    property int killViewSwitchSerial: 0
+
+    // A NORMAL <-> HUNTER change reorders many of the exact same JS objects.
+    // Quickshell ScriptModel turns that into rowsMoved(), and Qt 6.11's
+    // QQmlDelegateModel can crash while a ListView is consuming those moves.
+    // Blank the KILL ScriptModel for one event-loop turn so the transition is
+    // represented as remove-all -> insert-new instead of a move storm.
+    property bool killTaskModelBlank: false
+
+    // Keep the visible KILL order independent from the 600 ms telemetry refresh.
+    // ScriptModel emits rowsMoved() when the same identities change order; the
+    // first native crash landed exactly in QQmlDelegateModel::_q_itemsMoved().
+    // Existing tasks therefore keep their presentation slot until an explicit
+    // NORMAL/HUNTER/filter change rebuilds the ranking while the model is blank.
+    property var killTaskOrderIds: []
+
+    // Rebuild only when the stable order changes, not on every telemetry
+    // publication or search edit. Keep the final slot for duplicate IDs.
+    readonly property var killTaskOrderPositions: buildKillTaskOrderPositions(killTaskOrderIds)
+
+    function buildKillTaskOrderPositions(order) {
+        const positions = Object.create(null);
+        for (let i = 0; i < order.length; i++)
+            positions[String(order[i])] = i;
+        return positions;
+    }
+
+    function orderVisibleKillRows(rows, positions) {
+        // Compute identity and slot once per filtered row. Only fallback
+        // rows require PID conversion. Preserve stable ties and original
+        // objects: ScriptModel must still receive the same task identities.
+        const ranked = rows.map(function(entry) {
+            const id = String(entry.id || ("task:" + String(entry.pid || 0)));
+            const slot = positions[id];
+            return {entry: entry, slot: slot,
+                    pid: slot === undefined ? Number(entry.pid || 0) : 0};
+        });
+        ranked.sort(function(a, b) {
+            if (a.slot !== undefined && b.slot !== undefined)
+                return a.slot - b.slot;
+            if (a.slot !== undefined)
+                return -1;
+            if (b.slot !== undefined)
+                return 1;
+            return a.pid - b.pid;
+        });
+        return ranked.map(function(row) { return row.entry; });
+    }
+
+    function killTaskVisibleForView(entry, viewMode) {
+        if (!entry)
+            return false;
+
+        if (viewMode === killViewHunter)
+            return hunterTaskActive(entry) && hunterTaskClassVisible(entry);
+
+        return true;
+    }
+
+    function killTaskRankKey(entry, viewMode) {
+        return {
+            entry: entry,
+            hunter: viewMode === killViewHunter
+                    ? hunterTaskMetricScore(entry) : 0,
+            cpu: Number(entry.cpu || 0),
+            mem: Number(entry.mem || 0),
+            pid: Number(entry.pid || 0)
+        };
+    }
+
+    function killTaskRankCompare(a, b, viewMode) {
+        if (viewMode === killViewHunter) {
+            const hunterDelta = b.hunter - a.hunter;
+            if (Math.abs(hunterDelta) > 0.001)
+                return hunterDelta;
+        }
+
+        const cpuDelta = b.cpu - a.cpu;
+        if (Math.abs(cpuDelta) > 0.001)
+            return cpuDelta;
+
+        const memDelta = b.mem - a.mem;
+        if (Math.abs(memDelta) > 0.001)
+            return memDelta;
+
+        return a.pid - b.pid;
+    }
+
+    function rebuildKillTaskOrderSnapshot(viewMode) {
+        const mode =
+            viewMode === killViewHunter ? killViewHunter : killViewNormal;
+
+        // Snapshot the ranking inputs once per eligible row. Sorting must not
+        // repeatedly scan its 48-sample CPU history for each comparison.
+        const rows = taskRows.filter(function(entry) {
+            return killTaskVisibleForView(entry, mode);
+        }).map(function(entry) {
+            return killTaskRankKey(entry, mode);
+        });
+
+        rows.sort(function(a, b) {
+            return killTaskRankCompare(a, b, mode);
+        });
+
+        killTaskOrderIds = rows.map(function(row) {
+            const entry = row.entry;
+            return String(entry.id || ("task:" + String(entry.pid || 0)));
+        });
+    }
+
+    // Ordering slots are presentation state, not process identity authority.
+    function updateKillTaskOrderForSnapshot(rows) {
+        if (!menuOpen || selectedModeIndex !== killModeIndex)
+            return;
+        appendNewKillTaskOrderIds(rows);
+    }
+
+    function appendNewKillTaskOrderIds(rows) {
+        const source = Array.isArray(rows) ? rows : [];
+        const known = ({});
+
+        for (let i = 0; i < killTaskOrderIds.length; i++)
+            known[String(killTaskOrderIds[i])] = true;
+
+        const additions = source.filter(function(entry) {
+            // Existing identities retain their slots regardless of current
+            // eligibility. The displayed model still applies every filter.
+            if (!entry)
+                return false;
+            const id = String(entry.id || ("task:" + String(entry.pid || 0)));
+            return !known[id] && killTaskVisibleForView(entry, killViewMode);
+        });
+
+        if (additions.length === 0)
+            return;
+
+        // New processes append deterministically. Existing rows never move just
+        // because live CPU/MEM/I/O values changed.
+        additions.sort(function(a, b) {
+            return Number(a.pid || 0) - Number(b.pid || 0);
+        });
+
+        const next = killTaskOrderIds.slice();
+        for (let i = 0; i < additions.length; i++) {
+            const id = String(
+                additions[i].id || ("task:" + String(additions[i].pid || 0))
+            );
+            if (!known[id]) {
+                known[id] = true;
+                next.push(id);
+            }
+        }
+
+        killTaskOrderIds = next;
+    }
+
     // HUNTER answers two separate questions with explicit, visible filters:
     //   metric: what does "large" mean?
     //   visibility: which safety class of processes is being inspected?
@@ -560,27 +732,115 @@ PanelWindow {
     readonly property int hunterVisibilityAll: 2
     property int hunterVisibilityMode: hunterVisibilityTargets
 
-    // NORMAL/HUNTER selectors still filter saved task Favorites. The independent
-    // CPU++ workspace owns process ordering and standalone selection.
     function beginKillPresentationChange(kind, value) {
-        if (!menuOpen || selectedModeIndex !== favoritesModeIndex
-                || favoritesFilterMode !== killModeIndex)
+        keyboardActive = true;
+        hoveredResultIndex = -1;
+        detailFocused = false;
+
+        const targetView =
+            kind === "view"
+            ? (value === killViewHunter ? killViewHunter : killViewNormal)
+            : killViewMode;
+        const targetMetric =
+            kind === "metric"
+            ? Math.max(
+                  hunterMetricCombined,
+                  Math.min(hunterMetricAge, Number(value || 0))
+              )
+            : hunterMetricMode;
+        const targetVisibility =
+            kind === "visibility"
+            ? Math.max(
+                  hunterVisibilityTargets,
+                  Math.min(hunterVisibilityAll, Number(value || 0))
+              )
+            : hunterVisibilityMode;
+
+        if (!killViewSwitchPending
+                && targetView === killViewMode
+                && targetMetric === hunterMetricMode
+                && targetVisibility === hunterVisibilityMode) {
+            resetDetailActionSelection();
             return;
-        // Apply outside the originating delegate event, before the caller's
-        // queued Favorites selection reset. Never change shared detail custody.
+        }
+
+        const preservedPresentationPid =
+            selectedResultIsTask()
+            ? Number(selectedTask() && selectedTask().pid || 0)
+            : 0;
+
+        killViewRequestedMode = targetView;
+        killViewSwitchPending = true;
+        killViewSwitchSerial += 1;
+        const serial = killViewSwitchSerial;
+
+        // Do not mutate/re-rank ScriptModel in the originating input event.
         Qt.callLater(function() {
-            if (!appControlWindow.menuOpen
-                    || appControlWindow.selectedModeIndex !== appControlWindow.favoritesModeIndex
-                    || appControlWindow.favoritesFilterMode !== appControlWindow.killModeIndex)
+            if (serial !== appControlWindow.killViewSwitchSerial)
                 return;
-            if (kind === "view")
-                appControlWindow.killViewMode = value === killViewHunter ? killViewHunter : killViewNormal;
-            else if (kind === "metric")
-                appControlWindow.hunterMetricMode = Math.max(hunterMetricCombined,
-                    Math.min(hunterMetricAge, Number(value || 0)));
-            else if (kind === "visibility")
-                appControlWindow.hunterVisibilityMode = Math.max(hunterVisibilityTargets,
-                    Math.min(hunterVisibilityAll, Number(value || 0)));
+
+            appControlWindow.processPresentationState.taskRestoringSelection = true;
+            appControlWindow.selectedResultIndex = -1;
+            appControlWindow.resetDetailActionSelection();
+
+            // Empty first. This converts an otherwise-dangerous move/reorder
+            // sequence into remove-all -> property changes -> insert-final-order.
+            appControlWindow.killTaskModelBlank = true;
+
+            Qt.callLater(function() {
+                if (serial !== appControlWindow.killViewSwitchSerial)
+                    return;
+
+                appControlWindow.killViewMode = targetView;
+                appControlWindow.hunterMetricMode = targetMetric;
+                appControlWindow.hunterVisibilityMode = targetVisibility;
+
+                appControlWindow.rebuildKillTaskOrderSnapshot(targetView);
+
+                Qt.callLater(function() {
+                    if (serial !== appControlWindow.killViewSwitchSerial)
+                        return;
+
+                    appControlWindow.killTaskModelBlank = false;
+
+                    Qt.callLater(function() {
+                        if (serial !== appControlWindow.killViewSwitchSerial)
+                            return;
+
+                        appControlWindow.killViewSwitchPending = false;
+                        appControlWindow.processPresentationState.taskRestoringSelection = false;
+
+                        if (!appControlWindow.menuOpen
+                                || appControlWindow.selectedModeIndex
+                                   !== appControlWindow.killModeIndex)
+                            return;
+
+                        const count = killTaskResults.values.length;
+                        let restoreIndex = count > 0 ? 0 : -1;
+
+                        if (preservedPresentationPid > 0) {
+                            for (let i = 0; i < count; i++) {
+                                if (Number(killTaskResults.values[i].pid || 0)
+                                        === preservedPresentationPid) {
+                                    restoreIndex = i;
+                                    break;
+                                }
+                            }
+                        }
+
+                        appControlWindow.selectedResultIndex = restoreIndex;
+
+                        if (appControlWindow.selectedResultIndex >= 0)
+                            resultList.positionViewAtIndex(
+                                appControlWindow.selectedResultIndex,
+                                ListView.Beginning
+                            );
+
+                        appControlWindow.processPresentationState.taskMiniHistoryRevision += 1;
+                        appControlWindow.rebindTaskDetailGraph(true);
+                    });
+                });
+            });
         });
     }
 
@@ -624,6 +884,12 @@ PanelWindow {
     }
     Binding {
         target: KillBackend.KillStore
+        property: "donorKillVisible"
+        value: appControlWindow.menuOpen
+            && appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
+    }
+    Binding {
+        target: KillBackend.KillStore
         property: "donorFavoritesVisible"
         value: appControlWindow.menuOpen
             && appControlWindow.selectedModeIndex === appControlWindow.favoritesModeIndex
@@ -646,7 +912,8 @@ PanelWindow {
     Binding {
         target: appControlWindow.killDetailSession
         property: "donorActive"
-        value: appControlWindow.menuOpen && appControlWindow.selectedResultIsTask()
+        value: appControlWindow.menuOpen && !appControlWindow.killViewSwitchPending
+            && appControlWindow.selectedResultIsTask()
     }
 
     // Preserve the existing visible/hidden history policy.
@@ -681,6 +948,12 @@ PanelWindow {
     Connections {
         target: KillBackend.KillStore
 
+        function onSnapshotStarted(rows) {
+            appControlWindow.prepareTaskSnapshot();
+        }
+        function onSnapshotOrdering(rows) {
+            appControlWindow.updateKillTaskOrderForSnapshot(rows);
+        }
         function onSnapshotStage(stage, sequence, startMs, rowCount) {
             appControlWindow.traceTaskSnapshotDuration(stage, sequence, startMs, rowCount);
         }
@@ -1052,6 +1325,7 @@ PanelWindow {
     readonly property var hunterOperationResults: hunterOperationController.results
     readonly property int hunterOperationCompleted: hunterOperationController.completed
     readonly property int hunterOperationTotal: hunterOperationController.total
+    readonly property var hunterPendingTargets: hunterOperationController.pendingTargets
     readonly property bool hunterOperationActive:
         hunterOperationPhase === "running"
     readonly property color hunterOperationAccent:
@@ -1132,10 +1406,14 @@ PanelWindow {
         const targetName = destructiveConfirmTargetName;
         const targetStartTicks = destructiveConfirmTargetStartTicks;
 
-        // Bulk review and dispatch are exclusively owned by CPU++.
-        // Reject a stale legacy confirmation rather than dispatching it.
         if (kind === "kill-all" || kind === "kill-hogs" || kind === "kill-mice") {
-            cancelDestructiveConfirm();
+            const captured = hunterPendingTargets.slice();
+            hunterOperationController.pendingTargets = [];
+            if (captured.length === 0) {
+                cancelDestructiveConfirm();
+                return;
+            }
+            startHunterOperation(kind, captured);
             return;
         }
 
@@ -1280,8 +1558,11 @@ PanelWindow {
     readonly property int taskGraphScrollDuration: processPresentationState.taskGraphScrollDuration
     readonly property int taskMiniGraphScrollDuration: processPresentationState.taskMiniGraphScrollDuration
     readonly property int taskCombiRenderPointLimit: processPresentationState.taskCombiRenderPointLimit
+    readonly property var taskMiniCpuHistories: processPresentationState.taskMiniCpuHistories
+    readonly property var taskMiniHunterMetricHistories: processPresentationState.taskMiniHunterMetricHistories
     readonly property var taskHunterDetailHistories: processPresentationState.taskHunterDetailHistories
     readonly property int taskHunterDetailHistoryRevision: processPresentationState.taskHunterDetailHistoryRevision
+    readonly property var taskMiniCpuIdentityHistories: processPresentationState.taskMiniCpuIdentityHistories
     readonly property int taskMiniHistoryRevision: processPresentationState.taskMiniHistoryRevision
     readonly property bool taskMiniProbeLoading: processTelemetry.miniProbeLoading
     readonly property int taskMiniDisplayRevision: processPresentationState.taskMiniDisplayRevision
@@ -1433,6 +1714,7 @@ PanelWindow {
     // Only fixed stage labels, row counts and durations are logged.
     readonly property bool appControlSnapshotTraceEnabled:
         String(Quickshell.env("POST_APOLLO_SUBPROCESS_LAG_PROBE") || "").trim() === "1"
+    property int pendingSnapshotSelectionPid: 0
 
     function traceTaskSnapshotDuration(stage, sequence, startMs, rowCount) {
         if (sequence <= 0)
@@ -1492,8 +1774,15 @@ PanelWindow {
         return now;
     }
 
+    function prepareTaskSnapshot() {
+        pendingSnapshotSelectionPid = menuOpen && selectedModeIndex === killModeIndex
+                && selectedResultIsTask() ? Number(selectedResult().pid || 0) : 0;
+    }
+
     function applyTaskSnapshot(snapshotRows, traceSequence) {
         const traceRowCount = snapshotRows.length;
+        const preservedPid = pendingSnapshotSelectionPid;
+        pendingSnapshotSelectionPid = 0;
 
         if (menuOpen
                 && (selectedResultIsApplication()
@@ -1510,6 +1799,41 @@ PanelWindow {
         checkTaskMetricAlerts(snapshotRows);
         traceTaskSnapshotDuration("metric-alerts", traceSequence, stageStart, traceRowCount);
 
+        // Metric alerts remain independent of presentation. A closed donor
+        // must not queue selection work on every authoritative snapshot.
+        if (!menuOpen || selectedModeIndex !== killModeIndex)
+            return;
+        Qt.callLater(function() {
+            if (!menuOpen || selectedModeIndex !== killModeIndex
+                    || killViewSwitchPending)
+                return;
+
+            const selectionStart = killDiagnosticActive() ? Date.now() : 0;
+            let targetIndex = 0;
+
+            if (preservedPid > 0) {
+                for (let i = 0; i < killTaskResults.values.length; i++) {
+                    if (Number(killTaskResults.values[i].pid || 0)
+                            === preservedPid) {
+                        targetIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            appControlWindow.processPresentationState.taskRestoringSelection = true;
+
+            selectedResultIndex =
+                killTaskResults.values.length > 0
+                ? Math.min(targetIndex, killTaskResults.values.length - 1)
+                : -1;
+
+            appControlWindow.processPresentationState.taskRestoringSelection = false;
+
+            if (taskHistoryPid <= 0)
+                resetTaskHistoryForSelection();
+            traceKillWork("snapshot-selection", selectionStart);
+        });
     }
 
     // ============================================================
@@ -1604,11 +1928,26 @@ PanelWindow {
         globalTaskActionController.executeProtectedTaskSignal(pid, expectedName, signalName, expectedStartTicks);
     }
 
+    function taskEligibleForKillAll(entry) {
+        return KillBackend.KillStore.taskEligibleForKillAll(entry);
+    }
 
+    function killAllEligibleTasks() {
+        return KillBackend.KillStore.killAllEligibleTasks();
+    }
 
+    function requestKillAllEligibleTasks() {
+        globalTaskActionController.requestKillAllEligibleTasks();
+    }
 
  
+    function hunterTargetsFromRows(rows) {
+        return hunterOperationController.targetsFromRows(rows);
+    }
 
+    function hunterTargetIsFavorite(target) {
+        return hunterOperationController.targetIsFavorite(target);
+    }
 
     function hunterOperationLabel() {
         return hunterOperationController.operationLabel();
@@ -1625,6 +1964,32 @@ PanelWindow {
     function showHunterOperationWindow() {
         if (cpuBulkOperation) return false;
         return hunterOperationController.showWindow();
+    }
+
+    // Recipient chooses a metric, never a target list or executable command.
+    // The existing owner computes candidates globally; search is inspection only.
+    function cpuBulkCandidates(kind, metric, visibility) {
+        return KillBackend.KillStore.cpuBulkCandidates(kind, metric, visibility);
+    }
+
+    function prepareCpuBulkReview(kind, metric, visibility) {
+        return KillBackend.KillStore.prepareCpuBulkReview(kind, metric, visibility);
+    }
+
+    function cancelCpuBulkReview(review) {
+        return KillBackend.KillStore.cancelCpuBulkReview(review);
+    }
+
+    function confirmCpuBulkReview(review) {
+        return KillBackend.KillStore.confirmCpuBulkReview(review);
+    }
+
+    function acknowledgeCpuBulkReport() {
+        return KillBackend.KillStore.acknowledgeCpuBulkReport();
+    }
+
+    function startHunterOperation(kind, targets) {
+        hunterOperationController.start(kind, targets);
     }
 
     function applyHunterOperationResult(result) {
@@ -1740,6 +2105,134 @@ PanelWindow {
         return hunterPresentation.elapsedSeconds(value);
     }
 
+    function hunterHogCandidates(requestedMetric) {
+        return KillBackend.KillStore.hunterHogCandidates(requestedMetric === undefined ? hunterMetricMode : requestedMetric);
+    }
+
+    function hunterVisibleWindowPidSet() {
+        return KillBackend.KillStore.hunterVisibleWindowPidSet();
+    }
+
+    function hunterTaskPidMap() {
+        return KillBackend.KillStore.hunterTaskPidMap();
+    }
+
+    function hunterDescendsFromVisibleWindow(entry) {
+        return KillBackend.KillStore.hunterDescendsFromVisibleWindow(entry);
+    }
+
+    function hunterTaskHasChildren(entry) {
+        return KillBackend.KillStore.hunterTaskHasChildren(entry);
+    }
+
+    function hunterInteractiveTask(entry) {
+        return KillBackend.KillStore.hunterInteractiveTask(entry);
+    }
+
+    function hunterDescendsFromInteractiveTask(entry) {
+        return KillBackend.KillStore.hunterDescendsFromInteractiveTask(entry);
+    }
+
+    function hunterMouseProtectedReason(entry) {
+        return KillBackend.KillStore.hunterMouseProtectedReason(entry);
+    }
+
+    function hunterMouseCandidates() {
+        return KillBackend.KillStore.hunterMouseCandidates();
+    }
+
+    function bulkTaskConfirmList(rows) {
+        return rows.map(function(entry) {
+            const reason = hunterMetricReason(entry);
+            return "• " + String(entry.comm || entry.name || "PROCESS")
+                   + "  [PID " + String(entry.pid || "?") + "]"
+                   + (reason ? "  •  " + reason : "");
+        }).join("\n");
+    }
+
+    function hunterMouseReason(entry) {
+        const age = hunterFormatAge(taskElapsedSeconds(entry && entry.elapsed || ""));
+        const avg = hunterTaskAverage(entry);
+        return "MOUSE CANDIDATE • " + age
+               + " • NO TTY • LEAF • CPU " + avg.toFixed(2) + "%";
+    }
+
+    function bulkMouseConfirmList(rows) {
+        return rows.map(function(entry) {
+            return "• " + String(entry.comm || entry.name || "PROCESS")
+                   + "  [PID " + String(entry.pid || "?") + "]"
+                   + "  •  " + hunterMouseReason(entry);
+        }).join("\n");
+    }
+
+    function requestKillHogs() {
+        // Repeated clicks during an active hunt or unacknowledged report
+        // reopen the single shared window and never send another TERM.
+        if (hunterOperationPhase !== "idle") {
+            showHunterOperationWindow();
+            return;
+        }
+
+        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
+            return;
+
+        const rows = hunterHogCandidates();
+        if (rows.length === 0)
+            return;
+
+        const captured = hunterTargetsFromRows(rows);
+        openDestructiveConfirm(
+            "kill-hogs",
+            "⚠︎ (-_•)デ╾━  ₍˄·͈⚇·͈˄₎  CONFIRM KILL HOGS  ⚠︎",
+            "HUNTER WILL TERMINATE THESE " + String(rows.length)
+            + " HIGH-PRESSURE PROCESSES:\n\n"
+            + bulkTaskConfirmList(rows)
+            + "\n\nFAVORITED PROCESSES ARE EXCLUDED AND RE-CHECKED "
+            + "BEFORE HUNTER FIRES. A NEW FAVORITE IS LET LOOSE AND "
+            + "REPORTED.\n\n"
+            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
+            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
+            "KILL HOGS"
+        );
+        hunterOperationController.pendingTargets = captured;
+        destructiveConfirmTargetPids = rows.map(function(entry) {
+            return Number(entry.pid || 0);
+        });
+    }
+
+    function requestKillMice() {
+        if (hunterOperationPhase !== "idle") {
+            showHunterOperationWindow();
+            return;
+        }
+        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
+            return;
+
+        const rows = hunterMouseCandidates();
+        if (rows.length === 0)
+            return;
+
+        const captured = hunterTargetsFromRows(rows);
+        openDestructiveConfirm(
+            "kill-mice",
+            "⚠︎ (-_•)デ╾━  (ᐢ..ᐢ)౨  CONFIRM KILL MICE  ⚠︎",
+            "HUNTER FOUND THESE DETACHED, NONINTERACTIVE, IDLE LEAF PROCESSES:\n\n"
+            + bulkMouseConfirmList(rows)
+            + "\n\nACTIVE GUI APP TREES, BROWSERS/ELECTRON HELPERS, DOWNLOAD/TRANSFER "
+            + "TOOLS, SHELL/TTY TREES, PROMPT HELPERS, PORTALS, AUDIO/SESSION "
+            + "SERVICES, FLATPAK AND CONTAINER INFRASTRUCTURE ARE PROTECTED.\n\n"
+            + "FAVORITED PROCESSES ARE ALSO EXCLUDED AND RE-CHECKED BEFORE "
+            + "HUNTER FIRES; A NEW FAVORITE IS LET LOOSE AND REPORTED.\n\n"
+            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
+            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
+            "KILL MICE"
+        );
+        hunterOperationController.pendingTargets = captured;
+        destructiveConfirmTargetPids = rows.map(function(entry) {
+            return Number(entry.pid || 0);
+        });
+    }
+
     function selectedTaskIsFrozen() {
         return processPresentationController.isFrozen();
     }
@@ -1804,6 +2297,42 @@ PanelWindow {
 
     // Exact visible spacing between app rows and their neighboring edges.
     property int appSelectorRowGap: 6
+
+    // Only the KILL selector uses the shared process card. Other selector
+    // modes (including wrapped Favorites) retain their existing delegate.
+    QtObject {
+        id: appKillRowController
+        readonly property int killViewMode: appControlWindow.killViewMode
+        readonly property int killViewHunter: appControlWindow.killViewHunter
+        readonly property int hunterMetricMode: appControlWindow.hunterMetricMode
+        readonly property int hunterMetricCombined: appControlWindow.hunterMetricCombined
+        readonly property string metricKey: ["combined","cpu","mem","io","age"][hunterMetricMode]
+        readonly property int miniHistoryRevision: appControlWindow.taskMiniDisplayRevision
+        readonly property int miniHistoryLimit: appControlWindow.taskMiniHistoryLimit
+        readonly property int miniScrollDuration: appControlWindow.taskMiniGraphScrollDuration
+        readonly property var miniGeometry: graphHistory
+        function isProtected(row) { return appControlWindow.taskRequiresDangerUnlock(row); }
+        function hunterMetricAccent() { return appControlWindow.hunterMetricAccent(); }
+        function taskGlyph(row) { return appControlWindow.monitorResultIcon(row); }
+        function lockMode(row,action) { return appControlWindow.taskDangerUnlockMode(row); }
+        function taskDisplayName(row) { return appControlWindow.resultDisplayName(row,appControlWindow.killModeIndex); }
+        function taskRowMetric(row) {
+            if (killViewMode === killViewHunter) return appControlWindow.hunterMetricReason(row);
+            return "CPU " + Number(row.cpu || 0).toFixed(1) + "% • MEM " + Number(row.mem || 0).toFixed(1) + "%";
+        }
+        function isTaskFavorite(row) { return appControlWindow.isFavoriteItem(row,appControlWindow.killModeIndex); }
+        function toggleTaskFavorite(row) { appControlWindow.toggleFavorite(row,appControlWindow.killModeIndex); }
+        function miniHistory(row,key) {
+            const live = taskGraphController.liveTaskForMiniGraph(row) || row;
+            return key === "normal"
+                ? taskGraphController.miniCpuHistory(row)
+                : taskGraphController.miniHunterHistoryForMetric(live,key);
+        }
+        function miniRange(key) { return key === "io" ? 0.25 : key === "age" ? 1.0 : 5.0; }
+        function miniMetricRange(key) { return appControlWindow.hunterMetricRangeForKey(key); }
+    }
+
+
 
     // Keep the selected application stable while cycling through modes.
     property string rememberedAppKey: ""
@@ -5420,7 +5949,7 @@ PanelWindow {
         else if (selectedModeIndex === thermalModeIndex)
             values = thermalResults.values;
         else if (selectedModeIndex === killModeIndex)
-            values = [];
+            values = killTaskResults.values;
         else if (selectedModeIndex === systemModeIndex)
             values = systemResults.values;
         else
@@ -6942,6 +7471,72 @@ PanelWindow {
     }
 
     ScriptModel {
+        id: killTaskResults
+
+        // Fresh telemetry snapshots create fresh JS objects. Compare rows by
+        // stable task identity so metric changes become dataChanged instead of
+        // remove/insert churn.
+        objectProp: "id"
+        values: []
+
+        // A null candidate means no presentation publication, not empty rows.
+        // Branch before reading telemetry, search or ordering dependencies.
+        // The last visible result stays retained; authoritative rows stay live.
+        readonly property var presentationCandidate: {
+            if (!appControlWindow.menuOpen
+                    || appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex)
+                return null;
+
+            // Never ask ScriptModel to diff/reorder live KILL rows during a
+            // NORMAL <-> HUNTER transition. The crash backtrace lands in
+            // QQmlDelegateModel::_q_itemsMoved()/QAbstractItemModel::rowsMoved.
+            if (appControlWindow.killTaskModelBlank)
+                return [];
+
+            const query = searchInput.text.trim().toLowerCase();
+
+            let rows = appControlWindow.taskRows.filter(
+                function(entry) {
+                    if (query.length > 0) {
+                        const haystack =
+                            ((entry.comm || "") + " "
+                             + (entry.args || "") + " "
+                             + (entry.user || "") + " "
+                             + String(entry.pid || "") + " "
+                             + String(entry.ppid || "") + " "
+                             + (entry.state || "")).toLowerCase();
+                        if (haystack.indexOf(query) === -1)
+                            return false;
+                    }
+
+                    if (appControlWindow.killViewMode
+                            === appControlWindow.killViewHunter) {
+                        return appControlWindow.hunterTaskActive(entry)
+                               && appControlWindow.hunterTaskClassVisible(entry);
+                    }
+
+                    return true;
+                }
+            );
+
+            return appControlWindow.orderVisibleKillRows(
+                rows, appControlWindow.killTaskOrderPositions
+            );
+        }
+
+        function publishPresentationCandidate() {
+            if (appControlWindow.menuOpen
+                    && appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
+                    && presentationCandidate !== null
+                    && presentationCandidate !== undefined)
+                values = presentationCandidate;
+        }
+
+        onPresentationCandidateChanged: publishPresentationCandidate()
+        Component.onCompleted: publishPresentationCandidate()
+    }
+
+    ScriptModel {
         id: thermalResults
 
         values: {
@@ -7144,7 +7739,7 @@ PanelWindow {
             return thermalResults.values.length;
 
         if (selectedModeIndex === killModeIndex)
-            return 0;
+            return killTaskResults.values.length;
 
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values.length;
@@ -7178,7 +7773,7 @@ PanelWindow {
             return thermalResults.values[selectedResultIndex];
 
         if (selectedModeIndex === killModeIndex)
-            return null;
+            return killTaskResults.values[selectedResultIndex];
 
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values[selectedResultIndex];
@@ -7230,7 +7825,7 @@ PanelWindow {
         if (selectedModeIndex === thermalModeIndex)
             return thermalResults.values;
         if (selectedModeIndex === killModeIndex)
-            return [];
+            return killTaskResults.values;
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values;
 
@@ -7691,8 +8286,6 @@ PanelWindow {
     }
 
     function switchMode(newModeIndex, preservePane) {
-        if (!isNavigableMode(newModeIndex))
-            return;
         const wasDetailFocused = detailFocused;
 
         hoveredResultIndex = -1;
@@ -7701,6 +8294,13 @@ PanelWindow {
 
         if (selectedResultIsApplication())
             rememberCurrentAppSelection();
+
+        // KILL may have been hidden while telemetry kept changing. Re-rank once
+        // before its ScriptModel becomes the visible ListView model; after that,
+        // live telemetry updates values without moving existing delegates.
+        if (newModeIndex === killModeIndex
+                && selectedModeIndex !== killModeIndex)
+            rebuildKillTaskOrderSnapshot(killViewMode);
 
         selectedModeIndex = newModeIndex;
         modeRailCursorIndex = newModeIndex;
@@ -7732,9 +8332,10 @@ PanelWindow {
                 || selectedModeIndex === systemModeIndex)
             refreshKillMonitor();
 
-        if (selectedModeIndex === favoritesModeIndex
-                && (hasTaskFavorites()
-                    || favoritesScopeMode === favoritesScopeCombi))
+        if (selectedModeIndex === killModeIndex
+                || (selectedModeIndex === favoritesModeIndex
+                    && (hasTaskFavorites()
+                        || favoritesScopeMode === favoritesScopeCombi)))
             refreshTaskManager();
 
         if (selectedModeIndex === favoritesModeIndex
@@ -11628,7 +12229,7 @@ PanelWindow {
                 model:
                     appControlWindow.modes.slice(
                         0,
-                        appControlWindow.killModeIndex
+                        appControlWindow.systemModeIndex
                     )
 
                 ModeButton {
@@ -11640,6 +12241,13 @@ PanelWindow {
                     keyboardSelected: isRailCursor
                     customPrimaryGlowSource: modeSymbol
                     customLabelGlowSource: modeLabel
+                    // KILL swaps between differently sized Unicode faces.
+                    // Keep its sampled glow in the same moving local wrapper
+                    // as the face so both recenter together (not a stale
+                    // cross-parent mapToItem projection).
+                    primaryGlowHost:
+                        index === appControlWindow.killModeIndex
+                        ? modeSymbol.parent : null
                     primaryGlowEnabled: index !== appControlWindow.thermalModeIndex
                     bordered: false
                     readonly property bool isSelected: selected
@@ -11670,6 +12278,8 @@ PanelWindow {
                             appControlWindow.favoritesFaceClickPulse = true;
                             favoritesFaceClickPulseTimer.restart();
                         }
+                        if (index === appControlWindow.killModeIndex)
+                            appControlWindow.fireKillRailOnce();
                         appControlWindow.modeRailFocused = false;
                         appControlWindow.modeRailCursorIndex = index;
                         appControlWindow.switchMode(index, false);
@@ -11702,6 +12312,13 @@ PanelWindow {
                                        : appControlWindow.favoritesFaceBlinking
                                        ? "(˵-ᴗ-˵)"
                                        : modelData.symbol)
+                                    : index === appControlWindow.killModeIndex
+                                    ? (modeButton.isPressed || appControlWindow.killRailFirePulse
+                                       ? "(=ᗜ=)デ╾━ ๋࣭⭑"
+                                       : modeButton.isHovered
+                                         || (appControlWindow.menuOpen && modeButton.isSelected)
+                                       ? "ദ്ദി(-_•)︻デ═一"
+                                       : "(-_•)︻デ═一")
                                     : modelData.symbol
 
                                 font.pixelSize:
@@ -12498,6 +13115,9 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height
+                : appControlWindow.selectedModeIndex
+                  === appControlWindow.killModeIndex
+                ? killHunterControls.bottomSelectorHeight
                 : 0
 
             // Permanent viewport gap: no app row can ever touch the
@@ -12524,6 +13144,9 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height + 8
+                : appControlWindow.selectedModeIndex
+                  === appControlWindow.killModeIndex
+                ? killHunterControls.topSelectorHeight + 8
                 : 8
 
             clip: true
@@ -12547,7 +13170,7 @@ PanelWindow {
                    : appControlWindow.selectedModeIndex === appControlWindow.thermalModeIndex
                    ? thermalResults
                    : appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-                   ? []
+                   ? killTaskResults
                    : appControlWindow.selectedModeIndex === appControlWindow.systemModeIndex
                    ? systemResults
                    : appControlWindow.placeholderResults
@@ -12593,11 +13216,48 @@ PanelWindow {
                     && appControlWindow.hoveredResultIndex === index
                 z: isSelected || isHovered ? 10 : 0
 
-                // The remaining modes share the existing multi-mode card.
+                Loader {
+                    id: sharedKillRow
+                    anchors.fill: parent
+                    active: appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
+                        && !!resultDelegate.modelData && !!resultDelegate.modelData._taskRecord
+                    sourceComponent: ProcessTargetRow {
+                        entry: resultDelegate.modelData
+                        controller: appKillRowController
+                        // Keep a small margin for edge glow while scrolling.
+                        presentationActive: appControlWindow.menuOpen
+                            && resultDelegate.y + resultDelegate.height + 12 > resultList.contentY
+                            && resultDelegate.y - 12 < resultList.contentY + resultList.height
+                        selected: resultDelegate.isSelected
+                        hovered: resultDelegate.isHovered
+                        leftInset: appControlWindow.appSelectorRowGap
+                        rightInset: (resultList.width - resultScrollTrack.x) + appControlWindow.appSelectorRowGap
+                        onSelectedRequested: {
+                            appControlWindow.modeRailFocused = false;
+                            appControlWindow.detailFocused = false;
+                            appControlWindow.keyboardActive = false;
+                            appControlWindow.hoveredResultIndex = resultDelegate.index;
+                            appControlWindow.selectedResultIndex = resultDelegate.index;
+                            appControlWindow.resetDetailActionSelection();
+                            appControlWindow.activateSelectedResult();
+                        }
+                        onFavoriteHovered: {
+                            appControlWindow.keyboardActive = false;
+                            appControlWindow.modeRailFocused = false;
+                            appControlWindow.detailFocused = false;
+                            appControlWindow.hoveredResultIndex = resultDelegate.index;
+                            appControlWindow.selectedResultIndex = resultDelegate.index;
+                        }
+                        onFavoriteSelectedRequested: appControlWindow.selectedResultIndex = resultDelegate.index
+                    }
+                }
+
+                // The old multi-mode card is not a hidden sibling of the
+                // shared KILL card. Instantiate it only for the other modes.
                 Loader {
                     id: legacyResultRow
                     anchors.fill: parent
-                    active: appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex
+                    active: !sharedKillRow.active
                     sourceComponent: Item {
                         Rectangle {
                     id: resultButton
@@ -12673,8 +13333,9 @@ PanelWindow {
                         readonly property var sourceItem: {
                             // Make the revision an explicit dependency so this
                             // binding re-resolves the live row on every snapshot.
-                            // Closed rows must not subscribe to graph ticks.
-                            if (!appControlWindow.menuOpen
+                            // The shared KILL row owns its own live display.
+                            // A hidden legacy row must not subscribe to graph ticks.
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return appControlWindow.favoriteSourceItem(rowItem) || rowItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
@@ -12683,7 +13344,7 @@ PanelWindow {
                                    || rowItem;
                         }
                         readonly property bool showingTask:
-                            sourceMode === appControlWindow.killModeIndex
+                            !sharedKillRow.active && sourceMode === appControlWindow.killModeIndex
                             && taskIdentity.length > 0
                         readonly property color accent:
                             appControlWindow.selectedModeIndex
@@ -13447,7 +14108,7 @@ PanelWindow {
                             // Force this binding to re-resolve on every task
                             // snapshot. FAVORITES wrappers do not themselves
                             // own live CPU/MEM/PID fields.
-                            if (!appControlWindow.menuOpen
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return sourceItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
@@ -15271,6 +15932,21 @@ PanelWindow {
         }
 
         // ========================================================
+        // KILL / HUNTER CONTROLS
+        // ========================================================
+
+        HunterControls {
+            id: killHunterControls
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: searchHeader.bottom
+            anchors.bottom: parent.bottom
+            controller: appControlWindow
+
+            onFocusSearchRequested: searchInput.forceActiveFocus()
+        }
+
+        // ========================================================
         // THERMAL / FAN VIEW SELECTOR
         // ========================================================
         ThermalViewSelector {
@@ -16989,6 +17665,9 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height
+                : appControlWindow.selectedModeIndex
+                  === appControlWindow.killModeIndex
+                ? killHunterControls.topSelectorHeight
                 : 0
             anchors.bottomMargin:
                 appControlWindow.selectedModeIndex
@@ -17000,6 +17679,9 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height + 4
+                : appControlWindow.selectedModeIndex
+                  === appControlWindow.killModeIndex
+                ? killHunterControls.bottomSelectorHeight + 4
                 : 4
             anchors.rightMargin: 3
 
@@ -26894,8 +27576,21 @@ PanelWindow {
                 return;
             }
 
-            switchMode(nextNavigableModeIndex(selectedModeIndex,
-                backwards ? -1 : 1), true);
+            let newModeIndex = selectedModeIndex;
+
+            if (backwards) {
+                newModeIndex--;
+
+                if (newModeIndex < 0)
+                    newModeIndex = modes.length - 1;
+            } else {
+                newModeIndex++;
+
+                if (newModeIndex >= modes.length)
+                    newModeIndex = 0;
+            }
+
+            switchMode(newModeIndex, true);
 
             event.accepted = true;
             return;
@@ -27242,12 +27937,19 @@ PanelWindow {
                 && (nowMs - lastMenuCloseMs) <= modeMemoryDurationMs;
             const reopenMode =
                 recentEnough
-                && isNavigableMode(recentModeIndex)
+                && recentModeIndex >= 0
+                && recentModeIndex < modes.length
                 ? recentModeIndex
                 : appsModeIndex;
 
             saveInputForMode(selectedModeIndex);
             selectedModeIndex = reopenMode;
+            if (selectedModeIndex === killModeIndex) {
+                // Keep existing slots on a recent reopen; append currently
+                // eligible newcomers once rather than recording hidden arrivals.
+                updateKillTaskOrderForSnapshot(taskRows);
+                fireKillRailOnce();
+            }
             restoreInputForMode(selectedModeIndex);
             openStage = traceAppControlOpen("mode-restore", openTrace, openStage);
             const selectionStart = openStage;
@@ -27369,8 +28071,10 @@ PanelWindow {
             appControlWindow.hiddenFaceBlinking = false;
             appControlWindow.hiddenFaceDoubleBlinkPending = false;
 
+            killRailFireTimer.stop();
             favoritesKillFilterFireTimer.stop();
             favoritesKillViewFireTimer.stop();
+            appControlWindow.killRailFirePulse = false;
             appControlWindow.favoritesKillFilterFirePulse = false;
             appControlWindow.favoritesKillViewFireMode = -1;
         }

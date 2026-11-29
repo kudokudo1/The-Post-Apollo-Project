@@ -261,9 +261,8 @@ test('Hunter display short circuits preserve thresholds and protection classes',
     assert.equal(counts.peak,1);
     assert.equal(counts.avg,1);
     assert.equal(counts.protected,1);
-    assert.doesNotMatch(app,/function taskEligibleForKillAll\(|function killAllEligibleTasks\(/);
-    const recipient=fs.readFileSync(path.join(root, 'widgets/cpuplus/CpuPlusKillWorkspace.qml'), 'utf8');
-    assert.match(recipient,/return collectionSource\.cpuBulkCandidates\(kind,hunterMetricMode,hunterVisibilityMode\)/);
+    const gate=app.slice(app.indexOf('function taskEligibleForKillAll(entry)'),app.indexOf('function killAllEligibleTasks()'));
+    assert.match(gate,/return KillBackend\.KillStore\.taskEligibleForKillAll\(entry\)/);
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     const policy=store.slice(store.indexOf('function taskEligibleForKillAll(entry)'),store.indexOf('function killAllEligibleTasks()'));
     assert.match(policy,/return !safety\.protectedFromKillAll\(entry\)/);
@@ -538,29 +537,119 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     }
 });
 
-test('retired donor has no standalone ranking or selection model', () => {
-    for (const symbol of ['killTaskResults','killTaskModelBlank','killTaskOrderIds',
-        'killTaskOrderPositions','buildKillTaskOrderPositions','orderVisibleKillRows',
-        'rebuildKillTaskOrderSnapshot','appendNewKillTaskOrderIds','updateKillTaskOrderForSnapshot',
-        'prepareTaskSnapshot','pendingSnapshotSelectionPid','killViewSwitchPending'])
-        assert.doesNotMatch(app,new RegExp('\\b'+symbol+'\\b'),symbol);
-    assert.match(app,/function isNavigableMode\(mode\)\s*\{[\s\S]*?mode !== killModeIndex;/);
-    assert.match(app,/if \(selectedModeIndex === killModeIndex\)\s*return 0;/);
-    assert.match(app,/if \(selectedModeIndex === killModeIndex\)\s*return null;/);
-    assert.match(app,/if \(selectedModeIndex === killModeIndex\)\s*return \[\];/);
-    const start=app.indexOf('    function beginKillPresentationChange(');
-    const end=app.indexOf('    function setKillViewMode(',start);
+test('explicit Kill ranking snapshots score once per eligible task and retains legacy order', () => {
+    const start=app.indexOf('    function killTaskRankKey(');
+    const end=app.indexOf('    // HUNTER answers two separate questions',start);
     assert.ok(start>=0 && end>start);
-    const selector=app.slice(start,end);
-    assert.match(selector,/selectedModeIndex !== favoritesModeIndex/);
-    assert.match(selector,/favoritesFilterMode !== killModeIndex/);
-    assert.match(selector,/Qt.callLater/);
-    assert.doesNotMatch(selector,/taskRestoringSelection|selectedResultIndex|rebuildKillTaskOrderSnapshot/);
+    const create=new Function('initial','active','counter',app.slice(start,end)+`
+        const killViewNormal=0,killViewHunter=1;
+        let killViewMode=killViewHunter, taskRows=initial,killTaskOrderIds=[];
+        function killTaskVisibleForView(entry,mode) {
+            counter.visible++;
+            return !!entry && (mode===killViewNormal || active(entry));
+        }
+        function hunterTaskMetricScore(entry) {counter.score++; return entry.score;}
+        return {
+            rebuild(mode) {rebuildKillTaskOrderSnapshot(mode);return killTaskOrderIds.slice();},
+            append(rows) {appendNewKillTaskOrderIds(rows);return killTaskOrderIds.slice();},
+            mode(value) {killViewMode=value;}
+        };
+    `);
+    const id=e=>String(e.id || ('task:'+String(e.pid||0)));
+    const rows=Array.from({length:600},(_,i)=>({pid:i+2,
+        cpu:i%13,mem:i%7,score:(i*17)%41,active:i%3!==0,
+        ...(i%5===0?{id:'task:'+String(i+2)}:{})}));
+    const eligible=e=>e.active;
+    function legacyRank(mode){
+        return rows.filter(e=>mode===0||eligible(e)).sort((a,b)=>{
+            if(mode===1){const delta=b.score-a.score;if(Math.abs(delta)>0.001)return delta;}
+            const cpu=Number(b.cpu||0)-Number(a.cpu||0);
+            if(Math.abs(cpu)>0.001)return cpu;
+            const mem=Number(b.mem||0)-Number(a.mem||0);
+            if(Math.abs(mem)>0.001)return mem;
+            return Number(a.pid||0)-Number(b.pid||0);
+        }).map(id);
+    }
+    const count={score:0,visible:0};
+    const actual=create(rows,eligible,count);
+    assert.deepStrictEqual(actual.rebuild(0),legacyRank(0));
+    assert.equal(count.score,0);
+    count.visible=0;
+    const ranked=actual.rebuild(1);
+    assert.deepStrictEqual(ranked,legacyRank(1));
+    assert.equal(count.score,ranked.length,'one score per admitted task');
+    assert.equal(count.visible,rows.length);
+    count.visible=0;
+    assert.deepStrictEqual(actual.append(rows),ranked,'unchanged snapshot keeps slots');
+    assert.equal(count.visible,rows.length-ranked.length,'known rows skip eligibility');
+    const changed=[...rows.map(e=>({...e,active:!e.active})),
+        {pid:1002,active:true},{pid:1001,active:true},{pid:1001,active:true},null];
+    const known=new Set(ranked);
+    const expected=ranked.slice();
+    for(const entry of changed.filter(e=>e&&eligible(e)&&!known.has(id(e)))
+        .sort((a,b)=>a.pid-b.pid)){
+        if(!known.has(id(entry))){known.add(id(entry));expected.push(id(entry));}
+    }
+    assert.deepStrictEqual(actual.append(changed),expected,'late eligibility, duplicates and churn retain old order');
+    actual.mode(0);
+    assert.deepStrictEqual(actual.append([null,{pid:9000,active:false}]),[...expected,'task:9000']);
+    const model=app.slice(app.indexOf('id: killTaskResults'),app.indexOf('id: thermalResults'));
+    assert.match(model,/if \(appControlWindow.killTaskModelBlank\)/);
+    assert.match(model,/hunterTaskActive\(entry\)\s*&& appControlWindow.hunterTaskClassVisible\(entry\)/);
+    assert.match(model,/objectProp: "id"/);
 });
+
+test('visible Kill model resolves each stable slot once without changing display order', () => {
+    const start = app.indexOf('    function buildKillTaskOrderPositions(');
+    const end = app.indexOf('    function killTaskVisibleForView(', start);
+    assert.ok(start >= 0 && end > start);
+    const make = new Function(app.slice(start,end) +
+        '\nreturn {build:buildKillTaskOrderPositions,order:orderVisibleKillRows};');
+    const actual = make();
+    const order = Array.from({length:600}, (_,i) => 'task:'+(601-i));
+    order.push('task:20'); // last duplicate slot wins as before
+    const rows = Array.from({length:600}, (_,i) => ({pid:i+2,
+        ...(i%3===0?{id:'task:'+(i+2)}:{})}));
+    rows.push({pid:20,label:'duplicate known'}, {pid:9999}, {pid:9998},
+        {pid:9999,label:'duplicate unknown'});
+    const id = e => String(e.id || ('task:'+String(e.pid||0)));
+    const positions = {};
+    order.forEach((v,i)=>positions[String(v)]=i);
+    function legacy(source) {
+        return source.slice().sort((a,b)=>{
+            const x=positions[id(a)],y=positions[id(b)];
+            if(x!==undefined&&y!==undefined)return x-y;
+            if(x!==undefined)return -1;
+            if(y!==undefined)return 1;
+            return Number(a.pid||0)-Number(b.pid||0);
+        });
+    }
+    const cached = actual.build(order);
+    let reads = 0;
+    const observed = new Proxy(cached,{get(target,key){reads++;return target[key];}});
+    for (const source of [rows,rows.filter(e=>e.pid%3===0),rows.slice().reverse(),[]]) {
+        reads=0;
+        const result=actual.order(source,observed);
+        const expected=legacy(source);
+        assert.deepStrictEqual(result,expected);
+        result.forEach((entry,i)=>assert.equal(entry,expected[i],'same row object'));
+        assert.equal(reads,source.length,'one slot lookup per filtered row');
+    }
+    assert.equal(cached['task:20'],order.length-1);
+    const changed=actual.build(['task:9999','task:20']);
+    assert.equal(actual.order(rows,changed)[0].pid,9999);
+    assert.equal(cached['task:20'],order.length-1,'old index not mutated');
+    const model=app.slice(app.indexOf('id: killTaskResults'),app.indexOf('id: thermalResults'));
+    assert.match(app,/readonly property var killTaskOrderPositions:\s*buildKillTaskOrderPositions\(killTaskOrderIds\)/);
+    assert.match(model,/orderVisibleKillRows\(\s*rows, appControlWindow.killTaskOrderPositions/);
+    assert.match(model,/hunterTaskActive\(entry\)\s*&& appControlWindow.hunterTaskClassVisible\(entry\)/);
+    assert.match(model,/if \(appControlWindow.killTaskModelBlank\)/);
+});
+
 
 test('opt-in AppControl opening markers preserve synchronous operation order', () => {
     const begin = app.indexOf('    function traceAppControlOpen(');
-    const end = app.indexOf('    function applyTaskSnapshot(', begin);
+    const end = app.indexOf('    function prepareTaskSnapshot(', begin);
     assert.ok(begin >= 0 && end > begin);
     let clockReads = 0;
     const messages = [];
@@ -672,10 +761,7 @@ test('opening substages and runtime KILL work remain opt-in and keep existing op
     }
     assert.match(app,/return diagnosticCaptureActive && menuOpen && selectedModeIndex === killModeIndex/);
     assert.match(app,/if \(!startMs \|\| !killDiagnosticActive\(\)\)\s*return/);
-    assert.doesNotMatch(app,/traceKillWork\("snapshot-selection", selectionStart\)/);
-    const snapshot=app.slice(app.indexOf("    function applyTaskSnapshot("),app.indexOf("    // KILL MODE / GLOBAL TASK ACTIONS",app.indexOf("    function applyTaskSnapshot(")));
-    assert.match(snapshot,/reconcileSelectedResourceLimitPolicy\(\)/);
-    assert.match(snapshot,/checkTaskMetricAlerts\(snapshotRows\)/);
+    assert.match(app,/traceKillWork\("snapshot-selection", selectionStart\)/);
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     const mini=store.slice(store.indexOf('    function publishMiniSamples('),store.indexOf('    ProcessTelemetry {',store.indexOf('    function publishMiniSamples(')));
     assert.match(mini,/updateMiniCpuHistories\(samples\);[\s\S]*?miniStage\("mini-cpu-history"[\s\S]*?updateMiniHunterMetricHistories\(samples\);[\s\S]*?miniStage\("mini-hunter-history"[\s\S]*?taskMiniDisplayRevision \+= 1;[\s\S]*?miniStage\("mini-history-revisions"/);

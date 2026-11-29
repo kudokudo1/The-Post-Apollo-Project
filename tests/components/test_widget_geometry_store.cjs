@@ -62,3 +62,55 @@ test("store uses one explicit atomic writer, no startup write or auto-open",()=>
     assert.match(s,/storageState !== "ready" && storageState !== "empty" && storageState !== "saving"/);
     assert.doesNotMatch(s,/Component.onCompleted|Process\s*\{|menuOpen|setGeometryLocks/);
 });
+
+test("shell mounts a single store and Prism owns startup recovery and explicit save",()=>{
+    const shell=read("shell.qml"), prism=read("widgets/PrismW.qml"), menu=read("components/TesseractMenu.qml");
+    assert.equal((shell.match(/TesseractBackend\.WidgetGeometryStore\s*\{/g)||[]).length,1);
+    assert.match(shell,/geometryStore: widgetGeometryStore/);
+    assert.match(prism,/Component.onCompleted: Qt.callLater\(root.recoverGeometry\)/);
+    assert.match(prism,/function onStorageStateChanged\(\) \{ Qt.callLater\(root.recoverGeometry\)/);
+    assert.match(prism,/if \(geometryRecovered \|\| !geometryStore\) return false/);
+    assert.match(prism,/if \(geometryStorageState === "ready" && !root.screen\) return false/);
+    assert.match(prism,/if \(geometryStorageState === "ready" && savedGeometry\)/);
+    assert.match(prism,/replaceOtherOutput !== geometryDeferred/);
+    assert.match(prism,/if \(!descendantOpen\) root.saveGeometry\(replaceOtherOutput\)/);
+    assert.match(menu,/property bool persistenceSupported: false/);
+    assert.match(menu,/label: root.persistenceDeferred \? "REPLACE SAVED OUTPUT" : "SAVE GEOMETRY"/);
+    assert.doesNotMatch(menu,/child\.persistenceSupported/);
+    assert.match(prism,/geometryMatchesSaved \? "SAVED" : "SESSION ONLY/);
+});
+test("actual recovery/save owner functions never reopen, write at startup or overwrite another output implicitly",()=>{
+    const q=read("widgets/PrismW.qml");
+    const src=q.slice(q.indexOf("    function samePosition("),q.indexOf("    onGeometryStoreChanged:"));
+    let writes=[];
+    const state={geometryRecovered:false,geometryStore:{save:(id,s)=>{writes.push({id,s});return true}},
+        geometryStorageState:"loading",savedGeometry:{...snapshot,positionDeferred:false},
+        root:{screen:{name:"DP-5"}},chassisLevel:"compact",requestedPosition:null,
+        positionLocked:false,dimensionLocked:false,menuOpen:false,tesseractOpen:false,
+        geometrySaveAvailable:true,geometryDeferred:false};
+    const api=Function("state","with(state){"+src+";return {recoverGeometry,saveGeometry,samePosition};}")(state);
+    assert.equal(api.recoverGeometry(),false);
+    state.geometryStorageState="ready";
+    state.root.screen=null;
+    assert.equal(api.recoverGeometry(),false);
+    state.root.screen={name:"DP-5"};
+    assert.equal(api.recoverGeometry(),true);
+    assert.equal(state.chassisLevel,"expanded");
+    assert.deepEqual(state.requestedPosition,snapshot.position);
+    assert.equal(state.positionLocked,true);
+    assert.equal(state.menuOpen,false);
+    assert.equal(writes.length,0);
+    assert.equal(api.recoverGeometry(),false);
+    assert.equal(api.saveGeometry(false),false);
+    state.menuOpen=true;state.tesseractOpen=true;
+    state.geometryDeferred=true;
+    assert.equal(api.saveGeometry(false),false);
+    assert.equal(api.saveGeometry(true),true);
+    assert.equal(writes.length,1);
+    assert.deepEqual(writes[0],{id:"prism",s:snapshot});
+    state.geometryDeferred=false;
+    state.geometrySaveAvailable=false;
+    assert.equal(api.saveGeometry(false),false);
+    assert.equal(api.samePosition({x:1,y:2,output:"DP-5"},{output:"DP-5",y:2,x:1}),true);
+    assert.equal(api.samePosition({x:1,y:2,output:"DP-5"},null),false);
+});

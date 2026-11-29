@@ -13,6 +13,9 @@ Item {
     property bool editorOpen: false
     property bool fullNotebookMode: false
     property bool previewMode: false
+    property string fileAction: ""
+    property string exportBody: ""
+    readonly property bool fileBusy: fileAction !== ""
     readonly property var visibleEntries: fullNotebookMode && visible && !editorOpen && notesStore && searchInput.text.trim().length > 0
         ? (notesSnapshot ? notesStore.searchNotes(searchInput.text) : []) : entries
     property string openedId: ""
@@ -37,7 +40,7 @@ Item {
         notesStore !== null && notesSnapshot !== null
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
-        && pendingAction === ""
+        && pendingAction === "" && !fileBusy
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
@@ -58,6 +61,7 @@ Item {
         writable && editorOpen && titleValid && bodyValid
         && (openedId === "" || draftDirty)
     readonly property string statusLine: {
+        if (fileBusy) return "NOTES // " + feedback;
         if (storeState === "saving")
             return "NOTES // SAVING // NOT YET CONFIRMED";
         if (storeState === "unsupported" || storeState === "error")
@@ -71,6 +75,62 @@ Item {
                 : "NOTES // REV " + openedRevision
                   + (draftDirty ? " // UNSAVED CHANGES" : " // SAVED");
         return "NOTES // " + entries.length + " CONFIRMED";
+    }
+
+    // File transfer is separate from notebook persistence. No implicit SAVE.
+    function chooseFile(action) {
+        if (!fullNotebookMode || !visible || fileBusy || pendingAction !== "") return;
+        if (action === "import" && (!writable || editorOpen)) return;
+        if (action === "export" && (!editorOpen || !bodyValid)) return;
+        if (action !== "import" && action !== "export") return;
+        exportBody = action === "export" ? bodyInput.text : "";
+        fileAction = action;
+        feedback = "OPENING FILE PICKER";
+    }
+
+    function finishFile(result) {
+        const action = fileAction;
+        fileAction = "";
+        exportBody = "";
+        if (!result || result.ok !== true) {
+            feedback = result && result.code ? String(result.code) : "FILE RESULT NOT CONFIRMED";
+            return;
+        }
+        if (action === "import") {
+            if (!visible || editorOpen || !writable || !NotesPolicy.validBody(result.body)
+                    || !NotesPolicy.validTitle(result.title)) {
+                feedback = "IMPORT NOT APPLIED // RETRY WHEN READY";
+                return;
+            }
+            clearEditor();
+            editorOpen = true;
+            titleInput.text = result.title;
+            bodyInput.text = result.body;
+            feedback = "IMPORTED // UNSAVED DRAFT";
+        } else if (action === "export") {
+            feedback = "EXPORTED // MARKDOWN COPY";
+        }
+    }
+
+    Loader {
+        id: noteFileDialog
+        active: notesMini.fileBusy
+        source: "NoteMarkdownFileDialog.qml"
+        onLoaded: {
+            item.completed.connect(function(result) {
+                // Retire the loader outside the child signal stack.
+                Qt.callLater(function() { notesMini.finishFile(result); });
+            });
+            item.notice.connect(function(message) { notesMini.feedback = message; });
+            item.begin(notesMini.fileAction, notesMini.exportBody);
+        }
+        onStatusChanged: {
+            if (active && status === Loader.Error)
+                Qt.callLater(function() {
+                    if (notesMini.fileBusy)
+                        notesMini.finishFile({ok:false,code:"FILE PICKER UNAVAILABLE"});
+                });
+        }
     }
 
     function clearEditor() {
@@ -116,7 +176,7 @@ Item {
     }
 
     function exitEditor() {
-        if (!editorOpen || pendingAction !== "")
+        if (!editorOpen || pendingAction !== "" || fileBusy)
             return;
         if (draftDirty && !discardArmed) {
             discardArmed = true;
@@ -167,7 +227,7 @@ Item {
     }
 
     function reloadNotes() {
-        if (!notesStore || storeState === "saving" || pendingAction !== "")
+        if (!notesStore || storeState === "saving" || pendingAction !== "" || fileBusy)
             return;
         // Reload is explicit recovery; it must NOT clear a draft/revision.
         if (notesStore.reloadFromDisk()) {
@@ -209,6 +269,7 @@ Item {
             titleInput.focus = false;
             bodyInput.focus = false;
             searchInput.focus = false;
+            if (fileBusy && noteFileDialog.item) noteFileDialog.item.contextHidden();
             textFocusChanged(false);
         }
     }
@@ -229,7 +290,8 @@ Item {
 
             GohuText {
                 width: Math.max(20, parent.width - newButton.width
-                                - listReloadButton.width - 2 * parent.spacing)
+                                - listReloadButton.width - 2 * parent.spacing
+                                - (importButton.visible ? importButton.width + parent.spacing : 0))
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 11
@@ -252,10 +314,20 @@ Item {
                 label: "RELOAD"
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
-                           && notesMini.pendingAction === ""
+                           && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
             }
 
+            ActionButton {
+                id: importButton
+                visible: notesMini.fullNotebookMode
+                width: visible ? 53 : 0
+                height: parent.height
+                labelPixelSize: 9
+                label: "IMPORT"
+                available: notesMini.writable && notesMini.entries.length < 100
+                onLeftClicked: notesMini.chooseFile("import")
+            }
             ActionButton {
                 id: newButton
                 width: 43
@@ -447,7 +519,7 @@ Item {
                 softGlowEnabled: false
                 labelPixelSize: 10
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
-                available: notesMini.pendingAction === ""
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.exitEditor()
             }
         }
@@ -464,7 +536,7 @@ Item {
             ActionButton {
                 width: 65; height: parent.height
                 label: notesMini.previewMode ? "SOURCE" : "READ"
-                available: notesMini.pendingAction === ""
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: {
                     bodyInput.focus = false;
                     notesMini.previewMode = !notesMini.previewMode;
@@ -473,15 +545,22 @@ Item {
             ActionButton {
                 width: 90; height: parent.height
                 label: "COPY MD"
-                available: notesMini.pendingAction === ""
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: {
                     bodyInput.selectAll();
                     bodyInput.copy();
                     bodyInput.deselect();
                 }
             }
+            ActionButton {
+                width: 72; height: parent.height
+                label: "EXPORT MD"
+                labelPixelSize: 9
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy && notesMini.bodyValid
+                onLeftClicked: notesMini.chooseFile("export")
+            }
             GohuText {
-                width: Math.max(0,parent.width-165)
+                width: Math.max(0,parent.width-242)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -585,7 +664,8 @@ Item {
                 font.pixelSize: 9
                 color: notesMini.draftDirty ? Colors.orange : Colors.cyan
                 elide: Text.ElideRight
-                text: notesMini.pendingAction !== "" ? "SAVING // NOT CONFIRMED"
+                text: notesMini.fileBusy ? notesMini.feedback
+                      : notesMini.pendingAction !== "" ? "SAVING // NOT CONFIRMED"
                       : !notesMini.titleValid ? "TITLE REQUIRED // MAX 120"
                       : !notesMini.bodyValid ? (bodyInput.text.length > notesMini.notesStore.maxBodyLength
                           ? "BODY TOO LONG" : "INVALID CONTROL CHARACTER")
@@ -603,7 +683,7 @@ Item {
                 label: "RELOAD"
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
-                           && notesMini.pendingAction === ""
+                           && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
             }
             ActionButton {

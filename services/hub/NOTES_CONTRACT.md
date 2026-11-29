@@ -81,3 +81,7 @@ Operator-approved dedicated NOTES mode shares the same ApolloHubNotesStore and A
 ## N1b // Reading and retrieval
 
 TASKS-only fullNotebookMode adds bounded case-insensitive title/full-body search of confirmed notes, source clipboard copy and an explicit inert Markdown reading view (headings, emphasis, inline/fenced code, lists, quotes and separators). Unsupported Markdown remains visible as source-like text; no active URLs, remote images or embedded HTML. Rendering is unloaded when hidden. No new writer, automatic writes or note-content disclosure. The Hub compact layout remains unchanged. Full Markdown fidelity, links/backlinks and file import/export remain future work.
+
+## N1c // Portable Markdown files
+
+TASKS NOTES IMPORT selects one UTF-8 `.md` or `.markdown` file and opens a new unsaved draft. EXPORT MD copies the exact current editor body to a new explicitly selected Markdown file; it does not save the notebook or add the title to the body. File transfer uses an on-demand optional Qt dialog and a bounded local Python helper with JSON over stdin/stdout. Existing paths (including symlinks) are refused; new files are published exclusively with private mode, no automatic overwrite or retry. Imports reject nonregular, oversized, changing or invalid UTF-8 sources. Line endings and optional BOM normalize on import. No protected recovery, automatic import, background scanning, network or second notebook writer. Native picker/clipboard/rendering still require operator acceptance.

@@ -274,11 +274,13 @@ test("P4c: expansion crosses state header and moves controls without duplicating
     assert.equal((recipient.match(/id: leftActions/g)||[]).length,1);
 });
 
-test("P4d: both hosts mount the same process row and mini renderer", () => {
+test("K13e: CPU++ owns process rows; AppControl retains Favorite mini renderer", () => {
     const app=read("widgets/AppControlW.qml");
     const row=read("widgets/appcontrol/ProcessTargetRow.qml");
     const mini=read("widgets/appcontrol/ProcessMiniGraph.qml");
-    assert.match(app,/sourceComponent: ProcessTargetRow/);
+    assert.doesNotMatch(app,/sourceComponent: ProcessTargetRow|id: sharedKillRow|id: appKillRowController/);
+    assert.match(app,/sourceComponent: ProcessMiniGraph\s*\{/);
+    assert.match(app,/taskGraphController\.miniCpuHistory\(killMiniGraphBox\.rowItem\)/);
     assert.match(recipient,/delegate: ProcessTargetRow/);
     assert.match(row,/ProcessMiniGraph\s*\{/);
     assert.match(mini,/historyFrame = \{values:Array.isArray\(next\)\?next.slice\(\):\[\],combi:combi\}/);

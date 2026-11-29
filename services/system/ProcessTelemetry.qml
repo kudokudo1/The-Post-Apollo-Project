@@ -225,6 +225,7 @@ Scope {
     property real detailProbeLastTicks: -1
     property real detailProbeLastIoBytes: -1
     property real detailProbeLastMs: 0
+    property var detailSourceBaseline: null
     property int detailProbeGeneration: 0
     property int detailProbeActiveGeneration: 0
     property var detailProbeRequest: ({})
@@ -265,16 +266,21 @@ Scope {
             + "if [ \"$pid\" = '__POST_APOLLO_CENSUS_COMPLETE__' ]; then printf '%s\\n' \"$pid\"; continue; fi; "
             // Preserve the same stat field extraction without a sed child
             // and pipe for every PID in every live process snapshot.
+            + "read -r cb unused < /proc/uptime || cb=-; "
             + "stat_pair=$(awk '{sub(/^[^)]*\\) /, \"\"); "
             + "print ($12+$13)\" \"$20}' /proc/$pid/stat 2>/dev/null); "
+            + "read -r ce unused < /proc/uptime || ce=-; "
             + "ticks=${stat_pair%% *}; start=${stat_pair#* }; "
             // One read and one awk per PID instead of separate reads/processes
             // for the two I/O counters. Keep first-key semantics and the
             // first-key semantics; '-' preserves unavailable raw observations.
+            + "read -r ib unused < /proc/uptime || ib=-; "
             + "io_pair=$(awk '$1==\"read_bytes:\" && !got_read {read=$2; got_read=1} "
             + "$1==\"write_bytes:\" && !got_write {write=$2; got_write=1} "
             + "END {print read \" \" write}' /proc/$pid/io 2>/dev/null); "
+            + "read -r ie unused < /proc/uptime || ie=-; "
             + "readb=${io_pair%% *}; writeb=${io_pair#* }; "
+            + "printf '@%s:%s:%s:%s ' \"$cb\" \"$ce\" \"$ib\" \"$ie\"; "
             + "printf '%s %s %s %s %s %s\\n' \"$clk\" \"${ticks:--}\" "
             + "\"${readb:--}\" \"${writeb:--}\" \"$pid:${start:-0}\" \"$rest\"; "
             + "done"
@@ -292,6 +298,21 @@ Scope {
         const lines = String(output || "").split("\n");
         const parsed = [];
         const nowMs = Date.now();
+        // /proc/uptime is boot elapsed time including suspend, printed in
+        // centiseconds. Never mix this clock with mini CLOCK_MONOTONIC.
+        function clockPair(parts, offset) {
+            if (!parts || !/^\d+\.\d{2}$/.test(parts[offset] || "")
+                    || !/^\d+\.\d{2}$/.test(parts[offset+1] || "")) return null;
+            const start = Math.round(Number(parts[offset])*100);
+            const end = Math.round(Number(parts[offset+1])*100);
+            return Number.isSafeInteger(start) && Number.isSafeInteger(end)
+                && start >= 0 && end >= start ? {start:start,end:end} : null;
+        }
+        function windowMs(before,after) {
+            if (!before || !after || after.start < before.end) return null;
+            const cs = (after.start-before.start)+((after.end-after.start)-(before.end-before.start))/2;
+            return cs >= 2 ? cs*10 : null;
+        }
         const previousTickSamples = snapshotCpuSamples;
         const nextTickSamples = ({});
         const previousIoSamples = snapshotIoSamples;
@@ -304,6 +325,10 @@ Scope {
                 continue;
 
             const fields = line.split(/\s+/);
+            const timed = fields[0].startsWith("@");
+            const clockFields = timed ? fields.shift().slice(1).split(":") : null;
+            const cpuClock = clockPair(clockFields,0);
+            const ioClock = clockPair(clockFields,2);
 
             if (fields.length < 16)
                 continue;
@@ -363,11 +388,25 @@ Scope {
             // Preserve the uncapped candidate separately from the legacy
             // policy/display field until consumers migrate. Parse clock is
             // not the kernel observation clock; this remains an estimate.
-            const cpuCorePercent = Number.isFinite(cpuInstant) ? cpuInstant : null;
+            const rateValid = /^\d+$/.test(fields[0]) && Number.isSafeInteger(Number(fields[0]))
+                && Number(fields[0]) > 0;
+            const sourceCpuWindow = birthKnown && ticksObserved && rateValid && previousTick
+                && previousTick.rate === tickRate && cpuTicks >= previousTick.ticks
+                ? windowMs(previousTick.clock,cpuClock) : null;
+            const sourceCpu = sourceCpuWindow !== null
+                ? (cpuTicks-previousTick.ticks)/tickRate/(sourceCpuWindow/1000)*100 : null;
+            const sourceIoWindow = birthKnown && countersObserved && previousIo
+                && ioReadBytes >= previousIo.read && ioWriteBytes >= previousIo.write
+                ? windowMs(previousIo.clock,ioClock) : null;
+            const sourceIo = sourceIoWindow !== null
+                ? ((ioReadBytes-previousIo.read)+(ioWriteBytes-previousIo.write))/(sourceIoWindow/1000) : null;
+            const cpuCorePercent = timed ? sourceCpu : Number.isFinite(cpuInstant) ? cpuInstant : null;
             cpuInstant = Math.max(0, Math.min(100, cpuInstant));
             if (birthKnown && ticksObserved) nextTickSamples[tickKey] = {
                 ticks: cpuTicks,
-                ms: nowMs
+                ms: nowMs,
+                rate: rateValid ? tickRate : null,
+                clock: cpuClock
             };
 
             if (countersObserved && previousIo && nowMs > Number(previousIo.ms || 0)
@@ -390,7 +429,8 @@ Scope {
             if (birthKnown && countersObserved) nextIoSamples[tickKey] = {
                 read: ioReadBytes,
                 write: ioWriteBytes,
-                ms: nowMs
+                ms: nowMs,
+                clock: ioClock
             };
 
             // The ps command used to collect the snapshot can appear in its own
@@ -413,9 +453,20 @@ Scope {
                 cpu: Number(fields[9] || 0),
                 cpuInstant: cpuInstant,
                 cpuCorePercent: cpuCorePercent,
-                cpuCoreQuality: cpuCorePercent === null ? "unavailable" : "estimated",
-                cpuCoreBasis: cpuRateWindowMs === null ? "lifetime-ps" : "parse-clock-delta",
-                cpuRateWindowMs: cpuRateWindowMs,
+                cpuCoreQuality: timed ? (sourceCpu !== null ? "derived"
+                    : !birthKnown || !ticksObserved || !rateValid || !cpuClock ? "unavailable" : "warming")
+                    : cpuCorePercent === null ? "unavailable" : "estimated",
+                cpuCoreBasis: timed ? (sourceCpu !== null ? "boot-clock-read-midpoint" : "no-fresh-rate")
+                    : cpuRateWindowMs === null ? "lifetime-ps" : "parse-clock-delta",
+                cpuRateWindowMs: timed ? sourceCpuWindow : cpuRateWindowMs,
+                cpuReadStartBootCs: cpuClock ? cpuClock.start : null,
+                cpuReadEndBootCs: cpuClock ? cpuClock.end : null,
+                ioReadStartBootCs: ioClock && countersObserved ? ioClock.start : null,
+                ioReadEndBootCs: ioClock && countersObserved ? ioClock.end : null,
+                ioStorageRateBytesPerSecond: sourceIo,
+                ioStorageRateWindowMs: sourceIoWindow,
+                ioStorageRateQuality: sourceIo !== null ? "derived"
+                    : !birthKnown || !countersObserved || !ioClock ? "unavailable" : "warming",
                 cpuParsedAtMs: nowMs,
                 cpuTicks: ticksObserved ? cpuTicks : null,
                 cpuTickRate: /^\d+$/.test(fields[0]) && Number(fields[0]) > 0 ? tickRate : null,
@@ -701,6 +752,7 @@ Scope {
         detailProbeLastTicks = -1;
         detailProbeLastIoBytes = -1;
         detailProbeLastMs = 0;
+        detailSourceBaseline = null;
         detailProbeRequest = ({});
     }
 
@@ -729,20 +781,26 @@ Scope {
             "-lc",
             "pid=" + String(pid) + "; "
             + "[ -r /proc/$pid/stat ] || exit 0; "
+            + "read -r cb unused < /proc/uptime || cb=-; "
             + "stat=$(awk '{sub(/^.*[)] /,\"\"); print $12+$13, $20, $18, $17}' /proc/$pid/stat 2>/dev/null) || exit 0; "
+            + "read -r ce unused < /proc/uptime || ce=-; "
             + "set -- $stat; [ \"$#\" -eq 4 ] || exit 0; ticks=$1; start=$2; threads=$3; nice=$4; "
+            + "read -r rb unused < /proc/uptime || rb=-; "
             + "status=$(awk 'BEGIN{rss=\"-\"; swap=\"-\"; mask=\"-\"} /^VmRSS:/{rss=$2} /^VmSwap:/{swap=$2} /^Cpus_allowed_list:/{mask=$2} END{print rss,swap,mask}' /proc/$pid/status 2>/dev/null); "
+            + "read -r re unused < /proc/uptime || re=-; "
             + "set -- $status; rss=$1; swap=$2; mask=$3; "
             + "total=$(awk '/^MemTotal:/{print $2; exit}' /proc/meminfo 2>/dev/null); "
             + "clk=$(getconf CLK_TCK 2>/dev/null || printf 100); "
             + "cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1); "
+            + "read -r ib unused < /proc/uptime || ib=-; "
             + "io=$(awk '/^(read_bytes|write_bytes):/{sum+=$2; n++} END{if(n==2) printf \"%.0f\", sum+0; else print \"-\"}' /proc/$pid/io 2>/dev/null); "
+            + "read -r ie unused < /proc/uptime || ie=-; "
             + "birth=$(awk '{sub(/^.*[)] /,\"\"); print $20}' /proc/$pid/stat 2>/dev/null); "
             + "[ \"$birth\" = \"$start\" ] || exit 0; "
             + "uptime=$(awk '{print $1}' /proc/uptime 2>/dev/null); "
-            + "printf '%s %s %s %s %s %s %s %s %s %s %s %s %s\\n' "
+            + "printf '%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s\\n' "
             + "\"$pid\" \"$ticks\" \"${rss:--}\" \"${total:-1}\" \"$clk\" \"$cores\" "
-            + "\"${io:--}\" \"${start:-0}\" \"${uptime:--}\" \"${threads:--}\" \"${swap:--}\" \"${nice:--}\" \"${mask:--}\""
+            + "\"${io:--}\" \"${start:-0}\" \"${uptime:--}\" \"${threads:--}\" \"${swap:--}\" \"${nice:--}\" \"${mask:--}\" \"$cb\" \"$ce\" \"$rb\" \"$re\" \"$ib\" \"$ie\""
         ]);
     }
 
@@ -820,6 +878,45 @@ Scope {
             ? Math.max(0, uptimeSeconds - (startTicks / tickRate))
             : Math.max(0, Number(request.fallbackAgeSeconds || 0));
 
+        let core = null, coreWindow = null, storageRate = null, storageWindow = null;
+        let cpuClock = null, rssClock = null, ioClock = null;
+        const timed = fields.length >= 19;
+        const validTicks = /^\d+$/.test(fields[1]) && Number.isSafeInteger(ticks);
+        const validRate = /^\d+$/.test(fields[4]) && Number.isSafeInteger(Number(fields[4]))
+            && Number(fields[4]) > 0;
+        if (timed) {
+            function pair(offset) {
+                if (!/^\d+\.\d{2}$/.test(fields[offset] || "")
+                        || !/^\d+\.\d{2}$/.test(fields[offset+1] || "")) return null;
+                const start = Math.round(Number(fields[offset])*100);
+                const end = Math.round(Number(fields[offset+1])*100);
+                return Number.isSafeInteger(start) && Number.isSafeInteger(end)
+                    && start >= 0 && end >= start ? {start:start,end:end} : null;
+            }
+            function window(before,after) {
+                if (!before || !after || after.start < before.end) return null;
+                const cs = (after.start-before.start)+((after.end-after.start)-(before.end-before.start))/2;
+                return cs >= 2 ? cs*10 : null;
+            }
+            cpuClock = pair(13); rssClock = pair(15); ioClock = pair(17);
+            const old = detailSourceBaseline;
+            if (old && old.pid === pid && old.birth === startTicks) {
+                if (validTicks && validRate && old.ticks !== null && old.rate === tickRate && ticks >= old.ticks) {
+                    coreWindow = window(old.cpu,cpuClock);
+                    if (coreWindow !== null) core = (ticks-old.ticks)/tickRate/(coreWindow/1000)*100;
+                }
+                if (ioObserved && old.ioBytes !== null && ioBytes >= old.ioBytes) {
+                    storageWindow = window(old.io,ioClock);
+                    if (storageWindow !== null) storageRate = (ioBytes-old.ioBytes)/(storageWindow/1000);
+                }
+            }
+            detailSourceBaseline = {pid:pid,birth:startTicks,ticks:validTicks ? ticks : null,
+                rate:validRate ? tickRate : null,ioBytes:ioObserved ? ioBytes : null,
+                cpu:cpuClock,io:ioClock};
+        } else if (typeof detailSourceBaseline !== "undefined") {
+            detailSourceBaseline = null;
+        }
+
         detailProbePid = pid;
         detailProbeLastTicks = ticks;
         detailProbeLastIoBytes = ioObserved ? ioBytes : -1;
@@ -829,6 +926,22 @@ Scope {
             pid: pid,
             startTicks: startTicks,
             cpuPercent: cpuPercent,
+            cpuCorePercent: core,
+            cpuCoreQuality: core !== null ? "derived"
+                : !timed || !validTicks || !validRate || !cpuClock ? "unavailable" : "warming",
+            cpuCoreBasis: core !== null ? "boot-clock-read-midpoint" : "no-fresh-rate",
+            cpuRateWindowMs: coreWindow,
+            cpuReadStartBootCs: cpuClock ? cpuClock.start : null,
+            cpuReadEndBootCs: cpuClock ? cpuClock.end : null,
+            rssReadStartBootCs: rssObserved && rssClock ? rssClock.start : null,
+            rssReadEndBootCs: rssObserved && rssClock ? rssClock.end : null,
+            ioReadStartBootCs: ioObserved && ioClock ? ioClock.start : null,
+            ioReadEndBootCs: ioObserved && ioClock ? ioClock.end : null,
+            ioStorageRateBytesPerSecond: storageRate,
+            ioStorageRateWindowMs: storageWindow,
+            ioStorageRateQuality: storageRate !== null ? "derived"
+                : !timed || !ioObserved || !ioClock ? "unavailable" : "warming",
+            cpuParsedAtMs: nowMs,
             memPercent: memPercent,
             rssKiB: rssKiB,
             rssObserved: rssObserved,

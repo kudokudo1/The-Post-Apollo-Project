@@ -12,6 +12,7 @@ import os
 import stat
 import uuid
 import user_manager_limits as user_manager
+import user_manager_io_limits as manager_io
 
 from priority_journal import LocalJournalFiles, identity, require
 from group_quota_journal import context, quota_value
@@ -103,8 +104,8 @@ def group_for(target, control):
         st=os.fstat(fd)
         name="cpu.max" if control["kind"]=="cpu" else FILES[control["kind"]]
         if manager_path:
-            require(control["kind"] in user_manager.PROPERTIES,
-                    "manager-owned disk bandwidth not qualified")
+            require(control["kind"] in user_manager.PROPERTIES or control["kind"]=="io",
+                    "manager controller unsupported")
             # Never fall back to direct cgroup writes in the manager's app subtree.
         else:
             require(os.fstat(parent).st_uid==uid
@@ -137,7 +138,11 @@ def group_for(target, control):
                         members=members)
             if manager_path:
                 witness=user_manager.resolve(target["pid"],path)
-                user_manager.verify_value(witness,control,read_value(fd,control))
+                value=read_value(fd,control)
+                if control["kind"]=="io":
+                    manager_io.verify(witness,control,value,fd)
+                else:
+                    user_manager.verify_value(witness,control,value)
                 require(group_members(group_fd_read(fd,"cgroup.procs"))==pids
                         and [member(pid,path,uid,namespaces,excluded) for pid in pids]==members,
                         "membership changed during manager observation")
@@ -239,7 +244,10 @@ def review(target, kind, operation, amount=None, direction=None, device=None, jo
             requested=proposal(control,current,amount,direction)
         require(requested!=current,"no change")
         if "manager" in scope:
-            user_manager.manager_value(control,requested)
+            if control["kind"]=="io":
+                manager_io.validate_change(control,current,requested)
+            else:
+                user_manager.manager_value(control,requested)
         return dict(target=target,scope=scope,control=control,operation=operation,
                     original=original,current=current,requested=requested)
 
@@ -293,7 +301,10 @@ def confirm(approved, journal=None):
         require(record["pending"] is None and record["reviewHash"]==fingerprint(scope),
                 "unresolved or changed group custody")
         if "manager" in scope:
-            user_manager.manager_value(control,requested)
+            if control["kind"]=="io":
+                manager_io.validate_change(control,current,requested)
+            else:
+                user_manager.manager_value(control,requested)
         name=slot(control)
         entry=record["entries"].get(name)
         if entry is None:
@@ -316,7 +327,10 @@ def confirm(approved, journal=None):
             require(number(group_fd_read(fd,"pids.current").strip())<=requested["value"],
                     "task count changed")
         if "manager" in scope:
-            user_manager.write(scope["manager"],control,requested)
+            if control["kind"]=="io":
+                manager_io.write(scope["manager"],control,current,requested,fd)
+            else:
+                user_manager.write(scope["manager"],control,requested)
         elif control["kind"]=="cpu":
             write_cpu_max(fd,requested)
         else:

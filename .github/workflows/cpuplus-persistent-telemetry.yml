@@ -1,0 +1,17 @@
+name: CPU++ persistent telemetry candidate
+on:
+  pull_request:
+    paths:
+      - 'services/system/process_telemetry_worker.py'
+      - 'tests/cpuplus/test_process_telemetry_worker.py'
+      - '.github/workflows/cpuplus-persistent-telemetry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/cpuplus/test_process_telemetry_worker.py -v

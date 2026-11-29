@@ -10,7 +10,7 @@ function create(capacity) {
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 65536)
         throw new RangeError("Invalid history capacity");
     return { capacity: capacity, processes: Object.create(null),
-             favorites: Object.create(null) };
+             favorites: Object.create(null), lastSequence: -1 };
 }
 
 function exactKey(row) {
@@ -45,7 +45,14 @@ function write(bank, record, metric, value) {
     Ring.append(record[metric], value);
 }
 
-function appendBatch(bank, liveRows, samples, selectedRows) {
+function appendBatch(bank, liveRows, samples, selectedRows, sequence) {
+    // Producer sequence belongs to the authoritative acquisition lifecycle.
+    // An old or duplicate delivery cannot roll back live membership or traces.
+    if (!Number.isSafeInteger(sequence) || sequence < 0
+            || sequence <= bank.lastSequence
+            || !Array.isArray(liveRows) || !Array.isArray(samples)
+            || !Array.isArray(selectedRows)) return false;
+    bank.lastSequence = sequence;
     const live = Object.create(null);
     const pidKeys = Object.create(null);
     const ambiguous = Object.create(null);
@@ -79,6 +86,11 @@ function appendBatch(bank, liveRows, samples, selectedRows) {
         const id = identity(row);
         // A process absent from this batch cannot extend a continuous trace.
         const record = bank.processes[key] || (bank.processes[key] = Object.create(null));
+        if (record.discontinuous) {
+            for (const metric of metrics.concat(["miniCpu"]))
+                if (record[metric]) Ring.clear(record[metric]);
+            record.discontinuous = false;
+        }
         const values = sample && sample.values;
         const cpu = values && finite(values.cpu) ? values.cpu : null;
         for (const metric of metrics)
@@ -95,8 +107,10 @@ function appendBatch(bank, liveRows, samples, selectedRows) {
     // retained process keys. A retained exited selection is read-only.
     for (const key of Object.keys(bank.processes)) {
         const row = live[key];
-        if ((!row || ambiguous[row.pid]) && !selected[key])
-            delete bank.processes[key];
+        if (!row || ambiguous[row.pid]) {
+            if (!selected[key]) delete bank.processes[key];
+            else bank.processes[key].discontinuous = true;
+        }
     }
     // Favorite histories retain the existing max-CPU-per-identity policy.
     // They are a distinct aggregate, never a substitute for an exact PID read.
@@ -106,6 +120,7 @@ function appendBatch(bank, liveRows, samples, selectedRows) {
         if (!bank.favorites[id]) bank.favorites[id] = Ring.create(bank.capacity);
         Ring.append(bank.favorites[id], favoriteValues[id]);
     }
+    return true;
 }
 
 function readProcess(bank, row, metric) {

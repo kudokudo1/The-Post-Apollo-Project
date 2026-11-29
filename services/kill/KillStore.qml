@@ -617,9 +617,10 @@ Scope {
     // Both consumers read the authoritative graph-history state.
     // Each visible consumer contributes its own demand. CPU++ no longer
     // relies on AppControl to request immutable history publication.
-    // Review candidate is inactive in the installed shell. Only one
-    // storage path receives any given publication.
-    property bool circularMiniCandidateEnabled: false
+    // Default to the qualified circular store. An explicit startup override
+    // restores the legacy path without changing collection or action policy.
+    // Exactly one representation receives any given publication.
+    property bool circularMiniCandidateEnabled: Quickshell.env("POST_APOLLO_LEGACY_MINI_HISTORY") !== "1"
     // Mode and collection admission are bound to the existing sampler's
     // ticket epoch. The ring never uses a completion-time sequence.
     property bool donorGraphVisible: false

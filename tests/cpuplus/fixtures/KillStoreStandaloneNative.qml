@@ -258,6 +258,9 @@ ShellRoot {
     }
 
     function verifyStore() {
+        // This fixture retains the legacy contract and then exercises the
+        // alternate storage. The actual default is tested in the real fixture.
+        first.store.circularMiniCandidateEnabled = false;
         const sample = [{_taskRecord: true, pid: 4321, startTicks: 98765,
             comm: "synthetic", cpuInstant: 31, rss: 2048, mem: 3, elapsed: "00:05"}];
         first.store.cpuVisible = true;

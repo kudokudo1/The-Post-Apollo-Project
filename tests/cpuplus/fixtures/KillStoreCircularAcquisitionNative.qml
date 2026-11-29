@@ -3,8 +3,8 @@ import Quickshell
 import "services/kill" as KillBackend
 
 // Real read-only census and mini probes through the production singleton.
-// Explicitly arm only the history candidate in disposable CI; normal shell
-// polling stays disabled so no other timer or compositor probe is launched.
+// Verify the actual startup default and explicit legacy override in disposable
+// CI; normal polling remains disabled, no compositor probe is launched.
 ShellRoot {
     id: root
     readonly property bool armed: Quickshell.env("POST_APOLLO_CPU_KILL_SMOKE") === "CI_DISPOSABLE_ONLY"
@@ -13,6 +13,7 @@ ShellRoot {
     readonly property var sampler: store.telemetry
     readonly property var graph: store.graphController
     readonly property var peer: store.cpuGraphController
+    readonly property bool expectLegacy: Quickshell.env("POST_APOLLO_LEGACY_MINI_HISTORY") === "1"
     property int phase: 0
     property int ticks: 0
     property int baseline: 0
@@ -56,12 +57,14 @@ ShellRoot {
             if (root.ticks > 250) { root.check(false, "bounded real ring lifecycle"); return; }
             if (root.phase === 0) {
                 if (!root.check(root.target.length===3 && !store.collectionEnabled
-                        && !store.circularMiniCandidateEnabled && !store.miniProbeNeeded,
-                        "isolated singleton defaults")) return;
-                store.circularMiniCandidateEnabled = true;
+                        && store.circularMiniCandidateEnabled === !root.expectLegacy
+                        && graph.circularMiniEnabled === !root.expectLegacy
+                        && peer.circularMiniEnabled === !root.expectLegacy
+                        && !store.miniProbeNeeded,
+                        "actual startup storage selection")) return;
                 root.baseline = store.graphState.taskMiniHistoryRevision;
                 sampler.refreshSnapshot();
-                root.phase = 1;
+                root.phase = root.expectLegacy ? 7 : 1;
             } else if (root.phase === 1 && root.settled("snapshot")) {
                 const row = root.liveTarget();
                 if (!root.check(row && root.exclusive()
@@ -118,6 +121,16 @@ ShellRoot {
                         "explicit rollback clears candidate")) return;
                 sampler.refreshSnapshot();
                 root.phase = 6;
+            } else if (root.phase === 7 && root.settled("snapshot")) {
+                const row = root.liveTarget();
+                if (!root.check(row && graph.miniHistoryBank===null
+                        && !graph.circularMiniEnabled && !peer.circularMiniEnabled
+                        && store.graphState.taskMiniCpuHistories["pid:"+row.pid].length===1
+                        && store.graphState.taskMiniHistoryRevision===root.baseline+1,
+                        "explicit startup legacy override receives actual census")) return;
+                console.log("KILL_RING_STARTUP_LEGACY_NATIVE_PASS");
+                root.done = true;
+                Qt.quit();
             } else if (root.phase === 6 && root.settled("snapshot")) {
                 const row = root.liveTarget();
                 if (!root.check(row && graph.miniHistoryBank===null

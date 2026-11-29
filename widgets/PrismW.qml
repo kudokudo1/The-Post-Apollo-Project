@@ -32,10 +32,11 @@ PanelWindow {
     property string helpPage: "syntagma"
     readonly property var helpModes: [
         { id: "syntagma", label: "SYNTAGMA" },
-        { id: "atlas", label: "ATLAS" }
+        { id: "atlas", label: "ATLAS" },
+        { id: "soul", label: "SOUL" }
     ]
     function selectHelpPage(page) {
-        if (page !== "syntagma" && page !== "atlas") return;
+        if (page !== "syntagma" && page !== "atlas" && page !== "soul") return;
         helpPage = page;
         indexOpen = false;
     }
@@ -441,7 +442,7 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.leftMargin: 2
                         anchors.rightMargin: 2
-                        text: "COLOR // SYNTAGMA"
+                        text: root.helpPage === "soul" && !root.indexOpen ? "COLOR // SOUL" : "COLOR // SYNTAGMA"
                         color: root.prismBorderColor
                         font.pixelSize: 9
                         horizontalAlignment: Text.AlignHCenter
@@ -562,7 +563,7 @@ PanelWindow {
                 model: root.helpModes
                 ModeButton {
                     required property var modelData
-                    width: Math.max(0, (prismMainModes.width - prismMainModes.spacing)
+                    width: Math.max(0, (prismMainModes.width - prismMainModes.spacing * (root.helpModes.length - 1))
                                            / root.helpModes.length)
                     height: prismMainModes.height
                     textOnly: true
@@ -570,6 +571,12 @@ PanelWindow {
                     labelFontSize: 12
                     bordered: false
                     selected: !root.indexOpen && root.helpPage === modelData.id
+                    activeFocusOnTab: visible && enabled
+                    keyboardActive: activeFocus
+                    keyboardSelected: activeFocus
+                    Accessible.name: modelData.label
+                    Keys.onReturnPressed: root.selectHelpPage(modelData.id)
+                    Keys.onSpacePressed: root.selectHelpPage(modelData.id)
                     onTriggered: root.selectHelpPage(modelData.id)
                 }
             }

@@ -49,7 +49,7 @@ test("header preserves the requested right-to-left single-row control order",()=
     }
     assert.match(header,/Math.min\(94,/);
     assert.match(header,/visible: width >= 48/);
-    assert.match(header,/text: "COLOR \/\/ SYNTAGMA"/);
+    assert.match(header,/text: root\.helpPage === "soul" && !root\.indexOpen \? "COLOR \/\/ SOUL" : "COLOR \/\/ SYNTAGMA"/);
     assert.match(header,/titleReserve: 64/);
     const fixed=34+35+38+34, insets=10+14+8, gap=4, reserve=64;
     for(const frameWidth of [260,300,349,432,560,760]) {
@@ -166,9 +166,9 @@ test("placement index includes exactly the currently installed Prism contexts",(
     assert.doesNotMatch(widget,/\b(?:serviceAvailable|healthReady|isLive|scanRunning)\s*:/);
 });
 
-test("Prism starts with standard SYNTAGMA and ATLAS top navigation",()=>{
+test("Prism retains SYNTAGMA and ATLAS and exposes SOUL navigation",()=>{
     assert.match(widget,/property string helpPage: "syntagma"/);
-    assert.match(widget,/\{ id: "syntagma", label: "SYNTAGMA" \},\s*\{ id: "atlas", label: "ATLAS" \}/);
+    assert.match(widget,/\{ id: "syntagma", label: "SYNTAGMA" \},\s*\{ id: "atlas", label: "ATLAS" \},\s*\{ id: "soul", label: "SOUL" \}/);
     const nav=widget.slice(widget.indexOf("id: prismMainModes"),widget.indexOf("id: prismBody"));
     assert.match(nav,/ModeButton\s*\{/);
     assert.match(nav,/model: root\.helpModes/);

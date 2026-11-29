@@ -63,3 +63,19 @@ test("nested menus load lazily, manage their immediate owner and fill that surfa
     assert.match(p,/hostWidth: prismFrame.width/);
     assert.match(p,/hostHeight: prismFrame.height/);
 });
+
+test("position controls are opt-in and route only to the immediate owner",()=>{
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    assert.match(m,/property bool positionSupported: false/);
+    assert.match(m,/property bool positionAvailable: false/);
+    assert.match(m,/onLeftClicked: root.positionRequested\(modelData.x, modelData.y\)/);
+    assert.match(m,/onLeftClicked: root.positionResetRequested\(\)/);
+    assert.match(m,/available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen/);
+    assert.match(m,/label: "RESET TO DOCK"/);
+    assert.doesNotMatch(m,/child\.position(?:Supported|Available|Requested|ResetRequested)/);
+    assert.match(p,/positionSupported: true/);
+    assert.match(p,/positionAvailable: root.positionPresetAvailable/);
+    assert.match(p,/root.requestPositionPreset\(horizontal, vertical\)/);
+    assert.match(p,/target.ok && requestPosition\(target.x, target.y\)/);
+    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && !descendantOpen\) root.resetPosition\(\)/);
+});

@@ -45,7 +45,7 @@ ShellRoot {
         return false
     }
     QtObject {
-        id: geometry
+        id: fixtureGeometry
         function linePoints(values,w,h,range,slots,left,bottom) {
             return values.map((v,i)=>Qt.point(w-left-(values.length-1-i)*(w-left*2)/(slots-1),
                 h-bottom-Math.min(1,v/range)*(h-bottom*2)))
@@ -61,7 +61,7 @@ ShellRoot {
             height: 40
             x: 20
             y: 20
-            geometry: geometry
+            geometry: fixtureGeometry
             taskIdentity: "synthetic"
             scrollDuration: 80
             readHistory: function() { return host.samples }

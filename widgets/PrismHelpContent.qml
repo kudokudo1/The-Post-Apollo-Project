@@ -11,6 +11,8 @@ Item {
     readonly property var atlasZones: PrismAtlas.mapZones()
     readonly property var guideEntries: PrismAtlas.guideEntries()
     property bool showLocations: false
+    property bool showWidgets: false
+    property var widgetRegistry: null
     property string guideKey: ""
     property var guideHistory: []
     readonly property var selectedGuide: PrismAtlas.guideFor(guideKey)
@@ -20,6 +22,7 @@ Item {
         guideHistory = guideHistory.concat([guideKey]);
         guideKey = key;
         showLocations = false;
+        showWidgets = false;
         atlas.contentY = 0;
     }
     function backGuide() {
@@ -35,6 +38,15 @@ Item {
         guideKey = "";
         guideHistory = [];
         showLocations = locations;
+        showWidgets = false;
+        atlas.contentY = 0;
+    }
+
+    function openWidgets() {
+        guideKey = "";
+        guideHistory = [];
+        showLocations = false;
+        showWidgets = true;
         atlas.contentY = 0;
     }
 
@@ -100,27 +112,35 @@ Item {
                 height: 32
                 spacing: 6
                 ModeButton {
-                    width: (atlasNavigation.width - 6) / 2
+                    width: Math.max(0, (atlasNavigation.width - 12) / 3)
                     height: atlasNavigation.height
                     textOnly: true
                     labelText: "GUIDE"
-                    selected: !help.showLocations
+                    selected: !help.showLocations && !help.showWidgets
                     onTriggered: help.openIndex(false)
                 }
                 ModeButton {
-                    width: (atlasNavigation.width - 6) / 2
+                    width: Math.max(0, (atlasNavigation.width - 12) / 3)
                     height: atlasNavigation.height
                     textOnly: true
                     labelText: "LOCATIONS"
                     selected: help.showLocations
                     onTriggered: help.openIndex(true)
                 }
+                ModeButton {
+                    width: Math.max(0, (atlasNavigation.width - 12) / 3)
+                    height: atlasNavigation.height
+                    textOnly: true
+                    labelText: "WIDGETS"
+                    selected: help.showWidgets
+                    onTriggered: help.openWidgets()
+                }
             }
 
             Column {
                 id: guideIndex
                 width: parent.width
-                visible: !help.showLocations && !help.selectedGuide
+                visible: !help.showLocations && !help.showWidgets && !help.selectedGuide
                 spacing: 10
                 GohuText {
                     width: parent.width
@@ -158,7 +178,7 @@ Item {
             Column {
                 id: guideDetail
                 width: parent.width
-                visible: !help.showLocations && !!help.selectedGuide
+                visible: !help.showLocations && !help.showWidgets && !!help.selectedGuide
                 spacing: 12
 
                 ActionButton {
@@ -229,6 +249,12 @@ Item {
                 }
             }
 
+            PrismWidgetAtlas {
+                width: parent.width
+                visible: help.showWidgets
+                rows: help.showWidgets && help.widgetRegistry ? help.widgetRegistry.rows : []
+                structuralColor: help.structuralColor
+            }
             // A miniature desktop: top left/center/right above the workspace,
             // bottom left/center/right below it. No live launcher or status.
             Rectangle {

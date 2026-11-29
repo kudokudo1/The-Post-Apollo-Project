@@ -48,8 +48,35 @@ test("mounted Prism route and independently scrolled reader remain bounded", () 
     assert.equal((reader.match(/NeonScrollPaneV2\s*\{/g) || []).length, 2);
     assert.match(reader, /reading\.flickable\.cancelFlick\(\)/);
     assert.match(reader, /reading\.flickable\.contentY = 0/);
-    assert.match(reader, /if \(!Origins\.chapter\(entry, id\) \|\| id === chapterId\) return/);
+    assert.match(reader, /if \(tesseractOpen \|\| !Origins\.chapter\(entry, id\) \|\| \(id === chapterId && !selfHelp\)\) return/);
     assert.match(reader, /visible: reader\.expanded/);
     assert.match(reader, /textFormat: Text\.PlainText/);
     assert.doesNotMatch(reader, /PanelWindow\s*\{|Process\s*\{|FileView\s*\{/);
+});
+
+test("recursive header controls manage only the immediate Soul surface", () => {
+    const reader = read("widgets/PrismSoulReader.qml");
+    const prism = read("widgets/PrismW.qml");
+    const help = read("widgets/PrismHelpContent.qml");
+    assert.match(reader, /SoulButton\s*\{[\s\S]*?objectName: "prismSoulDepth"[\s\S]*?onLeftClicked: reader\.showOrigins\(!reader\.expanded\)/);
+    assert.match(reader, /ResizeCubeButton\s*\{[\s\S]*?objectName: "prismSoulTesseract"[\s\S]*?managementEnabled: true/);
+    assert.doesNotMatch(reader, /EXPLORE THE ORIGIN|BACK \/\/ EXCERPT|prismSoulOriginsToggle/);
+    assert.match(reader, /TesseractMenu\s*\{[\s\S]*?hostWidth: surface\.width[\s\S]*?hostHeight: surface\.height/);
+    assert.match(reader, /currentSize: reader\.sizeOptions\[reader\.sizeLevel\]\.id/);
+    assert.match(reader, /if \(descendantOpen\) return/);
+    assert.match(reader, /if \(!sizeMenu\.closeDescendant\(\)\) tesseractOpen = false/);
+    assert.match(reader, /onVisibleChanged: if \(!visible\) tesseractOpen = false/);
+    assert.match(reader, /label: "SOUL \/\/ HELP"/);
+    assert.match(reader, /reader\.selfHelp \? "SYSTEM INFORMATION"/);
+    assert.match(reader, /enabled: !reader\.tesseractOpen/);
+    assert.doesNotMatch(reader, /submitSpatial|geometryStore|positionRequested|screen\.width/);
+    assert.match(help, /page === "soul" && soulReader\.closeDescendant\(\)/);
+    assert.match(prism, /else if \(!prismHelpContent\.closeDescendant\(\)\) root\.requestClose\(false\)/);
+    const expression = reader.match(/height: (Math\.max\(0, Math\.min\(reader\.height,[\s\S]*?Math\.floor\(reader\.height \* 0\.55\)\)\)\))/)[1];
+    const height = Function("reader", "return " + expression);
+    for (const h of [0, 200, 360, 420, 650, 1000, 1300]) {
+        const sizes = [0,1,2].map(sizeLevel => height({height:h,sizeLevel}));
+        assert.ok(sizes[0] >= 0 && sizes[0] <= sizes[1] && sizes[1] <= sizes[2]);
+        assert.equal(sizes[2], h);
+    }
 });

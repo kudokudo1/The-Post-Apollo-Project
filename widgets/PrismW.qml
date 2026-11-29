@@ -311,7 +311,7 @@ PanelWindow {
             if (!root.menuOpen) return;
             if (root.tesseractOpen) {
                 if (!prismTesseractMenu.closeDescendant()) root.tesseractOpen = false;
-            } else root.requestClose(false);
+            } else if (!prismHelpContent.closeDescendant()) root.requestClose(false);
             event.accepted = true;
         }
 
@@ -591,6 +591,7 @@ PanelWindow {
             anchors.bottom: parent.bottom
 
             PrismHelpContent {
+                id: prismHelpContent
                 anchors.fill: parent
                 visible: !root.indexOpen
                 page: root.helpPage

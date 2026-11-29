@@ -1,0 +1,28 @@
+name: Projector P42 artwork contract
+on:
+  pull_request:
+    paths:
+      - 'assets/prism/projector-p42-*.svg'
+      - 'components/Projector*.qml'
+      - 'components/qmldir'
+      - 'tests/components/test_projector_artwork.cjs'
+      - '.github/workflows/projector-artwork.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/prism/projector-p42-*.svg'
+      - 'components/Projector*.qml'
+      - 'components/qmldir'
+      - 'tests/components/test_projector_artwork.cjs'
+      - '.github/workflows/projector-artwork.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_projector_artwork.cjs

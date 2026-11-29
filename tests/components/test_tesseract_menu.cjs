@@ -79,3 +79,21 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
     assert.match(p,/target.ok && requestPosition\(target.x, target.y\)/);
     assert.match(p,/if \(root.menuOpen && root.tesseractOpen && !descendantOpen\) root.resetPosition\(\)/);
 });
+
+test("lock controls reflect owner state and leave nested management independent",()=>{
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    assert.match(m,/property bool lockSupported: false/);
+    assert.match(m,/enabledSlider: .* !root.dimensionLocked && root.ownerControlsActive/);
+    assert.match(m,/available: root.positionAvailable .* !root.positionLocked/);
+    assert.match(m,/available: root.positionCustom .* !root.positionLocked/);
+    assert.match(m,/root.locksRequested\(!root.positionLocked, root.dimensionLocked\)/);
+    assert.match(m,/root.locksRequested\(root.positionLocked, !root.dimensionLocked\)/);
+    assert.match(m,/root.locksRequested\(lock, lock\)/);
+    assert.doesNotMatch(m,/child\.(?:lockSupported|positionLocked|dimensionLocked|locksRequested)/);
+    assert.match(p,/lockSupported: true/);
+    assert.match(p,/positionLocked: root.positionLocked/);
+    assert.match(p,/dimensionLocked: root.dimensionLocked/);
+    assert.match(p,/if \(!descendantOpen\) root.setGeometryLocks\(lockPosition, lockDimensions\)/);
+    assert.match(p,/if \(!descendantOpen\) root.requestChassisLevel\(level\)/);
+    assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
+});

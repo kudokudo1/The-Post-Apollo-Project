@@ -878,7 +878,7 @@ for phrase in (
     "if (!deleteArmed)", "deleteArmed = true",
     'label: notesMini.deleteArmed ? "YES" : "DEL"',
     "label: \"NO\"", "saveDraft()", "deleteNote()",
-    "if (storeState === \"ready\" || storeState === \"empty\")",
+    "if (snapshotState === \"ready\" || snapshotState === \"empty\")",
     "onNotesSnapshotChanged:", 'pendingAction = "";',
     "if (!started)", 'feedback = "SAVE REJECTED // " + (notesStore.lastRejection || "CHECK REVISION")',
     "if (draftDirty && !discardArmed)", "discardArmed = true",

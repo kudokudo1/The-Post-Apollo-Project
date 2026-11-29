@@ -82,6 +82,22 @@ Scope {
         return stage(NotesPolicy.create(document,title,body,Date.now()));
     }
 
+    function createNoteInFolder(title, body, folderId) {
+        return stage(NotesPolicy.create(document,title,body,Date.now(),folderId));
+    }
+    function createFolder(parentId, name) {
+        return stage(NotesPolicy.createFolder(document,parentId,name));
+    }
+    function renameFolder(id, revision, name) {
+        return stage(NotesPolicy.renameFolder(document,id,revision,name));
+    }
+    function deleteFolder(id, revision, confirmed) {
+        return stage(NotesPolicy.removeFolder(document,id,revision,confirmed));
+    }
+    function moveNote(id, revision, folderId) {
+        return stage(NotesPolicy.moveNote(document,id,revision,folderId,Date.now()));
+    }
+
     function saveNote(id, expectedRevision, title, body) {
         return stage(NotesPolicy.update(
             document,id,expectedRevision,title,body,Date.now()));

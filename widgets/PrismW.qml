@@ -66,6 +66,65 @@ PanelWindow {
     property var requestedPosition: null
     property bool positionLocked: false
     property bool dimensionLocked: false
+    property var geometryStore: null
+    property bool geometryRecovered: false
+    readonly property bool geometryReady: !geometryStore || geometryRecovered
+    readonly property string geometryStorageState: geometryStore ? geometryStore.storageState : "unavailable"
+    readonly property var savedGeometry: geometryStore && root.screen
+        ? geometryStore.recordForOutput("prism", root.screen.name) : null
+    readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
+    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+        && savedGeometry.level === chassisLevel
+        && savedGeometry.positionLocked === positionLocked
+        && savedGeometry.dimensionLocked === dimensionLocked
+        && samePosition(savedGeometry.position, requestedPosition)
+    readonly property bool geometrySaveAvailable: geometryReady && !!root.screen
+        && (geometryStorageState === "ready" || geometryStorageState === "empty")
+        && (!requestedPosition || requestedPosition.output === root.screen.name)
+        && !geometryMatchesSaved
+    readonly property string geometryStorageReadout: !geometryReady ? "READING SAVED GEOMETRY"
+        : geometryStorageState === "saving" ? "SAVING"
+        : geometryStorageState === "error" || geometryStorageState === "unsupported"
+            ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
+        : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
+        : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
+
+    function samePosition(a, b) {
+        if (!a || !b) return !a && !b;
+        return a.output === b.output && a.x === b.x && a.y === b.y;
+    }
+    // One startup recovery, before any manual geometry changes. The file
+    // never controls open/closed state or automatically initiates a write.
+    function recoverGeometry() {
+        if (geometryRecovered || !geometryStore) return false;
+        if (geometryStorageState === "loading" || geometryStorageState === "saving") return false;
+        if (geometryStorageState === "ready" && !root.screen) return false;
+        if (geometryStorageState === "ready" && savedGeometry) {
+            chassisLevel = savedGeometry.level;
+            requestedPosition = savedGeometry.position;
+            positionLocked = savedGeometry.positionLocked;
+            dimensionLocked = savedGeometry.dimensionLocked;
+        }
+        geometryRecovered = true;
+        return true;
+    }
+    function saveGeometry(replaceOtherOutput) {
+        if (!menuOpen || !tesseractOpen || !geometryStore || !geometrySaveAvailable
+                || typeof replaceOtherOutput !== "boolean"
+                || replaceOtherOutput !== geometryDeferred) return false;
+        return geometryStore.save("prism", {
+            level: chassisLevel, position: requestedPosition,
+            positionLocked: positionLocked, dimensionLocked: dimensionLocked
+        });
+    }
+    onGeometryStoreChanged: Qt.callLater(root.recoverGeometry)
+    onScreenChanged: Qt.callLater(root.recoverGeometry)
+    Component.onCompleted: Qt.callLater(root.recoverGeometry)
+    Connections {
+        target: root.geometryStore
+        function onStorageStateChanged() { Qt.callLater(root.recoverGeometry); }
+    }
     readonly property int defaultBottomMargin: Math.max(0, frameBottomClearance - bottomScreenGap)
     readonly property int defaultLeftMargin: TasksChassisPolicy.leftMargin(
         dockCenterX, root.screen ? root.screen.width : implicitWidth, implicitWidth)
@@ -85,7 +144,7 @@ PanelWindow {
     readonly property int positionBottom: manualPositionActive ? resolvedPosition.bottom : defaultBottomMargin
 
     function requestPosition(x, y) {
-        if (!menuOpen || positionLocked || !root.screen || !isFinite(x) || !isFinite(y)
+        if (!menuOpen || !geometryReady || positionLocked || !root.screen || !isFinite(x) || !isFinite(y)
                 || typeof x !== "number" || typeof y !== "number") return false;
         var requested = { x: Math.round(x), y: Math.round(y), output: root.screen.name };
         var result = WidgetPositionPolicy.leftBottomMargins(positionOutput, positionArea,
@@ -95,7 +154,7 @@ PanelWindow {
         return true;
     }
     function resetPosition() {
-        if (!menuOpen || positionLocked) return false;
+        if (!menuOpen || !geometryReady || positionLocked) return false;
         requestedPosition = null;
         return true;
     }
@@ -103,7 +162,7 @@ PanelWindow {
     // Keep that intent on unlock; RESET TO DOCK remains explicit.
     // Output changes and safe bounds may still force effective geometry.
     function setGeometryLocks(lockPosition, lockDimensions) {
-        if (!menuOpen || !tesseractOpen || typeof lockPosition !== "boolean"
+        if (!menuOpen || !tesseractOpen || !geometryReady || typeof lockPosition !== "boolean"
                 || typeof lockDimensions !== "boolean") return false;
         if (lockPosition && !positionLocked) {
             if (!root.screen || !requestPosition(positionLeft,
@@ -117,7 +176,7 @@ PanelWindow {
     readonly property bool positionPresetAvailable: !!positionOutput
         && WidgetPositionPolicy.preset(positionArea, positionFootprint, 0, 0).ok
     function requestPositionPreset(horizontal, vertical) {
-        if (!menuOpen || !tesseractOpen || positionLocked || !positionPresetAvailable) return false;
+        if (!menuOpen || !tesseractOpen || !geometryReady || positionLocked || !positionPresetAvailable) return false;
         var target = WidgetPositionPolicy.preset(positionArea, positionFootprint, horizontal, vertical);
         return target.ok && requestPosition(target.x, target.y);
     }
@@ -125,7 +184,7 @@ PanelWindow {
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
     function positionDragSnapshot() {
-        if (!menuOpen || tesseractOpen || positionLocked || !root.screen) return null;
+        if (!menuOpen || tesseractOpen || !geometryReady || positionLocked || !root.screen) return null;
         return { output: root.screen.name, screenWidth: root.screen.width,
             screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
             left: positionLeft, bottom: positionBottom };
@@ -140,7 +199,7 @@ PanelWindow {
 
     function toggle() { menuOpen = !menuOpen; }
     function requestChassisLevel(level) {
-        if (!menuOpen || dimensionLocked) return false;
+        if (!menuOpen || !geometryReady || dimensionLocked) return false;
         if (TasksChassisPolicy.levels.indexOf(level) >= 0) {
             chassisLevel = level;
             return true;
@@ -253,7 +312,7 @@ PanelWindow {
                 id: prismPositionDrag
                 objectName: "prismPositionDrag"
                 anchors.fill: prismTitleText
-                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked
+                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked && root.geometryReady
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: pressed && pressedButtons === Qt.LeftButton
                     ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -370,6 +429,14 @@ PanelWindow {
             compactTop: prismHeader.height + 6
             expandedTop: 6
             currentSize: root.chassisLevel
+            ownerGeometryReady: root.geometryReady
+            persistenceSupported: true
+            persistenceAvailable: root.geometrySaveAvailable
+            persistenceDeferred: root.geometryDeferred
+            persistenceReadout: root.geometryStorageReadout
+            onGeometrySaveRequested: function(replaceOtherOutput) {
+                if (!descendantOpen) root.saveGeometry(replaceOtherOutput);
+            }
             lockSupported: true
             positionLocked: root.positionLocked
             dimensionLocked: root.dimensionLocked

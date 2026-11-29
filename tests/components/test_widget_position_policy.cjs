@@ -47,3 +47,29 @@ test("every resolved footprint is contained across varied output sizes",()=>{
 test("offset usable rectangles and exact fit",()=>{
     assert.deepEqual(resolve({x:25,y:40,width:100,height:200},{width:100,height:200},{x:0,y:0}),{ok:true,x:25,y:40,clamped:true});
 });
+
+test("Prism binds both actual margins to owner-resolved placement",()=>{
+    const qml=fs.readFileSync(path.join(__dirname,"../../widgets/PrismW.qml"),"utf8");
+    assert.match(qml,/import "WidgetPositionPolicy\.js" as WidgetPositionPolicy/);
+    assert.match(qml,/bottom: root\.positionBottom\s+left: root\.positionLeft/);
+    assert.match(qml,/manualPositionActive \? resolvedPosition\.left : defaultLeftMargin/);
+    assert.match(qml,/manualPositionActive \? resolvedPosition\.bottom : defaultBottomMargin/);
+    assert.match(qml,/requestedPosition\.output === root\.screen\.name/);
+    assert.match(qml,/width: implicitWidth, height: implicitHeight/);
+    assert.match(qml,/positionOutput\.height - positionTopReserve - defaultBottomMargin/);
+    assert.match(qml,/if \(!result\.ok\) return false;\s*requestedPosition = requested/);
+});
+test("Prism movement is title-only, explicit and release-only",()=>{
+    const qml=fs.readFileSync(path.join(__dirname,"../../widgets/PrismW.qml"),"utf8");
+    const drag=qml.slice(qml.indexOf("id: prismPositionDrag"),qml.indexOf("// Exact operator order"));
+    assert.match(drag,/anchors\.fill: prismTitleText/);
+    assert.match(drag,/enabled: root\.menuOpen && !root\.tesseractOpen/);
+    assert.match(drag,/onCanceled: start = null/);
+    assert.match(drag,/onEnabledChanged: if \(!enabled\) start = null/);
+    assert.match(drag,/onReleased: function\(mouse\)/);
+    assert.match(drag,/if \(!root\.positionDragStillCurrent\(captured\)\) return/);
+    assert.match(drag,/mouse\.button === Qt\.LeftButton && moved/);
+    assert.match(drag,/captured\.screenHeight - captured\.bottom - captured\.height \+ dy/);
+    assert.match(drag,/mouse\.button === Qt\.RightButton && !moved\) root\.resetPosition/);
+    assert.doesNotMatch(drag,/onPositionChanged|drag\.target/);
+});

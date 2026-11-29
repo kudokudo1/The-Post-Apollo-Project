@@ -671,7 +671,10 @@ test('opening substages and runtime KILL work remain opt-in and keep existing op
     }
     assert.match(app,/return diagnosticCaptureActive && menuOpen && selectedModeIndex === killModeIndex/);
     assert.match(app,/if \(!startMs \|\| !killDiagnosticActive\(\)\)\s*return/);
-    assert.match(app,/traceKillWork\("snapshot-selection", selectionStart\)/);
+    assert.doesNotMatch(app,/traceKillWork\("snapshot-selection", selectionStart\)/);
+    const snapshot=app.slice(app.indexOf("    function applyTaskSnapshot("),app.indexOf("    // KILL MODE / GLOBAL TASK ACTIONS",app.indexOf("    function applyTaskSnapshot(")));
+    assert.match(snapshot,/reconcileSelectedResourceLimitPolicy\(\)/);
+    assert.match(snapshot,/checkTaskMetricAlerts\(snapshotRows\)/);
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     const mini=store.slice(store.indexOf('    function publishMiniSamples('),store.indexOf('    ProcessTelemetry {',store.indexOf('    function publishMiniSamples(')));
     assert.match(mini,/updateMiniCpuHistories\(samples\);[\s\S]*?miniStage\("mini-cpu-history"[\s\S]*?updateMiniHunterMetricHistories\(samples\);[\s\S]*?miniStage\("mini-hunter-history"[\s\S]*?taskMiniDisplayRevision \+= 1;[\s\S]*?miniStage\("mini-history-revisions"/);

@@ -214,6 +214,37 @@ ShellRoot {
         return !first.store.hunterExecutor.running;
     }
 
+    function verifyCircularCandidate() {
+        const store = first.store;
+        const g = store.graphController;
+        const other = store.cpuGraphController;
+        const a = {_taskRecord:true, pid:4321, startTicks:98765, comm:"synthetic",
+            cpuInstant:12, rss:2048, rssObserved:true, mem:3,
+            ageSeconds:5, ioRate:1048576, ioRateObserved:true};
+        const b = Object.assign({}, a, {startTicks:98766,cpuInstant:25});
+        store.circularMiniCandidateEnabled = true;
+        store.cpuVisible = true;
+        store.telemetry.snapshotReady([a]);
+        store.telemetry.miniProbeReady([a]);
+        const before = g.circularProcessHistory(a,"cpu");
+        store.telemetry.miniProbeReady([Object.assign({},a,{cpuInstant:15})]);
+        if (before.length!==1 || before[0]!==12
+                || other.circularProcessHistory(a,"cpu").join(",")!=="12,15"
+                || store.hunterPresentation.taskHistoryValues(a).join(",")!=="12,15"
+                || g.circularFavoriteHistory("synthetic").join(",")!=="12,15"
+                || Object.keys(first.graphState.taskMiniCpuHistories).length
+                || Object.keys(first.graphState.taskMiniHunterMetricHistories).length
+                || other.miniHistoryBank!==null) return false;
+        store.telemetry.snapshotReady([b]);
+        store.telemetry.miniProbeReady([a,b]);
+        const valid = g.circularProcessHistory(a,"cpu").length===0
+            && g.circularProcessHistory(b,"cpu").join(",")==="25"
+            && g.miniHunterHistoryForMetric(b,"io").join(",")==="1";
+        store.cpuVisible = false;
+        store.circularMiniCandidateEnabled = false;
+        return valid && g.miniHistoryBank===null;
+    }
+
     function verifyStore() {
         const sample = [{_taskRecord: true, pid: 4321, startTicks: 98765,
             comm: "synthetic", cpuInstant: 31, rss: 2048, mem: 3, elapsed: "00:05"}];
@@ -269,7 +300,8 @@ ShellRoot {
                 || first.store.telemetry.detailProbeLoading) {
             console.error("KILL_STORE_NATIVE_FAIL");
         } else {
-            console.log("KILL_STORE_NATIVE_PASS");
+            if (!verifyCircularCandidate()) console.error("KILL_STORE_NATIVE_FAIL circular");
+            else console.log("KILL_STORE_NATIVE_PASS");
         }
         Qt.quit();
     }

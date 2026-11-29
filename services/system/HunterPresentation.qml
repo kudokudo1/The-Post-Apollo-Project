@@ -5,6 +5,7 @@ QtObject {
     id: hunterPresentation
 
     required property var presentationState
+    property var miniHistoryReader: null
 
     // HUNTER metric mode is intentionally external state: AppControl and CPU++
     // may each choose the active metric while sharing the same interpretation.
@@ -25,6 +26,8 @@ QtObject {
         if (pid <= 0)
             return [];
 
+        if (miniHistoryReader && miniHistoryReader.circularMiniEnabled)
+            return miniHistoryReader.circularProcessHistory(entry, "miniCpu");
         const values =
             presentationState.taskMiniCpuHistories["pid:" + String(pid)];
 

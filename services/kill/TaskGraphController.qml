@@ -1,4 +1,5 @@
 import QtQuick
+import "../system/MiniHistoryBank.js" as MiniBank
 
 QtObject {
     id: taskGraphController
@@ -9,6 +10,66 @@ QtObject {
     property var taskRows: []
     property var sharedMiniController: null
     property bool extraDetailHistoryEnabled: false
+
+    // The owner chooses one representation; the recipient delegates.
+    property bool circularMiniEnabled: sharedMiniController
+        ? sharedMiniController.circularMiniEnabled : false
+    property var miniHistoryBank: null
+    onCircularMiniEnabledChanged: {
+        if (sharedMiniController || !presentationState) return;
+        miniHistoryBank = null;
+        presentationState.taskMiniCpuHistories = ({});
+        presentationState.taskMiniHunterMetricHistories = ({});
+        presentationState.taskMiniCpuIdentityHistories = ({});
+    }
+
+    function normalizedMiniSample(row, census) {
+        const cpu = row.cpuInstant !== undefined ? row.cpuInstant : row.cpu;
+        const rss = (census || row.rssObserved === true) && typeof row.rss === "number"
+            && Number.isFinite(row.rss) && row.rss >= 0 ? row.rss / 1024 : null;
+        const io = row.ioRateObserved === true && typeof row.ioRate === "number"
+            && Number.isFinite(row.ioRate) && row.ioRate >= 0
+            ? row.ioRate / (1024 * 1024) : null;
+        const seconds = row.ageSeconds !== undefined ? row.ageSeconds
+            : (typeof row.elapsed === "string" && /^(?:\d+-)?\d+(?::\d+){0,2}$/.test(row.elapsed)
+                ? hunterPresentation.elapsedSeconds(row.elapsed) : null);
+        const age = typeof seconds === "number" && Number.isFinite(seconds)
+            && seconds >= 0 ? seconds / 60 : null;
+        const memPercent = row.mem;
+        const combined = typeof cpu === "number" && Number.isFinite(cpu)
+            && cpu >= 0 && typeof memPercent === "number"
+            && Number.isFinite(memPercent) && memPercent >= 0
+            && rss !== null && io !== null
+            ? cpu + memPercent * 0.35 + Math.log(1 + io) * 3 : null;
+        return {pid: row.pid, startTicks: row.startTicks,
+            values: {cpu: cpu, mem: rss, io: io, age: age, combined: combined}};
+    }
+
+    function appendCircularMiniBatch(liveRows, rows, selectedRows, sequence, census) {
+        if (!circularMiniEnabled || sharedMiniController) return false;
+        if (!miniHistoryBank)
+            miniHistoryBank = MiniBank.create(presentationState.taskMiniHistoryLimit);
+        const normalized = rows.filter(row => !!row)
+            .map(row => normalizedMiniSample(row, census));
+        return MiniBank.appendBatch(miniHistoryBank, liveRows, normalized,
+            selectedRows, sequence);
+    }
+
+    function circularProcessHistory(entry, metric) {
+        if (sharedMiniController)
+            return sharedMiniController.circularProcessHistory(entry, metric);
+        const revision = presentationState.taskMiniHistoryRevision;
+        return circularMiniEnabled && miniHistoryBank
+            ? MiniBank.readProcess(miniHistoryBank, entry, metric) : [];
+    }
+
+    function circularFavoriteHistory(identity) {
+        if (sharedMiniController)
+            return sharedMiniController.circularFavoriteHistory(identity);
+        const revision = presentationState.taskMiniHistoryRevision;
+        return circularMiniEnabled && miniHistoryBank
+            ? MiniBank.readFavorite(miniHistoryBank, identity) : [];
+    }
     readonly property var miniTaskLookup: sharedMiniController
         ? sharedMiniController.miniTaskLookup : buildMiniTaskLookup(taskRows)
 
@@ -27,7 +88,9 @@ QtObject {
             if (pid <= 0)
                 return [];
 
-            const values = histories[metric + ":pid:" + String(pid)];
+            const values = circularMiniEnabled
+                ? circularProcessHistory(entry, metric)
+                : histories[metric + ":pid:" + String(pid)];
             return Array.isArray(values)
                    ? values.slice(-presentationState.taskHistoryLimit)
                    : [];
@@ -352,7 +415,9 @@ QtObject {
         const sourcePid = Number(source.pid || 0);
         if (sourcePid > 1) {
             const exact = miniTaskLookup.byPid[String(sourcePid)];
-            if (exact !== undefined)
+            if (exact !== undefined && (!circularMiniEnabled
+                    || (Number(source.startTicks || 0) > 0
+                        && Number(source.startTicks) === Number(exact.startTicks))))
                 return exact;
             if (!entry._favoriteRecord)
                 return source;
@@ -518,6 +583,12 @@ QtObject {
     }
 
     function miniCpuHistoryByIdentity(identity, liveEntry) {
+        if (circularMiniEnabled) {
+            // Exact processes never inherit persistent application aggregates.
+            const values = liveEntry ? circularProcessHistory(liveEntry, "miniCpu")
+                                     : circularFavoriteHistory(identity);
+            return values.length === 1 ? [values[0], values[0]] : values;
+        }
         const normalized = String(identity || "").trim().toLowerCase();
         const source = liveEntry || null;
         const pid = Number(source && source.pid || 0);
@@ -554,6 +625,8 @@ QtObject {
     }
 
     function miniHunterHistoryForMetric(entry, metric) {
+        if (circularMiniEnabled)
+            return circularProcessHistory(entry, String(metric || "combined"));
         const pid = Number(entry && entry.pid || 0);
         if (pid <= 0)
             return [];
@@ -574,10 +647,10 @@ QtObject {
         if (!source || !source._taskRecord)
             return [];
 
-        return miniCpuHistoryByIdentity(
-            identityForEntry(entry),
-            source
-        );
+        const exact = miniCpuHistoryByIdentity(identityForEntry(entry), source);
+        if (circularMiniEnabled && entry && entry._favoriteRecord && !exact.length)
+            return miniCpuHistoryByIdentity(identityForEntry(entry), null);
+        return exact;
     }
 
     function miniHunterHistoryForEntry(entry) {

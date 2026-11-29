@@ -308,6 +308,7 @@ test('mini graph lookup preserves old scan results and rebuilds on snapshot repl
     const end = graph.indexOf('    // Hidden state', start);
     assert.ok(start >= 0 && end > start);
     const create = new Function('rows', 'count', graph.slice(start, end) + `
+        const circularMiniEnabled = false;
         const originalIdentity = persistentIdentity;
         persistentIdentity = function(entry) {
             count.calls++;

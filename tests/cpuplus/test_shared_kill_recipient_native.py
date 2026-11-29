@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix="cpu-shared-kill-") as tmp:
                  "CpuPlusMemoryReadout.js"):
         shutil.copy2(ROOT / "widgets/cpuplus" / name,
                      config / "widgets/cpuplus")
-    for name in ("GraphHistory.qml", "ProcessPresentationState.qml",
+    for name in ("GraphHistory.qml", "ProcessPresentationState.qml", "CircularHistory.js", "MiniHistoryBank.js",
                  "HunterPresentation.qml", "ProcessTelemetry.qml",
                  "TaskSafety.qml", "ProcessControl.qml", "ProcessLimits.qml", "HunterExecutor.qml",
                  "ProcessPresentationController.qml"):
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
     shutil.copytree(ROOT / "components", config / "components")
     shutil.copytree(ROOT / "assets/resize", config / "assets/resize")
     shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
-    for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml",
+    for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml", "CircularHistory.js", "MiniHistoryBank.js",
                  "HunterPresentation.qml", "TaskSafety.qml",
                  "ProcessControl.qml", "ProcessLimits.qml", "HunterExecutor.qml",
                  "ProcessPresentationController.qml"):
@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory(prefix="kill-priority-") as tmp:
     shutil.copytree(ROOT / "components", config / "components")
     shutil.copytree(ROOT / "assets/resize", config / "assets/resize")
     shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
-    for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml",
+    for name in ("ProcessTelemetry.qml", "ProcessPresentationState.qml", "CircularHistory.js", "MiniHistoryBank.js",
                  "HunterPresentation.qml", "TaskSafety.qml",
                  "ProcessControl.qml", "ProcessLimits.qml", "HunterExecutor.qml",
                  "ProcessPresentationController.qml"):

@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - "scripts/notes/record_storage_candidate.py"
+      - "scripts/notes/record_bridge_fixture.py"
+      - "services/hub/NotesRecordBridgeFixture.qml"
+      - "services/hub/NotesRecordBridgeLifecycle.js"
+      - "NotesRecordBridgeHarnessN3d.qml"
+      - "tests/hub/test_notes_record_bridge.py"
+      - "tests/hub/test_notes_record_bridge_lifecycle.cjs"
       - "tests/hub/notes_record_storage_oracle.cjs"
       - "tests/hub/test_notes_record_storage_candidate.py"
       - "services/hub/ApolloHubNotesPolicy.js"
@@ -11,6 +17,12 @@ on:
     branches: [main]
     paths:
       - "scripts/notes/record_storage_candidate.py"
+      - "scripts/notes/record_bridge_fixture.py"
+      - "services/hub/NotesRecordBridgeFixture.qml"
+      - "services/hub/NotesRecordBridgeLifecycle.js"
+      - "NotesRecordBridgeHarnessN3d.qml"
+      - "tests/hub/test_notes_record_bridge.py"
+      - "tests/hub/test_notes_record_bridge_lifecycle.cjs"
       - "tests/hub/notes_record_storage_oracle.cjs"
       - "tests/hub/test_notes_record_storage_candidate.py"
       - "services/hub/ApolloHubNotesPolicy.js"
@@ -26,3 +38,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 tests/hub/test_notes_record_storage_candidate.py
       - run: node tests/hub/test_apollo_hub_notes_policy.cjs
+      - run: python3 tests/hub/test_notes_record_bridge.py
+      - run: node tests/hub/test_notes_record_bridge_lifecycle.cjs

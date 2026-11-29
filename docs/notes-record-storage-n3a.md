@@ -25,3 +25,6 @@ The candidate now implements creation in a folder, nested folder create/rename/e
 ## N3c // Indexed retrieval
 
 Candidate-only SQLite schema 2 adds a contentless FTS5 trigram index of lowercased title/body text. The original bodies remain authoritative; index postings are maintained in the same create/edit/delete transaction, including rollback. Queries of three or more Unicode code points use quoted literal phrases and tag-substring matching, exact #tag uses the tag index, favorites filter combines with all modes. Empty query returns metadata. One/two-character search traverses at most 16 candidate bodies per call; empty intermediate pages may have a next cursor. All results use stable ID cursor order, not the live UI's recent-first order, and omit bodies/snippets. Python lowercase/whitespace semantics need full JavaScript Unicode parity testing; FTS5 trigram availability and index size/performance need native qualification. Candidate schema 1 is refused, not automatically upgraded. No live migration, new access or UI mount.
+
+## N3d
+See [native bridge rehearsal](notes-record-bridge-n3d.md). The live JSON writer remains unchanged.

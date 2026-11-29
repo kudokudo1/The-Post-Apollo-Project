@@ -1,0 +1,26 @@
+name: AppControl shared mini graph renderer
+on:
+  pull_request:
+    paths:
+      - "widgets/appcontrol/ProcessMiniGraph.qml"
+      - "components/Colors.qml"
+      - "tests/appcontrol/test_mini_graph_canvas_native.py"
+      - ".github/workflows/appcontrol-mini-graph-renderer.yml"
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: debian:unstable-slim
+    steps:
+      - name: Install disposable Qt and Quickshell runtime
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 coreutils quickshell=0.3.2-1 qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml
+      - uses: actions/checkout@v4
+      - name: Verify one painted trace surface and native frame lifecycle
+        env:
+          POST_APOLLO_MEMORY_UI_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/appcontrol/test_mini_graph_canvas_native.py

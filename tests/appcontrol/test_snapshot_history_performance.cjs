@@ -518,6 +518,14 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     assert.deepEqual(mem.calls.slice(0,3),points.map(p=>
         ['rect',p.x-memWidth/2,p.y,memWidth,40-p.y-1,0.10,'magenta']));
     assert.deepEqual(mem.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.20,1,0.20,1]);
+    for (const color of ['orange','yellow']) {
+        const detail=context();
+        painter.drawPointTrace(detail,points,82,40,48,color,2,1.4,0.10,7,2,0.20);
+        const width=Math.max(2,82/47+1.4);
+        assert.deepEqual(detail.calls.slice(0,3),points.map(p=>
+            ['rect',p.x-width/2,p.y,width,40-p.y-1,0.10,color]));
+        assert.deepEqual(detail.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.20,1,0.20,1]);
+    }
 });
 
 test('explicit Kill ranking snapshots score once per eligible task and retains legacy order', () => {
@@ -896,16 +904,8 @@ test('combined score detail history translates a shared trace layer, not individ
     assert.match(trace,/anchors.fill:\s*parent\s+transform:\s*Translate\s*\{\s*x:\s*taskCombiScoreCanvas\.graphScrollOffset\s*\}/);
     assert.equal((trace.match(/taskCombiScoreCanvas\.graphScrollOffset/g)||[]).length,1,
         'one animated dependency inside score trace rather than one per shape');
-    assert.match(trace,/x:\s*graphPoint\.x\s*-\s*width\s*\/\s*2\s+y:\s*graphPoint\.y/);
-    assert.equal((trace.match(/x:\s*parent\.p1\.x\s+y:\s*parent\.p1\.y/g)||[]).length,2,
-        'both existing glow/line rectangles retain their unshifted local geometry');
-    assert.match(trace,/opacity:\s*0\.10/,'fill appearance unchanged');
-    assert.match(trace,/opacity:\s*0\.20/,'soft trace appearance unchanged');
-    assert.match(trace,/opacity:\s*1\.0/,'bright trace appearance unchanged');
-    assert.equal(trace.split('model: taskCombiScoreCanvas.graphPoints.length').length-1,1,
-        'one fill for each retained point');
-    assert.equal(trace.split('taskCombiScoreCanvas.graphPoints.length - 1').length-1,1,
-        'original line count remains one less than the point count');
+    assert.match(trace,/GraphPointTrace \{\s*anchors.fill: parent\s*points: taskCombiScoreCanvas.graphPoints\s*slotCount: presentationState.taskCombiRenderPointLimit\s*accent: taskCombiScoreGraph.accent\s*fillExtra: 1.4/);
+    assert.doesNotMatch(trace,/\bRepeater\s*\{/);
 });
 
 
@@ -924,13 +924,8 @@ test('normal CPU detail graph moves one shared trace, leaving COMBI legend and g
     assert.match(trace,/anchors\.fill:\s*parent\s+transform:\s*Translate\s*\{\s*x:\s*taskCpuCanvas\.graphScrollOffset\s*\}/);
     assert.equal((trace.match(/taskCpuCanvas\.graphScrollOffset/g)||[]).length,1,
         'one normal CPU detail animation dependency instead of three per shape');
-    assert.equal(trace.split('model: taskCpuCanvas.graphPoints.length').length-1,1);
-    assert.equal(trace.split('model: Math.max(0, taskCpuCanvas.graphPoints.length - 1)').length-1,1);
-    assert.match(trace,/x:\s*graphPoint\.x\s*-\s*width\s*\/\s*2\s+y:\s*graphPoint\.y/);
-    assert.equal((trace.match(/x:\s*parent\.p1\.x\s+y:\s*parent\.p1\.y/g)||[]).length,2);
-    for (const alpha of ['0.10','0.20','1.0']) {
-        assert.ok(trace.includes('opacity: '+alpha),'preserved '+alpha+' alpha');
-    }
+    assert.match(trace,/GraphPointTrace \{\s*anchors.fill: parent\s*points: taskCpuCanvas.graphPoints\s*slotCount: presentationState.taskHistoryLimit\s*accent: taskCpuGraph.accent\s*fillExtra: 1.4/);
+    assert.doesNotMatch(trace,/\bRepeater\s*\{/);
     assert.match(cpu,/duration:\s*presentationState\.taskGraphScrollDuration/);
 });
 

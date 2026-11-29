@@ -1,0 +1,23 @@
+name: Tesseract widget geometry storage contract
+on:
+  pull_request:
+    paths:
+      - 'services/tesseract/**'
+      - 'tests/components/test_widget_geometry_store.cjs'
+      - '.github/workflows/tesseract-geometry-store.yml'
+  push:
+    paths:
+      - 'services/tesseract/**'
+      - 'tests/components/test_widget_geometry_store.cjs'
+      - '.github/workflows/tesseract-geometry-store.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_widget_geometry_store.cjs

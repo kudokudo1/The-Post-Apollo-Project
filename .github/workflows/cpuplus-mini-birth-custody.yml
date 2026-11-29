@@ -1,0 +1,20 @@
+name: CPU++ mini telemetry birth custody
+on:
+  pull_request:
+    paths:
+      - 'services/system/ProcessTelemetry.qml'
+      - 'services/kill/KillStore.qml'
+      - 'tests/cpuplus/test_mini_birth_custody.cjs'
+      - '.github/workflows/cpuplus-mini-birth-custody.yml'
+permissions:
+  contents: read
+jobs:
+  custody:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/cpuplus/test_mini_birth_custody.cjs

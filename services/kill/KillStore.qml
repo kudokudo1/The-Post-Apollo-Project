@@ -567,12 +567,18 @@ Scope {
             const entry = sourceRows[i];
             const pid = Number(entry && entry.pid || 0);
             if (pid <= 1) continue;
-            request.push({
+            const item = {
                 pid: pid,
                 comm: String(entry.comm || entry.name || entry.label || "PROCESS"),
                 fallbackCpu: Number(entry.cpuInstant !== undefined
                     ? entry.cpuInstant : entry.cpu || 0)
-            });
+            };
+            // A legacy row can still be displayed, but the mini probe will
+            // not attribute a new observation without a verified birth.
+            const birth = Number(entry.startTicks || 0);
+            if (Number.isSafeInteger(birth) && birth > 0)
+                item.startTicks = birth;
+            request.push(item);
         }
         return request;
     }

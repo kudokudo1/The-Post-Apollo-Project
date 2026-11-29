@@ -284,7 +284,9 @@ Scope {
              + "        if pid<=1: continue\n"
              + "        raw=open(f'/proc/{pid}/stat','r',encoding='utf-8').read().strip()\n"
              + "        r=raw.rfind(')'); parts=raw[r+2:].split()\n"
-             + "        ticks=float(parts[11])+float(parts[12]); start=float(parts[19])\n"
+             + "        ticks=float(parts[11])+float(parts[12]); start=int(parts[19])\n"
+             + "        expected=item.get('startTicks')\n"
+             + "        if type(expected) is not int or start<=0 or start!=expected: continue\n"
              + "        rss=0.0\n"
              + "        try:\n"
              + "            for line in open(f'/proc/{pid}/status','r',encoding='utf-8'):\n"
@@ -301,7 +303,9 @@ Scope {
              + "        if not comm:\n"
              + "            try: comm=open(f'/proc/{pid}/comm','r',encoding='utf-8').read().strip()\n"
              + "            except Exception: comm='PROCESS'\n"
-             + "        rows.append({'pid':pid,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':(rss/mem_total)*100.0,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0)})\n"
+             + "        final=open(f'/proc/{pid}/stat','r',encoding='utf-8').read().strip()\n"
+             + "        if int(final[final.rfind(')')+2:].split()[19])!=start: continue\n"
+             + "        rows.append({'pid':pid,'startTicks':start,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':(rss/mem_total)*100.0,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0)})\n"
              + "    except Exception:\n"
              + "        continue\n"
              + "print(json.dumps(rows,separators=(',',':')))\n";
@@ -347,10 +351,14 @@ Scope {
             const sample = payload[i] || ({});
             const pid = Number(sample.pid || 0);
 
-            if (pid <= 1)
+            const startTicks = sample.startTicks;
+            if (!Number.isSafeInteger(pid) || pid <= 1
+                    || !Number.isSafeInteger(startTicks) || startTicks <= 0)
                 continue;
 
-            const key = "pid:" + String(pid);
+            // Counter deltas never cross a process birth, even if Linux
+            // reuses its numeric PID between two acquisitions.
+            const key = "pid:" + String(pid) + ":" + String(startTicks);
             const ticks = Math.max(0, Number(sample.ticks || 0));
             const tickRate = Math.max(1, Number(sample.tickRate || 100));
             const readBytes = Math.max(0, Number(sample.read || 0));
@@ -402,6 +410,7 @@ Scope {
                 _taskRecord: true,
                 id: "task:" + String(pid),
                 pid: pid,
+                startTicks: startTicks,
                 comm: String(sample.comm || "PROCESS"),
                 name: String(sample.comm || "PROCESS"),
                 label: String(sample.comm || "PROCESS"),

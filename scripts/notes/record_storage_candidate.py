@@ -284,7 +284,7 @@ def create_folder(con,parent,name):
         seen=set()
         cursor=parent
         while cursor is not None:
-            if cursor in seen or len(seen)>=7:
+            if cursor in seen or len(seen)>=8:
                 raise Rejected("FOLDER_DEPTH_LIMIT")
             seen.add(cursor)
             row=con.execute("SELECT parent FROM folders WHERE id=?",(cursor,)).fetchone()

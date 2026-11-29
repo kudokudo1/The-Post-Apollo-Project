@@ -1259,7 +1259,7 @@ test("K8b2: donor confirmations carry exact birth and reuse the individual gatew
     assert.doesNotMatch(legacy,/processControlObject\.sendSignal\(/);
     assert.doesNotMatch(presentation,/controlService\.sendSignal\(/);
     const begin=legacy.indexOf("    function taskEntryForCapturedIdentity(");
-    const end=legacy.indexOf("    function requestKillAllEligibleTasks(",begin);
+    const end=legacy.indexOf("    function toggleSelectedTaskFreeze(",begin);
     const row={pid:123,startTicks:456,comm:"test"};
     let prepared=[],confirmed=0,cancelled=0,accept=true;
     const ownerGate={
@@ -1715,4 +1715,32 @@ test("K13f: standalone Hunter controls and bulk request entry points belong to C
     assert.match(app,/function executeProtectedTaskSignal\(/);
     assert.match(app,/function restartSelectedTask\(/);
     assert.match(app,/function showHunterOperationWindow\(/);
+});
+
+
+test("K13g: retired bulk confirmations fail closed without changing individual dispatch", () => {
+    const app=read("widgets/AppControlW.qml");
+    const legacy=read("widgets/appcontrol/GlobalTaskActionController.qml");
+    assert.doesNotMatch(legacy,/function requestKillAllEligibleTasks\(/);
+    assert.doesNotMatch(app,/hunterPendingTargets|startHunterOperation\(/);
+    const start=app.indexOf("    function executeDestructiveConfirm(");
+    const end=app.indexOf("\n    function ",start+10);
+    assert.ok(start>=0 && end>start);
+    const run=new Function("kind","open","phase",`
+        let destructiveConfirmOpen=open,hunterOperationPhase=phase,destructiveConfirmKind=kind,
+            destructiveConfirmTargetPids=[11],destructiveConfirmTargetName="fixture",
+            destructiveConfirmTargetStartTicks=99,destructiveConfirmChoice=0;
+        const events=[],hunterOperationController={pendingTargets:[]};
+        const cancelDestructiveConfirm=()=>events.push("cancel");
+        const executeProtectedTaskSignal=(...args)=>events.push(args);
+        const executeTaskRestart=(...args)=>events.push(args);
+        const Quickshell={execDetached:(...args)=>events.push(args)};
+        `+app.slice(start,end)+";executeDestructiveConfirm();return events;");
+    for(const kind of ["kill-all","kill-hogs","kill-mice"])
+        assert.deepEqual(run(kind,true,"idle"),["cancel"]);
+    assert.deepEqual(run("protected-term",true,"idle"),[[11,"fixture","-TERM",99]]);
+    assert.deepEqual(run("task-freeze",true,"idle"),[[11,"fixture","-STOP",99]]);
+    assert.deepEqual(run("task-restart",true,"idle"),[[11,"fixture",99]]);
+    assert.deepEqual(run("kill-all",true,"running"),[]);
+    assert.deepEqual(run("task-term",false,"idle"),[]);
 });

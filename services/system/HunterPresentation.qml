@@ -35,6 +35,11 @@ QtObject {
     }
 
     function taskPeak(entry) {
+        if (miniHistoryReader && miniHistoryReader.circularMiniEnabled) {
+            const stats = miniHistoryReader.circularCpuStats(entry);
+            const current = Math.max(0, Number(entry && entry.cpuInstant || 0));
+            return stats ? Math.max(current, stats.peak) : current;
+        }
         const values = taskHistoryValues(entry);
         let peak = Math.max(0, Number(entry && entry.cpuInstant || 0));
 
@@ -45,6 +50,10 @@ QtObject {
     }
 
     function taskAverage(entry) {
+        if (miniHistoryReader && miniHistoryReader.circularMiniEnabled) {
+            const stats = miniHistoryReader.circularCpuStats(entry);
+            return stats ? stats.average : Math.max(0, Number(entry && entry.cpuInstant || 0));
+        }
         const values = taskHistoryValues(entry);
 
         if (values.length === 0)
@@ -102,8 +111,18 @@ QtObject {
         if (!entry)
             return 0;
 
-        if (metric === metricCpu)
+        function cpuScore() {
+            if (miniHistoryReader && miniHistoryReader.circularMiniEnabled) {
+                const stats = miniHistoryReader.circularCpuStats(entry);
+                const current = Math.max(0, Number(entry.cpuInstant || 0));
+                return stats ? Math.max(current, stats.peak) + stats.average * 0.55
+                             : current + current * 0.55;
+            }
             return taskPeak(entry) + taskAverage(entry) * 0.55;
+        }
+
+        if (metric === metricCpu)
+            return cpuScore();
 
         if (metric === metricMemory)
             return taskMemoryMiB(entry);
@@ -116,8 +135,7 @@ QtObject {
 
         const ioMiB = taskIoRate(entry) / (1024.0 * 1024.0);
 
-        return taskPeak(entry)
-               + taskAverage(entry) * 0.55
+        return cpuScore()
                + Math.max(0, Number(entry.mem || 0)) * 0.35
                + Math.log(1 + ioMiB) * 3.0;
     }

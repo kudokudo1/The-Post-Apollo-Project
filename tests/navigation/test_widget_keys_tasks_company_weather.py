@@ -64,7 +64,8 @@ def check_window_local_modes(relative, frame, mode_count):
 
 
 def test_tasks():
-    check_window_local_modes("widgets/TasksW.qml", "tasksFrame", 5)
+    check_window_local_modes("widgets/TasksW.qml", "tasksFrame", 6)
+    assert 'id: "notes", label: "NOTES"' in read("widgets/TasksW.qml")
     source = read("widgets/TasksW.qml")
     # Original store and child editor keep ownership. We do not bind Return
     # to completion, new-task creation, or a write through the shared store.

@@ -11,7 +11,7 @@
 - `Quickshell.dataDir + "/apollo-hub-notes-v1.json"`: user-local JSON file, separate from `apollo-hub-todo-v1.json` and `apollo-hub-layout.json`.
 - `FileView` uses `atomicWrites: true`, `blockWrites: false`, `watchChanges: false`. The file is not created until the user deliberately creates a note.
 
-V1 bounds: 100 notes, 120-character title, 8,192-character plain-text body including newlines, and a one-megabyte source file limit. Stable IDs increment monotonically (`n1`, `n2`, etc.) even after deletion.
+N1 candidate bounds: 100 notes, 120-character title, 65,536 UTF-16 code units per plain-text body including newlines, and the existing 1,048,576-code-unit serialized source limit. The exact serialized document is checked before admitting create/update or staging a write. Existing v1 records remain readable; older builds reject records above their original 8,192-unit limit, so export or retain the newer reader before rollback. Stable IDs increment monotonically (`n1`, `n2`, etc.) even after deletion.
 
 An example on-disk record (illustration, **not** preloaded):
 
@@ -73,3 +73,15 @@ B8 is intentionally **single-writer** and does not pretend to support concurrent
 **Desktop acceptance pending:** Confirm first-load missing-file behavior, deliberate create/edit/save, deletion confirmation, revisions after reopening, corrupted-file protection, and notes surviving a Quickshell restart. Source-level checks alone do not prove that the installed Quickshell version writes FileView atomic files correctly.
 
 **No local machine files, running services, or live Quickshell process were changed by the GitHub implementation.**
+
+## N1 // TASKS Notes capture
+
+Operator-approved dedicated NOTES mode shares the same ApolloHubNotesStore and ApolloHubNotesMini. It is not a task description and does not enter TASKS recovery or synchronization. The visible Notes save indicator is indeterminate and follows the actual store saving state. Plain Markdown source is preserved (LF normalization as before); rendered Markdown, full content search, import/export, independent file writes and graph relationships remain future work. No new store, migration, automatic publication or protected access.
+
+## N1b // Reading and retrieval
+
+TASKS-only fullNotebookMode adds bounded case-insensitive title/full-body search of confirmed notes, source clipboard copy and an explicit inert Markdown reading view (headings, emphasis, inline/fenced code, lists, quotes and separators). Unsupported Markdown remains visible as source-like text; no active URLs, remote images or embedded HTML. Rendering is unloaded when hidden. No new writer, automatic writes or note-content disclosure. The Hub compact layout remains unchanged. Full Markdown fidelity, links/backlinks and file import/export remain future work.
+
+## N1c // Portable Markdown files
+
+TASKS NOTES IMPORT selects one UTF-8 `.md` or `.markdown` file and opens a new unsaved draft. EXPORT MD copies the exact current editor body to a new explicitly selected Markdown file; it does not save the notebook or add the title to the body. File transfer uses an on-demand optional Qt dialog and a bounded local Python helper with JSON over stdin/stdout. Existing paths (including symlinks) are refused; new files are published exclusively with private mode, no automatic overwrite or retry. Imports reject nonregular, oversized, changing or invalid UTF-8 sources. Line endings and optional BOM normalize on import. No protected recovery, automatic import, background scanning, network or second notebook writer. Native picker/clipboard/rendering still require operator acceptance.

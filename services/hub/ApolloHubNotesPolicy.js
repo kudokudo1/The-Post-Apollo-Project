@@ -4,7 +4,7 @@
 // or an app-wide knowledge database. Only explicit UI actions mutate notes.
 var MAX_NOTES = 100;
 var MAX_TITLE_LENGTH = 120;
-var MAX_BODY_LENGTH = 8192;
+var MAX_BODY_LENGTH = 65536;
 var MAX_FILE_LENGTH = 1048576;
 var MAX_NEXT_ID = 1000000000;
 var MAX_REVISION = 1000000000;
@@ -96,6 +96,13 @@ function parse(raw) {
     return check.ok ? {ok:true,reason:"",document:clone(doc)} : check;
 }
 
+// Use the exact same serialization for admission and the single writer.
+// Never create a file that the current reader will reject on next launch.
+function serialize(doc) {
+    var raw = JSON.stringify(doc,null,2) + "\n";
+    return raw.length <= MAX_FILE_LENGTH ? raw : null;
+}
+
 function create(doc,titleValue,bodyValue,nowMs) {
     var check=validate(doc);
     if (!check.ok) return check;
@@ -111,6 +118,7 @@ function create(doc,titleValue,bodyValue,nowMs) {
     next.notes.push({id:"n"+next.nextId,title:title,body:body,revision:1,
                      createdAtMs:nowMs,updatedAtMs:nowMs});
     next.nextId++;
+    if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
 
@@ -138,6 +146,7 @@ function update(doc,id,expectedRevision,titleValue,bodyValue,nowMs) {
     next.notes[index]={id:current.id,title:title,body:body,
                        revision:current.revision+1,
                        createdAtMs:current.createdAtMs,updatedAtMs:nowMs};
+    if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
 
@@ -179,6 +188,64 @@ function displayList(storageState,doc,issue) {
         total:items.length,
         items:items
     };
+}
+
+// Search confirmed bodies, not truncated previews. Return compact rows only.
+function search(storageState,doc,query) {
+    var listing=displayList(storageState,doc,"");
+    if (typeof query !== "string" || query.length > 160) return [];
+    var term=query.trim().toLowerCase();
+    if (!term || !listing.items.length) return listing.items;
+    var matched=Object.create(null);
+    doc.notes.forEach(function(n) {
+        if (n.title.toLowerCase().indexOf(term)>=0 ||
+                n.body.toLowerCase().indexOf(term)>=0) matched[n.id]=true;
+    });
+    return listing.items.filter(function(n) { return matched[n.id]===true; });
+}
+
+// Limited inert Markdown preview. Only fixed tags; never interpret user HTML,
+// images, links or commands. Original source is never changed.
+function escapePreview(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")
+            .replace(/>/g,"&gt;").replace(/"/g,"&quot;")
+            .replace(/'/g,"&#39;");
+}
+
+function previewInline(line) {
+    var re=/(\x60[^\x60]+\x60|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+    var out="", last=0, m;
+    while ((m=re.exec(line))!==null) {
+        out+=escapePreview(line.slice(last,m.index));
+        var t=m[0], bold=t.slice(0,2)==="**", code=t.charAt(0)==="\x60";
+        var tag=code?"code":bold?"b":"i", n=bold?2:1;
+        out+="<"+tag+">"+escapePreview(t.slice(n,-n))+"</"+tag+">";
+        last=re.lastIndex;
+    }
+    return out+escapePreview(line.slice(last));
+}
+
+function markdownPreview(body) {
+    if (typeof body !== "string" || body.length > MAX_BODY_LENGTH) return "";
+    var lines=body.split("\n"), out=[], fenced=false;
+    lines.forEach(function(line) {
+        if (/^\s*\x60\x60\x60/.test(line)) {
+            out.push(fenced?"</pre>":"<pre>"); fenced=!fenced; return;
+        }
+        if (fenced) { out.push(escapePreview(line)+"\n"); return; }
+        var heading=/^(#{1,6})\s+(.+)$/.exec(line);
+        if (heading) {
+            var tag="h"+heading[1].length;
+            out.push("<"+tag+">"+previewInline(heading[2])+"</"+tag+">");
+        } else if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) out.push("<hr>");
+        else if (/^\s*[-*+]\s+/.test(line))
+            out.push("<p>• "+previewInline(line.replace(/^\s*[-*+]\s+/,""))+"</p>");
+        else if (/^>\s?/.test(line))
+            out.push("<blockquote>"+previewInline(line.replace(/^>\s?/,""))+"</blockquote>");
+        else out.push(line.length?"<p>"+previewInline(line)+"</p>":"<br>");
+    });
+    if (fenced) out.push("</pre>");
+    return out.join("");
 }
 
 function detail(storageState,doc,id) {

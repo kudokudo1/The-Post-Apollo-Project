@@ -35,7 +35,7 @@ assert.equal(policy.create(base,"", "body",time+10).reason,"INVALID_TITLE");
 assert.equal(policy.create(base,"a\nb","body",time+10).reason,"INVALID_TITLE");
 assert.equal(policy.create(base,"x".repeat(121),"body",time+10).reason,"INVALID_TITLE");
 assert.equal(policy.create(base,"ok",null,time+10).reason,"INVALID_BODY");
-assert.equal(policy.create(base,"ok","x".repeat(8193),time+10).reason,"INVALID_BODY");
+assert.equal(policy.create(base,"ok","x".repeat(65537),time+10).reason,"INVALID_BODY");
 assert.equal(policy.create(base,"ok","nul\u0000bad",time+10).reason,"INVALID_BODY");
 assert.equal(policy.create(base,"ok","",0).reason,"INVALID_TIME");
 
@@ -138,9 +138,39 @@ full.notes=Array.from({length:100},(_,i)=>({
 }));
 assert.equal(policy.validate(full).ok,true);
 assert.equal(policy.create(full,"Extra","",time).reason,"CAPACITY");
-const large=policy.create(policy.emptyDocument(),"Big","a".repeat(8192),time);
+const large=policy.create(policy.emptyDocument(),"Big","a".repeat(65536),time);
 assert.equal(large.ok,true);
-assert.equal(large.document.notes[0].body.length,8192);
+assert.equal(large.document.notes[0].body.length,65536);
 assert.equal(policy.inputBody("with\r\nnewlines"),"with\nnewlines");
+
+const markdown = "# Plan\n\n" + "- **保留** `code`\n".repeat(1800);
+assert.ok(markdown.length > 20000 && markdown.length < policy.MAX_BODY_LENGTH);
+const plan = policy.create(policy.emptyDocument(),"Foundation",markdown,time);
+assert.equal(plan.ok,true);
+assert.equal(policy.parse(policy.serialize(plan.document)).document.notes[0].body,markdown);
+let crowded=policy.emptyDocument();
+for(let i=0;i<15;i++) {
+    const add=policy.create(crowded,"Plan "+i,"x".repeat(65536),time+i);
+    assert.equal(add.ok,true); crowded=add.document;
+}
+assert.equal(policy.create(crowded,"Overflow","x".repeat(65536),time+20).reason,"NOTEBOOK_CAPACITY");
+assert.equal(policy.update(crowded,"n1",1,"Escaped","\\\\".repeat(32768),time+30).reason,"NOTEBOOK_CAPACITY");
+assert.equal(policy.parse(policy.serialize(crowded)).ok,true);
+
+const sought=policy.create(policy.emptyDocument(),"Title","A".repeat(200)+" Hidden Needle",time);
+assert.equal(policy.search("ready",sought.document,"NEEDLE")[0].id,"n1");
+assert.equal(policy.search("ready",sought.document,"title").length,1);
+assert.equal(policy.search("ready",sought.document,"missing").length,0);
+assert.equal(policy.search("error",sought.document,"needle").length,0);
+assert.equal(policy.search("ready",sought.document,"x".repeat(161)).length,0);
+assert.equal(JSON.stringify(policy.search("ready",sought.document,"needle")).includes("Hidden Needle"),false);
+const unsafe='# Heading\n**bold** and *italic*\n![x](https://example.org/evil)\n<img src="file:///private">\n`<script>`\n```\n<iframe>\n```';
+const preview=policy.markdownPreview(unsafe);
+assert.ok(preview.includes("<h1>Heading</h1>"));
+assert.ok(preview.includes("<b>bold</b>") && preview.includes("<i>italic</i>"));
+assert.ok(preview.includes("&lt;img") && preview.includes("&lt;iframe&gt;"));
+assert.ok(preview.includes("<code>&lt;script&gt;</code>"));
+assert.ok(!/<(?:img|iframe|script|a)(?:\s|>)/i.test(preview));
+assert.equal(policy.markdownPreview("x".repeat(65537)),"");
 
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");

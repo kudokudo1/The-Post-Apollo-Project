@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 
 // B8 quick-notes presentation. The injected singleton owns ALL durable
 // storage and revision checks. No autosave, polling, hidden writes or AI.
@@ -10,6 +11,13 @@ Item {
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
+    property bool fullNotebookMode: false
+    property bool previewMode: false
+    property string fileAction: ""
+    property string exportBody: ""
+    readonly property bool fileBusy: fileAction !== ""
+    readonly property var visibleEntries: fullNotebookMode && visible && !editorOpen && notesStore && searchInput.text.trim().length > 0
+        ? (notesSnapshot ? notesStore.searchNotes(searchInput.text) : []) : entries
     property string openedId: ""
     property int openedRevision: 0
     property string openedTitle: ""
@@ -32,12 +40,12 @@ Item {
         notesStore !== null && notesSnapshot !== null
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
-        && pendingAction === ""
+        && pendingAction === "" && !fileBusy
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
     readonly property bool typing:
-        titleInput.activeFocus || bodyInput.activeFocus
+        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus
     onTypingChanged: textFocusChanged(typing)
 
     readonly property bool titleValid:
@@ -45,7 +53,7 @@ Item {
         && titleInput.text.trim().length <= 120
         && !/[\x00-\x1f\x7f]/.test(titleInput.text)
     readonly property bool bodyValid:
-        bodyInput.text.length <= 8192
+        bodyInput.text.length <= (notesStore ? notesStore.maxBodyLength : 0)
         && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(bodyInput.text)
     readonly property bool draftDirty:
         titleInput.text !== openedTitle || bodyInput.text !== openedBody
@@ -53,6 +61,7 @@ Item {
         writable && editorOpen && titleValid && bodyValid
         && (openedId === "" || draftDirty)
     readonly property string statusLine: {
+        if (fileBusy) return "NOTES // " + feedback;
         if (storeState === "saving")
             return "NOTES // SAVING // NOT YET CONFIRMED";
         if (storeState === "unsupported" || storeState === "error")
@@ -68,8 +77,65 @@ Item {
         return "NOTES // " + entries.length + " CONFIRMED";
     }
 
+    // File transfer is separate from notebook persistence. No implicit SAVE.
+    function chooseFile(action) {
+        if (!fullNotebookMode || !visible || fileBusy || pendingAction !== "") return;
+        if (action === "import" && (!writable || editorOpen)) return;
+        if (action === "export" && (!editorOpen || !bodyValid)) return;
+        if (action !== "import" && action !== "export") return;
+        exportBody = action === "export" ? bodyInput.text : "";
+        fileAction = action;
+        feedback = "OPENING FILE PICKER";
+    }
+
+    function finishFile(result) {
+        const action = fileAction;
+        fileAction = "";
+        exportBody = "";
+        if (!result || result.ok !== true) {
+            feedback = result && result.code ? String(result.code) : "FILE RESULT NOT CONFIRMED";
+            return;
+        }
+        if (action === "import") {
+            if (!visible || editorOpen || !writable || !NotesPolicy.validBody(result.body)
+                    || !NotesPolicy.validTitle(result.title)) {
+                feedback = "IMPORT NOT APPLIED // RETRY WHEN READY";
+                return;
+            }
+            clearEditor();
+            editorOpen = true;
+            titleInput.text = result.title;
+            bodyInput.text = result.body;
+            feedback = "IMPORTED // UNSAVED DRAFT";
+        } else if (action === "export") {
+            feedback = "EXPORTED // MARKDOWN COPY";
+        }
+    }
+
+    Loader {
+        id: noteFileDialog
+        active: notesMini.fileBusy
+        source: "NoteMarkdownFileDialog.qml"
+        onLoaded: {
+            item.completed.connect(function(result) {
+                // Retire the loader outside the child signal stack.
+                Qt.callLater(function() { notesMini.finishFile(result); });
+            });
+            item.notice.connect(function(message) { notesMini.feedback = message; });
+            item.begin(notesMini.fileAction, notesMini.exportBody);
+        }
+        onStatusChanged: {
+            if (active && status === Loader.Error)
+                Qt.callLater(function() {
+                    if (notesMini.fileBusy)
+                        notesMini.finishFile({ok:false,code:"FILE PICKER UNAVAILABLE"});
+                });
+        }
+    }
+
     function clearEditor() {
         editorOpen = false;
+        previewMode = false;
         openedId = "";
         openedRevision = 0;
         openedTitle = "";
@@ -110,7 +176,7 @@ Item {
     }
 
     function exitEditor() {
-        if (!editorOpen || pendingAction !== "")
+        if (!editorOpen || pendingAction !== "" || fileBusy)
             return;
         if (draftDirty && !discardArmed) {
             discardArmed = true;
@@ -138,7 +204,7 @@ Item {
             : notesStore.saveNote(openedId, openedRevision, title, body);
         if (!started) {
             pendingAction = "";
-            feedback = "SAVE REJECTED // CHECK REVISION";
+            feedback = "SAVE REJECTED // " + (notesStore.lastRejection || "CHECK REVISION");
         }
     }
 
@@ -161,7 +227,7 @@ Item {
     }
 
     function reloadNotes() {
-        if (!notesStore || storeState === "saving" || pendingAction !== "")
+        if (!notesStore || storeState === "saving" || pendingAction !== "" || fileBusy)
             return;
         // Reload is explicit recovery; it must NOT clear a draft/revision.
         if (notesStore.reloadFromDisk()) {
@@ -179,6 +245,7 @@ Item {
             pendingAction = "";
             if (action === "delete" || action === "create") {
                 clearEditor();
+                feedback = action === "create" ? "SAVED" : "DELETED";
             } else if (action === "update") {
                 const updated = notesStore.getNote(openedId);
                 if (updated && updated.id === openedId) {
@@ -188,7 +255,7 @@ Item {
                     // Keep any local draft if typed values differ; avoid a
                     // forced text replacement after an asynchronous save.
                 }
-                feedback = "";
+                feedback = "SAVED";
             }
         } else if (storeState === "error" || storeState === "unsupported") {
             // Failed disk writes retain title, body and original revision.
@@ -201,6 +268,8 @@ Item {
         if (!visible) {
             titleInput.focus = false;
             bodyInput.focus = false;
+            searchInput.focus = false;
+            if (fileBusy && noteFileDialog.item) noteFileDialog.item.contextHidden();
             textFocusChanged(false);
         }
     }
@@ -221,7 +290,8 @@ Item {
 
             GohuText {
                 width: Math.max(20, parent.width - newButton.width
-                                - listReloadButton.width - 2 * parent.spacing)
+                                - listReloadButton.width - 2 * parent.spacing
+                                - (importButton.visible ? importButton.width + parent.spacing : 0))
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 11
@@ -230,6 +300,7 @@ Item {
                 text: notesMini.storeState === "error"
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
+                      : notesMini.feedback.length ? notesMini.feedback
                       : notesMini.entries.length + " RECENT NOTES"
             }
 
@@ -243,10 +314,20 @@ Item {
                 label: "RELOAD"
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
-                           && notesMini.pendingAction === ""
+                           && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
             }
 
+            ActionButton {
+                id: importButton
+                visible: notesMini.fullNotebookMode
+                width: visible ? 53 : 0
+                height: parent.height
+                labelPixelSize: 9
+                label: "IMPORT"
+                available: notesMini.writable && notesMini.entries.length < 100
+                onLeftClicked: notesMini.chooseFile("import")
+            }
             ActionButton {
                 id: newButton
                 width: 43
@@ -260,10 +341,43 @@ Item {
             }
         }
 
+        Rectangle {
+            id: searchFrame
+            visible: notesMini.fullNotebookMode
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: listHeader.bottom
+            anchors.topMargin: 3
+            height: visible ? 30 : 0
+            color: Colors.black
+            border.color: searchInput.activeFocus ? Colors.magenta : Colors.cyan
+            border.width: 1
+            TextInput {
+                id: searchInput
+                anchors.fill: parent
+                anchors.margins: 5
+                verticalAlignment: TextInput.AlignVCenter
+                font.family: "GohuFont 11 Nerd Font Mono"
+                font.pixelSize: 12
+                color: Colors.white
+                selectByMouse: true
+                maximumLength: 160
+                clip: true
+            }
+            GohuText {
+                anchors.fill: searchInput
+                verticalAlignment: Text.AlignVCenter
+                visible: searchInput.text.length === 0 && !searchInput.activeFocus
+                text: "SEARCH NOTES"
+                color: Colors.cyan
+                font.pixelSize: 11
+            }
+        }
+
         ListView {
             id: noteList
             anchors {
-                top: listHeader.bottom
+                top: notesMini.fullNotebookMode ? searchFrame.bottom : listHeader.bottom
                 topMargin: 3
                 left: parent.left
                 right: parent.right
@@ -272,7 +386,7 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             spacing: 2
-            model: notesMini.entries
+            model: notesMini.visibleEntries
             delegate: ActionButton {
                 id: noteRow
                 required property var modelData
@@ -324,7 +438,7 @@ Item {
             anchors.centerIn: noteList
             width: parent.width
             height: 22
-            visible: notesMini.entries.length === 0
+            visible: notesMini.visibleEntries.length === 0
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -333,7 +447,7 @@ Item {
                   : notesMini.storeState === "loading" ? "LOADING NOTES..."
                   : notesMini.storeState === "unsupported" ? "UNSUPPORTED FILE"
                   : notesMini.storeState === "error" ? "STORAGE LOCKED"
-                  : "NO NOTES AVAILABLE"
+                  : notesMini.entries.length > 0 ? "NO MATCHING NOTES" : "NO NOTES AVAILABLE"
         }
     }
 
@@ -405,15 +519,61 @@ Item {
                 softGlowEnabled: false
                 labelPixelSize: 10
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
-                available: notesMini.pendingAction === ""
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.exitEditor()
+            }
+        }
+
+        Row {
+            id: documentActions
+            visible: notesMini.fullNotebookMode
+            anchors.top: editorHeader.bottom
+            anchors.topMargin: 3
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: visible ? 28 : 0
+            spacing: 5
+            ActionButton {
+                width: 65; height: parent.height
+                label: notesMini.previewMode ? "SOURCE" : "READ"
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
+                onLeftClicked: {
+                    bodyInput.focus = false;
+                    notesMini.previewMode = !notesMini.previewMode;
+                }
+            }
+            ActionButton {
+                width: 90; height: parent.height
+                label: "COPY MD"
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy
+                onLeftClicked: {
+                    bodyInput.selectAll();
+                    bodyInput.copy();
+                    bodyInput.deselect();
+                }
+            }
+            ActionButton {
+                width: 72; height: parent.height
+                label: "EXPORT MD"
+                labelPixelSize: 9
+                available: notesMini.pendingAction === "" && !notesMini.fileBusy && notesMini.bodyValid
+                onLeftClicked: notesMini.chooseFile("export")
+            }
+            GohuText {
+                width: Math.max(0,parent.width-242)
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                text: notesMini.previewMode ? "SAFE PREVIEW" : bodyInput.text.length + " CHARS"
+                color: Colors.cyan
+                font.pixelSize: 10
             }
         }
 
         Rectangle {
             id: bodyFrame
             anchors {
-                top: editorHeader.bottom
+                top: notesMini.fullNotebookMode ? documentActions.bottom : editorHeader.bottom
                 topMargin: 3
                 left: parent.left
                 right: parent.right
@@ -427,6 +587,7 @@ Item {
 
             Flickable {
                 id: bodyFlick
+                visible: !notesMini.previewMode
                 anchors.fill: parent
                 anchors.margins: 4
                 clip: true
@@ -456,6 +617,34 @@ Item {
             }
         }
 
+        // Render only on explicit READ while visible; preserve detached source.
+        Loader {
+            anchors.fill: bodyFrame
+            anchors.margins: 5
+            active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode
+            sourceComponent: Component {
+                Flickable {
+                    id: renderedFlick
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentWidth: width
+                    contentHeight: Math.max(height, renderedText.contentHeight + 4)
+                    TextEdit {
+                        id: renderedText
+                        width: renderedFlick.width
+                        height: Math.max(renderedFlick.height,contentHeight)
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.Wrap
+                        textFormat: TextEdit.RichText
+                        color: Colors.white
+                        font.pixelSize: 14
+                        text: NotesPolicy.markdownPreview(bodyInput.text)
+                    }
+                }
+            }
+        }
+
         Row {
             id: bottomRow
             anchors.left: parent.left
@@ -475,9 +664,14 @@ Item {
                 font.pixelSize: 9
                 color: notesMini.draftDirty ? Colors.orange : Colors.cyan
                 elide: Text.ElideRight
-                text: notesMini.openedId === "" ? "NEW NOTE"
-                      : "REV " + notesMini.openedRevision
-                      + (notesMini.draftDirty ? " // DRAFT" : "")
+                text: notesMini.fileBusy ? notesMini.feedback
+                      : notesMini.pendingAction !== "" ? "SAVING // NOT CONFIRMED"
+                      : !notesMini.titleValid ? "TITLE REQUIRED // MAX 120"
+                      : !notesMini.bodyValid ? (bodyInput.text.length > notesMini.notesStore.maxBodyLength
+                          ? "BODY TOO LONG" : "INVALID CONTROL CHARACTER")
+                      : notesMini.feedback.length && (notesMini.feedback !== "SAVED" || !notesMini.draftDirty) ? notesMini.feedback
+                      : bodyInput.text.length + " CHARS // "
+                        + (notesMini.draftDirty ? "DRAFT" : "SAVED")
             }
             ActionButton {
                 id: reloadButton
@@ -489,7 +683,7 @@ Item {
                 label: "RELOAD"
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
-                           && notesMini.pendingAction === ""
+                           && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
             }
             ActionButton {

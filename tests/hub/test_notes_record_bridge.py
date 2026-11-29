@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+ROOT=Path(__file__).resolve().parents[2]
+cmd=[sys.executable,"-I","-B",str(ROOT/"scripts/notes/record_bridge_fixture.py")]
+p=Path(subprocess.check_output(cmd+["--new-fixture"],text=True,timeout=20).strip())
+seq=0
+def run(op,args,path=p):
+    global seq
+    seq+=1
+    frame={"protocol":1,"requestId":str(seq),"operation":op,"args":args,"path":str(path)}
+    proc=subprocess.run(cmd,input=json.dumps(frame)+"\n",text=True,capture_output=True,timeout=20)
+    assert proc.returncode==0,(proc.returncode,proc.stderr)
+    assert not proc.stderr
+    result=json.loads(proc.stdout)
+    assert result["requestId"]==str(seq) and result["operation"]==op and result["liveWriteReady"] is False
+    return result
+try:
+    assert p.stat().st_mode&0o777==0o600
+    assert run("catalog",{"after":0,"limit":10})["result"]["items"][0]["id"]=="n1"
+    assert run("search",{"query":"searchable","after":0,"limit":10,"favorites":False})["result"]["items"][0]["id"]=="n1"
+    assert "🌲" in run("detail",{"ident":"n1"})["result"]["body"]
+    assert run("createFolder",{"parent":None,"name":"Work"})["result"]["id"]=="f1"
+    created=run("create",{"title":"New","body":"text","now":100,"folder":"f1"})["result"]
+    assert created=={"id":"n3","revision":1}
+    assert run("edit",{"ident":"n3","revision":1,"title":"Edited","body":"new body","now":101})["result"]["revision"]==2
+    assert run("edit",{"ident":"n3","revision":1,"title":"Stale","body":"bad","now":102})["error"]=="STALE_REVISION"
+    assert run("metadata",{"ident":"n3","revision":2,"tags":["test"],"favorite":True,"now":102})["ok"]
+    assert run("links",{"ident":"n3","revision":3,"links":["n1"],"now":103})["ok"]
+    assert run("relationships",{"ident":"n1","after":0,"limit":10})["result"]["items"][0]["incoming"]
+    assert run("delete",{"ident":"n3","revision":4,"confirmed":True})["error"]=="UNLINK_NOTE_FIRST"
+    assert run("links",{"ident":"n3","revision":4,"links":[],"now":104})["ok"]
+    assert run("move",{"ident":"n3","revision":5,"folder":None,"now":105})["ok"]
+    assert run("renameFolder",{"ident":"f1","revision":1,"name":"Renamed"})["ok"]
+    assert run("folders",{})["result"][0]["name"]=="Renamed"
+    assert run("deleteFolder",{"ident":"f1","revision":2,"confirmed":True})["ok"]
+    assert run("delete",{"ident":"n3","revision":6,"confirmed":True})["ok"]
+    assert run("detail",{"ident":"n3"})["result"] is None
+    assert run("catalog",{"after":0,"limit":10},"/tmp/notes.db")["error"]=="DISPOSABLE_FIXTURE_REQUIRED"
+    assert run("detail",{"ident":"n1","unexpected":True})["error"]=="INVALID_ARGUMENTS"
+finally:
+    shutil.rmtree(p.parent)
+for path in ("shell.qml","widgets/TasksW.qml","services/hub/ApolloHubNotesStore.qml"):
+    assert "NotesRecordBridgeFixture" not in (ROOT/path).read_text()
+print("N3d actual subprocess operations and fixture-only boundary PASS")

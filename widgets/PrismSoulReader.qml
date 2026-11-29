@@ -17,7 +17,7 @@ Item {
         { id: "full", label: "FULL" }
     ]
     function stepSize(delta) {
-        if (delta !== -1 && delta !== 1) return;
+        if (sizeMenu.descendantOpen || (delta !== -1 && delta !== 1)) return;
         sizeLevel = Math.max(0, Math.min(sizeOptions.length - 1, sizeLevel + delta));
     }
     function closeDescendant() {
@@ -107,7 +107,9 @@ Item {
             keyboardSelected: activeFocus
             Accessible.name: "Soul Tesseract"
             onResizeStepRequested: delta => reader.stepSize(delta)
-            onMenuRequested: reader.tesseractOpen = !reader.tesseractOpen
+            onMenuRequested: {
+                if (!reader.closeDescendant()) reader.tesseractOpen = true;
+            }
             Keys.onReturnPressed: reader.stepSize(1)
             Keys.onSpacePressed: reader.stepSize(1)
         }

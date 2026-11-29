@@ -41,3 +41,18 @@ function leftBottomMargins(output, area, footprint, requested) {
         left: p.x - output.x,
         bottom: output.y + output.height - p.y - footprint.height };
 }
+
+// Nine explicit placement presets are fractions of available travel, not
+// fractions of the output itself. Owners still commit through requestPosition.
+function preset(area, footprint, horizontal, vertical) {
+    if ([0, 0.5, 1].indexOf(horizontal) < 0 || [0, 0.5, 1].indexOf(vertical) < 0)
+        return { ok: false, reason: "invalid-preset" };
+    if (!validRect(area) || !footprint)
+        return { ok: false, reason: "invalid-geometry" };
+    var first = resolve(area, footprint, { x: area.x, y: area.y });
+    if (!first.ok) return first;
+    return resolve(area, footprint, {
+        x: Math.round(area.x + (area.width - footprint.width) * horizontal),
+        y: Math.round(area.y + (area.height - footprint.height) * vertical)
+    });
+}

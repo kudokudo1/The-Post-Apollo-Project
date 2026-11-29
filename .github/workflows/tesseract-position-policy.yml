@@ -1,0 +1,23 @@
+name: Tesseract widget positioning policy
+on:
+  pull_request:
+    paths:
+      - 'widgets/WidgetPositionPolicy.js'
+      - 'tests/components/test_widget_position_policy.cjs'
+      - '.github/workflows/tesseract-position-policy.yml'
+  push:
+    paths:
+      - 'widgets/WidgetPositionPolicy.js'
+      - 'tests/components/test_widget_position_policy.cjs'
+      - '.github/workflows/tesseract-position-policy.yml'
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_widget_position_policy.cjs

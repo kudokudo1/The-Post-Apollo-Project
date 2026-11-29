@@ -106,7 +106,9 @@ test("ordinary buttons keep their own glow rules; only structure and text use Pr
 test("Prism grows upward from Trash's shared bottom baseline",()=>{
     assert.match(widget,/frameBottomClearance: Math\.max\(0, fullHeightReserve - chassisTopY\)/);
     assert.match(widget,/top: false\s+bottom: true/);
-    assert.match(widget,/bottom: Math\.max\(0, root\.frameBottomClearance - root\.bottomScreenGap\)/);
+    assert.match(widget,/defaultBottomMargin: Math\.max\(0, frameBottomClearance - bottomScreenGap\)/);
+    assert.match(widget,/positionBottom: manualPositionActive \? resolvedPosition\.bottom : defaultBottomMargin/);
+    assert.match(widget,/bottom: root\.positionBottom/);
     assert.match(widget,/height: root\.frameHeight/);
     assert.match(shell,/chassisTopY: 80/);
     const reserve=165, top=80, bottom=reserve-top;

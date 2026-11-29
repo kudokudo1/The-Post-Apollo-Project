@@ -25,6 +25,8 @@ MODEL describes architecture, ownership, contracts, services, and subsystem rela
 
 **Navigation / classification only.** These links identify contracts in their *current* paths; they do not rename, certify, relocate or supersede the originals.
 
+- **Hologram / universal Post-Apollo experience (operator-directed vision; proposed architecture and roadmap):** [Light + Space + Soul, system-wide themes, spatial profiles, motion, materials, sounds, native/translated consumers and staged acceptance](./contracts/hologram-experience-architecture-roadmap-v0.md). Documentation only; existing Tesseract/Stage Director/TimeW ownership preserved.
+
 - **CPU++ Memory Management master roadmap (operator-requested requirements; staged plan):** [CAP / POL / PROC / AUTO / DIAG / PROF, live composition, durable adjustment queue, notifications, protected authorization and recovery](./contracts/cpuplus-memory-management-roadmap.md). Distinguishes merged, operator-observed and pending work; no new runtime authority.
 
 - **Favorites++ U0 provider contract (draft, read-only):** [Stable identities, optional capabilities, and legacy projection without writer takeover](./contracts/favorites-universal-u0.md). No existing storage migration, global UI or runtime activation.

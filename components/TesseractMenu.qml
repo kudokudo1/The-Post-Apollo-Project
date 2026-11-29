@@ -18,6 +18,14 @@ SoulPopup {
     ]
     readonly property int ownerIndex: sizeOptions.findIndex(option => option.id === currentSize)
     signal sizeRequested(string level)
+    // Position capability is explicitly supplied by the immediate owner.
+    // Nested menus do not inherit the outer widget's movement authority.
+    property bool positionSupported: false
+    property bool positionAvailable: false
+    property bool positionCustom: false
+    property string positionReadout: ""
+    signal positionRequested(real horizontal, real vertical)
+    signal positionResetRequested()
 
     title: "TESSERACT // " + widgetName
     titleColor: Colors.magenta
@@ -194,13 +202,69 @@ SoulPopup {
                 }
                 SoulPopupText {
                     width: parent.width
-                    text: "POSITION / LIFECYCLE"
+                    text: "POSITION"
                     color: Colors.magenta
                     font.pixelSize: 12
                 }
                 SoulPopupText {
                     width: parent.width
-                    text: "Movement, lock and respawn controls are not connected for this widget yet."
+                    visible: !root.positionSupported
+                    text: "Movement controls are not connected for this widget yet."
+                    color: Colors.white
+                    wrapMode: Text.Wrap
+                }
+                SoulPopupText {
+                    visible: root.positionSupported
+                    width: parent.width
+                    text: root.positionReadout
+                    color: Colors.cyan
+                    wrapMode: Text.Wrap
+                }
+                Grid {
+                    visible: root.positionSupported
+                    width: parent.width
+                    columns: 3
+                    spacing: 4
+                    Repeater {
+                        model: [
+                            { label: "TOP L", x: 0, y: 0 },
+                            { label: "TOP C", x: 0.5, y: 0 },
+                            { label: "TOP R", x: 1, y: 0 },
+                            { label: "MID L", x: 0, y: 0.5 },
+                            { label: "CENTER", x: 0.5, y: 0.5 },
+                            { label: "MID R", x: 1, y: 0.5 },
+                            { label: "BOT L", x: 0, y: 1 },
+                            { label: "BOT C", x: 0.5, y: 1 },
+                            { label: "BOT R", x: 1, y: 1 }
+                        ]
+                        delegate: ActionButton {
+                            required property var modelData
+                            width: Math.max(0, (controls.width - 8) / 3)
+                            height: 28
+                            label: modelData.label
+                            accentColor: Colors.magenta
+                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen
+                            acceptedButtons: Qt.LeftButton
+                            keyboardActivationSignal: "leftClicked"
+                            Accessible.name: "Move owner to " + modelData.label
+                            onLeftClicked: root.positionRequested(modelData.x, modelData.y)
+                        }
+                    }
+                }
+                ActionButton {
+                    visible: root.positionSupported
+                    width: parent.width
+                    height: 30
+                    label: "RESET TO DOCK"
+                    accentColor: Colors.yellow
+                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.positionResetRequested()
+                }
+                SoulPopupText {
+                    width: parent.width
+                    text: "Lock and respawn controls are not connected for this widget yet."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }

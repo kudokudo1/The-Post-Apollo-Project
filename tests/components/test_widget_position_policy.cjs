@@ -73,3 +73,16 @@ test("Prism movement is title-only, explicit and release-only",()=>{
     assert.match(drag,/mouse\.button === Qt\.RightButton && !moved\) root\.resetPosition/);
     assert.doesNotMatch(drag,/onPositionChanged|drag\.target/);
 });
+
+test("nine position presets use available travel and reject invalid input",()=>{
+    for(const x of [0,0.5,1]) for(const y of [0,0.5,1]){
+        const p=JSON.parse(JSON.stringify(policy.preset(usable,panel,x,y)));
+        assert.ok(p.ok);
+        assert.equal(p.x,Math.round(usable.x+(usable.width-panel.width)*x));
+        assert.equal(p.y,Math.round(usable.y+(usable.height-panel.height)*y));
+    }
+    assert.equal(policy.preset(usable,panel,0.1,1).reason,"invalid-preset");
+    assert.equal(policy.preset(usable,{width:2000,height:10},0,0).reason,"surface-too-large");
+    assert.equal(policy.preset(null,panel,0,0).reason,"invalid-geometry");
+    assert.equal(policy.preset({x:20,y:30,width:100,height:100},{width:100,height:100},1,1).x,20);
+});

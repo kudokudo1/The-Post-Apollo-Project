@@ -15,6 +15,7 @@ PanelWindow {
     objectName: "prismWindow"
     property bool menuOpen: false
     property var spatialRouter: null
+    property var widgetRegistry: null
     // Standalone previews use the same local adapter. A mounted router's
     // refusal never falls through to a second executor.
     function submitSpatial(operation, args) {
@@ -587,6 +588,7 @@ PanelWindow {
                 visible: !root.indexOpen
                 page: root.helpPage
                 structuralColor: root.prismBorderColor
+                widgetRegistry: root.widgetRegistry
             }
 
             // First dossier/index: exactly those Prism placements registered

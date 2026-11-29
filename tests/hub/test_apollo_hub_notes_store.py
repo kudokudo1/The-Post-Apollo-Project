@@ -113,3 +113,10 @@ assert "NotesPolicy.setNoteMetadata(document,id,revision,tags,favorite,Date.now(
 assert "notesStore.saveNoteMetadata(openedId,openedRevision,draftTags,draftFavorite)" in editor
 assert "notesStore.searchFavorites(searchInput.text)" in editor
 assert "metadataOpen &&" in editor
+
+assert "function saveNoteLinks(id, revision, links)" in store
+assert "NotesPolicy.setNoteLinks(document,id,revision,links,Date.now())" in store
+assert "notesStore.saveNoteLinks(openedId,openedRevision,next)" in editor
+assert "NotesPolicy.relationshipRows(entries,openedId" in editor
+assert "openRelatedNote(modelData.id)" in editor
+assert "UNLINK_NOTE_FIRST" in policy

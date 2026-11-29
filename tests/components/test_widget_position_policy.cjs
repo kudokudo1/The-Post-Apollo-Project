@@ -94,7 +94,7 @@ test("Prism owner enforces independent locks for every geometry mutation",()=>{
     const src=qml.slice(qml.indexOf("    function requestPosition("),qml.indexOf("    implicitWidth:"));
     const declarations=src.replace(/    readonly property bool positionPresetAvailable:[\s\S]*?(?=    function requestPositionPreset)/,"");
     const state={
-        menuOpen:true,tesseractOpen:true,positionLocked:false,dimensionLocked:false,
+        menuOpen:true,tesseractOpen:true,geometryReady:true,positionLocked:false,dimensionLocked:false,
         requestedPosition:null,positionLeft:300,positionBottom:169,
         usableScreenHeight:1080,implicitHeight:811,implicitWidth:456,
         positionOutput:output,positionArea:usable,positionFootprint:panel,

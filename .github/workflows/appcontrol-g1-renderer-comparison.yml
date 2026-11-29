@@ -22,8 +22,17 @@ jobs:
         with:
           fetch-depth: 0
       - name: Fetch exact renderer candidate
-        run: git fetch --no-tags origin 1802b507cdb1ff178b80afe4fc444b33ae5425a8
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: ${{ github.workspace }}
+        run: |
+          git cat-file -e '1802b507cdb1ff178b80afe4fc444b33ae5425a8^{commit}' ||
+            git fetch --no-tags origin 1802b507cdb1ff178b80afe4fc444b33ae5425a8
       - name: Compare actual renderers using matched disposable workload
         env:
           POST_APOLLO_MEMORY_UI_SMOKE: CI_DISPOSABLE_ONLY
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: ${{ github.workspace }}
         run: python3 -B tests/appcontrol/benchmark_mini_renderers.py

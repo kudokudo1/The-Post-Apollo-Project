@@ -1638,3 +1638,35 @@ test("K12b/K12d manager receipt binds exact application unit, invocation and res
         original:changedDisk,requested:changedDisk}})),null);
     assert.match(read("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/SYSTEMD USER UNIT/);
 });
+
+
+test("K13a: legacy process ID remains reserved but all ordinary donor navigation skips it", () => {
+    const donor=read("widgets/AppControlW.qml");
+    const start=donor.indexOf("    function isNavigableMode(");
+    const end=donor.indexOf("    function moveModeRailCursor(",start);
+    assert.ok(start>=0 && end>start);
+    const api=new Function("const modes=Array(9).fill(null), killModeIndex=7, appsModeIndex=1;\n"
+        + donor.slice(start,end)+"\nreturn {isNavigableMode,nextNavigableModeIndex};")();
+    const order=[0,1,2,3,4,5,6,8];
+    for (let i=0;i<order.length;i++) {
+        assert.equal(api.isNavigableMode(order[i]),true);
+        assert.equal(api.nextNavigableModeIndex(order[i],1),order[(i+1)%order.length]);
+        assert.equal(api.nextNavigableModeIndex(order[i],-1),order[(i+order.length-1)%order.length]);
+    }
+    for (const bad of [7,-1,9,1.5,NaN,"1",null]) {
+        assert.equal(api.isNavigableMode(bad),false);
+        assert.equal(api.nextNavigableModeIndex(bad,1),2);
+        assert.equal(api.nextNavigableModeIndex(bad,-1),0);
+    }
+    assert.match(donor,/readonly property int killModeIndex: 7/);
+    assert.match(donor,/readonly property int systemModeIndex: 8/);
+    assert.match(donor,/appControlWindow\.modes\.slice\(\s*0,\s*appControlWindow\.killModeIndex\s*\)/);
+    assert.match(donor,/function switchMode\(newModeIndex, preservePane\) \{\s*if \(!isNavigableMode\(newModeIndex\)\)\s*return;/);
+    assert.match(donor,/modeRailCursorIndex = nextNavigableModeIndex\(current, direction\)/);
+    assert.match(donor,/switchMode\(nextNavigableModeIndex\(selectedModeIndex,\s*backwards \? -1 : 1\), true\)/);
+    assert.match(donor,/if \(!isNavigableMode\(target\)\)\s*target = isNavigableMode\(selectedModeIndex\) \? selectedModeIndex : appsModeIndex/);
+    assert.match(donor,/recentEnough\s*&& isNavigableMode\(recentModeIndex\)\s*\? recentModeIndex\s*: appsModeIndex/);
+    assert.match(donor,/name: "KILL"/);
+    assert.match(donor,/function setFavoritesFilterMode\(modeIndex\) \{[\s\S]*?thermalModeIndex, killModeIndex, systemModeIndex/);
+    assert.match(donor,/function favoriteTaskRecord\(|FavoriteRecord\.taskRecord\(identity, liveEntry, killModeIndex\)/);
+});

@@ -11,17 +11,16 @@ for needle in ("onPointerMoved:", "onPointerExited:", "onWheel:", "onTriggered:"
                "customPrimaryGlowSource: modeSymbol",
                "customPrimaryGlowSource: systemModeSymbol",
                "customLabelGlowSource: modeLabel",
-               "favoritesFaceClickPulse = true", "fireKillRailOnce()",
+               "favoritesFaceClickPulse = true",
                "sourceComponent: visible ? thermalIconComponent : undefined",
                "appControlWindow.switchMode(", "searchInput.forceActiveFocus()"):
     assert needle in rail, needle
-# KILL's wider hover/firing faces change the centered wrapper width.
-# Its only icon glow must share that moving parent. Other AppControl modes
-# keep their existing default independent glow plane.
-assert """primaryGlowHost:
-                        index === appControlWindow.killModeIndex
-                        ? modeSymbol.parent : null""" in rail
-assert rail.count("primaryGlowHost:") == 1
+# K13d: the retired KILL rail no longer owns an animation or glow host.
+assert "fireKillRailOnce" not in source
+assert "killRailFire" not in source
+assert "primaryGlowHost:" not in rail
+assert "favoritesKillFilterFireTimer" in source
+assert "favoritesKillViewFireTimer" in source
 assert rail.count("customPrimaryGlowSource: modeSymbol") == 1
 
 hash_glow = (r / "components/TextHashGlow.qml").read_text()

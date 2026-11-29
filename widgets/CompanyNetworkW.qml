@@ -12,6 +12,7 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    property bool tesseractOpen: false
     property real dockCenterX: 0
     property real chassisTopY: 0
 
@@ -141,15 +142,23 @@ PanelWindow {
         menuOpen = !menuOpen;
     }
 
+    function requestChassisLevel(level) {
+        if (!menuOpen || CompanyChassisPolicy.levels.indexOf(level) < 0)
+            return false;
+        chassisLevel = level;
+        return true;
+    }
+
     function expandChassis() {
-        chassisLevel = CompanyChassisPolicy.step(chassisLevel, 1);
+        return requestChassisLevel(CompanyChassisPolicy.step(chassisLevel, 1));
     }
 
     function collapseChassis() {
-        chassisLevel = CompanyChassisPolicy.step(chassisLevel, -1);
+        return requestChassisLevel(CompanyChassisPolicy.step(chassisLevel, -1));
     }
 
     onMenuOpenChanged: {
+        if (!menuOpen) tesseractOpen = false;
         if (menuOpen) {
             keyboardModeCursor = selectedMainModeIndex;
             // Load the geographic map only after first explicit opening.
@@ -266,7 +275,9 @@ PanelWindow {
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen)
                 return;
-            root.menuOpen = false;
+            if (root.tesseractOpen) {
+                if (!companyTesseractMenu.closeDescendant()) root.tesseractOpen = false;
+            } else root.menuOpen = false;
             event.accepted = true;
         }
 
@@ -346,7 +357,7 @@ PanelWindow {
             GohuText {
                 anchors.left: headerCity.right
                 anchors.leftMargin: 10
-                anchors.right: collapseChassisButton.left
+                anchors.right: companyResizeButton.left
                 anchors.rightMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: 17
@@ -356,32 +367,26 @@ PanelWindow {
                 text: "COMPANY // " + root.activeMode.label
             }
 
-            // Same ↓/↑ interaction as Finance; geometry only.
-            ResizeButton {
-                id: collapseChassisButton
-                anchors.right: expandChassisButton.left
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                direction: "down"
-                available: root.chassisLevel !== "compact"
-                onResizeRequested: function(delta) {
-                    if (delta !== -1)
-                        return;
-                    root.collapseChassis();
-                }
-            }
-
-            ResizeButton {
-                id: expandChassisButton
+            // Tesseract delegates to Company's existing geometry owner.
+            ResizeCubeButton {
+                id: companyResizeButton
+                objectName: "companyResizeButton"
                 anchors.right: feedStatus.left
                 anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
-                direction: "up"
-                available: root.chassisLevel !== "fullscreen"
-                onResizeRequested: function(delta) {
-                    if (delta !== 1)
-                        return;
-                    root.expandChassis();
+                managementEnabled: true
+                selected: root.tesseractOpen
+                Accessible.name: "Company Tesseract"
+                Accessible.description: "Left increases, right decreases, middle or hold opens controls"
+                onResizeStepRequested: function(delta) {
+                    if (delta > 0) root.expandChassis();
+                    else if (delta < 0) root.collapseChassis();
+                }
+                onMenuRequested: {
+                    if (root.menuOpen) {
+                        root.tesseractOpen = !root.tesseractOpen;
+                        if (root.tesseractOpen) companyFrame.forceActiveFocus();
+                    }
                 }
             }
 
@@ -437,6 +442,25 @@ PanelWindow {
                 Accessible.name: "Close Company menu"
                 onCloseRequested: root.menuOpen = false
             }
+        }
+
+        TesseractMenu {
+            id: companyTesseractMenu
+            open: root.tesseractOpen
+            contextActive: root.menuOpen
+            widgetName: "COMPANY"
+            hostWidth: companyFrame.width
+            hostHeight: companyFrame.height
+            compactTop: header.height + 6
+            expandedTop: 6
+            currentSize: root.chassisLevel
+            sizeOptions: CompanyChassisPolicy.levels.map(level => ({
+                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+            }))
+            onSizeRequested: function(level) {
+                if (!descendantOpen) root.requestChassisLevel(level);
+            }
+            onCloseRequested: root.tesseractOpen = false
         }
 
         Rectangle {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disposable native witness for the exact donor KILL result binding."""
+"""Disposable native witnesses for donor retirement and retained Favorites presentation."""
 import os
 from pathlib import Path
 import subprocess
@@ -9,135 +9,84 @@ ROOT=Path(__file__).resolve().parents[2]
 if os.environ.get("POST_APOLLO_MEMORY_UI_SMOKE")!="CI_DISPOSABLE_ONLY":
     raise SystemExit("Disposable CI only")
 source=(ROOT/"widgets/AppControlW.qml").read_text()
-start=source.index("    ScriptModel {\n        id: killTaskResults")
-end=source.index("    ScriptModel {\n        id: thermalResults",start)
-model=source[start:end]
-assert "readonly property var presentationCandidate:" in model
-assert "|| appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex)\n                return null;" in model
-assert "onPresentationCandidateChanged: publishPresentationCandidate()" in model
-assert "values = presentationCandidate" in model
+# K13c: the donor no longer owns a standalone result model or order.
+for retired in ("id: killTaskResults", "function buildKillTaskOrderPositions(",
+                "function rebuildKillTaskOrderSnapshot(", "function updateKillTaskOrderForSnapshot(",
+                "function prepareTaskSnapshot(", "property bool killTaskModelBlank:"):
+    assert retired not in source, retired
+start=source.index("    function isNavigableMode(")
+end=source.index("    function moveModeRailCursor(",start)
+navigation=source[start:end]
+start=source.index("    function beginKillPresentationChange(")
+end=source.index("    // K1:",start)
+selectors=source[start:end]
+assert "taskRestoringSelection" not in selectors
 scene=r"""
 import QtQuick
 import Quickshell
 ShellRoot {
     id: appControlWindow
-    property bool menuOpen: false
+    property bool menuOpen: true
     readonly property int killModeIndex: 7
-    property int selectedModeIndex: killModeIndex
-    property bool killTaskModelBlank: false
-    property int killViewMode: 0
+    readonly property int appsModeIndex: 1
+    readonly property int favoritesModeIndex: 0
+    property int selectedModeIndex: favoritesModeIndex
+    property int favoritesFilterMode: killModeIndex
+    property var modes: [0,1,2,3,4,5,6,7,8]
+    readonly property int killViewNormal: 0
     readonly property int killViewHunter: 1
-    property var taskRows: []
-    property var killTaskOrderPositions: ({})
-    property var audit: ({evaluations:0})
+    readonly property int hunterMetricCombined: 0
+    readonly property int hunterMetricAge: 4
+    readonly property int hunterVisibilityTargets: 0
+    readonly property int hunterVisibilityAll: 2
+    property int killViewMode: 0
+    property int hunterMetricMode: 0
+    property int hunterVisibilityMode: 0
     property int phase: 0
-    property int hiddenEvaluations: 0
-    property int hiddenMetric: 0
-    QtObject { id: searchInput; property string text: "" }
-    function hunterTaskActive(row) { return row.cpu >= 10; }
-    function hunterTaskClassVisible(row) { return !row.protected; }
-    function orderVisibleKillRows(rows,positions) {
-        audit.evaluations++;
-        return rows.slice().sort((a,b)=>positions[a.id]-positions[b.id]);
-    }
-    function sample(metric) {
-        return [{id:"a",pid:100,cpu:metric,comm:"alpha",args:"",user:"test"},
-                {id:"b",pid:200,cpu:20,comm:"beta",args:"",user:"test",protected:true}];
-    }
     function check(ok,message) {
-        if(!ok){console.error("CPU_P1_DONOR_FAIL "+message);Qt.exit(1);return false;}
+        if(!ok){console.error("CPU_K13C_FAIL "+message);Qt.exit(1);return false;}
         return true;
     }
-"""+model+r"""
+"""+navigation+selectors+r"""
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            if(appControlWindow.phase===0){
-                appControlWindow.killTaskOrderPositions=({a:1,b:0});
-                for(let i=0;i<20;i++)appControlWindow.taskRows=appControlWindow.sample(i);
-                if(!appControlWindow.check(appControlWindow.audit.evaluations===0 &&
-                    killTaskResults.values.length===0,"no startup hidden evaluation"))return;
-                appControlWindow.menuOpen=true;
-                appControlWindow.phase=1;return;
+            const root=appControlWindow;
+            if(root.phase===0){
+                if(!root.check(!root.isNavigableMode(7) &&
+                    root.nextNavigableModeIndex(6,1)===8 &&
+                    root.nextNavigableModeIndex(8,-1)===6,"retired navigation"))return;
+                root.setKillViewMode(1);
+                root.setHunterMetricMode(3);
+                root.setHunterVisibilityMode(2);
+                if(!root.check(root.killViewMode===0,"selection deferred"))return;
+                root.phase=1;return;
             }
-            if(appControlWindow.phase===1){
-                if(!appControlWindow.check(killTaskResults.values.length===2 &&
-                    killTaskResults.values[0].id==="b" &&
-                    killTaskResults.values[1].cpu===19,"opening resolves latest authoritative rows and order"))return;
-                searchInput.text="alpha";
-                appControlWindow.phase=2;return;
+            if(root.phase===1){
+                if(!root.check(root.killViewMode===1 && root.hunterMetricMode===3 &&
+                    root.hunterVisibilityMode===2,"three independent Favorite selectors"))return;
+                root.setKillViewMode(0);
+                root.selectedModeIndex=1;
+                root.phase=2;return;
             }
-            if(appControlWindow.phase===2){
-                if(!appControlWindow.check(killTaskResults.values.length===1 &&
-                    killTaskResults.values[0].id==="a","visible query preserved"))return;
-                appControlWindow.menuOpen=false;
-                appControlWindow.phase=3;return;
+            if(root.phase===2){
+                if(!root.check(root.killViewMode===1,"stale callback cannot change another mode"))return;
+                root.setHunterMetricMode(1);
+                root.selectedModeIndex=0;
+                root.favoritesFilterMode=1;
+                root.setHunterVisibilityMode(0);
+                root.phase=3;return;
             }
-            if(appControlWindow.phase===3){
-                appControlWindow.hiddenEvaluations=appControlWindow.audit.evaluations;
-                appControlWindow.hiddenMetric=killTaskResults.values[0].cpu;
-                for(let i=20;i<80;i++){
-                    appControlWindow.taskRows=appControlWindow.sample(i);
-                    appControlWindow.killTaskOrderPositions=({a:i,b:0});
-                }
-                searchInput.text="";
-                appControlWindow.killViewMode=1;
-                appControlWindow.phase=4;return;
-            }
-            if(appControlWindow.phase===4){
-                if(!appControlWindow.check(appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations,
-                    "hidden evaluation count "+appControlWindow.audit.evaluations+" expected "+appControlWindow.hiddenEvaluations))return;
-                if(!appControlWindow.check(killTaskResults.values.length===1,
-                    "hidden presentation row count "+killTaskResults.values.length+" expected 1"))return;
-                if(!appControlWindow.check(killTaskResults.values[0].cpu===appControlWindow.hiddenMetric,
-                    "hidden presentation metric "+killTaskResults.values[0].cpu+" expected "+appControlWindow.hiddenMetric))return;
-                if(!appControlWindow.check(appControlWindow.taskRows[0].cpu===79,
-                    "authoritative rows advance while hidden"))return;
-                appControlWindow.menuOpen=true;
-                appControlWindow.phase=5;return;
-            }
-            if(appControlWindow.phase===5){
-                if(!appControlWindow.check(killTaskResults.values.length===1 &&
-                    killTaskResults.values[0].id==="a" && killTaskResults.values[0].cpu===79,
-                    "reopen uses current Hunter filters and latest rows"))return;
-                appControlWindow.killTaskModelBlank=true;
-                appControlWindow.phase=6;return;
-            }
-            if(appControlWindow.phase===6){
-                if(!appControlWindow.check(killTaskResults.values.length===0,"existing transition blank guard"))return;
-                appControlWindow.killTaskModelBlank=false;
-                appControlWindow.phase=7;return;
-            }
-            if(appControlWindow.phase===7){
-                if(!appControlWindow.check(killTaskResults.values.length===1 &&
-                    killTaskResults.values[0].cpu===79,"transition restored"))return;
-                appControlWindow.selectedModeIndex=1;
-                appControlWindow.phase=8;return;
-            }
-            if(appControlWindow.phase===8){
-                appControlWindow.hiddenEvaluations=appControlWindow.audit.evaluations;
-                for(let i=80;i<120;i++)appControlWindow.taskRows=appControlWindow.sample(i);
-                searchInput.text="alpha";
-                appControlWindow.phase=9;return;
-            }
-            if(appControlWindow.phase===9){
-                if(!appControlWindow.check(appControlWindow.audit.evaluations===appControlWindow.hiddenEvaluations &&
-                    killTaskResults.values.length===1 && killTaskResults.values[0].cpu===79,
-                    "open non-KILL mode freezes KILL presentation"))return;
-                appControlWindow.selectedModeIndex=appControlWindow.killModeIndex;
-                appControlWindow.phase=10;return;
-            }
-            if(appControlWindow.phase===10){
-                if(!appControlWindow.check(killTaskResults.values.length===1 &&
-                    killTaskResults.values[0].cpu===119,"mode reentry uses latest rows and query"))return;
-                console.log("CPU_P1_DONOR_PASS");
-                Qt.quit();
+            if(root.phase===3){
+                if(!root.check(root.hunterMetricMode===3 && root.hunterVisibilityMode===2,
+                    "non-task modes cannot change Favorite task filters"))return;
+                console.log("CPU_K13C_PASS");Qt.quit();
             }
         }
     }
 }
 """
-with tempfile.TemporaryDirectory(prefix="cpu-donor-native-") as tmp:
+with tempfile.TemporaryDirectory(prefix="cpu-k13c-native-") as tmp:
     base=Path(tmp);qml=base/"smoke.qml";qml.write_text(scene)
     env=os.environ.copy()
     for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
@@ -146,8 +95,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-donor-native-") as tmp:
     result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=12,check=False)
     print(result.stdout)
-    if result.returncode or "CPU_P1_DONOR_PASS" not in result.stdout or "CPU_P1_DONOR_FAIL" in result.stdout:
-        raise SystemExit("Native donor result binding witness failed")
+    if result.returncode or "CPU_K13C_PASS" not in result.stdout or "CPU_K13C_FAIL" in result.stdout:
+        raise SystemExit("Native retired donor navigation / Favorite selector witness failed")
 
 
 # Extract the real FAVORITES model and use the original catalog policy with
@@ -487,101 +436,9 @@ with tempfile.TemporaryDirectory(prefix="cpu-combi-native-") as tmp:
         raise SystemExit("Native COMBI catalog lifecycle witness failed")
 
 
-# Exact donor ordering routines: inactive publications do not maintain
-# display slots; the retained dormant ordering routines still behave as
-# before, but ordinary mode entry now explicitly refuses the retired KILL ID.
-start=source.index("    function buildKillTaskOrderPositions(")
-end=source.index("    // HUNTER answers two separate questions",start)
-ordering=source[start:end]
-assert "function onSnapshotOrdering(rows) {\n            appControlWindow.updateKillTaskOrderForSnapshot(rows);" in source
-assert "updateKillTaskOrderForSnapshot(taskRows);\n                fireKillRailOnce();" in source
-switch_start = source.index("    function switchMode(")
-switch_end = source.index("    function ", switch_start + 10)
-switch_source = source[switch_start:switch_end]
-assert "if (!isNavigableMode(newModeIndex))\n            return;" in switch_source
-assert "rebuildKillTaskOrderSnapshot(" not in switch_source
-assert "mode !== killModeIndex;" in source
-ordering_scene=r"""
-import QtQuick
-import Quickshell
-ShellRoot {
-    id: appControlWindow
-    property bool menuOpen: false
-    readonly property int killModeIndex: 7
-    property int selectedModeIndex: killModeIndex
-    readonly property int killViewNormal: 0
-    readonly property int killViewHunter: 1
-    property int killViewMode: killViewHunter
-    property var taskRows: []
-    property var killTaskOrderIds: ["known-b","known-a"]
-    readonly property var killTaskOrderPositions: buildKillTaskOrderPositions(killTaskOrderIds)
-    property var audit: ({eligibility:0})
-    function hunterTaskActive(entry) { audit.eligibility++; return entry.cpu >= 10; }
-    function hunterTaskClassVisible(entry) { return !entry.protected; }
-    function hunterTaskMetricScore(entry) { return entry.cpu; }
-    function check(ok,message) {
-        if(!ok){console.error("CPU_P3B_ORDER_FAIL "+message);Qt.exit(1);return false;}
-        return true;
-    }
-    function row(id,pid,cpu,protectedFlag) {
-        return {id:id,pid:pid,cpu:cpu,mem:0,protected:!!protectedFlag};
-    }
-    function ids(expected) { return JSON.stringify(killTaskOrderIds)===JSON.stringify(expected); }
-"""+ordering+r"""
-    Timer {
-        interval: 50; running: true; repeat: false
-        onTriggered: {
-            const root=appControlWindow;
-            const baseline=root.audit.eligibility;
-            for(let i=0;i<60;i++)
-                root.updateKillTaskOrderForSnapshot([root.row("transient-"+i,500+i,90,false)]);
-            if(!root.check(root.ids(["known-b","known-a"]) &&
-                root.audit.eligibility===baseline,"closed snapshots skip eligibility and slot mutation"))return;
-            root.menuOpen=true;
-            root.selectedModeIndex=1;
-            for(let i=0;i<60;i++)
-                root.updateKillTaskOrderForSnapshot([root.row("other-"+i,700+i,90,false)]);
-            if(!root.check(root.ids(["known-b","known-a"]) &&
-                root.audit.eligibility===baseline,"other mode skips ordering"))return;
-            root.taskRows=[root.row("known-a",10,90,false),root.row("known-b",20,10,false),
-                root.row("new-high-pid",300,70,false),root.row("new-low-pid",100,30,false),
-                root.row("protected",50,99,true),root.row("quiet",70,1,false)];
-            root.selectedModeIndex=root.killModeIndex;
-            // Same helper production invokes when reopening directly in KILL.
-            root.updateKillTaskOrderForSnapshot(root.taskRows);
-            if(!root.check(root.ids(["known-b","known-a","new-low-pid","new-high-pid"]),
-                "recent reopen retains old slots and appends eligible newcomers by PID"))return;
-            const visible=root.orderVisibleKillRows(root.taskRows.filter(entry=>
-                root.killTaskVisibleForView(entry,root.killViewMode)),root.killTaskOrderPositions);
-            if(!root.check(JSON.stringify(visible.map(entry=>entry.id))===JSON.stringify(root.killTaskOrderIds),
-                "visible result order matches retained slots"))return;
-            root.updateKillTaskOrderForSnapshot([root.row("known-a",10,1,false),
-                root.row("known-b",20,99,false),root.row("live-new",200,15,false)]);
-            if(!root.check(root.ids(["known-b","known-a","new-low-pid","new-high-pid","live-new"]),
-                "visible snapshot appends without moving prior slots"))return;
-            // Existing explicit mode-entry rerank still uses latest rows.
-            root.rebuildKillTaskOrderSnapshot(root.killViewHunter);
-            if(!root.check(root.ids(["known-a","new-high-pid","new-low-pid","known-b"]),
-                "explicit entry ranking retains existing metric comparator"))return;
-            console.log("CPU_P3B_ORDER_PASS"); Qt.quit();
-        }
-    }
-}
-"""
-with tempfile.TemporaryDirectory(prefix="cpu-order-native-") as tmp:
-    base=Path(tmp)
-    qml=base/"ordering.qml"
-    qml.write_text(ordering_scene)
-    env=os.environ.copy()
-    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
-        d=base/key;d.mkdir(mode=0o700);env[key]=str(d)
-    env.update(QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")
-    result=subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,text=True,
-                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=12,check=False)
-    print(result.stdout)
-    if result.returncode or "CPU_P3B_ORDER_PASS" not in result.stdout or "CPU_P3B_ORDER_FAIL" in result.stdout:
-        raise SystemExit("Native KILL ordering lifecycle witness failed")
-
+# The obsolete standalone ranking fixture is retained in Git history.
+# CPU++ owns the active ordering implementation; the Favorite model witness
+# above and retired donor navigation witness exercise the remaining contract.
 
 # Extract the two real legacy delegate lookup bindings. The shared row is
 # represented by its activation flag; provider lookups are counted.

@@ -559,169 +559,6 @@ PanelWindow {
     readonly property int killViewHunter: 1
     property int killViewMode: killViewNormal
 
-    // KILL view changes touch the filtered ScriptModel, the ListView delegates,
-    // the detail graph and the lower action strip at the same time.  Keep the
-    // switch outside the originating MouseArea/key event and hold selection/
-    // graph probes until the new model has had one event-loop turn to settle.
-    // This avoids delegate/model re-entrancy during NORMAL <-> HUNTER changes.
-    property bool killViewSwitchPending: false
-    property int killViewRequestedMode: killViewNormal
-    property int killViewSwitchSerial: 0
-
-    // A NORMAL <-> HUNTER change reorders many of the exact same JS objects.
-    // Quickshell ScriptModel turns that into rowsMoved(), and Qt 6.11's
-    // QQmlDelegateModel can crash while a ListView is consuming those moves.
-    // Blank the KILL ScriptModel for one event-loop turn so the transition is
-    // represented as remove-all -> insert-new instead of a move storm.
-    property bool killTaskModelBlank: false
-
-    // Keep the visible KILL order independent from the 600 ms telemetry refresh.
-    // ScriptModel emits rowsMoved() when the same identities change order; the
-    // first native crash landed exactly in QQmlDelegateModel::_q_itemsMoved().
-    // Existing tasks therefore keep their presentation slot until an explicit
-    // NORMAL/HUNTER/filter change rebuilds the ranking while the model is blank.
-    property var killTaskOrderIds: []
-
-    // Rebuild only when the stable order changes, not on every telemetry
-    // publication or search edit. Keep the final slot for duplicate IDs.
-    readonly property var killTaskOrderPositions: buildKillTaskOrderPositions(killTaskOrderIds)
-
-    function buildKillTaskOrderPositions(order) {
-        const positions = Object.create(null);
-        for (let i = 0; i < order.length; i++)
-            positions[String(order[i])] = i;
-        return positions;
-    }
-
-    function orderVisibleKillRows(rows, positions) {
-        // Compute identity and slot once per filtered row. Only fallback
-        // rows require PID conversion. Preserve stable ties and original
-        // objects: ScriptModel must still receive the same task identities.
-        const ranked = rows.map(function(entry) {
-            const id = String(entry.id || ("task:" + String(entry.pid || 0)));
-            const slot = positions[id];
-            return {entry: entry, slot: slot,
-                    pid: slot === undefined ? Number(entry.pid || 0) : 0};
-        });
-        ranked.sort(function(a, b) {
-            if (a.slot !== undefined && b.slot !== undefined)
-                return a.slot - b.slot;
-            if (a.slot !== undefined)
-                return -1;
-            if (b.slot !== undefined)
-                return 1;
-            return a.pid - b.pid;
-        });
-        return ranked.map(function(row) { return row.entry; });
-    }
-
-    function killTaskVisibleForView(entry, viewMode) {
-        if (!entry)
-            return false;
-
-        if (viewMode === killViewHunter)
-            return hunterTaskActive(entry) && hunterTaskClassVisible(entry);
-
-        return true;
-    }
-
-    function killTaskRankKey(entry, viewMode) {
-        return {
-            entry: entry,
-            hunter: viewMode === killViewHunter
-                    ? hunterTaskMetricScore(entry) : 0,
-            cpu: Number(entry.cpu || 0),
-            mem: Number(entry.mem || 0),
-            pid: Number(entry.pid || 0)
-        };
-    }
-
-    function killTaskRankCompare(a, b, viewMode) {
-        if (viewMode === killViewHunter) {
-            const hunterDelta = b.hunter - a.hunter;
-            if (Math.abs(hunterDelta) > 0.001)
-                return hunterDelta;
-        }
-
-        const cpuDelta = b.cpu - a.cpu;
-        if (Math.abs(cpuDelta) > 0.001)
-            return cpuDelta;
-
-        const memDelta = b.mem - a.mem;
-        if (Math.abs(memDelta) > 0.001)
-            return memDelta;
-
-        return a.pid - b.pid;
-    }
-
-    function rebuildKillTaskOrderSnapshot(viewMode) {
-        const mode =
-            viewMode === killViewHunter ? killViewHunter : killViewNormal;
-
-        // Snapshot the ranking inputs once per eligible row. Sorting must not
-        // repeatedly scan its 48-sample CPU history for each comparison.
-        const rows = taskRows.filter(function(entry) {
-            return killTaskVisibleForView(entry, mode);
-        }).map(function(entry) {
-            return killTaskRankKey(entry, mode);
-        });
-
-        rows.sort(function(a, b) {
-            return killTaskRankCompare(a, b, mode);
-        });
-
-        killTaskOrderIds = rows.map(function(row) {
-            const entry = row.entry;
-            return String(entry.id || ("task:" + String(entry.pid || 0)));
-        });
-    }
-
-    // Ordering slots are presentation state, not process identity authority.
-    function updateKillTaskOrderForSnapshot(rows) {
-        if (!menuOpen || selectedModeIndex !== killModeIndex)
-            return;
-        appendNewKillTaskOrderIds(rows);
-    }
-
-    function appendNewKillTaskOrderIds(rows) {
-        const source = Array.isArray(rows) ? rows : [];
-        const known = ({});
-
-        for (let i = 0; i < killTaskOrderIds.length; i++)
-            known[String(killTaskOrderIds[i])] = true;
-
-        const additions = source.filter(function(entry) {
-            // Existing identities retain their slots regardless of current
-            // eligibility. The displayed model still applies every filter.
-            if (!entry)
-                return false;
-            const id = String(entry.id || ("task:" + String(entry.pid || 0)));
-            return !known[id] && killTaskVisibleForView(entry, killViewMode);
-        });
-
-        if (additions.length === 0)
-            return;
-
-        // New processes append deterministically. Existing rows never move just
-        // because live CPU/MEM/I/O values changed.
-        additions.sort(function(a, b) {
-            return Number(a.pid || 0) - Number(b.pid || 0);
-        });
-
-        const next = killTaskOrderIds.slice();
-        for (let i = 0; i < additions.length; i++) {
-            const id = String(
-                additions[i].id || ("task:" + String(additions[i].pid || 0))
-            );
-            if (!known[id]) {
-                known[id] = true;
-                next.push(id);
-            }
-        }
-
-        killTaskOrderIds = next;
-    }
-
     // HUNTER answers two separate questions with explicit, visible filters:
     //   metric: what does "large" mean?
     //   visibility: which safety class of processes is being inspected?
@@ -738,115 +575,27 @@ PanelWindow {
     readonly property int hunterVisibilityAll: 2
     property int hunterVisibilityMode: hunterVisibilityTargets
 
+    // NORMAL/HUNTER selectors still filter saved task Favorites. The independent
+    // CPU++ workspace owns process ordering and standalone selection.
     function beginKillPresentationChange(kind, value) {
-        keyboardActive = true;
-        hoveredResultIndex = -1;
-        detailFocused = false;
-
-        const targetView =
-            kind === "view"
-            ? (value === killViewHunter ? killViewHunter : killViewNormal)
-            : killViewMode;
-        const targetMetric =
-            kind === "metric"
-            ? Math.max(
-                  hunterMetricCombined,
-                  Math.min(hunterMetricAge, Number(value || 0))
-              )
-            : hunterMetricMode;
-        const targetVisibility =
-            kind === "visibility"
-            ? Math.max(
-                  hunterVisibilityTargets,
-                  Math.min(hunterVisibilityAll, Number(value || 0))
-              )
-            : hunterVisibilityMode;
-
-        if (!killViewSwitchPending
-                && targetView === killViewMode
-                && targetMetric === hunterMetricMode
-                && targetVisibility === hunterVisibilityMode) {
-            resetDetailActionSelection();
+        if (!menuOpen || selectedModeIndex !== favoritesModeIndex
+                || favoritesFilterMode !== killModeIndex)
             return;
-        }
-
-        const preservedPresentationPid =
-            selectedResultIsTask()
-            ? Number(selectedTask() && selectedTask().pid || 0)
-            : 0;
-
-        killViewRequestedMode = targetView;
-        killViewSwitchPending = true;
-        killViewSwitchSerial += 1;
-        const serial = killViewSwitchSerial;
-
-        // Do not mutate/re-rank ScriptModel in the originating input event.
+        // Apply outside the originating delegate event, before the caller's
+        // queued Favorites selection reset. Never change shared detail custody.
         Qt.callLater(function() {
-            if (serial !== appControlWindow.killViewSwitchSerial)
+            if (!appControlWindow.menuOpen
+                    || appControlWindow.selectedModeIndex !== appControlWindow.favoritesModeIndex
+                    || appControlWindow.favoritesFilterMode !== appControlWindow.killModeIndex)
                 return;
-
-            appControlWindow.processPresentationState.taskRestoringSelection = true;
-            appControlWindow.selectedResultIndex = -1;
-            appControlWindow.resetDetailActionSelection();
-
-            // Empty first. This converts an otherwise-dangerous move/reorder
-            // sequence into remove-all -> property changes -> insert-final-order.
-            appControlWindow.killTaskModelBlank = true;
-
-            Qt.callLater(function() {
-                if (serial !== appControlWindow.killViewSwitchSerial)
-                    return;
-
-                appControlWindow.killViewMode = targetView;
-                appControlWindow.hunterMetricMode = targetMetric;
-                appControlWindow.hunterVisibilityMode = targetVisibility;
-
-                appControlWindow.rebuildKillTaskOrderSnapshot(targetView);
-
-                Qt.callLater(function() {
-                    if (serial !== appControlWindow.killViewSwitchSerial)
-                        return;
-
-                    appControlWindow.killTaskModelBlank = false;
-
-                    Qt.callLater(function() {
-                        if (serial !== appControlWindow.killViewSwitchSerial)
-                            return;
-
-                        appControlWindow.killViewSwitchPending = false;
-                        appControlWindow.processPresentationState.taskRestoringSelection = false;
-
-                        if (!appControlWindow.menuOpen
-                                || appControlWindow.selectedModeIndex
-                                   !== appControlWindow.killModeIndex)
-                            return;
-
-                        const count = killTaskResults.values.length;
-                        let restoreIndex = count > 0 ? 0 : -1;
-
-                        if (preservedPresentationPid > 0) {
-                            for (let i = 0; i < count; i++) {
-                                if (Number(killTaskResults.values[i].pid || 0)
-                                        === preservedPresentationPid) {
-                                    restoreIndex = i;
-                                    break;
-                                }
-                            }
-                        }
-
-                        appControlWindow.selectedResultIndex = restoreIndex;
-
-                        if (appControlWindow.selectedResultIndex >= 0)
-                            resultList.positionViewAtIndex(
-                                appControlWindow.selectedResultIndex,
-                                ListView.Beginning
-                            );
-
-                        appControlWindow.processPresentationState.taskMiniHistoryRevision += 1;
-                        appControlWindow.rebindTaskDetailGraph(true);
-                    });
-                });
-            });
+            if (kind === "view")
+                appControlWindow.killViewMode = value === killViewHunter ? killViewHunter : killViewNormal;
+            else if (kind === "metric")
+                appControlWindow.hunterMetricMode = Math.max(hunterMetricCombined,
+                    Math.min(hunterMetricAge, Number(value || 0)));
+            else if (kind === "visibility")
+                appControlWindow.hunterVisibilityMode = Math.max(hunterVisibilityTargets,
+                    Math.min(hunterVisibilityAll, Number(value || 0)));
         });
     }
 
@@ -918,8 +667,7 @@ PanelWindow {
     Binding {
         target: appControlWindow.killDetailSession
         property: "donorActive"
-        value: appControlWindow.menuOpen && !appControlWindow.killViewSwitchPending
-            && appControlWindow.selectedResultIsTask()
+        value: appControlWindow.menuOpen && appControlWindow.selectedResultIsTask()
     }
 
     // Preserve the existing visible/hidden history policy.
@@ -954,12 +702,6 @@ PanelWindow {
     Connections {
         target: KillBackend.KillStore
 
-        function onSnapshotStarted(rows) {
-            appControlWindow.prepareTaskSnapshot();
-        }
-        function onSnapshotOrdering(rows) {
-            appControlWindow.updateKillTaskOrderForSnapshot(rows);
-        }
         function onSnapshotStage(stage, sequence, startMs, rowCount) {
             appControlWindow.traceTaskSnapshotDuration(stage, sequence, startMs, rowCount);
         }
@@ -1720,7 +1462,6 @@ PanelWindow {
     // Only fixed stage labels, row counts and durations are logged.
     readonly property bool appControlSnapshotTraceEnabled:
         String(Quickshell.env("POST_APOLLO_SUBPROCESS_LAG_PROBE") || "").trim() === "1"
-    property int pendingSnapshotSelectionPid: 0
 
     function traceTaskSnapshotDuration(stage, sequence, startMs, rowCount) {
         if (sequence <= 0)
@@ -1780,15 +1521,8 @@ PanelWindow {
         return now;
     }
 
-    function prepareTaskSnapshot() {
-        pendingSnapshotSelectionPid = menuOpen && selectedModeIndex === killModeIndex
-                && selectedResultIsTask() ? Number(selectedResult().pid || 0) : 0;
-    }
-
     function applyTaskSnapshot(snapshotRows, traceSequence) {
         const traceRowCount = snapshotRows.length;
-        const preservedPid = pendingSnapshotSelectionPid;
-        pendingSnapshotSelectionPid = 0;
 
         if (menuOpen
                 && (selectedResultIsApplication()
@@ -1805,41 +1539,6 @@ PanelWindow {
         checkTaskMetricAlerts(snapshotRows);
         traceTaskSnapshotDuration("metric-alerts", traceSequence, stageStart, traceRowCount);
 
-        // Metric alerts remain independent of presentation. A closed donor
-        // must not queue selection work on every authoritative snapshot.
-        if (!menuOpen || selectedModeIndex !== killModeIndex)
-            return;
-        Qt.callLater(function() {
-            if (!menuOpen || selectedModeIndex !== killModeIndex
-                    || killViewSwitchPending)
-                return;
-
-            const selectionStart = killDiagnosticActive() ? Date.now() : 0;
-            let targetIndex = 0;
-
-            if (preservedPid > 0) {
-                for (let i = 0; i < killTaskResults.values.length; i++) {
-                    if (Number(killTaskResults.values[i].pid || 0)
-                            === preservedPid) {
-                        targetIndex = i;
-                        break;
-                    }
-                }
-            }
-
-            appControlWindow.processPresentationState.taskRestoringSelection = true;
-
-            selectedResultIndex =
-                killTaskResults.values.length > 0
-                ? Math.min(targetIndex, killTaskResults.values.length - 1)
-                : -1;
-
-            appControlWindow.processPresentationState.taskRestoringSelection = false;
-
-            if (taskHistoryPid <= 0)
-                resetTaskHistoryForSelection();
-            traceKillWork("snapshot-selection", selectionStart);
-        });
     }
 
     // ============================================================
@@ -5955,7 +5654,7 @@ PanelWindow {
         else if (selectedModeIndex === thermalModeIndex)
             values = thermalResults.values;
         else if (selectedModeIndex === killModeIndex)
-            values = killTaskResults.values;
+            values = [];
         else if (selectedModeIndex === systemModeIndex)
             values = systemResults.values;
         else
@@ -7477,72 +7176,6 @@ PanelWindow {
     }
 
     ScriptModel {
-        id: killTaskResults
-
-        // Fresh telemetry snapshots create fresh JS objects. Compare rows by
-        // stable task identity so metric changes become dataChanged instead of
-        // remove/insert churn.
-        objectProp: "id"
-        values: []
-
-        // A null candidate means no presentation publication, not empty rows.
-        // Branch before reading telemetry, search or ordering dependencies.
-        // The last visible result stays retained; authoritative rows stay live.
-        readonly property var presentationCandidate: {
-            if (!appControlWindow.menuOpen
-                    || appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex)
-                return null;
-
-            // Never ask ScriptModel to diff/reorder live KILL rows during a
-            // NORMAL <-> HUNTER transition. The crash backtrace lands in
-            // QQmlDelegateModel::_q_itemsMoved()/QAbstractItemModel::rowsMoved.
-            if (appControlWindow.killTaskModelBlank)
-                return [];
-
-            const query = searchInput.text.trim().toLowerCase();
-
-            let rows = appControlWindow.taskRows.filter(
-                function(entry) {
-                    if (query.length > 0) {
-                        const haystack =
-                            ((entry.comm || "") + " "
-                             + (entry.args || "") + " "
-                             + (entry.user || "") + " "
-                             + String(entry.pid || "") + " "
-                             + String(entry.ppid || "") + " "
-                             + (entry.state || "")).toLowerCase();
-                        if (haystack.indexOf(query) === -1)
-                            return false;
-                    }
-
-                    if (appControlWindow.killViewMode
-                            === appControlWindow.killViewHunter) {
-                        return appControlWindow.hunterTaskActive(entry)
-                               && appControlWindow.hunterTaskClassVisible(entry);
-                    }
-
-                    return true;
-                }
-            );
-
-            return appControlWindow.orderVisibleKillRows(
-                rows, appControlWindow.killTaskOrderPositions
-            );
-        }
-
-        function publishPresentationCandidate() {
-            if (appControlWindow.menuOpen
-                    && appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-                    && presentationCandidate !== null
-                    && presentationCandidate !== undefined)
-                values = presentationCandidate;
-        }
-
-        onPresentationCandidateChanged: publishPresentationCandidate()
-        Component.onCompleted: publishPresentationCandidate()
-    }
-
-    ScriptModel {
         id: thermalResults
 
         values: {
@@ -7745,7 +7378,7 @@ PanelWindow {
             return thermalResults.values.length;
 
         if (selectedModeIndex === killModeIndex)
-            return killTaskResults.values.length;
+            return 0;
 
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values.length;
@@ -7779,7 +7412,7 @@ PanelWindow {
             return thermalResults.values[selectedResultIndex];
 
         if (selectedModeIndex === killModeIndex)
-            return killTaskResults.values[selectedResultIndex];
+            return null;
 
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values[selectedResultIndex];
@@ -7831,7 +7464,7 @@ PanelWindow {
         if (selectedModeIndex === thermalModeIndex)
             return thermalResults.values;
         if (selectedModeIndex === killModeIndex)
-            return killTaskResults.values;
+            return [];
         if (selectedModeIndex === systemModeIndex)
             return systemResults.values;
 
@@ -13170,7 +12803,7 @@ PanelWindow {
                    : appControlWindow.selectedModeIndex === appControlWindow.thermalModeIndex
                    ? thermalResults
                    : appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-                   ? killTaskResults
+                   ? []
                    : appControlWindow.selectedModeIndex === appControlWindow.systemModeIndex
                    ? systemResults
                    : appControlWindow.placeholderResults
@@ -27930,12 +27563,6 @@ PanelWindow {
 
             saveInputForMode(selectedModeIndex);
             selectedModeIndex = reopenMode;
-            if (selectedModeIndex === killModeIndex) {
-                // Keep existing slots on a recent reopen; append currently
-                // eligible newcomers once rather than recording hidden arrivals.
-                updateKillTaskOrderForSnapshot(taskRows);
-                fireKillRailOnce();
-            }
             restoreInputForMode(selectedModeIndex);
             openStage = traceAppControlOpen("mode-restore", openTrace, openStage);
             const selectionStart = openStage;

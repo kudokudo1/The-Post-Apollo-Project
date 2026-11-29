@@ -42,3 +42,33 @@ test('rate deltas stay within one birth and reject unknown identity',()=>{
   assert.deepEqual(read({...sample,startTicks:0}),[]);
   assert.deepEqual(read({...sample,startTicks:undefined}),[]);
 });
+
+test('mini observation flags distinguish zero, missing, first rate and gaps',()=>{
+  let now=1000;
+  const parse=new Function('Date','let miniCpuSamples={},miniIoSamples={};'+
+      extract(source,'parseMiniProbe','resetDetailProbe')+'return parseMiniProbe;')({now:()=>now});
+  const sample={pid:50,startTicks:100,ticks:100,tickRate:100,read:0,write:0,rss:0,mem:0};
+  const read=s=>{const row=parse(JSON.stringify([s]))[0];now+=1000;return row;};
+  let row=read(sample);
+  assert.equal(row.rssObserved,true);assert.equal(row.memObserved,true);assert.equal(row.ioRateObserved,false);
+  row=read(sample);assert.equal(row.ioRateObserved,true);assert.equal(row.ioRate,0);
+  row=read({...sample,read:null,rss:null,mem:null});
+  assert.equal(row.ioRateObserved,false);assert.equal(row.rssObserved,false);assert.equal(row.memObserved,false);
+  row=read({...sample,read:100,write:20});assert.equal(row.ioRateObserved,false);
+  row=read({...sample,read:120,write:30});assert.equal(row.ioRateObserved,true);assert.equal(row.ioRate,30);
+  row=read({...sample,read:1,write:30});assert.equal(row.ioRateObserved,false);
+});
+test('census rate caches do not mix process births or unknown birth',()=>{
+  let now=1000;
+  const parse=new Function('Date','let snapshotCpuSamples={},snapshotIoSamples={};'+
+      extract(source,'parseSnapshot','miniProbeScript')+'return parseSnapshot;')({now:()=>now});
+  const read=(birth,ticks,rb,wb)=>{
+    const row=parse('100 '+ticks+' '+rb+' '+wb+' 50:'+birth+' 1 user S ? 7 1 1024 2048 1 00:05 fixture fixture')[0];
+    now+=1000;return row;
+  };
+  assert.equal(read(100,100,100,50).cpuInstant,7);
+  let row=read(100,120,140,60);assert.equal(row.cpuInstant,20);assert.equal(row.ioRate,50);
+  row=read(101,150,1000,500);assert.equal(row.cpuInstant,7);assert.equal(row.ioRate,0);
+  read(0,100,100,50);row=read(0,120,140,60);
+  assert.equal(row.cpuInstant,7);assert.equal(row.ioRate,0);
+});

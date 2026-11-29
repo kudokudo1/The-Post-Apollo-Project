@@ -39,6 +39,7 @@ QtObject {
         const combined = typeof cpu === "number" && Number.isFinite(cpu)
             && cpu >= 0 && typeof memPercent === "number"
             && Number.isFinite(memPercent) && memPercent >= 0
+            && (census || row.memObserved === true)
             && rss !== null && io !== null
             ? cpu + memPercent * 0.35 + Math.log(1 + io) * 3 : null;
         return {pid: row.pid, startTicks: row.startTicks,

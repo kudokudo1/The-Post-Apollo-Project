@@ -94,6 +94,14 @@ PanelWindow {
     }
     function resetPosition() { requestedPosition = null; }
 
+    readonly property bool positionPresetAvailable: !!positionOutput
+        && WidgetPositionPolicy.preset(positionArea, positionFootprint, 0, 0).ok
+    function requestPositionPreset(horizontal, vertical) {
+        if (!menuOpen || !tesseractOpen || !positionPresetAvailable) return false;
+        var target = WidgetPositionPolicy.preset(positionArea, positionFootprint, horizontal, vertical);
+        return target.ok && requestPosition(target.x, target.y);
+    }
+
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
     function positionDragSnapshot() {
@@ -334,6 +342,19 @@ PanelWindow {
             compactTop: prismHeader.height + 6
             expandedTop: 6
             currentSize: root.chassisLevel
+            positionSupported: true
+            positionAvailable: root.positionPresetAvailable
+            positionCustom: root.requestedPosition !== null
+            positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
+                : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")
+                  + " // X " + root.positionLeft + " / Y "
+                  + (root.usableScreenHeight - root.positionBottom - root.implicitHeight)
+            onPositionRequested: function(horizontal, vertical) {
+                if (!descendantOpen) root.requestPositionPreset(horizontal, vertical);
+            }
+            onPositionResetRequested: {
+                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.resetPosition();
+            }
             sizeOptions: [
                 { id: "compact", label: "COMPACT" },
                 { id: "expanded", label: "EXPANDED" },

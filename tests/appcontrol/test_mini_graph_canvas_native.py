@@ -23,6 +23,7 @@ ShellRoot {
     property int paintCount: 0
     property int beforeScroll: 0
     property var canvas: null
+    property var detailCanvas: null
     function check(ok, message) {
         if (!ok) {
             console.error("CPU_P4B_CANVAS_FAIL " + message)
@@ -31,15 +32,16 @@ ShellRoot {
         }
         return true
     }
-    function findCanvases(item, list) {
-        if (item.objectName === "processMiniTraceCanvas") list.push(item)
-        for (const child of item.children || []) findCanvases(child, list)
+    function findCanvases(item, list, name) {
+        if (item.objectName === name) list.push(item)
+        for (const child of item.children || []) findCanvases(child, list, name)
     }
-    function hasPixels() {
-        if (!canvas || !canvas.available) return false
-        const ctx = canvas.getContext("2d")
+    function hasPixels(item) {
+        const target = item || canvas
+        if (!target || !target.available) return false
+        const ctx = target.getContext("2d")
         if (!ctx) return false
-        const data = ctx.getImageData(0,0,canvas.width,canvas.height).data
+        const data = ctx.getImageData(0,0,target.width,target.height).data
         for (let i=3; i<data.length; i+=4)
             if (data[i]>0) return true
         return false
@@ -70,6 +72,14 @@ ShellRoot {
             }
             metricRange: function(key) { return 5 }
         }
+        Graphs.GraphPointTrace {
+            id: detailTrace
+            x: 20; y: 65; width: 132; height: 30
+            points: graph.graphPoints
+            slotCount: graph.historyLimit
+            accent: graph.accent
+            visible: graph.visible
+        }
     }
     Connections {
         target: host.canvas
@@ -85,10 +95,14 @@ ShellRoot {
             switch(host.phase){
             case 0: {
                 const canvases=[]
-                host.findCanvases(graph,canvases)
+                host.findCanvases(graph,canvases,"processMiniTraceCanvas")
                 if(!host.check(canvases.length===1,"exactly one trace surface"))return
                 host.canvas=canvases[0]
-                if(!host.hasPixels())return
+                const detailSurfaces=[]
+                host.findCanvases(detailTrace,detailSurfaces,"processDetailTraceCanvas")
+                if(!host.check(detailSurfaces.length===1,"exactly one detail trace surface"))return
+                host.detailCanvas=detailSurfaces[0]
+                if(!host.hasPixels() || !host.hasPixels(host.detailCanvas))return
                 if(!host.check(graph.historyValues.length===4,"normal frame retained"))return
                 host.phase=1
                 return
@@ -119,7 +133,7 @@ ShellRoot {
                 host.phase=5
                 return
             case 5:
-                if(!host.hasPixels() || graph.historyValues.length!==5)return
+                if(!host.hasPixels() || !host.hasPixels(host.detailCanvas) || graph.historyValues.length!==5)return
                 if(!host.check(graph.combiPoints.every(s=>s.points.length===5),"latest COMBI frame restored"))return
                 console.log("CPU_P4B_CANVAS_PASS")
                 Qt.quit()
@@ -135,7 +149,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-mini-canvas-native-") as temp:
     (base/"widgets/appcontrol").mkdir(parents=True)
     shutil.copyfile(ROOT/"components/Colors.qml", base/"components/Colors.qml")
     (base/"components/qmldir").write_text("singleton Colors 1.0 Colors.qml\n")
-    shutil.copyfile(ROOT/"widgets/appcontrol/ProcessMiniGraph.qml", base/"widgets/appcontrol/ProcessMiniGraph.qml")
+    for name in ("ProcessMiniGraph.qml", "GraphPointTrace.qml", "GraphTracePaint.js"):
+        shutil.copyfile(ROOT/"widgets/appcontrol"/name, base/"widgets/appcontrol"/name)
     qml = base/"smoke.qml"
     qml.write_text(SCENE)
     env = os.environ.copy()

@@ -93,7 +93,7 @@ assert.equal(policy.parse(raw).document.notes[0].revision,2);
 assert.equal(policy.parse("{garbage").reason,"INVALID_JSON");
 assert.equal(policy.parse("").reason,"INVALID_FILE");
 assert.equal(policy.parse("x".repeat(1048577)).reason,"INVALID_FILE");
-assert.equal(policy.parse(JSON.stringify({version:2,nextId:1,notes:[]})).reason,
+assert.equal(policy.parse(JSON.stringify({version:3,nextId:1,notes:[]})).reason,
              "UNSUPPORTED_VERSION");
 assert.equal(policy.parse(JSON.stringify({version:1,nextId:1,notes:[{
     id:"n1",title:"A",body:"",revision:1,createdAtMs:1,updatedAtMs:1
@@ -172,5 +172,62 @@ assert.ok(preview.includes("&lt;img") && preview.includes("&lt;iframe&gt;"));
 assert.ok(preview.includes("<code>&lt;script&gt;</code>"));
 assert.ok(!/<(?:img|iframe|script|a)(?:\s|>)/i.test(preview));
 assert.equal(policy.markdownPreview("x".repeat(65537)),"");
+
+// N2a: explicit v1->v2 first folder, nesting, revision-safe moves and deletion.
+const legacy=policy.create(policy.emptyDocument(),"Original","Preserve this",time).document;
+const top=policy.createFolder(legacy,null,"Post Apollo");
+assert.equal(top.ok,true);
+assert.equal(legacy.version,1);
+assert.equal(top.document.version,2);
+assert.equal(top.document.notes[0].folderId,null);
+assert.equal(top.document.notes[0].body,"Preserve this");
+assert.equal(top.document.notes[0].revision,1);
+const sub=policy.createFolder(top.document,"f1","Forest");
+assert.equal(sub.ok,true);
+assert.equal(policy.createFolder(sub.document,"f1","forest").reason,"DUPLICATE_FOLDER");
+assert.equal(policy.createFolder(sub.document,"missing","Unknown").reason,"UNKNOWN_FOLDER");
+assert.equal(policy.createFolder(sub.document,null,"../escape").reason,"INVALID_FOLDER_NAME");
+const inFolder=policy.create(sub.document,"Plan","Deep Forest",time+1,"f2");
+assert.equal(inFolder.ok,true);
+assert.equal(inFolder.document.notes[1].folderId,"f2");
+const moved=policy.moveNote(inFolder.document,"n1",1,"f2",time+2);
+assert.equal(moved.ok,true);
+assert.equal(moved.document.notes[0].revision,2);
+assert.equal(moved.document.notes[0].body,"Preserve this");
+assert.equal(policy.moveNote(moved.document,"n1",1,null,time+3).reason,"STALE_REVISION");
+assert.equal(policy.removeFolder(moved.document,"f2",1,true).reason,"FOLDER_NOT_EMPTY");
+assert.equal(policy.removeFolder(sub.document,"f1",1,true).reason,"FOLDER_NOT_EMPTY");
+assert.equal(policy.removeFolder(sub.document,"f2",1,false).reason,"CONFIRM_REQUIRED");
+const renamed=policy.renameFolder(moved.document,"f2",1,"Deep Forest");
+assert.equal(renamed.ok,true);
+assert.equal(policy.renameFolder(renamed.document,"f2",1,"Stale").reason,"STALE_REVISION");
+const projection=policy.displayList("ready",renamed.document);
+assert.equal(projection.folders.find(f=>f.id==="f1").total,2);
+assert.equal(policy.folderPath(projection.folders,"f2"),"NOTES / Post Apollo / Deep Forest");
+assert.equal(policy.folderRows(projection.items,projection.folders,null)[0].kind,"folder");
+assert.equal(policy.folderRows(projection.items,projection.folders,"f2").length,2);
+assert.equal(policy.search("ready",renamed.document,"preserve")[0].folderId,"f2");
+const edit=policy.update(renamed.document,"n1",2,"Original","New body",time+4);
+assert.equal(edit.document.notes[0].folderId,"f2");
+assert.equal(policy.parse(policy.serialize(edit.document)).document.folders[1].name,"Deep Forest");
+const removed=policy.removeFolder(sub.document,"f2",1,true);
+assert.equal(removed.ok,true);
+assert.equal(removed.document.nextFolderId,3);
+assert.equal(policy.createFolder(removed.document,"f1","Replacement").document.folders[1].id,"f3");
+const cyclic=JSON.parse(policy.serialize(sub.document));
+cyclic.folders[0].parentId="f2";
+assert.equal(policy.validate(cyclic).reason,"INVALID_FOLDER_TREE");
+const dangling=JSON.parse(policy.serialize(moved.document));
+dangling.notes[0].folderId="f99";
+assert.equal(policy.validate(dangling).reason,"INVALID_NOTE_FOLDER");
+let deep=policy.emptyDocument();
+let parent=null;
+for(let i=1;i<=8;i++){
+    const next=policy.createFolder(deep,parent,"Layer "+i);
+    assert.equal(next.ok,true);
+    deep=next.document; parent="f"+i;
+}
+assert.equal(policy.createFolder(deep,parent,"Too deep").reason,"FOLDER_DEPTH_LIMIT");
+assert.equal(policy.parse(policy.serialize(legacy)).document.version,1);
 
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");

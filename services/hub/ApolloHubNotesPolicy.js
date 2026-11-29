@@ -9,6 +9,9 @@ var MAX_FILE_LENGTH = 1048576;
 var MAX_NEXT_ID = 1000000000;
 var MAX_REVISION = 1000000000;
 var MAX_PREVIEW_LENGTH = 160;
+var MAX_FOLDERS = 100;
+var MAX_FOLDER_DEPTH = 8;
+var MAX_FOLDER_NAME = 80;
 
 function emptyDocument() {
     return {version:1, nextId:1, notes:[]};
@@ -53,11 +56,63 @@ function validNote(note) {
         && integerInRange(note.updatedAtMs,note.createdAtMs,Number.MAX_SAFE_INTEGER);
 }
 
+function validFolderName(value) {
+    return typeof value === "string" && value.length > 0 &&
+        value.length <= MAX_FOLDER_NAME && value.trim() === value &&
+        !/[\x00-\x1f\x7f\/\\]/.test(value) && value !== "." && value !== "..";
+}
+function folderById(folders,id) {
+    if (!Array.isArray(folders) || typeof id !== "string") return null;
+    return folders.find(function(f) {return f.id===id;}) || null;
+}
+function folderDepth(folders,id) {
+    var seen=Object.create(null), depth=0;
+    while (id!==null) {
+        if (typeof id!=="string" || seen[id]) return -1;
+        seen[id]=true;
+        var f=folderById(folders,id);
+        if (!f || ++depth>MAX_FOLDER_DEPTH) return -1;
+        id=f.parentId;
+    }
+    return depth;
+}
+function validFolderTarget(doc,id) {
+    return id===null || (doc.version===2 && folderById(doc.folders,id)!==null);
+}
+function validateFolders(doc) {
+    if (!integerInRange(doc.nextFolderId,1,MAX_NEXT_ID) ||
+            !Array.isArray(doc.folders) || doc.folders.length>MAX_FOLDERS)
+        return {ok:false,reason:"INVALID_FOLDERS"};
+    var ids=Object.create(null), siblings=Object.create(null), maxId=0;
+    for (var i=0;i<doc.folders.length;++i) {
+        var f=doc.folders[i];
+        if (!f || typeof f!=="object" || typeof f.id!=="string" ||
+                !/^f[1-9][0-9]*$/.test(f.id) ||
+                !integerInRange(Number(f.id.slice(1)),1,MAX_NEXT_ID) ||
+                !validFolderName(f.name) ||
+                !integerInRange(f.revision,1,MAX_REVISION) ||
+                (f.parentId!==null && typeof f.parentId!=="string"))
+            return {ok:false,reason:"INVALID_FOLDER"};
+        var key=JSON.stringify([f.parentId,f.name.toLowerCase()]);
+        if (ids[f.id] || siblings[key]) return {ok:false,reason:"DUPLICATE_FOLDER"};
+        ids[f.id]=true; siblings[key]=true;
+        maxId=Math.max(maxId,Number(f.id.slice(1)));
+    }
+    if (maxId>=doc.nextFolderId) return {ok:false,reason:"FOLDER_SEQUENCE_REWIND"};
+    for (var j=0;j<doc.folders.length;++j)
+        if (folderDepth(doc.folders,doc.folders[j].id)<1)
+            return {ok:false,reason:"INVALID_FOLDER_TREE"};
+    return {ok:true,reason:""};
+}
 function validate(doc) {
     if (!doc || typeof doc !== "object" || Array.isArray(doc))
         return {ok:false,reason:"INVALID_DOCUMENT"};
-    if (doc.version !== 1)
+    if (doc.version !== 1 && doc.version !== 2)
         return {ok:false,reason:"UNSUPPORTED_VERSION"};
+    if (doc.version===2) {
+        var folderCheck=validateFolders(doc);
+        if (!folderCheck.ok) return folderCheck;
+    }
     if (!integerInRange(doc.nextId,1,MAX_NEXT_ID))
         return {ok:false,reason:"INVALID_SEQUENCE"};
     if (!Array.isArray(doc.notes) || doc.notes.length > MAX_NOTES)
@@ -68,6 +123,8 @@ function validate(doc) {
         var note = doc.notes[i];
         if (!validNote(note))
             return {ok:false,reason:"INVALID_NOTE"};
+        if (doc.version===2 && !validFolderTarget(doc,note.folderId))
+            return {ok:false,reason:"INVALID_NOTE_FOLDER"};
         if (Object.prototype.hasOwnProperty.call(seen,note.id))
             return {ok:false,reason:"DUPLICATE_ID"};
         seen[note.id] = true;
@@ -79,10 +136,17 @@ function validate(doc) {
 }
 
 function clone(doc) {
-    return {version:1,nextId:doc.nextId,notes:doc.notes.map(function(n) {
-        return {id:n.id,title:n.title,body:n.body,revision:n.revision,
+    var result={version:doc.version,nextId:doc.nextId,notes:doc.notes.map(function(n) {
+        var row={id:n.id,title:n.title,body:n.body,revision:n.revision,
                 createdAtMs:n.createdAtMs,updatedAtMs:n.updatedAtMs};
+        if (doc.version===2) row.folderId=n.folderId;
+        return row;
     })};
+    if (doc.version===2) {
+        result.nextFolderId=doc.nextFolderId;
+        result.folders=doc.folders.map(function(f) {return {id:f.id,name:f.name,parentId:f.parentId,revision:f.revision};});
+    }
+    return result;
 }
 
 function parse(raw) {
@@ -103,9 +167,11 @@ function serialize(doc) {
     return raw.length <= MAX_FILE_LENGTH ? raw : null;
 }
 
-function create(doc,titleValue,bodyValue,nowMs) {
+function create(doc,titleValue,bodyValue,nowMs,folderId) {
     var check=validate(doc);
     if (!check.ok) return check;
+    if (folderId===undefined) folderId=null;
+    if (!validFolderTarget(doc,folderId)) return {ok:false,reason:"UNKNOWN_FOLDER"};
     var title=inputTitle(titleValue);
     var body=inputBody(bodyValue);
     if (!title) return {ok:false,reason:"INVALID_TITLE"};
@@ -117,6 +183,7 @@ function create(doc,titleValue,bodyValue,nowMs) {
     var next=clone(doc);
     next.notes.push({id:"n"+next.nextId,title:title,body:body,revision:1,
                      createdAtMs:nowMs,updatedAtMs:nowMs});
+    if (next.version===2) next.notes[next.notes.length-1].folderId=folderId;
     next.nextId++;
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
@@ -146,6 +213,7 @@ function update(doc,id,expectedRevision,titleValue,bodyValue,nowMs) {
     next.notes[index]={id:current.id,title:title,body:body,
                        revision:current.revision+1,
                        createdAtMs:current.createdAtMs,updatedAtMs:nowMs};
+    if (next.version===2) next.notes[index].folderId=current.folderId;
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
@@ -166,6 +234,95 @@ function remove(doc,id,expectedRevision,confirmed) {
     return {ok:true,reason:"",document:next};
 }
 
+// Upgrade only on the first explicit folder creation. Loading v1 never
+// rewrites the source. An older reader refuses v2 rather than dropping folders.
+function folderResult(next) {
+    var check=validate(next);
+    if (!check.ok) return check;
+    if (serialize(next)===null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
+    return {ok:true,reason:"",document:next};
+}
+function createFolder(doc,parentId,name) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    if (typeof name!=="string" || !validFolderName(name.trim()))
+        return {ok:false,reason:"INVALID_FOLDER_NAME"};
+    name=name.trim();
+    if (!validFolderTarget(doc,parentId)) return {ok:false,reason:"UNKNOWN_FOLDER"};
+    var next=clone(doc);
+    if (next.version===1) {
+        next.version=2; next.nextFolderId=1; next.folders=[];
+        next.notes.forEach(function(n) {n.folderId=null;});
+    }
+    if (next.folders.length>=MAX_FOLDERS) return {ok:false,reason:"FOLDER_CAPACITY"};
+    if (next.nextFolderId>=MAX_NEXT_ID) return {ok:false,reason:"FOLDER_ID_EXHAUSTED"};
+    if (folderDepth(next.folders,parentId)>=MAX_FOLDER_DEPTH)
+        return {ok:false,reason:"FOLDER_DEPTH_LIMIT"};
+    next.folders.push({id:"f"+next.nextFolderId++,name:name,parentId:parentId,revision:1});
+    return folderResult(next);
+}
+function renameFolder(doc,id,expectedRevision,name) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    var current=folderById(doc.folders,id);
+    if (!current) return {ok:false,reason:"UNKNOWN_FOLDER"};
+    if (current.revision!==expectedRevision) return {ok:false,reason:"STALE_REVISION"};
+    if (typeof name!=="string" || !validFolderName(name.trim()))
+        return {ok:false,reason:"INVALID_FOLDER_NAME"};
+    if (current.name===name.trim()) return {ok:false,reason:"NO_CHANGE"};
+    if (current.revision>=MAX_REVISION) return {ok:false,reason:"REVISION_EXHAUSTED"};
+    var next=clone(doc), row=folderById(next.folders,id);
+    row.name=name.trim(); row.revision++;
+    return folderResult(next);
+}
+function removeFolder(doc,id,expectedRevision,confirmed) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    var current=folderById(doc.folders,id);
+    if (!current) return {ok:false,reason:"UNKNOWN_FOLDER"};
+    if (current.revision!==expectedRevision) return {ok:false,reason:"STALE_REVISION"};
+    if (confirmed!==true) return {ok:false,reason:"CONFIRM_REQUIRED"};
+    if (doc.notes.some(function(n) {return n.folderId===id;}) ||
+            doc.folders.some(function(f) {return f.parentId===id;}))
+        return {ok:false,reason:"FOLDER_NOT_EMPTY"};
+    var next=clone(doc);
+    next.folders=next.folders.filter(function(f) {return f.id!==id;});
+    return folderResult(next);
+}
+function moveNote(doc,id,expectedRevision,folderId,nowMs) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    if (!validFolderTarget(doc,folderId)) return {ok:false,reason:"UNKNOWN_FOLDER"};
+    var index=doc.notes.findIndex(function(n) {return n.id===id;});
+    if (index<0) return {ok:false,reason:"UNKNOWN_ID"};
+    var current=doc.notes[index];
+    if (current.revision!==expectedRevision) return {ok:false,reason:"STALE_REVISION"};
+    if ((current.folderId||null)===folderId) return {ok:false,reason:"NO_CHANGE"};
+    if (current.revision>=MAX_REVISION) return {ok:false,reason:"REVISION_EXHAUSTED"};
+    if (!integerInRange(nowMs,current.updatedAtMs,Number.MAX_SAFE_INTEGER))
+        return {ok:false,reason:"INVALID_TIME"};
+    var next=clone(doc);
+    next.notes[index].folderId=folderId;
+    next.notes[index].revision++;
+    next.notes[index].updatedAtMs=nowMs;
+    return folderResult(next);
+}
+function folderPath(folders,id) {
+    var parts=[], count=0;
+    while (id!==null && id!=="" && count++<MAX_FOLDER_DEPTH) {
+        var f=folderById(folders,id);
+        if (!f) return "NOTES";
+        parts.unshift(f.name); id=f.parentId;
+    }
+    return ["NOTES"].concat(parts).join(" / ");
+}
+function folderRows(items,folders,parentId) {
+    return folders.filter(function(f) {return f.parentId===parentId;})
+        .sort(function(a,b) {return a.name.localeCompare(b.name)||a.id.localeCompare(b.id);})
+        .map(function(f) {return {kind:"folder",id:f.id,title:f.name,
+            preview:f.total+" NOTES // "+f.children+" FOLDERS"};})
+        .concat(items.filter(function(n) {return n.folderId===parentId;}));
+}
 function displayList(storageState,doc,issue) {
     var allowed=["ready","empty","loading","saving","error","unsupported"];
     var state=allowed.indexOf(storageState)>=0 ? storageState : "error";
@@ -174,7 +331,19 @@ function displayList(storageState,doc,issue) {
     var items=usable ? doc.notes.map(function(n) {
         var preview=n.body.replace(/\s+/g," ").trim().slice(0,MAX_PREVIEW_LENGTH);
         return {id:n.id,title:n.title,preview:preview,revision:n.revision,
-                updatedAtMs:n.updatedAtMs};
+                updatedAtMs:n.updatedAtMs,folderId:doc.version===2?n.folderId:null};
+    }) : [];
+    var folders=usable && doc.version===2 ? doc.folders.map(function(f) {
+        var count=0;
+        for (var i=0;i<doc.notes.length;++i) {
+            var id=doc.notes[i].folderId;
+            while (id!==null) {
+                if (id===f.id) {count++; break;}
+                id=folderById(doc.folders,id).parentId;
+            }
+        }
+        return {id:f.id,name:f.name,parentId:f.parentId,revision:f.revision,total:count,
+            children:doc.folders.filter(function(x){return x.parentId===f.id;}).length};
     }) : [];
     items.sort(function(a,b) {
         return b.updatedAtMs-a.updatedAtMs || b.revision-a.revision
@@ -186,7 +355,7 @@ function displayList(storageState,doc,issue) {
         error:state==="error" || state==="unsupported"
               ? String(issue || "STORAGE_UNAVAILABLE").slice(0,80) : "",
         total:items.length,
-        items:items
+        items:items,folders:folders
     };
 }
 
@@ -254,5 +423,5 @@ function detail(storageState,doc,id) {
         return null;
     var note=doc.notes.find(function(n) { return n.id===id; });
     return note ? {id:note.id,title:note.title,body:note.body,
-                   revision:note.revision,updatedAtMs:note.updatedAtMs} : null;
+                   revision:note.revision,updatedAtMs:note.updatedAtMs,folderId:doc.version===2?note.folderId:null} : null;
 }

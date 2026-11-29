@@ -96,3 +96,11 @@ assert "NotesPolicy.search(storageState,document,query)" in store
 assert "NotesPolicy.markdownPreview(bodyInput.text)" in editor
 assert "readOnly: true" in editor and "bodyInput.copy()" in editor
 assert "Qt.openUrlExternally" not in editor and "onLinkActivated" not in editor
+
+assert "function createFolder(parentId, name)" in store
+assert "function moveNote(id, revision, folderId)" in store
+assert "function createNoteInFolder(title, body, folderId)" in store
+assert "NotesPolicy.folderRows" in editor and "NotesPolicy.folderPath" in editor
+assert "notesStore.deleteFolder(folder.id,folder.revision,true)" in editor
+assert "notesStore.moveNote(openedId,openedRevision,id || null)" in editor
+assert "fileContextHidden" in editor

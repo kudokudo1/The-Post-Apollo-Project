@@ -158,3 +158,78 @@ for i in range(8):
 refuse(lambda:store.create_folder(con,parent,"Ninth"),"FOLDER_DEPTH_LIMIT")
 assert len(store.folder_catalog(con))==8
 con.close()
+
+
+# N3c search: actual contentless FTS5, literal query semantics and atomic updates.
+con=sqlite3.connect(":memory:")
+store.rehearse_import(con,fixtures[-1])
+def found(query,**kw):
+    cursor=0
+    ids=[]
+    while cursor is not None:
+        page=store.search(con,query,after=cursor,**kw)
+        assert all("body" not in row for row in page["items"])
+        ids.extend(row["id"] for row in page["items"])
+        next_cursor=page["nextAfter"]
+        assert next_cursor is None or next_cursor>cursor
+        cursor=next_cursor
+    return ids
+assert found("MARKDOWN")==["n1"]
+assert found("#FOREST")==["n1"]
+assert found("for")==["n1"]
+assert found("other",favorites=True)==[]
+assert found("🌲")==["n1"]
+assert found("**")==["n1"]
+assert found("absent")==[]
+# Ordinary long queries and tag filters must not read the bodies table.
+def no_body(action,a,b,c,e):
+    if action==sqlite3.SQLITE_READ and a=="bodies":
+        return sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK
+con.set_authorizer(no_body)
+assert found("markdown")==["n1"]
+assert found("#forest")==["n1"]
+assert found("",limit=1)==["n1","n2"]
+con.set_authorizer(None)
+n=store.create_note(con,"Straße","A literal \"quoted\" OR phrase\nnew line 🌲🌳🌴",120)
+assert found('"quoted"')==[n["id"]]
+assert found("OR phrase")==[n["id"]]
+assert found("new line")==[n["id"]]
+assert found("🌲🌳🌴")==[n["id"]]
+assert found("STRAẞE")==[n["id"]]
+assert found("line",limit=1)==[n["id"]]
+store.edit_note(con,n["id"],1,"Changed","fresh content",121)
+assert found("quoted")==[]
+assert found("fresh")==[n["id"]]
+con.execute("CREATE TEMP TRIGGER fail_search_edit BEFORE UPDATE ON bodies BEGIN SELECT RAISE(ABORT,'injected'); END")
+try:
+    store.edit_note(con,n["id"],2,"Nope","ghost term",122)
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("expected rollback")
+assert found("fresh")==[n["id"]] and found("ghost term")==[]
+con.execute("DROP TRIGGER fail_search_edit")
+store.set_metadata(con,n["id"],2,["architecture"],True,123)
+assert found("#architecture",favorites=True)==[n["id"]]
+assert found("archit")==[n["id"]]
+store.delete_note(con,n["id"],3,True)
+assert found("fresh")==[] and found("#architecture")==[]
+for i in range(40):
+    store.create_note(con,"Blank "+str(i),"nothing" if i<39 else "QZ",200+i)
+page=store.search(con,"qz")
+assert page["items"]==[] and page["nextAfter"] is not None
+assert found("qz",limit=1)==["n43"]
+assert found("n",limit=1)==found("n",limit=100)
+assert found("nothing",limit=7)==["n"+str(i) for i in range(4,43)]
+refuse(lambda:store.search(con,"x"*161),"INVALID_SEARCH")
+refuse(lambda:store.search(con,"a\x00b"),"INVALID_SEARCH")
+assert con.execute("SELECT body FROM note_search LIMIT 1").fetchone()[0] is None
+assert con.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+con.close()
+# Existing unmounted schema 1 is never silently upgraded.
+con=sqlite3.connect(":memory:")
+con.execute("PRAGMA user_version=1")
+refuse(lambda:store.search(con,"anything"),"UNSUPPORTED_SCHEMA")
+con.close()
+print("Notes N3c: indexed literal search, exact tags, favorites, short-page traversal and index rollback PASS")

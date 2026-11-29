@@ -73,21 +73,7 @@ jobs:
                 --auto-start=no --allow-interactive-authorization=no --no-pager \
                 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
                 GetNameOwner s org.freedesktop.systemd1 >"${RUNNER_TEMP}/kill-manager-owner.log" 2>&1; then
-              if grep -Eq '^s ":[0-9]+[.][0-9]+"
-          POST_APOLLO_MANAGER_CI=DISPOSABLE_ONLY python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-unit \
-            2>&1 | tee "${RUNNER_TEMP}/kill-user-manager.log"
-          systemd-run --user --wait --pipe --collect \
-            --unit="app-post-apollo-scope-harness-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.service" \
-            --slice=app.slice --property=RuntimeMaxSec=120 \
-            --working-directory="$GITHUB_WORKSPACE" --setenv=POST_APOLLO_MANAGER_CI=DISPOSABLE_ONLY \
-            /usr/bin/python3 -B tests/cpuplus/test_kill_user_manager_limits.py --disposable-user-scope \
-            2>&1 | tee -a "${RUNNER_TEMP}/kill-user-manager.log"
-          for kind in SERVICE SCOPE; do
-            for controller in CPU SWAP TASKS; do
-              grep -Fx "KILL_USER_MANAGER_${kind}_${controller}_REAL_ROUNDTRIP" "${RUNNER_TEMP}/kill-user-manager.log"
-            done
-          done
- "${RUNNER_TEMP}/kill-manager-owner.log"; then
+              if grep -Eq '^s ":[0-9]+[.][0-9]+"$' "${RUNNER_TEMP}/kill-manager-owner.log"; then
                 ready=1
                 break
               fi

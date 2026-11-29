@@ -14,6 +14,7 @@ import "widgets/notifications"
 
 import "services/weather"
 import "services/system"
+import "services/tesseract" as TesseractBackend
 import "services/kill" as KillBackend
 import "services/audio" as AudioOwner
 import qs.services.hub
@@ -1668,8 +1669,12 @@ PanelWindow {
         onToggleRequested: prismWindow.toggle()
     }
 
+    // One writer for the geometry preferences of all opted-in widgets.
+    TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
+
     PrismW {
         id: prismWindow
+        geometryStore: widgetGeometryStore
         screen: shellRoot.screen
         // The widget's frame/title/dividers share the mounted Prism button's
         // actual border identity. This is one binding, not a second palette.

@@ -1670,3 +1670,32 @@ test("K13a: legacy process ID remains reserved but all ordinary donor navigation
     assert.match(donor,/function setFavoritesFilterMode\(modeIndex\) \{[\s\S]*?thermalModeIndex, killModeIndex, systemModeIndex/);
     assert.match(donor,/function favoriteTaskRecord\(|FavoriteRecord\.taskRecord\(identity, liveEntry, killModeIndex\)/);
 });
+
+
+test("K13b: Favorite/COMBI normal graph reader preserves the original wrapper", () => {
+    const donor=read("widgets/AppControlW.qml");
+    const start=donor.indexOf("readHistory: function() {",donor.indexOf("id: legacyTaskMiniRenderer"));
+    const end=donor.indexOf("readMetricHistory:",start);
+    assert.ok(start>=0 && end>start);
+    const callback=donor.slice(start,end).trim().replace(/^readHistory:\s*/,"");
+    const wrapper={_favoriteRecord:true,_favoriteType:"task",_favoriteKey:"task|brave",_sourceItem:{pid:8,_taskRecord:true}};
+    const live={pid:9,_taskRecord:true};
+    const seen=[];
+    const controller={
+        liveTaskForMiniGraph(row){assert.equal(row,wrapper);return live;},
+        miniCpuHistory(row){seen.push(row);return [3,4];},
+        miniHunterHistoryForEntry(row){seen.push(row);return [8];}
+    };
+    const run=key=>new Function("taskGraphController","killMiniGraphBox","metricKey",
+        "return ("+callback+")()")(controller,{rowItem:wrapper,sourceItem:wrapper._sourceItem},key);
+    assert.deepEqual(run("normal"),[3,4]);
+    assert.equal(seen[0],wrapper);
+    assert.deepEqual(run("hunter"),[8]);
+    assert.equal(seen[1],live);
+    const switchStart=donor.indexOf("    function switchMode(");
+    const switchEnd=donor.indexOf("    function ",switchStart+10);
+    assert.ok(switchEnd>switchStart);
+    const switchBody=donor.slice(switchStart,switchEnd);
+    assert.doesNotMatch(switchBody,/newModeIndex\s*===\s*killModeIndex/);
+    assert.match(switchBody,/selectedModeIndex === favoritesModeIndex[\s\S]*?hasTaskFavorites\(\)[\s\S]*?refreshTaskManager\(\)/);
+});

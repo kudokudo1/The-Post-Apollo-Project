@@ -1058,7 +1058,6 @@ PanelWindow {
     readonly property var hunterOperationResults: hunterOperationController.results
     readonly property int hunterOperationCompleted: hunterOperationController.completed
     readonly property int hunterOperationTotal: hunterOperationController.total
-    readonly property var hunterPendingTargets: hunterOperationController.pendingTargets
     readonly property bool hunterOperationActive:
         hunterOperationPhase === "running"
     readonly property color hunterOperationAccent:
@@ -1139,14 +1138,10 @@ PanelWindow {
         const targetName = destructiveConfirmTargetName;
         const targetStartTicks = destructiveConfirmTargetStartTicks;
 
+        // Bulk review and dispatch are exclusively owned by CPU++.
+        // Reject a stale legacy confirmation rather than dispatching it.
         if (kind === "kill-all" || kind === "kill-hogs" || kind === "kill-mice") {
-            const captured = hunterPendingTargets.slice();
-            hunterOperationController.pendingTargets = [];
-            if (captured.length === 0) {
-                cancelDestructiveConfirm();
-                return;
-            }
-            startHunterOperation(kind, captured);
+            cancelDestructiveConfirm();
             return;
         }
 
@@ -1618,23 +1613,11 @@ PanelWindow {
         globalTaskActionController.executeProtectedTaskSignal(pid, expectedName, signalName, expectedStartTicks);
     }
 
-    function taskEligibleForKillAll(entry) {
-        return KillBackend.KillStore.taskEligibleForKillAll(entry);
-    }
 
-    function killAllEligibleTasks() {
-        return KillBackend.KillStore.killAllEligibleTasks();
-    }
 
 
  
-    function hunterTargetsFromRows(rows) {
-        return hunterOperationController.targetsFromRows(rows);
-    }
 
-    function hunterTargetIsFavorite(target) {
-        return hunterOperationController.targetIsFavorite(target);
-    }
 
     function hunterOperationLabel() {
         return hunterOperationController.operationLabel();
@@ -1675,9 +1658,6 @@ PanelWindow {
         return KillBackend.KillStore.acknowledgeCpuBulkReport();
     }
 
-    function startHunterOperation(kind, targets) {
-        hunterOperationController.start(kind, targets);
-    }
 
     function applyHunterOperationResult(result) {
         hunterOperationController.applyResult(result);

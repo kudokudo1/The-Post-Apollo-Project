@@ -219,7 +219,7 @@ ShellRoot {
         const g = store.graphController;
         const other = store.cpuGraphController;
         const a = {_taskRecord:true, pid:4321, startTicks:98765, comm:"synthetic",
-            cpuInstant:12, rss:2048, rssObserved:true, mem:3,
+            cpuInstant:12, rss:2048, rssObserved:true, mem:3, memObserved:true,
             ageSeconds:5, ioRate:1048576, ioRateObserved:true};
         const b = Object.assign({}, a, {startTicks:98766,cpuInstant:25});
         store.circularMiniCandidateEnabled = true;

@@ -175,9 +175,10 @@ Scope {
                 : String(fields[15] || "");
 
             const comm = String(fields[15] || "").trim();
-            const tickKey = "pid:" + String(pid);
-            const previousTick = previousTickSamples[tickKey];
-            const previousIo = previousIoSamples[tickKey];
+            const birthKnown = Number.isSafeInteger(startTicks) && startTicks > 0;
+            const tickKey = "pid:" + String(pid) + ":" + String(startTicks);
+            const previousTick = birthKnown ? previousTickSamples[tickKey] : null;
+            const previousIo = birthKnown ? previousIoSamples[tickKey] : null;
             let cpuInstant = Math.max(0, Number(fields[9] || 0));
             let ioReadRate = 0;
             let ioWriteRate = 0;
@@ -197,7 +198,7 @@ Scope {
             }
 
             cpuInstant = Math.max(0, Math.min(100, cpuInstant));
-            nextTickSamples[tickKey] = {
+            if (birthKnown) nextTickSamples[tickKey] = {
                 ticks: cpuTicks,
                 ms: nowMs
             };
@@ -217,7 +218,7 @@ Scope {
                 );
             }
 
-            nextIoSamples[tickKey] = {
+            if (birthKnown) nextIoSamples[tickKey] = {
                 read: ioReadBytes,
                 write: ioWriteBytes,
                 ms: nowMs
@@ -267,11 +268,11 @@ Scope {
              + "items=json.loads(sys.argv[1] if len(sys.argv)>1 else '[]')\n"
              + "clk=float(os.sysconf('SC_CLK_TCK'))\n"
              + "uptime=float(open('/proc/uptime','r',encoding='utf-8').read().split()[0])\n"
-             + "mem_total=1.0\n"
+             + "mem_total=None\n"
              + "try:\n"
              + "    for line in open('/proc/meminfo','r',encoding='utf-8'):\n"
              + "        if line.startswith('MemTotal:'):\n"
-             + "            mem_total=max(1.0,float(line.split()[1])); break\n"
+             + "            mem_total=float(line.split()[1]); break\n"
              + "except Exception: pass\n"
              + "rows=[]\n"
              + "def elapsed_text(seconds):\n"
@@ -287,12 +288,12 @@ Scope {
              + "        ticks=float(parts[11])+float(parts[12]); start=int(parts[19])\n"
              + "        expected=item.get('startTicks')\n"
              + "        if type(expected) is not int or start<=0 or start!=expected: continue\n"
-             + "        rss=0.0\n"
+             + "        rss=None\n"
              + "        try:\n"
              + "            for line in open(f'/proc/{pid}/status','r',encoding='utf-8'):\n"
              + "                if line.startswith('VmRSS:'): rss=float(line.split()[1]); break\n"
              + "        except Exception: pass\n"
-             + "        rb=0.0; wb=0.0\n"
+             + "        rb=None; wb=None\n"
              + "        try:\n"
              + "            for line in open(f'/proc/{pid}/io','r',encoding='utf-8'):\n"
              + "                if line.startswith('read_bytes:'): rb=float(line.split()[1])\n"
@@ -305,7 +306,8 @@ Scope {
              + "            except Exception: comm='PROCESS'\n"
              + "        final=open(f'/proc/{pid}/stat','r',encoding='utf-8').read().strip()\n"
              + "        if int(final[final.rfind(')')+2:].split()[19])!=start: continue\n"
-             + "        rows.append({'pid':pid,'startTicks':start,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':(rss/mem_total)*100.0,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0)})\n"
+             + "        mem=(rss/mem_total)*100.0 if rss is not None and mem_total is not None and mem_total>0 else None\n"
+             + "        rows.append({'pid':pid,'startTicks':start,'comm':comm,'ticks':ticks,'tickRate':clk,'read':rb,'write':wb,'rss':rss,'mem':mem,'ageSeconds':age,'elapsed':elapsed_text(age),'fallbackCpu':float(item.get('fallbackCpu',0) or 0)})\n"
              + "    except Exception:\n"
              + "        continue\n"
              + "print(json.dumps(rows,separators=(',',':')))\n";
@@ -361,8 +363,16 @@ Scope {
             const key = "pid:" + String(pid) + ":" + String(startTicks);
             const ticks = Math.max(0, Number(sample.ticks || 0));
             const tickRate = Math.max(1, Number(sample.tickRate || 100));
-            const readBytes = Math.max(0, Number(sample.read || 0));
-            const writeBytes = Math.max(0, Number(sample.write || 0));
+            const counterObserved = typeof sample.read === "number"
+                && Number.isFinite(sample.read) && sample.read >= 0
+                && typeof sample.write === "number"
+                && Number.isFinite(sample.write) && sample.write >= 0;
+            const readBytes = counterObserved ? sample.read : 0;
+            const writeBytes = counterObserved ? sample.write : 0;
+            const rssObserved = typeof sample.rss === "number"
+                && Number.isFinite(sample.rss) && sample.rss >= 0;
+            const memObserved = typeof sample.mem === "number"
+                && Number.isFinite(sample.mem) && sample.mem >= 0;
             const oldCpu = previousCpu[key];
             const oldIo = previousIo[key];
             let cpuInstant = Math.max(
@@ -370,6 +380,7 @@ Scope {
                 Math.min(100, Number(sample.fallbackCpu || 0))
             );
             let ioRate = 0;
+            let ioRateObserved = false;
 
             if (oldCpu && nowMs > Number(oldCpu.ms || 0)
                     && ticks >= Number(oldCpu.ticks || 0)) {
@@ -387,20 +398,21 @@ Scope {
                 );
             }
 
-            if (oldIo && nowMs > Number(oldIo.ms || 0)) {
+            if (counterObserved && oldIo && nowMs > Number(oldIo.ms || 0)
+                    && readBytes >= oldIo.read && writeBytes >= oldIo.write) {
                 const dt = Math.max(
                     0.001,
                     (nowMs - Number(oldIo.ms || 0)) / 1000.0
                 );
-                ioRate = Math.max(
-                    0,
-                    ((readBytes - Number(oldIo.read || 0))
-                     + (writeBytes - Number(oldIo.write || 0))) / dt
-                );
+                ioRate = ((readBytes - oldIo.read) + (writeBytes - oldIo.write)) / dt;
+                ioRateObserved = Number.isFinite(ioRate);
+                if (!ioRateObserved) ioRate = 0;
             }
 
             nextCpu[key] = { ticks: ticks, ms: nowMs };
-            nextIo[key] = {
+            // A denied read breaks the rate baseline. A later successful
+            // read must establish a fresh baseline instead of bridging a gap.
+            if (counterObserved) nextIo[key] = {
                 read: readBytes,
                 write: writeBytes,
                 ms: nowMs
@@ -416,9 +428,12 @@ Scope {
                 label: String(sample.comm || "PROCESS"),
                 cpu: cpuInstant,
                 cpuInstant: cpuInstant,
-                mem: Math.max(0, Number(sample.mem || 0)),
-                rss: Math.max(0, Number(sample.rss || 0)),
+                mem: memObserved ? sample.mem : 0,
+                memObserved: memObserved,
+                rss: rssObserved ? sample.rss : 0,
+                rssObserved: rssObserved,
                 ioRate: ioRate,
+                ioRateObserved: ioRateObserved,
                 elapsed: String(sample.elapsed || ""),
                 ageSeconds: Math.max(0, Number(sample.ageSeconds || 0))
             });

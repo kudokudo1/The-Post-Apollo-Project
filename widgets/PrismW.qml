@@ -5,7 +5,6 @@ import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/prism/PrismIndex.js" as PrismIndex
 import "../components"
-import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 
 // PRISM // One reusable widget chassis, no separate dictionary data yet.
 // Geometry follows TASKS' three portrait levels. Its height cannot exceed
@@ -14,15 +13,6 @@ PanelWindow {
     id: root
     objectName: "prismWindow"
     property bool menuOpen: false
-    property var spatialRouter: null
-    // Standalone previews use the same local adapter. A mounted router's
-    // refusal never falls through to a second executor.
-    function submitSpatial(operation, args) {
-        const result = spatialRouter
-            ? spatialRouter.request("prism", operation, args)
-            : SpatialPolicy.dispatch(SpatialPolicy.localBackend(root, null), "prism", operation, args);
-        return result.accepted === true;
-    }
     property string chassisLevel: "compact"
     // The owning shell binds this to the actual Prism dock border color.
     property color prismBorderColor: Colors.white
@@ -259,10 +249,10 @@ PanelWindow {
         return false;
     }
     function expandChassis() {
-        return submitSpatial("size", {level: TasksChassisPolicy.step(chassisLevel, 1)});
+        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, 1));
     }
     function collapseChassis() {
-        return submitSpatial("size", {level: TasksChassisPolicy.step(chassisLevel, -1)});
+        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, -1));
     }
 
     implicitWidth: frameWidth + glowGutter * 2
@@ -385,10 +375,10 @@ PanelWindow {
                     var dx = mouse.x - pressX;
                     var dy = mouse.y - pressY;
                     var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
-                    if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
+                    if (mouse.button === Qt.RightButton && !moved) root.resetPosition();
                     else if (mouse.button === Qt.LeftButton && moved)
-                        root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
-                            y: captured.screenHeight - captured.bottom - captured.height + dy});
+                        root.requestPosition(captured.left + dx,
+                            captured.screenHeight - captured.bottom - captured.height + dy);
                 }
             }
 
@@ -516,11 +506,10 @@ PanelWindow {
                   + " // X " + root.positionLeft + " / Y "
                   + (root.usableScreenHeight - root.positionBottom - root.implicitHeight)
             onPositionRequested: function(horizontal, vertical) {
-                if (!descendantOpen && root.screen) root.submitSpatial("preset", {
-                    output: root.screen.name, horizontal: horizontal, vertical: vertical});
+                if (!descendantOpen) root.requestPositionPreset(horizontal, vertical);
             }
             onPositionResetRequested: {
-                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.submitSpatial("reset", {});
+                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.resetPosition();
             }
             sizeOptions: [
                 { id: "compact", label: "COMPACT" },
@@ -528,7 +517,7 @@ PanelWindow {
                 { id: "large", label: "LARGE" }
             ]
             onSizeRequested: function(level) {
-                if (!descendantOpen) root.submitSpatial("size", {level: level});
+                if (!descendantOpen) root.requestChassisLevel(level);
             }
             onCloseRequested: root.tesseractOpen = false
         }

@@ -70,7 +70,7 @@ test("Prism movement is title-only, explicit and release-only",()=>{
     assert.match(drag,/if \(!root\.positionDragStillCurrent\(captured\)\) return/);
     assert.match(drag,/mouse\.button === Qt\.LeftButton && moved/);
     assert.match(drag,/captured\.screenHeight - captured\.bottom - captured\.height \+ dy/);
-    assert.match(drag,/mouse\.button === Qt\.RightButton && !moved\) root\.submitSpatial\("reset", \{\}\)/);
+    assert.match(drag,/mouse\.button === Qt\.RightButton && !moved\) root\.resetPosition/);
     assert.doesNotMatch(drag,/onPositionChanged|drag\.target/);
 });
 
@@ -106,7 +106,6 @@ test("Prism owner enforces independent locks for every geometry mutation",()=>{
     };
     const api=Function("state","with(state){"+declarations+
         ";return {requestPosition,resetPosition,setGeometryLocks,requestPositionPreset,positionDragSnapshot,requestChassisLevel,expandChassis,collapseChassis};}")(state);
-    state.submitSpatial = (op, args) => op === "size" && api.requestChassisLevel(args.level);
     assert.equal(api.setGeometryLocks(true,false),true);
     assert.deepEqual(state.requestedPosition,{x:300,y:100,output:"DP-test"});
     assert.equal(api.requestPosition(500,120),false);

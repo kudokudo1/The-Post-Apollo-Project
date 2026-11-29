@@ -108,7 +108,7 @@ assert "managementEnabled: true" in company
 assert "root.expandChassis();" in company and "root.collapseChassis();" in company
 assert "TesseractMenu {" in company
 assert "currentSize: root.chassisLevel" in company
-assert 'root.submitSpatial("size", {level: level})' in company
+assert "root.requestChassisLevel(level)" in company
 assert "CompanyChassisPolicy.levels.map" in company
 assert "if (!companyTesseractMenu.closeDescendant())" in company
 assert "positionSupported: true" not in company

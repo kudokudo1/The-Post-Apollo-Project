@@ -18,7 +18,6 @@ test("actual owner size handlers reject invalid and closed requests",()=>{
     const src=q.slice(q.indexOf("    function requestChassisLevel("),q.indexOf("    onMenuOpenChanged:"));
     const state={menuOpen:true,chassisLevel:"standard",CompanyChassisPolicy:policy};
     const api=Function("state","with(state){"+src+";return {requestChassisLevel,expandChassis,collapseChassis};}")(state);
-    state.submitSpatial = (op, args) => op === "size" && api.requestChassisLevel(args.level);
     assert.equal(api.expandChassis(),true);
     assert.equal(state.chassisLevel,"fullscreen");
     assert.equal(api.expandChassis(),true);
@@ -41,7 +40,7 @@ test("Company shared menu is dimensions-only and preserves native map owner",()=
     assert.match(q,/hostWidth: companyFrame.width/);
     assert.match(q,/hostHeight: companyFrame.height/);
     assert.match(q,/currentSize: root.chassisLevel/);
-    assert.match(q,/if \(!descendantOpen\) root.submitSpatial\("size", \{level: level\}\)/);
+    assert.match(q,/if \(!descendantOpen\) root.requestChassisLevel\(level\)/);
     assert.doesNotMatch(q,/positionSupported: true|lockSupported: true|persistenceSupported: true|lifecycleSupported: true/);
     assert.match(q,/active: root.coverageLoaded/);
     assert.match(q,/bridgeEnabled: root.vectorBridgeOptIn/);

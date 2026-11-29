@@ -131,6 +131,24 @@ function readProcess(bank, row, metric) {
            ? Ring.snapshot(ring) : [];
 }
 
+// Ranking needs two scalars, not a copied chronological frame.
+// The last sixteen values are counted by logical ring index after wrap.
+function cpuStats(bank, row) {
+    const key = exactKey(row);
+    const record = key && bank.processes[key];
+    const ring = record && record.miniCpu;
+    if (!ring || !ring.size) return null;
+    let peak = 0;
+    let total = 0;
+    const tail = Math.max(0, ring.size - 16);
+    for (let i = 0; i < ring.size; i++) {
+        const value = ring.slots[(ring.start + i) % ring.capacity];
+        peak = Math.max(peak, value);
+        if (i >= tail) total += value;
+    }
+    return {peak: peak, average: total / (ring.size - tail)};
+}
+
 function readFavorite(bank, id) {
     const normalized = String(id || "").trim().toLowerCase();
     const ring = bank.favorites[normalized];

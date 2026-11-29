@@ -85,3 +85,51 @@ test('old or repeated batch cannot overwrite current state; retained gap resets 
   assert.equal(bankApi.appendBatch(bank,[a],[sample(a,3)],[],12),true);
   assert.deepEqual(bankApi.readProcess(bank,a,'cpu'),[3]);
 });
+
+test('Hunter scalars match chronological peak and trailing sixteen mean without snapshots',()=>{
+  let reads=0;
+  const counted={...Ring,snapshot(b){reads++;return Ring.snapshot(b);}};
+  const api=new Function('Ring',read('MiniHistoryBank.js').replace(/^\.import[^\n]*\n/m,'')+
+    'return {create,appendBatch,cpuStats};')(counted);
+  for(const cap of [1,16,48,132]){
+    const bank=api.create(cap), expected=[];
+    assert.equal(api.cpuStats(bank,a),null);
+    for(let n=1;n<=cap*4;n++){
+      const value=(n*17)%103;
+      api.appendBatch(bank,[a],[sample(a,value)],[],n);
+      expected.push(Math.min(100,value));if(expected.length>cap)expected.shift();
+      const stats=api.cpuStats(bank,a),tail=expected.slice(-16);
+      assert.equal(stats.peak,Math.max(...expected));
+      assert.equal(stats.average,tail.reduce((x,y)=>x+y,0)/tail.length);
+      assert.equal(api.cpuStats(bank,reused),null);
+    }
+    api.appendBatch(bank,[a],[],[],cap*4+1);
+    assert.equal(api.cpuStats(bank,a),null);
+  }
+  assert.equal(reads,0);
+});
+test('explicit Favorite wrapper preserves identity across reuse, ordinary reader does not aggregate',()=>{
+  const source=fs.readFileSync(path.join(root,'services/kill/TaskGraphController.qml'),'utf8');
+  const from=source.indexOf('    function sourceItem('),until=source.indexOf('    // Hidden state',from);
+  const readers=source.indexOf('    function miniCpuHistoryByIdentity('),end=source.indexOf('    function miniHunterHistoryForEntry(',readers);
+  const readApi=new Function('rows','bank','api',
+    'const circularMiniEnabled=true;'+source.slice(from,until)+
+    'const miniTaskLookup=buildMiniTaskLookup(rows);'+
+    'const circularProcessHistory=(r,m)=>api.readProcess(bank,r,m);'+
+    'const circularFavoriteHistory=id=>api.readFavorite(bank,id);'+source.slice(readers,end)+
+    'return {miniCpuHistory,liveTaskForMiniGraph};');
+  const bank=bankApi.create(48);
+  const old={...a,_taskRecord:true,cpu:3};
+  const current={...reused,comm:'different',_taskRecord:true,cpu:50};
+  const other={...b,_taskRecord:true,cpu:12};
+  append(bank,[old,other],[sample(old,3),sample(other,12)],[]);
+  append(bank,[current,other],[sample(current,50),sample(other,13)],[old]);
+  const favorite={_favoriteRecord:true,_favoriteType:'task',_favoriteKey:'task|brave',_sourceItem:old};
+  const api=readApi([current,other],bank,bankApi);
+  assert.equal(api.liveTaskForMiniGraph(favorite),other);
+  assert.deepEqual(api.miniCpuHistory(favorite),[12,13]);
+  assert.deepEqual(api.miniCpuHistory(current),[50,50]);
+  assert.deepEqual(api.miniCpuHistory({...old,startTicks:999}),[]);
+  const noLive=readApi([current],bank,bankApi);
+  assert.deepEqual(noLive.miniCpuHistory(favorite),[12,13]);
+});

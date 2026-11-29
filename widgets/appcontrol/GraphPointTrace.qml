@@ -30,7 +30,7 @@ Item {
             if (!ctx) return
             ctx.reset()
             ctx.clearRect(0, 0, width, height)
-            if (!root.visible || root.width <= 0 || root.height <= 0) return
+            if (!root.visible || root.width <= 0 || root.height <= 0 || !Array.isArray(root.points)) return
             ctx.translate(bleed, bleed)
             TracePaint.drawPointTrace(ctx, root.points, root.width, root.height,
                 root.slotCount, root.accent, 2.0, root.fillExtra, root.fillOpacity,
@@ -38,7 +38,7 @@ Item {
         }
     }
     function refresh() {
-        if (visible && surface.available) surface.requestPaint()
+        if (visible && surface && surface.available) surface.requestPaint()
     }
     onPointsChanged: refresh()
     onAccentChanged: refresh()

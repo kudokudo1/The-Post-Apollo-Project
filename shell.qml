@@ -213,6 +213,13 @@ PanelWindow {
         }
     }
 
+    // One spatial request executor for the enrolled Tesseract widgets.
+    TesseractBackend.SpatialRequestRouter {
+        id: spatialRouter
+        prismOwner: prismWindow
+        companyOwner: companyNetworkWindow
+    }
+
     // Single ownership coordinator for the initial Git/Hospital pilot.
     // Existing property readers remain compatible with the shared owner.
     KeyboardOwnershipCoordinator {
@@ -1109,6 +1116,7 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                spatialRouter: spatialRouter
                 screen: shellRoot.screen
                 dockCenterX: shellRoot.margins.left + leftModules.x
                              + companyNetworkHost.x + companyNetworkButton.width / 2
@@ -1674,6 +1682,7 @@ PanelWindow {
 
     PrismW {
         id: prismWindow
+        spatialRouter: spatialRouter
         geometryStore: widgetGeometryStore
         screen: shellRoot.screen
         // The widget's frame/title/dividers share the mounted Prism button's

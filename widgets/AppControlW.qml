@@ -252,8 +252,6 @@ PanelWindow {
         if (pendingFavoriteSelection
                 && selectedModeIndex!==pendingFavoriteSelection.mode)
             clearFavoriteNavigation();
-        if (menuOpen && selectedModeIndex === killModeIndex)
-            fireKillRailOnce();
         scheduleRunKillProbe();
         scheduleWindowAudioProbe();
         scheduleAppAudioProbe();
@@ -275,16 +273,8 @@ PanelWindow {
     }
 
     // Kill/Hunter expressions are event-driven, not blink cycles.
-    property bool killRailFirePulse: false
     property bool favoritesKillFilterFirePulse: false
     property int favoritesKillViewFireMode: -1
-
-    Timer {
-        id: killRailFireTimer
-        interval: 420
-        repeat: false
-        onTriggered: appControlWindow.killRailFirePulse = false
-    }
 
     Timer {
         id: favoritesKillFilterFireTimer
@@ -298,11 +288,6 @@ PanelWindow {
         interval: 420
         repeat: false
         onTriggered: appControlWindow.favoritesKillViewFireMode = -1
-    }
-
-    function fireKillRailOnce() {
-        killRailFirePulse = true;
-        killRailFireTimer.restart();
     }
 
     function fireFavoritesKillViewOnce(viewMode) {
@@ -1073,7 +1058,6 @@ PanelWindow {
     readonly property var hunterOperationResults: hunterOperationController.results
     readonly property int hunterOperationCompleted: hunterOperationController.completed
     readonly property int hunterOperationTotal: hunterOperationController.total
-    readonly property var hunterPendingTargets: hunterOperationController.pendingTargets
     readonly property bool hunterOperationActive:
         hunterOperationPhase === "running"
     readonly property color hunterOperationAccent:
@@ -1154,14 +1138,10 @@ PanelWindow {
         const targetName = destructiveConfirmTargetName;
         const targetStartTicks = destructiveConfirmTargetStartTicks;
 
+        // Bulk review and dispatch are exclusively owned by CPU++.
+        // Reject a stale legacy confirmation rather than dispatching it.
         if (kind === "kill-all" || kind === "kill-hogs" || kind === "kill-mice") {
-            const captured = hunterPendingTargets.slice();
-            hunterOperationController.pendingTargets = [];
-            if (captured.length === 0) {
-                cancelDestructiveConfirm();
-                return;
-            }
-            startHunterOperation(kind, captured);
+            cancelDestructiveConfirm();
             return;
         }
 
@@ -1633,26 +1613,11 @@ PanelWindow {
         globalTaskActionController.executeProtectedTaskSignal(pid, expectedName, signalName, expectedStartTicks);
     }
 
-    function taskEligibleForKillAll(entry) {
-        return KillBackend.KillStore.taskEligibleForKillAll(entry);
-    }
 
-    function killAllEligibleTasks() {
-        return KillBackend.KillStore.killAllEligibleTasks();
-    }
 
-    function requestKillAllEligibleTasks() {
-        globalTaskActionController.requestKillAllEligibleTasks();
-    }
 
  
-    function hunterTargetsFromRows(rows) {
-        return hunterOperationController.targetsFromRows(rows);
-    }
 
-    function hunterTargetIsFavorite(target) {
-        return hunterOperationController.targetIsFavorite(target);
-    }
 
     function hunterOperationLabel() {
         return hunterOperationController.operationLabel();
@@ -1693,9 +1658,6 @@ PanelWindow {
         return KillBackend.KillStore.acknowledgeCpuBulkReport();
     }
 
-    function startHunterOperation(kind, targets) {
-        hunterOperationController.start(kind, targets);
-    }
 
     function applyHunterOperationResult(result) {
         hunterOperationController.applyResult(result);
@@ -1846,98 +1808,6 @@ PanelWindow {
         return KillBackend.KillStore.hunterMouseCandidates();
     }
 
-    function bulkTaskConfirmList(rows) {
-        return rows.map(function(entry) {
-            const reason = hunterMetricReason(entry);
-            return "• " + String(entry.comm || entry.name || "PROCESS")
-                   + "  [PID " + String(entry.pid || "?") + "]"
-                   + (reason ? "  •  " + reason : "");
-        }).join("\n");
-    }
-
-    function hunterMouseReason(entry) {
-        const age = hunterFormatAge(taskElapsedSeconds(entry && entry.elapsed || ""));
-        const avg = hunterTaskAverage(entry);
-        return "MOUSE CANDIDATE • " + age
-               + " • NO TTY • LEAF • CPU " + avg.toFixed(2) + "%";
-    }
-
-    function bulkMouseConfirmList(rows) {
-        return rows.map(function(entry) {
-            return "• " + String(entry.comm || entry.name || "PROCESS")
-                   + "  [PID " + String(entry.pid || "?") + "]"
-                   + "  •  " + hunterMouseReason(entry);
-        }).join("\n");
-    }
-
-    function requestKillHogs() {
-        // Repeated clicks during an active hunt or unacknowledged report
-        // reopen the single shared window and never send another TERM.
-        if (hunterOperationPhase !== "idle") {
-            showHunterOperationWindow();
-            return;
-        }
-
-        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
-            return;
-
-        const rows = hunterHogCandidates();
-        if (rows.length === 0)
-            return;
-
-        const captured = hunterTargetsFromRows(rows);
-        openDestructiveConfirm(
-            "kill-hogs",
-            "⚠︎ (-_•)デ╾━  ₍˄·͈⚇·͈˄₎  CONFIRM KILL HOGS  ⚠︎",
-            "HUNTER WILL TERMINATE THESE " + String(rows.length)
-            + " HIGH-PRESSURE PROCESSES:\n\n"
-            + bulkTaskConfirmList(rows)
-            + "\n\nFAVORITED PROCESSES ARE EXCLUDED AND RE-CHECKED "
-            + "BEFORE HUNTER FIRES. A NEW FAVORITE IS LET LOOSE AND "
-            + "REPORTED.\n\n"
-            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
-            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
-            "KILL HOGS"
-        );
-        hunterOperationController.pendingTargets = captured;
-        destructiveConfirmTargetPids = rows.map(function(entry) {
-            return Number(entry.pid || 0);
-        });
-    }
-
-    function requestKillMice() {
-        if (hunterOperationPhase !== "idle") {
-            showHunterOperationWindow();
-            return;
-        }
-        if (cpuBulkReview || destructiveConfirmOpen || hubProcessActionGate.pending || hubProcessActionGate.busy)
-            return;
-
-        const rows = hunterMouseCandidates();
-        if (rows.length === 0)
-            return;
-
-        const captured = hunterTargetsFromRows(rows);
-        openDestructiveConfirm(
-            "kill-mice",
-            "⚠︎ (-_•)デ╾━  (ᐢ..ᐢ)౨  CONFIRM KILL MICE  ⚠︎",
-            "HUNTER FOUND THESE DETACHED, NONINTERACTIVE, IDLE LEAF PROCESSES:\n\n"
-            + bulkMouseConfirmList(rows)
-            + "\n\nACTIVE GUI APP TREES, BROWSERS/ELECTRON HELPERS, DOWNLOAD/TRANSFER "
-            + "TOOLS, SHELL/TTY TREES, PROMPT HELPERS, PORTALS, AUDIO/SESSION "
-            + "SERVICES, FLATPAK AND CONTAINER INFRASTRUCTURE ARE PROTECTED.\n\n"
-            + "FAVORITED PROCESSES ARE ALSO EXCLUDED AND RE-CHECKED BEFORE "
-            + "HUNTER FIRES; A NEW FAVORITE IS LET LOOSE AND REPORTED.\n\n"
-            + "EACH CAPTURED PID IS SENT SIGTERM ONCE. "
-            + "SURVIVORS ARE REPORTED; THEY ARE NOT RETRIED AUTOMATICALLY.",
-            "KILL MICE"
-        );
-        hunterOperationController.pendingTargets = captured;
-        destructiveConfirmTargetPids = rows.map(function(entry) {
-            return Number(entry.pid || 0);
-        });
-    }
-
     function selectedTaskIsFrozen() {
         return processPresentationController.isFrozen();
     }
@@ -2002,42 +1872,6 @@ PanelWindow {
 
     // Exact visible spacing between app rows and their neighboring edges.
     property int appSelectorRowGap: 6
-
-    // Only the KILL selector uses the shared process card. Other selector
-    // modes (including wrapped Favorites) retain their existing delegate.
-    QtObject {
-        id: appKillRowController
-        readonly property int killViewMode: appControlWindow.killViewMode
-        readonly property int killViewHunter: appControlWindow.killViewHunter
-        readonly property int hunterMetricMode: appControlWindow.hunterMetricMode
-        readonly property int hunterMetricCombined: appControlWindow.hunterMetricCombined
-        readonly property string metricKey: ["combined","cpu","mem","io","age"][hunterMetricMode]
-        readonly property int miniHistoryRevision: appControlWindow.taskMiniDisplayRevision
-        readonly property int miniHistoryLimit: appControlWindow.taskMiniHistoryLimit
-        readonly property int miniScrollDuration: appControlWindow.taskMiniGraphScrollDuration
-        readonly property var miniGeometry: graphHistory
-        function isProtected(row) { return appControlWindow.taskRequiresDangerUnlock(row); }
-        function hunterMetricAccent() { return appControlWindow.hunterMetricAccent(); }
-        function taskGlyph(row) { return appControlWindow.monitorResultIcon(row); }
-        function lockMode(row,action) { return appControlWindow.taskDangerUnlockMode(row); }
-        function taskDisplayName(row) { return appControlWindow.resultDisplayName(row,appControlWindow.killModeIndex); }
-        function taskRowMetric(row) {
-            if (killViewMode === killViewHunter) return appControlWindow.hunterMetricReason(row);
-            return "CPU " + Number(row.cpu || 0).toFixed(1) + "% • MEM " + Number(row.mem || 0).toFixed(1) + "%";
-        }
-        function isTaskFavorite(row) { return appControlWindow.isFavoriteItem(row,appControlWindow.killModeIndex); }
-        function toggleTaskFavorite(row) { appControlWindow.toggleFavorite(row,appControlWindow.killModeIndex); }
-        function miniHistory(row,key) {
-            const live = taskGraphController.liveTaskForMiniGraph(row) || row;
-            return key === "normal"
-                ? taskGraphController.miniCpuHistoryByIdentity(taskGraphController.identityForEntry(row),live)
-                : taskGraphController.miniHunterHistoryForMetric(live,key);
-        }
-        function miniRange(key) { return key === "io" ? 0.25 : key === "age" ? 1.0 : 5.0; }
-        function miniMetricRange(key) { return appControlWindow.hunterMetricRangeForKey(key); }
-    }
-
-
 
     // Keep the selected application stable while cycling through modes.
     property string rememberedAppKey: ""
@@ -11874,13 +11708,6 @@ PanelWindow {
                     keyboardSelected: isRailCursor
                     customPrimaryGlowSource: modeSymbol
                     customLabelGlowSource: modeLabel
-                    // KILL swaps between differently sized Unicode faces.
-                    // Keep its sampled glow in the same moving local wrapper
-                    // as the face so both recenter together (not a stale
-                    // cross-parent mapToItem projection).
-                    primaryGlowHost:
-                        index === appControlWindow.killModeIndex
-                        ? modeSymbol.parent : null
                     primaryGlowEnabled: index !== appControlWindow.thermalModeIndex
                     bordered: false
                     readonly property bool isSelected: selected
@@ -11911,8 +11738,6 @@ PanelWindow {
                             appControlWindow.favoritesFaceClickPulse = true;
                             favoritesFaceClickPulseTimer.restart();
                         }
-                        if (index === appControlWindow.killModeIndex)
-                            appControlWindow.fireKillRailOnce();
                         appControlWindow.modeRailFocused = false;
                         appControlWindow.modeRailCursorIndex = index;
                         appControlWindow.switchMode(index, false);
@@ -11945,13 +11770,6 @@ PanelWindow {
                                        : appControlWindow.favoritesFaceBlinking
                                        ? "(˵-ᴗ-˵)"
                                        : modelData.symbol)
-                                    : index === appControlWindow.killModeIndex
-                                    ? (modeButton.isPressed || appControlWindow.killRailFirePulse
-                                       ? "(=ᗜ=)デ╾━ ๋࣭⭑"
-                                       : modeButton.isHovered
-                                         || (appControlWindow.menuOpen && modeButton.isSelected)
-                                       ? "ദ്ദി(-_•)︻デ═一"
-                                       : "(-_•)︻デ═一")
                                     : modelData.symbol
 
                                 font.pixelSize:
@@ -12748,9 +12566,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.bottomSelectorHeight
                 : 0
 
             // Permanent viewport gap: no app row can ever touch the
@@ -12777,9 +12592,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height + 8
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.topSelectorHeight + 8
                 : 8
 
             clip: true
@@ -12849,48 +12661,11 @@ PanelWindow {
                     && appControlWindow.hoveredResultIndex === index
                 z: isSelected || isHovered ? 10 : 0
 
-                Loader {
-                    id: sharedKillRow
-                    anchors.fill: parent
-                    active: appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-                        && !!resultDelegate.modelData && !!resultDelegate.modelData._taskRecord
-                    sourceComponent: ProcessTargetRow {
-                        entry: resultDelegate.modelData
-                        controller: appKillRowController
-                        // Keep a small margin for edge glow while scrolling.
-                        presentationActive: appControlWindow.menuOpen
-                            && resultDelegate.y + resultDelegate.height + 12 > resultList.contentY
-                            && resultDelegate.y - 12 < resultList.contentY + resultList.height
-                        selected: resultDelegate.isSelected
-                        hovered: resultDelegate.isHovered
-                        leftInset: appControlWindow.appSelectorRowGap
-                        rightInset: (resultList.width - resultScrollTrack.x) + appControlWindow.appSelectorRowGap
-                        onSelectedRequested: {
-                            appControlWindow.modeRailFocused = false;
-                            appControlWindow.detailFocused = false;
-                            appControlWindow.keyboardActive = false;
-                            appControlWindow.hoveredResultIndex = resultDelegate.index;
-                            appControlWindow.selectedResultIndex = resultDelegate.index;
-                            appControlWindow.resetDetailActionSelection();
-                            appControlWindow.activateSelectedResult();
-                        }
-                        onFavoriteHovered: {
-                            appControlWindow.keyboardActive = false;
-                            appControlWindow.modeRailFocused = false;
-                            appControlWindow.detailFocused = false;
-                            appControlWindow.hoveredResultIndex = resultDelegate.index;
-                            appControlWindow.selectedResultIndex = resultDelegate.index;
-                        }
-                        onFavoriteSelectedRequested: appControlWindow.selectedResultIndex = resultDelegate.index
-                    }
-                }
-
-                // The old multi-mode card is not a hidden sibling of the
-                // shared KILL card. Instantiate it only for the other modes.
+                // The remaining modes share the existing multi-mode card.
                 Loader {
                     id: legacyResultRow
                     anchors.fill: parent
-                    active: !sharedKillRow.active
+                    active: appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex
                     sourceComponent: Item {
                         Rectangle {
                     id: resultButton
@@ -12966,9 +12741,8 @@ PanelWindow {
                         readonly property var sourceItem: {
                             // Make the revision an explicit dependency so this
                             // binding re-resolves the live row on every snapshot.
-                            // The shared KILL row owns its own live display.
-                            // A hidden legacy row must not subscribe to graph ticks.
-                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                            // Closed rows must not subscribe to graph ticks.
+                            if (!appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return appControlWindow.favoriteSourceItem(rowItem) || rowItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
@@ -12977,7 +12751,7 @@ PanelWindow {
                                    || rowItem;
                         }
                         readonly property bool showingTask:
-                            !sharedKillRow.active && sourceMode === appControlWindow.killModeIndex
+                            sourceMode === appControlWindow.killModeIndex
                             && taskIdentity.length > 0
                         readonly property color accent:
                             appControlWindow.selectedModeIndex
@@ -13741,7 +13515,7 @@ PanelWindow {
                             // Force this binding to re-resolve on every task
                             // snapshot. FAVORITES wrappers do not themselves
                             // own live CPU/MEM/PID fields.
-                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                            if (!appControlWindow.menuOpen
                                     || sourceMode !== appControlWindow.killModeIndex)
                                 return sourceItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
@@ -15565,21 +15339,6 @@ PanelWindow {
         }
 
         // ========================================================
-        // KILL / HUNTER CONTROLS
-        // ========================================================
-
-        HunterControls {
-            id: killHunterControls
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: searchHeader.bottom
-            anchors.bottom: parent.bottom
-            controller: appControlWindow
-
-            onFocusSearchRequested: searchInput.forceActiveFocus()
-        }
-
-        // ========================================================
         // THERMAL / FAN VIEW SELECTOR
         // ========================================================
         ThermalViewSelector {
@@ -17298,9 +17057,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.thermalModeIndex
                 ? thermalViewSelector.height
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.topSelectorHeight
                 : 0
             anchors.bottomMargin:
                 appControlWindow.selectedModeIndex
@@ -17312,9 +17068,6 @@ PanelWindow {
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.appsModeIndex
                 ? appLaunchSelector.height + 4
-                : appControlWindow.selectedModeIndex
-                  === appControlWindow.killModeIndex
-                ? killHunterControls.bottomSelectorHeight + 4
                 : 4
             anchors.rightMargin: 3
 
@@ -27684,10 +27437,8 @@ PanelWindow {
             appControlWindow.hiddenFaceBlinking = false;
             appControlWindow.hiddenFaceDoubleBlinkPending = false;
 
-            killRailFireTimer.stop();
             favoritesKillFilterFireTimer.stop();
             favoritesKillViewFireTimer.stop();
-            appControlWindow.killRailFirePulse = false;
             appControlWindow.favoritesKillFilterFirePulse = false;
             appControlWindow.favoritesKillViewFireMode = -1;
         }

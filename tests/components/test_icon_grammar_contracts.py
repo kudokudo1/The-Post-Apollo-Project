@@ -40,10 +40,11 @@ assert 'return "⌁";' in app
 
 # Click pulse, menu ownership, and background operation are distinct.
 rail = region(app, "id: modeRail", "id: searchHeader")
-assert 'killRailFirePulse' in rail
-assert 'appControlWindow.fireKillRailOnce()' in rail
-assert '(=ᗜ=)デ╾━' in rail
-assert 'ദ്ദി(-_•)︻デ═一' in rail
+# Standalone KILL rail retired; the Favorites and Hunter controls retain their artwork.
+assert 'killRailFirePulse' not in rail
+assert 'appControlWindow.fireKillRailOnce()' not in rail
+assert '(=ᗜ=)デ╾━' not in rail
+assert 'ദ്ദി(-_•)︻デ═一' not in rail
 assert 'favoritesKillFilterFirePulse' in app
 assert 'favoritesKillViewFireMode' in app
 assert 'fireFavoritesKillViewOnce(modelData.value)' in app

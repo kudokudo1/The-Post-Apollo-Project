@@ -72,42 +72,6 @@ QtObject {
     }
 
 
-    function requestKillAllEligibleTasks() {
-        if (host.hunterOperationPhase !== "idle") {
-            host.showHunterOperationWindow();
-            return;
-        }
-        if (host.cpuBulkReview || host.destructiveConfirmOpen || host.hubProcessActionGate.pending
-                || host.hubProcessActionGate.busy)
-            return;
-        const rows = host.killAllEligibleTasks().filter(function(row) {
-            const capture = host.hunterTargetsFromRows([row])[0];
-            return capture && Number.isSafeInteger(capture.pid) && capture.pid > 1
-                && Number.isSafeInteger(capture.startTicks) && capture.startTicks > 0
-                && !!capture.name && !!capture.identity
-                && !host.hunterTargetIsFavorite(capture);
-        });
-        const captured = host.hunterTargetsFromRows(rows);
-        if (captured.length === 0)
-            return;
-
-        host.openDestructiveConfirm(
-            "kill-all",
-            "⚠︎ CONFIRM KILL ALL ⚠︎",
-            "TERMINATE THESE " + String(captured.length)
-            + " ELIGIBLE USER PROCESSES?\n\n"
-            + captured.map(function(target) {
-                return "• " + target.name + " [PID " + String(target.pid) + "]";
-            }).join("\n")
-            + "\n\nALL ELIGIBLE PROCESSES, NOT JUST SEARCH RESULTS. "
-            + "FAVORITES AND PROTECTED PROCESSES ARE EXCLUDED AND RECHECKED. "
-            + "EACH EXACT CAPTURE IS CHECKED ONCE; NO AUTOMATIC RETRY.",
-            "KILL ALL"
-        );
-        host.hunterPendingTargets = captured;
-    }
-
-
     function toggleSelectedTaskFreeze() {
         processControllerObject.toggleFreeze();
     }

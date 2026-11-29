@@ -274,11 +274,13 @@ test("P4c: expansion crosses state header and moves controls without duplicating
     assert.equal((recipient.match(/id: leftActions/g)||[]).length,1);
 });
 
-test("P4d: both hosts mount the same process row and mini renderer", () => {
+test("K13e: CPU++ owns process rows; AppControl retains Favorite mini renderer", () => {
     const app=read("widgets/AppControlW.qml");
     const row=read("widgets/appcontrol/ProcessTargetRow.qml");
     const mini=read("widgets/appcontrol/ProcessMiniGraph.qml");
-    assert.match(app,/sourceComponent: ProcessTargetRow/);
+    assert.doesNotMatch(app,/sourceComponent: ProcessTargetRow|id: sharedKillRow|id: appKillRowController/);
+    assert.match(app,/sourceComponent: ProcessMiniGraph\s*\{/);
+    assert.match(app,/taskGraphController\.miniCpuHistory\(killMiniGraphBox\.rowItem\)/);
     assert.match(recipient,/delegate: ProcessTargetRow/);
     assert.match(row,/ProcessMiniGraph\s*\{/);
     assert.match(mini,/historyFrame = \{values:Array.isArray\(next\)\?next.slice\(\):\[\],combi:combi\}/);
@@ -1257,7 +1259,7 @@ test("K8b2: donor confirmations carry exact birth and reuse the individual gatew
     assert.doesNotMatch(legacy,/processControlObject\.sendSignal\(/);
     assert.doesNotMatch(presentation,/controlService\.sendSignal\(/);
     const begin=legacy.indexOf("    function taskEntryForCapturedIdentity(");
-    const end=legacy.indexOf("    function requestKillAllEligibleTasks(",begin);
+    const end=legacy.indexOf("    function toggleSelectedTaskFreeze(",begin);
     const row={pid:123,startTicks:456,comm:"test"};
     let prepared=[],confirmed=0,cancelled=0,accept=true;
     const ownerGate={
@@ -1698,4 +1700,47 @@ test("K13b: Favorite/COMBI normal graph reader preserves the original wrapper", 
     const switchBody=donor.slice(switchStart,switchEnd);
     assert.doesNotMatch(switchBody,/newModeIndex\s*===\s*killModeIndex/);
     assert.match(switchBody,/selectedModeIndex === favoritesModeIndex[\s\S]*?hasTaskFavorites\(\)[\s\S]*?refreshTaskManager\(\)/);
+});
+
+
+test("K13f: standalone Hunter controls and bulk request entry points belong to CPU++", () => {
+    const app=read("widgets/AppControlW.qml");
+    assert.doesNotMatch(app,/id: killHunterControls|HunterControls\s*\{/);
+    for (const method of ["requestKillAllEligibleTasks","requestKillHogs","requestKillMice"]) {
+        assert.doesNotMatch(app,new RegExp("function "+method+"\\("));
+        assert.match(recipient,new RegExp("function "+method+"\\("));
+    }
+    assert.match(recipient,/HunterControls\s*\{[\s\S]*?controller: workspace/);
+    assert.match(app,/function favoriteEntryMatchesCopiedSubmodes\(/);
+    assert.match(app,/function executeProtectedTaskSignal\(/);
+    assert.match(app,/function restartSelectedTask\(/);
+    assert.match(app,/function showHunterOperationWindow\(/);
+});
+
+
+test("K13g: retired bulk confirmations fail closed without changing individual dispatch", () => {
+    const app=read("widgets/AppControlW.qml");
+    const legacy=read("widgets/appcontrol/GlobalTaskActionController.qml");
+    assert.doesNotMatch(legacy,/function requestKillAllEligibleTasks\(/);
+    assert.doesNotMatch(app,/hunterPendingTargets|startHunterOperation\(/);
+    const start=app.indexOf("    function executeDestructiveConfirm(");
+    const end=app.indexOf("\n    function ",start+10);
+    assert.ok(start>=0 && end>start);
+    const run=new Function("kind","open","phase",`
+        let destructiveConfirmOpen=open,hunterOperationPhase=phase,destructiveConfirmKind=kind,
+            destructiveConfirmTargetPids=[11],destructiveConfirmTargetName="fixture",
+            destructiveConfirmTargetStartTicks=99,destructiveConfirmChoice=0;
+        const events=[],hunterOperationController={pendingTargets:[]};
+        const cancelDestructiveConfirm=()=>events.push("cancel");
+        const executeProtectedTaskSignal=(...args)=>events.push(args);
+        const executeTaskRestart=(...args)=>events.push(args);
+        const Quickshell={execDetached:(...args)=>events.push(args)};
+        `+app.slice(start,end)+";executeDestructiveConfirm();return events;");
+    for(const kind of ["kill-all","kill-hogs","kill-mice"])
+        assert.deepEqual(run(kind,true,"idle"),["cancel"]);
+    assert.deepEqual(run("protected-term",true,"idle"),[[11,"fixture","-TERM",99]]);
+    assert.deepEqual(run("task-freeze",true,"idle"),[[11,"fixture","-STOP",99]]);
+    assert.deepEqual(run("task-restart",true,"idle"),[[11,"fixture",99]]);
+    assert.deepEqual(run("kill-all",true,"running"),[]);
+    assert.deepEqual(run("task-term",false,"idle"),[]);
 });

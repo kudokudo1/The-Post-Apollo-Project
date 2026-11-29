@@ -64,6 +64,8 @@ PanelWindow {
     // Session-local requested placement, scoped to the current output.
     // Keep the default dock anchor until the operator explicitly moves Prism.
     property var requestedPosition: null
+    property bool positionLocked: false
+    property bool dimensionLocked: false
     readonly property int defaultBottomMargin: Math.max(0, frameBottomClearance - bottomScreenGap)
     readonly property int defaultLeftMargin: TasksChassisPolicy.leftMargin(
         dockCenterX, root.screen ? root.screen.width : implicitWidth, implicitWidth)
@@ -83,7 +85,7 @@ PanelWindow {
     readonly property int positionBottom: manualPositionActive ? resolvedPosition.bottom : defaultBottomMargin
 
     function requestPosition(x, y) {
-        if (!menuOpen || !root.screen || !isFinite(x) || !isFinite(y)
+        if (!menuOpen || positionLocked || !root.screen || !isFinite(x) || !isFinite(y)
                 || typeof x !== "number" || typeof y !== "number") return false;
         var requested = { x: Math.round(x), y: Math.round(y), output: root.screen.name };
         var result = WidgetPositionPolicy.leftBottomMargins(positionOutput, positionArea,
@@ -92,12 +94,30 @@ PanelWindow {
         requestedPosition = requested;
         return true;
     }
-    function resetPosition() { requestedPosition = null; }
+    function resetPosition() {
+        if (!menuOpen || positionLocked) return false;
+        requestedPosition = null;
+        return true;
+    }
+    // A position lock captures the current effective top-left placement.
+    // Keep that intent on unlock; RESET TO DOCK remains explicit.
+    // Output changes and safe bounds may still force effective geometry.
+    function setGeometryLocks(lockPosition, lockDimensions) {
+        if (!menuOpen || !tesseractOpen || typeof lockPosition !== "boolean"
+                || typeof lockDimensions !== "boolean") return false;
+        if (lockPosition && !positionLocked) {
+            if (!root.screen || !requestPosition(positionLeft,
+                    usableScreenHeight - positionBottom - implicitHeight)) return false;
+        }
+        positionLocked = lockPosition;
+        dimensionLocked = lockDimensions;
+        return true;
+    }
 
     readonly property bool positionPresetAvailable: !!positionOutput
         && WidgetPositionPolicy.preset(positionArea, positionFootprint, 0, 0).ok
     function requestPositionPreset(horizontal, vertical) {
-        if (!menuOpen || !tesseractOpen || !positionPresetAvailable) return false;
+        if (!menuOpen || !tesseractOpen || positionLocked || !positionPresetAvailable) return false;
         var target = WidgetPositionPolicy.preset(positionArea, positionFootprint, horizontal, vertical);
         return target.ok && requestPosition(target.x, target.y);
     }
@@ -105,7 +125,7 @@ PanelWindow {
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
     function positionDragSnapshot() {
-        if (!menuOpen || tesseractOpen || !root.screen) return null;
+        if (!menuOpen || tesseractOpen || positionLocked || !root.screen) return null;
         return { output: root.screen.name, screenWidth: root.screen.width,
             screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
             left: positionLeft, bottom: positionBottom };
@@ -119,11 +139,19 @@ PanelWindow {
     }
 
     function toggle() { menuOpen = !menuOpen; }
+    function requestChassisLevel(level) {
+        if (!menuOpen || dimensionLocked) return false;
+        if (TasksChassisPolicy.levels.indexOf(level) >= 0) {
+            chassisLevel = level;
+            return true;
+        }
+        return false;
+    }
     function expandChassis() {
-        chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);
+        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, 1));
     }
     function collapseChassis() {
-        chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);
+        return requestChassisLevel(TasksChassisPolicy.step(chassisLevel, -1));
     }
 
     implicitWidth: frameWidth + glowGutter * 2
@@ -225,7 +253,7 @@ PanelWindow {
                 id: prismPositionDrag
                 objectName: "prismPositionDrag"
                 anchors.fill: prismTitleText
-                enabled: root.menuOpen && !root.tesseractOpen
+                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: pressed && pressedButtons === Qt.LeftButton
                     ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -342,6 +370,12 @@ PanelWindow {
             compactTop: prismHeader.height + 6
             expandedTop: 6
             currentSize: root.chassisLevel
+            lockSupported: true
+            positionLocked: root.positionLocked
+            dimensionLocked: root.dimensionLocked
+            onLocksRequested: function(lockPosition, lockDimensions) {
+                if (!descendantOpen) root.setGeometryLocks(lockPosition, lockDimensions);
+            }
             positionSupported: true
             positionAvailable: root.positionPresetAvailable
             positionCustom: root.requestedPosition !== null
@@ -361,7 +395,7 @@ PanelWindow {
                 { id: "large", label: "LARGE" }
             ]
             onSizeRequested: function(level) {
-                if (TasksChassisPolicy.levels.indexOf(level) >= 0) root.chassisLevel = level;
+                if (!descendantOpen) root.requestChassisLevel(level);
             }
             onCloseRequested: root.tesseractOpen = false
         }

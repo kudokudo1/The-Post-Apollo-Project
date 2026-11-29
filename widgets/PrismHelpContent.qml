@@ -7,6 +7,9 @@ import "../services/prism/PrismAtlas.js" as PrismAtlas
 Item {
     id: help
     property string page: "syntagma"
+    function closeDescendant() {
+        return page === "soul" && soulReader.closeDescendant();
+    }
     property color structuralColor: Colors.white
     readonly property var atlasZones: PrismAtlas.mapZones()
     readonly property var guideEntries: PrismAtlas.guideEntries()
@@ -82,6 +85,7 @@ Item {
     }
 
     PrismSoulReader {
+        id: soulReader
         anchors.fill: parent
         anchors.margins: 14
         visible: help.page === "soul"

@@ -1,0 +1,28 @@
+name: Notes N3a record storage rehearsal
+on:
+  pull_request:
+    paths:
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/notes_record_storage_oracle.cjs"
+      - "tests/hub/test_notes_record_storage_candidate.py"
+      - "services/hub/ApolloHubNotesPolicy.js"
+      - ".github/workflows/notes-record-storage.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/notes_record_storage_oracle.cjs"
+      - "tests/hub/test_notes_record_storage_candidate.py"
+      - "services/hub/ApolloHubNotesPolicy.js"
+      - ".github/workflows/notes-record-storage.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/hub/test_notes_record_storage_candidate.py
+      - run: node tests/hub/test_apollo_hub_notes_policy.cjs

@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Render the actual shared mini graph in a disposable Qt scene."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+if os.environ.get("POST_APOLLO_MEMORY_UI_SMOKE") != "CI_DISPOSABLE_ONLY":
+    raise SystemExit("Disposable CI only")
+
+SCENE = r"""
+import QtQuick
+import QtQuick.Window
+import Quickshell
+import "widgets/appcontrol" as Graphs
+ShellRoot {
+    id: host
+    property var samples: [1, 3, 2, 4]
+    property int phase: 0
+    property int ticks: 0
+    property int paintCount: 0
+    property int beforeScroll: 0
+    property var canvas: null
+    function check(ok, message) {
+        if (!ok) {
+            console.error("CPU_P4B_CANVAS_FAIL " + message)
+            Qt.exit(1)
+            return false
+        }
+        return true
+    }
+    function findCanvases(item, list) {
+        if (item.objectName === "processMiniTraceCanvas") list.push(item)
+        for (const child of item.children || []) findCanvases(child, list)
+    }
+    function hasPixels() {
+        if (!canvas || !canvas.available) return false
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return false
+        const data = ctx.getImageData(0,0,canvas.width,canvas.height).data
+        for (let i=3; i<data.length; i+=4)
+            if (data[i]>0) return true
+        return false
+    }
+    QtObject {
+        id: fixtureGeometry
+        function linePoints(values,w,h,range,slots,left,bottom) {
+            return values.map((v,i)=>Qt.point(w-left-(values.length-1-i)*(w-left*2)/(slots-1),
+                h-bottom-Math.min(1,v/range)*(h-bottom*2)))
+        }
+    }
+    Window {
+        visible: true
+        width: 180
+        height: 100
+        Graphs.ProcessMiniGraph {
+            id: graph
+            width: 82
+            height: 40
+            x: 20
+            y: 20
+            geometry: fixtureGeometry
+            taskIdentity: "synthetic"
+            scrollDuration: 80
+            readHistory: function() { return host.samples }
+            readMetricHistory: function(key) {
+                return host.samples.map(v=>v/(key==="cpu"?1:2))
+            }
+            metricRange: function(key) { return 5 }
+        }
+    }
+    Connections {
+        target: host.canvas
+        function onPainted() { host.paintCount++ }
+    }
+    Timer {
+        interval: 100
+        running: true
+        repeat: true
+        onTriggered: {
+            host.ticks++
+            if(host.ticks>80) { host.check(false,"timeout phase "+host.phase);return }
+            switch(host.phase){
+            case 0: {
+                const canvases=[]
+                host.findCanvases(graph,canvases)
+                if(!host.check(canvases.length===1,"exactly one trace surface"))return
+                host.canvas=canvases[0]
+                if(!host.hasPixels())return
+                if(!host.check(graph.historyValues.length===4,"normal frame retained"))return
+                host.phase=1
+                return
+            }
+            case 1:
+                host.beforeScroll=host.paintCount
+                graph.graphScrollOffset=1.5
+                host.phase=2
+                return
+            case 2:
+                if(!host.check(host.paintCount===host.beforeScroll,"translation alone does not repaint trace"))return
+                graph.combiView=true
+                graph.metricKey="combined"
+                host.phase=3
+                return
+            case 3:
+                if(host.paintCount<=host.beforeScroll || !host.hasPixels())return
+                if(!host.check(graph.combiPoints.length===4 &&
+                    graph.combiPoints.every(s=>s.points.length===4),"four aligned COMBI series"))return
+                graph.visible=false
+                host.samples=[2,4,1,3,5]
+                graph.historyRevision++
+                host.phase=4
+                return
+            case 4:
+                if(!host.check(graph.historyValues.length===0,"hidden frame cleared"))return
+                graph.visible=true
+                host.phase=5
+                return
+            case 5:
+                if(!host.hasPixels() || graph.historyValues.length!==5)return
+                if(!host.check(graph.combiPoints.every(s=>s.points.length===5),"latest COMBI frame restored"))return
+                console.log("CPU_P4B_CANVAS_PASS")
+                Qt.quit()
+                return
+            }
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory(prefix="cpu-mini-canvas-native-") as temp:
+    base = Path(temp)
+    (base/"components").mkdir()
+    (base/"widgets/appcontrol").mkdir(parents=True)
+    shutil.copyfile(ROOT/"components/Colors.qml", base/"components/Colors.qml")
+    (base/"components/qmldir").write_text("singleton Colors 1.0 Colors.qml\n")
+    shutil.copyfile(ROOT/"widgets/appcontrol/ProcessMiniGraph.qml", base/"widgets/appcontrol/ProcessMiniGraph.qml")
+    qml = base/"smoke.qml"
+    qml.write_text(SCENE)
+    env = os.environ.copy()
+    for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
+        d = base/key
+        d.mkdir(mode=0o700)
+        env[key] = str(d)
+    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QS_DISABLE_FILE_WATCHER="1",
+               WAYLAND_DISPLAY="", DISPLAY="")
+    result = subprocess.run(["qs","-p",str(qml),"--no-color"], cwd=base, env=env,
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+    print(result.stdout)
+    if result.returncode or "CPU_P4B_CANVAS_PASS" not in result.stdout or "CPU_P4B_CANVAS_FAIL" in result.stdout:
+        raise SystemExit("Native shared mini graph rendering witness failed")

@@ -437,10 +437,11 @@ test('mini COMBI histories align once on demand and preserve snapshot isolation'
     assert.match(refresh, /onHistoryRevisionChanged: refreshHistory\(true\)/);
     assert.match(refresh, /onTaskIdentityChanged: refreshHistory\(false\)/);
     assert.match(refresh, /onMetricKeyChanged: refreshHistory\(false\)/);
-    const traceStart=miniSource.indexOf('readonly property var metricHistory:',miniSource.indexOf('id: miniCombiTrace'));
-    const trace=miniSource.slice(traceStart,miniSource.indexOf('readonly property var metricPoints:',traceStart));
-    assert.match(trace,/combiHistories\[modelData.metric\]/);
-    assert.doesNotMatch(trace,/\.slice\(|commonLength|for\s*\(/);
+    const traceStart=miniSource.indexOf('readonly property var combiPoints:');
+    const trace=miniSource.slice(traceStart,miniSource.indexOf('function drawCapsule(',traceStart));
+    assert.match(trace,/combiHistories\[series.metric\]/);
+    assert.match(trace,/root.geometry.linePoints/);
+    assert.doesNotMatch(trace,/\.slice\(|commonLength/);
 });
 
 test('mini graph scroll moves one trace layer, not every rectangle', () => {
@@ -459,18 +460,56 @@ test('mini graph scroll moves one trace layer, not every rectangle', () => {
     assert.match(trace, /anchors.fill: parent\s+transform: Translate \{\s*x: root\.graphScrollOffset\s*\}/);
     assert.equal((mini.match(/root\.graphScrollOffset/g) || []).length, 1,
         'only one animated geometry dependency per mini graph');
-    assert.match(trace, /model:\s*root\.combiView\s*\?\s*root\.combiSeries : \[\]/);
-    assert.match(trace, /x:\s*graphPoint.x\s*- width \/ 2\s+y: graphPoint.y/);
-    assert.match(trace, /x:\s*leftX\s+y: topY/);
-    assert.equal((trace.match(/x:\s*parent\.p1\.x\s+y: parent\.p1\.y/g) || []).length, 4);
-    assert.match(trace, /rotation: parent.segmentAngle/);
-    assert.match(trace, /transformOrigin: Item.Left/);
-    assert.match(trace, /root\.graphPoints.length - 1/);
+    assert.equal((trace.match(/\bCanvas\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(trace,/\bRepeater\s*\{|delegate\s*:/);
+    assert.match(trace,/renderTarget: Canvas.Image/);
+    assert.match(trace,/onGraphPointsChanged\(\) \{ miniTraceCanvas.requestPaint\(\) \}/);
+    assert.match(trace,/onCombiPointsChanged\(\) \{ miniTraceCanvas.requestPaint\(\) \}/);
+    assert.doesNotMatch(trace,/onGraphScrollOffsetChanged/);
+    assert.match(trace,/root.drawNormalTrace\(ctx, root.graphPoints/);
+    assert.match(trace,/root.drawCombiTrace\(ctx, series\[i\].points/);
     // The polling, history and destructive-action owners remain outside this
     // presentation change. Never reduce safety refreshes to improve rendering.
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     assert.match(store, /if \(cpu\) return 600;/);
     assert.match(store, /id: taskMiniDisplayTimer[\s\S]*?interval: 1200/);
+});
+
+test('batched mini trace preserves legacy fill geometry, segment widths and ordering', () => {
+    const start=miniSource.indexOf('    function drawCapsule(');
+    const end=miniSource.indexOf('    // The original grid remains stationary',start);
+    assert.ok(start>=0&&end>start);
+    const draw=new Function(miniSource.slice(start,end)+'\nreturn {drawNormalTrace,drawCombiTrace};')();
+    function context() {
+        const calls=[];
+        return {calls,globalAlpha:1,fillStyle:'',
+            beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},
+            save(){},restore(){},
+            translate(x,y){calls.push(['translate',x,y]);},
+            rotate(a){calls.push(['rotate',a]);},
+            fillRect(x,y,w,h){calls.push(['rect',x,y,w,h,this.globalAlpha,this.fillStyle]);},
+            fill(){calls.push(['path',this.globalAlpha,this.fillStyle]);}
+        };
+    }
+    const points=[{x:2,y:20},{x:12,y:10},{x:22,y:25}];
+    const normal=context(); draw.drawNormalTrace(normal,points,82,40,'magenta');
+    assert.deepEqual(normal.calls.slice(0,2),[
+        ['rect',2,10,10.8,29,0.20,'magenta'],
+        ['rect',12,10,10.8,29,0.20,'magenta']
+    ]);
+    assert.deepEqual(normal.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.20,1,0.20,1]);
+    assert.deepEqual(normal.calls.filter(c=>c[0]==='translate'),[['translate',2,20],['translate',12,10]]);
+    const combi=context(); draw.drawCombiTrace(combi,points,82,40,48,'cyan');
+    const fillWidth=Math.max(1.5,82/47+0.8);
+    assert.deepEqual(combi.calls.slice(0,3),points.map(p=>
+        ['rect',p.x-fillWidth/2,p.y,fillWidth,40-p.y-1,0.055,'cyan']));
+    assert.deepEqual(combi.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.18,1,0.18,1]);
+    const empty=context();draw.drawNormalTrace(empty,[],82,40,'magenta');
+    assert.deepEqual(empty.calls,[]);
+    const bad=context();draw.drawNormalTrace(bad,[{x:NaN,y:2},{x:10,y:10}],82,40,'magenta');
+    assert.deepEqual(bad.calls,[]);
+    assert.match(miniSource,/drawSegments\(ctx, points, color, 6, 2, 0.20\)/);
+    assert.match(miniSource,/drawSegments\(ctx, points, color, 4, 1.5, 0.18\)/);
 });
 
 test('explicit Kill ranking snapshots score once per eligible task and retains legacy order', () => {
@@ -760,8 +799,8 @@ test('mini graph publishes isolated equal-length frames and skips non-task refre
     assert.match(miniSource,/onShowingTaskChanged: refreshHistory\(false\)/);
     assert.match(miniSource,/onVisibleChanged: refreshHistory\(false\)/);
     assert.match(miniSource,/if \(!showingTask \|\| !root\.visible\)/);
-    assert.match(miniSource,/readonly property point p1:\s*root.graphPoints\[index\]/);
-    assert.match(miniSource,/readonly property point p2:\s*root.graphPoints\[index \+ 1\]/);
+    assert.match(miniSource,/const p1 = points\[i\], p2 = points\[i \+ 1\]/);
+    assert.match(miniSource,/root.drawNormalTrace\(ctx, root.graphPoints/);
 });
 
 

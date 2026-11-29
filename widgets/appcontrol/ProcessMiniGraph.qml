@@ -115,240 +115,135 @@ Item {
     readonly property bool fillReady:
         graphPoints.length >= 2
 
-    // Move all trace geometry as one scene-graph layer.
-    // Keep the grid stationary and the original outer clip.
+    // Build point arrays once per published frame. The small raster trace
+    // replaces per-sample QML items; animation translates the already-painted
+    // surface rather than repainting it on every animation tick.
+    readonly property var combiPoints: {
+        if (!combiView) return []
+        return combiSeries.map(function(series) {
+            const values = root.combiHistories[series.metric]
+            return {accent: series.accent, points: root.geometry.linePoints(
+                Array.isArray(values) ? values : [], root.width, root.height,
+                root.metricRange(series.metric), root.historyLimit, 2, 3)}
+        })
+    }
+
+    function drawCapsule(ctx, length, thickness, radius) {
+        // Match the old rotated Rectangle: the origin is its left midpoint.
+        if (!(length > 0)) return
+        const y = -thickness / 2
+        const r = Math.min(radius, thickness / 2, length / 2)
+        ctx.beginPath()
+        ctx.moveTo(r, y)
+        ctx.lineTo(length - r, y)
+        ctx.quadraticCurveTo(length, y, length, y + r)
+        ctx.lineTo(length, y + thickness - r)
+        ctx.quadraticCurveTo(length, y + thickness, length - r, y + thickness)
+        ctx.lineTo(r, y + thickness)
+        ctx.quadraticCurveTo(0, y + thickness, 0, y + thickness - r)
+        ctx.lineTo(0, y + r)
+        ctx.quadraticCurveTo(0, y, r, y)
+        ctx.closePath()
+        ctx.fill()
+    }
+
+    function drawSegments(ctx, points, color, glowWidth, lineWidth, glowOpacity) {
+        ctx.fillStyle = color
+        for (let i = 0; i + 1 < points.length; i++) {
+            const p1 = points[i], p2 = points[i + 1]
+            const dx = p2.x - p1.x, dy = p2.y - p1.y
+            const length = Math.sqrt(dx * dx + dy * dy)
+            if (!Number.isFinite(p1.x) || !Number.isFinite(p1.y)
+                    || !Number.isFinite(length) || length <= 0) continue
+            ctx.save()
+            ctx.translate(p1.x, p1.y)
+            ctx.rotate(Math.atan2(dy, dx))
+            ctx.globalAlpha = glowOpacity
+            drawCapsule(ctx, length, glowWidth, glowWidth / 2)
+            ctx.globalAlpha = 1.0
+            drawCapsule(ctx, length, lineWidth, lineWidth / 2)
+            ctx.restore()
+        }
+    }
+
+    function drawNormalTrace(ctx, points, w, h, color) {
+        ctx.fillStyle = color
+        ctx.globalAlpha = 0.20
+        for (let i = 0; i + 1 < points.length; i++) {
+            const p1 = points[i], p2 = points[i + 1]
+            if (!Number.isFinite(p1.x) || !Number.isFinite(p1.y)
+                    || !Number.isFinite(p2.x) || !Number.isFinite(p2.y)) continue
+            const leftX = Math.max(0, Math.min(p1.x, p2.x))
+            const rightX = Math.min(w, Math.max(p1.x, p2.x))
+            const topY = Math.max(0, Math.min(h - 1, Math.min(p1.y, p2.y)))
+            const fillWidth = Math.max(0, rightX - leftX + 0.8)
+            const fillHeight = Math.max(0, h - topY - 1)
+            if (fillWidth > 0 && fillHeight > 0)
+                ctx.fillRect(leftX, topY, fillWidth, fillHeight)
+        }
+        drawSegments(ctx, points, color, 6, 2, 0.20)
+    }
+
+    function drawCombiTrace(ctx, points, w, h, slots, color) {
+        ctx.fillStyle = color
+        ctx.globalAlpha = 0.055
+        const fillWidth = Math.max(1.5, w / Math.max(2, slots - 1) + 0.8)
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i]
+            if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
+            const fillHeight = Math.max(0, h - p.y - 1)
+            if (fillHeight > 0)
+                ctx.fillRect(p.x - fillWidth / 2, p.y, fillWidth, fillHeight)
+        }
+        drawSegments(ctx, points, color, 4, 1.5, 0.18)
+    }
+
+    // The original grid remains stationary; only the trace translates.
     Item {
         id: miniTraceLayer
         anchors.fill: parent
         transform: Translate {
             x: root.graphScrollOffset
         }
-        // COMBI overlays the four real histories in the same
-        // mini graph. Each metric keeps its own vertical scale, but
-        // every series is trimmed to the same common history length
-        // so CPU/MEM/I-O/AGE begin at the same x/time origin.
-        Repeater {
-            model:
-                root.combiView
-                ? root.combiSeries : []
 
-            delegate: Item {
-                id: miniCombiTrace
-                required property var modelData
-                required property int index
-                anchors.fill: parent
-                z: 5
-
-                readonly property var metricHistory: {
-                    // The controller has already aligned and
-                    // isolated all four local series.
-                    const values = root.combiHistories[modelData.metric];
-                    return Array.isArray(values) ? values : [];
-                }
-                readonly property var metricPoints:
-                    root.geometry.linePoints(
-                        metricHistory,
-                        width,
-                        height,
-                        root.metricRange(modelData.metric),
-                        root.historyLimit,
-                        2,
-                        3
-                    )
-
-                // Very light per-series area fill. The four fills
-                // intentionally overlap, matching the overlaid lines.
-                Repeater {
-                    model: miniCombiTrace.metricPoints.length
-
-                    delegate: Rectangle {
-                        readonly property point graphPoint:
-                            miniCombiTrace.metricPoints[index]
-                        x:
-                            graphPoint.x
-                            - width / 2
-                        y: graphPoint.y
-                        width: Math.max(
-                            1.5,
-                            miniCombiTrace.width
-                            / Math.max(
-                                2,
-                                root.historyLimit - 1
-                            )
-                            + 0.8
-                        )
-                        height: Math.max(
-                            0,
-                            miniCombiTrace.height - graphPoint.y - 1
-                        )
-                        color: miniCombiTrace.modelData.accent
-                        opacity: 0.055
-                        antialiasing: true
-                        z: 1
-                    }
-                }
-
-                Repeater {
-                    model: Math.max(
-                        0,
-                        miniCombiTrace.metricPoints.length - 1
-                    )
-
-                    delegate: Item {
-                        anchors.fill: parent
-                        z: 3
-                        readonly property point p1:
-                            miniCombiTrace.metricPoints[index]
-                        readonly property point p2:
-                            miniCombiTrace.metricPoints[index + 1]
-                        readonly property real dx: p2.x - p1.x
-                        readonly property real dy: p2.y - p1.y
-                        readonly property real segmentLength:
-                            Math.sqrt(dx * dx + dy * dy)
-                        readonly property real segmentAngle:
-                            Math.atan2(dy, dx) * 180 / Math.PI
-
-                        Rectangle {
-                            x:
-                                parent.p1.x
-                            y: parent.p1.y - height / 2
-                            width: parent.segmentLength
-                            height: 4
-                            radius: 2
-                            rotation: parent.segmentAngle
-                            transformOrigin: Item.Left
-                            color: miniCombiTrace.modelData.accent
-                            opacity: 0.18
-                            antialiasing: true
-                        }
-
-                        Rectangle {
-                            x:
-                                parent.p1.x
-                            y: parent.p1.y - height / 2
-                            width: parent.segmentLength
-                            height: 1.5
-                            radius: 0.75
-                            rotation: parent.segmentAngle
-                            transformOrigin: Item.Left
-                            color: miniCombiTrace.modelData.accent
-                            opacity: 1.0
-                            antialiasing: true
-                        }
-                    }
+        Canvas {
+            id: miniTraceCanvas
+            objectName: "processMiniTraceCanvas"
+            // Preserve the old root-level clipping during translation:
+            // allow glow geometry to extend past the trace's unshifted edge.
+            readonly property int bleed: 4
+            x: -bleed
+            y: -bleed
+            width: parent.width + bleed * 2
+            height: parent.height + bleed * 2
+            renderTarget: Canvas.Image
+            renderStrategy: Canvas.Immediate
+            antialiasing: true
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                if (!ctx) return
+                ctx.reset()
+                ctx.clearRect(0, 0, width, height)
+                if (!root.showingTask || !root.visible) return
+                ctx.translate(bleed, bleed)
+                if (root.combiView) {
+                    const series = root.combiPoints
+                    for (let i = 0; i < series.length; i++)
+                        root.drawCombiTrace(ctx, series[i].points, root.width,
+                                            root.height, root.historyLimit, series[i].accent)
+                } else if (root.fillReady) {
+                    root.drawNormalTrace(ctx, root.graphPoints, root.width, root.height, root.accent)
                 }
             }
-        }
-
-        // Fixed timeline geometry means the fill can be enabled as
-        // soon as one real segment exists. There is no delayed six-
-        // sample transition anymore, so the graph does not visibly
-        // "pop" into a malformed filled state after several seconds.
-        // Match the large TASK MANAGER graphs with a
-        // translucent filled area beneath the mini trace. This is
-        // ordinary QML geometry, so it keeps the same hide/show
-        // stability as the segment renderer.
-        // Fill only underneath segments that already have
-        // two valid endpoints. The older point-cell fill could
-        // briefly paint ahead of the trace while a delegate was
-        // initializing, which produced the startup overhang.
-        Repeater {
-            model: !root.combiView
-                   && root.fillReady
-                   ? Math.max(
-                         0,
-                         root.graphPoints.length - 1
-                     )
-                   : 0
-
-            delegate: Rectangle {
-                readonly property point p1:
-                    root.graphPoints[index]
-                readonly property point p2:
-                    root.graphPoints[index + 1]
-                readonly property real leftX:
-                    Math.max(0, Math.min(p1.x, p2.x))
-                readonly property real rightX:
-                    Math.min(
-                        root.width,
-                        Math.max(p1.x, p2.x)
-                    )
-                readonly property real topY:
-                    Math.max(
-                        0,
-                        Math.min(
-                            root.height - 1,
-                            Math.min(p1.y, p2.y)
-                        )
-                    )
-
-                x:
-                    leftX
-                y: topY
-                width: Math.max(0, rightX - leftX + 0.8)
-                height: Math.max(
-                    0,
-                    root.height - topY - 1
-                )
-                visible:
-                    Number.isFinite(p1.x)
-                    && Number.isFinite(p1.y)
-                    && Number.isFinite(p2.x)
-                    && Number.isFinite(p2.y)
-                    && width > 0
-                    && height > 0
-                color: root.accent
-                opacity: 0.20
-                antialiasing: true
-            }
-        }
-
-        Repeater {
-            model: root.combiView
-                   ? 0
-                   : Math.max(0, root.graphPoints.length - 1)
-
-            delegate: Item {
-                anchors.fill: parent
-
-                // Fresh graphPoints also notify existing
-                // segments when the point count is unchanged.
-                readonly property point p1:
-                    root.graphPoints[index]
-                readonly property point p2:
-                    root.graphPoints[index + 1]
-                readonly property real dx: p2.x - p1.x
-                readonly property real dy: p2.y - p1.y
-                readonly property real segmentLength:
-                    Math.sqrt(dx * dx + dy * dy)
-                readonly property real segmentAngle:
-                    Math.atan2(dy, dx) * 180 / Math.PI
-
-                Rectangle {
-                    x: parent.p1.x
-                    y: parent.p1.y - height / 2
-                    width: parent.segmentLength
-                    height: 6
-                    radius: 3
-                    rotation: parent.segmentAngle
-                    transformOrigin: Item.Left
-                    color: root.accent
-                    opacity: 0.20
-                    antialiasing: true
-                }
-
-                Rectangle {
-                    x: parent.p1.x
-                    y: parent.p1.y - height / 2
-                    width: parent.segmentLength
-                    height: 2
-                    radius: 1
-                    rotation: parent.segmentAngle
-                    transformOrigin: Item.Left
-                    color: root.accent
-                    opacity: 1.0
-                    antialiasing: true
-                }
+            Connections {
+                target: root
+                function onGraphPointsChanged() { miniTraceCanvas.requestPaint() }
+                function onCombiPointsChanged() { miniTraceCanvas.requestPaint() }
+                function onCombiViewChanged() { miniTraceCanvas.requestPaint() }
+                function onAccentChanged() { miniTraceCanvas.requestPaint() }
+                function onVisibleChanged() { if (root.visible) miniTraceCanvas.requestPaint() }
+                function onShowingTaskChanged() { miniTraceCanvas.requestPaint() }
             }
         }
     }

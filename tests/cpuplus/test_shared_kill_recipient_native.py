@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix="cpu-shared-kill-") as tmp:
     shutil.copytree(ROOT / "services/favorites", config / "services/favorites")
     for name in ("TaskManagerView.qml", "TaskGraphController.qml",
                  "HunterControls.qml", "ProcessTargetRow.qml", "ProcessMiniGraph.qml",
+                 "GraphPointTrace.qml", "GraphTracePaint.js",
                  "ProcessSafetyLock.qml", "ProcessInformationButton.qml",
                  "ProcessInformationPanel.qml"):
         shutil.copy2(ROOT / "widgets/appcontrol" / name,

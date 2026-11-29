@@ -27,7 +27,8 @@ def output(name="DP-1", x=-1280, scale=1.25, transform="90"):
 class ObservationTest(unittest.TestCase):
     def test_output_coordinates_and_ambiguous_namespace(self):
         result = observer.normalize([output(), output("DP-2", 0),
-                                     {"name": "DP-3", "active": False}])
+                                     {"name": "DP-3", "active": False},
+                                     {"name": "VR-1", "non_desktop": True}])
         self.assertEqual(len(result["outputs"]), 2)
         left = result["outputs"][0]
         self.assertEqual(left["rect"]["x"], -1280)
@@ -45,6 +46,9 @@ class ObservationTest(unittest.TestCase):
         self.assertFalse(left["layerInventoryAvailable"])
         self.assertTrue(right["layerInventoryAvailable"])
         self.assertEqual(right["layers"], [])
+        a = output()
+        a["layer_shell_surfaces"][0]["namespace"] = ""
+        self.assertEqual(observer.normalize([a])["outputs"][0]["layers"][0]["namespace"], "")
 
     def test_reject_malformed_inventory(self):
         for raw in [None, {}, [output(), output()], [dict(output(), scale=True)],

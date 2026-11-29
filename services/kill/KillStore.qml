@@ -714,9 +714,10 @@ Scope {
         if (!miniProbeNeeded) {
             let started = sequence ? Date.now() : 0;
             if (graph.circularMiniEnabled) {
+                circularMiniPublicationSequence += 1;
                 graph.appendCircularMiniBatch(snapshotRows, snapshotRows,
                     [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
-                    ++circularMiniPublicationSequence, true);
+                    circularMiniPublicationSequence, true);
                 if (sequence) snapshotStage("mini-bank", sequence, started, count);
             } else {
                 graph.updateMiniCpuHistories(snapshotRows);
@@ -749,9 +750,10 @@ Scope {
         const timed = miniTraceEnabled;
         let started = timed ? Date.now() : 0;
         if (graph.circularMiniEnabled) {
+            circularMiniPublicationSequence += 1;
             graph.appendCircularMiniBatch(rows, samples,
                 [selectedDetail.currentEntry, cpuSelectedDetail.currentEntry],
-                ++circularMiniPublicationSequence, false);
+                circularMiniPublicationSequence, false);
             if (timed) miniStage("mini-bank", started);
         } else {
             graph.updateMiniCpuHistories(samples);

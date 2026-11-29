@@ -11,6 +11,7 @@ Item {
     property bool expanded: true
     property var chapterMemory: ({})
     property var scrollMemory: ({})
+    property int readingEpoch: 0
     readonly property real navigationReserve: 43
     readonly property color subjectColor: subjectId === "artifact" ? Colors.orange : subjectId === "prism" ? Colors.cyan : Colors[subjectId]
     property bool selfHelp: false
@@ -46,16 +47,18 @@ Item {
     function restoreReading() {
         resetReading();
         const key = readingKey();
+        const epoch = ++readingEpoch;
         Qt.callLater(function() {
-            if (reader.readingKey() === key) reading.flickable.contentY = Math.max(0, Math.min(reader.scrollMemory[key] || 0, reading.contentExtent - reading.height));
+            if (reader.readingEpoch === epoch && reader.readingKey() === key) reading.flickable.contentY = Math.max(0, Math.min(reader.scrollMemory[key] || 0, reading.contentExtent - reading.height));
         });
     }
     function selectSubject(id) {
-        if (tesseractOpen || sizeLevel !== 0 || id === subjectId || !Origins.subject(id)) return;
+        const next = Origins.subject(id);
+        if (tesseractOpen || sizeLevel !== 0 || id === subjectId || !next) return;
         rememberReading();
         subjectId = id;
         selfHelp = false;
-        chapterId = chapterMemory[id] || (entry.chapters.length ? entry.chapters[0].id : "");
+        chapterId = Origins.chapter(next, chapterMemory[id]) ? chapterMemory[id] : (next.chapters.length ? next.chapters[0].id : "");
         restoreReading();
     }
     function showSelfHelp() {
@@ -160,6 +163,7 @@ Item {
                         width: chapters.width
                         height: 36
                         label: "SOUL // HELP"
+                        visible: reader.subjectId === "orange"
                         accentColor: Colors.orange
                         selected: reader.selfHelp
                         acceptedButtons: Qt.LeftButton

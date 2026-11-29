@@ -13322,7 +13322,10 @@ PanelWindow {
                         readonly property var sourceItem: {
                             // Make the revision an explicit dependency so this
                             // binding re-resolves the live row on every snapshot.
-                            if (sourceMode !== appControlWindow.killModeIndex)
+                            // The shared KILL row owns its own live display.
+                            // A hidden legacy row must not subscribe to graph ticks.
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                                    || sourceMode !== appControlWindow.killModeIndex)
                                 return appControlWindow.favoriteSourceItem(rowItem) || rowItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
                             return taskGraphController.liveTaskForMiniGraph(rowItem)
@@ -14089,7 +14092,8 @@ PanelWindow {
                             // Force this binding to re-resolve on every task
                             // snapshot. FAVORITES wrappers do not themselves
                             // own live CPU/MEM/PID fields.
-                            if (sourceMode !== appControlWindow.killModeIndex)
+                            if (sharedKillRow.active || !appControlWindow.menuOpen
+                                    || sourceMode !== appControlWindow.killModeIndex)
                                 return sourceItem;
                             const revision = appControlWindow.taskMiniHistoryRevision;
                             return taskGraphController.liveTaskForMiniGraph(modelData)

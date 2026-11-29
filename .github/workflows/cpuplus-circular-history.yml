@@ -1,0 +1,19 @@
+name: CPU++ circular history primitive
+on:
+  pull_request:
+    paths:
+      - 'services/system/CircularHistory.js'
+      - 'tests/cpuplus/test_circular_history.cjs'
+      - '.github/workflows/cpuplus-circular-history.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/cpuplus/test_circular_history.cjs

@@ -160,6 +160,9 @@ function artifact() {
             markdown: markdown,
             text: markdown.replace(/^# Artist Eyes\n\n/, ""),
             swatches: [], note: ""
+        }, {
+            id: "projector", label: "PROJECTOR", title: "Projector",
+            kind: "exhibit", text: "", swatches: [], note: ""
         }]
     };
 }

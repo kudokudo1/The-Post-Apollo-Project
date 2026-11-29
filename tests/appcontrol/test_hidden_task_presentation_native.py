@@ -440,13 +440,12 @@ with tempfile.TemporaryDirectory(prefix="cpu-combi-native-") as tmp:
 # CPU++ owns the active ordering implementation; the Favorite model witness
 # above and retired donor navigation witness exercise the remaining contract.
 
-# Extract the two real legacy delegate lookup bindings. The shared row is
-# represented by its activation flag; provider lookups are counted.
+# Extract the two retained Favorites delegate lookup bindings; provider lookups are counted.
 def legacy_binding(anchor,prop):
     start=source.index("readonly property var "+prop+": {",source.index(anchor))
     end=source.index("\n                        }",start)
     binding=source[start:end+len("\n                        }")]
-    assert "sharedKillRow.active || !appControlWindow.menuOpen" in binding
+    assert "!appControlWindow.menuOpen" in binding
     return binding
 
 legacy_graph=legacy_binding("id: killMiniGraphBox","sourceItem")
@@ -456,7 +455,7 @@ import QtQuick
 import Quickshell
 ShellRoot {
     id: appControlWindow
-    property bool menuOpen: true
+    property bool menuOpen: false
     readonly property int killModeIndex: 7
     property int taskMiniHistoryRevision: 0
     property var liveRow: ({pid:10,cpu:20})
@@ -465,7 +464,6 @@ ShellRoot {
     property int baseline: 0
     property var modelData: ({pid:10,cpu:1})
     function favoriteSourceItem(entry) { return entry; }
-    QtObject { id: sharedKillRow; property bool active: true }
     QtObject {
         id: taskGraphController
         function liveTaskForMiniGraph(entry) {
@@ -496,7 +494,7 @@ ShellRoot {
             case 0:
                 if(!appControlWindow.check(legacyGraph.sourceItem.cpu===1 &&
                     legacyText.liveTaskItem.cpu===1 && appControlWindow.audit.reads===0,
-                    "shared row active: legacy fallback without lookup"))return;
+                    "closed Favorites: fallback without lookup"))return;
                 for(let i=0;i<30;i++){
                     appControlWindow.liveRow=({pid:10,cpu:30+i});
                     appControlWindow.taskMiniHistoryRevision++;
@@ -504,8 +502,8 @@ ShellRoot {
                 break;
             case 1:
                 if(!appControlWindow.check(appControlWindow.audit.reads===0,
-                    "hidden legacy bindings do not track graph revisions"))return;
-                sharedKillRow.active=false;
+                    "closed Favorites bindings do not track graph revisions"))return;
+                appControlWindow.menuOpen=true;
                 break;
             case 2:
                 if(!appControlWindow.check(legacyGraph.sourceItem.cpu===59 &&
@@ -558,11 +556,10 @@ def loader_active(anchor):
     end=source.index("sourceComponent:",start)
     return source[start:end].strip()
 
-shared_active=loader_active("sharedKillRow")
+assert "id: sharedKillRow" not in source
+assert "id: appKillRowController" not in source
 legacy_active=loader_active("legacyResultRow")
 mini_active=loader_active("legacyTaskMiniRenderer")
-assert "selected: resultDelegate.isSelected" in source
-assert "hovered: resultDelegate.isHovered" in source
 assert "z: isSelected || isHovered ? 10 : 0" in source
 assert "sourceComponent: ProcessMiniGraph {" in source[source.index("id: legacyTaskMiniRenderer"):]
 assert "id: killMiniCpuCanvas" not in source
@@ -582,14 +579,6 @@ ShellRoot {
         id: resultDelegate
         property var modelData: ({_taskRecord:true})
         Loader {
-            id: sharedKillRow
-            active: """+shared_active+r"""
-            sourceComponent: Item {
-                Component.onCompleted: appControlWindow.sharedCount++
-                Component.onDestruction: appControlWindow.sharedCount--
-            }
-        }
-        Loader {
             id: legacyResultRow
             active: """+legacy_active+r"""
             sourceComponent: Item {
@@ -597,7 +586,7 @@ ShellRoot {
                 Component.onDestruction: appControlWindow.legacyCount--
                 Item {
                     id: killMiniGraphBox
-                    property bool showingTask: resultDelegate.modelData._taskRecord === true
+                    property bool showingTask: resultDelegate.modelData._taskRecord === true && appControlWindow.selectedModeIndex !== appControlWindow.killModeIndex
                     Loader {
                         active: """+mini_active+r"""
                         sourceComponent: Item {
@@ -619,7 +608,7 @@ ShellRoot {
         onTriggered: {
             switch(appControlWindow.phase){
             case 0:
-                if(!appControlWindow.check(1,0,0,"KILL owns the only row"))return;
+                if(!appControlWindow.check(0,0,0,"retired mode has no AppControl row"))return;
                 appControlWindow.selectedModeIndex=1;
                 resultDelegate.modelData=({_taskRecord:false});
                 break;
@@ -641,7 +630,7 @@ ShellRoot {
                 appControlWindow.selectedModeIndex=appControlWindow.killModeIndex;
                 break;
             case 5:
-                if(!appControlWindow.check(1,0,0,"return to KILL destroys legacy row and renderer"))return;
+                if(!appControlWindow.check(0,0,0,"retired mode destroys donor row and renderer"))return;
                 console.log("CPU_P4A_ROW_PASS");Qt.quit();return;
             }
             appControlWindow.phase++;
@@ -664,15 +653,14 @@ with tempfile.TemporaryDirectory(prefix="cpu-exclusive-row-native-") as tmp:
         raise SystemExit("Native exclusive row lifecycle witness failed")
 
 
-# Exact shared-row demand and host viewport expressions; synthetic visual
-# objects test the binding lifecycle without mounting process actions.
+# Exact CPU++ shared-row viewport demand; synthetic visual objects test
+# the binding lifecycle without mounting process actions.
 row_source=(ROOT/"widgets/appcontrol/ProcessTargetRow.qml").read_text()
 cpu_source=(ROOT/"widgets/cpuplus/CpuPlusKillWorkspace.qml").read_text()
 def demand_expression(text,anchor):
     start=text.index("presentationActive:",text.index(anchor))
     end=text.index("selected:",start)
     return text[start+len("presentationActive:"):end].strip()
-app_demand=demand_expression(source,"id: sharedKillRow")
 cpu_demand=demand_expression(cpu_source,"delegate: ProcessTargetRow")
 assert "readonly property bool renderActive: visible && presentationActive" in row_source
 assert "showingTask: root.renderActive" in row_source
@@ -696,11 +684,6 @@ ShellRoot {
     Item { id: targets; property real contentY: 0; height: 100 }
     Item { id: resultDelegate; y: 50; height: 50 }
     Item {
-        id: donor
-        property bool presentationActive: """+app_demand+r"""
-        readonly property bool renderActive: visible && presentationActive
-    }
-    Item {
         id: recipient
         y: resultDelegate.y
         height: resultDelegate.height
@@ -709,8 +692,8 @@ ShellRoot {
     }
     }
     function check(want,message) {
-        if(donor.renderActive===want && recipient.renderActive===want)return true;
-        console.error("CPU_G6A_DEMAND_FAIL "+message+" donor="+donor.renderActive+" recipient="+recipient.renderActive+" visible="+donor.visible+"/"+recipient.visible+" demand="+donor.presentationActive+"/"+recipient.presentationActive);Qt.exit(1);return false;
+        if(recipient.renderActive===want)return true;
+        console.error("CPU_G6A_DEMAND_FAIL "+message+" recipient="+recipient.renderActive+" visible="+recipient.visible+" demand="+recipient.presentationActive);Qt.exit(1);return false;
     }
     Timer {
         interval: 50; running: true; repeat:true
@@ -737,10 +720,10 @@ ShellRoot {
             case 6:
                 if(!appControlWindow.check(false,"host closed"))return;
                 appControlWindow.menuOpen=true;workspace.active=true;
-                donor.visible=false;recipient.visible=false;break;
+                recipient.visible=false;break;
             case 7:
                 if(!appControlWindow.check(false,"hidden item"))return;
-                donor.visible=true;recipient.visible=true;break;
+                recipient.visible=true;break;
             case 8:
                 if(!appControlWindow.check(true,"restore active row"))return;
                 console.log("CPU_G6A_DEMAND_PASS");Qt.quit();return;

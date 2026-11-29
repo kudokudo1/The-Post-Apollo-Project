@@ -1,0 +1,33 @@
+name: Tesseract Company dimensions migration
+on:
+  pull_request:
+    paths:
+      - 'widgets/CompanyNetworkW.qml'
+      - 'widgets/CompanyChassisPolicy.js'
+      - 'components/TesseractMenu.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'tests/components/test_tesseract_company.cjs'
+      - 'tests/components/test_universal_resize_rollout.py'
+      - '.github/workflows/tesseract-company.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'widgets/CompanyNetworkW.qml'
+      - 'widgets/CompanyChassisPolicy.js'
+      - 'components/TesseractMenu.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'tests/components/test_tesseract_company.cjs'
+      - 'tests/components/test_universal_resize_rollout.py'
+      - '.github/workflows/tesseract-company.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_tesseract_company.cjs
+      - run: python3 -B -I tests/components/test_universal_resize_rollout.py

@@ -624,12 +624,6 @@ PanelWindow {
     }
     Binding {
         target: KillBackend.KillStore
-        property: "donorKillVisible"
-        value: appControlWindow.menuOpen
-            && appControlWindow.selectedModeIndex === appControlWindow.killModeIndex
-    }
-    Binding {
-        target: KillBackend.KillStore
         property: "donorFavoritesVisible"
         value: appControlWindow.menuOpen
             && appControlWindow.selectedModeIndex === appControlWindow.favoritesModeIndex
@@ -1286,11 +1280,8 @@ PanelWindow {
     readonly property int taskGraphScrollDuration: processPresentationState.taskGraphScrollDuration
     readonly property int taskMiniGraphScrollDuration: processPresentationState.taskMiniGraphScrollDuration
     readonly property int taskCombiRenderPointLimit: processPresentationState.taskCombiRenderPointLimit
-    readonly property var taskMiniCpuHistories: processPresentationState.taskMiniCpuHistories
-    readonly property var taskMiniHunterMetricHistories: processPresentationState.taskMiniHunterMetricHistories
     readonly property var taskHunterDetailHistories: processPresentationState.taskHunterDetailHistories
     readonly property int taskHunterDetailHistoryRevision: processPresentationState.taskHunterDetailHistoryRevision
-    readonly property var taskMiniCpuIdentityHistories: processPresentationState.taskMiniCpuIdentityHistories
     readonly property int taskMiniHistoryRevision: processPresentationState.taskMiniHistoryRevision
     readonly property bool taskMiniProbeLoading: processTelemetry.miniProbeLoading
     readonly property int taskMiniDisplayRevision: processPresentationState.taskMiniDisplayRevision
@@ -1636,29 +1627,6 @@ PanelWindow {
         return hunterOperationController.showWindow();
     }
 
-    // Recipient chooses a metric, never a target list or executable command.
-    // The existing owner computes candidates globally; search is inspection only.
-    function cpuBulkCandidates(kind, metric, visibility) {
-        return KillBackend.KillStore.cpuBulkCandidates(kind, metric, visibility);
-    }
-
-    function prepareCpuBulkReview(kind, metric, visibility) {
-        return KillBackend.KillStore.prepareCpuBulkReview(kind, metric, visibility);
-    }
-
-    function cancelCpuBulkReview(review) {
-        return KillBackend.KillStore.cancelCpuBulkReview(review);
-    }
-
-    function confirmCpuBulkReview(review) {
-        return KillBackend.KillStore.confirmCpuBulkReview(review);
-    }
-
-    function acknowledgeCpuBulkReport() {
-        return KillBackend.KillStore.acknowledgeCpuBulkReport();
-    }
-
-
     function applyHunterOperationResult(result) {
         hunterOperationController.applyResult(result);
     }
@@ -1770,42 +1738,6 @@ PanelWindow {
 
     function taskElapsedSeconds(value) {
         return hunterPresentation.elapsedSeconds(value);
-    }
-
-    function hunterHogCandidates(requestedMetric) {
-        return KillBackend.KillStore.hunterHogCandidates(requestedMetric === undefined ? hunterMetricMode : requestedMetric);
-    }
-
-    function hunterVisibleWindowPidSet() {
-        return KillBackend.KillStore.hunterVisibleWindowPidSet();
-    }
-
-    function hunterTaskPidMap() {
-        return KillBackend.KillStore.hunterTaskPidMap();
-    }
-
-    function hunterDescendsFromVisibleWindow(entry) {
-        return KillBackend.KillStore.hunterDescendsFromVisibleWindow(entry);
-    }
-
-    function hunterTaskHasChildren(entry) {
-        return KillBackend.KillStore.hunterTaskHasChildren(entry);
-    }
-
-    function hunterInteractiveTask(entry) {
-        return KillBackend.KillStore.hunterInteractiveTask(entry);
-    }
-
-    function hunterDescendsFromInteractiveTask(entry) {
-        return KillBackend.KillStore.hunterDescendsFromInteractiveTask(entry);
-    }
-
-    function hunterMouseProtectedReason(entry) {
-        return KillBackend.KillStore.hunterMouseProtectedReason(entry);
-    }
-
-    function hunterMouseCandidates() {
-        return KillBackend.KillStore.hunterMouseCandidates();
     }
 
     function selectedTaskIsFrozen() {

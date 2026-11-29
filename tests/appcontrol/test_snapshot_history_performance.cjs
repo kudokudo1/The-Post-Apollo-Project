@@ -11,6 +11,8 @@ const root = path.resolve(__dirname, '..', '..');
 const graph = fs.readFileSync(path.join(root, 'services/kill/TaskGraphController.qml'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'widgets/AppControlW.qml'), 'utf8');
 const miniSource = fs.readFileSync(path.join(root, 'widgets/appcontrol/ProcessMiniGraph.qml'), 'utf8');
+const paintSource = fs.readFileSync(path.join(root, 'widgets/appcontrol/GraphTracePaint.js'), 'utf8');
+const pointTraceSource = fs.readFileSync(path.join(root, 'widgets/appcontrol/GraphPointTrace.qml'), 'utf8');
 
 const begin = graph.indexOf('    function updateMiniHunterMetricHistories(rows) {');
 const finish = graph.indexOf('\n    function miniCpuHistoryByIdentity(', begin);
@@ -438,7 +440,7 @@ test('mini COMBI histories align once on demand and preserve snapshot isolation'
     assert.match(refresh, /onTaskIdentityChanged: refreshHistory\(false\)/);
     assert.match(refresh, /onMetricKeyChanged: refreshHistory\(false\)/);
     const traceStart=miniSource.indexOf('readonly property var combiPoints:');
-    const trace=miniSource.slice(traceStart,miniSource.indexOf('function drawCapsule(',traceStart));
+    const trace=miniSource.slice(traceStart,miniSource.indexOf('function drawNormalTrace(',traceStart));
     assert.match(trace,/combiHistories\[series.metric\]/);
     assert.match(trace,/root.geometry.linePoints/);
     assert.doesNotMatch(trace,/\.slice\(|commonLength/);
@@ -476,10 +478,11 @@ test('mini graph scroll moves one trace layer, not every rectangle', () => {
 });
 
 test('batched mini trace preserves legacy fill geometry, segment widths and ordering', () => {
-    const start=miniSource.indexOf('    function drawCapsule(');
+    const start=miniSource.indexOf('    function drawNormalTrace(');
     const end=miniSource.indexOf('    // The original grid remains stationary',start);
     assert.ok(start>=0&&end>start);
-    const draw=new Function(miniSource.slice(start,end)+'\nreturn {drawNormalTrace,drawCombiTrace};')();
+    const painter=new Function(paintSource.replace(/^\.pragma library\s*/, '')+'\nreturn {drawSegments,drawPointTrace};')();
+    const draw=new Function('TracePaint',miniSource.slice(start,end)+'\nreturn {drawNormalTrace,drawCombiTrace};')(painter);
     function context() {
         const calls=[];
         return {calls,globalAlpha:1,fillStyle:'',
@@ -509,7 +512,12 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     const bad=context();draw.drawNormalTrace(bad,[{x:NaN,y:2},{x:10,y:10}],82,40,'magenta');
     assert.deepEqual(bad.calls,[]);
     assert.match(miniSource,/drawSegments\(ctx, points, color, 6, 2, 0.20\)/);
-    assert.match(miniSource,/drawSegments\(ctx, points, color, 4, 1.5, 0.18\)/);
+    assert.match(miniSource,/TracePaint.drawPointTrace\(ctx, points, w, h, slots, color,\s*1.5, 0.8, 0.055, 4, 1.5, 0.18\)/);
+    const mem=context(); painter.drawPointTrace(mem,points,82,40,48,'magenta',2,0.8,0.10,7,2,0.20);
+    const memWidth=Math.max(2,82/47+0.8);
+    assert.deepEqual(mem.calls.slice(0,3),points.map(p=>
+        ['rect',p.x-memWidth/2,p.y,memWidth,40-p.y-1,0.10,'magenta']));
+    assert.deepEqual(mem.calls.filter(c=>c[0]==='path').map(c=>c[1]),[0.20,1,0.20,1]);
 });
 
 test('explicit Kill ranking snapshots score once per eligible task and retains legacy order', () => {
@@ -970,11 +978,15 @@ test('memory detail history scrolls one trace layer beneath stationary grid', ()
     assert.match(trace,/anchors\.fill:\s*parent\s+transform:\s*Translate\s*\{\s*x:\s*taskMemCanvas\.graphScrollOffset\s*\}/);
     assert.equal((trace.match(/taskMemCanvas\.graphScrollOffset/g)||[]).length,1,
         'one per-canvas animated dependency, not per shape');
-    assert.equal(trace.split('model: taskMemCanvas.graphPoints.length').length-1,1);
-    assert.equal(trace.split('taskMemCanvas.graphPoints.length - 1').length-1,1);
-    assert.match(trace,/x:\s*graphPoint\.x\s*-\s*width\s*\/\s*2\s+y:\s*graphPoint\.y/);
-    assert.equal((trace.match(/x:\s*parent\.p1\.x\s+y:\s*parent\.p1\.y/g)||[]).length,2);
-    for(const alpha of ['0.10','0.20','1.0'])
-        assert.ok(trace.includes('opacity: '+alpha),'preserve original fill/line '+alpha);
+    assert.match(trace,/GraphPointTrace \{\s*anchors.fill: parent\s*points: taskMemCanvas.graphPoints\s*slotCount: presentationState.taskHistoryLimit\s*accent: Colors.magenta/);
+    assert.doesNotMatch(trace,/\bRepeater\s*\{/);
+    assert.equal((pointTraceSource.match(/\bCanvas\s*\{/g)||[]).length,1);
+    assert.match(pointTraceSource,/TracePaint.drawPointTrace/);
+    assert.match(pointTraceSource,/property real fillExtra: 0.8/);
+    assert.match(pointTraceSource,/property real fillOpacity: 0.10/);
+    assert.match(pointTraceSource,/property real glowWidth: 7/);
+    assert.match(pointTraceSource,/property real lineWidth: 2/);
+    assert.match(pointTraceSource,/property real glowOpacity: 0.20/);
+    assert.doesNotMatch(pointTraceSource,/graphScrollOffset/);
     assert.match(mem,/duration:\s*presentationState\.taskGraphScrollDuration/);
 });

@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - "widgets/appcontrol/ProcessMiniGraph.qml"
+      - "widgets/appcontrol/GraphPointTrace.qml"
+      - "widgets/appcontrol/GraphTracePaint.js"
+      - "widgets/appcontrol/TaskManagerView.qml"
       - "components/Colors.qml"
       - "tests/appcontrol/test_mini_graph_canvas_native.py"
       - ".github/workflows/appcontrol-mini-graph-renderer.yml"

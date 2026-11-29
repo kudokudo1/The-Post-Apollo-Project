@@ -89,3 +89,50 @@ test('acquisition tickets preserve launch order and invalidate old mode epochs',
   assert.equal(third.sequence,3);assert.equal(ticket.historyTicketCurrent(third,'mini'),true);
   assert.equal(ticket.historyTicketCurrent(null,'mini'),false);
 });
+
+
+test('census requires producer success marker and does not mistake partial output for success',()=>{
+  const start=source.indexOf('    function snapshotOutputComplete(');
+  const end=source.indexOf('    function parseSnapshot(',start);
+  assert.ok(start>=0&&end>start);
+  const complete=new Function(source.slice(start,end)+'return snapshotOutputComplete;')();
+  const marker='__POST_APOLLO_CENSUS_COMPLETE__';
+  assert.equal(complete(''),false);
+  assert.equal(complete('100 120 0 0 50:100 1 user S ? 7 1 1024 2048 1 00:05 fixture'),false);
+  assert.equal(complete(marker+'\npartial'),false);
+  assert.equal(complete('row\n'+marker+'\n'),true);
+  // Exercise the actual producer command with a controlled failing ps.
+  const startExec=source.indexOf('snapshotProcess.exec([');
+  const endExec=source.indexOf(']);',startExec);
+  assert.ok(startExec>=0&&endExec>startExec);
+  const cmd=new Function('return '+source.slice(startExec+'snapshotProcess.exec('.length,endExec+1)+';')();
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'census-failure-'));
+  try {
+    const ps=path.join(dir,'ps');
+    fs.writeFileSync(ps,'#!/bin/sh\nprintf "%s\\n" "999999999 1 user S ? 0 0 0 0 1 00:00 fixture fixture"\nexit 1\n',{mode:0o700});
+    const run=spawnSync('/bin/sh',['-c',cmd[2]],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
+    assert.equal(run.status,0,run.stderr);
+    assert.ok(run.stdout.length>0);
+    assert.equal(complete(run.stdout),false);
+    fs.writeFileSync(ps,'#!/bin/sh\nprintf "%s\\n" "999999999 1 user S ? 0 0 0 0 1 00:00 fixture fixture"\nexit 0\n',{mode:0o700});
+    const ok=spawnSync('/bin/sh',['-c',cmd[2]],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
+    assert.equal(ok.status,0,ok.stderr);assert.equal(complete(ok.stdout),true);
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('census IO availability resets across denied observations and counter resets',()=>{
+  let now=1000;
+  const parse=new Function('Date','let snapshotCpuSamples={},snapshotIoSamples={};'+
+      extract(source,'parseSnapshot','miniProbeScript')+'return parseSnapshot;')({now:()=>now});
+  const row=(rb,wb,ticks=100)=>{
+    const out=parse('100 '+ticks+' '+rb+' '+wb+' 50:100 1 user S ? 7 1 1024 2048 1 00:05 fixture fixture')[0];
+    now+=1000;return out;
+  };
+  assert.equal(row(0,0).ioRateObserved,false);
+  assert.equal(row(0,0).ioRateObserved,true);
+  assert.equal(row('-',0).ioRateObserved,false);
+  assert.equal(row(10,10).ioRateObserved,false);
+  assert.equal(row(20,30).ioRate,30);
+  assert.equal(row(1,30).ioRateObserved,false);
+  assert.equal(row(1,30,'-').cpuInstant,7);
+  assert.equal(row(1,30,200).cpuInstant,7);
+});

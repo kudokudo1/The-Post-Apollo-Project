@@ -68,6 +68,9 @@ PanelWindow {
     property bool dimensionLocked: false
     property var geometryStore: null
     property bool geometryRecovered: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool startupVisibilityTouched: false
     readonly property bool geometryReady: !geometryStore || geometryRecovered
     readonly property string geometryStorageState: geometryStore ? geometryStore.storageState : "unavailable"
     readonly property var savedGeometry: geometryStore && root.screen
@@ -77,6 +80,8 @@ PanelWindow {
         && savedGeometry.level === chassisLevel
         && savedGeometry.positionLocked === positionLocked
         && savedGeometry.dimensionLocked === dimensionLocked
+        && savedGeometry.keepOpen === keepOpen
+        && savedGeometry.startupReopen === startupReopen
         && samePosition(savedGeometry.position, requestedPosition)
     readonly property bool geometrySaveAvailable: geometryReady && !!root.screen
         && (geometryStorageState === "ready" || geometryStorageState === "empty")
@@ -95,7 +100,7 @@ PanelWindow {
         return a.output === b.output && a.x === b.x && a.y === b.y;
     }
     // One startup recovery, before any manual geometry changes. The file
-    // never controls open/closed state or automatically initiates a write.
+    // can request one startup open only with explicit saved opt-in.
     function recoverGeometry() {
         if (geometryRecovered || !geometryStore) return false;
         if (geometryStorageState === "loading" || geometryStorageState === "saving") return false;
@@ -105,6 +110,10 @@ PanelWindow {
             requestedPosition = savedGeometry.position;
             positionLocked = savedGeometry.positionLocked;
             dimensionLocked = savedGeometry.dimensionLocked;
+            keepOpen = savedGeometry.keepOpen === true;
+            startupReopen = savedGeometry.startupReopen === true;
+            if (startupReopen && !savedGeometry.positionDeferred && !startupVisibilityTouched)
+                menuOpen = true;
         }
         geometryRecovered = true;
         return true;
@@ -115,7 +124,8 @@ PanelWindow {
                 || replaceOtherOutput !== geometryDeferred) return false;
         return geometryStore.save("prism", {
             level: chassisLevel, position: requestedPosition,
-            positionLocked: positionLocked, dimensionLocked: dimensionLocked
+            positionLocked: positionLocked, dimensionLocked: dimensionLocked,
+            keepOpen: keepOpen, startupReopen: startupReopen
         });
     }
     onGeometryStoreChanged: Qt.callLater(root.recoverGeometry)
@@ -197,7 +207,25 @@ PanelWindow {
             && start.left === now.left && start.bottom === now.bottom;
     }
 
-    function toggle() { menuOpen = !menuOpen; }
+    function setLifecyclePreferences(keep, reopen) {
+        if (!menuOpen || !tesseractOpen || !geometryReady
+                || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
+        keepOpen = keep;
+        startupReopen = reopen;
+        return true;
+    }
+    function toggle() {
+        startupVisibilityTouched = true;
+        if (menuOpen && keepOpen) return false;
+        menuOpen = !menuOpen;
+        return true;
+    }
+    function requestClose(explicitClose) {
+        startupVisibilityTouched = true;
+        if (keepOpen && explicitClose !== true) return false;
+        menuOpen = false;
+        return true;
+    }
     function requestChassisLevel(level) {
         if (!menuOpen || !geometryReady || dimensionLocked) return false;
         if (TasksChassisPolicy.levels.indexOf(level) >= 0) {
@@ -257,7 +285,7 @@ PanelWindow {
             if (!root.menuOpen) return;
             if (root.tesseractOpen) {
                 if (!prismTesseractMenu.closeDescendant()) root.tesseractOpen = false;
-            } else root.menuOpen = false;
+            } else root.requestClose(false);
             event.accepted = true;
         }
 
@@ -357,7 +385,7 @@ PanelWindow {
                 CloseButton {
                     id: closePrismButton
                     Accessible.name: "Close Prism widget"
-                    onCloseRequested: root.menuOpen = false
+                    onCloseRequested: root.requestClose(true)
                 }
                 ReloadButton {
                     id: prismReloadButton
@@ -430,6 +458,12 @@ PanelWindow {
             expandedTop: 6
             currentSize: root.chassisLevel
             ownerGeometryReady: root.geometryReady
+            lifecycleSupported: true
+            keepOpen: root.keepOpen
+            startupReopen: root.startupReopen
+            onLifecycleRequested: function(keep, reopen) {
+                if (!descendantOpen) root.setLifecyclePreferences(keep, reopen);
+            }
             persistenceSupported: true
             persistenceAvailable: root.geometrySaveAvailable
             persistenceDeferred: root.geometryDeferred

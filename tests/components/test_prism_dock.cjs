@@ -24,8 +24,8 @@ test("Prism dock binds its open state to one real widget, not a cosmetic preview
     assert.match(shell,/onToggleRequested: prismWindow\.toggle\(\)/);
     assert.match(shell,/PrismW\s*\{/);
     assert.ok(shell.indexOf("PrismW {")>shell.indexOf("PrismDock {"));
-    assert.match(panel,/function toggle\(\) \{ menuOpen = !menuOpen; \}/);
-    assert.match(panel,/onCloseRequested: root\.menuOpen = false/);
+    assert.match(panel,/function toggle\(\) \{[\s\S]*?if \(menuOpen && keepOpen\) return false;\s*menuOpen = !menuOpen;/);
+    assert.match(panel,/onCloseRequested: root\.requestClose\(true\)/);
     assert.match(panel,/Keys\.onEscapePressed/);
 });
 

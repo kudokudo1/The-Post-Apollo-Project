@@ -1671,10 +1671,12 @@ PanelWindow {
 
     // One writer for the geometry preferences of all opted-in widgets.
     TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
+    TesseractBackend.SwayOutputObserver { id: swayOutputObserver }
 
     PrismW {
         id: prismWindow
         geometryStore: widgetGeometryStore
+        outputObserver: swayOutputObserver
         screen: shellRoot.screen
         // The widget's frame/title/dividers share the mounted Prism button's
         // actual border identity. This is one binding, not a second palette.

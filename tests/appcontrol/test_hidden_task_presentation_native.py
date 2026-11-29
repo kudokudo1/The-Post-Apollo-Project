@@ -819,12 +819,17 @@ assert row_source.count("layer.enabled: root.renderActive")==4
 assert "visible: root.renderActive && (root.selected || root.hovered)" in row_source
 demand_scene=r"""
 import QtQuick
+import QtQuick.Window
 import Quickshell
 ShellRoot {
     id: appControlWindow
     property bool menuOpen: true
     property int phase: 0
     QtObject { id: workspace; property bool active: true }
+    Window {
+        visible: true
+        width: 320
+        height: 240
     Item { id: resultList; property real contentY: 0; height: 100 }
     Item { id: targets; property real contentY: 0; height: 100 }
     Item { id: resultDelegate; y: 50; height: 50 }
@@ -840,9 +845,10 @@ ShellRoot {
         property bool presentationActive: """+cpu_demand+r"""
         readonly property bool renderActive: visible && presentationActive
     }
+    }
     function check(want,message) {
         if(donor.renderActive===want && recipient.renderActive===want)return true;
-        console.error("CPU_G6A_DEMAND_FAIL "+message);Qt.exit(1);return false;
+        console.error("CPU_G6A_DEMAND_FAIL "+message+" donor="+donor.renderActive+" recipient="+recipient.renderActive+" visible="+donor.visible+"/"+recipient.visible+" demand="+donor.presentationActive+"/"+recipient.presentationActive);Qt.exit(1);return false;
     }
     Timer {
         interval: 50; running: true; repeat:true

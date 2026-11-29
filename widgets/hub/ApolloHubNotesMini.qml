@@ -30,6 +30,12 @@ Item {
     property bool fileContextHidden: false
     property bool favoritesOnly: false
     property bool metadataOpen: false
+    property bool linksOpen: false
+    property bool allLinkTargets: false
+    property var openedLinks: []
+    property var pendingLinks: []
+    readonly property var relationshipRows: fullNotebookMode && visible && linksOpen
+        ? NotesPolicy.relationshipRows(entries,openedId,allLinkTargets ? "all" : "related",linkSearchInput.text) : []
     property bool openedFavorite: false
     property var openedTags: []
     property bool draftFavorite: false
@@ -74,7 +80,7 @@ Item {
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
     readonly property bool typing:
-        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus
+        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus || linkSearchInput.activeFocus
     onTypingChanged: textFocusChanged(typing)
 
     readonly property bool titleValid:
@@ -87,7 +93,7 @@ Item {
     readonly property bool draftDirty:
         titleInput.text !== openedTitle || bodyInput.text !== openedBody
     readonly property bool canSave:
-        writable && editorOpen && !metadataOpen && titleValid && bodyValid
+        writable && editorOpen && !metadataOpen && !linksOpen && titleValid && bodyValid
         && (openedId === "" || draftDirty)
     readonly property string statusLine: {
         if (fileBusy) return "NOTES // " + feedback;
@@ -176,6 +182,11 @@ Item {
         openedFolderId = "";
         moveOpen = false;
         metadataOpen = false;
+        linksOpen = false;
+        allLinkTargets = false;
+        openedLinks = [];
+        pendingLinks = [];
+        linkSearchInput.text = "";
         openedFavorite = false;
         openedTags = [];
         draftFavorite = false;
@@ -214,6 +225,7 @@ Item {
         openedFolderId = detail.folderId || "";
         openedFavorite = detail.favorite === true;
         openedTags = detail.tags || [];
+        openedLinks = detail.links || [];
         openedRevision = detail.revision;
         openedTitle = detail.title;
         openedBody = detail.body;
@@ -225,6 +237,7 @@ Item {
     function exitEditor() {
         if (!editorOpen || pendingAction !== "" || fileBusy)
             return;
+        if (linksOpen) { linksOpen = false; linkSearchInput.focus = false; return; }
         if (metadataOpen) { closeMetadata(); return; }
         if (moveOpen) { moveOpen = false; return; }
         if (draftDirty && !discardArmed) {
@@ -265,6 +278,48 @@ Item {
         }
     }
 
+    function beginLinks() {
+        if (!writable || !editorOpen || openedId === "" || draftDirty || metadataOpen || moveOpen) return;
+        deleteArmed = false;
+        discardArmed = false;
+        linkSearchInput.text = "";
+        allLinkTargets = false;
+        linksOpen = true;
+    }
+    function toggleLink(id) {
+        if (!writable || !linksOpen || draftDirty || openedId === "" || id === openedId) return;
+        const row = relationshipRows.find(function(n){return n.id === id;});
+        if (!row || row.outgoing !== (openedLinks.indexOf(id)>=0)) {
+            feedback = "LINK STATE CHANGED // REOPEN NOTE";
+            return;
+        }
+        const next = openedLinks.slice();
+        if (row.outgoing) next.splice(next.indexOf(id),1);
+        else {
+            if (next.length>=32) { feedback = "LINK LIMIT // 32"; return; }
+            next.push(id);
+        }
+        pendingLinks = next;
+        pendingAction = "links";
+        feedback = "";
+        if (!notesStore.saveNoteLinks(openedId,openedRevision,next)) {
+            pendingAction = "";
+            pendingLinks = [];
+            feedback = notesStore.lastRejection || "LINK SAVE REJECTED";
+        }
+    }
+    function openRelatedNote(id) {
+        if (!writable || !linksOpen || draftDirty || id === openedId) return;
+        const row = relationshipRows.find(function(n){return n.id===id;});
+        if (!row || (!row.outgoing && !row.incoming)) return;
+        // Validate before leaving the current clean editor. The target uses
+        // its current identity/title; no URL, path or external action.
+        if (!notesStore.getNote(id)) { feedback = "NOTE NOT AVAILABLE"; return; }
+        clearEditor();
+        openNote({id:id});
+        if (editorOpen) linksOpen = true;
+    }
+
     function saveDraft() {
         if (!canSave)
             return;
@@ -289,7 +344,7 @@ Item {
     }
 
     function deleteNote() {
-        if (!writable || openedId === "" || metadataOpen)
+        if (!writable || openedId === "" || metadataOpen || linksOpen)
             return;
         if (!deleteArmed) {
             deleteArmed = true;
@@ -302,7 +357,8 @@ Item {
         // Revision-safe, deliberately confirmed. First DEL never writes.
         if (!notesStore.deleteNote(openedId, openedRevision, true)) {
             pendingAction = "";
-            feedback = "DELETE REJECTED // CHECK REVISION";
+            feedback = "DELETE REJECTED // " + (notesStore.lastRejection || "CHECK REVISION");
+            deleteArmed = false;
         }
     }
 
@@ -403,6 +459,15 @@ Item {
                 if (action === "folder-delete") selectedFolderId = folderEditId;
                 cancelFolderEdit();
                 feedback = "FOLDER SAVED";
+            } else if (action === "links") {
+                const updated = notesStore.getNote(openedId);
+                if (updated && updated.revision === openedRevision + 1 &&
+                        JSON.stringify(updated.links) === JSON.stringify(pendingLinks)) {
+                    openedRevision = updated.revision;
+                    openedLinks = updated.links;
+                    feedback = "RELATIONSHIP SAVED";
+                } else feedback = "RELATIONSHIP NOT VERIFIED";
+                pendingLinks = [];
             } else if (action === "metadata") {
                 const updated = notesStore.getNote(openedId);
                 if (updated && updated.revision === openedRevision + 1 &&
@@ -453,6 +518,7 @@ Item {
             searchInput.focus = false;
             folderNameInput.focus = false;
             tagInput.focus = false;
+            linkSearchInput.focus = false;
             folderDeleteArmed = false;
             if (fileBusy) {
                 fileContextHidden = true;
@@ -780,7 +846,7 @@ Item {
                     maximumLength: 120
                     selectByMouse: true
                     clip: true
-                    enabled: notesMini.writable && !notesMini.metadataOpen
+                    enabled: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen
                     onAccepted: notesMini.saveDraft()
                     Keys.onEscapePressed: function(event) {
                         notesMini.exitEditor();
@@ -871,17 +937,23 @@ Item {
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
-                available: notesMini.writable && !notesMini.metadataOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
+                available: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.openedFavorite ? "★ TAGS" : "☆ TAGS"
-                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen
+                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
                 onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
             }
+            ActionButton {
+                width: 65; height: parent.height
+                label: notesMini.linksOpen ? "BACK" : "LINKS"
+                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.metadataOpen && !notesMini.moveOpen
+                onLeftClicked: { if (notesMini.linksOpen) notesMini.linksOpen = false; else notesMini.beginLinks(); }
+            }
             GohuText {
-                width: Math.max(0,parent.width-138)
+                width: Math.max(0,parent.width-208)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
@@ -908,7 +980,7 @@ Item {
 
             Flickable {
                 id: bodyFlick
-                visible: !notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen
+                visible: !notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
                 anchors.fill: parent
                 anchors.margins: 4
                 clip: true
@@ -942,7 +1014,7 @@ Item {
         Loader {
             anchors.fill: bodyFrame
             anchors.margins: 5
-            active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen
+            active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
             sourceComponent: Component {
                 Flickable {
                     id: renderedFlick
@@ -1035,6 +1107,107 @@ Item {
                 onLeftClicked: notesMini.closeMetadata()
             }
         }
+        Item {
+            anchors.fill: bodyFrame
+            anchors.margins: 5
+            visible: notesMini.linksOpen
+            Row {
+                id: relationshipHeader
+                anchors.top: parent.top
+                width: parent.width
+                height: 28
+                spacing: 4
+                ActionButton {
+                    width: 88; height: parent.height
+                    label: notesMini.allLinkTargets ? "RELATED" : "+ LINK"
+                    available: notesMini.writable
+                    onLeftClicked: notesMini.allLinkTargets = !notesMini.allLinkTargets
+                }
+                Rectangle {
+                    width: Math.max(0,parent.width-92); height: parent.height
+                    color: Colors.black
+                    border.color: linkSearchInput.activeFocus ? Colors.magenta : Colors.cyan
+                    TextInput {
+                        id: linkSearchInput
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        color: Colors.white
+                        maximumLength: 160
+                        selectByMouse: true
+                        clip: true
+                        Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
+                    }
+                    GohuText {
+                        anchors.fill: parent
+                        visible: linkSearchInput.text === "" && !linkSearchInput.activeFocus
+                        text: "FIND DOCUMENT"
+                        color: Colors.cyan
+                        font.pixelSize: 10
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+            ListView {
+                id: relationList
+                anchors.top: relationshipHeader.bottom
+                anchors.topMargin: 4
+                anchors.bottom: parent.bottom
+                width: parent.width
+                clip: true
+                spacing: 3
+                model: notesMini.relationshipRows
+                delegate: Row {
+                    required property var modelData
+                    width: relationList.width
+                    height: 44
+                    spacing: 3
+                    Column {
+                        width: Math.max(0,parent.width-103)
+                        GohuText {
+                            width: parent.width
+                            text: modelData.title
+                            textFormat: Text.PlainText
+                            color: Colors.white
+                            elide: Text.ElideRight
+                            font.pixelSize: 12
+                        }
+                        GohuText {
+                            width: parent.width
+                            text: (modelData.outgoing ? "OUT " : "") +
+                                (modelData.incoming ? "BACKLINK " : "") +
+                                NotesPolicy.folderPath(notesMini.folders,modelData.folderId)
+                            textFormat: Text.PlainText
+                            color: Colors.cyan
+                            elide: Text.ElideRight
+                            font.pixelSize: 10
+                        }
+                    }
+                    ActionButton {
+                        width: 48; height: 28
+                        label: "OPEN"
+                        labelPixelSize: 9
+                        available: notesMini.writable && (modelData.outgoing || modelData.incoming)
+                        onLeftClicked: notesMini.openRelatedNote(modelData.id)
+                    }
+                    ActionButton {
+                        width: 49; height: 28
+                        label: modelData.outgoing ? "UNLINK" : "LINK"
+                        labelPixelSize: 9
+                        available: notesMini.writable && !notesMini.draftDirty
+                        onLeftClicked: notesMini.toggleLink(modelData.id)
+                    }
+                }
+            }
+            GohuText {
+                anchors.centerIn: relationList
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                visible: notesMini.relationshipRows.length === 0
+                text: notesMini.allLinkTargets ? "NO MATCHING DOCUMENTS" : "NO RELATIONSHIPS // + LINK"
+                color: Colors.orange
+                font.pixelSize: 10
+            }
+        }
         Row {
             id: bottomRow
             anchors.left: parent.left
@@ -1101,7 +1274,7 @@ Item {
                 accentColor: Colors.red
                 labelPixelSize: 9
                 label: notesMini.deleteArmed ? "YES" : "DEL"
-                available: notesMini.writable && !notesMini.metadataOpen && notesMini.openedId !== ""
+                available: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== ""
                 onLeftClicked: notesMini.deleteNote()
             }
         }

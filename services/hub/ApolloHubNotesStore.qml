@@ -35,6 +35,10 @@ Scope {
         return stage(NotesPolicy.setNoteMetadata(document,id,revision,tags,favorite,Date.now()));
     }
 
+    function saveNoteLinks(id, revision, links) {
+        return stage(NotesPolicy.setNoteLinks(document,id,revision,links,Date.now()));
+    }
+
     function getNote(id) {
         return NotesPolicy.detail(storageState,document,id);
     }

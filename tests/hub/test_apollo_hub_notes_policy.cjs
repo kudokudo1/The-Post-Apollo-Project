@@ -93,7 +93,7 @@ assert.equal(policy.parse(raw).document.notes[0].revision,2);
 assert.equal(policy.parse("{garbage").reason,"INVALID_JSON");
 assert.equal(policy.parse("").reason,"INVALID_FILE");
 assert.equal(policy.parse("x".repeat(1048577)).reason,"INVALID_FILE");
-assert.equal(policy.parse(JSON.stringify({version:4,nextId:1,notes:[]})).reason,
+assert.equal(policy.parse(JSON.stringify({version:5,nextId:1,notes:[]})).reason,
              "UNSUPPORTED_VERSION");
 assert.equal(policy.parse(JSON.stringify({version:1,nextId:1,notes:[{
     id:"n1",title:"A",body:"",revision:1,createdAtMs:1,updatedAtMs:1
@@ -272,5 +272,62 @@ const v2tagged=policy.setNoteMetadata(sub.document,"n1",1,["work"],false,time+5)
 assert.equal(v2tagged.document.version,3);
 assert.equal(v2tagged.document.folders.length,2);
 assert.equal(v2tagged.document.notes[0].tags[0],"work");
+
+// N2c: one stable directed edge, derived backlinks, no dangling targets.
+const linked=policy.setNoteLinks(extraNote.document,"n1",4,["n2"],time+5);
+assert.equal(linked.ok,true);
+assert.equal(linked.document.version,4);
+assert.equal(extraNote.document.version,3);
+assert.equal(linked.document.notes[0].revision,5);
+assert.equal(linked.document.notes[0].body,"Edited");
+assert.equal(linked.document.notes[0].folderId,"f1");
+assert.equal(linked.document.notes[0].favorite,true);
+assert.equal(linked.document.notes[0].tags[0],"forest");
+assert.equal(linked.document.notes[1].revision,1);
+assert.equal(policy.setNoteLinks(linked.document,"n1",4,[],time+6).reason,"STALE_REVISION");
+assert.equal(policy.setNoteLinks(linked.document,"n1",5,["n1"],time+6).reason,"INVALID_NOTE_LINKS");
+assert.equal(policy.setNoteLinks(linked.document,"n1",5,["n2","n2"],time+6).reason,"INVALID_NOTE_LINKS");
+assert.equal(policy.setNoteLinks(linked.document,"n1",5,["n99"],time+6).reason,"UNKNOWN_LINK_TARGET");
+assert.equal(policy.setNoteLinks(linked.document,"n1",5,["n2"],time+6).reason,"NO_CHANGE");
+let rows=policy.displayList("ready",linked.document).items;
+assert.equal(policy.relationshipRows(rows,"n1","related","")[0].outgoing,true);
+assert.equal(policy.relationshipRows(rows,"n2","related","")[0].incoming,true);
+assert.equal(policy.relationshipRows(rows,"n2","related","")[0].outgoing,false);
+assert.equal(policy.relationshipRows(rows,"n2","related","missing").length,0);
+assert.equal(policy.relationshipRows(rows,"n99","all","").length,0);
+assert.equal(policy.relationshipRows(policy.displayList("error",linked.document).items,"n1","all","").length,0);
+assert.equal(policy.remove(linked.document,"n2",1,true).reason,"UNLINK_NOTE_FIRST");
+assert.equal(policy.remove(linked.document,"n1",5,true).reason,"UNLINK_NOTE_FIRST");
+const renamedTarget=policy.update(linked.document,"n2",1,"New Target","Body",time+6);
+assert.equal(policy.relationshipRows(policy.displayList("ready",renamedTarget.document).items,"n1","related","")[0].title,"New Target");
+const changedSource=policy.update(renamedTarget.document,"n1",5,"New Source","Body edit",time+7);
+assert.equal(changedSource.document.notes[0].links[0],"n2");
+const movedTarget=policy.moveNote(changedSource.document,"n2",2,"f1",time+8);
+assert.equal(movedTarget.document.notes[0].links[0],"n2");
+const retagged=policy.setNoteMetadata(movedTarget.document,"n1",6,["new"],false,time+9);
+assert.equal(retagged.document.notes[0].links[0],"n2");
+const reciprocal=policy.setNoteLinks(retagged.document,"n2",3,["n1"],time+10);
+assert.equal(reciprocal.ok,true);
+assert.equal(policy.relationshipRows(policy.displayList("ready",reciprocal.document).items,"n1","related","")[0].incoming,true);
+assert.equal(policy.parse(policy.serialize(reciprocal.document)).ok,true);
+const missingLink=JSON.parse(policy.serialize(reciprocal.document));
+missingLink.notes[0].links=["n99"];
+assert.equal(policy.validate(missingLink).reason,"UNKNOWN_LINK_TARGET");
+const duplicateLink=JSON.parse(policy.serialize(reciprocal.document));
+duplicateLink.notes[0].links=["n2","n2"];
+assert.equal(policy.validate(duplicateLink).reason,"INVALID_NOTE_LINKS");
+const unlinked1=policy.setNoteLinks(reciprocal.document,"n1",7,[],time+11);
+const unlinked2=policy.setNoteLinks(unlinked1.document,"n2",4,[],time+12);
+assert.equal(policy.remove(unlinked2.document,"n2",5,true).ok,true);
+const fromV2=policy.setNoteLinks(inFolder.document,"n1",1,["n2"],time+2);
+assert.equal(fromV2.ok,true);
+assert.equal(fromV2.document.folders.length,2);
+assert.equal(fromV2.document.notes[0].tags.length,0);
+const fromV1=policy.setNoteLinks(base,"n1",1,["n2"],time+20);
+assert.equal(fromV1.ok,true);
+assert.equal(fromV1.document.notes[0].folderId,null);
+assert.equal(fromV1.document.folders.length,0);
+assert.equal(policy.create(fromV1.document,"Fresh","",time+21).document.notes[2].links.length,0);
+assert.equal(policy.validLinkIds(Array.from({length:33},(_,i)=>"n"+(i+2)),"n1"),false);
 
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");

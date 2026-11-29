@@ -14,6 +14,7 @@ var MAX_FOLDER_DEPTH = 8;
 var MAX_FOLDER_NAME = 80;
 var MAX_TAGS = 12;
 var MAX_TAG_LENGTH = 32;
+var MAX_LINKS = 32;
 
 function emptyDocument() {
     return {version:1, nextId:1, notes:[]};
@@ -126,10 +127,22 @@ function parseTags(text) {
     var tags=text.split(",").map(function(t){return t.trim().toLowerCase();});
     return validTags(tags)?tags:null;
 }
+function validLinkIds(ids,sourceId) {
+    if (!Array.isArray(ids) || ids.length>MAX_LINKS) return false;
+    var seen=Object.create(null);
+    for (var i=0;i<ids.length;i++) {
+        var id=ids[i];
+        if (typeof id!=="string" || !/^n[1-9][0-9]*$/.test(id) ||
+                !integerInRange(Number(id.slice(1)),1,MAX_NEXT_ID) ||
+                id===sourceId || seen[id]) return false;
+        seen[id]=true;
+    }
+    return true;
+}
 function validate(doc) {
     if (!doc || typeof doc !== "object" || Array.isArray(doc))
         return {ok:false,reason:"INVALID_DOCUMENT"};
-    if (doc.version !== 1 && doc.version !== 2 && doc.version !== 3)
+    if (doc.version !== 1 && doc.version !== 2 && doc.version !== 3 && doc.version !== 4)
         return {ok:false,reason:"UNSUPPORTED_VERSION"};
     if (doc.version>=2) {
         var folderCheck=validateFolders(doc);
@@ -147,13 +160,17 @@ function validate(doc) {
             return {ok:false,reason:"INVALID_NOTE"};
         if (doc.version>=2 && !validFolderTarget(doc,note.folderId))
             return {ok:false,reason:"INVALID_NOTE_FOLDER"};
-        if (doc.version===3 && (typeof note.favorite!=="boolean" || !validTags(note.tags)))
+        if (doc.version>=3 && (typeof note.favorite!=="boolean" || !validTags(note.tags)))
             return {ok:false,reason:"INVALID_NOTE_METADATA"};
+        if (doc.version===4 && !validLinkIds(note.links,note.id))
+            return {ok:false,reason:"INVALID_NOTE_LINKS"};
         if (Object.prototype.hasOwnProperty.call(seen,note.id))
             return {ok:false,reason:"DUPLICATE_ID"};
         seen[note.id] = true;
         maxId = Math.max(maxId,Number(note.id.slice(1)));
     }
+    if (doc.version===4 && doc.notes.some(function(n){return n.links.some(function(id){return !Object.prototype.hasOwnProperty.call(seen,id);});}))
+        return {ok:false,reason:"UNKNOWN_LINK_TARGET"};
     if (maxId >= doc.nextId)
         return {ok:false,reason:"SEQUENCE_REWIND"};
     return {ok:true,reason:""};
@@ -164,7 +181,8 @@ function clone(doc) {
         var row={id:n.id,title:n.title,body:n.body,revision:n.revision,
                 createdAtMs:n.createdAtMs,updatedAtMs:n.updatedAtMs};
         if (doc.version>=2) row.folderId=n.folderId;
-        if (doc.version===3) {row.favorite=n.favorite; row.tags=n.tags.slice();}
+        if (doc.version>=3) {row.favorite=n.favorite; row.tags=n.tags.slice();}
+        if (doc.version===4) row.links=n.links.slice();
         return row;
     })};
     if (doc.version>=2) {
@@ -209,7 +227,8 @@ function create(doc,titleValue,bodyValue,nowMs,folderId) {
     next.notes.push({id:"n"+next.nextId,title:title,body:body,revision:1,
                      createdAtMs:nowMs,updatedAtMs:nowMs});
     if (next.version>=2) next.notes[next.notes.length-1].folderId=folderId;
-    if (next.version===3) {next.notes[next.notes.length-1].favorite=false; next.notes[next.notes.length-1].tags=[];}
+    if (next.version>=3) {next.notes[next.notes.length-1].favorite=false; next.notes[next.notes.length-1].tags=[];}
+    if (next.version===4) next.notes[next.notes.length-1].links=[];
     next.nextId++;
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
@@ -240,7 +259,8 @@ function update(doc,id,expectedRevision,titleValue,bodyValue,nowMs) {
                        revision:current.revision+1,
                        createdAtMs:current.createdAtMs,updatedAtMs:nowMs};
     if (next.version>=2) next.notes[index].folderId=current.folderId;
-    if (next.version===3) {next.notes[index].favorite=current.favorite; next.notes[index].tags=current.tags.slice();}
+    if (next.version>=3) {next.notes[index].favorite=current.favorite; next.notes[index].tags=current.tags.slice();}
+    if (next.version===4) next.notes[index].links=current.links.slice();
     if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
@@ -256,6 +276,8 @@ function remove(doc,id,expectedRevision,confirmed) {
         return {ok:false,reason:"STALE_REVISION"};
     if (confirmed!==true)
         return {ok:false,reason:"CONFIRM_REQUIRED"};
+    if (doc.version===4 && (doc.notes[index].links.length || doc.notes.some(function(n){return n.links.indexOf(id)>=0;})))
+        return {ok:false,reason:"UNLINK_NOTE_FIRST"};
     var next=clone(doc);
     next.notes.splice(index,1);
     return {ok:true,reason:"",document:next};
@@ -364,6 +386,52 @@ function setNoteMetadata(doc,id,expectedRevision,tags,favorite,nowMs) {
     next.notes[index].updatedAtMs=nowMs;
     return folderResult(next);
 }
+// A relationship is directed and belongs to its source note revision.
+// Backlinks are derived from the same edges, never independently written.
+function setNoteLinks(doc,id,expectedRevision,links,nowMs) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    if (!validLinkIds(links,id)) return {ok:false,reason:"INVALID_NOTE_LINKS"};
+    var index=doc.notes.findIndex(function(n){return n.id===id;});
+    if (index<0) return {ok:false,reason:"UNKNOWN_ID"};
+    var current=doc.notes[index];
+    if (current.revision!==expectedRevision) return {ok:false,reason:"STALE_REVISION"};
+    if (links.some(function(target){return !doc.notes.some(function(n){return n.id===target;});}))
+        return {ok:false,reason:"UNKNOWN_LINK_TARGET"};
+    if (JSON.stringify(current.links||[])===JSON.stringify(links)) return {ok:false,reason:"NO_CHANGE"};
+    if (current.revision>=MAX_REVISION) return {ok:false,reason:"REVISION_EXHAUSTED"};
+    if (!integerInRange(nowMs,current.updatedAtMs,Number.MAX_SAFE_INTEGER))
+        return {ok:false,reason:"INVALID_TIME"};
+    var next=clone(doc);
+    if (next.version===1) {
+        next.nextFolderId=1; next.folders=[];
+        next.notes.forEach(function(n){n.folderId=null;});
+    }
+    if (next.version<3) next.notes.forEach(function(n){n.favorite=false;n.tags=[];});
+    if (next.version<4) {
+        next.version=4;
+        next.notes.forEach(function(n){n.links=[];});
+    }
+    next.notes[index].links=links.slice();
+    next.notes[index].revision++;
+    next.notes[index].updatedAtMs=nowMs;
+    return folderResult(next);
+}
+function relationshipRows(items,id,mode,query) {
+    if (!Array.isArray(items) || typeof query!=="string" || query.length>160 ||
+            ["related","all"].indexOf(mode)<0) return [];
+    var source=items.find(function(n){return n.id===id;});
+    if (!source) return [];
+    var outgoing=source.links||[], term=query.trim().toLowerCase();
+    return items.filter(function(n){return n.id!==id;}).map(function(n){
+        return {id:n.id,title:n.title,folderId:n.folderId,
+            outgoing:outgoing.indexOf(n.id)>=0,incoming:(n.links||[]).indexOf(id)>=0};
+    }).filter(function(n){
+        return (mode==="all" || n.outgoing || n.incoming) && (!term || n.title.toLowerCase().indexOf(term)>=0);
+    }).sort(function(a,b){
+        return Number(b.outgoing||b.incoming)-Number(a.outgoing||a.incoming) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+    });
+}
 function folderPath(folders,id) {
     var parts=[], count=0;
     while (id!==null && id!=="" && count++<MAX_FOLDER_DEPTH) {
@@ -389,7 +457,7 @@ function displayList(storageState,doc,issue) {
         var preview=n.body.replace(/\s+/g," ").trim().slice(0,MAX_PREVIEW_LENGTH);
         return {id:n.id,title:n.title,preview:preview,revision:n.revision,
                 updatedAtMs:n.updatedAtMs,folderId:doc.version>=2?n.folderId:null,
-                favorite:doc.version===3?n.favorite:false,tags:doc.version===3?n.tags.slice():[]};
+                favorite:doc.version>=3?n.favorite:false,tags:doc.version>=3?n.tags.slice():[],links:doc.version===4?n.links.slice():[]};
     }) : [];
     var folders=usable && doc.version>=2 ? doc.folders.map(function(f) {
         var count=0;
@@ -486,5 +554,5 @@ function detail(storageState,doc,id) {
     var note=doc.notes.find(function(n) { return n.id===id; });
     return note ? {id:note.id,title:note.title,body:note.body,
                    revision:note.revision,updatedAtMs:note.updatedAtMs,folderId:doc.version>=2?note.folderId:null,
-                   favorite:doc.version===3?note.favorite:false,tags:doc.version===3?note.tags.slice():[]} : null;
+                   favorite:doc.version>=3?note.favorite:false,tags:doc.version>=3?note.tags.slice():[],links:doc.version===4?note.links.slice():[]} : null;
 }

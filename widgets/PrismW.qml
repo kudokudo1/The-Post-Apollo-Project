@@ -77,10 +77,10 @@ PanelWindow {
         : !observedOutput ? "CURRENT OUTPUT NOT FOUND IN SAMPLE"
         : observedOutput.name + " // " + observedOutput.rect.width + " × " + observedOutput.rect.height
           + " // SCALE " + observedOutput.scale + " // " + observedOutput.transform
-          + "\\n" + (observedOutput.layerInventoryAvailable
+          + "\n" + (observedOutput.layerInventoryAvailable
               ? observedOutput.layers.length + " LAYER ENTRIES" : "LAYER INVENTORY UNAVAILABLE")
           + " // SAMPLED " + new Date(outputObserver.sampledAt).toLocaleTimeString()
-          + "\\nREAD-ONLY SAMPLE // NOT PLACEMENT PROOF"
+          + "\nREAD-ONLY SAMPLE // NOT PLACEMENT PROOF"
     property bool geometryRecovered: false
     property bool keepOpen: false
     property bool startupReopen: false

@@ -246,3 +246,31 @@ test('source-clock CPU and storage rates ignore parse delay and wall clock chang
   now+=1000;row=parse([{pid:50,startTicks:100,ticks:1040,tickRate:100}])[0];
   assert.equal(row.cpuCorePercent,100);assert.equal(row.cpuCoreQuality,'estimated');
 });
+
+test('census boot clock uses source windows and preserves legacy fields',()=>{
+  let now=1000;
+  const parse=new Function('Date','let snapshotCpuSamples={},snapshotIoSamples={};'+
+    extract(source,'parseSnapshot','miniProbeScript')+'return parseSnapshot;')({now:()=>now});
+  const read=(clock,ticks,io)=>parse(clock+' 100 '+ticks+' '+io+' 0 50:100 1 user S ? 7 1 1024 2048 1 00:05 fixture fixture')[0];
+  assert.equal(read('@10.00:10.01:10.02:10.03',100,0).cpuCoreQuality,'warming');
+  now+=9000;
+  let row=read('@11.00:11.01:11.02:11.03',340,4096);
+  assert.equal(row.cpuCorePercent,240);assert.equal(row.cpuRateWindowMs,1000);
+  assert.equal(row.cpuCoreBasis,'boot-clock-read-midpoint');
+  assert.equal(row.ioStorageRateBytesPerSecond,4096);
+  row=read('@-:-:-:-',440,8192);assert.equal(row.cpuCoreQuality,'unavailable');
+  assert.equal(read('@13.00:13.01:13.02:13.03',540,12288).cpuCorePercent,null);
+});
+test('detail boot clock respects birth, source windows and missing observations',()=>{
+  let now=1000;
+  const a=source.indexOf('    function parseDetailProbe('),b=source.indexOf('    Process {',a);
+  const parse=new Function('Date','let detailProbeGeneration=2,detailProbeActiveGeneration=2,detailProbePid=50,detailProbeLastTicks=-1,detailProbeLastIoBytes=-1,detailProbeLastMs=0,detailSourceBaseline=null,detailProbeRequest={pid:50,startTicks:100,fallbackCpu:7};'+source.slice(a,b)+'return parseDetailProbe;')({now:()=>now});
+  const read=(clock,ticks,io,birth=100)=>parse('50 '+ticks+' 1024 100000 100 8 '+io+' '+birth+' 1000 2 0 0 0-7 '+clock);
+  assert.equal(read('10.00 10.01 10.02 10.03 10.04 10.05',100,0).cpuCoreQuality,'warming');
+  now+=9000;let row=read('11.00 11.01 11.02 11.03 11.04 11.05',340,4096);
+  assert.equal(row.cpuCorePercent,240);assert.equal(row.ioStorageRateBytesPerSecond,4096);
+  assert.equal(row.rssReadStartBootCs,1102);assert.equal(row.cpuRateWindowMs,1000);
+  assert.equal(read('12.00 12.01 12.02 12.03 12.04 12.05',440,8192,101),null);
+  row=read('- - - - - -',440,8192);assert.equal(row.cpuCoreQuality,'unavailable');
+  assert.equal(read('13.00 13.01 13.02 13.03 13.04 13.05',540,12288).cpuCorePercent,null);
+});

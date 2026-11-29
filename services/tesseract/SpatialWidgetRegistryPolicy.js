@@ -40,13 +40,15 @@ function observe(id, name, owner, mode) {
     }
     return {id:id,name:name,open:open,visible:visible,
             output:mode==="layer" && owner && owner.screen ? String(owner.screen.name) : "",
+            outputRect:mode==="layer" && owner && owner.screen
+                ? rect(owner.screen.x,owner.screen.y,owner.screen.width,owner.screen.height) : null,
             rect:box,source:source};
 }
 function rows(entries) {
     return entries.filter(function(e){return e && validId(e.widgetId);}).map(function(e){
         if (!unique(entries,e.widgetId))
             return {id:e.widgetId,name:e.displayName,open:false,visible:false,
-                    output:"",rect:null,source:"ambiguous"};
+                    output:"",outputRect:null,rect:null,source:"ambiguous"};
         return e.observation;
     });
 }

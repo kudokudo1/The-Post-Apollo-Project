@@ -205,7 +205,7 @@ def read_body(con, ident):
         row=con.execute("SELECT n.revision,b.body FROM notes n JOIN bodies b ON b.id=n.id WHERE n.id=?",(ident,)).fetchone()
         return None if row is None else {"id":ident,"revision":row[0],"body":row[1]}
 
-def create_note(con,title,body,now):
+def create_note(con,title,body,now,folder=None):
     if not text_ok(title,120) or not text_ok(body,MAX_BODY,True) or not integer(now,1,MAX_TIME):
         raise Rejected("INVALID_NOTE")
     with transaction(con,True):
@@ -215,9 +215,10 @@ def create_note(con,title,body,now):
             raise Rejected("ID_EXHAUSTED")
         if con.execute("SELECT count(*) FROM notes").fetchone()[0]>=MAX_NOTES:
             raise Rejected("CAPACITY")
+        require_folder(con,folder)
         ordinal=row[0]
         ident="n"+str(ordinal)
-        con.execute("INSERT INTO notes VALUES(?,?,?,NULL,0,1,?,?)",(ident,ordinal,title,now,now))
+        con.execute("INSERT INTO notes VALUES(?,?,?,?,0,1,?,?)",(ident,ordinal,title,folder,now,now))
         con.execute("INSERT INTO bodies VALUES(?,?)",(ident,body))
         con.execute("UPDATE meta SET next_note=? WHERE id=1",(ordinal+1,))
     return {"id":ident,"revision":1}
@@ -242,3 +243,208 @@ def edit_note(con,ident,revision,title,body,now):
         if current[0]!=body:
             con.execute("UPDATE bodies SET body=? WHERE id=?",(body,ident))
     return {"id":ident,"revision":revision+1}
+
+
+# N3b: all explicit live notebook mutation families, on the same candidate.
+# No additional storage owner or default path.
+def require_folder(con, folder):
+    if folder is not None and (not identifier(folder,"f") or
+            con.execute("SELECT 1 FROM folders WHERE id=?",(folder,)).fetchone() is None):
+        raise Rejected("UNKNOWN_FOLDER")
+
+def folder_name(name):
+    if type(name) is not str:
+        raise Rejected("INVALID_FOLDER_NAME")
+    name=name.strip()
+    if not text_ok(name,80) or name in (".","..") or "/" in name or "\\" in name:
+        raise Rejected("INVALID_FOLDER_NAME")
+    return name
+
+def folder_row(con,ident,revision):
+    if not identifier(ident,"f"):
+        raise Rejected("UNKNOWN_FOLDER")
+    row=con.execute("SELECT name,parent,revision FROM folders WHERE id=?",(ident,)).fetchone()
+    if row is None:
+        raise Rejected("UNKNOWN_FOLDER")
+    if not integer(revision,1,MAX_ID) or row[2]!=revision:
+        raise Rejected("STALE_REVISION")
+    return row
+
+def unique_sibling(con,parent,name,exclude=None):
+    for ident, existing in con.execute("SELECT id,name FROM folders WHERE parent IS ?",(parent,)):
+        if ident!=exclude and existing.lower()==name.lower():
+            raise Rejected("DUPLICATE_FOLDER")
+
+def create_folder(con,parent,name):
+    name=folder_name(name)
+    with transaction(con,True):
+        require_schema(con)
+        require_folder(con,parent)
+        unique_sibling(con,parent,name)
+        seen=set()
+        cursor=parent
+        while cursor is not None:
+            if cursor in seen or len(seen)>=8:
+                raise Rejected("FOLDER_DEPTH_LIMIT")
+            seen.add(cursor)
+            row=con.execute("SELECT parent FROM folders WHERE id=?",(cursor,)).fetchone()
+            if row is None:
+                raise Rejected("INVALID_FOLDER_TREE")
+            cursor=row[0]
+        if len(seen)>=8:
+            raise Rejected("FOLDER_DEPTH_LIMIT")
+        if con.execute("SELECT count(*) FROM folders").fetchone()[0]>=100:
+            raise Rejected("FOLDER_CAPACITY")
+        meta=con.execute("SELECT next_folder FROM meta WHERE id=1").fetchone()
+        if meta is None or not integer(meta[0],1,MAX_ID-1):
+            raise Rejected("FOLDER_ID_EXHAUSTED")
+        ident="f"+str(meta[0])
+        position=con.execute("SELECT coalesce(max(position),-1)+1 FROM folders").fetchone()[0]
+        con.execute("INSERT INTO folders VALUES(?,?,?,1,?)",(ident,name,parent,position))
+        con.execute("UPDATE meta SET next_folder=? WHERE id=1",(meta[0]+1,))
+    return {"id":ident,"revision":1}
+
+def rename_folder(con,ident,revision,name):
+    name=folder_name(name)
+    with transaction(con,True):
+        require_schema(con)
+        current=folder_row(con,ident,revision)
+        if current[0]==name:
+            raise Rejected("NO_CHANGE")
+        if revision>=MAX_ID:
+            raise Rejected("REVISION_EXHAUSTED")
+        unique_sibling(con,current[1],name,ident)
+        con.execute("UPDATE folders SET name=?,revision=revision+1 WHERE id=?",(name,ident))
+    return {"id":ident,"revision":revision+1}
+
+def delete_folder(con,ident,revision,confirmed):
+    if confirmed is not True:
+        raise Rejected("CONFIRM_REQUIRED")
+    with transaction(con,True):
+        require_schema(con)
+        folder_row(con,ident,revision)
+        if (con.execute("SELECT 1 FROM folders WHERE parent=?",(ident,)).fetchone()
+                or con.execute("SELECT 1 FROM notes WHERE folder=?",(ident,)).fetchone()):
+            raise Rejected("FOLDER_NOT_EMPTY")
+        con.execute("DELETE FROM folders WHERE id=?",(ident,))
+    return {"id":ident,"deleted":True}
+
+def note_row(con,ident,revision,now=None,advance=True):
+    if not identifier(ident,"n"):
+        raise Rejected("UNKNOWN_ID")
+    row=con.execute("SELECT revision,updated,folder,favorite FROM notes WHERE id=?",(ident,)).fetchone()
+    if row is None:
+        raise Rejected("UNKNOWN_ID")
+    if not integer(revision,1,MAX_ID) or row[0]!=revision:
+        raise Rejected("STALE_REVISION")
+    if advance and revision>=MAX_ID:
+        raise Rejected("REVISION_EXHAUSTED")
+    if advance and not integer(now,row[1],MAX_TIME):
+        raise Rejected("INVALID_TIME")
+    return row
+
+def move_note(con,ident,revision,folder,now):
+    with transaction(con,True):
+        require_schema(con)
+        row=note_row(con,ident,revision,now)
+        require_folder(con,folder)
+        if row[2]==folder:
+            raise Rejected("NO_CHANGE")
+        con.execute("UPDATE notes SET folder=?,revision=revision+1,updated=? WHERE id=?",(folder,now,ident))
+    return {"id":ident,"revision":revision+1}
+
+def set_metadata(con,ident,revision,tags,favorite,now):
+    if (type(favorite) is not bool or type(tags) is not list or len(tags)>12
+            or any(not text_ok(t,32) or t.lower()!=t or "," in t or "#" in t for t in tags)
+            or len(set(tags))!=len(tags)):
+        raise Rejected("INVALID_NOTE_METADATA")
+    with transaction(con,True):
+        require_schema(con)
+        row=note_row(con,ident,revision,now)
+        old=[r[0] for r in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(ident,))]
+        if old==tags and bool(row[3])==favorite:
+            raise Rejected("NO_CHANGE")
+        if old!=tags:
+            con.execute("DELETE FROM tags WHERE note=?",(ident,))
+            con.executemany("INSERT INTO tags VALUES(?,?,?)",[(ident,t,i) for i,t in enumerate(tags)])
+        con.execute("UPDATE notes SET favorite=?,revision=revision+1,updated=? WHERE id=?",(int(favorite),now,ident))
+    return {"id":ident,"revision":revision+1}
+
+def set_links(con,ident,revision,links,now):
+    if (type(links) is not list or len(links)>32
+            or any(not identifier(t,"n") or t==ident for t in links)
+            or len(set(links))!=len(links)):
+        raise Rejected("INVALID_NOTE_LINKS")
+    with transaction(con,True):
+        require_schema(con)
+        note_row(con,ident,revision,now)
+        for target in links:
+            if con.execute("SELECT 1 FROM notes WHERE id=?",(target,)).fetchone() is None:
+                raise Rejected("UNKNOWN_LINK_TARGET")
+        old=[r[0] for r in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(ident,))]
+        if old==links:
+            raise Rejected("NO_CHANGE")
+        con.execute("DELETE FROM links WHERE source=?",(ident,))
+        con.executemany("INSERT INTO links VALUES(?,?,?)",[(ident,t,i) for i,t in enumerate(links)])
+        con.execute("UPDATE notes SET revision=revision+1,updated=? WHERE id=?",(now,ident))
+    return {"id":ident,"revision":revision+1}
+
+def delete_note(con,ident,revision,confirmed):
+    if confirmed is not True:
+        raise Rejected("CONFIRM_REQUIRED")
+    with transaction(con,True):
+        require_schema(con)
+        note_row(con,ident,revision,advance=False)
+        if (con.execute("SELECT 1 FROM links WHERE source=?",(ident,)).fetchone()
+                or con.execute("SELECT 1 FROM links WHERE target=?",(ident,)).fetchone()):
+            raise Rejected("UNLINK_NOTE_FIRST")
+        con.execute("DELETE FROM notes WHERE id=?",(ident,))
+    return {"id":ident,"deleted":True}
+
+def folder_catalog(con):
+    with transaction(con):
+        require_schema(con)
+        return [dict(zip(("id","name","parentId","revision","total","children"),row))
+                for row in con.execute("""
+        WITH RECURSIVE descendants(root,id) AS (
+            SELECT id,id FROM folders
+            UNION
+            SELECT d.root,f.id FROM descendants d JOIN folders f ON f.parent=d.id
+        )
+        SELECT f.id,f.name,f.parent,f.revision,
+            (SELECT count(*) FROM descendants d JOIN notes n ON n.folder=d.id WHERE d.root=f.id),
+            (SELECT count(*) FROM folders c WHERE c.parent=f.id)
+        FROM folders f ORDER BY f.position
+        """)]
+
+def note_detail(con,ident):
+    with transaction(con):
+        require_schema(con)
+        row=con.execute("SELECT n.id,n.title,b.body,n.revision,n.created,n.updated,n.folder,n.favorite FROM notes n JOIN bodies b ON b.id=n.id WHERE n.id=?",(ident,)).fetchone()
+        if row is None:
+            return None
+        result=dict(zip(("id","title","body","revision","createdAtMs","updatedAtMs","folderId","favorite"),row))
+        result["favorite"]=bool(result["favorite"])
+        result["tags"]=[r[0] for r in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(ident,))]
+        result["links"]=[r[0] for r in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(ident,))]
+        return result
+
+def relationship_catalog(con,ident,after=0,limit=100):
+    if not identifier(ident,"n") or not integer(after,0,MAX_ID) or not integer(limit,1,100):
+        raise Rejected("INVALID_PAGE")
+    with transaction(con):
+        require_schema(con)
+        if con.execute("SELECT 1 FROM notes WHERE id=?",(ident,)).fetchone() is None:
+            raise Rejected("UNKNOWN_ID")
+        rows=con.execute("""
+          SELECT n.id,n.title,n.folder,n.ordinal,
+            EXISTS(SELECT 1 FROM links WHERE source=? AND target=n.id),
+            EXISTS(SELECT 1 FROM links WHERE source=n.id AND target=?)
+          FROM notes n WHERE n.ordinal>? AND
+            (n.id IN (SELECT target FROM links WHERE source=?) OR
+             n.id IN (SELECT source FROM links WHERE target=?))
+          ORDER BY n.ordinal LIMIT ?
+        """,(ident,ident,after,ident,ident,limit+1)).fetchall()
+        return {"items":[{"id":r[0],"title":r[1],"folderId":r[2],
+                    "outgoing":bool(r[4]),"incoming":bool(r[5])} for r in rows[:limit]],
+                "nextAfter":rows[limit-1][3] if len(rows)>limit else None}

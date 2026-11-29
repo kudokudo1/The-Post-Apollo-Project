@@ -45,7 +45,7 @@ Item {
         && titleInput.text.trim().length <= 120
         && !/[\x00-\x1f\x7f]/.test(titleInput.text)
     readonly property bool bodyValid:
-        bodyInput.text.length <= 8192
+        bodyInput.text.length <= (notesStore ? notesStore.maxBodyLength : 0)
         && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(bodyInput.text)
     readonly property bool draftDirty:
         titleInput.text !== openedTitle || bodyInput.text !== openedBody
@@ -138,7 +138,7 @@ Item {
             : notesStore.saveNote(openedId, openedRevision, title, body);
         if (!started) {
             pendingAction = "";
-            feedback = "SAVE REJECTED // CHECK REVISION";
+            feedback = "SAVE REJECTED // " + (notesStore.lastRejection || "CHECK REVISION");
         }
     }
 
@@ -179,6 +179,7 @@ Item {
             pendingAction = "";
             if (action === "delete" || action === "create") {
                 clearEditor();
+                feedback = action === "create" ? "SAVED" : "DELETED";
             } else if (action === "update") {
                 const updated = notesStore.getNote(openedId);
                 if (updated && updated.id === openedId) {
@@ -188,7 +189,7 @@ Item {
                     // Keep any local draft if typed values differ; avoid a
                     // forced text replacement after an asynchronous save.
                 }
-                feedback = "";
+                feedback = "SAVED";
             }
         } else if (storeState === "error" || storeState === "unsupported") {
             // Failed disk writes retain title, body and original revision.
@@ -230,6 +231,7 @@ Item {
                 text: notesMini.storeState === "error"
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
+                      : notesMini.feedback.length ? notesMini.feedback
                       : notesMini.entries.length + " RECENT NOTES"
             }
 
@@ -475,9 +477,13 @@ Item {
                 font.pixelSize: 9
                 color: notesMini.draftDirty ? Colors.orange : Colors.cyan
                 elide: Text.ElideRight
-                text: notesMini.openedId === "" ? "NEW NOTE"
-                      : "REV " + notesMini.openedRevision
-                      + (notesMini.draftDirty ? " // DRAFT" : "")
+                text: notesMini.pendingAction !== "" ? "SAVING // NOT CONFIRMED"
+                      : !notesMini.titleValid ? "TITLE REQUIRED // MAX 120"
+                      : !notesMini.bodyValid ? (bodyInput.text.length > notesMini.notesStore.maxBodyLength
+                          ? "BODY TOO LONG" : "INVALID CONTROL CHARACTER")
+                      : notesMini.feedback.length ? notesMini.feedback
+                      : bodyInput.text.length + " CHARS // "
+                        + (notesMini.draftDirty ? "DRAFT" : "SAVED")
             }
             ActionButton {
                 id: reloadButton

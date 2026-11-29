@@ -4,7 +4,7 @@
 // or an app-wide knowledge database. Only explicit UI actions mutate notes.
 var MAX_NOTES = 100;
 var MAX_TITLE_LENGTH = 120;
-var MAX_BODY_LENGTH = 8192;
+var MAX_BODY_LENGTH = 65536;
 var MAX_FILE_LENGTH = 1048576;
 var MAX_NEXT_ID = 1000000000;
 var MAX_REVISION = 1000000000;
@@ -96,6 +96,13 @@ function parse(raw) {
     return check.ok ? {ok:true,reason:"",document:clone(doc)} : check;
 }
 
+// Use the exact same serialization for admission and the single writer.
+// Never create a file that the current reader will reject on next launch.
+function serialize(doc) {
+    var raw = JSON.stringify(doc,null,2) + "\n";
+    return raw.length <= MAX_FILE_LENGTH ? raw : null;
+}
+
 function create(doc,titleValue,bodyValue,nowMs) {
     var check=validate(doc);
     if (!check.ok) return check;
@@ -111,6 +118,7 @@ function create(doc,titleValue,bodyValue,nowMs) {
     next.notes.push({id:"n"+next.nextId,title:title,body:body,revision:1,
                      createdAtMs:nowMs,updatedAtMs:nowMs});
     next.nextId++;
+    if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
 
@@ -138,6 +146,7 @@ function update(doc,id,expectedRevision,titleValue,bodyValue,nowMs) {
     next.notes[index]={id:current.id,title:title,body:body,
                        revision:current.revision+1,
                        createdAtMs:current.createdAtMs,updatedAtMs:nowMs};
+    if (serialize(next) === null) return {ok:false,reason:"NOTEBOOK_CAPACITY"};
     return {ok:true,reason:"",document:next};
 }
 

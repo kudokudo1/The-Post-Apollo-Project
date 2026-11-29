@@ -31,7 +31,7 @@ for needle in (
     "onLoadFailed: function(error)", "FileViewError.FileNotFound",
     'if (notes.storageState === "saving")',
     "atomicWrites: true", "blockWrites: false", "watchChanges: false",
-    "notesFile.setText(JSON.stringify(pendingDocument,null,2)",
+    "notesFile.setText(raw)", "NotesPolicy.serialize(result.document)",
 ):
     assert needle in store, "Missing Notes persistence contract: "+needle
 
@@ -40,7 +40,7 @@ for needle in (
     "function create(", "function update(", "function remove(",
     "function displayList(", "function detail(",
     "MAX_NOTES = 100", "MAX_TITLE_LENGTH = 120",
-    "MAX_BODY_LENGTH = 8192", '"UNSUPPORTED_VERSION"',
+    "MAX_BODY_LENGTH = 65536", '"UNSUPPORTED_VERSION"',
     '"INVALID_JSON"', '"DUPLICATE_ID"', '"SEQUENCE_REWIND"',
     '"STALE_REVISION"', '"CONFIRM_REQUIRED"',
     "current.revision+1", "updatedAtMs:",
@@ -78,3 +78,14 @@ for needle in (
 ):
     assert needle in workflow, "Missing CI registration: "+needle
 print("ApolloHub B8 local Notes singleton and no-autosave source contracts passed")
+
+menu=(ROOT/"widgets/TasksW.qml").read_text()
+editor=(ROOT/"widgets/hub/ApolloHubNotesMini.qml").read_text()
+assert menu.count("ApolloHubNotesMini {")==1
+assert 'visible: root.menuOpen && root.activeMode.id === "notes"' in menu
+assert "notesStore: ApolloHubNotesStore" in menu
+assert "notesSnapshot: ApolloHubNotesStore.snapshot" in menu
+assert "EnergyProgressFace {" in menu and 'progressMode: "indeterminate"' in menu
+assert "notesStore.maxBodyLength" in editor
+assert "SAVE REJECTED // " in editor and "NOT CONFIRMED" in editor
+assert "FileView {" not in menu+editor

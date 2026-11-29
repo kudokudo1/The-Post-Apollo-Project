@@ -103,7 +103,7 @@ assert 'emptyDetail: "LOCAL CHECKLIST"' in MENU
 
 # Five independent main modes, selected from one existing menu and
 # rendered by ModeButton instead of five ad hoc click/halo implementations.
-expected_modes = ("tasks", "today", "projects", "planner", "sync")
+expected_modes = ("tasks", "today", "projects", "planner", "sync", "notes")
 assert "readonly property var mainModes: [" in MENU
 for mode_id in expected_modes:
     assert f'id: "{mode_id}"' in MENU

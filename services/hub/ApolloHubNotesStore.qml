@@ -14,6 +14,8 @@ Scope {
         Quickshell.dataDir + "/apollo-hub-notes-v1.json"
     property string storageState: "loading"
     property string errorCode: ""
+    property string lastRejection: ""
+    readonly property int maxBodyLength: NotesPolicy.MAX_BODY_LENGTH
     property var document: NotesPolicy.emptyDocument()
     property var pendingDocument: null
 
@@ -54,13 +56,21 @@ Scope {
     function stage(result) {
         if (storageState !== "ready" && storageState !== "empty")
             return false;
-        if (!result || result.ok !== true)
+        if (!result || result.ok !== true) {
+            lastRejection = result && result.reason ? result.reason : "INVALID_REQUEST";
             return false;
+        }
+        const raw = NotesPolicy.serialize(result.document);
+        if (raw === null) {
+            lastRejection = "NOTEBOOK_CAPACITY";
+            return false;
+        }
+        lastRejection = "";
         pendingDocument=result.document;
         storageState="saving";
         errorCode="";
         // Publish only after an actual successful atomic FileView save.
-        notesFile.setText(JSON.stringify(pendingDocument,null,2) + "\n");
+        notesFile.setText(raw);
         return true;
     }
 

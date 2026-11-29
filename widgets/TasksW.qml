@@ -33,7 +33,7 @@ PanelWindow {
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
 
-    // M2: five main modes share one window and one truthful empty-state view.
+    // M2: six main modes share one window and one truthful empty-state view.
     // Text-only labels are provisional until the user approves mode artwork.
     readonly property var mainModes: [
         { id: "tasks", label: "TASKS",
@@ -50,7 +50,10 @@ PanelWindow {
           emptyDetail: "SCHEDULE // NOT CONNECTED" },
         { id: "sync", label: "SYNC",
           emptyTitle: "SYNC // NO FEED",
-          emptyDetail: "SYNC CONTROLS // NOT CONNECTED" }
+          emptyDetail: "SYNC CONTROLS // NOT CONNECTED" },
+        { id: "notes", label: "NOTES",
+          emptyTitle: "NOTES // NO FEED",
+          emptyDetail: "LOCAL NOTES" }
     ]
     property int selectedMainModeIndex: 0
     readonly property var activeMode: mainModes[selectedMainModeIndex]
@@ -75,8 +78,13 @@ PanelWindow {
     readonly property string taskStoreState:
         ApolloHubTodoStore.snapshot
         ? ApolloHubTodoStore.snapshot.state : "loading"
+    readonly property string notesStoreState: ApolloHubNotesStore.snapshot.state
     readonly property string feedStatus:
-        activeMode.id === "sync" ? "PREVIEW"
+        activeMode.id === "notes" ? (notesStoreState === "ready" || notesStoreState === "empty" ? "LOCAL"
+            : notesStoreState === "saving" ? "SAVING"
+            : notesStoreState === "loading" ? "READING"
+            : notesStoreState === "unsupported" ? "UNSUP" : "LOCKED")
+        : activeMode.id === "sync" ? "PREVIEW"
         : activeMode.id !== "tasks" && activeMode.id !== "today"
         && activeMode.id !== "projects"
         && activeMode.id !== "planner" ? "NO FEED"
@@ -106,7 +114,7 @@ PanelWindow {
     }
 
     // Arrow/HJKL navigation belongs to the selected TASKS content, not
-    // to the five main-mode buttons. Text editors keep their own keys.
+    // to the six main-mode buttons. Text editors keep their own keys.
     function moveContentKey(key,modifiers) {
         if(!standardModeKeysAvailable) return false;
         return tasksContentKeys.handleDirectionKey(key,modifiers);
@@ -173,7 +181,7 @@ PanelWindow {
 
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
-    // Escape must reach the same Tasks surface in all five modes, including
+    // Escape must reach the same Tasks surface in all six modes, including
     // TODAY and SYNC. OnDemand does not request exclusive keyboard ownership.
     WlrLayershell.keyboardFocus:
         root.menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -324,8 +332,23 @@ PanelWindow {
                 GohuText {
                     anchors.centerIn: parent
                     text: root.feedStatus
+                    visible: !notesSaveProgress.active
                     font.pixelSize: 9
                     color: root.feedColor
+                }
+                Loader {
+                    id: notesSaveProgress
+                    anchors.fill: parent
+                    active: root.menuOpen && root.activeMode.id === "notes"
+                            && root.notesStoreState === "saving"
+                    sourceComponent: Component {
+                        EnergyProgressFace {
+                            variant: "tron"
+                            phase: "running"
+                            progressMode: "indeterminate"
+                            caption: "SAVING"
+                        }
+                    }
                 }
             }
 
@@ -431,6 +454,7 @@ PanelWindow {
                          && root.activeMode.id !== "projects"
                          && root.activeMode.id !== "planner"
                          && root.activeMode.id !== "sync"
+                         && root.activeMode.id !== "notes"
                 anchors.centerIn: parent
                 width: parent.width
                 spacing: 12
@@ -492,6 +516,16 @@ PanelWindow {
                 visible: root.menuOpen && root.activeMode.id === "tasks"
                 todoStore: ApolloHubTodoStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
+            }
+
+            // NOTES is a second presentation of the existing local notebook.
+            // Keep its draft mounted across mode, size and window changes.
+            ApolloHubNotesMini {
+                id: taskNotes
+                anchors.fill: parent
+                visible: root.menuOpen && root.activeMode.id === "notes"
+                notesStore: ApolloHubNotesStore
+                notesSnapshot: ApolloHubNotesStore.snapshot
             }
 
             // TODAY is a view of existing due dates, not another task store.

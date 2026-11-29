@@ -20,6 +20,11 @@ SoulPopup {
     signal sizeRequested(string level)
     // Position capability is explicitly supplied by the immediate owner.
     // Nested menus do not inherit the outer widget's movement authority.
+    property bool lockSupported: false
+    property bool positionLocked: false
+    property bool dimensionLocked: false
+    signal locksRequested(bool lockPosition, bool lockDimensions)
+    readonly property bool ownerControlsActive: contextActive && open && !descendantOpen
     property bool positionSupported: false
     property bool positionAvailable: false
     property bool positionCustom: false
@@ -139,7 +144,7 @@ SoulPopup {
                         maximumValue: Math.max(0, root.sizeOptions.length - 1)
                         valueStep: 1
                         currentValue: Math.max(0, root.ownerIndex)
-                        enabledSlider: root.ownerIndex >= 0 && validStepDomain
+                        enabledSlider: root.ownerIndex >= 0 && validStepDomain && !root.dimensionLocked && root.ownerControlsActive
                         responsiveHardware: true
                         energizedValueFill: true
                         frameColor: Colors.white
@@ -150,7 +155,7 @@ SoulPopup {
                         focusBorderColor: Colors.magenta
                         onValueRequested: function(value) {
                             const index = Math.round(value);
-                            if (index >= 0 && index < root.sizeOptions.length)
+                            if (!root.dimensionLocked && root.ownerControlsActive && index >= 0 && index < root.sizeOptions.length)
                                 root.sizeRequested(root.sizeOptions[index].id);
                         }
                     }
@@ -243,7 +248,7 @@ SoulPopup {
                             height: 28
                             label: modelData.label
                             accentColor: Colors.magenta
-                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen
+                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked
                             acceptedButtons: Qt.LeftButton
                             keyboardActivationSignal: "leftClicked"
                             Accessible.name: "Move owner to " + modelData.label
@@ -257,14 +262,68 @@ SoulPopup {
                     height: 30
                     label: "RESET TO DOCK"
                     accentColor: Colors.yellow
-                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen
+                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.positionResetRequested()
                 }
                 SoulPopupText {
+                    visible: root.lockSupported
                     width: parent.width
-                    text: "Lock and respawn controls are not connected for this widget yet."
+                    text: "LOCKS"
+                    color: Colors.magenta
+                    font.pixelSize: 12
+                }
+                ActionButton {
+                    visible: root.lockSupported
+                    width: parent.width
+                    height: 30
+                    label: root.positionLocked ? "POSITION // LOCKED" : "POSITION // UNLOCKED"
+                    accentColor: Colors.magenta
+                    selected: root.positionLocked
+                    available: root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.locksRequested(!root.positionLocked, root.dimensionLocked)
+                }
+                ActionButton {
+                    visible: root.lockSupported
+                    width: parent.width
+                    height: 30
+                    label: root.dimensionLocked ? "DIMENSIONS // LOCKED" : "DIMENSIONS // UNLOCKED"
+                    accentColor: Colors.yellow
+                    selected: root.dimensionLocked
+                    available: root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: root.locksRequested(root.positionLocked, !root.dimensionLocked)
+                }
+                ActionButton {
+                    visible: root.lockSupported
+                    width: parent.width
+                    height: 30
+                    label: root.positionLocked && root.dimensionLocked ? "UNLOCK BOTH" : "LOCK BOTH"
+                    accentColor: Colors.cyan
+                    selected: root.positionLocked && root.dimensionLocked
+                    available: root.ownerControlsActive
+                    acceptedButtons: Qt.LeftButton
+                    keyboardActivationSignal: "leftClicked"
+                    onLeftClicked: {
+                        const lock = !(root.positionLocked && root.dimensionLocked);
+                        root.locksRequested(lock, lock);
+                    }
+                }
+                SoulPopupText {
+                    visible: root.lockSupported
+                    width: parent.width
+                    text: "Locks block manual changes. Screen bounds may still adjust the effective geometry."
+                    color: Colors.white
+                    wrapMode: Text.Wrap
+                }
+                SoulPopupText {
+                    width: parent.width
+                    text: root.lockSupported ? "Respawn controls are not connected for this widget yet."
+                        : "Lock and respawn controls are not connected for this widget yet."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }

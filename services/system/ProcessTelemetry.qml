@@ -97,7 +97,7 @@ Scope {
     // No order of exit/stdout/stderr is assumed.
     function newAcquisitionSettlement() {
         return {stdoutDone:false, stderrDone:false, exited:false,
-            stdout:"", stderr:"", code:-1, status:-1, finished:false};
+            stdout:"", stderr:"", code:-1, status:-1, finished:false, expired:false};
     }
 
     function recordAcquisitionEvent(state, event, value, status) {
@@ -118,8 +118,14 @@ Scope {
         return true;
     }
 
+    function markAcquisitionExpired(state) {
+        if (!state || state.finished || state.expired) return false;
+        state.expired = true;
+        return true;
+    }
+
     function acquisitionSucceeded(state) {
-        return !!state && state.finished && state.code === 0
+        return !!state && state.finished && !state.expired && state.code === 0
             && state.status === 0 && !state.stderr.trim();
     }
 
@@ -131,7 +137,8 @@ Scope {
         if (!settled) return;
         try {
             if (!acquisitionSucceeded(state)) {
-                snapshotError = state.stderr.trim() || "Process census failed";
+                snapshotError = state.expired ? "Process census timed out"
+                    : state.stderr.trim() || "Process census failed";
                 return;
             }
             finishSnapshotAcquisition(state.stdout);
@@ -149,7 +156,8 @@ Scope {
         if (!settled) return;
         try {
             if (!acquisitionSucceeded(state)) {
-                miniProbeError = state.stderr.trim() || "Mini acquisition failed";
+                miniProbeError = state.expired ? "Mini acquisition timed out"
+                    : state.stderr.trim() || "Mini acquisition failed";
                 return;
             }
             if (historyMode.startsWith("ring:")
@@ -169,6 +177,36 @@ Scope {
             miniProbeLoading = false;
             miniSettlement = null;
         }
+    }
+
+    // Expiry revokes publication before requesting termination of the
+    // owned collector only. Never recycle a ticket until all events drain.
+    function expireSnapshotAcquisition() {
+        if (!markAcquisitionExpired(snapshotSettlement)) return false;
+        snapshotError = "Process census timed out // draining";
+        snapshotProcess.running = false;
+        return true;
+    }
+
+    function expireMiniAcquisition() {
+        if (!markAcquisitionExpired(miniSettlement)) return false;
+        miniProbeError = "Mini acquisition timed out // draining";
+        miniProbeProcess.running = false;
+        return true;
+    }
+
+    Timer {
+        interval: 15000
+        repeat: false
+        running: processTelemetry.snapshotLoading && !processTelemetry.detailOnly
+        onTriggered: processTelemetry.expireSnapshotAcquisition()
+    }
+
+    Timer {
+        interval: 10000
+        repeat: false
+        running: processTelemetry.miniProbeLoading && !processTelemetry.detailOnly
+        onTriggered: processTelemetry.expireMiniAcquisition()
     }
 
     function issueHistoryTicket(kind) {

@@ -164,7 +164,7 @@ test('settlement waits for exit and both streams in every arrival order',()=>{
 });
 test('actual completion handlers do not publish failed or malformed acquisitions',()=>{
   const start=source.indexOf('    function newAcquisitionSettlement(');
-  const end=source.indexOf('    function issueHistoryTicket(',start);
+  const end=source.indexOf('    // Expiry revokes publication',start);
   const code=source.slice(start,end);
   const make=new Function('let snapshotSettlement=null,miniSettlement=null,snapshotStreamsPending=0,miniStreamsPending=0,snapshotLoading=true,miniProbeLoading=true,snapshotError="",miniProbeError="",historyMode="legacy",miniHistoryTicket=null;'+
     'let snapshots=0,minis=0;const finishSnapshotAcquisition=()=>{snapshots++};const beginCompletionProbe=()=>null,endCompletionProbe=()=>{},miniProbeReady=()=>{minis++},parseMiniProbe=x=>x;'+code+
@@ -182,4 +182,20 @@ test('actual completion handlers do not publish failed or malformed acquisitions
   assert.equal(api.state().minis,1);assert.equal(api.state().miniProbeLoading,false);
   api.acceptSnapshotEvent('exit',0,0);api.acceptSnapshotEvent('stderr','',0);api.acceptSnapshotEvent('stdout','complete',0);
   assert.equal(api.state().snapshots,1);assert.equal(api.state().snapshotLoading,false);
+});
+
+test('expired acquisitions cannot publish even after a successful drain',()=>{
+  const start=source.indexOf('    function newAcquisitionSettlement(');
+  const end=source.indexOf('    function acceptSnapshotEvent(',start);
+  const api=new Function(source.slice(start,end)+'return {newAcquisitionSettlement,recordAcquisitionEvent,markAcquisitionExpired,acquisitionSucceeded};')();
+  const state=api.newAcquisitionSettlement();
+  assert.equal(api.recordAcquisitionEvent(state,'stdout','[]',0),false);
+  assert.equal(api.markAcquisitionExpired(state),true);
+  assert.equal(api.markAcquisitionExpired(state),false);
+  assert.equal(api.recordAcquisitionEvent(state,'exit',0,0),false);
+  assert.equal(api.acquisitionSucceeded(state),false);
+  assert.equal(api.recordAcquisitionEvent(state,'stderr','',0),true);
+  assert.equal(api.acquisitionSucceeded(state),false);
+  assert.equal(api.markAcquisitionExpired(state),false);
+  assert.equal(api.markAcquisitionExpired(null),false);
 });

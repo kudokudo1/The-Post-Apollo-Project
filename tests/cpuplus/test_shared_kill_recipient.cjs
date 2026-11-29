@@ -1593,7 +1593,7 @@ test("K11d group review and confirmation receipts correlate exact member scope a
     assert.match(gate,/if \(req.action==="groupLimit"\) return confirmGroupLimit\(req\)/);
 });
 
-test("K12b manager receipt binds exact application unit, invocation and scalar controller",()=>{
+test("K12b/K12d manager receipt binds exact application unit, invocation and resource controller",()=>{
     const api=new Function(read("services/kill/KillGroupReview.js")+"\nreturn {decode};")();
     const target={pid:123,startTicks:456,comm:"child"};
     const manager={route:"user-systemd",bus:":1.7",
@@ -1624,6 +1624,17 @@ test("K12b manager receipt binds exact application unit, invocation and scalar c
         deviceWitness:{path:"/sys/devices/test",diskseq:"1"}};
     const ioPlan={...plan,control:{kind:"io",device:"8:0"},original:ioBefore,current:ioBefore,
         requested:{...ioBefore,value:{...ioBefore.value,rbps:32*1048576}}};
-    assert.equal(api.decode(ioReq,envelope(ioReq,{state:"reviewed",plan:ioPlan})),null);
+    assert.deepEqual(api.decode(ioReq,envelope(ioReq,{state:"reviewed",plan:ioPlan})),ioPlan);
+    const restoreIo={...ioReq,change:"restore",amount:null,direction:null};
+    const restorePlan={...ioPlan,operation:"restore",current:ioPlan.requested,requested:ioBefore};
+    assert.deepEqual(api.decode(restoreIo,envelope(restoreIo,{state:"reviewed",plan:restorePlan})),restorePlan);
+    assert.equal(api.decode(ioReq,envelope(ioReq,{state:"reviewed",plan:{...ioPlan,
+        requested:{...ioPlan.requested,value:{...ioPlan.requested.value,riops:15}}}})),null);
+    const changedOriginal={...ioBefore,value:{...ioBefore.value,wiops:15}};
+    assert.equal(api.decode(restoreIo,envelope(restoreIo,{state:"reviewed",plan:{...restorePlan,
+        original:changedOriginal,requested:changedOriginal}})),null);
+    const changedDisk={...ioBefore,deviceWitness:{...ioBefore.deviceWitness,diskseq:"2"}};
+    assert.equal(api.decode(restoreIo,envelope(restoreIo,{state:"reviewed",plan:{...restorePlan,
+        original:changedDisk,requested:changedDisk}})),null);
     assert.match(read("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/SYSTEMD USER UNIT/);
 });

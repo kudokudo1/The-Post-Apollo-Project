@@ -86,3 +86,54 @@ test("nine position presets use available travel and reject invalid input",()=>{
     assert.equal(policy.preset(null,panel,0,0).reason,"invalid-geometry");
     assert.equal(policy.preset({x:20,y:30,width:100,height:100},{width:100,height:100},1,1).x,20);
 });
+
+test("Prism owner enforces independent locks for every geometry mutation",()=>{
+    const qml=fs.readFileSync(path.join(__dirname,"../../widgets/PrismW.qml"),"utf8");
+    // Execute the actual owner function bodies, with only QML state/bindings
+    // supplied by a fixture. This does not simulate the Wayland compositor.
+    const src=qml.slice(qml.indexOf("    function requestPosition("),qml.indexOf("    implicitWidth:"));
+    const declarations=src.replace(/    readonly property bool positionPresetAvailable:[\s\S]*?(?=    function requestPositionPreset)/,"");
+    const state={
+        menuOpen:true,tesseractOpen:true,positionLocked:false,dimensionLocked:false,
+        requestedPosition:null,positionLeft:300,positionBottom:169,
+        usableScreenHeight:1080,implicitHeight:811,implicitWidth:456,
+        positionOutput:output,positionArea:usable,positionFootprint:panel,
+        positionPresetAvailable:true,root:{screen:{name:"DP-test",width:1920,height:1080}},
+        WidgetPositionPolicy:policy,chassisLevel:"compact",
+        TasksChassisPolicy:{levels:["compact","expanded","large"],step(l,d){
+            return this.levels[Math.max(0,Math.min(2,this.levels.indexOf(l)+d))];
+        }}
+    };
+    const api=Function("state","with(state){"+declarations+
+        ";return {requestPosition,resetPosition,setGeometryLocks,requestPositionPreset,positionDragSnapshot,requestChassisLevel,expandChassis,collapseChassis};}")(state);
+    assert.equal(api.setGeometryLocks(true,false),true);
+    assert.deepEqual(state.requestedPosition,{x:300,y:100,output:"DP-test"});
+    assert.equal(api.requestPosition(500,120),false);
+    assert.equal(api.requestPositionPreset(1,1),false);
+    assert.equal(api.resetPosition(),false);
+    state.tesseractOpen=false;
+    assert.equal(api.positionDragSnapshot(),null);
+    assert.equal(api.expandChassis(),true);
+    assert.equal(state.chassisLevel,"expanded");
+    state.tesseractOpen=true;
+    assert.equal(api.setGeometryLocks(false,true),true);
+    assert.equal(api.requestPosition(400,120),true);
+    assert.equal(api.requestChassisLevel("large"),false);
+    assert.equal(api.expandChassis(),false);
+    assert.equal(api.collapseChassis(),false);
+    assert.equal(state.chassisLevel,"expanded");
+    assert.equal(api.setGeometryLocks(true,true),true);
+    assert.equal(api.requestPosition(20,80),false);
+    assert.equal(api.requestChassisLevel("compact"),false);
+    assert.equal(api.setGeometryLocks(false,false),true);
+    assert.equal(api.resetPosition(),true);
+    assert.equal(state.requestedPosition,null);
+    assert.equal(api.requestChassisLevel("large"),true);
+    assert.equal(api.requestChassisLevel("invalid"),false);
+    state.root.screen=null;
+    assert.equal(api.setGeometryLocks(true,true),false);
+    assert.equal(state.positionLocked,false);
+    assert.equal(state.dimensionLocked,false);
+    state.menuOpen=false;
+    assert.equal(api.setGeometryLocks(false,true),false);
+});

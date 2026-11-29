@@ -742,7 +742,7 @@ test("K3c.2b-2: one service-owned Hunter lifecycle and executor route results wi
     assert.doesNotMatch(owner,/property alias hunterOperation/);
 });
 
-test("K4a: donor and service share original bulk eligibility policy", () => {
+test("K4a: service retains original bulk eligibility policy after donor retirement", () => {
     const store=read("services/kill/KillStore.qml");
     const a=store.indexOf("    function taskEligibleForKillAll(");
     const b=store.indexOf("    function snapshotCadence(",a);
@@ -760,8 +760,8 @@ test("K4a: donor and service share original bulk eligibility policy", () => {
     assert.deepEqual(api.killAllEligibleTasks(),[rows[0]]);
     assert.equal(api.taskEligibleForKillAll(null),false);
     const owner=read("widgets/AppControlW.qml");
-    assert.match(owner,/return KillBackend\.KillStore\.taskEligibleForKillAll\(entry\)/);
-    assert.match(owner,/return KillBackend\.KillStore\.killAllEligibleTasks\(\)/);
+    assert.doesNotMatch(owner,/function taskEligibleForKillAll\(|function killAllEligibleTasks\(/);
+    assert.match(recipient,/function killAllEligibleTasks\(\) \{ return bulkCandidates\("kill-all"\); \}/);
 });
 
 test("K4b: Hunter uses canonical process identity and one Favorites singleton", () => {
@@ -835,8 +835,9 @@ test("K4c: shared HOG and MICE rules retain thresholds and refuse unknown window
         excluded=row(5004,{peak:80,favorite:true}), critical=row(5005,{peak:90,protected:true});
     rows.splice(0,rows.length,top,above,below,excluded,critical);
     assert.deepEqual(api.hunterHogCandidates(1),[top,above]);
-    assert.match(owner,/return KillBackend\.KillStore\.hunterHogCandidates\(/);
-    assert.match(owner,/return KillBackend\.KillStore\.hunterMouseCandidates\(\)/);
+    assert.doesNotMatch(owner,/function hunterHogCandidates\(|function hunterMouseCandidates\(/);
+    assert.match(recipient,/function hunterHogCandidates\(\) \{ return bulkCandidates\("kill-hogs"\); \}/);
+    assert.match(recipient,/function hunterMouseCandidates\(\) \{ return bulkCandidates\("kill-mice"\); \}/);
     assert.match(store,/readonly property var hunterVisibleWindows: compositor\.settled \? compositor\.windows : null/);
 });
 
@@ -1743,4 +1744,22 @@ test("K13g: retired bulk confirmations fail closed without changing individual d
     assert.deepEqual(run("task-restart",true,"idle"),[[11,"fixture",99]]);
     assert.deepEqual(run("kill-all",true,"running"),[]);
     assert.deepEqual(run("task-term",false,"idle"),[]);
+});
+
+
+test("K13h: retired donor no longer exposes bulk adapters or raw mini maps", () => {
+    const app=read("widgets/AppControlW.qml");
+    const store=read("services/kill/KillStore.qml");
+    const retired=["donorKillVisible","cpuBulkCandidates","prepareCpuBulkReview","cancelCpuBulkReview",
+        "confirmCpuBulkReview","acknowledgeCpuBulkReport","hunterHogCandidates","hunterVisibleWindowPidSet",
+        "hunterTaskPidMap","hunterDescendsFromVisibleWindow","hunterTaskHasChildren","hunterInteractiveTask",
+        "hunterDescendsFromInteractiveTask","hunterMouseProtectedReason","hunterMouseCandidates",
+        "taskMiniCpuHistories","taskMiniHunterMetricHistories","taskMiniCpuIdentityHistories"];
+    for (const name of retired) assert.doesNotMatch(app,new RegExp("\\b"+name+"\\b"),name);
+    for (const name of ["donorResourceVisible","donorFavoritesVisible","donorFavoriteTasksVisible",
+        "donorCombiVisible","donorGraphVisible"]) assert.ok(app.includes('property: "'+name+'"'),name);
+    for (const name of ["cpuBulkCandidates","prepareCpuBulkReview","confirmCpuBulkReview",
+        "taskMiniCpuHistories","taskMiniHunterMetricHistories","taskMiniCpuIdentityHistories"])
+        assert.ok(store.includes(name),name);
+    assert.match(app,/taskGraphController\.miniCpuHistory\(killMiniGraphBox\.rowItem\)/);
 });

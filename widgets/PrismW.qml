@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "TasksChassisPolicy.js" as TasksChassisPolicy
+import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/prism/PrismIndex.js" as PrismIndex
 import "../components"
 
@@ -60,6 +61,55 @@ PanelWindow {
         Math.max(1, Math.min(tasksChassisFrame.width,
                              Math.floor(frameHeight * 0.58)))
 
+    // Session-local requested placement, scoped to the current output.
+    // Keep the default dock anchor until the operator explicitly moves Prism.
+    property var requestedPosition: null
+    readonly property int defaultBottomMargin: Math.max(0, frameBottomClearance - bottomScreenGap)
+    readonly property int defaultLeftMargin: TasksChassisPolicy.leftMargin(
+        dockCenterX, root.screen ? root.screen.width : implicitWidth, implicitWidth)
+    readonly property var positionOutput: root.screen
+        ? ({ x: 0, y: 0, width: root.screen.width, height: root.screen.height }) : null
+    readonly property int positionTopReserve: Math.max(0, chassisTopY - frameTopInset)
+    readonly property var positionArea: positionOutput
+        ? ({ x: 0, y: positionTopReserve, width: positionOutput.width,
+             height: positionOutput.height - positionTopReserve - defaultBottomMargin }) : null
+    readonly property var positionFootprint: ({ width: implicitWidth, height: implicitHeight })
+    readonly property var resolvedPosition: requestedPosition && root.screen
+        && requestedPosition.output === root.screen.name
+        ? WidgetPositionPolicy.leftBottomMargins(positionOutput, positionArea,
+                                                  positionFootprint, requestedPosition) : null
+    readonly property bool manualPositionActive: !!resolvedPosition && resolvedPosition.ok
+    readonly property int positionLeft: manualPositionActive ? resolvedPosition.left : defaultLeftMargin
+    readonly property int positionBottom: manualPositionActive ? resolvedPosition.bottom : defaultBottomMargin
+
+    function requestPosition(x, y) {
+        if (!menuOpen || !root.screen || !isFinite(x) || !isFinite(y)
+                || typeof x !== "number" || typeof y !== "number") return false;
+        var requested = { x: Math.round(x), y: Math.round(y), output: root.screen.name };
+        var result = WidgetPositionPolicy.leftBottomMargins(positionOutput, positionArea,
+                                                             positionFootprint, requested);
+        if (!result.ok) return false;
+        requestedPosition = requested;
+        return true;
+    }
+    function resetPosition() { requestedPosition = null; }
+
+    // Freeze geometry for a release-only drag. Moving the actual Wayland
+    // surface while sampling local mouse coordinates would feed motion back.
+    function positionDragSnapshot() {
+        if (!menuOpen || tesseractOpen || !root.screen) return null;
+        return { output: root.screen.name, screenWidth: root.screen.width,
+            screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
+            left: positionLeft, bottom: positionBottom };
+    }
+    function positionDragStillCurrent(start) {
+        var now = positionDragSnapshot();
+        return !!start && !!now && start.output === now.output
+            && start.screenWidth === now.screenWidth && start.screenHeight === now.screenHeight
+            && start.width === now.width && start.height === now.height
+            && start.left === now.left && start.bottom === now.bottom;
+    }
+
     function toggle() { menuOpen = !menuOpen; }
     function expandChassis() {
         chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);
@@ -78,11 +128,8 @@ PanelWindow {
         right: false
     }
     margins {
-        bottom: Math.max(0, root.frameBottomClearance - root.bottomScreenGap)
-        left: TasksChassisPolicy.leftMargin(
-            root.dockCenterX,
-            root.screen ? root.screen.width : root.implicitWidth,
-            root.implicitWidth)
+        bottom: root.positionBottom
+        left: root.positionLeft
     }
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
@@ -162,6 +209,40 @@ PanelWindow {
                 font.bold: true
                 color: root.prismBorderColor
                 elide: Text.ElideRight
+            }
+
+            // Only the title's unused control-free area owns movement.
+            // The panel stays still until release; toolbar and popup retain input.
+            MouseArea {
+                id: prismPositionDrag
+                objectName: "prismPositionDrag"
+                anchors.fill: prismTitleText
+                enabled: root.menuOpen && !root.tesseractOpen
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: pressed && pressedButtons === Qt.LeftButton
+                    ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                property var start: null
+                property real pressX: 0
+                property real pressY: 0
+                onPressed: function(mouse) {
+                    start = root.positionDragSnapshot();
+                    pressX = mouse.x;
+                    pressY = mouse.y;
+                }
+                onCanceled: start = null
+                onEnabledChanged: if (!enabled) start = null
+                onReleased: function(mouse) {
+                    var captured = start;
+                    start = null;
+                    if (!root.positionDragStillCurrent(captured)) return;
+                    var dx = mouse.x - pressX;
+                    var dy = mouse.y - pressY;
+                    var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
+                    if (mouse.button === Qt.RightButton && !moved) root.resetPosition();
+                    else if (mouse.button === Qt.LeftButton && moved)
+                        root.requestPosition(captured.left + dx,
+                            captured.screenHeight - captured.bottom - captured.height + dy);
+                }
             }
 
             // Exact operator order, starting at the right edge.

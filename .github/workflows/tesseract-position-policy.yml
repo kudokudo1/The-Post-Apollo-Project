@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'widgets/WidgetPositionPolicy.js'
+      - 'widgets/PrismW.qml'
       - 'tests/components/test_widget_position_policy.cjs'
       - '.github/workflows/tesseract-position-policy.yml'
   push:
     paths:
       - 'widgets/WidgetPositionPolicy.js'
+      - 'widgets/PrismW.qml'
       - 'tests/components/test_widget_position_policy.cjs'
       - '.github/workflows/tesseract-position-policy.yml'
 permissions:

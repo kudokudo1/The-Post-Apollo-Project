@@ -67,6 +67,20 @@ PanelWindow {
     property bool positionLocked: false
     property bool dimensionLocked: false
     property var geometryStore: null
+    property var outputObserver: null
+    readonly property var observedOutput: outputObserver && root.screen
+        ? outputObserver.outputFor(root.screen.name) : null
+    readonly property string observationReadout: !outputObserver ? "OBSERVER UNAVAILABLE"
+        : outputObserver.status === "reading" ? "READING SWAY IPC"
+        : outputObserver.status === "unavailable" ? "UNAVAILABLE // " + outputObserver.reason
+        : outputObserver.status !== "sampled" ? "NOT SAMPLED"
+        : !observedOutput ? "CURRENT OUTPUT NOT FOUND IN SAMPLE"
+        : observedOutput.name + " // " + observedOutput.rect.width + " × " + observedOutput.rect.height
+          + " // SCALE " + observedOutput.scale + " // " + observedOutput.transform
+          + "\\n" + (observedOutput.layerInventoryAvailable
+              ? observedOutput.layers.length + " LAYER ENTRIES" : "LAYER INVENTORY UNAVAILABLE")
+          + " // SAMPLED " + new Date(outputObserver.sampledAt).toLocaleTimeString()
+          + "\\nREAD-ONLY SAMPLE // NOT PLACEMENT PROOF"
     property bool geometryRecovered: false
     property bool keepOpen: false
     property bool startupReopen: false
@@ -457,6 +471,13 @@ PanelWindow {
             compactTop: prismHeader.height + 6
             expandedTop: 6
             currentSize: root.chassisLevel
+            observationSupported: !!root.outputObserver
+            observationBusy: root.outputObserver ? root.outputObserver.busy : false
+            observationReadout: root.observationReadout
+            onObservationRequested: {
+                if (root.menuOpen && root.tesseractOpen && !descendantOpen && root.outputObserver)
+                    root.outputObserver.refresh();
+            }
             ownerGeometryReady: root.geometryReady
             lifecycleSupported: true
             keepOpen: root.keepOpen

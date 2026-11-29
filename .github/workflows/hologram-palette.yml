@@ -1,0 +1,26 @@
+name: Hologram palette contract
+on:
+  pull_request:
+    paths:
+      - 'services/hologram/**'
+      - 'components/Colors.qml'
+      - 'tests/components/test_hologram_palette.cjs'
+      - '.github/workflows/hologram-palette.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/hologram/**'
+      - 'components/Colors.qml'
+      - 'tests/components/test_hologram_palette.cjs'
+      - '.github/workflows/hologram-palette.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_hologram_palette.cjs

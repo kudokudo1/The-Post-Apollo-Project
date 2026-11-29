@@ -113,8 +113,9 @@ PanelWindow {
         focus: root.menuOpen
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen) return;
-            if (root.tesseractOpen) root.tesseractOpen = false;
-            else root.menuOpen = false;
+            if (root.tesseractOpen) {
+                if (!prismTesseractMenu.closeDescendant()) root.tesseractOpen = false;
+            } else root.menuOpen = false;
             event.accepted = true;
         }
 
@@ -247,10 +248,10 @@ PanelWindow {
             open: root.tesseractOpen
             contextActive: root.menuOpen
             widgetName: "PRISM"
-            width: Math.max(0, Math.min(310, prismFrame.width - 20))
-            x: Math.max(0, prismFrame.width - width - 10)
+            hostWidth: prismFrame.width
+            hostHeight: prismFrame.height
             compactTop: prismHeader.height + 6
-            maximumHeight: Math.max(0, prismFrame.height - compactTop - 8)
+            expandedTop: 6
             currentSize: root.chassisLevel
             sizeOptions: [
                 { id: "compact", label: "COMPACT" },

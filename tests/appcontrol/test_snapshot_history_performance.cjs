@@ -261,8 +261,9 @@ test('Hunter display short circuits preserve thresholds and protection classes',
     assert.equal(counts.peak,1);
     assert.equal(counts.avg,1);
     assert.equal(counts.protected,1);
-    const gate=app.slice(app.indexOf('function taskEligibleForKillAll(entry)'),app.indexOf('function killAllEligibleTasks()'));
-    assert.match(gate,/return KillBackend\.KillStore\.taskEligibleForKillAll\(entry\)/);
+    assert.doesNotMatch(app,/function taskEligibleForKillAll\(|function killAllEligibleTasks\(/);
+    const recipient=fs.readFileSync(path.join(root, 'widgets/cpuplus/CpuPlusKillWorkspace.qml'), 'utf8');
+    assert.match(recipient,/return collectionSource\.cpuBulkCandidates\(kind,hunterMetricMode,hunterVisibilityMode\)/);
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     const policy=store.slice(store.indexOf('function taskEligibleForKillAll(entry)'),store.indexOf('function killAllEligibleTasks()'));
     assert.match(policy,/return !safety\.protectedFromKillAll\(entry\)/);

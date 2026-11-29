@@ -8,6 +8,24 @@ Item {
     objectName: "prismSoulReader"
     readonly property var entry: Origins.orange()
     property bool expanded: false
+    property bool selfHelp: false
+    property int sizeLevel: 0
+    property bool tesseractOpen: false
+    readonly property var sizeOptions: [
+        { id: "compact", label: "COMPACT" },
+        { id: "expanded", label: "EXPANDED" },
+        { id: "full", label: "FULL" }
+    ]
+    function stepSize(delta) {
+        if (delta !== -1 && delta !== 1) return;
+        sizeLevel = Math.max(0, Math.min(sizeOptions.length - 1, sizeLevel + delta));
+    }
+    function closeDescendant() {
+        if (!tesseractOpen) return false;
+        if (!sizeMenu.closeDescendant()) tesseractOpen = false;
+        return true;
+    }
+    onVisibleChanged: if (!visible) tesseractOpen = false
     property string chapterId: "favorites"
     readonly property var currentChapter: Origins.chapter(entry, chapterId)
     readonly property real railWidth: Math.min(112, Math.max(0, Math.floor((width - 6) * 0.34)))
@@ -17,15 +35,28 @@ Item {
         reading.flickable.contentY = 0;
     }
     function selectChapter(id) {
-        if (!Origins.chapter(entry, id) || id === chapterId) return;
+        if (!Origins.chapter(entry, id) || (id === chapterId && !selfHelp)) return;
+        selfHelp = false;
         chapterId = id;
         resetReading();
     }
     function showOrigins(value) {
         if (expanded === value) return;
         expanded = value;
+        selfHelp = false;
         resetReading();
     }
+
+    // Standard Soul detents, contained in this reader host. No outer
+    // Prism geometry, monitor, placement or lock authority is inherited.
+    Item {
+        id: surface
+        objectName: "prismSoulSurface"
+        width: reader.width
+        height: Math.max(0, Math.min(reader.height, reader.sizeLevel === 2 ? reader.height
+            : reader.sizeLevel === 1 ? Math.max(360, Math.floor(reader.height * 0.78))
+            : Math.max(360, Math.floor(reader.height * 0.55))))
+        clip: true
 
     Row {
         id: heading
@@ -42,7 +73,7 @@ Item {
             fillMode: Image.PreserveAspectFit
         }
         GohuText {
-            width: Math.max(0, heading.width - 34)
+            width: Math.max(0, heading.width - 28 - soulControl.width - cube.width - 3 * heading.spacing)
             height: heading.height
             text: "SOUL // ORANGE"
             color: Colors.orange
@@ -50,6 +81,35 @@ Item {
             font.pixelSize: 15
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
+        }
+        SoulButton {
+            id: soulControl
+            objectName: "prismSoulDepth"
+            anchors.verticalCenter: parent.verticalCenter
+            // Click controls explicit reader depth, not the hover/pin popup.
+            informationEnabled: false
+            selected: reader.expanded
+            interactive: !reader.tesseractOpen
+            activeFocusOnTab: visible && interactive
+            keyboardSelected: activeFocus
+            Accessible.name: reader.expanded ? "Return to Soul excerpt" : "Read deeper Soul commentary"
+            onLeftClicked: reader.showOrigins(!reader.expanded)
+            Keys.onReturnPressed: reader.showOrigins(!reader.expanded)
+            Keys.onSpacePressed: reader.showOrigins(!reader.expanded)
+        }
+        ResizeCubeButton {
+            id: cube
+            objectName: "prismSoulTesseract"
+            anchors.verticalCenter: parent.verticalCenter
+            managementEnabled: true
+            selected: reader.tesseractOpen
+            activeFocusOnTab: visible && enabled
+            keyboardSelected: activeFocus
+            Accessible.name: "Soul Tesseract"
+            onResizeStepRequested: delta => reader.stepSize(delta)
+            onMenuRequested: reader.tesseractOpen = !reader.tesseractOpen
+            Keys.onReturnPressed: reader.stepSize(1)
+            Keys.onSpacePressed: reader.stepSize(1)
         }
     }
     Rectangle {
@@ -61,28 +121,10 @@ Item {
         color: Colors.cyan
         PrismBorderGlow { anchors.fill: parent; divider: true }
     }
-    ActionButton {
-        id: toggle
-        objectName: "prismSoulOriginsToggle"
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 34
-        label: reader.expanded ? "BACK // EXCERPT" : "EXPLORE THE ORIGIN"
-        labelPixelSize: 11
-        accentColor: Colors.orange
-        acceptedButtons: Qt.LeftButton
-        activeFocusOnTab: visible && enabled
-        keyboardSelected: activeFocus
-        Accessible.name: label
-        onLeftClicked: reader.showOrigins(!reader.expanded)
-        Keys.onReturnPressed: reader.showOrigins(!reader.expanded)
-        Keys.onSpacePressed: reader.showOrigins(!reader.expanded)
-    }
     GohuText {
         id: status
-        anchors.bottom: toggle.top
-        anchors.bottomMargin: 6
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
         anchors.left: parent.left
         anchors.right: parent.right
         text: "CREATOR COMMENTARY // AUTHOR REVIEW"
@@ -93,6 +135,7 @@ Item {
 
     Item {
         id: panes
+        enabled: !reader.tesseractOpen
         anchors.top: divider.bottom
         anchors.topMargin: 8
         anchors.bottom: status.top
@@ -128,7 +171,7 @@ Item {
                         labelMinimumPixelSize: 9
                         contentPadding: 3
                         accentColor: Colors.orange
-                        selected: reader.chapterId === modelData.id
+                        selected: !reader.selfHelp && reader.chapterId === modelData.id
                         acceptedButtons: Qt.LeftButton
                         activeFocusOnTab: reader.expanded && visible && enabled
                         keyboardSelected: activeFocus
@@ -137,6 +180,20 @@ Item {
                         Keys.onReturnPressed: reader.selectChapter(modelData.id)
                         Keys.onSpacePressed: reader.selectChapter(modelData.id)
                     }
+                }
+                ActionButton {
+                    width: chapters.width
+                    height: 36
+                    label: "SOUL // HELP"
+                    accentColor: Colors.orange
+                    selected: reader.selfHelp
+                    acceptedButtons: Qt.LeftButton
+                    activeFocusOnTab: reader.expanded && visible && enabled
+                    keyboardSelected: activeFocus
+                    Accessible.name: "About Soul"
+                    onLeftClicked: { reader.selfHelp = true; reader.resetReading(); }
+                    Keys.onReturnPressed: { reader.selfHelp = true; reader.resetReading(); }
+                    Keys.onSpacePressed: { reader.selfHelp = true; reader.resetReading(); }
                 }
             }
         }
@@ -170,7 +227,7 @@ Item {
                     spacing: 10
                     GohuText {
                         width: parent.width
-                        text: reader.expanded && reader.currentChapter ? reader.currentChapter.title : "My favorite colors"
+                        text: reader.selfHelp ? "SOUL // ABOUT SOUL" : reader.expanded && reader.currentChapter ? reader.currentChapter.title : "My favorite colors"
                         color: Colors.orange
                         font.bold: true
                         font.pixelSize: 14
@@ -179,7 +236,7 @@ Item {
                     Grid {
                         id: swatchGrid
                         width: parent.width
-                        readonly property var samples: reader.expanded && reader.currentChapter
+                        readonly property var samples: reader.selfHelp ? [] : reader.expanded && reader.currentChapter
                             ? reader.currentChapter.swatches : reader.entry.chapters[0].swatches
                         visible: samples.length > 0
                         columns: Math.max(1, Math.min(3, Math.floor(width / 60)))
@@ -214,7 +271,7 @@ Item {
                     }
                     GohuText {
                         width: parent.width
-                        text: reader.expanded && reader.currentChapter
+                        text: reader.selfHelp ? "CONTEXTUAL HELP // SYSTEM INFORMATION" : reader.expanded && reader.currentChapter
                             ? reader.currentChapter.note : "Original Post Apollo color variants."
                         visible: text.length > 0
                         color: Colors.white
@@ -225,7 +282,7 @@ Item {
                     GohuText {
                         width: parent.width
                         textFormat: Text.PlainText
-                        text: reader.expanded && reader.currentChapter ? reader.currentChapter.text : reader.entry.excerpt
+                        text: reader.selfHelp ? "Soul explains the reasons behind Post Apollo: creator commentary, artistic origins and design relationships. Use the Soul button in the header to switch between the short excerpt and the complete chapters. Each chapter has its own reading area. Tesseract changes this reading surface, not the surrounding widget. Middle-click or hold its cube to manage dimensions; the nested Tesseract manages its immediate menu. This help entry is system information, not an additional authored Orange chapter." : reader.expanded && reader.currentChapter ? reader.currentChapter.text : reader.entry.excerpt
                         color: Colors.white
                         font.pixelSize: 13
                         lineHeight: 1.25
@@ -234,5 +291,24 @@ Item {
                 }
             }
         }
+    }
+    }
+    TesseractMenu {
+        id: sizeMenu
+        open: reader.tesseractOpen
+        contextActive: reader.visible
+        widgetName: "SOUL"
+        hostWidth: surface.width
+        hostHeight: surface.height
+        compactTop: surface.height >= 360 ? heading.height + 6 : 0
+        expandedTop: 0
+        sizeOptions: reader.sizeOptions
+        currentSize: reader.sizeOptions[reader.sizeLevel].id
+        onSizeRequested: function(level) {
+            if (descendantOpen) return;
+            const index = reader.sizeOptions.findIndex(option => option.id === level);
+            if (index >= 0) reader.sizeLevel = index;
+        }
+        onCloseRequested: reader.tesseractOpen = false
     }
 }

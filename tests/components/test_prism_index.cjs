@@ -18,7 +18,7 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
     assert.match(button,/idleBorderColor: Colors\.white/);
     assert.match(button,/hoverBorderColor: Colors\.white/);
     assert.match(button,/idleBorderWidth: 1/);
-    assert.match(dock,/readonly property color projectorBorderColor: projectorButton\\.idleBorderColor/);
+    assert.match(dock,/readonly property color projectorBorderColor: projectorButton\.idleBorderColor/);
     assert.match(shell,/projectorBorderColor: projectorDock\.projectorBorderColor/);
     assert.match(widget,/property color projectorBorderColor: Colors\.white/);
     assert.match(widget,/borderColor: root\.projectorBorderColor/);

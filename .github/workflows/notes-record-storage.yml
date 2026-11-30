@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "scripts/notes/record_storage_candidate.py"
+      - "scripts/notes/record_migration_rehearsal.py"
+      - "tests/hub/test_notes_record_migration.py"
       - "scripts/notes/record_bridge_fixture.py"
       - "services/hub/NotesRecordBridgeFixture.qml"
       - "services/hub/NotesRecordBridgeLifecycle.js"
@@ -17,6 +19,8 @@ on:
     branches: [main]
     paths:
       - "scripts/notes/record_storage_candidate.py"
+      - "scripts/notes/record_migration_rehearsal.py"
+      - "tests/hub/test_notes_record_migration.py"
       - "scripts/notes/record_bridge_fixture.py"
       - "services/hub/NotesRecordBridgeFixture.qml"
       - "services/hub/NotesRecordBridgeLifecycle.js"
@@ -40,3 +44,4 @@ jobs:
       - run: node tests/hub/test_apollo_hub_notes_policy.cjs
       - run: python3 tests/hub/test_notes_record_bridge.py
       - run: node tests/hub/test_notes_record_bridge_lifecycle.cjs
+      - run: python3 tests/hub/test_notes_record_migration.py

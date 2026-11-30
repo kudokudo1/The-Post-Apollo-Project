@@ -10,3 +10,7 @@ python3 -I -B scripts/notes/record_bridge_fixture.py --new-fixture
 qs -p "$PWD/NotesRecordEditorHarnessN3f.qml"
 ```
 Paste the generated path, ATTACH SYNTHETIC FIXTURE, use the normal editor. Do not use personal data. Existing Notes remains independent. Further work: durable production authority/freeze and exact live-source capture, safe cutover, scalable paging and native acceptance.
+
+## N3h // Bounded editor navigation
+
+The SQLite adapter requests 50 metadata rows per page, scoped to a folder, global search/favorites, or global graph. Independent detail readback is not limited to the loaded page; deletion proof uses explicit detail identity and absence rather than page absence. Relationship browser has independent global title search and 50-row pages. Empty short-query pages can advance; no automatic full-catalog scan. The star graph shows only the current page, with off-page outgoing edge counts and page-only relationship counts; cross-page relationships remain available through LINKS. Current 65,536-unit body and Markdown import/export limit unchanged. No production activation or native acceptance. Existing JSON UI unchanged in the legacy path.

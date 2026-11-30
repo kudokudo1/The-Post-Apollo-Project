@@ -7,8 +7,9 @@ Item {
     id: graph
     property var notes: []
     property bool canOpen: false
+    property bool partialGraph: false
     property string selectedId: ""
-    readonly property var projection: GraphPolicy.project(notes)
+    readonly property var projection: partialGraph ? GraphPolicy.project(notes,true) : GraphPolicy.project(notes)
     readonly property var selected: projection.nodes.find(function(n){return n.id===selectedId;}) || null
     readonly property int outgoing: projection.edges.filter(function(e){return e.from===selectedId;}).length
     readonly property int incoming: projection.edges.filter(function(e){return e.to===selectedId;}).length
@@ -38,7 +39,7 @@ Item {
             height: parent.height
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
-            text: "✦ NOTE  ★ FAVORITE // " + graph.projection.nodes.length + " / " + graph.projection.edges.length + " LINKS"
+            text: "✦ NOTE  ★ FAVORITE // " + graph.projection.nodes.length + " / " + graph.projection.edges.length + " LINKS" + (graph.partialGraph ? " // PAGE ONLY / "+(graph.projection.omitted||0)+" OUTSIDE" : "")
             color: Colors.cyan
             font.pixelSize: 11
         }

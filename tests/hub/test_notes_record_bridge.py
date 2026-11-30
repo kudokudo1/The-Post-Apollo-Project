@@ -47,6 +47,8 @@ try:
     view=run("editorView",{"ident":"n1"})["result"]
     assert view["detail"]["id"]=="n1" and "🌲" in view["detail"]["body"]
 
+    assert run("editorPage",{"ident":"n1","folder":None,"mode":"folder","query":"","favorites":False,"after":0})["result"]["detail"]["id"]=="n1"
+    assert run("editorRelationships",{"ident":"n1","mode":"all","query":"","after":0})["result"]["items"][0]["id"]=="n2"
     assert run("catalog",{"after":0,"limit":10},"/tmp/notes.db")["error"]=="DISPOSABLE_FIXTURE_REQUIRED"
     assert run("detail",{"ident":"n1","unexpected":True})["error"]=="INVALID_ARGUMENTS"
 finally:
@@ -84,3 +86,37 @@ try: storage.editor_view(con,"n1")
 except storage.Rejected as exc: assert str(exc)=="EDITOR_BODY_LIMIT"
 else: raise AssertionError("body unexpectedly admitted")
 con.close()
+
+# N3h: real bounded catalog, cross-page detail and relationship queries.
+con=sqlite3.connect(":memory:")
+storage.rehearse_import(con,{"version":1,"nextId":1,"notes":[]})
+folder=storage.create_folder(con,None,"Work")["id"]
+for i in range(125):
+    storage.create_note(con,"Note "+str(i),"needle" if i==124 else "body",i+1,folder if i%2 else None)
+storage.set_links(con,"n1",1,["n125"],200)
+page=storage.editor_page(con,None,None,"graph","",False,0)
+assert len(page["items"])==50 and page["total"]==125 and page["nextAfter"]==50
+assert page["items"][0]["links"]==["n125"]
+p2=storage.editor_page(con,"n125",None,"graph","",False,50)
+assert p2["detail"]["id"]=="n125" and p2["items"][0]["id"]=="n51"
+p3=storage.editor_page(con,None,None,"graph","",False,p2["nextAfter"])
+assert len(p3["items"])==25 and p3["nextAfter"] is None
+root=storage.editor_page(con,None,None,"folder","",False,0)
+assert all(n["folderId"] is None for n in root["items"]) and root["nextAfter"]==99
+child=storage.editor_page(con,None,folder,"folder","",False,0)
+assert all(n["folderId"]==folder for n in child["items"])
+found=storage.editor_page(con,None,None,"search","needle",False,0)
+assert [n["id"] for n in found["items"]]==["n125"]
+rels=storage.editor_relationship_page(con,"n125","related","",0)
+assert rels["items"][0]["id"]=="n1" and rels["items"][0]["incoming"]
+allrels=storage.editor_relationship_page(con,"n1","all","",0)
+assert len(allrels["items"])==50 and allrels["nextAfter"]==51
+assert storage.editor_relationship_page(con,"n1","all","Note 124",0)["items"][0]["outgoing"]
+# Absence from a page is NOT deletion; explicit detail identity proves absence.
+assert storage.editor_page(con,"n125",None,"folder","",False,0)["detail"] is not None
+storage.set_links(con,"n1",2,[],201)
+storage.delete_note(con,"n125",1,True)
+missing=storage.editor_page(con,"n125",None,"folder","",False,0)
+assert missing["detailId"]=="n125" and missing["detail"] is None and missing["total"]==124
+con.close()
+print("N3h bounded catalog, cross-page detail and global relationships PASS")

@@ -46,3 +46,8 @@ for(let i=0;i<g.nodes.length;i++)for(let j=i+1;j<g.nodes.length;j++){
 }
 assert.equal(ctx.project(full.concat([{id:"n101",title:"Overflow",links:[]}])).nodes.length,0);
 console.log("Notes graph: stable IDs, bounded layout, four/five-point geometry and read-only projection PASS");
+
+const partial=ctx.project([{id:"n1",title:"One",links:["n99"],favorite:false}],true);
+assert.equal(partial.nodes.length,1);
+assert.equal(partial.edges.length,0);
+assert.equal(partial.omitted,1);

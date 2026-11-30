@@ -11,19 +11,22 @@ Scope {
     property string fixturePath: ""
     property string phase: ""
     property bool readbackLocked: false
-    property int searchPages: 0
+    readonly property bool pagedNotebook: true
+    property var page: ({folder:null,mode:"folder",query:"",favorites:false,after:0})
+    property var pageHistory: []
+    property var nextAfter: null
+    property var relationPage: null
+    property var relationHistory: []
+    property var relationNext: null
+    property var relationItems: []
+    property int relationRevision: 0
     readonly property bool busy: phase !== "" || bridge.busy
     property string lastRejection: ""
     property var snapshot: ({state:"loading",writable:false,error:"",items:[],folders:[],total:0})
     property var cachedDetail: null
     property var intent: null
     property string readId: ""
-    property string searchTerm: ""
-    property bool searchFav: false
-    property bool searchConfirmed: false
     property int searchRevision: 0
-    property var matched: []
-    property int searchCursor: 0
     signal detailReady(string id,var detail)
 
     function publish(state,view,reason) {
@@ -31,7 +34,7 @@ Scope {
         const items=view ? view.items : previous.items;
         const folders=view ? view.folders : previous.folders;
         snapshot={state:state,writable:(state==="ready"||state==="empty")&&!bridge.writeLocked&&!readbackLocked,
-            error:reason||"",items:items,folders:folders,total:items.length};
+            error:reason||"",items:items,folders:folders,total:view ? view.total : previous.total};
     }
     function fail(reason) {
         const wasRead=phase==="detail", id=readId;
@@ -48,56 +51,78 @@ Scope {
     }
     function view(id,nextPhase) {
         phase=nextPhase;
-        if (!bridge.request(fixturePath,"editorView",{ident:id})) {
+        if (!bridge.request(fixturePath,"editorPage",{ident:id,folder:page.folder,mode:page.mode,query:page.query,favorites:page.favorites,after:page.after})) {
             fail("READ_NOT_STARTED"); return false;
         }
         return true;
     }
     function reloadFromDisk() {
         if (busy || fixturePath==="") return false;
-        invalidateSearch();
+        invalidateRelations();
         cachedDetail=null;
         publish("loading",null,"");
         return view(null,"reload");
     }
     function getNote(id) {return cachedDetail && cachedDetail.id===id ? cachedDetail:null;}
     function requestDetail(id) {
-        if (busy || !snapshot.writable || !snapshot.items.some(function(n){return n.id===id;})) return false;
+        if (busy || !snapshot.writable || !/^n[1-9][0-9]{0,9}$/.test(id)) return false;
         readId=id;
         return view(id,"detail");
     }
-    function invalidateSearch() {
-        searchConfirmed=false; matched=[]; searchRevision++;
+    function invalidateRelations() {
+        relationPage=null;relationItems=[];relationHistory=[];relationNext=null;relationRevision++;
     }
-    function searchMatches(query,fav) {
-        return searchConfirmed && searchTerm===query && searchFav===fav;
+    function setPage(folder,mode,query,fav) {
+        if (busy || !snapshot.writable) return false;
+        page={folder:folder,mode:mode,query:query,favorites:fav,after:0};
+        pageHistory=[];nextAfter=null;searchRevision++;
+        return view(null,"page");
     }
-    function cachedSearch(query,fav) {
-        if (!searchMatches(query,fav)) return [];
-        return snapshot.items.filter(function(n){return matched.indexOf(n.id)>=0;});
-    }
+    function requestFolder(folder) {return setPage(folder,"folder","",false);}
+    function requestGraph() {return setPage(null,"graph","",false);}
+    function requestSearch(query,fav) {return setPage(null,"search",query,fav);}
+    function searchMatches(query,fav) {return page.mode==="search" && page.query===query && page.favorites===fav && !busy;}
+    function cachedSearch(query,fav) {return searchMatches(query,fav)?snapshot.items:[];}
     function searchNotes(query) {return cachedSearch(query,false);}
     function searchFavorites(query) {return cachedSearch(query,true);}
-    function requestSearch(query,fav) {
-        if (busy || !snapshot.writable || typeof query!=="string" || query.length>160) return false;
-        invalidateSearch();
-        searchTerm=query;searchFav=fav;searchCursor=0;searchPages=0;
-        return searchPage();
+    function turnPage(direction) {
+        if (busy || !snapshot.writable) return false;
+        let cursor=0;
+        if (direction>0 && nextAfter!==null) {
+            cursor=nextAfter;pageHistory=pageHistory.concat([page.after]);
+        } else if (direction<0 && pageHistory.length) {
+            cursor=pageHistory[pageHistory.length-1];pageHistory=pageHistory.slice(0,-1);
+        } else return false;
+        page=Object.assign({},page,{after:cursor});
+        return view(null,"page");
     }
-    function searchPage() {
-        phase="search";
-        if (++searchPages>8) {fail("SEARCH_PAGE_LIMIT");return false;}
-        if (!bridge.request(fixturePath,"search",{query:searchTerm,after:searchCursor,limit:100,favorites:searchFav})) {
-            fail("SEARCH_NOT_STARTED"); return false;
+    function requestRelations(id,mode,query,direction) {
+        if (busy || !snapshot.writable) return false;
+        let cursor=0;
+        if (direction===0) relationHistory=[];
+        else {
+            if (!relationPage || relationPage.ident!==id || relationPage.mode!==mode || relationPage.query!==query) return false;
+            if (direction>0 && relationNext!==null) {
+                cursor=relationNext;relationHistory=relationHistory.concat([relationPage.after]);
+            } else if (direction<0 && relationHistory.length) {
+                cursor=relationHistory[relationHistory.length-1];relationHistory=relationHistory.slice(0,-1);
+            } else return false;
         }
+        relationPage={ident:id,mode:mode,query:query,after:cursor};
+        relationItems=[];relationNext=null;relationRevision++;
+        phase="relations";
+        if (!bridge.request(fixturePath,"editorRelationships",relationPage)) {fail("RELATION_READ_NOT_STARTED");return false;}
         return true;
+    }
+    function relations(id,mode,query) {
+        return relationPage && relationPage.ident===id && relationPage.mode===mode && relationPage.query===query?relationItems:[];
     }
     function mutate(operation,args) {
         if (busy || !snapshot.writable || bridge.writeLocked || readbackLocked) return false;
         intent={operation:operation,args:args};
         phase="write";
         lastRejection="";
-        invalidateSearch();
+        invalidateRelations();
         publish("saving",null,"");
         if (!bridge.request(fixturePath,operation,args)) {
             fail("WRITE_NOT_STARTED");
@@ -108,7 +133,7 @@ Scope {
     }
     function createNote(title,body) {return createNoteInFolder(title,body,null);}
     function createNoteInFolder(title,body,folderId) {
-        if (snapshot.total>=100) { lastRejection="EDITOR_CATALOG_LIMIT"; return false; }
+        if (snapshot.total>=10000) { lastRejection="EDITOR_CATALOG_LIMIT"; return false; }
         return mutate("create",{title:title,body:body,folder:folderId,now:Date.now()});
     }
     function saveNote(id,revision,title,body) {return mutate("edit",{ident:id,revision:revision,title:title,body:body,now:Date.now()});}
@@ -120,7 +145,8 @@ Scope {
     function renameFolder(id,revision,name) {return mutate("renameFolder",{ident:id,revision:revision,name:name});}
     function deleteFolder(id,revision,confirmed) {return mutate("deleteFolder",{ident:id,revision:revision,confirmed:confirmed});}
     function validView(v) {
-        return !!v && Array.isArray(v.items) && v.items.length<=100 && Array.isArray(v.folders) && v.folders.length<=100
+        return !!v && Array.isArray(v.items) && v.items.length<=50 && Number.isSafeInteger(v.total) && v.total>=v.items.length && v.total<=10000 &&
+            (v.nextAfter===null || (Number.isSafeInteger(v.nextAfter) && v.nextAfter>page.after)) && Array.isArray(v.folders) && v.folders.length<=100
             && v.items.every(function(n){return n && typeof n.id==="string" && typeof n.title==="string" &&
                 typeof n.revision==="number" && Array.isArray(n.tags) && Array.isArray(n.links) && !("body" in n);});
     }
@@ -128,7 +154,7 @@ Scope {
         if (!validView(v) || !i || !i.receipt) return false;
         const a=i.args, r=i.receipt, d=v.detail, op=i.operation;
         if (a.ident && r.id!==a.ident) return false;
-        if (op==="delete") return r.deleted===true && !v.items.some(function(n){return n.id===r.id;});
+        if (op==="delete") return r.deleted===true && v.detailId===r.id && v.detail===null;
         if (op==="deleteFolder") return r.deleted===true && !v.folders.some(function(n){return n.id===r.id;});
         if (op==="createFolder" || op==="renameFolder") {
             const folder=v.folders.find(function(n){return n.id===r.id;});
@@ -147,30 +173,32 @@ Scope {
         if (phase==="write") {
             if (status!=="FIXTURE_COMMITTED" || !result) { fail(error||status);return; }
             intent={operation:intent.operation,args:intent.args,receipt:result};
-            const note= result.id.charAt(0)==="n" && result.deleted!==true;
+            const note= result.id.charAt(0)==="n";
+            // Folder deletion can invalidate the current scope; return to root.
+            if (intent.operation==="deleteFolder" && page.folder===result.id) {
+                page={folder:null,mode:"folder",query:"",favorites:false,after:0};pageHistory=[];
+            }
             view(note?result.id:null,"readback");
             return;
         }
         if (status!=="READY") {fail(error||status);return;}
-        if (phase==="search") {
-            if (!result || !Array.isArray(result.items) || result.items.length>100) {fail("INVALID_SEARCH_RESULT");return;}
-            matched=matched.concat(result.items.map(function(n){return n.id;}));
-            if (matched.length>100) {fail("EDITOR_CATALOG_LIMIT");return;}
-            if (result.nextAfter!==null) {
-                if (!Number.isSafeInteger(result.nextAfter) || result.nextAfter<=searchCursor) {fail("INVALID_SEARCH_CURSOR");return;}
-                searchCursor=result.nextAfter;
-                // Bounded candidate catalog (100 rows, 16 scanned per short page).
-                searchPage();return;
+        if (phase==="relations") {
+            if (!result || !Array.isArray(result.items) || result.items.length>50 ||
+                (result.nextAfter!==null && (!Number.isSafeInteger(result.nextAfter)||result.nextAfter<=relationPage.after))) {
+                fail("INVALID_RELATION_PAGE");return;
             }
-            phase="";searchConfirmed=true;searchRevision++;return;
+            relationItems=result.items;relationNext=result.nextAfter;
+            phase="";relationRevision++;return;
         }
         if (!validView(result)) {fail("INVALID_EDITOR_VIEW");return;}
         if (phase==="readback" && !verified(result,intent)) {fail("COMMIT_READBACK_MISMATCH");return;}
         if (phase==="detail" && (!result.detail || result.detail.id!==readId)) {fail("NOTE_NOT_AVAILABLE");return;}
         const wasDetail=phase==="detail", id=readId;
         cachedDetail=result.detail;
+        nextAfter=result.nextAfter;
         phase="";intent=null;readId="";
-        publish(result.items.length?"ready":"empty",result,"");
+        publish(result.total?"ready":"empty",result,"");
+        searchRevision++;
         if (wasDetail) detailReady(id,cachedDetail);
     }
 

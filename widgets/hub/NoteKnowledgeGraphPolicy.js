@@ -6,7 +6,7 @@ var MAX_NODES = 100;
 var MAX_EDGES_PER_NODE = 32;
 var SPACING = 78;
 var MARGIN = 44;
-function project(items) {
+function project(items,partial) {
     var empty={nodes:[],edges:[],size:2*MARGIN};
     if (!Array.isArray(items) || items.length>MAX_NODES) return empty;
     var rows=[], seen=Object.create(null);
@@ -20,7 +20,7 @@ function project(items) {
         rows.push(item);
     }
     rows.sort(function(a,b){return Number(a.id.slice(1))-Number(b.id.slice(1));});
-    var nodes=[], byId=Object.create(null), edges=[];
+    var nodes=[], byId=Object.create(null), edges=[], omitted=0;
     var ring=0, used=0, slot=0;
     rows.forEach(function(item,index){
         if (index===0) {ring=0;slot=0;}
@@ -39,13 +39,14 @@ function project(items) {
         var source=rows[j], emitted=Object.create(null);
         for (var k=0;k<source.links.length;k++) {
             var target=source.links[k];
-            if (typeof target!=="string" || target===source.id || !byId[target] || emitted[target]) return empty;
+            if (typeof target!=="string" || !/^n[1-9][0-9]{0,9}$/.test(target) || target===source.id || emitted[target]) return empty;
             emitted[target]=true;
+            if (!byId[target]) {if (partial!==true) return empty; omitted++;continue;}
             edges.push({from:source.id,to:target,x1:byId[source.id].x,y1:byId[source.id].y,
                 x2:byId[target].x,y2:byId[target].y});
         }
     }
-    return {nodes:nodes,edges:edges,size:size};
+    return {nodes:nodes,edges:edges,size:size,omitted:omitted};
 }
 function starVertices(points,radius) {
     if ((points!==4 && points!==5) || typeof radius!=="number" || !isFinite(radius) || radius<=0 || radius>40) return [];

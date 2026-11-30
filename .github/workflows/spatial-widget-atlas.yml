@@ -4,7 +4,7 @@ on:
     paths:
       - 'services/tesseract/SpatialWidget*'
       - 'services/tesseract/SpatialRequest*'
-      - 'widgets/Prism*.qml'
+      - 'widgets/Prism*.qml'\n      - 'widgets/ProjectorW.qml'\n      - 'modules/PrismDock.qml'\n      - 'modules/ProjectorDock.qml'\n      - 'services/tesseract/SpatialRequestPolicy.js'\n      - 'tests/components/test_spatial_requests.cjs'
       - 'shell.qml'
       - 'tests/components/test_spatial_widget_registry.cjs'
       - '.github/workflows/spatial-widget-atlas.yml'
@@ -13,7 +13,7 @@ on:
     paths:
       - 'services/tesseract/SpatialWidget*'
       - 'services/tesseract/SpatialRequest*'
-      - 'widgets/Prism*.qml'
+      - 'widgets/Prism*.qml'\n      - 'widgets/ProjectorW.qml'\n      - 'modules/PrismDock.qml'\n      - 'modules/ProjectorDock.qml'\n      - 'services/tesseract/SpatialRequestPolicy.js'\n      - 'tests/components/test_spatial_requests.cjs'
       - 'shell.qml'
       - 'tests/components/test_spatial_widget_registry.cjs'
       - '.github/workflows/spatial-widget-atlas.yml'

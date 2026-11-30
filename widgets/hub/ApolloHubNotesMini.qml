@@ -11,6 +11,9 @@ Item {
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
+    readonly property bool asyncNotebook: notesStore !== null && notesStore.asyncNotebook === true
+    property string pendingOpenId: ""
+    property bool pendingOpenRelated: false
     property bool fullNotebookMode: false
     property bool previewMode: false
     property string fileAction: ""
@@ -46,7 +49,9 @@ Item {
     readonly property var currentFolder: NotesPolicy.folderById(folders,selectedFolderId)
     readonly property bool searching: searchInput.text.trim().length > 0
     readonly property var visibleEntries: !fullNotebookMode ? entries
-        : !visible || editorOpen || graphOpen ? [] : favoritesOnly && notesStore
+        : !visible || editorOpen || graphOpen ? [] : asyncNotebook && (favoritesOnly || searching)
+            ? (notesStore.searchRevision >= 0 ? notesStore.cachedSearch(searchInput.text,favoritesOnly) : [])
+            : favoritesOnly && notesStore
             ? (notesSnapshot ? notesStore.searchFavorites(searchInput.text) : []) : searching && notesStore
             ? (notesSnapshot ? notesStore.searchNotes(searchInput.text) : [])
             : NotesPolicy.folderRows(entries,folders,currentFolder ? selectedFolderId : null)
@@ -76,7 +81,7 @@ Item {
         notesStore !== null && notesSnapshot !== null
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
-        && pendingAction === "" && !fileBusy
+        && pendingAction === "" && !fileBusy && (!asyncNotebook || !notesStore.busy)
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
@@ -221,6 +226,7 @@ Item {
     function openNote(item) {
         if (!writable || editorOpen || folderEdit !== "" || !item || typeof item.id !== "string")
             return;
+        if (asyncNotebook) { startAsyncOpen(item.id,false); return; }
         // getNote is detached and includes the revision at open time.
         const detail = notesStore.getNote(item.id);
         if (!detail || detail.id !== item.id
@@ -228,6 +234,10 @@ Item {
             feedback = "NOTE NOT AVAILABLE";
             return;
         }
+        applyOpenedDetail(detail,false);
+    }
+
+    function applyOpenedDetail(detail,related) {
         clearEditor();
         openedId = detail.id;
         openedFolderId = detail.folderId || "";
@@ -240,10 +250,37 @@ Item {
         titleInput.text = detail.title;
         bodyInput.text = detail.body;
         editorOpen = true;
+        linksOpen = related;
+    }
+
+    function startAsyncOpen(id,related) {
+        if (!asyncNotebook || pendingOpenId !== "") return;
+        pendingOpenId = id;
+        pendingOpenRelated = related;
+        if (!notesStore.requestDetail(id)) {
+            pendingOpenId = "";
+            feedback = "NOTE READ NOT STARTED";
+        }
+    }
+    function runAsyncSearch() {
+        if (!asyncNotebook || !visible || editorOpen || graphOpen || !writable) return;
+        if (!notesStore.requestSearch(searchInput.text,favoritesOnly)) feedback = "SEARCH NOT STARTED";
+    }
+    Connections {
+        target: notesMini.asyncNotebook ? notesMini.notesStore : null
+        function onDetailReady(id,detail) {
+            if (id !== notesMini.pendingOpenId) return;
+            const related = notesMini.pendingOpenRelated;
+            notesMini.pendingOpenId = "";
+            if (!notesMini.visible || (related && (!notesMini.editorOpen || notesMini.draftDirty || !notesMini.linksOpen)) ||
+                    (!related && notesMini.editorOpen)) return;
+            if (!detail || detail.id !== id) { notesMini.feedback = "NOTE READ NOT CONFIRMED"; return; }
+            notesMini.applyOpenedDetail(detail,related);
+        }
     }
 
     function exitEditor() {
-        if (!editorOpen || pendingAction !== "" || fileBusy)
+        if (!editorOpen || pendingAction !== "" || fileBusy || (asyncNotebook && notesStore.busy))
             return;
         if (linksOpen) { linksOpen = false; linkSearchInput.focus = false; return; }
         if (metadataOpen) { closeMetadata(); return; }
@@ -320,6 +357,7 @@ Item {
         if (!writable || !linksOpen || draftDirty || id === openedId) return;
         const row = relationshipRows.find(function(n){return n.id===id;});
         if (!row || (!row.outgoing && !row.incoming)) return;
+        if (asyncNotebook) { startAsyncOpen(id,true); return; }
         // Validate before leaving the current clean editor. The target uses
         // its current identity/title; no URL, path or external action.
         if (!notesStore.getNote(id)) { feedback = "NOTE NOT AVAILABLE"; return; }
@@ -439,7 +477,7 @@ Item {
     }
 
     function reloadNotes() {
-        if (!notesStore || storeState === "saving" || pendingAction !== "" || fileBusy)
+        if (!notesStore || storeState === "saving" || pendingAction !== "" || fileBusy || (asyncNotebook && notesStore.busy))
             return;
         // Reload is explicit recovery; it must NOT clear a draft/revision.
         if (notesStore.reloadFromDisk()) {
@@ -510,7 +548,7 @@ Item {
                     // Keep any local draft if typed values differ; avoid a
                     // forced text replacement after an asynchronous save.
                 }
-                feedback = "SAVED";
+                feedback = updated && updated.id === openedId ? "SAVED" : "SAVE NOT VERIFIED";
             }
         } else if (snapshotState === "error" || snapshotState === "unsupported") {
             // Failed disk writes retain title, body and original revision.
@@ -521,6 +559,7 @@ Item {
 
     onVisibleChanged: {
         if (!visible) {
+            pendingOpenId = "";
             titleInput.focus = false;
             bodyInput.focus = false;
             searchInput.focus = false;
@@ -563,6 +602,8 @@ Item {
                 text: notesMini.storeState === "error"
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
+                      : notesMini.asyncNotebook && notesMini.notesStore.busy ? "READING // NOT CONFIRMED"
+                      : notesMini.asyncNotebook && (notesMini.searching || notesMini.favoritesOnly) && !notesMini.notesStore.searchMatches(searchInput.text,notesMini.favoritesOnly) ? "PRESS ENTER TO SEARCH"
                       : notesMini.feedback.length ? notesMini.feedback
                       : notesMini.graphOpen ? notesMini.entries.length + " GRAPH NODES" : notesMini.entries.length + " RECENT NOTES"
             }
@@ -637,12 +678,13 @@ Item {
                 selectByMouse: true
                 maximumLength: 160
                 clip: true
+                onAccepted: notesMini.runAsyncSearch()
             }
             GohuText {
                 anchors.fill: searchInput
                 verticalAlignment: Text.AlignVCenter
                 visible: searchInput.text.length === 0 && !searchInput.activeFocus
-                text: "SEARCH NOTES"
+                text: notesMini.asyncNotebook ? "SEARCH NOTES // ENTER" : "SEARCH NOTES"
                 color: Colors.cyan
                 font.pixelSize: 11
             }
@@ -711,7 +753,7 @@ Item {
                 width: parent.width; height: 25
                 label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"
                 available: notesMini.writable && notesMini.folderEdit === ""
-                onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; }
+                onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; if (notesMini.asyncNotebook && (notesMini.favoritesOnly || notesMini.searching)) notesMini.runAsyncSearch(); }
             }
             Row {
                 visible: notesMini.folderEdit !== ""

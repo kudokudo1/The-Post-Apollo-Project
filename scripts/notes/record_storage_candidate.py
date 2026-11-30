@@ -420,33 +420,59 @@ def delete_note(con,ident,revision,confirmed):
         con.execute("DELETE FROM notes WHERE id=?",(ident,))
     return {"id":ident,"deleted":True}
 
+def _folder_catalog(con):
+    return [dict(zip(("id","name","parentId","revision","total","children"),row))
+            for row in con.execute("""
+    WITH RECURSIVE descendants(root,id) AS (
+        SELECT id,id FROM folders
+        UNION
+        SELECT d.root,f.id FROM descendants d JOIN folders f ON f.parent=d.id
+    )
+    SELECT f.id,f.name,f.parent,f.revision,
+        (SELECT count(*) FROM descendants d JOIN notes n ON n.folder=d.id WHERE d.root=f.id),
+        (SELECT count(*) FROM folders c WHERE c.parent=f.id)
+    FROM folders f ORDER BY f.position
+    """)]
+
+def _note_detail(con,ident):
+    row=con.execute("SELECT n.id,n.title,b.body,n.revision,n.created,n.updated,n.folder,n.favorite FROM notes n JOIN bodies b ON b.id=n.id WHERE n.id=?",(ident,)).fetchone()
+    if row is None:
+        return None
+    result=dict(zip(("id","title","body","revision","createdAtMs","updatedAtMs","folderId","favorite"),row))
+    result["favorite"]=bool(result["favorite"])
+    result["tags"]=[r[0] for r in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(ident,))]
+    result["links"]=[r[0] for r in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(ident,))]
+    return result
+
 def folder_catalog(con):
     with transaction(con):
         require_schema(con)
-        return [dict(zip(("id","name","parentId","revision","total","children"),row))
-                for row in con.execute("""
-        WITH RECURSIVE descendants(root,id) AS (
-            SELECT id,id FROM folders
-            UNION
-            SELECT d.root,f.id FROM descendants d JOIN folders f ON f.parent=d.id
-        )
-        SELECT f.id,f.name,f.parent,f.revision,
-            (SELECT count(*) FROM descendants d JOIN notes n ON n.folder=d.id WHERE d.root=f.id),
-            (SELECT count(*) FROM folders c WHERE c.parent=f.id)
-        FROM folders f ORDER BY f.position
-        """)]
+        return _folder_catalog(con)
 
 def note_detail(con,ident):
     with transaction(con):
         require_schema(con)
-        row=con.execute("SELECT n.id,n.title,b.body,n.revision,n.created,n.updated,n.folder,n.favorite FROM notes n JOIN bodies b ON b.id=n.id WHERE n.id=?",(ident,)).fetchone()
-        if row is None:
-            return None
-        result=dict(zip(("id","title","body","revision","createdAtMs","updatedAtMs","folderId","favorite"),row))
-        result["favorite"]=bool(result["favorite"])
-        result["tags"]=[r[0] for r in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(ident,))]
-        result["links"]=[r[0] for r in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(ident,))]
-        return result
+        return _note_detail(con,ident)
+
+def editor_view(con,ident=None):
+    """Complete compact projection for the existing 100-note editor only."""
+    if ident is not None and not identifier(ident,"n"):
+        raise Rejected("UNKNOWN_ID")
+    with transaction(con):
+        require_schema(con)
+        rows=con.execute("SELECT id,title,folder,favorite,revision,updated FROM notes ORDER BY updated DESC,revision DESC,id LIMIT 101").fetchall()
+        if len(rows)>100:
+            raise Rejected("EDITOR_CATALOG_LIMIT")
+        items=[]
+        for n in rows:
+            items.append({"id":n[0],"title":n[1],"folderId":n[2],"favorite":bool(n[3]),
+                "revision":n[4],"updatedAtMs":n[5],"preview":"",
+                "tags":[t[0] for t in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(n[0],))],
+                "links":[t[0] for t in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(n[0],))]})
+        detail=_note_detail(con,ident) if ident is not None else None
+        if detail is not None and units(detail["body"])>65536:
+            raise Rejected("EDITOR_BODY_LIMIT")
+        return {"items":items,"folders":_folder_catalog(con),"detail":detail}
 
 def relationship_catalog(con,ident,after=0,limit=100):
     if not identifier(ident,"n") or not integer(after,0,MAX_ID) or not integer(limit,1,100):

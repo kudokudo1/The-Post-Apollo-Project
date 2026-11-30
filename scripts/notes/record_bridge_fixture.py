@@ -13,7 +13,8 @@ spec=importlib.util.spec_from_file_location("notes_records",Path(__file__).with_
 store=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(store)
 MAX_FRAME=8*1024*1024
-READS={"catalog":(store.catalog,("after","limit")),
+READS={"editorView":(store.editor_view,("ident",)),
+       "catalog":(store.catalog,("after","limit")),
        "detail":(store.note_detail,("ident",)),
        "search":(store.search,("query","after","limit","favorites")),
        "folders":(store.folder_catalog,()),

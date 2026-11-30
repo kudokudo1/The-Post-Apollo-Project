@@ -1,0 +1,12 @@
+# Notes N3f // Shared editor asynchronous record adapter
+
+The existing ApolloHubNotesMini now has an optional asynchronous detail/search contract. The production JSON singleton remains synchronous and unchanged. A separate native config injects the real SQLite adapter into the exact same editor (including folders, Markdown, metadata and star graph). No duplicate editor or fake replies. The fixture-only bridge handles requests; mutation success is published only after correlated commit plus a fresh independent editor-view readback. Metadata catalog contains no bodies; at most one selected body is cached. Failed/uncertain writes retain draft and report error; no auto retry. Enter initiates search, and favorites is explicit; stale query results are hidden. Search traverses bounded cursor pages.
+
+This is the existing editor compatibility stage: at most 100 notes, 100 folders, 65,536 code units per editor body. Larger fixture catalogs or selected bodies are explicitly refused, not truncated. No row preview body text in the catalog. Production paging/graph projection and larger body import/preview/export must be adapted before claiming the full SQLite capacity in the UI. No native launch in hosted CI; test script checks actual host calls and source isolation. The fixture guard is not production write admission. No production migration or writer switch.
+
+After merge and pull, from the repository root:
+```sh
+python3 -I -B scripts/notes/record_bridge_fixture.py --new-fixture
+qs -p "$PWD/NotesRecordEditorHarnessN3f.qml"
+```
+Paste the generated path, ATTACH SYNTHETIC FIXTURE, use the normal editor. Do not use personal data. Existing Notes remains independent. Further work: durable production authority/freeze and exact live-source capture, safe cutover, scalable paging and native acceptance.

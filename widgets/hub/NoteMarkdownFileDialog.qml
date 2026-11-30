@@ -8,6 +8,10 @@ Item {
     id: transfer
     property string action: ""
     property string body: ""
+    property int maxUnits: 65536
+    property bool exited: false
+    property bool streamed: false
+    property int exitCode: -1
     property string frame: ""
     property string output: ""
     property bool hiddenContext: false
@@ -24,9 +28,11 @@ Item {
         frame = ""; body = ""; output = "";
         completed(result);
     }
-    function begin(kind, source) {
+    function begin(kind, source, maximum) {
         if (action !== "" || (kind !== "import" && kind !== "export")) return;
+        if (maximum !== 65536 && maximum !== 1048576) {finish({ok:false,code:"INVALID LIMIT"});return;}
         action = kind;
+        maxUnits = maximum;
         body = source;
         notice(kind === "import" ? "SELECT MARKDOWN FILE" : "SELECT NEW MARKDOWN PATH");
         picker.open();
@@ -49,8 +55,9 @@ Item {
             if (transfer.finished || transfer.hiddenContext || transfer.submitted) return;
             transfer.submitted = true;
             transfer.frame = JSON.stringify({action:transfer.action,
-                url:selectedFile.toString(),body:transfer.body}) + "\n";
+                url:selectedFile.toString(),body:transfer.body,maxUnits:transfer.maxUnits}) + "\n";
             transfer.body = "";
+            if (transfer.frame.length > 8*1024*1024) {transfer.finish({ok:false,code:"TRANSFER FRAME TOO LARGE"});return;}
             transfer.notice(transfer.action === "import" ? "READING MARKDOWN" : "EXPORTING // NOT CONFIRMED");
             deadline.restart();
             worker.exec({command:["/usr/bin/python3","-I","-B",
@@ -66,34 +73,45 @@ Item {
             transfer.timedOut = true;
             transfer.frame = "";
             if (worker.running) worker.running = false;
-            transfer.finish({ok:false,code:"FILE RESULT NOT CONFIRMED // INSPECT BEFORE RETRY"});
+            transfer.notice("FILE RESULT NOT CONFIRMED // DRAINING");
+            transfer.settle();
         }
+    }
+    function settle() {
+        if (finished || !exited || !streamed) return;
+        if (timedOut || output.length>8*1024*1024) {
+            finish({ok:false,code:"FILE RESULT NOT CONFIRMED // INSPECT BEFORE RETRY"});return;
+        }
+        let result;
+        try {result=JSON.parse(output);} catch(e) {}
+        if (!result || typeof result.ok!=="boolean" ||
+                (result.ok && (exitCode!==0 || result.action!==action))) {
+            finish({ok:false,code:"FILE RESULT NOT CONFIRMED // INSPECT BEFORE RETRY"});return;
+        }
+        if (action==="import" && hiddenContext)
+            finish({ok:false,code:"IMPORT CANCELLED // CONTEXT CHANGED"});
+        else finish(result);
     }
     Process {
         id: worker
         stdinEnabled: true
         onStarted: {
+            if (transfer.timedOut) {worker.running=false;return;}
             worker.write(transfer.frame);
-            transfer.frame = "";
+            transfer.frame="";
         }
         stdout: StdioCollector {
-            onStreamFinished: transfer.output = String(text || "")
+            onStreamFinished: {
+                transfer.output=String(text||"");
+                transfer.streamed=true;
+                transfer.settle();
+            }
         }
         stderr: StdioCollector {}
         onExited: function(code,status) {
-            Qt.callLater(function() {
-                if (transfer.finished || transfer.timedOut) return;
-                var result;
-                try { result = JSON.parse(transfer.output); } catch (e) {}
-                if (!result || typeof result.ok !== "boolean" ||
-                        (result.ok && (code !== 0 || result.action !== transfer.action))) {
-                    transfer.finish({ok:false,code:"FILE RESULT NOT CONFIRMED // INSPECT BEFORE RETRY"});
-                    return;
-                }
-                if (transfer.action === "import" && transfer.hiddenContext)
-                    transfer.finish({ok:false,code:"IMPORT CANCELLED // CONTEXT CHANGED"});
-                else transfer.finish(result);
-            });
+            transfer.exitCode=Number(code);
+            transfer.exited=true;
+            transfer.settle();
         }
     }
 }

@@ -14,3 +14,7 @@ Paste the generated path, ATTACH SYNTHETIC FIXTURE, use the normal editor. Do no
 ## N3h // Bounded editor navigation
 
 The SQLite adapter requests 50 metadata rows per page, scoped to a folder, global search/favorites, or global graph. Independent detail readback is not limited to the loaded page; deletion proof uses explicit detail identity and absence rather than page absence. Relationship browser has independent global title search and 50-row pages. Empty short-query pages can advance; no automatic full-catalog scan. The star graph shows only the current page, with off-page outgoing edge counts and page-only relationship counts; cross-page relationships remain available through LINKS. Current 65,536-unit body and Markdown import/export limit unchanged. No production activation or native acceptance. Existing JSON UI unchanged in the legacy path.
+
+## N3i // Large documents
+
+The paged SQLite adapter admits up to 1,048,576 UTF-16 units in a document. The legacy JSON model and compatibility editorView endpoint retain 65,536. Explicit local Markdown import/export selects the applicable limit, with bounded 8 MiB transport frames and no overwrite. Rich text READ deliberately renders only the first 65,536 units of a large source (without splitting a surrogate pair), clearly marked as an excerpt. SOURCE, COPY MD and export preserve the whole body. Native editor latency, rendering and callback drain need desktop testing. No production SQLite activation.

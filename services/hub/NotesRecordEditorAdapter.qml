@@ -6,7 +6,7 @@ import Quickshell
 Scope {
     id: adapter
     readonly property bool asyncNotebook: true
-    readonly property int maxBodyLength: 65536
+    readonly property int maxBodyLength: 1048576
     readonly property bool liveWriteReady: false
     property string fixturePath: ""
     property string phase: ""

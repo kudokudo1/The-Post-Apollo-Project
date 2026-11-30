@@ -120,3 +120,14 @@ missing=storage.editor_page(con,"n125",None,"folder","",False,0)
 assert missing["detailId"]=="n125" and missing["detail"] is None and missing["total"]==124
 con.close()
 print("N3h bounded catalog, cross-page detail and global relationships PASS")
+
+# N3i: large body through the actual paged editor contract; legacy view stays bounded.
+con=sqlite3.connect(":memory:")
+storage.rehearse_import(con,{"version":1,"nextId":1,"notes":[]})
+body="🌲"*40000+"x"*300000
+created=storage.create_note(con,"Long source",body,1)
+view=storage.editor_page(con,created["id"],None,"folder","",False,0)
+assert view["detail"]["body"]==body and "body" not in view["items"][0]
+storage.edit_note(con,created["id"],1,"Edited",body+"tail",2)
+assert storage.editor_page(con,created["id"],None,"folder","",False,0)["detail"]["body"]==body+"tail"
+con.close()

@@ -37,6 +37,11 @@ function inputTitle(value) {
     return validTitle(result) ? result : "";
 }
 
+function validBodyForLimit(value,maximum) {
+    return (maximum===65536 || maximum===1048576) && typeof value==="string" && value.length<=maximum
+        && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);
+}
+
 function validBody(value) {
     // Multiline notes permit LF and tabs, not embedded control characters.
     return typeof value === "string" && value.length <= MAX_BODY_LENGTH
@@ -545,6 +550,16 @@ function markdownPreview(body) {
     });
     if (fenced) out.push("</pre>");
     return out.join("");
+}
+
+function boundedMarkdownPreview(body) {
+    if (!validBodyForLimit(body,1048576)) return "";
+    if (body.length<=MAX_BODY_LENGTH) return markdownPreview(body);
+    var end=MAX_BODY_LENGTH;
+    var last=body.charCodeAt(end-1);
+    if (last>=0xd800 && last<=0xdbff) end--;
+    return "<p><b>PREVIEW EXCERPT ONLY // SOURCE AND EXPORT CONTAIN FULL DOCUMENT</b></p>"+
+        markdownPreview(body.slice(0,end));
 }
 
 function detail(storageState,doc,id) {

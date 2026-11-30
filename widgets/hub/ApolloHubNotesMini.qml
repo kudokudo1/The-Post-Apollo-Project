@@ -142,7 +142,7 @@ Item {
             return;
         }
         if (action === "import") {
-            if (fileContextHidden || !visible || editorOpen || !writable || !NotesPolicy.validBody(result.body)
+            if (fileContextHidden || !visible || editorOpen || !writable || !NotesPolicy.validBodyForLimit(result.body,notesStore.maxBodyLength)
                     || !NotesPolicy.validTitle(result.title)) {
                 feedback = "IMPORT NOT APPLIED // RETRY WHEN READY";
                 return;
@@ -171,7 +171,7 @@ Item {
             item.notice.connect(function(message) { notesMini.feedback = message; });
             if (notesMini.fileContextHidden || !notesMini.visible) {
                 Qt.callLater(function() { notesMini.finishFile({ok:false,code:"FILE SELECTION CANCELLED"}); });
-            } else item.begin(notesMini.fileAction, notesMini.exportBody);
+            } else item.begin(notesMini.fileAction, notesMini.exportBody, notesMini.notesStore.maxBodyLength);
         }
         onStatusChanged: {
             if (active && status === Loader.Error)
@@ -1052,7 +1052,7 @@ Item {
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                text: notesMini.previewMode ? "SAFE PREVIEW" : bodyInput.text.length + " CHARS"
+                text: notesMini.previewMode ? (bodyInput.text.length>65536 ? "PREVIEW // FIRST 64K UNITS" : "SAFE PREVIEW") : bodyInput.text.length + " CHARS"
                 color: Colors.cyan
                 font.pixelSize: 10
             }
@@ -1165,7 +1165,7 @@ Item {
                         textFormat: TextEdit.RichText
                         color: Colors.white
                         font.pixelSize: 14
-                        text: NotesPolicy.markdownPreview(bodyInput.text)
+                        text: bodyInput.text.length<=65536 ? NotesPolicy.markdownPreview(bodyInput.text) : NotesPolicy.boundedMarkdownPreview(bodyInput.text)
                     }
                 }
             }

@@ -49,8 +49,9 @@ Item {
     readonly property var folders: notesSnapshot && Array.isArray(notesSnapshot.folders) ? notesSnapshot.folders : []
     readonly property var currentFolder: NotesPolicy.folderById(folders,selectedFolderId)
     readonly property bool searching: searchInput.text.trim().length > 0
+    readonly property bool catalogMatches: !pagedNotebook || (notesStore.searchRevision >= 0 && (graphOpen ? notesStore.page.mode === "graph" && !notesStore.busy : (searching || favoritesOnly) ? notesStore.searchMatches(searchInput.text,favoritesOnly) : notesStore.folderMatches(selectedFolderId || null)))
     readonly property var visibleEntries: !fullNotebookMode ? entries
-        : !visible || editorOpen || graphOpen ? [] : asyncNotebook && (favoritesOnly || searching)
+        : !visible || editorOpen || graphOpen || !catalogMatches ? [] : asyncNotebook && (favoritesOnly || searching)
             ? (notesStore.searchRevision >= 0 ? notesStore.cachedSearch(searchInput.text,favoritesOnly) : [])
             : favoritesOnly && notesStore
             ? (notesSnapshot ? notesStore.searchFavorites(searchInput.text) : []) : searching && notesStore
@@ -620,7 +621,7 @@ Item {
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
                       : notesMini.asyncNotebook && notesMini.notesStore.busy ? "READING // NOT CONFIRMED"
-                      : notesMini.asyncNotebook && (notesMini.searching || notesMini.favoritesOnly) && !notesMini.notesStore.searchMatches(searchInput.text,notesMini.favoritesOnly) ? "PRESS ENTER TO SEARCH"
+                      : notesMini.pagedNotebook && !notesMini.catalogMatches ? "PRESS ENTER TO REFRESH"
                       : notesMini.feedback.length ? notesMini.feedback
                       : notesMini.graphOpen ? notesMini.entries.length + " GRAPH NODES" : notesMini.entries.length + " RECENT NOTES"
             }
@@ -816,7 +817,7 @@ Item {
             ActionButton {
                 width: 56; height: parent.height
                 label: "PREV"
-                available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.pageHistory.length>0
+                available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.pageHistory.length>0
                 onLeftClicked: notesMini.notesStore.turnPage(-1)
             }
             GohuText {
@@ -830,7 +831,7 @@ Item {
             ActionButton {
                 width: 56; height: parent.height
                 label: "NEXT"
-                available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.nextAfter!==null
+                available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.nextAfter!==null
                 onLeftClicked: notesMini.notesStore.turnPage(1)
             }
         }
@@ -846,7 +847,8 @@ Item {
                 NoteKnowledgeGraph {
                     notes: notesMini.entries
                     partialGraph: notesMini.pagedNotebook
-                    canOpen: notesMini.writable
+                    visible: notesMini.catalogMatches
+                    canOpen: notesMini.writable && notesMini.catalogMatches
                     onOpenRequested: function(id) {
                         if (notesMini.writable && notesMini.graphOpen)
                             notesMini.openNote({id:id});
@@ -931,6 +933,7 @@ Item {
                   : notesMini.storeState === "loading" ? "LOADING NOTES..."
                   : notesMini.storeState === "unsupported" ? "UNSUPPORTED FILE"
                   : notesMini.storeState === "error" ? "STORAGE LOCKED"
+                  : notesMini.pagedNotebook && !notesMini.catalogMatches ? "PRESS ENTER TO REFRESH"
                   : notesMini.pagedNotebook && notesMini.notesStore.nextAfter!==null ? "NO MATCHES ON PAGE // NEXT"
                   : notesMini.favoritesOnly ? "NO MATCHING FAVORITES" : notesMini.searching ? "NO MATCHING NOTES" : "EMPTY FOLDER // NEW OR IMPORT"
         }

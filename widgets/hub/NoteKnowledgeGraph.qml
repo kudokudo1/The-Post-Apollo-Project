@@ -168,7 +168,7 @@ Item {
             }
             GohuText {
                 width: parent.width
-                text: graph.selected ? "OUT "+graph.outgoing+" // BACKLINKS "+graph.incoming : "DRAG TO PAN // SELECT THEN OPEN"
+                text: graph.selected ? (graph.partialGraph?"PAGE // ":"")+"OUT "+graph.outgoing+" // BACKLINKS "+graph.incoming : "DRAG TO PAN // SELECT THEN OPEN"
                 color: Colors.cyan
                 font.pixelSize: 10
                 elide: Text.ElideRight

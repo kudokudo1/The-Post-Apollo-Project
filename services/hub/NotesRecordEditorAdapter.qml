@@ -81,7 +81,8 @@ Scope {
     function requestFolder(folder) {return setPage(folder,"folder","",false);}
     function requestGraph() {return setPage(null,"graph","",false);}
     function requestSearch(query,fav) {return setPage(null,"search",query,fav);}
-    function searchMatches(query,fav) {return page.mode==="search" && page.query===query && page.favorites===fav && !busy;}
+    function searchMatches(query,fav) {return page.mode==="search" && page.query===query && page.favorites===fav && !busy && snapshot.writable;}
+    function folderMatches(folder) {return page.mode==="folder" && page.folder===folder && !busy && snapshot.writable;}
     function cachedSearch(query,fav) {return searchMatches(query,fav)?snapshot.items:[];}
     function searchNotes(query) {return cachedSearch(query,false);}
     function searchFavorites(query) {return cachedSearch(query,true);}
@@ -161,7 +162,7 @@ Scope {
             return !!folder && folder.revision===r.revision && folder.name===a.name &&
                 (op!=="createFolder" || folder.parentId===a.parent);
         }
-        if (!d || d.id!==r.id || d.revision!==r.revision || (a.revision!==undefined && r.revision!==a.revision+1)) return false;
+        if (v.detailId!==r.id || !d || d.id!==r.id || d.revision!==r.revision || (a.revision!==undefined && r.revision!==a.revision+1)) return false;
         if (op==="create" || op==="edit") return d.title===a.title && d.body===a.body &&
             (op!=="create" || d.folderId===a.folder);
         if (op==="move") return d.folderId===a.folder;
@@ -176,7 +177,8 @@ Scope {
             const note= result.id.charAt(0)==="n";
             // Folder deletion can invalidate the current scope; return to root.
             if (intent.operation==="deleteFolder" && page.folder===result.id) {
-                page={folder:null,mode:"folder",query:"",favorites:false,after:0};pageHistory=[];
+                const oldFolder=snapshot.folders.find(function(f){return f.id===result.id;});
+                page={folder:oldFolder?oldFolder.parentId:null,mode:"folder",query:"",favorites:false,after:0};pageHistory=[];
             }
             view(note?result.id:null,"readback");
             return;
@@ -192,7 +194,7 @@ Scope {
         }
         if (!validView(result)) {fail("INVALID_EDITOR_VIEW");return;}
         if (phase==="readback" && !verified(result,intent)) {fail("COMMIT_READBACK_MISMATCH");return;}
-        if (phase==="detail" && (!result.detail || result.detail.id!==readId)) {fail("NOTE_NOT_AVAILABLE");return;}
+        if (phase==="detail" && (result.detailId!==readId || !result.detail || result.detail.id!==readId)) {fail("NOTE_NOT_AVAILABLE");return;}
         const wasDetail=phase==="detail", id=readId;
         cachedDetail=result.detail;
         nextAfter=result.nextAfter;

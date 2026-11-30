@@ -63,9 +63,15 @@ function resolveDisplayCeiling(values, requestedCeiling, minimumCeiling) {
     const floor = Number.isFinite(minimumCeiling) && minimumCeiling > 0
         ? minimumCeiling : 1;
     let maximum = null;
-    for (const value of values)
+    for (const observation of values) {
+        // G5m2a readers return timestamped records; legacy callers may still
+        // provide numeric arrays. In either case only the measured value sets
+        // the display range. Timestamp placement remains the renderer's job.
+        const value = typeof observation === "number" ? observation
+            : observation && typeof observation === "object" ? observation.value : null;
         if (nonnegative(value) && (maximum === null || value > maximum))
             maximum = value;
+    }
     if (maximum === null) return null;
     const target = Math.max(maximum, floor);
     const magnitude = Math.pow(10, Math.floor(Math.log10(target)));

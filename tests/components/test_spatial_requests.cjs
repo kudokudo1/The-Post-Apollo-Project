@@ -6,45 +6,45 @@ vm.runInContext(read("services/tesseract/SpatialRequestPolicy.js").replace(/^\s*
 
 test("only selected backend receives valid intent exactly once; no fallback",()=>{
     let calls=0;
-    const backend={submit(widget,op,args){calls++;assert.equal(widget,"prism");assert.equal(op,"size");assert.equal(args.level,"large");return true}};
-    const result=spatial.dispatch(backend,"prism","size",{level:"large"});
+    const backend={submit(widget,op,args){calls++;assert.equal(widget,"projector");assert.equal(op,"size");assert.equal(args.level,"large");return true}};
+    const result=spatial.dispatch(backend,"projector","size",{level:"large"});
     assert.equal(result.accepted,true);
     assert.equal(result.state,"requested");
     assert.equal(result.nativeConfirmed,false);
     assert.equal(calls,1);
     for(const [id,op,args] of [
         ["other","size",{level:"large"}],["company","move",{output:"DP-1",x:1,y:2}],
-        ["prism","move",{output:"DP-1",x:NaN,y:2}],["prism","preset",{output:"DP-1",horizontal:0.2,vertical:1}],
-        ["prism","size",{level:"large",command:"ignored"}],["prism","focus",{}],
-        ["prism","reset",{extra:true}],["prism","size",null]
+        ["projector","move",{output:"DP-1",x:NaN,y:2}],["projector","preset",{output:"DP-1",horizontal:0.2,vertical:1}],
+        ["projector","size",{level:"large",command:"ignored"}],["projector","focus",{}],
+        ["projector","reset",{extra:true}],["projector","size",null]
     ]) assert.equal(spatial.dispatch(backend,id,op,args).accepted,false);
     assert.equal(calls,1);
-    assert.equal(spatial.dispatch(null,"prism","size",{level:"large"}).reason,"BACKEND_UNAVAILABLE");
+    assert.equal(spatial.dispatch(null,"projector","size",{level:"large"}).reason,"BACKEND_UNAVAILABLE");
     let refused=0;
-    assert.equal(spatial.dispatch({submit(){refused++;return false}},"prism","size",{level:"large"}).reason,"OWNER_REFUSED");
+    assert.equal(spatial.dispatch({submit(){refused++;return false}},"projector","size",{level:"large"}).reason,"OWNER_REFUSED");
     assert.equal(refused,1);
-    assert.equal(spatial.dispatch({submit(){throw Error("failure")}},"prism","size",{level:"large"}).reason,"BACKEND_FAILED");
+    assert.equal(spatial.dispatch({submit(){throw Error("failure")}},"projector","size",{level:"large"}).reason,"BACKEND_FAILED");
 });
 test("local adapter targets only enrolled owner and current output",()=>{
     const calls=[];
-    const prism={menuOpen:true,screen:{name:"DP-1"},
-        requestChassisLevel(l){calls.push(["prism","size",l]);return true},
-        requestPosition(x,y){calls.push(["prism","move",x,y]);return true},
-        requestPositionPreset(x,y){calls.push(["prism","preset",x,y]);return true},
-        resetPosition(){calls.push(["prism","reset"]);return true}};
+    const projector={menuOpen:true,screen:{name:"DP-1"},
+        requestChassisLevel(l){calls.push(["projector","size",l]);return true},
+        requestPosition(x,y){calls.push(["projector","move",x,y]);return true},
+        requestPositionPreset(x,y){calls.push(["projector","preset",x,y]);return true},
+        resetPosition(){calls.push(["projector","reset"]);return true}};
     const company={menuOpen:true,requestChassisLevel(l){calls.push(["company","size",l]);return true}};
-    const backend=spatial.localBackend(prism,company);
+    const backend=spatial.localBackend(projector,company);
     assert.equal(spatial.dispatch(backend,"company","size",{level:"standard"}).accepted,true);
-    assert.equal(spatial.dispatch(backend,"prism","move",{output:"DP-2",x:2,y:3}).accepted,false);
-    assert.equal(spatial.dispatch(backend,"prism","move",{output:"DP-1",x:2,y:3}).accepted,true);
-    assert.equal(spatial.dispatch(backend,"prism","preset",{output:"DP-1",horizontal:0.5,vertical:1}).accepted,true);
-    assert.equal(spatial.dispatch(backend,"prism","reset",{}).accepted,true);
-    prism.menuOpen=false;
-    assert.equal(spatial.dispatch(backend,"prism","size",{level:"large"}).accepted,false);
-    assert.deepEqual(calls,[["company","size","standard"],["prism","move",2,3],["prism","preset",0.5,1],["prism","reset"]]);
+    assert.equal(spatial.dispatch(backend,"projector","move",{output:"DP-2",x:2,y:3}).accepted,false);
+    assert.equal(spatial.dispatch(backend,"projector","move",{output:"DP-1",x:2,y:3}).accepted,true);
+    assert.equal(spatial.dispatch(backend,"projector","preset",{output:"DP-1",horizontal:0.5,vertical:1}).accepted,true);
+    assert.equal(spatial.dispatch(backend,"projector","reset",{}).accepted,true);
+    projector.menuOpen=false;
+    assert.equal(spatial.dispatch(backend,"projector","size",{level:"large"}).accepted,false);
+    assert.deepEqual(calls,[["company","size","standard"],["projector","move",2,3],["projector","preset",0.5,1],["projector","reset"]]);
 });
 test("actual QML submit wrapper does not bypass an injected refusing router",()=>{
-    for(const [widget,file] of [["prism","PrismW"],["company","CompanyNetworkW"]]){
+    for(const [widget,file] of [["projector","ProjectorW"],["company","CompanyNetworkW"]]){
         const q=read("widgets/"+file+".qml");
         const src=q.slice(q.indexOf("    function submitSpatial("),q.indexOf("\n    }",q.indexOf("    function submitSpatial("))+6);
         let nativeCalls=0,localCalls=0;
@@ -60,20 +60,20 @@ test("actual QML submit wrapper does not bypass an injected refusing router",()=
     }
 });
 test("single shell route, preserved owner guards, no focus or native writer claims",()=>{
-    const shell=read("shell.qml"),prism=read("widgets/PrismW.qml"),company=read("widgets/CompanyNetworkW.qml"),router=read("services/tesseract/SpatialRequestRouter.qml");
+    const shell=read("shell.qml"),projector=read("widgets/ProjectorW.qml"),company=read("widgets/CompanyNetworkW.qml"),router=read("services/tesseract/SpatialRequestRouter.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialRequestRouter\s*\{/g)||[]).length,1);
     assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,2);
     assert.match(shell,/registry: sharedWidgetRegistry/);
-    assert.match(shell,/owner: prismWindow/);
+    assert.match(shell,/owner: projectorWindow/);
     assert.match(shell,/owner: companyNetworkWindow/);
-    assert.match(router,/registry.ownerFor\("prism"\)/);
+    assert.match(router,/registry.ownerFor\("projector"\)/);
     assert.match(router,/registry.ownerFor\("company"\)/);
     assert.match(router,/readonly property string backendName: "quickshell"/);
     assert.doesNotMatch(router,/Process\s*\{|Timer\s*\{|IpcHandler|stageDirector|onBackendNameChanged/);
-    assert.match(prism,/root.submitSpatial\("move", \{output: captured.output/);
-    assert.match(prism,/root.submitSpatial\("preset", \{/);
-    assert.match(prism,/root.submitSpatial\("reset", \{\}\)/);
-    for(const owner of [prism,company]){
+    assert.match(projector,/root.submitSpatial\("move", \{output: captured.output/);
+    assert.match(projector,/root.submitSpatial\("preset", \{/);
+    assert.match(projector,/root.submitSpatial\("reset", \{\}\)/);
+    for(const owner of [projector,company]){
         assert.match(owner,/function requestChassisLevel\(level\)/);
         assert.match(owner,/root.submitSpatial\("size", \{level: level\}\)/);
         assert.match(owner,/return submitSpatial\("size", \{level:/);

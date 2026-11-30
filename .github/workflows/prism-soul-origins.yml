@@ -2,7 +2,8 @@ name: Prism Soul origins contract
 on:
   pull_request:
     paths:
-      - 'widgets/PrismW.qml'\n      - 'widgets/ProjectorW.qml'
+      - 'widgets/PrismW.qml'
+      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
@@ -12,7 +13,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'widgets/PrismW.qml'\n      - 'widgets/ProjectorW.qml'
+      - 'widgets/PrismW.qml'
+      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'

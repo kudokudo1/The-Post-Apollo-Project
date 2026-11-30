@@ -281,7 +281,7 @@ Scope {
             + "read -r ie unused < /proc/uptime || ie=-; "
             + "readb=${io_pair%% *}; writeb=${io_pair#* }; "
             // Recheck birth after I/O with a shell builtin, no added child.
-            + "birth_raw=; IFS= read -r birth_raw < /proc/$pid/stat 2>/dev/null || birth_raw=; "
+            + "birth_raw=; IFS= read -r birth_raw 2>/dev/null < /proc/$pid/stat || birth_raw=; "
             + "birth_tail=${birth_raw##*) }; set -f; set -- $birth_tail; set +f; "
             + "if [ \"$#\" -lt 20 ] || [ \"$birth_tail\" = \"$birth_raw\" ] || [ \"${20}\" != \"$start\" ]; then ticks=-; start=0; readb=-; writeb=-; fi; "
             + "printf '@%s:%s:%s:%s ' \"$cb\" \"$ce\" \"$ib\" \"$ie\"; "

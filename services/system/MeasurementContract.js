@@ -51,6 +51,30 @@ function hostPercent(core,onlineLogicalCpus) {
 function bytesFromKiB(kib) {
     return Number.isSafeInteger(kib)&&kib>=0&&Number.isSafeInteger(kib*1024)?kib*1024:null;
 }
+// Resolve a display-only ceiling. A numeric request is fixed; null or
+// "auto" derives a readable 1/2/5 × 10^n ceiling from finite observations.
+// This never modifies samples or policy inputs.
+function resolveDisplayCeiling(values, requestedCeiling, minimumCeiling) {
+    if (requestedCeiling !== null && requestedCeiling !== undefined
+            && requestedCeiling !== "auto")
+        return Number.isFinite(requestedCeiling) && requestedCeiling > 0
+            ? requestedCeiling : null;
+    if (!Array.isArray(values)) return null;
+    const floor = Number.isFinite(minimumCeiling) && minimumCeiling > 0
+        ? minimumCeiling : 1;
+    let maximum = null;
+    for (const value of values)
+        if (nonnegative(value) && (maximum === null || value > maximum))
+            maximum = value;
+    if (maximum === null) return null;
+    const target = Math.max(maximum, floor);
+    const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
+    const normalized = target / magnitude;
+    const step = normalized <= 1 ? 1 : normalized <= 2 ? 2
+        : normalized <= 5 ? 5 : 10;
+    const ceiling = step * magnitude;
+    return Number.isFinite(ceiling) && ceiling > 0 ? Math.max(floor, ceiling) : null;
+}
 function displayFraction(value,ceiling) {
     if(!nonnegative(value)||!nonnegative(ceiling)||ceiling===0) return null;
     return {fraction:Math.min(1,value/ceiling),overflow:value>ceiling,value:value};

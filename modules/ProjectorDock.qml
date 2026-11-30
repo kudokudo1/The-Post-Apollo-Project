@@ -49,7 +49,7 @@ PanelWindow {
         width: 50
         height: 50
         selected: projectorDock.menuOpen
-        Accessible.description: "Open the Post Apollo Projector visual-language widget"
+        Accessible.description: "Open the Post Apollo Projector menu"
         onLeftClicked: projectorDock.toggleRequested()
     }
 }

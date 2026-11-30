@@ -4,6 +4,68 @@
 .import "CircularHistory.js" as Ring
 
 var metrics = ["cpu", "mem", "io", "age", "combined"];
+var observationMetrics = ["cpu.process.core", "memory.process.rss", "io.process.storage.total"];
+
+// Same bounded bank and exact process identity; keep legacy readers intact.
+function writeObservation(bank, record, metric, observation) {
+    let series = record.observations && record.observations[metric];
+    function clear() {
+        if (series) { series.start = 0; series.size = 0; }
+    }
+    if (!observation || !finite(observation.value)
+            || !Number.isSafeInteger(observation.startUs) || observation.startUs < 0
+            || !Number.isSafeInteger(observation.endUs) || observation.endUs < observation.startUs
+            || (observation.clock !== "monotonic" && observation.clock !== "boot")
+            || (metric === "memory.process.rss"
+                ? observation.windowMs !== null || observation.quality !== "observed"
+                : !finite(observation.windowMs) || observation.windowMs === 0
+                  || observation.quality !== "derived")) {
+        clear();
+        return;
+    }
+    if (!series) {
+        if (!record.observations) record.observations = Object.create(null);
+        series = record.observations[metric] = {
+            capacity:bank.capacity, slots:new Array(bank.capacity), start:0, size:0,
+            clock:observation.clock
+        };
+    }
+    if (series.clock !== observation.clock) {
+        clear();
+        series.clock = observation.clock;
+    }
+    if (series.size) {
+        const previous = series.slots[(series.start+series.size-1)%series.capacity];
+        if (observation.startUs < previous.endUs
+                || (observation.startUs === previous.startUs && observation.endUs === previous.endUs)) {
+            clear();
+            return;
+        }
+    }
+    const index = (series.start+series.size)%series.capacity;
+    const slot = series.slots[index] || (series.slots[index] = {});
+    slot.value = observation.value;
+    slot.startUs = observation.startUs;
+    slot.endUs = observation.endUs;
+    slot.windowMs = observation.windowMs;
+    slot.quality = observation.quality;
+    if (series.size < series.capacity) series.size++;
+    else series.start = (series.start+1)%series.capacity;
+}
+
+function readObservations(bank,row,metric) {
+    const key = exactKey(row);
+    const record = key && bank.processes[key];
+    const series = record && record.observations && record.observations[metric];
+    if (!series || observationMetrics.indexOf(metric) < 0) return [];
+    const result = new Array(series.size);
+    for (let i=0;i<series.size;i++) {
+        const slot = series.slots[(series.start+i)%series.capacity];
+        result[i] = {value:slot.value,startUs:slot.startUs,endUs:slot.endUs,
+            windowMs:slot.windowMs,quality:slot.quality,clock:series.clock};
+    }
+    return result;
+}
 
 function create(capacity) {
     // Validate capacity even before the first process appears.
@@ -89,8 +151,14 @@ function appendBatch(bank, liveRows, samples, selectedRows, sequence) {
         if (record.discontinuous) {
             for (const metric of metrics.concat(["miniCpu"]))
                 if (record[metric]) Ring.clear(record[metric]);
+            if (record.observations) for (const metric of observationMetrics)
+                writeObservation(bank,record,metric,null);
             record.discontinuous = false;
         }
+        if ((sample && sample.observations) || record.observations)
+            for (const metric of observationMetrics)
+                writeObservation(bank,record,metric,sample && sample.observations
+                    ? sample.observations[metric] : null);
         const values = sample && sample.values;
         const cpu = values && finite(values.cpu) ? values.cpu : null;
         for (const metric of metrics)

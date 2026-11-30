@@ -20,6 +20,7 @@ var metrics = {
     "memory.host.swap": {unit:"bytes",scope:"host",source:"/proc/meminfo: SwapTotal - SwapFree",meaning:"Allocated swap space, not necessarily physical disk."},
     "memory.pressure": {unit:"percent",scope:"host or cgroup",source:"PSI memory",meaning:"Time stalled by memory contention; distinguish some/full."},
     "io.process.storage.read": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: read_bytes",meaning:"Storage-layer attributed reads per observed interval."},
+    "io.process.storage.total": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: read_bytes + write_bytes",formula:"deltaReadBytes + deltaWriteBytes over elapsed seconds",meaning:"Combined attributed storage-layer read and write throughput.",limit:"Not logical I/O or a physical device utilization percentage."},
     "io.process.storage.write": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: write_bytes",meaning:"Storage-layer attributed writes per observed interval."},
     "io.device.throughput": {unit:"bytes/second",scope:"block device",source:"/proc/diskstats",meaning:"Device sector counters converted over actual elapsed time."},
     "io.device.iops": {unit:"operations/second",scope:"block device",source:"/proc/diskstats",meaning:"Completed operations per observed interval."},

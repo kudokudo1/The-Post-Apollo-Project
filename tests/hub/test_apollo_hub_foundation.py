@@ -1632,7 +1632,9 @@ for token in (
     'startTicks: Number.isSafeInteger(startTicks)',
     'ticks=${stat_pair%% *}',
     'start=${stat_pair#* }',
-    'print ($12+$13)',
+    '($12+$13), $20',
+    'NF>=20',
+    'birth_tail=${birth_raw##*) }',
     '$20',
 ):
     assert token in telemetry, f"AppControl birth token missing {token}"

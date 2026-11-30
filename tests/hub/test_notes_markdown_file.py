@@ -12,10 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/notes/markdown_file.py"
 
 
-def call(action, path, body=""):
+def call(action, path, body="", maximum=None):
     url = path.as_uri() if isinstance(path, Path) else path
+    request=dict(action=action,url=url,body=body)
+    if maximum is not None: request["maxUnits"]=maximum
     p = subprocess.run([sys.executable, "-I", "-B", str(HELPER)],
-                       input=json.dumps(dict(action=action,url=url,body=body))+"\n",
+                       input=json.dumps(request)+"\n",
                        text=True,capture_output=True,timeout=5)
     result = json.loads(p.stdout)
     assert (p.returncode == 0) == result["ok"]
@@ -59,6 +61,16 @@ with tempfile.TemporaryDirectory() as d:
     assert not call("import","https://example.com/plan.md")["ok"]
     assert not call("export",root/"wrong.txt","data")["ok"]
     assert not call("export",root/"control.md","a\x00b")["ok"]
+    large = "# Long document\n"+"🌲"*40000+"\n"+ "x"*300000
+    target=root/"large.md"
+    assert call("export",target,large,1048576)["ok"]
+    assert target.read_bytes()==large.encode("utf-8")
+    assert call("import",target,maximum=1048576)["body"]==large
+    assert not call("import",target)["ok"]
+    assert not call("export",root/"invalid-limit.md","body",1048577)["ok"]
+    assert not call("export",root/"oversize.md","x"*1048577,1048576)["ok"]
+    assert not call("export",target,"replacement",1048576)["ok"]
+    assert target.read_bytes()==large.encode("utf-8")
     assert not list(root.glob(".post-apollo-note-*.tmp"))
 
 editor = (ROOT/"widgets/hub/ApolloHubNotesMini.qml").read_text()

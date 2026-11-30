@@ -584,7 +584,7 @@ def editor_page(con,ident,folder,mode,query,favorites,after):
                 "tags":[t[0] for t in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(id,))],
                 "links":[t[0] for t in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(id,))]})
         detail=_note_detail(con,ident) if ident is not None else None
-        if detail is not None and units(detail["body"])>65536:
+        if detail is not None and units(detail["body"])>MAX_BODY:
             raise Rejected("EDITOR_BODY_LIMIT")
         return {"items":items,"folders":_folder_catalog(con),"detail":detail,
                 "detailId":ident,"total":con.execute("SELECT count(*) FROM notes").fetchone()[0],

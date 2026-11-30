@@ -331,3 +331,14 @@ assert.equal(policy.create(fromV1.document,"Fresh","",time+21).document.notes[2]
 assert.equal(policy.validLinkIds(Array.from({length:33},(_,i)=>"n"+(i+2)),"n1"),false);
 
 console.log("ApolloHub B8 Notes revision, persistence schema and safety policy tests passed");
+
+// N3i: bounded rich-text excerpt does not alter full source or legacy validation.
+const largeBody="x".repeat(65535)+"🌲"+"TAIL";
+assert.equal(policy.validBody(largeBody),false);
+assert.equal(policy.validBodyForLimit(largeBody,1048576),true);
+assert.equal(policy.validBodyForLimit(largeBody,65536),false);
+const excerpt=policy.boundedMarkdownPreview(largeBody);
+assert.ok(excerpt.includes("PREVIEW EXCERPT ONLY"));
+assert.ok(!excerpt.includes("TAIL"));
+assert.ok(!excerpt.includes("\ud83c"));
+assert.equal(policy.boundedMarkdownPreview("# Hello"),policy.markdownPreview("# Hello"));

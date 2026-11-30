@@ -18,6 +18,7 @@ Scope {
     readonly property int maxBodyLength: NotesPolicy.MAX_BODY_LENGTH
     property var document: NotesPolicy.emptyDocument()
     property var pendingDocument: null
+    property string sourceHash: ""
 
     readonly property var snapshot:
         NotesPolicy.displayList(storageState,document,errorCode)
@@ -60,11 +61,13 @@ Scope {
     }
 
     function reloadFromDisk() {
-        if (storageState === "saving")
+        if (storageState === "saving" || authority.busy)
             return false;
         storageState="loading";
         errorCode="";
-        notesFile.reload();
+        if (!authority.request("load",null,null)) {
+            storageState="error";errorCode="FILE_LOAD_FAILED";return false;
+        }
         return true;
     }
 
@@ -84,8 +87,11 @@ Scope {
         pendingDocument=result.document;
         storageState="saving";
         errorCode="";
-        // Publish only after an actual successful atomic FileView save.
-        notesFile.setText(raw);
+        // The process owns the lock, checks the exact previous source hash,
+        // performs the atomic replacement and verifies readback before reply.
+        if (!authority.request("save",sourceHash,raw)) {
+            pendingDocument=null;storageState="error";errorCode="FILE_SAVE_FAILED";return false;
+        }
         return true;
     }
 
@@ -119,46 +125,41 @@ Scope {
             document,id,expectedRevision,confirmed));
     }
 
-    FileView {
-        id: notesFile
-        path: notes.storagePath
-        watchChanges: false
-        atomicWrites: true
-        blockWrites: false
-        printErrors: false
+    Component.onCompleted: reloadFromDisk()
 
-        onLoaded: notes.acceptLoaded(notesFile.text())
-
-        onLoadFailed: function(error) {
-            if (notes.storageState === "saving")
+    NotesJsonWriterBridge {
+        id: authority
+        dataDirectory: Quickshell.dataDir
+        onCompleted: function(operation,data,error) {
+            if (operation==="load") {
+                if (notes.storageState!=="loading") return;
+                if (error!=="" || !data) {
+                    notes.sourceHash="";
+                    notes.storageState="error";
+                    notes.errorCode=error||"FILE_LOAD_FAILED";
+                    return;
+                }
+                notes.sourceHash=data.sourceHash;
+                if (data.source===null) {
+                    notes.document=NotesPolicy.emptyDocument();
+                    notes.storageState="empty";
+                    notes.errorCode="";
+                } else notes.acceptLoaded(data.source);
                 return;
-            if (error === FileViewError.FileNotFound) {
-                // Missing storage means a new empty notebook. Do not write
-                // the file until the operator explicitly creates a note.
-                notes.document=NotesPolicy.emptyDocument();
-                notes.storageState="empty";
-                notes.errorCode="";
-            } else {
-                notes.storageState="error";
-                notes.errorCode="FILE_LOAD_FAILED";
             }
-        }
-
-        onSaved: {
-            if (notes.storageState !== "saving" || !notes.pendingDocument)
+            if (operation!=="save" || notes.storageState!=="saving" || !notes.pendingDocument) return;
+            if (error!=="" || !data) {
+                notes.pendingDocument=null;
+                notes.sourceHash="";
+                notes.storageState="error";
+                notes.errorCode=error||"FILE_SAVE_FAILED";
                 return;
+            }
+            notes.sourceHash=data.sourceHash;
             notes.document=notes.pendingDocument;
             notes.pendingDocument=null;
-            notes.storageState=notes.document.notes.length ? "ready" : "empty";
+            notes.storageState=notes.document.notes.length?"ready":"empty";
             notes.errorCode="";
-        }
-
-        onSaveFailed: function(error) {
-            // No optimistic save: keep last verified document and require
-            // explicit recovery/reload before another edit.
-            notes.pendingDocument=null;
-            notes.storageState="error";
-            notes.errorCode="FILE_SAVE_FAILED";
         }
     }
 }

@@ -25,13 +25,9 @@ for needle in (
     "function saveNote(id, expectedRevision, title, body)",
     "function deleteNote(id, expectedRevision, confirmed)",
     "NotesPolicy.update(", "NotesPolicy.remove(",
-    'storageState="saving"', "onSaved:", "onSaveFailed: function(error)",
-    'notes.errorCode="FILE_SAVE_FAILED"',
-    "onLoaded: notes.acceptLoaded(notesFile.text())",
-    "onLoadFailed: function(error)", "FileViewError.FileNotFound",
-    'if (notes.storageState === "saving")',
-    "atomicWrites: true", "blockWrites: false", "watchChanges: false",
-    "notesFile.setText(raw)", "NotesPolicy.serialize(result.document)",
+    'storageState="saving"', 'authority.request("save",sourceHash,raw)',
+    'authority.request("load",null,null)', "NotesJsonWriterBridge {",
+    "notes.sourceHash=data.sourceHash", "NotesPolicy.serialize(result.document)",
 ):
     assert needle in store, "Missing Notes persistence contract: "+needle
 
@@ -54,9 +50,13 @@ assert "apollo-hub-notes-v1.json" not in todo
 assert 'apollo-hub-todo-v1.json' not in store
 assert "ApolloHubNotesStore" not in layout
 assert 'module: "notes"' in layout
-assert store.count("FileView {")==1
-assert store.count("notesFile.setText(")==1
-assert store.count("onSaved:")==1
+assert "FileView {" not in store and "notesFile.setText(" not in store
+assert store.count("NotesJsonWriterBridge {")==1
+assert store.count('authority.request("save",sourceHash,raw)')==1
+bridge=(ROOT/"services/hub/NotesJsonWriterBridge.qml").read_text()
+assert bridge.count("Process {")==1 and "if (!busy || !exited || !streamed) return;" in bridge
+assert "scripts/notes/json_writer_authority.py" in bridge
+assert "worker.write(gate.frame)" in bridge
 assert "onAdapterUpdated:" not in store
 assert "onFileChanged:" not in store
 

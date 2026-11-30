@@ -5,6 +5,11 @@ on:
     paths:
       - "services/hub/ApolloHubNotesPolicy.js"
       - "services/hub/ApolloHubNotesStore.qml"
+      - "services/hub/NotesJsonWriterBridge.qml"
+      - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/record_migration_rehearsal.py"
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/test_notes_json_writer_authority.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -23,6 +28,11 @@ on:
     paths:
       - "services/hub/ApolloHubNotesPolicy.js"
       - "services/hub/ApolloHubNotesStore.qml"
+      - "services/hub/NotesJsonWriterBridge.qml"
+      - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/record_migration_rehearsal.py"
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/test_notes_json_writer_authority.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -56,3 +66,6 @@ jobs:
 
       - name: Test read-only star graph projection and geometry
         run: node tests/hub/test_note_knowledge_graph.cjs
+
+      - name: Test durable Notes writer ownership and source compare-and-swap
+        run: python3 tests/hub/test_notes_json_writer_authority.py

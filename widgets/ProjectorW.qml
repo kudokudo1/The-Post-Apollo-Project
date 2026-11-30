@@ -25,7 +25,7 @@ PanelWindow {
         return result.accepted === true;
     }
     property string chassisLevel: "compact"
-    // The owning shell binds this to the actual Prism dock border color.
+    // The owning shell binds this to the new Projector dock border color.
     property color projectorBorderColor: Colors.white
     property bool indexOpen: false
     property bool tesseractOpen: false
@@ -81,7 +81,7 @@ PanelWindow {
                              Math.floor(frameHeight * 0.58)))
 
     // Session-local requested placement, scoped to the current output.
-    // Keep the default dock anchor until the operator explicitly moves Prism.
+    // Keep the existing saved Prism-era window placement during the Projector transition.
     property var requestedPosition: null
     property bool positionLocked: false
     property bool dimensionLocked: false
@@ -107,7 +107,7 @@ PanelWindow {
     readonly property bool geometryReady: !geometryStore || geometryRecovered
     readonly property string geometryStorageState: geometryStore ? geometryStore.storageState : "unavailable"
     readonly property var savedGeometry: geometryStore && root.screen
-        ? geometryStore.recordForOutput("projector", root.screen.name) : null
+        ? geometryStore.recordForOutput("prism", root.screen.name) : null
     readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
     readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
         && savedGeometry.level === chassisLevel
@@ -155,7 +155,7 @@ PanelWindow {
         if (!menuOpen || !tesseractOpen || !geometryStore || !geometrySaveAvailable
                 || typeof replaceOtherOutput !== "boolean"
                 || replaceOtherOutput !== geometryDeferred) return false;
-        return geometryStore.save("projector", {
+        return geometryStore.save("prism", {
             level: chassisLevel, position: requestedPosition,
             positionLocked: positionLocked, dimensionLocked: dimensionLocked,
             keepOpen: keepOpen, startupReopen: startupReopen

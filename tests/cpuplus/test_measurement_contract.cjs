@@ -30,6 +30,10 @@ test('display ceiling supports fixed and stable nice automatic ranges without cl
   assert.equal(m.resolveDisplayCeiling(values,100),100);
   assert.equal(m.resolveDisplayCeiling(values,400),400);
   assert.equal(m.resolveDisplayCeiling(values,'auto'),500);
+  assert.equal(m.resolveDisplayCeiling([
+    {value:25,startUs:10,endUs:20},{value:240,startUs:45,endUs:55},
+    {value:310,startUs:70,endUs:80,quality:'derived'}
+  ],'auto'),500);
   assert.equal(m.resolveDisplayCeiling([0,0], 'auto', 10),10);
   assert.equal(m.resolveDisplayCeiling([1.1,1.8], 'auto'),2);
   assert.equal(m.resolveDisplayCeiling([2.1,4.9], 'auto'),5);

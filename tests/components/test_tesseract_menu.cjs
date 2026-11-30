@@ -18,7 +18,7 @@ test("Tesseract management is opt-in and uses the one existing pointer owner",()
     assert.doesNotMatch(c,/MouseArea\s*\{/);
 });
 test("Tesseract menu inherits process-information chassis without invented state",()=>{
-    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/^SoulPopup\s*\{/m);
     assert.match(m,/SoulPopupText\s*\{/);
     assert.match(m,/currentValue: Math.max\(0, root.ownerIndex\)/);
@@ -46,7 +46,7 @@ test("Tesseract V2 uses shared STEP hardware and contextual Soul help",()=>{
     assert.match(s,/onLeftClicked: if \(!root.headerManagementEnabled\) root.cycleSize\(\)/);
 });
 test("nested menus load lazily, manage their immediate owner and fill that surface",()=>{
-    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml"), s=file("components/SoulPopup.qml");
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml"), s=file("components/SoulPopup.qml");
     assert.match(m,/active: root.visible && root.descendantOpen/);
     assert.match(m,/source: active \? Qt.resolvedUrl\("TesseractMenu.qml"\) : ""/);
     assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.width\)/);
@@ -65,7 +65,7 @@ test("nested menus load lazily, manage their immediate owner and fill that surfa
 });
 
 test("position controls are opt-in and route only to the immediate owner",()=>{
-    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool positionSupported: false/);
     assert.match(m,/property bool positionAvailable: false/);
     assert.match(m,/onLeftClicked: root.positionRequested\(modelData.x, modelData.y\)/);
@@ -81,7 +81,7 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
 });
 
 test("lock controls reflect owner state and leave nested management independent",()=>{
-    const m=file("components/TesseractMenu.qml"), p=file("widgets/PrismW.qml");
+    const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool lockSupported: false/);
     assert.match(m,/enabledSlider: .* !root.dimensionLocked && root.ownerControlsActive/);
     assert.match(m,/available: root.positionAvailable .* !root.positionLocked/);

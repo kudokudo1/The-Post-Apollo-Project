@@ -10,7 +10,7 @@ Rectangle {
     // Prism is contextual help owned by this immediate information surface.
     // It never opens or controls the global Projector window.
     property bool prismHelpOpen: false
-    property string prismContextLabel: "CURRENT MENU"
+    property string prismContextLabel: titleFormat === Text.PlainText ? title : "CURRENT INFORMATION"
     property string prismContextExplanation: ""
     function closePrismHelp() {
         if (!prismHelpOpen) return false;

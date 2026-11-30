@@ -10,6 +10,8 @@ Scope {
     readonly property bool liveWriteReady: false
     property string fixturePath: ""
     property string phase: ""
+    property bool readbackLocked: false
+    property int searchPages: 0
     readonly property bool busy: phase !== "" || bridge.busy
     property string lastRejection: ""
     property var snapshot: ({state:"loading",writable:false,error:"",items:[],folders:[],total:0})
@@ -28,11 +30,12 @@ Scope {
         const previous=snapshot;
         const items=view ? view.items : previous.items;
         const folders=view ? view.folders : previous.folders;
-        snapshot={state:state,writable:(state==="ready"||state==="empty")&&!bridge.writeLocked,
+        snapshot={state:state,writable:(state==="ready"||state==="empty")&&!bridge.writeLocked&&!readbackLocked,
             error:reason||"",items:items,folders:folders,total:items.length};
     }
     function fail(reason) {
         const wasRead=phase==="detail", id=readId;
+        if (phase==="readback" || (phase==="write" && bridge.writeLocked)) readbackLocked=true;
         phase=""; intent=null; readId="";
         lastRejection=reason||"RESULT_NOT_CONFIRMED";
         publish("error",null,lastRejection);
@@ -78,18 +81,19 @@ Scope {
     function requestSearch(query,fav) {
         if (busy || !snapshot.writable || typeof query!=="string" || query.length>160) return false;
         invalidateSearch();
-        searchTerm=query;searchFav=fav;searchCursor=0;
+        searchTerm=query;searchFav=fav;searchCursor=0;searchPages=0;
         return searchPage();
     }
     function searchPage() {
         phase="search";
+        if (++searchPages>8) {fail("SEARCH_PAGE_LIMIT");return false;}
         if (!bridge.request(fixturePath,"search",{query:searchTerm,after:searchCursor,limit:100,favorites:searchFav})) {
             fail("SEARCH_NOT_STARTED"); return false;
         }
         return true;
     }
     function mutate(operation,args) {
-        if (busy || !snapshot.writable || bridge.writeLocked) return false;
+        if (busy || !snapshot.writable || bridge.writeLocked || readbackLocked) return false;
         intent={operation:operation,args:args};
         phase="write";
         lastRejection="";

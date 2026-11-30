@@ -62,3 +62,25 @@ assert "COMMIT_READBACK_MISMATCH" in adapter and "liveWriteReady: false" in adap
 assert "NotesRecordBridgeFixture {" in adapter and "FileView {" not in adapter
 harness=(ROOT/"NotesRecordEditorHarnessN3f.qml").read_text()
 assert "ApolloHubNotesMini {" in harness and "notesStore:records" in harness
+
+# The current shared editor refuses oversized catalogs instead of silently truncating.
+import importlib.util
+import sqlite3
+spec=importlib.util.spec_from_file_location("storage",ROOT/"scripts/notes/record_storage_candidate.py")
+storage=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(storage)
+con=sqlite3.connect(":memory:")
+storage.rehearse_import(con,{"version":1,"nextId":1,"notes":[]})
+for i in range(101): storage.create_note(con,"Synthetic "+str(i),"body",i+1)
+try: storage.editor_view(con)
+except storage.Rejected as exc: assert str(exc)=="EDITOR_CATALOG_LIMIT"
+else: raise AssertionError("catalog silently truncated")
+con.close()
+con=sqlite3.connect(":memory:")
+storage.rehearse_import(con,{"version":1,"nextId":1,"notes":[]})
+storage.create_note(con,"Large","x"*65537,1)
+assert storage.editor_view(con)["items"][0]["title"]=="Large"
+try: storage.editor_view(con,"n1")
+except storage.Rejected as exc: assert str(exc)=="EDITOR_BODY_LIMIT"
+else: raise AssertionError("body unexpectedly admitted")
+con.close()

@@ -470,12 +470,9 @@ def editor_view(con,ident=None):
                 "tags":[t[0] for t in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(n[0],))],
                 "links":[t[0] for t in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(n[0],))]})
         detail=_note_detail(con,ident) if ident is not None else None
-        if detail is not None and store_body_length(detail["body"])>65536:
+        if detail is not None and units(detail["body"])>65536:
             raise Rejected("EDITOR_BODY_LIMIT")
         return {"items":items,"folders":_folder_catalog(con),"detail":detail}
-
-def store_body_length(body):
-    return units(body)
 
 def relationship_catalog(con,ident,after=0,limit=100):
     if not identifier(ident,"n") or not integer(after,0,MAX_ID) or not integer(limit,1,100):

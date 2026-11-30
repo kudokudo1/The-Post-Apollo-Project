@@ -11,6 +11,7 @@ Item {
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
+    readonly property bool pagedNotebook: notesStore !== null && notesStore.pagedNotebook === true
     readonly property bool asyncNotebook: notesStore !== null && notesStore.asyncNotebook === true
     property string pendingOpenId: ""
     property bool pendingOpenRelated: false
@@ -39,7 +40,7 @@ Item {
     property var openedLinks: []
     property var pendingLinks: []
     readonly property var relationshipRows: fullNotebookMode && visible && linksOpen
-        ? NotesPolicy.relationshipRows(entries,openedId,allLinkTargets ? "all" : "related",linkSearchInput.text) : []
+        ? (pagedNotebook ? (notesStore.relationRevision >= 0 ? notesStore.relations(openedId,allLinkTargets ? "all" : "related",linkSearchInput.text) : []) : NotesPolicy.relationshipRows(entries,openedId,allLinkTargets ? "all" : "related",linkSearchInput.text)) : []
     property bool openedFavorite: false
     property var openedTags: []
     property bool draftFavorite: false
@@ -48,8 +49,9 @@ Item {
     readonly property var folders: notesSnapshot && Array.isArray(notesSnapshot.folders) ? notesSnapshot.folders : []
     readonly property var currentFolder: NotesPolicy.folderById(folders,selectedFolderId)
     readonly property bool searching: searchInput.text.trim().length > 0
+    readonly property bool catalogMatches: !pagedNotebook || (notesStore.searchRevision >= 0 && (graphOpen ? notesStore.page.mode === "graph" && !notesStore.busy : (searching || favoritesOnly) ? notesStore.searchMatches(searchInput.text,favoritesOnly) : notesStore.folderMatches(selectedFolderId || null)))
     readonly property var visibleEntries: !fullNotebookMode ? entries
-        : !visible || editorOpen || graphOpen ? [] : asyncNotebook && (favoritesOnly || searching)
+        : !visible || editorOpen || graphOpen || !catalogMatches ? [] : asyncNotebook && (favoritesOnly || searching)
             ? (notesStore.searchRevision >= 0 ? notesStore.cachedSearch(searchInput.text,favoritesOnly) : [])
             : favoritesOnly && notesStore
             ? (notesSnapshot ? notesStore.searchFavorites(searchInput.text) : []) : searching && notesStore
@@ -210,6 +212,11 @@ Item {
     function toggleGraph() {
         if (!fullNotebookMode || !visible || editorOpen || folderEdit !== "" || fileBusy || pendingAction !== "") return;
         graphOpen = !graphOpen;
+        if (pagedNotebook) {
+            if (graphOpen) notesStore.requestGraph();
+            else if (searching || favoritesOnly) notesStore.requestSearch(searchInput.text,favoritesOnly);
+            else notesStore.requestFolder(selectedFolderId || null);
+        }
         folderDeleteArmed = false;
         searchInput.focus = false;
     }
@@ -251,6 +258,7 @@ Item {
         bodyInput.text = detail.body;
         editorOpen = true;
         linksOpen = related;
+        if (related && pagedNotebook) Qt.callLater(function(){ notesMini.refreshRelations(0); });
     }
 
     function startAsyncOpen(id,related) {
@@ -264,6 +272,9 @@ Item {
     }
     function runAsyncSearch() {
         if (!asyncNotebook || !visible || editorOpen || graphOpen || !writable) return;
+        if (pagedNotebook && !searching && !favoritesOnly) {
+            notesStore.requestFolder(selectedFolderId || null); return;
+        }
         if (!notesStore.requestSearch(searchInput.text,favoritesOnly)) feedback = "SEARCH NOT STARTED";
     }
     Connections {
@@ -330,6 +341,11 @@ Item {
         linkSearchInput.text = "";
         allLinkTargets = false;
         linksOpen = true;
+        if (pagedNotebook) refreshRelations(0);
+    }
+    function refreshRelations(direction) {
+        if (!pagedNotebook || !visible || !linksOpen || !writable) return;
+        notesStore.requestRelations(openedId,allLinkTargets ? "all" : "related",linkSearchInput.text,direction);
     }
     function toggleLink(id) {
         if (!writable || !linksOpen || draftDirty || openedId === "" || id === openedId) return;
@@ -413,6 +429,7 @@ Item {
         if (id !== "" && !NotesPolicy.folderById(folders,id)) return;
         selectedFolderId = id;
         searchInput.text = "";
+        if (pagedNotebook) notesStore.requestFolder(id || null);
         folderDeleteArmed = false;
         feedback = "";
     }
@@ -514,6 +531,7 @@ Item {
                     feedback = "RELATIONSHIP SAVED";
                 } else feedback = "RELATIONSHIP NOT VERIFIED";
                 pendingLinks = [];
+                if (pagedNotebook) Qt.callLater(function(){notesMini.refreshRelations(0);});
             } else if (action === "metadata") {
                 const updated = notesStore.getNote(openedId);
                 if (updated && updated.revision === openedRevision + 1 &&
@@ -531,7 +549,7 @@ Item {
                 if (updated && updated.revision === openedRevision + 1 && (updated.folderId || "") === pendingMoveTarget) {
                     openedRevision = updated.revision;
                     openedFolderId = pendingMoveTarget;
-                    selectedFolderId = pendingMoveTarget;
+                    if (!pagedNotebook) selectedFolderId = pendingMoveTarget;
                     searchInput.text = "";
                     feedback = "NOTE MOVED";
                 } else feedback = "MOVE NOT VERIFIED";
@@ -603,7 +621,7 @@ Item {
                       || notesMini.storeState === "unsupported"
                       ? "STORAGE // " + String(notesMini.notesSnapshot.error || "ERROR")
                       : notesMini.asyncNotebook && notesMini.notesStore.busy ? "READING // NOT CONFIRMED"
-                      : notesMini.asyncNotebook && (notesMini.searching || notesMini.favoritesOnly) && !notesMini.notesStore.searchMatches(searchInput.text,notesMini.favoritesOnly) ? "PRESS ENTER TO SEARCH"
+                      : notesMini.pagedNotebook && !notesMini.catalogMatches ? "PRESS ENTER TO REFRESH"
                       : notesMini.feedback.length ? notesMini.feedback
                       : notesMini.graphOpen ? notesMini.entries.length + " GRAPH NODES" : notesMini.entries.length + " RECENT NOTES"
             }
@@ -639,7 +657,7 @@ Item {
                 height: parent.height
                 labelPixelSize: 9
                 label: "IMPORT"
-                available: notesMini.writable && notesMini.folderEdit === "" && notesMini.entries.length < 100
+                available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.chooseFile("import")
             }
             ActionButton {
@@ -651,7 +669,7 @@ Item {
                 trackLabelGlowLocally: true
                 labelPixelSize: 10
                 label: "NEW"
-                available: notesMini.writable && notesMini.folderEdit === "" && notesMini.entries.length < 100
+                available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.newNote()
             }
         }
@@ -753,7 +771,7 @@ Item {
                 width: parent.width; height: 25
                 label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"
                 available: notesMini.writable && notesMini.folderEdit === ""
-                onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; if (notesMini.asyncNotebook && (notesMini.favoritesOnly || notesMini.searching)) notesMini.runAsyncSearch(); }
+                onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; if (notesMini.asyncNotebook) notesMini.runAsyncSearch(); }
             }
             Row {
                 visible: notesMini.folderEdit !== ""
@@ -788,18 +806,49 @@ Item {
                 }
             }
         }
+        Row {
+            id: catalogPager
+            visible: notesMini.pagedNotebook
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: visible ? 28 : 0
+            spacing: 4
+            ActionButton {
+                width: 56; height: parent.height
+                label: "PREV"
+                available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.pageHistory.length>0
+                onLeftClicked: notesMini.notesStore.turnPage(-1)
+            }
+            GohuText {
+                width: Math.max(0,parent.width-120);height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                text: notesMini.pagedNotebook ? "PAGE "+(notesMini.notesStore.pageHistory.length+1)+" // "+notesMini.entries.length+" SHOWN / "+notesMini.notesSnapshot.total+" TOTAL" : ""
+                color: Colors.cyan
+                font.pixelSize: 10
+            }
+            ActionButton {
+                width: 56; height: parent.height
+                label: "NEXT"
+                available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.nextAfter!==null
+                onLeftClicked: notesMini.notesStore.turnPage(1)
+            }
+        }
         // Graph receives compact confirmed metadata only and has no writer.
         Loader {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: listHeader.bottom
             anchors.topMargin: 3
-            anchors.bottom: parent.bottom
+            anchors.bottom: catalogPager.top
             active: notesMini.fullNotebookMode && notesMini.visible && !notesMini.editorOpen && notesMini.graphOpen
             sourceComponent: Component {
                 NoteKnowledgeGraph {
                     notes: notesMini.entries
-                    canOpen: notesMini.writable
+                    partialGraph: notesMini.pagedNotebook
+                    visible: notesMini.catalogMatches
+                    canOpen: notesMini.writable && notesMini.catalogMatches
                     onOpenRequested: function(id) {
                         if (notesMini.writable && notesMini.graphOpen)
                             notesMini.openNote({id:id});
@@ -815,7 +864,7 @@ Item {
                 topMargin: 3
                 left: parent.left
                 right: parent.right
-                bottom: parent.bottom
+                bottom: catalogPager.top
             }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -884,6 +933,8 @@ Item {
                   : notesMini.storeState === "loading" ? "LOADING NOTES..."
                   : notesMini.storeState === "unsupported" ? "UNSUPPORTED FILE"
                   : notesMini.storeState === "error" ? "STORAGE LOCKED"
+                  : notesMini.pagedNotebook && !notesMini.catalogMatches ? "PRESS ENTER TO REFRESH"
+                  : notesMini.pagedNotebook && notesMini.notesStore.nextAfter!==null ? "NO MATCHES ON PAGE // NEXT"
                   : notesMini.favoritesOnly ? "NO MATCHING FAVORITES" : notesMini.searching ? "NO MATCHING NOTES" : "EMPTY FOLDER // NEW OR IMPORT"
         }
     }
@@ -1203,7 +1254,7 @@ Item {
                     width: 88; height: parent.height
                     label: notesMini.allLinkTargets ? "RELATED" : "+ LINK"
                     available: notesMini.writable
-                    onLeftClicked: notesMini.allLinkTargets = !notesMini.allLinkTargets
+                    onLeftClicked: { notesMini.allLinkTargets = !notesMini.allLinkTargets; notesMini.refreshRelations(0); }
                 }
                 Rectangle {
                     width: Math.max(0,parent.width-92); height: parent.height
@@ -1217,23 +1268,35 @@ Item {
                         maximumLength: 160
                         selectByMouse: true
                         clip: true
+                        onAccepted: notesMini.refreshRelations(0)
                         Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
                     }
                     GohuText {
                         anchors.fill: parent
                         visible: linkSearchInput.text === "" && !linkSearchInput.activeFocus
-                        text: "FIND DOCUMENT"
+                        text: notesMini.pagedNotebook ? "FIND DOCUMENT // ENTER" : "FIND DOCUMENT"
                         color: Colors.cyan
                         font.pixelSize: 10
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
             }
+            Row {
+                id: relationPager
+                anchors.bottom: parent.bottom
+                width: parent.width
+                visible: notesMini.pagedNotebook
+                height: visible ? 26 : 0
+                spacing: 4
+                ActionButton { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
+                ActionButton { width: 68; height: parent.height; label: "REFRESH"; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
+                ActionButton { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
+            }
             ListView {
                 id: relationList
                 anchors.top: relationshipHeader.bottom
                 anchors.topMargin: 4
-                anchors.bottom: parent.bottom
+                anchors.bottom: relationPager.top
                 width: parent.width
                 clip: true
                 spacing: 3

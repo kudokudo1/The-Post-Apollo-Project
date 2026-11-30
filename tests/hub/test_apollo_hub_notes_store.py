@@ -131,3 +131,9 @@ assert "GraphPolicy.starVertices" in graph
 assert "signal openRequested(string id)" in graph
 for forbidden in ("FileView {","Process {","Timer {","Animation {","saveNote","deleteNote","notesStore","Qt.openUrlExternally"):
     assert forbidden not in graph, "Graph must remain a bounded read-only projection: "+forbidden
+
+# The legacy graph remains strict, and the paged mode labels a partial projection.
+assert "partialGraph: notesMini.pagedNotebook" in editor
+assert "notesMini.catalogMatches" in editor
+assert "GraphPolicy.project(notes,true)" in graph
+assert "PAGE ONLY" in graph

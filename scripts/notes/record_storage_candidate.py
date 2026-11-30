@@ -503,49 +503,113 @@ def _search_rows(rows,limit):
                   (*r[:3],bool(r[3]),*r[4:7]))) for r in rows[:limit]],
             "nextAfter":rows[limit-1][7] if more else None}
 
-def search(con,query,after=0,limit=100,favorites=False):
+def _search(con,query,after=0,limit=100,favorites=False):
     if (type(query) is not str or units(query)>160 or "\x00" in query or
             not integer(after,0,MAX_ID) or not integer(limit,1,100) or type(favorites) is not bool):
         raise Rejected("INVALID_SEARCH")
     term=query.strip().lower()
     columns="n.id,n.title,n.folder,n.favorite,n.revision,n.created,n.updated,n.ordinal"
     condition="n.ordinal>? AND (?=0 OR n.favorite=1)"
+    if not term:
+        return _search_rows(con.execute(
+            "SELECT "+columns+" FROM notes n WHERE "+condition+" ORDER BY n.ordinal LIMIT ?",
+            (after,int(favorites),limit+1)).fetchall(),limit)
+    if term.startswith("#"):
+        return _search_rows(con.execute(
+            "SELECT "+columns+" FROM notes n WHERE "+condition+
+            " AND n.id IN (SELECT note FROM tags WHERE tag=?) ORDER BY n.ordinal LIMIT ?",
+            (after,int(favorites),term[1:].strip(),limit+1)).fetchall(),limit)
+    if len(term)>=3:
+        # Quoted FTS phrase: punctuation/operators are literal, not query syntax.
+        phrase='"'+term.replace('"','""')+'"'
+        rows=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
+            " AND (n.ordinal IN (SELECT rowid FROM note_search WHERE note_search MATCH ?)"
+            " OR n.id IN (SELECT note FROM tags WHERE instr(tag,?)>0)) ORDER BY n.ordinal LIMIT ?",
+            (after,int(favorites),phrase,term,limit+1)).fetchall()
+        return _search_rows(rows,limit)
+    # Trigram cannot match one/two code points. Read at most 16 candidate
+    # bodies per call; advance across nonmatches, even on an empty page.
+    candidates=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
+        " ORDER BY n.ordinal LIMIT ?",(after,int(favorites),SHORT_SCAN+1)).fetchall()
+    matches=[]
+    scanned=after
+    for row in candidates[:SHORT_SCAN]:
+        ident=row[0]
+        body=con.execute("SELECT body FROM bodies WHERE id=?",(ident,)).fetchone()
+        if body is None:
+            raise Rejected("BODY_MISSING")
+        tagmatch=con.execute("SELECT 1 FROM tags WHERE note=? AND instr(tag,?)>0",(ident,term)).fetchone()
+        if term in row[1].lower() or term in body[0].lower() or tagmatch:
+            if len(matches)==limit:
+                # Do not consume the first unreturned match.
+                return {**_search_rows(matches,limit),"nextAfter":scanned}
+            matches.append(row)
+        scanned=row[7]
+    return {**_search_rows(matches,limit),
+            "nextAfter":scanned if len(candidates)>SHORT_SCAN else None}
+
+def search(con,query,after=0,limit=100,favorites=False):
     with transaction(con):
         require_schema(con)
-        if not term:
-            return _search_rows(con.execute(
-                "SELECT "+columns+" FROM notes n WHERE "+condition+" ORDER BY n.ordinal LIMIT ?",
-                (after,int(favorites),limit+1)).fetchall(),limit)
-        if term.startswith("#"):
-            return _search_rows(con.execute(
-                "SELECT "+columns+" FROM notes n WHERE "+condition+
-                " AND n.id IN (SELECT note FROM tags WHERE tag=?) ORDER BY n.ordinal LIMIT ?",
-                (after,int(favorites),term[1:].strip(),limit+1)).fetchall(),limit)
-        if len(term)>=3:
-            # Quoted FTS phrase: punctuation/operators are literal, not query syntax.
-            phrase='"'+term.replace('"','""')+'"'
-            rows=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
-                " AND (n.ordinal IN (SELECT rowid FROM note_search WHERE note_search MATCH ?)"
-                " OR n.id IN (SELECT note FROM tags WHERE instr(tag,?)>0)) ORDER BY n.ordinal LIMIT ?",
-                (after,int(favorites),phrase,term,limit+1)).fetchall()
-            return _search_rows(rows,limit)
-        # Trigram cannot match one/two code points. Read at most 16 candidate
-        # bodies per call; advance across nonmatches, even on an empty page.
-        candidates=con.execute("SELECT "+columns+" FROM notes n WHERE "+condition+
-            " ORDER BY n.ordinal LIMIT ?",(after,int(favorites),SHORT_SCAN+1)).fetchall()
-        matches=[]
-        scanned=after
-        for row in candidates[:SHORT_SCAN]:
-            ident=row[0]
-            body=con.execute("SELECT body FROM bodies WHERE id=?",(ident,)).fetchone()
-            if body is None:
-                raise Rejected("BODY_MISSING")
-            tagmatch=con.execute("SELECT 1 FROM tags WHERE note=? AND instr(tag,?)>0",(ident,term)).fetchone()
-            if term in row[1].lower() or term in body[0].lower() or tagmatch:
-                if len(matches)==limit:
-                    # Do not consume the first unreturned match.
-                    return {**_search_rows(matches,limit),"nextAfter":scanned}
-                matches.append(row)
-            scanned=row[7]
-        return {**_search_rows(matches,limit),
-                "nextAfter":scanned if len(candidates)>SHORT_SCAN else None}
+        return _search(con,query,after,limit,favorites)
+
+def editor_page(con,ident,folder,mode,query,favorites,after):
+    """Bounded page and independent target detail, one consistent read transaction."""
+    if (ident is not None and not identifier(ident,"n")) or mode not in ("folder","search","graph"):
+        raise Rejected("INVALID_EDITOR_PAGE")
+    if not integer(after,0,MAX_ID) or type(favorites) is not bool or type(query) is not str:
+        raise Rejected("INVALID_EDITOR_PAGE")
+    with transaction(con):
+        require_schema(con)
+        if mode=="folder":
+            require_folder(con,folder)
+        if mode=="search":
+            page=_search(con,query,after,50,favorites)
+            ids=[n["id"] for n in page["items"]]
+            next_after=page["nextAfter"]
+        else:
+            clause="ordinal>?"
+            args=[after]
+            if mode=="folder":
+                clause+=" AND folder IS ?"
+                args.append(folder)
+            rows=con.execute("SELECT id,ordinal FROM notes WHERE "+clause+" ORDER BY ordinal LIMIT 51",args).fetchall()
+            ids=[n[0] for n in rows[:50]]
+            next_after=rows[49][1] if len(rows)>50 else None
+        items=[]
+        for id in ids:
+            n=con.execute("SELECT id,title,folder,favorite,revision,updated FROM notes WHERE id=?",(id,)).fetchone()
+            items.append({"id":n[0],"title":n[1],"folderId":n[2],"favorite":bool(n[3]),
+                "revision":n[4],"updatedAtMs":n[5],"preview":"",
+                "tags":[t[0] for t in con.execute("SELECT tag FROM tags WHERE note=? ORDER BY position",(id,))],
+                "links":[t[0] for t in con.execute("SELECT target FROM links WHERE source=? ORDER BY position",(id,))]})
+        detail=_note_detail(con,ident) if ident is not None else None
+        if detail is not None and units(detail["body"])>65536:
+            raise Rejected("EDITOR_BODY_LIMIT")
+        return {"items":items,"folders":_folder_catalog(con),"detail":detail,
+                "detailId":ident,"total":con.execute("SELECT count(*) FROM notes").fetchone()[0],
+                "nextAfter":next_after}
+
+def editor_relationship_page(con,ident,mode,query,after):
+    if (not identifier(ident,"n") or mode not in ("all","related")
+            or type(query) is not str or units(query)>160 or not integer(after,0,MAX_ID)):
+        raise Rejected("INVALID_RELATIONSHIP_PAGE")
+    with transaction(con):
+        require_schema(con)
+        if con.execute("SELECT 1 FROM notes WHERE id=?",(ident,)).fetchone() is None:
+            raise Rejected("UNKNOWN_ID")
+        # Bound title matching to metadata; no body reads or global model load.
+        con.create_function("notes_lower",1,lambda s:s.lower(),deterministic=True)
+        rows=con.execute("""
+          SELECT n.id,n.title,n.folder,n.ordinal,
+            EXISTS(SELECT 1 FROM links WHERE source=? AND target=n.id),
+            EXISTS(SELECT 1 FROM links WHERE source=n.id AND target=?)
+          FROM notes n WHERE n.id<>? AND n.ordinal>? AND
+            (?='all' OR n.id IN (SELECT target FROM links WHERE source=?) OR
+             n.id IN (SELECT source FROM links WHERE target=?))
+            AND instr(notes_lower(n.title),?)>0
+          ORDER BY n.ordinal LIMIT 51
+        """,(ident,ident,ident,after,mode,ident,ident,query.strip().lower())).fetchall()
+        # SQLite instr(x,'') is 1.
+        return {"items":[{"id":r[0],"title":r[1],"folderId":r[2],"outgoing":bool(r[4]),"incoming":bool(r[5])} for r in rows[:50]],
+                "nextAfter":rows[49][3] if len(rows)>50 else None}

@@ -11,7 +11,7 @@ function panel(){
 }
 test("live owner changes, negative output origin, closed and hidden distinction",()=>{
     const w=panel();
-    const observe=()=>plain(policy.observe("prism","PRISM",w,"layer"));
+    const observe=()=>plain(policy.observe("projector","PROJECTOR",w,"layer"));
     let row=observe();
     assert.deepEqual(row.rect,{x:-1880,y:220,width:456,height:800});
     assert.deepEqual(row.outputRect,{x:-1920,y:0,width:1920,height:1080});
@@ -76,7 +76,7 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
     const shell=read("shell.qml"), reg=read("services/tesseract/SpatialWidgetRegistration.qml"),
           registry=read("services/tesseract/SpatialWidgetRegistry.qml"),
           router=read("services/tesseract/SpatialRequestRouter.qml"),
-          prism=read("widgets/PrismW.qml"), help=read("widgets/PrismHelpContent.qml"),
+          projector=read("widgets/ProjectorW.qml"), help=read("widgets/PrismHelpContent.qml"),
           atlas=read("widgets/PrismWidgetAtlas.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialWidgetRegistry\s*\{/g)||[]).length,1);
     const mounts=[...shell.matchAll(/TesseractBackend\.SpatialWidgetRegistration\s*\{\s*registry: sharedWidgetRegistry\s*owner: (\w+)\s*widgetId: "([^"]+)"/g)];
@@ -90,8 +90,8 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
     assert.match(reg,/Component.onDestruction: if \(registry\) registry.remove\(entry\)/);
     assert.match(reg,/readonly property var observation: Policy.observe\(widgetId,displayName,owner,geometryMode\)/);
     assert.match(registry,/readonly property var rows: Policy.rows\(entries\)/);
-    assert.match(router,/registry.ownerFor\("prism"\)/);
-    assert.match(prism,/widgetRegistry: root.widgetRegistry/);
+    assert.match(router,/registry.ownerFor\("projector"\)/);
+    assert.match(projector,/widgetRegistry: root.widgetRegistry/);
     assert.match(help,/labelText: "WIDGETS"/);
     assert.match(help,/rows: help.showWidgets && help.widgetRegistry \? help.widgetRegistry.rows : \[\]/);
     assert.match(atlas,/NOT NATIVE PLACEMENT PROOF/);

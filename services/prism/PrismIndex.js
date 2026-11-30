@@ -1,17 +1,10 @@
 .pragma library
 
-// PRISM // Registration index for contexts that actually mount Prism.
-// New installations add one verified entry here alongside their dock/widget
+// PRISM // Registration index for contexts that actually mount contextual Prism help.
+// New help surfaces add one verified entry here alongside their widget
 // wiring. This is a source-backed directory, not service discovery, scanning,
 // readiness telemetry or a claim that color definitions have been written.
 var placements = [
-    {
-        id: "post-apollo",
-        name: "POST APOLLO",
-        location: "BOTTOM DOCK // BESIDE TRASH",
-        source: "modules/PrismDock.qml",
-        definitions: 0
-    },
     {
         id: "soul-popup",
         name: "SOUL // INFORMATION",

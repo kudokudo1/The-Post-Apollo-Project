@@ -6,8 +6,8 @@ const vm=require("node:vm");
 
 const repo=path.resolve(__dirname,"../..");
 const file=p=>fs.readFileSync(path.join(repo,p),"utf8");
-const widget=file("widgets/PrismW.qml");
-const dock=file("modules/PrismDock.qml");
+const widget=file("widgets/ProjectorW.qml");
+const dock=file("modules/ProjectorDock.qml");
 const shell=file("shell.qml");
 const registrySource=file("services/prism/PrismIndex.js");
 const context=vm.createContext({});
@@ -18,13 +18,13 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
     assert.match(button,/idleBorderColor: Colors\.white/);
     assert.match(button,/hoverBorderColor: Colors\.white/);
     assert.match(button,/idleBorderWidth: 1/);
-    assert.match(dock,/readonly property color prismBorderColor: prismButton\.idleBorderColor/);
-    assert.match(shell,/prismBorderColor: prismDock\.prismBorderColor/);
-    assert.match(widget,/property color prismBorderColor: Colors\.white/);
-    assert.match(widget,/borderColor: root\.prismBorderColor/);
+    assert.match(dock,/readonly property color projectorBorderColor: projectorButton\.idleBorderColor/);
+    assert.match(shell,/projectorBorderColor: projectorDock\.projectorBorderColor/);
+    assert.match(widget,/property color projectorBorderColor: Colors\.white/);
+    assert.match(widget,/borderColor: root\.projectorBorderColor/);
     assert.match(widget,/glowVisible: false/);
-    assert.match(widget,/color: root\.prismBorderColor/);
-    assert.match(widget,/border\.color: root\.prismBorderColor/);
+    assert.match(widget,/color: root\.projectorBorderColor/);
+    assert.match(widget,/border\.color: root\.projectorBorderColor/);
     assert.doesNotMatch(widget,/borderColor: Colors\.cyan/);
 });
 
@@ -48,8 +48,8 @@ test("header preserves the requested right-to-left single-row control order",()=
         assert.doesNotMatch(block[1],/\b(?:width|height|iconScale)\s*:/);
     }
     assert.match(header,/Math.min\(94,/);
-    assert.match(header,/visible: width >= 48/);
-    assert.match(header,/text: root\.helpPage === "soul" && !root\.indexOpen \? "COLOR \/\/ SOUL" : "COLOR \/\/ SYNTAGMA"/);
+    assert.match(header,/visible: root.helpPage === "prism" && width >= 48/);
+    assert.match(header,/PROJECTOR \/\//);
     assert.match(header,/titleReserve: 64/);
     const fixed=34+35+38+34, insets=10+14+8, gap=4, reserve=64;
     for(const frameWidth of [260,300,349,432,560,760]) {
@@ -82,7 +82,7 @@ test("structural glows reuse the Prism button spectrum",()=>{
     assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,6);
     assert.equal((widget.match(/divider: true/g)||[]).length,3);
     const soulDivider=widget.slice(widget.indexOf('objectName: "prismSoulModeDivider"'),widget.indexOf("id: prismBody"));
-    assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "soul"/);
+    assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "prism" && root.prismHelpPage === "soul"/);
     assert.match(soulDivider,/color: Colors.cyan/);
     assert.match(soulDivider,/PrismBorderGlow\s*\{ anchors.fill: parent; divider: true \}/);
     assert.match(file("components/qmldir"),/PrismBorderGlow 1.0 PrismBorderGlow.qml/);
@@ -139,7 +139,7 @@ test("diagnostics button opens and closes an actual index within this widget",()
     assert.match(widget,/diagnosticsOpen: root\.indexOpen/);
     assert.match(widget,/onToggleRequested: root\.indexOpen = !root\.indexOpen/);
     assert.match(widget,/objectName: "prismPlacementIndex"/);
-    assert.match(widget,/visible: root\.indexOpen/);
+    assert.match(widget,/visible: root\.helpPage === "prism" && root\.indexOpen/);
     assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) \{\s*indexOpen = false;\s*tesseractOpen = false;/);
     assert.match(widget,/model: root\.registeredLocations/);
     assert.match(widget,/text: modelData\.name/);
@@ -151,35 +151,33 @@ test("placement index includes exactly the currently installed Prism contexts",(
     assert.match(widget,/import "\.\.\/services\/prism\/PrismIndex\.js" as PrismIndex/);
     assert.match(widget,/PrismIndex\.registered\(\)/);
     const entries=context.registered();
-    assert.equal(entries.length,2);
-    assert.equal(entries[0].id,"post-apollo");
-    assert.equal(entries[0].name,"POST APOLLO");
-    assert.equal(entries[0].location,"BOTTOM DOCK // BESIDE TRASH");
+    assert.equal(entries.length,1);
+    assert.equal(entries[0].id,"soul-popup");
+    assert.equal(entries[0].source,"components/SoulPopup.qml");
     assert.equal(entries[0].definitions,0);
-    assert.equal(entries[0].source,"modules/PrismDock.qml");
     assert.ok(fs.existsSync(path.join(repo,entries[0].source)));
-    assert.equal(entries[1].id,"soul-popup");
-    assert.equal(entries[1].source,"components/SoulPopup.qml");
-    assert.equal(entries[1].definitions,0);
-    assert.ok(fs.existsSync(path.join(repo,entries[1].source)));
-    assert.match(shell,/PrismDock\s*\{/);
-    assert.match(shell,/PrismW\s*\{/);
+    assert.match(shell,/ProjectorDock\s*\{/);
+    assert.match(shell,/ProjectorW\s*\{/);
     const changed=context.registered();
     changed[0].name="NOT THE REGISTERED VALUE";
-    assert.equal(context.registered()[0].name,"POST APOLLO");
+    assert.equal(context.registered()[0].name,"SOUL // INFORMATION");
     assert.doesNotMatch(widget,/\b(?:serviceAvailable|healthReady|isLive|scanRunning)\s*:/);
 });
 
-test("Prism retains SYNTAGMA and ATLAS and exposes SOUL navigation",()=>{
-    assert.match(widget,/property string helpPage: "syntagma"/);
-    assert.match(widget,/\{ id: "syntagma", label: "SYNTAGMA" \},\s*\{ id: "atlas", label: "ATLAS" \},\s*\{ id: "soul", label: "SOUL" \}/);
-    const nav=widget.slice(widget.indexOf("id: prismMainModes"),widget.indexOf("id: prismBody"));
-    assert.match(nav,/ModeButton\s*\{/);
+test("Projector owns global navigation and retains Prism references under its Prism section",()=>{
+    assert.match(widget,/property string helpPage: "overview"/);
+    assert.match(widget,/\{ id: "overview", label: "OVERVIEW" \},\s*\{ id: "hologram", label: "HOLOGRAM" \},\s*\{ id: "light", label: "LIGHT" \},\s*\{ id: "prism", label: "PRISM" \}/);
+    const nav=widget.slice(widget.indexOf("id: prismMainModes"),widget.indexOf('objectName: "prismSoulModeDivider"'));
     assert.match(nav,/model: root\.helpModes/);
     assert.match(nav,/selected: !root\.indexOpen && root\.helpPage === modelData\.id/);
     assert.match(nav,/onTriggered: root\.selectHelpPage\(modelData\.id\)/);
-    assert.match(widget,/helpPage = page;\s*indexOpen = false;/);
-    assert.match(widget,/PrismHelpContent\s*\{/);
+    assert.match(widget,/selectPrismHelpPage\(page\)/);
+    assert.match(widget,/id: prismSubModes/);
+    assert.match(widget,/visible: root\.helpPage === "prism"/);
+    assert.match(widget,/page: root\.prismHelpPage/);
+    assert.match(widget,/widgetName: "PROJECTOR"/);
+    assert.match(widget,/PROJECTOR coordinates the system-wide presentation layers/);
+    assert.match(widget,/NOT CONNECTED \/\/ NO BACKEND OR GLOBAL SETTING IS CHANGED/);
     const help=file("widgets/PrismHelpContent.qml");
     assert.match(help,/help\.page === "syntagma"/);
     assert.match(help,/help\.page === "atlas"/);
@@ -220,7 +218,7 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
     const copy=atlas.mapZones();
     copy[0].entries[0].name="EDIT";
     assert.equal(atlas.mapZones()[0].entries[0].name,"APP CONTROL");
-    assert.equal(context.registered().length,2,"Atlas does not fabricate Prism registrations");
+    assert.equal(context.registered().length,1,"Atlas does not fabricate contextual Prism registrations");
 });
 
 test("Atlas is a functional guide with normal navigation buttons, not just a dock schematic",()=>{
@@ -255,7 +253,7 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.ok(atlas.guideFor("cpu-kill").related.includes("app-kill"));
     assert.match(atlas.guideFor("ForestW").purpose,/assistant/);
     assert.match(atlas.guideFor("HospitalW").purpose,/worker assignments/);
-    assert.match(atlas.guideFor("PrismDock").detail,/separating light/);
+    assert.match(atlas.guideFor("ProjectorDock").detail,/global presentation manager/);
     const copy=atlas.guideFor("app-kill");
     copy.related.length=0;
     assert.ok(atlas.guideFor("app-kill").related.length>0);
@@ -264,22 +262,25 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.match(file("widgets/appcontrol/AppControlTaskHost.qml"),/controller\.killModeIndex/);
 });
 
-test("Soul header reuses the one Prism window and compact widget divider proportions",()=>{
+test("Soul header opens contextual Prism help locally and never toggles Projector",()=>{
     const popup=file("components/SoulPopup.qml");
-    const route=file("components/PrismPopupRoute.qml");
     const info=file("widgets/appcontrol/ProcessInformationPanel.qml");
     assert.match(popup,/PrismButton\s*\{/);
     assert.match(popup,/objectName: "soulPopupPrism"/);
-    assert.match(popup,/available: PrismPopupRoute.hostAvailable/);
-    assert.match(popup,/selected: PrismPopupRoute.menuOpen/);
-    assert.match(popup,/onLeftClicked: PrismPopupRoute.toggleRequested\(\)/);
+    assert.match(popup,/available: root\.visible/);
+    assert.match(popup,/selected: root\.prismHelpOpen/);
+    assert.match(popup,/onLeftClicked: root\.prismHelpOpen = !root\.prismHelpOpen/);
+    assert.match(popup,/active: root\.visible && root\.prismHelpOpen/);
+    assert.match(popup,/objectName: "contextualPrismHelp"/);
+    assert.match(popup,/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
+    assert.match(popup,/onVisibleChanged: if \(!visible\) closePrismHelp\(\)/);
+    assert.match(popup,/onCloseRequested: if \(!root\.closePrismHelp\(\)\) root\.closeRequested\(\)/);
+    assert.doesNotMatch(popup,/PrismPopupRoute/);
+    assert.doesNotMatch(shell,/PrismPopupRoute/);
+    assert.match(file("components/TesseractMenu.qml"),/if \(!descendantOpen\) return closePrismHelp\(\)/);
+    assert.doesNotMatch(file("components/qmldir"),/PrismPopupRoute/);
     assert.ok(popup.indexOf("PrismButton {")<popup.indexOf("ResizeCubeButton {"));
     assert.match(popup,/parent.width - prism.width - cube.width - close.width - 3 \* parent.spacing/);
-    assert.match(route,/pragma Singleton/);
-    assert.match(file("components/qmldir"),/singleton PrismPopupRoute 1.0 PrismPopupRoute.qml/);
-    assert.match(shell,/target: PrismPopupRoute\s+property: "menuOpen"\s+value: prismWindow.menuOpen/);
-    assert.match(shell,/function onToggleRequested\(\) \{ prismWindow.toggle\(\) \}/);
-    assert.equal((shell.match(/\bPrismW\s*\{/g)||[]).length,1);
     assert.match(popup,/Math.round\(header.height \* 12 \/ 56\)/);
     assert.match(popup,/Math.round\(header.height \* 6 \/ 56\)/);
     assert.match(popup,/Math.round\(header.height \* 8 \/ 56\)/);

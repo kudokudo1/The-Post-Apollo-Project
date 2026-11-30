@@ -31,7 +31,7 @@ var zones = [
     ] },
     { id: "bottom-left", label: "BOTTOM LEFT", entries: [
         { name: "TRASH", mount: "Trash" },
-        { name: "PRISM", mount: "PrismDock" }
+        { name: "PROJECTOR", mount: "ProjectorDock" }
     ] },
     { id: "bottom-center", label: "BOTTOM CENTER", entries: [
         { name: "SYSTEM TRAY", mount: "Tray" }
@@ -83,7 +83,7 @@ var guides = {
         title: "FOREST", path: "FOREST > TREES",
         purpose: "A local-first workspace for organizing AI assistants, their chats and model equipment.",
         detail: "Trees represent assistant roles and equipment. Forest is intended to organize conversations and local AI work without confusing a selected Tree, a model inventory or a visual preview with permission to run a model. Interactive inference depends on the installed runtime and its current readiness.",
-        related: ["HospitalW", "PrismDock"]
+        related: ["HospitalW", "ProjectorDock"]
     },
     HospitalW: {
         title: "HOSPITAL", path: "HOSPITAL > RECEPTION / SURGERY",
@@ -91,10 +91,10 @@ var guides = {
         detail: "Reception is an entry point to the Hospital workflow. Surgery includes registered workers and their work context. Use it to understand who owns an assignment and what work is being reviewed. Navigating these views does not dispatch a worker or approve a change.",
         related: ["GitW", "ForestW"]
     },
-    PrismDock: {
-        title: "PRISM", path: "BOTTOM DOCK > PRISM",
+    ProjectorDock: {
+        title: "PROJECTOR", path: "BOTTOM DOCK > PROJECTOR",
         purpose: "Make Post Apollo understandable: separate its visual language, features, routes and relationships into distinguishable layers.",
-        detail: "Like a prism separating light, this help system separates the desktop's complexity into understandable parts. SYNTAGMA explains the visual grammar; ATLAS explains what features do, where to find them and how they connect. The diagnostic index lists installed Prism entry points.",
+        detail: "Projector is the global presentation manager. Its PRISM section explains visual language; contextual Prism buttons open local help inside their owning menus. This Atlas explains what features do, where to find them and how they connect.",
         related: ["AppControlW", "ForestW", "HospitalW"]
     },
     Workspaces: { title:"WORKSPACES",path:"TOP DOCK > WORKSPACES",purpose:"Switch between desktop workspaces.",detail:"Click a workspace to select it or scroll between workspaces.",related:[] },

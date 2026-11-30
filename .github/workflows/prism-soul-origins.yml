@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'widgets/PrismW.qml'
+      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'widgets/PrismW.qml'
+      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'

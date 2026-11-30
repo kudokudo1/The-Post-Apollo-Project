@@ -9,7 +9,7 @@ Scope {
     property var registry: null
     readonly property string backendName: "quickshell"
     function request(widget, operation, args) {
-        return Policy.dispatch(Policy.localBackend(registry ? registry.ownerFor("prism") : null,
+        return Policy.dispatch(Policy.localBackend(registry ? registry.ownerFor("projector") : null,
                                                  registry ? registry.ownerFor("company") : null),
                                widget, operation, args);
     }

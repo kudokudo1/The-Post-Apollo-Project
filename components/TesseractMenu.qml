@@ -69,7 +69,7 @@ SoulPopup {
     // Return true if a deeper menu was closed. The caller handles this
     // instance's close; no descendant can close or resize an ancestor's owner.
     function closeDescendant() {
-        if (!descendantOpen) return false;
+        if (!descendantOpen) return closePrismHelp();
         if (nestedLoader.item && nestedLoader.item.closeDescendant()) return true;
         descendantOpen = false;
         return true;

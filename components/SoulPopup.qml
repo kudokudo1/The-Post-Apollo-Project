@@ -7,6 +7,17 @@ Rectangle {
     default property alias bodyData: body.data
     property bool open: false
     property bool contextActive: true
+    // Prism is contextual help owned by this immediate information surface.
+    // It never opens or controls the global Projector window.
+    property bool prismHelpOpen: false
+    property string prismContextLabel: titleFormat === Text.PlainText ? title : "CURRENT INFORMATION"
+    property string prismContextExplanation: ""
+    function closePrismHelp() {
+        if (!prismHelpOpen) return false;
+        prismHelpOpen = false;
+        return true;
+    }
+    onVisibleChanged: if (!visible) closePrismHelp()
     property string title: "SOUL // INFORMATION"
     property int titleFormat: Text.PlainText
     property color titleColor: Colors.yellow
@@ -65,8 +76,8 @@ Rectangle {
             SoulPopupText {
                 width: Math.max(0, parent.width - prism.width - cube.width - close.width - 3 * parent.spacing)
                 height: parent.height
-                text: root.title
-                textFormat: root.titleFormat
+                text: root.prismHelpOpen ? "PRISM // VISUAL LANGUAGE" : root.title
+                textFormat: root.prismHelpOpen ? Text.PlainText : root.titleFormat
                 color: root.titleColor
                 font.pixelSize: 12
                 verticalAlignment: Text.AlignVCenter
@@ -77,9 +88,9 @@ Rectangle {
                 objectName: "soulPopupPrism"
                 width: 26
                 height: 26
-                available: PrismPopupRoute.hostAvailable
-                selected: PrismPopupRoute.menuOpen
-                onLeftClicked: PrismPopupRoute.toggleRequested()
+                available: root.visible
+                selected: root.prismHelpOpen
+                onLeftClicked: root.prismHelpOpen = !root.prismHelpOpen
             }
             ResizeCubeButton {
                 id: cube
@@ -97,7 +108,7 @@ Rectangle {
                 objectName: root.closeObjectName
                 width: 26
                 height: 26
-                onCloseRequested: root.closeRequested()
+                onCloseRequested: if (!root.closePrismHelp()) root.closeRequested()
             }
         },
         Rectangle {
@@ -121,6 +132,47 @@ Rectangle {
             y: headerDivider.y + headerDivider.height + root.bodyGap
             width: Math.max(0, root.width - 2 * root.inset)
             spacing: root.gap
+            visible: !root.prismHelpOpen
+            enabled: visible
+        },
+        Loader {
+            id: prismHelpLoader
+            objectName: "contextualPrismHelp"
+            x: root.inset
+            y: headerDivider.y + headerDivider.height + root.bodyGap
+            width: Math.max(0, root.width - 2 * root.inset)
+            height: Math.max(0, root.height - y - root.inset)
+            active: root.visible && root.prismHelpOpen
+            sourceComponent: Component {
+                Flickable {
+                    clip: true
+                    contentWidth: width
+                    contentHeight: helpColumn.implicitHeight
+                    flickableDirection: Flickable.VerticalFlick
+                    Column {
+                        id: helpColumn
+                        width: parent.width
+                        spacing: root.gap
+                        SoulPopupText {
+                            width: parent.width
+                            text: root.prismContextLabel
+                            color: Colors.cyan
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
+                        SoulPopupText {
+                            width: parent.width
+                            text: root.prismContextExplanation.length > 0
+                                ? root.prismContextExplanation
+                                : "NO CONTEXT-SPECIFIC DEFINITIONS YET"
+                            textFormat: Text.PlainText
+                            color: Colors.white
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
         }
     ]
 }

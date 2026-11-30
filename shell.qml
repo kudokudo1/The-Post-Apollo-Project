@@ -1754,55 +1754,41 @@ PanelWindow {
         cameraCleanupBusy: cameraWindow.busy
     }
 
-    // Prism remains a normal 50px bottom-left dock. Its open state is owned
+    // Projector remains a normal 50px bottom-left dock. Its open state is owned
     // by one always-mapped, pointer-masked widget, like TASKS.
-    PrismDock {
-        id: prismDock
-        menuOpen: prismWindow.menuOpen
-        onToggleRequested: prismWindow.toggle()
+    ProjectorDock {
+        id: projectorDock
+        menuOpen: projectorWindow.menuOpen
+        onToggleRequested: projectorWindow.toggle()
     }
 
     // One writer for the geometry preferences of all opted-in widgets.
     TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
     TesseractBackend.SwayOutputObserver { id: swayOutputObserver }
 
-    PrismW {
-        id: prismWindow
+    ProjectorW {
+        id: projectorWindow
         widgetRegistry: sharedWidgetRegistry
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
-            owner: prismWindow
-            widgetId: "prism"
-            displayName: "PRISM"
+            owner: projectorWindow
+            widgetId: "projector"
+            displayName: "PROJECTOR"
         }
         spatialRouter: sharedSpatialRouter
         geometryStore: widgetGeometryStore
         outputObserver: swayOutputObserver
         screen: shellRoot.screen
-        // The widget's frame/title/dividers share the mounted Prism button's
+        // The widget's frame/title/dividers share the mounted Projector button's
         // actual border identity. This is one binding, not a second palette.
-        prismBorderColor: prismDock.prismBorderColor
+        projectorBorderColor: projectorDock.projectorBorderColor
         // Reuse Trash's real vertical maximum rather than a new cap.
         fullHeightReserve: trashWindow.fullHeightReserve
         dockCenterX: 108 // 73px panel left + 10px face x + 25px half face
         chassisTopY: 80   // Trash full frame begins below the 70px top bar
     }
 
-    // Soul's embedded Prism trigger uses the same window as the dock.
-    Binding {
-        target: PrismPopupRoute
-        property: "hostAvailable"
-        value: true
-    }
-    Binding {
-        target: PrismPopupRoute
-        property: "menuOpen"
-        value: prismWindow.menuOpen
-    }
-    Connections {
-        target: PrismPopupRoute
-        function onToggleRequested() { prismWindow.toggle() }
-    }
+    // Contextual Prism buttons are owner-local and never toggle Projector.
 
     // ===== POWER ================================================
 

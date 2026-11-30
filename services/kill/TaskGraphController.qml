@@ -42,7 +42,31 @@ QtObject {
             && (census || row.memObserved === true)
             && rss !== null && io !== null
             ? cpu + memPercent * 0.35 + Math.log(1 + io) * 3 : null;
-        return {pid: row.pid, startTicks: row.startTicks,
+        // Actual source provenance, not capped/parse-clock measurements.
+        function observation(prefix,value,quality,windowMs) {
+            if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+                return null;
+            let start = row[prefix+"ReadStartUs"], end = row[prefix+"ReadEndUs"];
+            let clock = "monotonic";
+            if (start === undefined && end === undefined) {
+                start = row[prefix+"ReadStartBootCs"];
+                end = row[prefix+"ReadEndBootCs"];
+                if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+                start *= 10000; end *= 10000; clock = "boot";
+            }
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+                    || start < 0 || end < start) return null;
+            return {value:value,startUs:start,endUs:end,clock:clock,quality:quality,windowMs:windowMs};
+        }
+        const observations = {
+            "cpu.process.core": row.cpuCoreQuality === "derived"
+                ? observation("cpu",row.cpuCorePercent,"derived",row.cpuRateWindowMs) : null,
+            "memory.process.rss": !census && row.rssObserved === true && Number.isSafeInteger(row.rss*1024)
+                ? observation("rss",row.rss*1024,"observed",null) : null,
+            "io.process.storage.total": row.ioStorageRateQuality === "derived"
+                ? observation("io",row.ioStorageRateBytesPerSecond,"derived",row.ioStorageRateWindowMs) : null
+        };
+        return {pid: row.pid, startTicks: row.startTicks, observations:observations,
             values: {cpu: cpu, mem: rss, io: io, age: age, combined: combined}};
     }
 
@@ -62,6 +86,15 @@ QtObject {
         const revision = presentationState.taskMiniHistoryRevision;
         return circularMiniEnabled && miniHistoryBank
             ? MiniBank.readProcess(miniHistoryBank, entry, metric) : [];
+    }
+
+    // Demand-only reader, delegated to the single owner.
+    function circularObservationHistory(entry, metric) {
+        if (sharedMiniController)
+            return sharedMiniController.circularObservationHistory(entry, metric);
+        const revision = presentationState.taskMiniHistoryRevision;
+        return circularMiniEnabled && miniHistoryBank
+            ? MiniBank.readObservations(miniHistoryBank,entry,metric) : [];
     }
 
     function circularCpuStats(entry) {

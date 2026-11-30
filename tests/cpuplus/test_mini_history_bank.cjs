@@ -133,3 +133,46 @@ test('explicit Favorite wrapper preserves identity across reuse, ordinary reader
   const noLive=readApi([current],bank,bankApi);
   assert.deepEqual(noLive.miniCpuHistory(favorite),[12,13]);
 });
+
+test('timed observations preserve uncapped values, irregular spacing, custody and fixed slots',()=>{
+  const api=new Function('Ring',read('MiniHistoryBank.js').replace(/^\.import[^\n]*\n/m,'')+
+    'return {create,appendBatch,readObservations,cpuStats};')(Ring);
+  const bank=api.create(3), metric='cpu.process.core';
+  const timed=(row,value,start,clock='monotonic')=>({...sample(row,100),observations:{
+    [metric]:{value,startUs:start,endUs:start+10,windowMs:1000,clock,quality:'derived'}}});
+  const add=(s,live=[a],selected=[])=>assert.equal(api.appendBatch(bank,live,[s],selected,bank.lastSequence+1),true);
+  add(timed(a,240,1000000));const slots=bank.processes['10:100'].observations[metric].slots;
+  add(timed(a,180,2000000));add(timed(a,310,4500000));add(timed(a,270,5000000));
+  let values=api.readObservations(bank,a,metric);
+  assert.deepEqual(values.map(x=>x.value),[180,310,270]);
+  assert.deepEqual(values.map(x=>x.startUs),[2000000,4500000,5000000]);
+  assert.equal(bank.processes['10:100'].observations[metric].slots,slots);
+  assert.equal(slots.length,3);
+  values[0].value=0;assert.equal(api.readObservations(bank,a,metric)[0].value,180);
+  assert.equal(api.cpuStats(bank,a).peak,100);
+  add(timed(a,99,4000000));assert.deepEqual(api.readObservations(bank,a,metric),[]);
+  add(timed(a,260,6000000));add(timed(a,300,7000000,'boot'));
+  assert.deepEqual(api.readObservations(bank,a,metric).map(x=>[x.value,x.clock]),[[300,'boot']]);
+  add(sample(a,100));assert.deepEqual(api.readObservations(bank,a,metric),[]);
+  add(timed(a,240,8000000));add(timed(reused,250,9000000),[reused],[a]);
+  assert.equal(api.readObservations(bank,a,metric)[0].value,240);
+  assert.equal(api.readObservations(bank,reused,metric)[0].value,250);
+  add(timed(a,350,10000000),[a]);
+  assert.deepEqual(api.readObservations(bank,a,metric).map(x=>x.value),[350]);
+});
+test('actual normalizer excludes estimated CPU and unbracketed census RSS',()=>{
+  const source=fs.readFileSync(path.join(root,'services/kill/TaskGraphController.qml'),'utf8');
+  const begin=source.indexOf('    function normalizedMiniSample(');
+  const end=source.indexOf('    function appendCircularMiniBatch(',begin);
+  const normalize=new Function('hunterPresentation',source.slice(begin,end)+'return normalizedMiniSample;')({elapsedSeconds:()=>0});
+  const row={...a,cpuInstant:100,cpuCorePercent:240,cpuCoreQuality:'derived',cpuRateWindowMs:1000,
+    cpuReadStartUs:1000000,cpuReadEndUs:1000010,rss:1024,rssObserved:true,
+    rssReadStartUs:1000020,rssReadEndUs:1000030,ioStorageRateQuality:'derived',
+    ioStorageRateBytesPerSecond:4096,ioStorageRateWindowMs:1000,ioReadStartUs:1000040,ioReadEndUs:1000050};
+  let o=normalize(row,false).observations;
+  assert.equal(o['cpu.process.core'].value,240);
+  assert.equal(o['memory.process.rss'].value,1048576);
+  assert.equal(o['io.process.storage.total'].value,4096);
+  o=normalize({...row,cpuCoreQuality:'estimated'},true).observations;
+  assert.equal(o['cpu.process.core'],null);assert.equal(o['memory.process.rss'],null);
+});

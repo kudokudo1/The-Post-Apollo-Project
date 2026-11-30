@@ -20,6 +20,7 @@ var metrics = {
     "memory.host.swap": {unit:"bytes",scope:"host",source:"/proc/meminfo: SwapTotal - SwapFree",meaning:"Allocated swap space, not necessarily physical disk."},
     "memory.pressure": {unit:"percent",scope:"host or cgroup",source:"PSI memory",meaning:"Time stalled by memory contention; distinguish some/full."},
     "io.process.storage.read": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: read_bytes",meaning:"Storage-layer attributed reads per observed interval."},
+    "io.process.storage.total": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: read_bytes + write_bytes",formula:"deltaReadBytes + deltaWriteBytes over elapsed seconds",meaning:"Combined attributed storage-layer read and write throughput.",limit:"Not logical I/O or a physical device utilization percentage."},
     "io.process.storage.write": {unit:"bytes/second",scope:"process",source:"/proc/PID/io: write_bytes",meaning:"Storage-layer attributed writes per observed interval."},
     "io.device.throughput": {unit:"bytes/second",scope:"block device",source:"/proc/diskstats",meaning:"Device sector counters converted over actual elapsed time."},
     "io.device.iops": {unit:"operations/second",scope:"block device",source:"/proc/diskstats",meaning:"Completed operations per observed interval."},
@@ -49,6 +50,36 @@ function hostPercent(core,onlineLogicalCpus) {
 }
 function bytesFromKiB(kib) {
     return Number.isSafeInteger(kib)&&kib>=0&&Number.isSafeInteger(kib*1024)?kib*1024:null;
+}
+// Resolve a display-only ceiling. A numeric request is fixed; null or
+// "auto" derives a readable 1/2/5 × 10^n ceiling from finite observations.
+// This never modifies samples or policy inputs.
+function resolveDisplayCeiling(values, requestedCeiling, minimumCeiling) {
+    if (requestedCeiling !== null && requestedCeiling !== undefined
+            && requestedCeiling !== "auto")
+        return Number.isFinite(requestedCeiling) && requestedCeiling > 0
+            ? requestedCeiling : null;
+    if (!Array.isArray(values)) return null;
+    const floor = Number.isFinite(minimumCeiling) && minimumCeiling > 0
+        ? minimumCeiling : 1;
+    let maximum = null;
+    for (const observation of values) {
+        // G5m2a readers return timestamped records; legacy callers may still
+        // provide numeric arrays. In either case only the measured value sets
+        // the display range. Timestamp placement remains the renderer's job.
+        const value = typeof observation === "number" ? observation
+            : observation && typeof observation === "object" ? observation.value : null;
+        if (nonnegative(value) && (maximum === null || value > maximum))
+            maximum = value;
+    }
+    if (maximum === null) return null;
+    const target = Math.max(maximum, floor);
+    const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
+    const normalized = target / magnitude;
+    const step = normalized <= 1 ? 1 : normalized <= 2 ? 2
+        : normalized <= 5 ? 5 : 10;
+    const ceiling = step * magnitude;
+    return Number.isFinite(ceiling) && ceiling > 0 ? Math.max(floor, ceiling) : null;
 }
 function displayFraction(value,ceiling) {
     if(!nonnegative(value)||!nonnegative(ceiling)||ceiling===0) return null;

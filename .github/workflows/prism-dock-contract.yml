@@ -1,15 +1,15 @@
-name: Prism bottom-left dock contract
+name: Projector dock and contextual Prism contract
 
 on:
   pull_request:
     paths:
-      - 'modules/PrismDock.qml'
-      - 'widgets/PrismW.qml'
+      - 'modules/PrismDock.qml'\n      - 'modules/ProjectorDock.qml'
+      - 'widgets/PrismW.qml'\n      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'services/prism/PrismAtlas.js'
       - 'widgets/TasksChassisPolicy.js'
       - 'shell.qml'
-      - 'components/PrismButton.qml'
+      - 'components/PrismButton.qml'\n      - 'components/ProjectorButton.qml'
       - 'components/PrismPopupRoute.qml'
       - 'widgets/appcontrol/ProcessInformationPanel.qml'
       - 'components/TesseractMenu.qml'
@@ -26,19 +26,19 @@ on:
       - 'components/qmldir'
       - 'components/PrismArtwork.js'
       - 'tests/components/test_prism_dock.cjs'
-      - 'tests/components/test_prism_index.cjs'
-      - 'services/prism/PrismIndex.js'
+      - 'tests/components/test_prism_index.cjs'\n      - 'tests/components/test_spatial_requests.cjs'\n      - 'tests/components/test_spatial_widget_registry.cjs'
+      - 'services/prism/PrismIndex.js'\n      - 'services/prism/PrismAtlas.js'\n      - 'services/tesseract/SpatialRequestPolicy.js'
       - 'tests/components/test_prism_artwork.cjs'
       - '.github/workflows/prism-dock-contract.yml'
   push:
     paths:
-      - 'modules/PrismDock.qml'
-      - 'widgets/PrismW.qml'
+      - 'modules/PrismDock.qml'\n      - 'modules/ProjectorDock.qml'
+      - 'widgets/PrismW.qml'\n      - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
       - 'services/prism/PrismAtlas.js'
       - 'widgets/TasksChassisPolicy.js'
       - 'shell.qml'
-      - 'components/PrismButton.qml'
+      - 'components/PrismButton.qml'\n      - 'components/ProjectorButton.qml'
       - 'components/PrismPopupRoute.qml'
       - 'widgets/appcontrol/ProcessInformationPanel.qml'
       - 'components/TesseractMenu.qml'
@@ -55,8 +55,8 @@ on:
       - 'components/qmldir'
       - 'components/PrismArtwork.js'
       - 'tests/components/test_prism_dock.cjs'
-      - 'tests/components/test_prism_index.cjs'
-      - 'services/prism/PrismIndex.js'
+      - 'tests/components/test_prism_index.cjs'\n      - 'tests/components/test_spatial_requests.cjs'\n      - 'tests/components/test_spatial_widget_registry.cjs'
+      - 'services/prism/PrismIndex.js'\n      - 'services/prism/PrismAtlas.js'\n      - 'services/tesseract/SpatialRequestPolicy.js'
       - 'tests/components/test_prism_artwork.cjs'
       - '.github/workflows/prism-dock-contract.yml'
 
@@ -70,5 +70,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify Prism geometry and isolated dock placement
-        run: node --test tests/components/test_prism_artwork.cjs tests/components/test_prism_dock.cjs tests/components/test_prism_index.cjs tests/components/test_tesseract_menu.cjs
+      - name: Verify Projector geometry and isolated dock placement
+        run: node --test tests/components/test_prism_artwork.cjs tests/components/test_prism_dock.cjs tests/components/test_prism_index.cjs tests/components/test_tesseract_menu.cjs tests/components/test_spatial_requests.cjs tests/components/test_spatial_widget_registry.cjs

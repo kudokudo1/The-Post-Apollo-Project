@@ -267,8 +267,8 @@ Scope {
             // Preserve the same stat field extraction without a sed child
             // and pipe for every PID in every live process snapshot.
             + "read -r cb unused < /proc/uptime || cb=-; "
-            + "stat_pair=$(awk '{sub(/^[^)]*\\) /, \"\"); "
-            + "print ($12+$13)\" \"$20}' /proc/$pid/stat 2>/dev/null); "
+            + "stat_pair=$(awk '{if (!sub(/^.*[)] /, \"\")) next; "
+            + "if (NF>=20 && $12~/^[0-9]+$/ && $13~/^[0-9]+$/ && $20~/^[0-9]+$/ && $20>0) printf \"%.0f %s\\n\", ($12+$13), $20}' /proc/$pid/stat 2>/dev/null); "
             + "read -r ce unused < /proc/uptime || ce=-; "
             + "ticks=${stat_pair%% *}; start=${stat_pair#* }; "
             // One read and one awk per PID instead of separate reads/processes
@@ -280,6 +280,10 @@ Scope {
             + "END {print read \" \" write}' /proc/$pid/io 2>/dev/null); "
             + "read -r ie unused < /proc/uptime || ie=-; "
             + "readb=${io_pair%% *}; writeb=${io_pair#* }; "
+            // Recheck birth after I/O with a shell builtin, no added child.
+            + "birth_raw=; IFS= read -r birth_raw < /proc/$pid/stat 2>/dev/null || birth_raw=; "
+            + "birth_tail=${birth_raw##*) }; set -f; set -- $birth_tail; set +f; "
+            + "if [ \"$#\" -lt 20 ] || [ \"$birth_tail\" = \"$birth_raw\" ] || [ \"${20}\" != \"$start\" ]; then ticks=-; start=0; readb=-; writeb=-; fi; "
             + "printf '@%s:%s:%s:%s ' \"$cb\" \"$ce\" \"$ib\" \"$ie\"; "
             + "printf '%s %s %s %s %s %s\\n' \"$clk\" \"${ticks:--}\" "
             + "\"${readb:--}\" \"${writeb:--}\" \"$pid:${start:-0}\" \"$rest\"; "
@@ -400,13 +404,20 @@ Scope {
                 ? windowMs(previousIo.clock,ioClock) : null;
             const sourceIo = sourceIoWindow !== null
                 ? ((ioReadBytes-previousIo.read)+(ioWriteBytes-previousIo.write))/(sourceIoWindow/1000) : null;
-            const cpuCorePercent = timed ? sourceCpu : Number.isFinite(cpuInstant) ? cpuInstant : null;
+            const cpuOutOfOrder = cpuClock && previousTick && previousTick.clock
+                && cpuClock.start < previousTick.clock.end;
+            const ioOutOfOrder = ioClock && previousIo && previousIo.clock
+                && ioClock.start < previousIo.clock.end;
+            const legacyEstimate = !timed && (!previousTick || !previousTick.clock)
+                && Number.isFinite(cpuInstant);
+            const cpuCorePercent = timed ? sourceCpu : legacyEstimate ? cpuInstant : null;
             cpuInstant = Math.max(0, Math.min(100, cpuInstant));
             if (birthKnown && ticksObserved) nextTickSamples[tickKey] = {
                 ticks: cpuTicks,
                 ms: nowMs,
                 rate: rateValid ? tickRate : null,
-                clock: cpuClock
+                // Rejected timing must not seed a later rate.
+                clock: cpuOutOfOrder ? null : cpuClock
             };
 
             if (countersObserved && previousIo && nowMs > Number(previousIo.ms || 0)
@@ -430,7 +441,7 @@ Scope {
                 read: ioReadBytes,
                 write: ioWriteBytes,
                 ms: nowMs,
-                clock: ioClock
+                clock: ioOutOfOrder ? null : ioClock
             };
 
             // The ps command used to collect the snapshot can appear in its own
@@ -683,7 +694,12 @@ Scope {
                 if (!ioRateObserved) ioRate = 0;
             }
 
-            nextCpu[key] = { ticks: ticks, ms: nowMs, clock: cpuClock,
+            const cpuOutOfOrder = oldCpu && oldCpu.clock.kind === "monotonic"
+                && cpuClock.kind === "monotonic" && cpuClock.start < oldCpu.clock.end;
+            const ioOutOfOrder = oldIo && oldIo.clock.kind === "monotonic"
+                && ioClock.kind === "monotonic" && ioClock.start < oldIo.clock.end;
+            nextCpu[key] = { ticks: ticks, ms: nowMs,
+                clock: cpuOutOfOrder ? {kind:"invalid"} : cpuClock,
                 valid: ticksValid && rateValid, rate: sample.tickRate };
             // A denied read breaks the rate baseline. A later successful
             // read must establish a fresh baseline instead of bridging a gap.
@@ -691,7 +707,7 @@ Scope {
                 read: readBytes,
                 write: writeBytes,
                 ms: nowMs,
-                clock: ioClock
+                clock: ioOutOfOrder ? {kind:"invalid"} : ioClock
             };
 
             // Keep old policy fields during migration; no mixed-clock rate.
@@ -910,9 +926,12 @@ Scope {
                     if (storageWindow !== null) storageRate = (ioBytes-old.ioBytes)/(storageWindow/1000);
                 }
             }
+            const same = old && old.pid === pid && old.birth === startTicks;
+            const cpuOutOfOrder = same && old.cpu && cpuClock && cpuClock.start < old.cpu.end;
+            const ioOutOfOrder = same && old.io && ioClock && ioClock.start < old.io.end;
             detailSourceBaseline = {pid:pid,birth:startTicks,ticks:validTicks ? ticks : null,
                 rate:validRate ? tickRate : null,ioBytes:ioObserved ? ioBytes : null,
-                cpu:cpuClock,io:ioClock};
+                cpu:cpuOutOfOrder ? null : cpuClock,io:ioOutOfOrder ? null : ioClock};
         } else if (typeof detailSourceBaseline !== "undefined") {
             detailSourceBaseline = null;
         }

@@ -274,3 +274,28 @@ test('detail boot clock respects birth, source windows and missing observations'
   row=read('- - - - - -',440,8192);assert.equal(row.cpuCoreQuality,'unavailable');
   assert.equal(read('13.00 13.01 13.02 13.03 13.04 13.05',540,12288).cpuCorePercent,null);
 });
+
+test('out-of-order source timestamps cannot seed subsequent rates',()=>{
+  let now=1000;
+  const parse=new Function('Date','let miniCpuSamples={},miniIoSamples={};'+
+    extract(source,'parseMiniProbe','resetDetailProbe')+'return parseMiniProbe;')({now:()=>now});
+  const sample=(us,ticks,read)=>({pid:50,startTicks:100,ticks,tickRate:100,read,write:0,
+    cpuReadStartUs:us,cpuReadEndUs:us+20,ioReadStartUs:us+30,ioReadEndUs:us+40});
+  const read=(us,ticks,io)=>{now+=1000;return parse([sample(us,ticks,io)])[0];};
+  read(1000000,100,0);assert.equal(read(2000000,200,1000).cpuCorePercent,100);
+  assert.equal(read(1500000,150,500).cpuCorePercent,null);
+  let row=read(3000000,300,2000);assert.equal(row.cpuCorePercent,null);
+  assert.equal(row.ioStorageRateBytesPerSecond,null);
+  row=read(4000000,400,3000);assert.equal(row.cpuCorePercent,100);
+  assert.equal(row.ioStorageRateBytesPerSecond,1000);
+  const census=new Function('Date','let snapshotCpuSamples={},snapshotIoSamples={};'+
+    extract(source,'parseSnapshot','miniProbeScript')+'return parseSnapshot;')({now:()=>now});
+  const c=(clock,ticks,io)=>census(clock+' 100 '+ticks+' '+io+' 0 50:100 1 user S ? 7 1 1024 2048 1 00:05 fixture fixture')[0];
+  c('@10.00:10.01:10.02:10.03',100,0);
+  assert.equal(c('@11.00:11.01:11.02:11.03',200,1000).cpuCorePercent,100);
+  assert.equal(c('@10.50:10.51:10.52:10.53',150,500).cpuCorePercent,null);
+  row=c('@12.00:12.01:12.02:12.03',300,2000);
+  assert.equal(row.cpuCorePercent,null);assert.equal(row.ioStorageRateBytesPerSecond,null);
+  row=c('@13.00:13.01:13.02:13.03',400,3000);assert.equal(row.cpuCorePercent,100);
+  assert.equal(row.ioStorageRateBytesPerSecond,1000);
+});

@@ -1,0 +1,11 @@
+# Notes N3g // Live JSON writer ownership
+
+This is the first production-path change in the SQLite transition. It changes the actual single JSON writer, not the notebook format or active backend. Both TASKS and Apollo Hub retain their existing injected singleton and policy. The FileView mutation path is removed. The Python helper acquires one private kernel flock per explicit load/save, validates the owner marker, compares exact previous bytes by SHA-256, and atomically replaces only the same JSON notebook. The helper fsyncs the file/directory and verifies readback while holding the lock. The QML bridge joins exit and stdout signals and publishes only a correlated confirmed result. No retry or background polling; startup reads once, explicit reload reconciles an uncertain outcome.
+
+On first use a private lock and JSON owner marker are created; missing marker after initial lock creation, malformed/frozen marker, or existing SQLite artifacts refuse JSON admission. If initialization is interrupted before marker creation, recovery review is required rather than assuming JSON ownership. The offline freeze primitive is tested but not callable by the installed UI or CLI. No SQLite activation or unfreeze path yet.
+
+## Operator qualification
+After merge/pull, back up the original notebook through your normal backup procedure, fully stop/restart all old Quickshell instances using this notebook, and verify existing Notes opens, create/edit/save, close/reopen, search and folder/relationship persistence. Do not invoke the freeze primitive on actual data. Old versions bypass advisory locking; do not downgrade or run them concurrently after future SQLite admission. The helper is not a security boundary against malicious same-user processes. Exact JS/Python Unicode validation compatibility is still a qualification item. Native Process lifecycle, startup data directory and installation path must be verified. No changes to personal data made by this PR.
+
+## Remaining
+Actual SQLite production admission/cutover and restart fencing, large catalog/body UI handling, and native acceptance. Keep source bytes and verified recovery copy before irreversible cutover. Never run old and new writer modes concurrently.

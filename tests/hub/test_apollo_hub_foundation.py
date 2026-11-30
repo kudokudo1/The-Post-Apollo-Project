@@ -900,10 +900,10 @@ for forbidden in (
     assert forbidden not in notes_mini, (
         f"Notes UI must not own persistence or autosave: {forbidden}")
 assert "singleton ApolloHubNotesStore 1.0 ApolloHubNotesStore.qml" in module
-assert "atomicWrites: true" in notes_store
-assert "watchChanges: false" in notes_store
+assert "FileView {" not in notes_store
+assert "NotesJsonWriterBridge {" in notes_store
 assert 'storageState="saving"' in notes_store
-assert "onSaved:" in notes_store and "onSaveFailed:" in notes_store
+assert 'authority.request("save",sourceHash,raw)' in notes_store
 
 # B9 Calendar mini: month geometry is owned by the pure policy and
 # refreshed through the existing shared bridge clock, never a second timer.

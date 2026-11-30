@@ -1,0 +1,185 @@
+"""Notes single-writer admission. JSON remains authoritative in N3g.
+
+Only the upgraded shell cooperates with this lock. No SQLite activation,
+no live freeze CLI, no automatic migration or rollback. Same-user malicious
+processes and old shell binaries are outside this advisory-lock boundary.
+"""
+import fcntl
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+import sys
+from contextlib import contextmanager
+
+spec=importlib.util.spec_from_file_location("migration",Path(__file__).with_name("record_migration_rehearsal.py"))
+migration=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(migration)
+Rejected=migration.Rejected
+MAX_SOURCE=migration.MAX_SOURCE
+MAX_FRAME=8*1024*1024
+SOURCE="apollo-hub-notes-v1.json"
+LOCK="apollo-hub-notes-writer.lock"
+OWNER="apollo-hub-notes-authority.json"
+SQLITE="apollo-hub-notes-v2.sqlite3"
+JSON_OWNER=b'{"version":1,"owner":"JSON"}\n'
+
+def digest(raw):
+    return "ABSENT" if raw is None else hashlib.sha256(raw).hexdigest()
+
+def read_file(path,limit,private=False):
+    try:
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd,"rb") as inp:
+        st=os.fstat(inp.fileno())
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1
+                or st.st_mode&0o022 or (private and st.st_mode&0o077) or st.st_size>limit):
+            raise Rejected("UNSAFE_STORAGE_FILE")
+        raw=inp.read(limit+1)
+        end=os.fstat(inp.fileno())
+        if (len(raw)!=st.st_size or len(raw)>limit or
+                (st.st_mtime_ns,st.st_ctime_ns,st.st_size)!=(end.st_mtime_ns,end.st_ctime_ns,end.st_size)):
+            raise Rejected("SOURCE_CHANGED")
+        return raw
+
+def exists(path):
+    try: path.lstat(); return True
+    except FileNotFoundError: return False
+
+def atomic(root,name,raw,expected=None):
+    # Under the ownership lock. Do not replace a changed preimage.
+    temp=root/("."+name+"."+secrets.token_hex(16)+".tmp")
+    migration.exclusive(temp,raw)
+    try:
+        if read_file(root/name,MAX_SOURCE,private=name==OWNER)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        os.replace(temp,root/name)
+        migration.sync_dir(root)
+    finally:
+        if exists(temp):
+            temp.unlink()
+            migration.sync_dir(root)
+
+@contextmanager
+def ownership(root):
+    if not isinstance(root,Path) or not root.is_absolute():
+        raise Rejected("INVALID_DATA_DIRECTORY")
+    root.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if root.resolve(strict=True)!=root:
+        raise Rejected("UNSAFE_DATA_DIRECTORY")
+    st=root.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o022:
+        raise Rejected("UNSAFE_DATA_DIRECTORY")
+    created=False
+    flags=os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK
+    try:
+        fd=os.open(root/LOCK,flags|os.O_CREAT|os.O_EXCL,0o600)
+        created=True
+    except FileExistsError:
+        fd=os.open(root/LOCK,flags)
+    try:
+        info=os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid()
+                or info.st_mode&0o077 or info.st_nlink!=1):
+            raise Rejected("UNSAFE_WRITER_LOCK")
+        try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: raise Rejected("WRITER_BUSY") from None
+        # A missing marker after initial admission is recovery, never fallback.
+        marker=read_file(root/OWNER,4096,private=True)
+        if marker is None:
+            if not created or exists(root/SQLITE) or any(
+                    exists(root/(SQLITE+s)) for s in ("-wal","-shm","-journal")):
+                raise Rejected("AUTHORITY_RECOVERY_REQUIRED")
+            os.fsync(fd)
+            migration.sync_dir(root)
+            migration.exclusive(root/OWNER,JSON_OWNER)
+            marker=JSON_OWNER
+        if marker!=JSON_OWNER or exists(root/SQLITE) or any(
+                exists(root/(SQLITE+s)) for s in ("-wal","-shm","-journal")):
+            raise Rejected("JSON_AUTHORITY_LOCKED")
+        yield
+    finally:
+        os.close(fd)
+
+def current(root):
+    raw=read_file(root/SOURCE,MAX_SOURCE)
+    if raw is not None:
+        try: text=raw.decode("utf-8",errors="strict")
+        except UnicodeError: raise Rejected("INVALID_SOURCE_UTF8") from None
+        if migration.store.units(text)>1048576:
+            raise Rejected("LEGACY_FILE_LIMIT")
+    return raw
+
+def load(root):
+    with ownership(root):
+        raw=current(root)
+        return {"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
+
+def save(root,expected,text):
+    if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+        raise Rejected("INVALID_SOURCE_HASH")
+    if type(text) is not str:
+        raise Rejected("INVALID_SOURCE")
+    try: raw=text.encode("utf-8",errors="strict")
+    except UnicodeError: raise Rejected("INVALID_SOURCE_UTF8") from None
+    # Validate the canonical serialized document independently before replacing.
+    migration.legacy(raw)
+    with ownership(root):
+        previous=current(root)
+        if digest(previous)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        atomic(root,SOURCE,raw,previous)
+        if current(root)!=raw:
+            # This may be a committed write. Do not report a clean rejection.
+            raise OSError("readback mismatch")
+        return {"sourceHash":digest(raw)}
+
+def freeze_json(root,expected):
+    """Offline primitive for future explicit cutover. Not exposed by CLI."""
+    with ownership(root):
+        raw=current(root)
+        if digest(raw)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        if raw is not None: migration.legacy(raw)
+        marker=(json.dumps({"version":1,"owner":"FROZEN","sourceHash":expected},
+                           separators=(",",":"))+"\n").encode("ascii")
+        atomic(root,OWNER,marker,JSON_OWNER)
+        if read_file(root/OWNER,4096,private=True)!=marker:
+            raise OSError("freeze readback mismatch")
+        return raw
+
+def main():
+    # Data directory is supplied by the installed singleton, not a user note.
+    if len(sys.argv)!=2: return 2
+    try:
+        root=Path(sys.argv[1])
+        frame=sys.stdin.buffer.readline(MAX_FRAME+1)
+        if len(frame)>MAX_FRAME or not frame.endswith(b"\n"): return 2
+        req=json.loads(frame)
+        if type(req) is not dict or set(req)!={"id","op","expected","source"}: return 2
+        token=req["id"]
+        op=req["op"]
+        if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
+        if op not in ("load","save"): return 2
+        try:
+            if op=="load":
+                if req["expected"] is not None or req["source"] is not None: return 2
+                data=load(root)
+            else: data=save(root,req["expected"],req["source"])
+            reply={"id":token,"op":op,"ok":True,"data":data,"error":""}
+        except Rejected as e:
+            reply={"id":token,"op":op,"ok":False,"data":None,"error":str(e)}
+        print(json.dumps(reply,ensure_ascii=True,separators=(",",":")))
+        return 0
+    except (OSError,ValueError,TypeError,RecursionError):
+        # No confirmation means the caller must reconcile from disk.
+        return 3
+
+if __name__=="__main__":
+    sys.exit(main())

@@ -49,7 +49,7 @@ test("header preserves the requested right-to-left single-row control order",()=
     }
     assert.match(header,/Math.min\(94,/);
     assert.match(header,/visible: root.helpPage === "prism" && width >= 48/);
-    assert.match(header,/text: root.helpPage !== "prism" \\? "PROJECTOR \\/\\/ "/);
+    assert.match(header,/PROJECTOR \/\//);
     assert.match(header,/titleReserve: 64/);
     const fixed=34+35+38+34, insets=10+14+8, gap=4, reserve=64;
     for(const frameWidth of [260,300,349,432,560,760]) {

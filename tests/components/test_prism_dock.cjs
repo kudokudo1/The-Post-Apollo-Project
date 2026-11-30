@@ -1,4 +1,4 @@
-// Prism's native dock and panel use the existing source of truth for sizing.
+// Projector's native dock and panel use the existing source of truth for sizing.
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -29,7 +29,7 @@ test("Projector dock binds its open state to one real widget, not a cosmetic pre
     assert.match(panel,/Keys\.onEscapePressed/);
 });
 
-test("Prism stays beside the original Trash dock with no new input stealing",()=>{
+test("Projector stays beside the original Trash dock with no new input stealing",()=>{
     assert.match(trash,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 10/);
     assert.match(trash,/id: trashButton\s+x: 15\s+y: trashArea.height - 60\s+width: 50\s+height: 50/);
     assert.match(dock,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 73/);
@@ -46,7 +46,7 @@ test("Prism stays beside the original Trash dock with no new input stealing",()=
     assert.match(panel,/WlrKeyboardFocus\.OnDemand : WlrKeyboardFocus\.None/);
 });
 
-test("To-do's exact portrait levels and sizing function own Prism geometry",()=>{
+test("To-do's exact portrait levels and sizing function owns Projector geometry",()=>{
     assert.match(panel,/import "TasksChassisPolicy\.js" as TasksChassisPolicy/);
     assert.match(panel,/TasksChassisPolicy\.frame\(/);
     assert.match(panel,/TasksChassisPolicy\.step\(chassisLevel, 1\)/);

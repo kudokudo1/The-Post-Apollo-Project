@@ -36,7 +36,7 @@ test("catalog reads are independent, not editable theme state", () => {
     assert.doesNotMatch(read("services/prism/SoulOrigins.js"), /FileView|Process\s*\{|XMLHttpRequest/);
 });
 test("mounted Prism route and independently scrolled reader remain bounded", () => {
-    const prism = read("widgets/PrismW.qml");
+    const prism = read("widgets/ProjectorW.qml");
     const help = read("widgets/PrismHelpContent.qml");
     const reader = read("widgets/PrismSoulReader.qml");
     assert.match(prism, /id: "soul", label: "SOUL"/);
@@ -56,7 +56,7 @@ test("mounted Prism route and independently scrolled reader remain bounded", () 
 
 test("recursive header controls manage only the immediate Soul surface", () => {
     const reader = read("widgets/PrismSoulReader.qml");
-    const prism = read("widgets/PrismW.qml");
+    const prism = read("widgets/ProjectorW.qml");
     const help = read("widgets/PrismHelpContent.qml");
     assert.match(reader, /SoulButton\s*\{[\s\S]*?objectName: "prismSoulDepth"[\s\S]*?onLeftClicked: reader\.showOrigins\(!reader\.expanded\)/);
     assert.match(reader, /ResizeCubeButton\s*\{[\s\S]*?objectName: "prismSoulTesseract"[\s\S]*?managementEnabled: true/);
@@ -113,7 +113,7 @@ test("Artifact preserves the operator-final author text and supports future chap
 
 test("subject navigation and local geometry remain independent", () => {
     const reader = read("widgets/PrismSoulReader.qml");
-    const prism = read("widgets/PrismW.qml");
+    const prism = read("widgets/ProjectorW.qml");
     assert.match(reader, /model: Origins.subjectIds\(\).slice\(0, 12\)/);
     assert.match(reader, /PrismButton\s*\{[\s\S]*?reader.selectSubject\("prism"\)[\s\S]*?SoulButton\s*\{[\s\S]*?objectName: "prismSoulArtifact"[\s\S]*?reader.selectSubject\("artifact"\)/);
     assert.match(reader, /visible: reader.sizeLevel === 0\s+enabled: visible && !reader.tesseractOpen/);

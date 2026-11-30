@@ -18,7 +18,7 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
     assert.match(button,/idleBorderColor: Colors\.white/);
     assert.match(button,/hoverBorderColor: Colors\.white/);
     assert.match(button,/idleBorderWidth: 1/);
-    assert.match(dock,/readonly property color projectorBorderColor: prismButton\.idleBorderColor/);
+    assert.match(dock,/readonly property color projectorBorderColor: projectorButton\\.idleBorderColor/);
     assert.match(shell,/projectorBorderColor: projectorDock\.projectorBorderColor/);
     assert.match(widget,/property color projectorBorderColor: Colors\.white/);
     assert.match(widget,/borderColor: root\.projectorBorderColor/);
@@ -139,7 +139,7 @@ test("diagnostics button opens and closes an actual index within this widget",()
     assert.match(widget,/diagnosticsOpen: root\.indexOpen/);
     assert.match(widget,/onToggleRequested: root\.indexOpen = !root\.indexOpen/);
     assert.match(widget,/objectName: "prismPlacementIndex"/);
-    assert.match(widget,/visible: root\.indexOpen/);
+    assert.match(widget,/visible: root\.helpPage === "prism" && root\.indexOpen/);
     assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) \{\s*indexOpen = false;\s*tesseractOpen = false;/);
     assert.match(widget,/model: root\.registeredLocations/);
     assert.match(widget,/text: modelData\.name/);

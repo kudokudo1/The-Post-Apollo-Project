@@ -40,6 +40,13 @@ try:
     assert run("deleteFolder",{"ident":"f1","revision":2,"confirmed":True})["ok"]
     assert run("delete",{"ident":"n3","revision":6,"confirmed":True})["ok"]
     assert run("detail",{"ident":"n3"})["result"] is None
+
+    view=run("editorView",{"ident":None})["result"]
+    assert len(view["items"])==2 and view["detail"] is None
+    assert all("body" not in row and "tags" in row and "links" in row for row in view["items"])
+    view=run("editorView",{"ident":"n1"})["result"]
+    assert view["detail"]["id"]=="n1" and "🌲" in view["detail"]["body"]
+
     assert run("catalog",{"after":0,"limit":10},"/tmp/notes.db")["error"]=="DISPOSABLE_FIXTURE_REQUIRED"
     assert run("detail",{"ident":"n1","unexpected":True})["error"]=="INVALID_ARGUMENTS"
 finally:
@@ -47,3 +54,11 @@ finally:
 for path in ("shell.qml","widgets/TasksW.qml","services/hub/ApolloHubNotesStore.qml"):
     assert "NotesRecordBridgeFixture" not in (ROOT/path).read_text()
 print("N3d actual subprocess operations and fixture-only boundary PASS")
+
+for pth in ("shell.qml","widgets/TasksW.qml","services/hub/ApolloHubNotesStore.qml"):
+    assert "NotesRecordEditorAdapter" not in (ROOT/pth).read_text()
+adapter=(ROOT/"services/hub/NotesRecordEditorAdapter.qml").read_text()
+assert "COMMIT_READBACK_MISMATCH" in adapter and "liveWriteReady: false" in adapter
+assert "NotesRecordBridgeFixture {" in adapter and "FileView {" not in adapter
+harness=(ROOT/"NotesRecordEditorHarnessN3f.qml").read_text()
+assert "ApolloHubNotesMini {" in harness and "notesStore:records" in harness

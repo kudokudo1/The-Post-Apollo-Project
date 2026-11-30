@@ -1,6 +1,6 @@
 .pragma library
 var MAX_FRAME=8*1024*1024;
-var READS=["catalog","detail","search","folders","relationships"];
+var READS=["editorView","catalog","detail","search","folders","relationships"];
 var WRITES=["create","edit","move","metadata","links","delete","createFolder","renameFolder","deleteFolder"];
 function idle() {return {active:false,serial:0,locked:false};}
 function begin(old,operation,args,path) {

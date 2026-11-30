@@ -5,8 +5,8 @@ const fs=require("node:fs");
 const path=require("node:path");
 const vm=require("node:vm");
 const base=path.resolve(__dirname,"../..");
-const dock=fs.readFileSync(path.join(base,"modules/PrismDock.qml"),"utf8");
-const panel=fs.readFileSync(path.join(base,"widgets/PrismW.qml"),"utf8");
+const dock=fs.readFileSync(path.join(base,"modules/ProjectorDock.qml"),"utf8");
+const panel=fs.readFileSync(path.join(base,"widgets/ProjectorW.qml"),"utf8");
 const shell=fs.readFileSync(path.join(base,"shell.qml"),"utf8");
 const trash=fs.readFileSync(path.join(base,"modules/Trash.qml"),"utf8");
 const tasks=fs.readFileSync(path.join(base,"widgets/TasksW.qml"),"utf8");
@@ -14,16 +14,16 @@ const sizing=fs.readFileSync(path.join(base,"widgets/TasksChassisPolicy.js"),"ut
 const policy=vm.createContext({});
 vm.runInContext(sizing.replace(/^\s*\.pragma library\s*/,""),policy);
 
-test("Prism dock binds its open state to one real widget, not a cosmetic preview",()=>{
+test("Projector dock binds its open state to one real widget, not a cosmetic preview",()=>{
     assert.match(dock,/PanelWindow\s*\{/);
-    assert.match(dock,/PrismButton\s*\{/);
-    assert.match(dock,/objectName: "postApolloPrismButton"/);
-    assert.match(dock,/selected: prismDock\.menuOpen/);
-    assert.match(dock,/onLeftClicked: prismDock\.toggleRequested\(\)/);
-    assert.match(shell,/menuOpen: prismWindow\.menuOpen/);
-    assert.match(shell,/onToggleRequested: prismWindow\.toggle\(\)/);
-    assert.match(shell,/PrismW\s*\{/);
-    assert.ok(shell.indexOf("PrismW {")>shell.indexOf("PrismDock {"));
+    assert.match(dock,/ProjectorButton\s*\{/);
+    assert.match(dock,/objectName: "postApolloProjectorButton"/);
+    assert.match(dock,/selected: projectorDock\.menuOpen/);
+    assert.match(dock,/onLeftClicked: projectorDock\.toggleRequested\(\)/);
+    assert.match(shell,/menuOpen: projectorWindow\.menuOpen/);
+    assert.match(shell,/onToggleRequested: projectorWindow\.toggle\(\)/);
+    assert.match(shell,/ProjectorW\s*\{/);
+    assert.ok(shell.indexOf("ProjectorW {")>shell.indexOf("ProjectorDock {"));
     assert.match(panel,/function toggle\(\) \{[\s\S]*?if \(menuOpen && keepOpen\) return false;\s*menuOpen = !menuOpen;/);
     assert.match(panel,/onCloseRequested: root\.requestClose\(true\)/);
     assert.match(panel,/Keys\.onEscapePressed/);
@@ -37,7 +37,7 @@ test("Prism stays beside the original Trash dock with no new input stealing",()=
     assert.match(dock,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
     assert.equal((73+10)-(10+15+50),8);
     assert.equal(10+(70-(10+50)),20);
-    assert.match(dock,/mask: Region\s*\{\s*item: prismButton/);
+    assert.match(dock,/mask: Region\s*\{\s*item: projectorButton/);
     assert.match(panel,/visible: true/);
     assert.match(panel,/mask: Region\s*\{/);
     assert.match(panel,/width: root\.menuOpen \? root\.frameWidth : 0/);
@@ -76,7 +76,7 @@ test("To-do's exact portrait levels and sizing function own Prism geometry",()=>
     assert.match(panel,/onCloseRequested: root\.tesseractOpen = false/);
 });
 
-test("Prism inherits Trash's actual 165-pixel vertical reserve",()=>{
+test("Projector inherits Trash's actual 165-pixel vertical reserve",()=>{
     assert.match(trash,/readonly property int fullHeightReserve: 70 \+ 10 \+ 85/);
     assert.match(shell,/fullHeightReserve: trashWindow\.fullHeightReserve/);
     assert.match(panel,/Math\.max\(1, usableScreenHeight - fullHeightReserve\)/);
@@ -93,7 +93,7 @@ test("Prism inherits Trash's actual 165-pixel vertical reserve",()=>{
     }
 });
 
-test("Full Prism uses standard window controls but claims no invented dictionary",()=>{
+test("Full Projector uses standard window controls but claims no invented dictionary",()=>{
     assert.match(panel,/WindowPanelFrame\s*\{/);
     assert.match(panel,/ResizeCubeButton\s*\{/);
     assert.match(panel,/CloseButton\s*\{/);

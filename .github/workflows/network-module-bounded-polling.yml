@@ -1,0 +1,17 @@
+name: Network module bounded polling
+on:
+  pull_request:
+    paths:
+      - 'modules/Network.qml'
+      - 'modules/NetworkReadPolicy.js'
+      - 'tests/network/test_network_read_policy.cjs'
+      - '.github/workflows/network-module-bounded-polling.yml'
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/network/test_network_read_policy.cjs

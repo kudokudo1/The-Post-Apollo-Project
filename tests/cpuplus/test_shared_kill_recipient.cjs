@@ -1354,77 +1354,42 @@ test("K8b3: restart observes original exit and refuses duplicate replacement on 
 });
 
 
-test("P2: process snapshot reads procfs I/O counters once with legacy first-key semantics", () => {
-    const telemetry = read("services/system/ProcessTelemetry.qml");
-    const os = require("node:os");
-    const cp = require("node:child_process");
-    const fixture = require("node:fs");
-    const program = '$1=="read_bytes:" && !got_read {read=$2; got_read=1} '
-        + '$1=="write_bytes:" && !got_write {write=$2; got_write=1} '
-        + 'END {print read " " write}';
-    const sourceLiteral = program.replaceAll('"', '\\"');
-    assert.ok(telemetry.replace(/"\s*\+\s*"/g, "").includes("awk '" + sourceLiteral + "' /proc/$pid/io"),
-        "compiled shell command retains both exact I/O counters in one awk invocation");
-    const snapshotBody = telemetry.slice(telemetry.indexOf("    function refreshSnapshot() {"),
-        telemetry.indexOf("    function parseSnapshot(output) {"));
-    assert.equal((snapshotBody.match(/\/proc\/\$pid\/io/g) || []).length, 1);
-    assert.match(telemetry, /readb=\$\{io_pair%% \*\}; writeb=\$\{io_pair#\* \};/);
-    assert.doesNotMatch(telemetry, /(?:readb|writeb)=\$\(awk/);
-    const dir = fixture.mkdtempSync(path.join(os.tmpdir(), "cpuplus-proc-io-"));
-    try {
-        const cases = [
-            ["read_bytes: 100\nwrite_bytes: 200\n", ["100", "200"]],
-            ["write_bytes: 20\nread_bytes: 10\n", ["10", "20"]],
-            ["rchar: 90\nread_bytes: 9\nread_bytes: 999\nwrite_bytes: 22\nwrite_bytes: 30\n", ["9", "22"]],
-            ["rchar: 0\nsyscr: 0\n", ["", ""]],
-            ["write_bytes: 5\n", ["", "5"]],
-            ["read_bytes: 0\n", ["0", ""]],
-            ["read_bytes: 0\nwrite_bytes: 0\n", ["0", "0"]],
-        ];
-        const ioPath = path.join(dir, "io");
-        for (const [content, expected] of cases) {
-            fixture.writeFileSync(ioPath, content);
-            const result = cp.spawnSync("awk", [program, ioPath], {encoding: "utf8"});
-            assert.equal(result.status, 0, result.stderr);
-            assert.deepStrictEqual(result.stdout.replace(/\n+$/, "").split(" "), expected);
-            for (let i=0; i<expected.length; ++i) {
-                const key = i===0 ? "read_bytes" : "write_bytes";
-                const original = cp.spawnSync("awk", ['$1=="' + key + ':" {print $2; exit}', ioPath],{encoding:"utf8"});
-                assert.equal(original.status,0);
-                assert.equal(expected[i], original.stdout.trim());
-            }
-        }
-    } finally {
-        fixture.rmSync(dir, {recursive:true,force:true});
-    }
-});
-
-
-test("P6: census stat parser handles closing parentheses and rejects truncated counters", () => {
+test("P1.1: census uses one child and preserves procfs counter and birth semantics", () => {
     const telemetry=read("services/system/ProcessTelemetry.qml");
-    const fs=require("node:fs"), os=require("node:os"), cp=require("node:child_process");
-    const begin=telemetry.indexOf("snapshotProcess.exec([");
-    const end=telemetry.indexOf("]);",begin);
-    const cmd=new Function("return "+telemetry.slice(begin+"snapshotProcess.exec(".length,end+1)+";")()[2];
-    const match=cmd.match(/stat_pair=\$\(awk '([^']+)' \/proc\/\$pid\/stat/);
-    assert.ok(match,"actual census awk command");
-    const dir=fs.mkdtempSync(path.join(os.tmpdir(),"cpuplus-pidstat-"));
-    try {
-        const fields=Array.from({length:34},(_,i)=>String(i+2));
-        fields[0]="S"; fields[11]="1234"; fields[12]="2026"; fields[19]="7812345";
-        const file=path.join(dir,"stat");
-        const run=content=>{
-            fs.writeFileSync(file,content);
-            const result=cp.spawnSync("awk",[match[1],file],{encoding:"utf8",timeout:5000});
-            assert.equal(result.status,0,result.stderr);return result.stdout.trim();
-        };
-        for(const comm of ["quickshell","normal app name","odd)rest","name ) with spaces"])
-            assert.equal(run("123 ("+comm+") "+fields.join(" ")+"\n"),"3260 7812345");
-        assert.equal(run("444 (test) S 4 5 6\n"),"");
-        assert.equal(run(""),"");
-        fields[11]="bad";
-        assert.equal(run("123 (invalid) "+fields.join(" ")+"\n"),"");
-    } finally {fs.rmSync(dir,{recursive:true,force:true});}
+    const begin=telemetry.indexOf("    function snapshotCensusScript()");
+    const end=telemetry.indexOf("    function snapshotOutputComplete(",begin);
+    assert.ok(begin>=0 && end>begin);
+    const script=new Function(telemetry.slice(begin,end)+"return snapshotCensusScript();")();
+    const launch=telemetry.slice(telemetry.indexOf("    function refreshSnapshot()"),begin);
+    assert.match(launch,/snapshotProcess\.exec\(\[\s*"\/usr\/bin\/python3", "-c", snapshotCensusScript\(\)/);
+    assert.doesNotMatch(launch,/"-lc"|awk/);
+    const harness=[
+        "import ast, io, types",
+        "tree=ast.parse(source)",
+        "calls=[n for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id=='subprocess']",
+        "assert len(calls)==1 and calls[0].func.attr=='run'",
+        "ns={'__name__':'fixture'}; exec(source,ns)",
+        "pairs=[(b'read_bytes: 100\\nwrite_bytes: 200\\n',(b'100',b'200')),(b'write_bytes: 20\\nread_bytes: 10\\n',(b'10',b'20')),(b'rchar: 90\\nread_bytes: 9\\nread_bytes: 999\\nwrite_bytes: 22\\nwrite_bytes: 30\\n',(b'9',b'22')),(b'rchar: 0\\nsyscr: 0\\n',(b'-',b'-')),(b'write_bytes: 5\\n',(b'-',b'5')),(b'read_bytes: 0\\n',(b'0',b'-')),(b'read_bytes: 0\\nwrite_bytes: 0\\n',(b'0',b'0')),(b'read_bytes: x\\nwrite_bytes: 8\\n',(b'-',b'8'))]",
+        "for raw,expected in pairs: assert ns['io_pair'](raw)==expected",
+        "fields=[str(i+2).encode() for i in range(34)]; fields[0]=b'S'; fields[11]=b'1234'; fields[12]=b'2026'; fields[19]=b'7812345'",
+        "def stat(comm=b'normal'): return b'123 ('+comm+b') '+b' '.join(fields)+b'\\n'",
+        "for comm in (b'quickshell',b'normal app name',b'odd)rest',b'name ) with spaces'): assert ns['stat_pair'](stat(comm))==(b'3260',b'7812345')",
+        "for raw in (b'',b'444 (test) S 4 5 6\\n'): assert ns['stat_pair'](raw)==(b'-',b'0')",
+        "fields[11]=b'bad'; assert ns['stat_pair'](stat())==(b'-',b'0'); fields[11]=b'1234'",
+        "def exercise(final, expected):",
+        "    reads=iter([b'10.00',stat(),b'10.01',b'10.01',b'read_bytes: 5\\nwrite_bytes: 8\\n',b'10.02',final])",
+        "    ns['proc_read']=lambda path: next(reads)",
+        "    row=ns['sample'](b'123',b'1 user S ? 0 0 1 2 1 00:01 foo foo',b'100')",
+        "    assert row.split()[:6]==expected, row",
+        "    assert next(reads,None) is None",
+        "exercise(stat(),[b'@10.00:10.01:10.01:10.02',b'100',b'3260',b'5',b'8',b'123:7812345'])",
+        "other=stat().replace(b'7812345',b'7812346'); exercise(other,[b'@10.00:10.01:10.01:10.02',b'100',b'-',b'-',b'-',b'123:0'])",
+        "exercise(b'',[b'@10.00:10.01:10.01:10.02',b'100',b'-',b'-',b'-',b'123:0'])",
+        "print('CENSUS_PROCFS_PARITY_PASS')"
+    ].join("\n");
+    const run=require("node:child_process").spawnSync("/usr/bin/python3",["-c","import sys\nsource=sys.argv[1]\n"+harness,script],{encoding:"utf8",timeout:10000});
+    assert.equal(run.status,0,run.stderr);
+    assert.match(run.stdout,/CENSUS_PROCFS_PARITY_PASS/);
 });
 
 test("K8e2a detail sample preserves nice and sparse mask with identity guard",()=>{

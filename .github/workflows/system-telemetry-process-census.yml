@@ -1,0 +1,13 @@
+name: System telemetry process census
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'tests/cpuplus/test_system_telemetry_census.py'
+      - '.github/workflows/system-telemetry-process-census.yml'
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/cpuplus/test_system_telemetry_census.py

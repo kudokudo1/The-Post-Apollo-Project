@@ -1630,16 +1630,17 @@ assert 'os.kill(pid,' not in process_control
 for token in (
     'pidToken.indexOf(":")',
     'startTicks: Number.isSafeInteger(startTicks)',
-    'ticks=${stat_pair%% *}',
-    'start=${stat_pair#* }',
-    '($12+$13), $20',
-    'NF>=20',
-    'birth_tail=${birth_raw##*) }',
-    '$20',
+    'def stat_pair(raw):',
+    "raw.rpartition(b') ')",
+    'int(f[11])+int(f[12])',
+    'len(f) < 20',
+    "f[i].isdigit() for i in (11,12,19)",
+    "final_birth != birth",
+    "ticks, birth, rb, wb = b'-', b'0', b'-', b'-'",
 ):
     assert token in telemetry, f"AppControl birth token missing {token}"
-assert ('stat_pair=$(sed' in telemetry or 'stat_pair=$(awk' in telemetry), \
-    "AppControl must collect process birth ticks from /proc/PID/stat"
+assert "stat_pair(proc_read(root+'/stat'))" in telemetry, \
+    "AppControl must collect and recheck process birth ticks from /proc/PID/stat"
 for token in (
     'property var processActionGate: null',
     'processActionGate: hub.processActionGate',

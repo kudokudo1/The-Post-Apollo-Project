@@ -25,6 +25,8 @@ MODEL describes architecture, ownership, contracts, services, and subsystem rela
 
 **Navigation / classification only.** These links identify contracts in their *current* paths; they do not rename, certify, relocate or supersede the originals.
 
+- **Post Apollo adaptive self-observation (proposed, documentation only):** [Internal resource attribution, six measurement policies, pre-event flight recorder, hard budgets and anti-thrashing](./contracts/adaptive-self-observation-v0.md). Extends CPU++/App Control optimization roadmap; no runtime activation or implementation assignment.
+
 - **Hologram / universal Post-Apollo experience (operator-directed vision; proposed architecture and roadmap):** [Light + Space + Soul, system-wide themes, spatial profiles, motion, materials, sounds, native/translated consumers and staged acceptance](./contracts/hologram-experience-architecture-roadmap-v0.md). Documentation only; existing Tesseract/Stage Director/TimeW ownership preserved.
 
 - **CPU++ Memory Management master roadmap (operator-requested requirements; staged plan):** [CAP / POL / PROC / AUTO / DIAG / PROF, live composition, durable adjustment queue, notifications, protected authorization and recovery](./contracts/cpuplus-memory-management-roadmap.md). Distinguishes merged, operator-observed and pending work; no new runtime authority.

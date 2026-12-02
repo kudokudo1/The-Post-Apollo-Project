@@ -102,21 +102,20 @@ test('census requires producer success marker and does not mistake partial outpu
   assert.equal(complete(marker+'\npartial'),false);
   assert.equal(complete('row\n'+marker+'\n'),true);
   // Exercise the actual producer command with a controlled failing ps.
-  const startExec=source.indexOf('snapshotProcess.exec([');
-  const endExec=source.indexOf(']);',startExec);
-  assert.ok(startExec>=0&&endExec>startExec);
-  const cmd=new Function('return '+source.slice(startExec+'snapshotProcess.exec('.length,endExec+1)+';')();
+  const begin=source.indexOf('    function snapshotCensusScript()');
+  const finish=source.indexOf('    function snapshotOutputComplete(',begin);
+  const script=new Function(source.slice(begin,finish)+'return snapshotCensusScript();')();
   const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'census-failure-'));
   try {
     const ps=path.join(dir,'ps');
     fs.writeFileSync(ps,'#!/bin/sh\nprintf "%s\\n" "999999999 1 user S ? 0 0 0 0 1 00:00 fixture fixture"\nexit 1\n',{mode:0o700});
-    const run=spawnSync('/bin/sh',['-c',cmd[2]],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
-    assert.equal(run.status,0,run.stderr);
-    assert.ok(run.stdout.length>0);
+    const run=spawnSync('/usr/bin/python3',['-c',script],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
+    assert.notEqual(run.status,0);
     assert.equal(complete(run.stdout),false);
     fs.writeFileSync(ps,'#!/bin/sh\nprintf "%s\\n" "999999999 1 user S ? 0 0 0 0 1 00:00 fixture fixture"\nexit 0\n',{mode:0o700});
-    const ok=spawnSync('/bin/sh',['-c',cmd[2]],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
+    const ok=spawnSync('/usr/bin/python3',['-c',script],{encoding:'utf8',timeout:10000,env:{...process.env,PATH:dir+':'+process.env.PATH}});
     assert.equal(ok.status,0,ok.stderr);assert.equal(complete(ok.stdout),true);
+    assert.match(ok.stdout,/^-?@[^ ]+ \d+ - - - 999999999:0 1 user/m);
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
 test('census IO availability resets across denied observations and counter resets',()=>{

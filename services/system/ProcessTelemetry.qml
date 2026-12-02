@@ -255,40 +255,63 @@ Scope {
         snapshotError = "";
 
         snapshotProcess.exec([
-            "/bin/sh",
-            "-lc",
-            "clk=$(getconf CLK_TCK 2>/dev/null || printf 100); "
-            + "{ LC_ALL=C ps -eo "
-            + "pid=,ppid=,user=,stat=,tty=,pcpu=,pmem=,rss=,vsz=,nlwp=,etime=,comm=,args= "
-            + "--sort=-pcpu && printf '%s\\n' '__POST_APOLLO_CENSUS_COMPLETE__'; } | "
-            + "while read -r pid rest; do "
-            + "[ -n \"$pid\" ] || continue; "
-            + "if [ \"$pid\" = '__POST_APOLLO_CENSUS_COMPLETE__' ]; then printf '%s\\n' \"$pid\"; continue; fi; "
-            // Preserve the same stat field extraction without a sed child
-            // and pipe for every PID in every live process snapshot.
-            + "read -r cb unused < /proc/uptime || cb=-; "
-            + "stat_pair=$(awk '{if (!sub(/^.*[)] /, \"\")) next; "
-            + "if (NF>=20 && $12~/^[0-9]+$/ && $13~/^[0-9]+$/ && $20~/^[0-9]+$/ && $20>0) printf \"%.0f %s\\n\", ($12+$13), $20}' /proc/$pid/stat 2>/dev/null); "
-            + "read -r ce unused < /proc/uptime || ce=-; "
-            + "ticks=${stat_pair%% *}; start=${stat_pair#* }; "
-            // One read and one awk per PID instead of separate reads/processes
-            // for the two I/O counters. Keep first-key semantics and the
-            // first-key semantics; '-' preserves unavailable raw observations.
-            + "read -r ib unused < /proc/uptime || ib=-; "
-            + "io_pair=$(awk '$1==\"read_bytes:\" && !got_read {read=$2; got_read=1} "
-            + "$1==\"write_bytes:\" && !got_write {write=$2; got_write=1} "
-            + "END {print read \" \" write}' /proc/$pid/io 2>/dev/null); "
-            + "read -r ie unused < /proc/uptime || ie=-; "
-            + "readb=${io_pair%% *}; writeb=${io_pair#* }; "
-            // Recheck birth after I/O with a shell builtin, no added child.
-            + "birth_raw=; IFS= read -r birth_raw 2>/dev/null < /proc/$pid/stat || birth_raw=; "
-            + "birth_tail=${birth_raw##*) }; set -f; set -- $birth_tail; set +f; "
-            + "if [ \"$#\" -lt 20 ] || [ \"$birth_tail\" = \"$birth_raw\" ] || [ \"${20}\" != \"$start\" ]; then ticks=-; start=0; readb=-; writeb=-; fi; "
-            + "printf '@%s:%s:%s:%s ' \"$cb\" \"$ce\" \"$ib\" \"$ie\"; "
-            + "printf '%s %s %s %s %s %s\\n' \"$clk\" \"${ticks:--}\" "
-            + "\"${readb:--}\" \"${writeb:--}\" \"$pid:${start:-0}\" \"$rest\"; "
-            + "done"
+            "/usr/bin/python3", "-c", snapshotCensusScript()
         ]);
+    }
+
+    // P1.1: bounded one-shot reader, no login shell or per-PID subprocess.
+    // Keep the existing wire format, boot-clock brackets and birth recheck.
+    function snapshotCensusScript() {
+        return "import os, subprocess, sys\n"
+             + "def proc_read(path):\n"
+             + "    try:\n"
+             + "        with open(path, 'rb') as f:\n"
+             + "            return f.read()\n"
+             + "    except OSError:\n"
+             + "        return b''\n"
+             + "def clock():\n"
+             + "    parts = proc_read('/proc/uptime').split()\n"
+             + "    return parts[0] if parts else b'-'\n"
+             + "def stat_pair(raw):\n"
+             + "    _, sep, tail = raw.rpartition(b') ')\n"
+             + "    f = tail.split()\n"
+             + "    if not sep or len(f) < 20 or not all(f[i].isdigit() for i in (11,12,19)) or int(f[19]) <= 0:\n"
+             + "        return b'-', b'0'\n"
+             + "    return str(int(f[11])+int(f[12])).encode('ascii'), f[19]\n"
+             + "def io_pair(raw):\n"
+             + "    found = {}\n"
+             + "    for line in raw.split(b'\\n'):\n"
+             + "        f = line.split()\n"
+             + "        if f and f[0] in (b'read_bytes:', b'write_bytes:') and f[0] not in found:\n"
+             + "            found[f[0]] = f[1] if len(f) > 1 and f[1].isdigit() else b'-'\n"
+             + "    return found.get(b'read_bytes:', b'-'), found.get(b'write_bytes:', b'-')\n"
+             + "def sample(pid, rest, clk):\n"
+             + "    root = '/proc/' + pid.decode('ascii')\n"
+             + "    cb = clock()\n"
+             + "    ticks, birth = stat_pair(proc_read(root+'/stat'))\n"
+             + "    ce = clock()\n"
+             + "    ib = clock()\n"
+             + "    rb, wb = io_pair(proc_read(root+'/io'))\n"
+             + "    ie = clock()\n"
+             + "    _, final_birth = stat_pair(proc_read(root+'/stat'))\n"
+             + "    if birth == b'0' or final_birth != birth:\n"
+             + "        ticks, birth, rb, wb = b'-', b'0', b'-', b'-'\n"
+             + "    return b'@'+b':'.join((cb,ce,ib,ie))+b' '+b' '.join((clk,ticks,rb,wb,pid+b':'+birth,rest))\n"
+             + "def census():\n"
+             + "    try:\n"
+             + "        clk = str(os.sysconf('SC_CLK_TCK')).encode('ascii')\n"
+             + "    except (OSError, ValueError):\n"
+             + "        clk = b'100'\n"
+             + "    # One child for the existing ps metadata; all procfs reads are in-process.\n"
+             + "    result = subprocess.run(['ps','-eo','pid=,ppid=,user=,stat=,tty=,pcpu=,pmem=,rss=,vsz=,nlwp=,etime=,comm=,args=','--sort=-pcpu'], stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL='C'), check=True, timeout=5)\n"
+             + "    out = sys.stdout.buffer\n"
+             + "    for line in result.stdout.split(b'\\n'):\n"
+             + "        f = line.strip().split(None, 1)\n"
+             + "        if len(f) == 2 and f[0].isdigit():\n"
+             + "            out.write(sample(f[0], f[1], clk)+b'\\n')\n"
+             + "    out.write(b'__POST_APOLLO_CENSUS_COMPLETE__\\n')\n"
+             + "if __name__ == '__main__':\n"
+             + "    census()\n";
     }
 
     function snapshotOutputComplete(output) {

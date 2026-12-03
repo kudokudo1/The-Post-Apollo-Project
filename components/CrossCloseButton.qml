@@ -29,6 +29,12 @@ ActionButton {
     readonly property int recommendedRightInset: 10
     readonly property int recommendedVerticalClearance: 12
 
+    // ROLLBACK: this label is the ONLY place the close glyph is defined.
+    // Every migrated close control uses this component with no per-caller
+    // glyph override, so changing this one line to "\u00D7" reverts every
+    // close button to the multiplication-sign glyph (the optical offset below
+    // follows the glyph and drops to 0). Size and press colors stay; for the
+    // full old CloseButton look, revert the migration commit instead.
     // U+0F12 TIBETAN MARK RGYA GRAM SHAD + U+FE0E VARIATION SELECTOR-15
     // (text style). Kept as escapes so no editor strips the selector.
     label: "\u0F12\uFE0E"
@@ -38,7 +44,8 @@ ActionButton {
     // on the glyph's ink, which sits low. With the 20/34 glyph, -2px at 34px
     // puts the ink centre on the frame centre (offscreen measurement).
     // Tuned to the Jomolhari fallback only; see issue #3322.
-    labelCenterOffsetY: -Math.round(width * 2 / 34)
+    labelCenterOffsetY:
+        label.charCodeAt(0) === 0x0F12 ? -Math.round(width * 2 / 34) : 0
     acceptedButtons: Qt.LeftButton
     Accessible.name: "Close"
 

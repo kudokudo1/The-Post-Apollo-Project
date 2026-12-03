@@ -103,7 +103,7 @@ Rectangle {
                 onResizeStepRequested: delta => root.resizeBy(delta)
                 onMenuRequested: root.headerManagementRequested()
             }
-            CloseButton {
+            CrossCloseButton {
                 id: close
                 objectName: root.closeObjectName
                 width: 26

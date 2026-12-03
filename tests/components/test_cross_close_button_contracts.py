@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Source contract for the ༒ CrossCloseButton (stock red ActionButton recipe).
 
-This intentionally does NOT migrate any existing × callers.
+Callers migrated from CloseButton must not override the glyph.
 """
 from pathlib import Path
 import re
@@ -26,7 +26,6 @@ for value in (
     "recommendedRightInset: 10",
     "recommendedVerticalClearance: 12",
     "labelPixelSize: Math.round(width * 20 / 34)",
-    "labelCenterOffsetY: -Math.round(width * 2 / 34)",
     "contentPadding: 4",
     "acceptedButtons: Qt.LeftButton",
     'Accessible.name: "Close"',
@@ -38,6 +37,24 @@ for value in (
 # Exact code points, written as escapes so no editor strips U+FE0E.
 assert re.search(r'(?m)^\s*label:\s*"\\u0F12\\uFE0E"\s*$', CROSS), "label escapes"
 assert chr(0x0F12) not in CROSS and chr(0xFE0E) not in CROSS, "label must stay escaped"
+# Rollback: the glyph is defined once (the label line), the comment says how
+# to revert, and the optical offset follows the glyph instead of the type.
+assert CROSS.count("\\u0F12") == 1, "glyph must be defined only in the label"
+has("ROLLBACK:")
+has("labelCenterOffsetY:\n        label.charCodeAt(0) === 0x0F12 ? -Math.round(width * 2 / 34) : 0")
+
+# Migrated callers never override the glyph (one-line rollback stays true).
+for scope in ("widgets", "modules", "components"):
+    for path in sorted((ROOT / scope).rglob("*.qml")):
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"CrossCloseButton\s*\{", text):
+            depth, i = 1, match.end()
+            while depth and i < len(text):
+                depth += {"{": 1, "}": -1}.get(text[i], 0)
+                i += 1
+            block = text[match.end():i]
+            assert not re.search(r"(?m)^\s*label\s*:", block), (
+                f"{path.relative_to(ROOT)}: per-caller glyph override")
 
 # Stock red recipe plus exactly two override groups: the hover glyph, and the
 # red-button press colors. Pressed glyph (stock black) and every opacity stay

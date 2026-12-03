@@ -1595,7 +1595,7 @@ test("U8a CPU++ red X closes through the established lifecycle while glow probe 
   const close=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
     cpu.indexOf("id: modeRailHeaderLine"));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/anchors\.topMargin: 4/);
   assert.match(close,/anchors\.rightMargin: 10/);
   assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);
@@ -1812,7 +1812,7 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.match(cpu,/internetStatus\.code==="online" \? Colors\.omnitrix/);
   assert.match(cpu,/internetStatus\.code==="offline" \? Colors\.red/);
   assert.match(cpu,/internetStatus\.code==="limited" \? Colors\.orange : Colors\.cyan/);
-  assert.match(cpu,/CloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(cpu,/onCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.doesNotMatch(cpu,/id: cpuPlusCloseMouse/);
   const header=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
@@ -1918,7 +1918,7 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   const close=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
     cpu.indexOf("id: cpuPlusInternetIndicator"));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/anchors\.topMargin: 4/);
   assert.match(close,/anchors\.rightMargin: 10/);
   assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);
@@ -1929,8 +1929,8 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   assert.match(shared,/contentGlowPressedOpacity: 1\.0/);
   assert.match(shared,/softGlowPressedOpacity: 1\.0/);
   assert.match(shared,/wideGlowPressedOpacity: 1\.0/);
-  assert.match(hospital,/CloseButton \{\s+id: hospitalCloseButton/);
-  assert.match(git,/SharedComponents\.CloseButton \{\s+id: gitCloseButton/);
+  assert.match(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
+  assert.match(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
   assert.match(cpu,/anchors\.top: cpuPlusCloseButton\.bottom/);
   assert.match(cpu,/anchors\.topMargin: 3[\s\S]*?height: 2[\s\S]*?color: Colors\.cyan/);
   assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
@@ -2002,7 +2002,7 @@ test("U9b canonical CPU++ close preserves red identity, click and divider cleara
   const close=cpu.slice(cpu.indexOf('id: cpuPlusCloseButton'),
     cpu.indexOf('id: cpuPlusInternetIndicator'));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/anchors\.topMargin: 4/);
   assert.match(close,/anchors\.rightMargin: 10/);
   assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);

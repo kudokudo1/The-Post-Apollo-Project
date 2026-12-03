@@ -42,7 +42,7 @@ test("header preserves the requested right-to-left single-row control order",()=
         last=at;
     }
     assert.doesNotMatch(header,/controlWidth|expandPrismButton|collapsePrismButton/);
-    for(const type of ["CloseButton","ReloadButton","DiagnosticsDockButton","ResizeCubeButton"]) {
+    for(const type of ["CrossCloseButton","ReloadButton","DiagnosticsDockButton","ResizeCubeButton"]) {
         const block=header.match(new RegExp("\\b"+type+"\\s*\\{([\\s\\S]*?)\\n\\s*\\}"));
         assert.ok(block,type);
         assert.doesNotMatch(block[1],/\b(?:width|height|iconScale)\s*:/);

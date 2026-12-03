@@ -3241,7 +3241,7 @@ PanelWindow {
                     onReloadRequested: timew.toggleResyncPopup()
                 }
 
-                CloseButton {
+                CrossCloseButton {
                     id: closeButton
                     Accessible.name: "Close Clock menu"
                     onCloseRequested: timew.menuOpen = false

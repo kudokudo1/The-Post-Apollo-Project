@@ -962,7 +962,7 @@ PanelWindow {
             // Finance is the first visual pilot of the shared 17:16 ×.
             // Preserve the existing status gap and header placement; only
             // presentation/input comes from the reusable CloseButton.
-            CloseButton {
+            CrossCloseButton {
                 id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: 10

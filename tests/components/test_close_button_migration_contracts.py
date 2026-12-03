@@ -41,9 +41,9 @@ assert "id: closeTrashButton" in trash and "width: 30" in trash
 # ReloadButton joins the same header row without displacing the Close ×.
 # The title width follows actual siblings instead of a stale fixed deduction.
 assert "id: trashHeaderRow" in trash
-assert "collapseTrashButton.width - expandTrashButton.width" in trash
+assert "- trashResizeCube.width\n" in trash  # one Tesseract replaced the pair
 assert "trashLiveIndicator.width - trashHeaderReloadButton.width" in trash
-assert "closeTrashButton.width - trashHeaderRow.spacing * 5" in trash
+assert "closeTrashButton.width - trashHeaderRow.spacing * 4" in trash
 camera = (ROOT / "widgets/CameraW.qml").read_text(encoding="utf-8")
 assert "cameraCloseButton.width" in camera
 assert 'label: "X"' not in camera

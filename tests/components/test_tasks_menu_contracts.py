@@ -32,18 +32,18 @@ assert "function expandChassis()" in MENU
 assert "function collapseChassis()" in MENU
 assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);" in MENU
 assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);" in MENU
-assert "id: collapseChassisButton" in MENU
-assert "id: expandChassisButton" in MENU
-assert MENU.count("ResizeButton {") == 2
-assert 'direction: "down"' in MENU and 'direction: "up"' in MENU
-assert 'available: root.chassisLevel !== "compact"' in MENU
-assert 'available: root.chassisLevel !== "large"' in MENU
-assert "onResizeRequested: function(delta)" in MENU
-assert "if (delta !== -1)" in MENU and "if (delta !== 1)" in MENU
+# One Tesseract replaced the down/up pair; each direction keeps its limit.
+assert "id: tasksResizeCube" in MENU
+assert MENU.count("ResizeButton {") == 0
+assert MENU.count("ResizeCubeButton {") == 1
+assert "managementEnabled: true" in MENU
+assert 'canShrink: root.chassisLevel !== "compact"' in MENU
+assert 'canGrow: root.chassisLevel !== "large"' in MENU
+assert "onResizeStepRequested: (delta) => {" in MENU
+assert "if (delta > 0 && canGrow)" in MENU and "if (delta < 0 && canShrink)" in MENU
 assert "root.collapseChassis();" in MENU
 assert "root.expandChassis();" in MENU
-assert "anchors.right: collapseChassisButton.left" in MENU
-assert "anchors.right: expandChassisButton.left" in MENU
+assert "anchors.right: tasksResizeCube.left" in MENU
 assert "anchors.right: feedBadge.left" in MENU
 assert 'root.chassisLevel === "compact" ? 350' in MENU
 assert 'root.chassisLevel === "expanded" ? 480 : 640' in MENU

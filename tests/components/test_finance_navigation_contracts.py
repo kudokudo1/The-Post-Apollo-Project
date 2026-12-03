@@ -51,7 +51,8 @@ assert menu.count("ModeButton {") == 1
 assert menu.count("ActionButton {") == 25
 assert menu.count('keyboardActivationSignal: "leftClicked"') >= 2
 assert 'property string selectorPreviewActive: "a"' in menu
-assert menu.count("ResizeButton {") == 2
+assert menu.count("ResizeButton {") == 0
+assert menu.count("ResizeCubeButton {") == 1
 assert menu.count("CloseButton {") == 1
 assert menu.count("MouseArea {") == 1
 backdrop = menu[menu.index("id: financeDiagnosticsBackdrop"):

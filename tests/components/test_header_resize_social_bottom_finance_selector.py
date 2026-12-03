@@ -87,7 +87,8 @@ for screen_height in (768, 900, 1080, 1440, 2160):
             assert 0 < git_frame <= screen_height
             assert 0 < cpu_outer <= screen_height
 
-# Header arrows ALWAYS precede the status indicator when one exists.
+# Header size controls (now one Tesseract each) ALWAYS precede the status
+# indicator when one exists.
 # Apollo has no LIVE badge: its controls precede EDIT and Close instead.
 def first(source,token):
     at=source.find(token)
@@ -95,27 +96,26 @@ def first(source,token):
     return at
 
 time_header=time.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
-assert first(time_header,"id: growTimeButton") < first(time_header,"id: stateIndicator")
-assert first(time_header,"id: shrinkTimeButton") < first(time_header,"id: stateIndicator")
+assert first(time_header,"id: timeResizeCube") < first(time_header,"id: stateIndicator")
 git_header=git.split("id: frame\n",1)[1].split("id: pageStatusText",1)[0]
-assert "id: shrinkGitButton" in git_header
-assert "id: growGitButton" in git_header
-# Place the LIVE badge after both controls inside one shared row.
-assert git_header.index("id: growGitButton") < git_header.index("width: 94")
+assert "id: gitResizeCube" in git_header
+# Place the LIVE badge after the size control inside one shared row.
+assert git_header.index("id: gitResizeCube") < git_header.index("width: 94")
 cpu_header=cpu.split("id: cpuPlusCloseButton",1)[1].split("id: cpuPlusInternetText",1)[0]
 assert "anchors.right: cpuPlusInternetIndicator.left" in cpu_header
-assert "anchors.right: growCpuButton.left" in cpu_header
+assert "id: cpuPlusResizeCube" in cpu_header
+assert "anchors.right: cpuPlusScanDiagnosticsButton.left" in cpu_header
 assert "anchors.right: cpuPlusCloseButton.left" in cpu_header
 apollo_header=apollo.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
-assert apollo_header.index("id: shrinkHubButton") < apollo_header.index("id: editButton")
-assert apollo_header.index("id: growHubButton") < apollo_header.index("id: editButton")
+assert apollo_header.index("id: hubResizeCube") < apollo_header.index("id: editButton")
 notifications_header=hub.split("id: header\n",1)[1].split("id: searchBox",1)[0]
 assert "anchors.right: storedCountNumber.left" in notifications_header
 assert "anchors.topMargin: 7" in notifications_header
-assert "direction: \"left\"" in notifications_header
-assert "direction: \"right\"" in notifications_header
-assert notifications_header.count("reverseHorizontalGrowth: true")==2
-assert notifications_header.index("id: widenNotificationButton") < notifications_header.index("id: narrowNotificationButton")
+assert "id: notificationResizeCube" in notifications_header
+# Width Tesseract: grow (+1) widens, shrink (-1) narrows.
+assert "root.stepWindowWidth(1);" in notifications_header
+assert "root.stepWindowWidth(-1);" in notifications_header
+assert "ResizeButton {" not in notifications_header
 assert "property bool reverseHorizontalGrowth: false" in shared
 assert 'direction === "left"' in shared
 assert 'direction === "up" || direction === "right"' in shared

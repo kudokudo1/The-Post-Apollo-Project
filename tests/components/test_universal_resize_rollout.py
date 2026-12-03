@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Source contract for native shared ResizeButton rollout, no production resizing.
+"""Source contract for the Tesseract (ResizeCubeButton) chassis rollout.
 
-Audit window chassis controls throughout modules/widgets/components and prove
-that each registered consumer retains its own direction, boundary and callback.
+Every former ResizeButton down/up (or narrow/widen) pair is now ONE managed
+ResizeCubeButton: left click / wheel up = grow, right click / wheel down =
+shrink, middle click / hold = menuRequested. Each cube keeps its owner's
+callbacks and gates each direction with that direction's former limit.
+ResizeButton.qml itself stays untouched as the rollback target.
 This intentionally does not replace chart navigation, download or scroll arrows.
 """
 from pathlib import Path
@@ -10,21 +13,23 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# (source, component id, semantic direction, enabled expression, owner callback)
+# (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("widgets/FinanceW.qml", "collapseChassisButton", "down", 'root.chassisLevel !== "compact"', "root.collapseChassis();"),
-    ("widgets/FinanceW.qml", "expandChassisButton", "up", 'root.chassisLevel !== "fullscreen"', "root.expandChassis();"),
-    ("widgets/TasksW.qml", "collapseChassisButton", "down", 'root.chassisLevel !== "compact"', "root.collapseChassis();"),
-    ("widgets/TasksW.qml", "expandChassisButton", "up", 'root.chassisLevel !== "large"', "root.expandChassis();"),
-    ("widgets/CameraW.qml", "cameraCollapseButton", "down", 'camera.chassisLevel !== "compact"', "camera.collapseChassis();"),
-    ("widgets/CameraW.qml", "cameraExpandButton", "up", 'camera.chassisLevel !== "fullscreen"', "camera.expandChassis();"),
-    ("modules/Trash.qml", "collapseTrashButton", "down", 'trashLauncher.chassisSize !== "compact"', "trashLauncher.stepChassis(-1);"),
-    ("modules/Trash.qml", "expandTrashButton", "up", 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(1);"),
-    ("widgets/weather/WeatherStationW.qml", "collapseChassisButton", "down", 'weatherStation.chassisLevel !== "compact"', "weatherStation.collapseChassis();"),
-    ("widgets/weather/WeatherStationW.qml", "expandChassisButton", "up", 'weatherStation.chassisLevel !== "fullscreen"', "weatherStation.expandChassis();"),
-    ("widgets/HospitalW.qml", "narrowHospitalButton", "left", "root.canNarrowHospital", "root.stepHospitalWidth(-1);"),
-    ("widgets/HospitalW.qml", "widenHospitalButton", "right", "root.canWidenHospital", "root.stepHospitalWidth(1);"),
+    ("widgets/FinanceW.qml", "financeResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "fullscreen"', "root.collapseChassis();", "root.expandChassis();"),
+    ("widgets/TasksW.qml", "tasksResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "large"', "root.collapseChassis();", "root.expandChassis();"),
+    ("widgets/CameraW.qml", "cameraResizeCube", 'camera.chassisLevel !== "compact"', 'camera.chassisLevel !== "fullscreen"', "camera.collapseChassis();", "camera.expandChassis();"),
+    ("modules/Trash.qml", "trashResizeCube", 'trashLauncher.chassisSize !== "compact"', 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(-1);", "trashLauncher.stepChassis(1);"),
+    ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
+    ("widgets/HospitalW.qml", "hospitalResizeCube", "root.canNarrowHospital", "root.canWidenHospital", "root.stepHospitalWidth(-1);", "root.stepHospitalWidth(1);"),
+    ("widgets/ApolloHubW.qml", "hubResizeCube", "hub.resizeLevel > 0", "hub.resizeLevel < hub.resizeSteps.length - 1", "hub.stepWindowSize(-1);", "hub.stepWindowSize(1);"),
+    ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
+    ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
+    ("widgets/GitW.qml", "gitResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowSize(-1);", "root.stepWindowSize(1);"),
+    ("widgets/TimeW.qml", "timeResizeCube", "timew.resizeLevel > 0", "timew.resizeLevel < timew.resizeSteps.length - 1", "timew.stepWindowSize(-1);", "timew.stepWindowSize(1);"),
+    ("widgets/notifications/NotificationsHubW.qml", "notificationResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowWidth(-1);", "root.stepWindowWidth(1);"),
+    ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
 )
+COMPACT_WIDTHS = {"modules/Trash.qml": "width: 28", "widgets/cpuplus/CpuPlusMemoryActuatorPane.qml": "width: 26"}
 
 
 def block_at_id(source, ident):
@@ -32,7 +37,7 @@ def block_at_id(source, ident):
     indices = [i for i, line in enumerate(lines) if line.strip() == f"id: {ident}"]
     assert len(indices) == 1, f"unique control {ident}: {len(indices)}"
     idx = indices[0]
-    assert idx > 0 and lines[idx - 1].strip() == "ResizeButton {", ident
+    assert idx > 0 and re.fullmatch(r"(?:\w+\.)?ResizeCubeButton \{", lines[idx - 1].strip()), ident
     start = idx - 1
     indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
     for end in range(idx + 1, len(lines)):
@@ -42,23 +47,28 @@ def block_at_id(source, ident):
 
 
 seen_sources = {}
-for path, ident, direction, enabled, callback in CONTROLS:
+for path, ident, can_shrink, can_grow, shrink, grow in CONTROLS:
     source = seen_sources.setdefault(path, (ROOT / path).read_text(encoding="utf-8"))
+    assert not re.search(r"(?m)^\s*(?:\w+\.)?ResizeButton \{", source), (path, "pair remains")
+    assert len(re.findall(r"(?m)^\s*(?:\w+\.)?ResizeCubeButton \{", source)) == 1, (path, "one cube")
     block = block_at_id(source, ident)
-    sign = -1 if direction in ("down", "left") else 1
-    assert f'direction: "{direction}"' in block, (path, ident, "direction")
-    assert enabled in block, (path, ident, "boundary")
-    assert "onResizeRequested: function(delta)" in block, (path, ident, "signal")
-    assert f"if (delta !== {sign})" in block, (path, ident, "sign guard")
-    assert callback in block, (path, ident, "owner callback")
-    assert "onLeftClicked:" not in block, (path, ident)
-    assert not re.search(r'(?m)^\s*(?:label|accentColor|height):', block), (path, ident, "shared presentation override")
-    if path == "modules/Trash.qml":
-        assert "width: 28" in block, (path, ident, "compact width")
+    assert "managementEnabled: true" in block, (path, ident, "management gestures")
+    assert f"readonly property bool canShrink: {can_shrink}" in block, (path, ident, "shrink limit")
+    assert f"readonly property bool canGrow: {can_grow}" in block, (path, ident, "grow limit")
+    assert "available: canShrink || canGrow" in block, (path, ident, "availability")
+    assert "onResizeStepRequested: (delta) => {" in block, (path, ident, "signal")
+    grow_at = block.index("if (delta > 0 && canGrow) {")
+    shrink_at = block.index("} else if (delta < 0 && canShrink) {")
+    assert grow_at < block.index(grow) < shrink_at < block.index(shrink), (path, ident, "callbacks")
+    assert "onLeftClicked:" not in block and "onRightClicked:" not in block, (path, ident)
+    # Stock Tesseract identity: no per-caller label, color, glow or height.
+    assert not re.search(r"(?m)^\s*(?:label|accentColor|height|\w*Color|\w*Glow\w*):", block), (path, ident, "presentation override")
+    if path in COMPACT_WIDTHS:
+        assert COMPACT_WIDTHS[path] in block, (path, ident, "compact width")
     else:
-        assert not re.search(r'(?m)^\s*width:', block), (path, ident, "shared 30px width")
+        assert not re.search(r"(?m)^\s*width:", block), (path, ident, "stock 34px width")
     if path in ("widgets/FinanceW.qml", "widgets/HospitalW.qml"):
-        assert "root.keyboardOwnershipRequested();" in block, (path, ident, "focus")
+        assert block.count("root.keyboardOwnershipRequested();") == 2, (path, ident, "focus")
 
 
 # A source-wide audit catches old labeled chassis arrows in any QML host.
@@ -81,10 +91,13 @@ for directory in ("widgets", "modules", "components"):
                     break
 assert not legacy, "Legacy chassis ActionButtons remain: " + ", ".join(legacy)
 
-hospital = seen_sources["widgets/HospitalW.qml"]
-assert hospital.count("ResizeButton {") == 2, "Hospital must use horizontal pair only"
-assert "root.keyboardOwnershipRequested();" in block_at_id(hospital, "narrowHospitalButton")
-assert "root.keyboardOwnershipRequested();" in block_at_id(hospital, "widenHospitalButton")
+# No registered host keeps a ResizeButton caller anywhere in the shell.
+remaining = [str(path.relative_to(ROOT)) for directory in ("widgets", "modules", "components")
+             for path in (ROOT / directory).rglob("*.qml")
+             if re.search(r"(?m)^\s*(?:\w+\.)?ResizeButton \{", path.read_text(encoding="utf-8"))]
+assert not remaining, "ResizeButton callers remain: " + ", ".join(remaining)
+
+# ResizeButton.qml is untouched: it is the rollback target.
 
 shared = (ROOT / "components/ResizeButton.qml").read_text(encoding="utf-8")
 assert "property color decreaseAccentColor: Colors.orange" in shared
@@ -98,8 +111,7 @@ assert "pressedFillColor: accentColor" in shared
 assert "pressedBorderColor: Colors.black" in shared
 assert "pressedForegroundColor: Colors.black" in shared
 
-# Company is the first migrated legacy arrow pair. Continue enforcing the
-# old contract on every other registered host until its own migration lands.
+# Company was the first migrated pair (with its own TesseractMenu).
 company = (ROOT / "widgets/CompanyNetworkW.qml").read_text(encoding="utf-8")
 assert company.count("ResizeCubeButton {") == 1
 assert "ResizeButton {" not in company

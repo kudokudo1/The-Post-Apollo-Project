@@ -50,7 +50,9 @@ Scope {
         graph.clearDetailHistory();
         if (!currentEntry) return;
         graph.resetForSelection(currentEntry, graph.miniCpuHistory(currentEntry), true);
-        refresh();
+        // Selection and cached graph presentation remain immediate. Acquisition
+        // belongs to the session clock, not pointer movement. Do not restart
+        // that clock when the identity changes.
     }
     function refresh() {
         if (ready && currentEntry && state.taskHistoryPid===Number(currentEntry.pid))
@@ -73,7 +75,7 @@ Scope {
     Timer {
         interval: 1000
         repeat: true
-        running: root.ready && !!root.activeKey
+        running: root.ready && root.collectionAllowed && (root.cpuActive || root.donorActive)
         onTriggered: root.refresh()
     }
 }

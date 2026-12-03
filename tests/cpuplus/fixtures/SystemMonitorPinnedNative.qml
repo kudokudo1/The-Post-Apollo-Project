@@ -59,6 +59,12 @@ ShellRoot {
         }
         return null;
     }
+    function countNamed(item, name) {
+        if (!item) return 0;
+        let count = item.objectName === name ? 1 : 0;
+        for (const child of item.children || []) count += countNamed(child, name);
+        return count;
+    }
     function check(ok, reason) {
         if (!ok) {
             done = true;
@@ -89,6 +95,9 @@ ShellRoot {
                     "combined available-first memory row")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
                     "contributor viewport " + scroll.height + "/" + scroll.contentHeight)) return;
+                const delegates = smoke.countNamed(scroll, "systemMonitorContributorRow");
+                if (!smoke.check(delegates > 0 && delegates < fakeController.rows.length,
+                    "bounded delegates " + delegates + "/" + fakeController.rows.length)) return;
                 smoke.fixedY = fixed.mapToItem(view,0,0).y;
                 smoke.actionY = actions.mapToItem(view,0,0).y;
                 scroll.contentY = 150;
@@ -109,7 +118,7 @@ ShellRoot {
                 return;
             }
             if (smoke.phase === 3) {
-                if (!smoke.check(scroll.contentY === 0 && fakeController.calls === 0,"source reset or unintended action")) return;
+                if (!smoke.check(scroll.atYBeginning && fakeController.calls === 0,"source reset or unintended action y=" + scroll.contentY + " origin=" + scroll.originY)) return;
                 view.pinnedInstrument = false;
                 smoke.phase++;
                 return;

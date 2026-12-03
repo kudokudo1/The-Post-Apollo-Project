@@ -1,0 +1,13 @@
+name: CPU++ contributor viewport
+on:
+  pull_request:
+    paths:
+      - 'widgets/appcontrol/SystemMonitorView.qml'
+      - 'tests/cpuplus/test_contributor_viewport.cjs'
+      - '.github/workflows/cpuplus-contributor-viewport.yml'
+jobs:
+  contributor-viewport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_contributor_viewport.cjs

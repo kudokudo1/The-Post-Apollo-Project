@@ -10,7 +10,7 @@ assert.match(view, /height: systemMonitorBody.pinnedInstrument\s*\? Math.max\(0,
 assert.match(view, /interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
 assert.match(view, /onContributorSourceIdChanged: resetContributorScroll\(\)/);
 assert.match(view, /controller.runSystemComponentAction\(\s*systemMonitorBody.currentComponent,\s*modelData.action/);
-assert.match(view, /controller.terminateSystemContributor\(\s*modelData/);
+assert.match(view, /controller.terminateSystemContributor\(\s*contributorRow.modelData/);
 assert.doesNotMatch(view, /\b(?:Process|Timer|execDetached|pkexec|sudo)\b\s*\{/);
 assert.equal((cpu.match(/SystemMonitorView\s*\{/g)||[]).length,1);
 assert.match(cpu, /SystemMonitorView\s*\{\s*id: systemMonitorBody\s*pinnedInstrument: true[\s\S]*?anchors.top: selectedMonitorIdentity.bottom/);

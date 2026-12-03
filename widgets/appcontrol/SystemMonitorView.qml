@@ -15,7 +15,7 @@ required property var controller
             readonly property string contributorSourceId: String(safeComponent.id || "")
             onContributorSourceIdChanged: resetContributorScroll()
             onVisibleChanged: if (!visible) resetContributorScroll()
-            function resetContributorScroll() { if (contributorScroll) contributorScroll.contentY = 0; }
+            function resetContributorScroll() { if (contributorScroll) contributorScroll.positionViewAtBeginning(); }
 
             visible:
                 controller.selectedResultIsSystemComponent()
@@ -769,45 +769,54 @@ required property var controller
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument
                     ? Math.max(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing)
-                    : contributorBody.implicitHeight
-                Flickable {
+                    : contributorScroll.fullFlowHeight
+                ListView {
                     id: contributorScroll
                     objectName: "systemMonitorContributorScroll"
                     anchors.fill: parent
                     clip: systemMonitorBody.pinnedInstrument
                     interactive: systemMonitorBody.pinnedInstrument && contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
-                    contentWidth: width
-                    contentHeight: contributorBody.implicitHeight
+                    orientation: ListView.Vertical
                     flickableDirection: Flickable.VerticalFlick
-                    Column {
-                        id: contributorBody
-                        width: Math.max(0, contributorScroll.width - (systemMonitorBody.pinnedInstrument ? 14 : 0))
-                        spacing: systemMonitorBody.spacing
+                    contentWidth: width
+                    // Only the pinned host has a finite viewport. The legacy
+                    // host retains its existing full-height outer flow.
+                    readonly property real rowAreaWidth: Math.max(0, width - (systemMonitorBody.pinnedInstrument ? 14 : 0))
+                    readonly property real fullFlowHeight:
+                        (headerItem ? headerItem.height : 0)
+                        + count * 38 + Math.max(0, count - 1) * systemMonitorBody.spacing
+                        + (footerItem ? footerItem.height : 0)
+                    model: controller.contributorRows(systemMonitorBody.currentComponent)
+                    cacheBuffer: 80
+                    reuseItems: false
+                    currentIndex: -1
+                    highlightFollowsCurrentItem: false
+                    header: Item {
+                        width: contributorScroll.rowAreaWidth
+                        height: noteText.implicitHeight > 0
+                            ? noteText.implicitHeight + systemMonitorBody.spacing : 0
                         GohuText {
+                            id: noteText
                             width: parent.width
-                            text:
-                                systemMonitorBody.currentComponent
-                                ? String(
-                                      systemMonitorBody.safeComponent.contributorNote
-                                      || ""
-                                  )
-                                : ""
+                            text: systemMonitorBody.currentComponent
+                                ? String(systemMonitorBody.safeComponent.contributorNote || "") : ""
                             font.pixelSize: 9
                             color: Colors.white
                             opacity: 0.58
                             wrapMode: Text.Wrap
                         }
-
-                        Repeater {
-                            model:
-                                controller.contributorRows(
-                                    systemMonitorBody.currentComponent
-                                )
+                    }
+                    delegate:
+                        Item {
+                            id: contributorRow
+                            objectName: "systemMonitorContributorRow"
+                            required property var modelData
+                            required property int index
+                            width: contributorScroll.rowAreaWidth
+                            height: 38 + (index < contributorScroll.count - 1 ? systemMonitorBody.spacing : 0)
 
                             Rectangle {
-                                required property var modelData
-
                                 width: Math.max(0, parent.width - 8)
                                 height: 38
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -841,9 +850,9 @@ required property var controller
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width * 0.40
                                         text:
-                                            String(modelData.name || "PROCESS")
+                                            String(contributorRow.modelData.name || "PROCESS")
                                             + "  ["
-                                            + String(modelData.pid || "?")
+                                            + String(contributorRow.modelData.pid || "?")
                                             + "]"
                                         font.pixelSize: 10
                                         color: Colors.white
@@ -853,7 +862,7 @@ required property var controller
                                     GohuText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width * 0.28
-                                        text: String(modelData.valueText || "")
+                                        text: String(contributorRow.modelData.valueText || "")
                                         font.pixelSize: 10
                                         color: systemMonitorBody.accent
                                         horizontalAlignment: Text.AlignRight
@@ -875,8 +884,8 @@ required property var controller
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         property bool canKill:
-                                            !!modelData.killable
-                                            && Number(modelData.pid || 0) > 1
+                                            !!contributorRow.modelData.killable
+                                            && Number(contributorRow.modelData.pid || 0) > 1
 
                                         color:
                                             contributorKillMouse.pressed
@@ -935,7 +944,7 @@ required property var controller
 
                                             onClicked: {
                                                 controller.terminateSystemContributor(
-                                                    modelData
+                                                    contributorRow.modelData
                                                 );
                                             }
                                         }
@@ -943,21 +952,16 @@ required property var controller
                                 }
                             }
                         }
-
+                    footer: Item {
+                        width: contributorScroll.rowAreaWidth
+                        height: contributorScroll.count === 0 ? emptyText.implicitHeight : 0
                         GohuText {
-                            visible:
-                                controller.contributorRows(
-                                    systemMonitorBody.currentComponent
-                                ).length === 0
-
+                            id: emptyText
+                            visible: contributorScroll.count === 0
                             width: parent.width
-                            text:
-                                systemMonitorBody.currentComponent
-                                ? String(
-                                      systemMonitorBody.safeComponent.contributorNote
-                                      || "NO PER-PROCESS ATTRIBUTION AVAILABLE"
-                                  )
-                                : ""
+                            text: systemMonitorBody.currentComponent
+                                ? String(systemMonitorBody.safeComponent.contributorNote
+                                    || "NO PER-PROCESS ATTRIBUTION AVAILABLE") : ""
                             font.pixelSize: 10
                             color: Colors.white
                             opacity: 0.58

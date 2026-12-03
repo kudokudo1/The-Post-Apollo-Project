@@ -78,11 +78,12 @@ def keyboard_edit():
     load("Synthetic")
     click(70, 95)
     QTest.keyClick(window, Qt.Key.Key_End)
-    QTest.keyClicks(window, " text")
+    for key in (Qt.Key.Key_Space, Qt.Key.Key_T, Qt.Key.Key_E, Qt.Key.Key_X, Qt.Key.Key_T):
+        QTest.keyClick(window, key)
     assert document().toPlainText() == "Synthetic text"
     QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert document().toPlainText() == "Synthetic"
-    QTest.keyClick(window, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
     assert document().toPlainText() == "Synthetic text"
 
 def reopen():

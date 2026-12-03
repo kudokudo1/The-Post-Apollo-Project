@@ -100,7 +100,8 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         assert button.property("trackLabelGlowLocally") is True
         near(button.property("width"), 34, "default width")
         near(button.property("height"), 32, "17:16 default")
-        near(button.property("labelPixelSize"), 22, "label size")
+        near(button.property("labelPixelSize"), 20, "label size")
+        near(button.property("labelCenterOffsetY"), -2, "optical offset at 34px")
         check_alignment("initial")
 
         # Stock red recipe, idle: white glyph on black, red border and halos.
@@ -134,7 +135,12 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(50, 50))
         app.processEvents()
         assert button.property("pressed") is True, "mouse press was not delivered"
-        state("pressed", "magenta", "black", "magenta", .85, .60, .10, "magenta")
+        # Red-button press look (not destructive): red fill, black glyph and
+        # border, red glows on all three planes, stock opacities.
+        state("pressed", "red", "black", "black", .85, .60, .10, "red")
+        assert color("softGlowColor") == palette["red"], "pressed soft glow"
+        assert color("wideGlowColor") == palette["red"], "pressed wide glow"
+        assert button.property("destructive") is False
         check_alignment("pressed")
         grab("pressed")
 

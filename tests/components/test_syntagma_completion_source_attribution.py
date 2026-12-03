@@ -101,17 +101,30 @@ assert 'if (!processCompletionProbeEnabled)\n            return null;' in proces
 assert process_telemetry.count("SYNTAGMA_COMPLETION_PROBE // service=process-telemetry") == 4
 assert 'count >= 2048 || seq % 16 === 1' in process_telemetry
 assert 'trace.sampled || elapsedMs >= 25' in process_telemetry
-assert process_telemetry.count("onStreamFinished: {") == 6
-assert len(re.findall(r"(?m)^ {16}\} finally \{", process_telemetry)) == 6
-assert len(re.findall(r"(?m)^ {20}\} finally \{", process_telemetry)) == 3
-assert process_telemetry.count("                const completionTrace = processTelemetry.beginCompletionProbe(") == 6
-assert process_telemetry.count("                    processTelemetry.endCompletionProbe(") == 6
-assert "const lines = String(output || \"\").split(\"\\n\");" in process_telemetry
-for stage in ("detail", "snapshot", "mini"):
+# Collectors now hold each acquisition until exit and both streams settle.
+# Require the six stream callbacks and the actual completion handlers,
+# rather than requiring parsing inside each individual callback.
+assert process_telemetry.count("onStreamFinished:") == 6
+for kind in ("Snapshot", "Mini"):
     for channel in ("stdout", "stderr"):
-        label = f"{stage}-{channel}"
-        assert process_telemetry.count(f'beginCompletionProbe("{label}", this.text.length)') == 1, label
-        assert process_telemetry.count(f'endCompletionProbe("{label}", completionTrace)') == 1, label
+        assert f'accept{kind}Event("{channel}", text, 0)' in process_telemetry
+    assert f'accept{kind}Event("exit", code, status)' in process_telemetry
+assert 'beginCompletionProbe("snapshot-stdout", output.length)' in process_telemetry
+assert 'endCompletionProbe("snapshot-stdout", completionTrace)' in process_telemetry
+assert 'beginCompletionProbe("mini-stdout", state.stdout.length)' in process_telemetry
+assert 'endCompletionProbe("mini-stdout", trace)' in process_telemetry
+if "function acceptDetailEvent(" in process_telemetry:
+    for channel in ("stdout", "stderr"):
+        assert f'acceptDetailEvent("{channel}", text, 0)' in process_telemetry
+    assert 'acceptDetailEvent("exit", code, status)' in process_telemetry
+    assert 'beginCompletionProbe("detail-stdout", state.stdout.length)' in process_telemetry
+    assert 'endCompletionProbe("detail-stdout", trace)' in process_telemetry
+else:
+    for channel in ("stdout", "stderr"):
+        label = f"detail-{channel}"
+        assert f'beginCompletionProbe("{label}", this.text.length)' in process_telemetry
+        assert f'endCompletionProbe("{label}", completionTrace)' in process_telemetry
+assert 'const lines = String(output || "").split("\\n");' in process_telemetry
 probe_helpers = process_telemetry.split("function beginCompletionProbe(stage, characterCount)", 1)[1].split("\n    // Read-only process telemetry", 1)[0]
 for forbidden in ("this.text", "command:", "payload", "args", ".exec(", "processId"):
     assert forbidden not in probe_helpers, forbidden
@@ -126,8 +139,8 @@ assert 'function beginSnapshotPhase(stage, completionTrace)' in process_telemetr
 assert 'function endSnapshotPhase(stage, trace)' in process_telemetry
 assert 'completionTrace.sampled' in process_telemetry
 assert 'trace.sampled || elapsedMs >= 25' in process_telemetry
-callback = process_telemetry.split('id: snapshotProcess', 1)[1].split('stderr: StdioCollector {', 1)[0]
-assert callback.index('beginSnapshotPhase("parse"') < callback.index('parseSnapshot(text)')
+callback = process_telemetry.split('function finishSnapshotAcquisition(output)', 1)[1].split('    Process {', 1)[0]
+assert callback.index('beginSnapshotPhase("parse"') < callback.index('parseSnapshot(output)')
 assert callback.index('endSnapshotPhase("parse"') < callback.index('beginSnapshotPhase("publish"')
 assert callback.index('beginSnapshotPhase("publish"') < callback.index('snapshotReady(parsed)')
 assert callback.index('endSnapshotPhase("publish"') < callback.index('beginSnapshotPhase("settle"')

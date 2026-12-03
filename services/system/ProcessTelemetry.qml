@@ -221,6 +221,7 @@ Scope {
     }
 
     property bool detailProbeLoading: false
+    property var detailSettlement: null
     property int detailProbePid: 0
     property real detailProbeLastTicks: -1
     property real detailProbeLastIoBytes: -1
@@ -799,7 +800,7 @@ Scope {
         const item = request || ({});
         const pid = Math.max(0, Number(item.pid || 0));
 
-        if (pid <= 1 || detailProbeLoading)
+        if (!Number.isSafeInteger(pid) || pid <= 1 || detailProbeLoading || detailSettlement || detailProbeProcess.running)
             return;
 
         if (detailProbePid !== pid)
@@ -815,33 +816,16 @@ Scope {
             fallbackAgeSeconds: Math.max(0, Number(item.fallbackAgeSeconds || 0))
         };
 
+        detailSettlement = newAcquisitionSettlement();
         detailProbeProcess.exec([
-            "/bin/sh",
-            "-lc",
-            "pid=" + String(pid) + "; "
-            + "[ -r /proc/$pid/stat ] || exit 0; "
-            + "read -r cb unused < /proc/uptime || cb=-; "
-            + "stat=$(awk '{sub(/^.*[)] /,\"\"); print $12+$13, $20, $18, $17}' /proc/$pid/stat 2>/dev/null) || exit 0; "
-            + "read -r ce unused < /proc/uptime || ce=-; "
-            + "set -- $stat; [ \"$#\" -eq 4 ] || exit 0; ticks=$1; start=$2; threads=$3; nice=$4; "
-            + "read -r rb unused < /proc/uptime || rb=-; "
-            + "status=$(awk 'BEGIN{rss=\"-\"; swap=\"-\"; mask=\"-\"} /^VmRSS:/{rss=$2} /^VmSwap:/{swap=$2} /^Cpus_allowed_list:/{mask=$2} END{print rss,swap,mask}' /proc/$pid/status 2>/dev/null); "
-            + "read -r re unused < /proc/uptime || re=-; "
-            + "set -- $status; rss=$1; swap=$2; mask=$3; "
-            + "total=$(awk '/^MemTotal:/{print $2; exit}' /proc/meminfo 2>/dev/null); "
-            + "clk=$(getconf CLK_TCK 2>/dev/null || printf 100); "
-            + "cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1); "
-            + "read -r ib unused < /proc/uptime || ib=-; "
-            + "io=$(awk '/^(read_bytes|write_bytes):/{sum+=$2; n++} END{if(n==2) printf \"%.0f\", sum+0; else print \"-\"}' /proc/$pid/io 2>/dev/null); "
-            + "read -r ie unused < /proc/uptime || ie=-; "
-            + "birth=$(awk '{sub(/^.*[)] /,\"\"); print $20}' /proc/$pid/stat 2>/dev/null); "
-            + "[ \"$birth\" = \"$start\" ] || exit 0; "
-            + "uptime=$(awk '{print $1}' /proc/uptime 2>/dev/null); "
-            + "printf '%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s\\n' "
-            + "\"$pid\" \"$ticks\" \"${rss:--}\" \"${total:-1}\" \"$clk\" \"$cores\" "
-            + "\"${io:--}\" \"${start:-0}\" \"${uptime:--}\" \"${threads:--}\" \"${swap:--}\" \"${nice:--}\" \"${mask:--}\" \"$cb\" \"$ce\" \"$rb\" \"$re\" \"$ib\" \"$ie\""
+            "/usr/bin/python3", "-c", detailProbeScript(), String(pid)
         ]);
     }
+
+    function detailProbeScript() {
+        return "import os, sys\ndef read(path):\n    try:\n        with open(path, 'rb') as f:\n            return f.read()\n    except OSError:\n        return b''\ndef clock():\n    parts = read('/proc/uptime').split()\n    return parts[0] if parts else b'-'\ndef stat(raw):\n    _, sep, tail = raw.rpartition(b') ')\n    f = tail.split()\n    if not sep or len(f) < 20:\n        return None\n    try:\n        ticks = int(f[11]) + int(f[12])\n        birth = int(f[19])\n        threads = int(f[17])\n        nice = int(f[16])\n        if ticks < 0 or birth <= 0 or threads <= 0:\n            return None\n        return tuple(str(x).encode('ascii') for x in (ticks, birth, threads, nice))\n    except ValueError:\n        return None\ndef values(raw):\n    result = {}\n    for line in raw.splitlines():\n        fields = line.split()\n        if len(fields) >= 2 and fields[0] not in result:\n            result[fields[0]] = fields[1]\n    return result\ndef number(v, fallback=b'-'):\n    return v if v.isdigit() else fallback\ndef main():\n    pid = int(sys.argv[1])\n    if pid <= 1:\n        return\n    root = '/proc/' + str(pid)\n    cb = clock()\n    first = stat(read(root + '/stat'))\n    ce = clock()\n    if first is None:\n        return\n    ticks, birth, threads, nice = first\n    rb = clock()\n    status = values(read(root + '/status'))\n    re = clock()\n    total = number(values(read('/proc/meminfo')).get(b'MemTotal:', b''), b'1')\n    clk = str(os.sysconf('SC_CLK_TCK')).encode('ascii')\n    cores = str(os.cpu_count() or 1).encode('ascii')\n    ib = clock()\n    io = values(read(root + '/io'))\n    ie = clock()\n    rd, wr = io.get(b'read_bytes:', b''), io.get(b'write_bytes:', b'')\n    totalio = str(int(rd)+int(wr)).encode('ascii') if rd.isdigit() and wr.isdigit() else b'-'\n    last = stat(read(root + '/stat'))\n    if last is None or last[1] != birth:\n        return\n    fields = [str(pid).encode('ascii'), ticks, number(status.get(b'VmRSS:', b'')), total, clk, cores, totalio, birth, clock(), threads, number(status.get(b'VmSwap:', b'')), nice, status.get(b'Cpus_allowed_list:', b'-'), cb, ce, rb, re, ib, ie]\n    sys.stdout.buffer.write(b' '.join(fields) + b'\\n')\nif __name__ == '__main__':\n    main()\n";
+    }
+
 
     function parseDetailProbe(output) {
         if (detailProbeActiveGeneration !== detailProbeGeneration)
@@ -1001,34 +985,41 @@ Scope {
 
     Process {
         id: detailProbeProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("detail-stdout", this.text.length);
-                try {
-                    const sample = processTelemetry.parseDetailProbe(text);
-                    processTelemetry.detailProbeLoading = false;
-
-                    if (sample)
-                        processTelemetry.detailProbeReady(sample);
-                    else
-                        processTelemetry.detailProbeRetryRequested();
-                } finally {
-                    processTelemetry.endCompletionProbe("detail-stdout", completionTrace);
-                }
-            }
+        onExited: function(code, status) {
+            processTelemetry.acceptDetailEvent("exit", code, status);
         }
-
+        stdout: StdioCollector {
+            onStreamFinished: processTelemetry.acceptDetailEvent("stdout", text, 0)
+        }
         stderr: StdioCollector {
-            onStreamFinished: {
-                const completionTrace = processTelemetry.beginCompletionProbe("detail-stderr", this.text.length);
-                try {
-                    processTelemetry.detailProbeLoading = false;
-                    processTelemetry.detailProbeRetryRequested();
-                } finally {
-                    processTelemetry.endCompletionProbe("detail-stderr", completionTrace);
-                }
-            }
+            onStreamFinished: processTelemetry.acceptDetailEvent("stderr", text, 0)
+        }
+    }
+
+    function acceptDetailEvent(event, value, status) {
+        const state = detailSettlement;
+        if (!recordAcquisitionEvent(state, event, value, status)) return;
+        let sample = null;
+        const trace = beginCompletionProbe("detail-stdout", state.stdout.length);
+        try {
+            if (acquisitionSucceeded(state))
+                sample = parseDetailProbe(state.stdout);
+        } finally {
+            detailProbeLoading = false;
+            detailSettlement = null;
+            endCompletionProbe("detail-stdout", trace);
+        }
+        if (sample) detailProbeReady(sample);
+        else detailProbeRetryRequested();
+    }
+
+    Timer {
+        interval: 5000
+        repeat: false
+        running: processTelemetry.detailProbeLoading
+        onTriggered: {
+            if (processTelemetry.markAcquisitionExpired(processTelemetry.detailSettlement))
+                detailProbeProcess.running = false;
         }
     }
 

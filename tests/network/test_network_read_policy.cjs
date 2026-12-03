@@ -34,7 +34,7 @@ test("acquisition budget and existing consumers", () => {
     assert.ok(qml.includes("Networking.wifiEnabled === true"));
     assert.ok(qml.includes("root.active.signalStrength"));
     assert.ok(qml.includes("interval: 2000"));
-    assert.ok(!qml.includes("interval: 500"));
+    assert.doesNotMatch(qml, /interval:\s*500\b/);
     assert.ok(!qml.includes('"bash"'));
     assert.ok(!qml.includes("wifiEnabledProcess"));
     assert.ok(!qml.includes("wifiSignalProcess"));

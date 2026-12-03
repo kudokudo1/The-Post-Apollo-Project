@@ -25,6 +25,8 @@ MODEL describes architecture, ownership, contracts, services, and subsystem rela
 
 **Navigation / classification only.** These links identify contracts in their *current* paths; they do not rename, certify, relocate or supersede the originals.
 
+- **Productivity Suite (operator-directed goals; proposed technical architecture):** [Architecture](./contracts/productivity-suite-architecture-v0.md) · [Capability audit (2026-12-03)](../EVIDENCE/productivity-suite-capability-audit-20261203.md) · [NOTES & TASKS interaction plan](./contracts/productivity-suite-notes-tasks-interaction-v0.md) · [Development roadmap](./contracts/productivity-suite-roadmap-v0.md). Documentation only; existing ownership, storage ADR and security gates remain.
+
 - **Post Apollo adaptive self-observation (proposed, documentation only):** [Internal resource attribution, six measurement policies, pre-event flight recorder, hard budgets and anti-thrashing](./contracts/adaptive-self-observation-v0.md). Extends CPU++/App Control optimization roadmap; no runtime activation or implementation assignment.
 
 - **Hologram / universal Post-Apollo experience (operator-directed vision; proposed architecture and roadmap):** [Light + Space + Soul, system-wide themes, spatial profiles, motion, materials, sounds, native/translated consumers and staged acceptance](./contracts/hologram-experience-architecture-roadmap-v0.md). Documentation only; existing Tesseract/Stage Director/TimeW ownership preserved.

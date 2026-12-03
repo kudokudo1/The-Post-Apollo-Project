@@ -93,10 +93,10 @@ def blocked():
 
 def qml():
     engine=QQmlEngine();component=QQmlComponent(engine)
-    component.setData(b'import QtQuick\nTextEdit { textFormat: TextEdit.MarkdownText; text: "**synthetic**"; width: 400; height: 200 }',QUrl())
+    component.setData(b'import QtQuick\nTextEdit { property bool markdownMode: textFormat === TextEdit.MarkdownText; property string renderedPlain: getText(0, length); textFormat: TextEdit.MarkdownText; text: "**synthetic**"; width: 400; height: 200 }',QUrl())
     obj=component.create()
     if obj is None:raise RuntimeError("; ".join(e.toString() for e in component.errors()))
-    ok=obj.property("textFormat") is not None
+    ok=obj.property("markdownMode") is True and obj.property("renderedPlain") == "synthetic"
     results["qml_methods"]={"observation":[str(obj.metaObject().method(i).methodSignature().data().decode()) for i in range(obj.metaObject().methodCount()) if any(x in str(obj.metaObject().method(i).methodSignature().data()) for x in ("select","insert","undo","redo","format"))]}
     obj.deleteLater()
     return ok

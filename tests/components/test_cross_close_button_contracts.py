@@ -25,7 +25,8 @@ for value in (
     "recommendedLeftGap: 7",
     "recommendedRightInset: 10",
     "recommendedVerticalClearance: 12",
-    "labelPixelSize: Math.round(width * 22 / 34)",
+    "labelPixelSize: Math.round(width * 20 / 34)",
+    "labelCenterOffsetY: -Math.round(width * 2 / 34)",
     "contentPadding: 4",
     "acceptedButtons: Qt.LeftButton",
     'Accessible.name: "Close"',
@@ -38,15 +39,28 @@ for value in (
 assert re.search(r'(?m)^\s*label:\s*"\\u0F12\\uFE0E"\s*$', CROSS), "label escapes"
 assert chr(0x0F12) not in CROSS and chr(0xFE0E) not in CROSS, "label must stay escaped"
 
-# Stock red recipe plus exactly one color override.
-has("accentColor: Colors.red")
-assert re.search(r"(?m)^\s*hoverForegroundColor:\s*Colors\.red\s*$", CROSS)
+# Stock red recipe plus exactly two override groups: the hover glyph, and the
+# red-button press colors. Pressed glyph (stock black) and every opacity stay
+# stock, and Close is never marked destructive.
+allowed = {
+    "accentColor": "Colors.red",
+    "hoverForegroundColor": "Colors.red",
+    "pressedFillColor": "Colors.red",
+    "pressedBorderColor": "Colors.black",
+    "pressedContentGlowColor": "Colors.red",
+    "pressedSoftGlowColor": "Colors.red",
+    "pressedWideGlowColor": "Colors.red",
+}
 color_or_glow = re.compile(
     r"(?m)^\s*(\w*(?:Color|Opacity|Enabled|Spread|Margin|Radius|Samples|BorderWidth)"
-    r"|redActionFace|normalFace|destructive|trackLabelGlowLocally)\s*:"
+    r"|redActionFace|normalFace|destructive|trackLabelGlowLocally)\s*:\s*(.*?)\s*$"
 )
-overrides = sorted(set(color_or_glow.findall(CROSS)))
-assert overrides == ["accentColor", "hoverForegroundColor"], overrides
+found = color_or_glow.findall(CROSS)
+assert sorted(k for k, _ in found) == sorted(allowed), found
+for key, value in found:
+    assert value == allowed[key], (key, value)
+assert not re.search(r"(?m)^\s*destructive\s*:", CROSS), "Close is not destructive"
+assert not re.search(r"(?m)^\s*pressedForegroundColor\s*:", CROSS)
 
 assert not re.search(r"\b(?:root|window)\.close\(", CROSS)
 for forbidden in ("MouseArea {", "DropShadow {", "RectangularShadow {"):

@@ -4,10 +4,14 @@ import QtQuick
 // widget handles its own close/cleanup on closeRequested.
 //
 // Built on the stock ActionButton red recipe: accentColor: Colors.red turns
-// on redActionFace, and every color/glow plane stays as that recipe defines
-// it. The one override is the hover glyph, red instead of the stock white,
-// because white washes out on the yellow hover fill. keyboardSelected
-// inherits it through ActionButton's keyboardSelectedForegroundColor binding.
+// on redActionFace, and every other color/glow plane and every opacity stays
+// as that recipe defines it. Two override groups only:
+//  - hover glyph: red instead of the stock white, which washes out on the
+//    yellow hover fill. keyboardSelected inherits it through ActionButton's
+//    keyboardSelectedForegroundColor binding.
+//  - press colors: the stock recipe presses magenta (its non-destructive
+//    default); red-button rules press red with a black border and red glows.
+//    This matches the look only; Close is NOT destructive.
 //
 // Contract copied from CloseButton (sizing, gaps, label metrics, input,
 // signal). Its color/glow overrides are deliberately NOT copied.
@@ -28,18 +32,25 @@ ActionButton {
     // U+0F12 TIBETAN MARK RGYA GRAM SHAD + U+FE0E VARIATION SELECTOR-15
     // (text style). Kept as escapes so no editor strips the selector.
     label: "\u0F12\uFE0E"
-    labelPixelSize: Math.round(width * 22 / 34)
+    labelPixelSize: Math.round(width * 20 / 34)
     contentPadding: 4
     // Optical centering: the label is centered on Jomolhari's line box, not
-    // on the glyph's ink, which sits low (the tail crossed the bottom
-    // border). -2px at 34px width, scaling with the button. Tuned to the
-    // Jomolhari fallback only; see the ink-bounds centering issue.
+    // on the glyph's ink, which sits low. With the 20/34 glyph, -2px at 34px
+    // puts the ink centre on the frame centre (offscreen measurement).
+    // Tuned to the Jomolhari fallback only; see issue #3322.
     labelCenterOffsetY: -Math.round(width * 2 / 34)
     acceptedButtons: Qt.LeftButton
     Accessible.name: "Close"
 
     accentColor: Colors.red
     hoverForegroundColor: Colors.red
+
+    // Red-button press. Glyph stays the stock black; opacities stay stock.
+    pressedFillColor: Colors.red
+    pressedBorderColor: Colors.black
+    pressedContentGlowColor: Colors.red
+    pressedSoftGlowColor: Colors.red
+    pressedWideGlowColor: Colors.red
 
     // A close request is not authority to destroy records or kill processes.
     signal closeRequested()

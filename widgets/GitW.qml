@@ -4360,22 +4360,22 @@ PanelWindow {
                     // LOCAL LIVE / PX LIVE status indicator.
                     // Chassis geometry only. Keep active Git repository,
                     // editor drafts, and GitHub run selection untouched.
-                    SharedComponents.ResizeButton {
-                        id: shrinkGitButton
+                    // Tesseract replaces the former down/up (or narrow/widen) pair:
+                    // left click / wheel up = grow (+1), right click / wheel down =
+                    // shrink (-1), each gated by that direction's former limit.
+                    SharedComponents.ResizeCubeButton {
+                        id: gitResizeCube
                         anchors.verticalCenter: parent.verticalCenter
-                        direction: "down"
-                        available: root.resizeLevel > 0
-                        onResizeRequested: function(delta) {
-                            root.stepWindowSize(delta);
-                        }
-                    }
-                    SharedComponents.ResizeButton {
-                        id: growGitButton
-                        anchors.verticalCenter: parent.verticalCenter
-                        direction: "up"
-                        available: root.resizeLevel < root.resizeSteps.length - 1
-                        onResizeRequested: function(delta) {
-                            root.stepWindowSize(delta);
+                        managementEnabled: true
+                        readonly property bool canShrink: root.resizeLevel > 0
+                        readonly property bool canGrow: root.resizeLevel < root.resizeSteps.length - 1
+                        available: canShrink || canGrow
+                        onResizeStepRequested: (delta) => {
+                            if (delta > 0 && canGrow) {
+                                root.stepWindowSize(1);
+                            } else if (delta < 0 && canShrink) {
+                                root.stepWindowSize(-1);
+                            }
                         }
                     }
 

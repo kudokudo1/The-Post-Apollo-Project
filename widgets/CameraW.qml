@@ -2580,9 +2580,9 @@ PanelWindow {
                 spacing: 8
 
                 GohuText {
-                    width: parent.width - (30 * 2 + cameraCloseButton.width
+                    width: parent.width - (cameraResizeCube.width + cameraCloseButton.width
                                              + cameraHeaderReloadButton.width
-                                             + cameraHeader.spacing * 4)
+                                             + cameraHeader.spacing * 3)
                            - (camera.activeView === "zoom" ? 110 : 0)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -2614,24 +2614,21 @@ PanelWindow {
 
                 // Finance-style ↓/↑ geometry controls: they resize the
                 // existing mapped Camera surface, never create another.
-                ResizeButton {
-                    id: cameraCollapseButton
-                    direction: "down"
-                    available: camera.chassisLevel !== "compact"
-                    onResizeRequested: function(delta) {
-                        if (delta !== -1)
-                            return;
-                        camera.collapseChassis();
-                    }
-                }
-                ResizeButton {
-                    id: cameraExpandButton
-                    direction: "up"
-                    available: camera.chassisLevel !== "fullscreen"
-                    onResizeRequested: function(delta) {
-                        if (delta !== 1)
-                            return;
-                        camera.expandChassis();
+                // Tesseract replaces the former down/up (or narrow/widen) pair:
+                // left click / wheel up = grow (+1), right click / wheel down =
+                // shrink (-1), each gated by that direction's former limit.
+                ResizeCubeButton {
+                    id: cameraResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: camera.chassisLevel !== "compact"
+                    readonly property bool canGrow: camera.chassisLevel !== "fullscreen"
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if (delta > 0 && canGrow) {
+                            camera.expandChassis();
+                        } else if (delta < 0 && canShrink) {
+                            camera.collapseChassis();
+                        }
                     }
                 }
                 // Capture checks live local device status. Gallery reads

@@ -1396,24 +1396,30 @@ Item {
                     width: parent.width
                     height: 26
                     CpuPlusMemoryReadout {
-                        width: Math.max(0,parent.width-78)
+                        width: Math.max(0,parent.width-52)
                         height: parent.height
                         text: "MEMORY // INFO"
                         color: Colors.red
                         font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
-                    ResizeButton {
+                    // Tesseract replaces the former down/up (or narrow/widen) pair:
+                    // left click / wheel up = grow (+1), right click / wheel down =
+                    // shrink (-1), each gated by that direction's former limit.
+                    ResizeCubeButton {
+                        id: infoResizeCube
                         width: 26
-                        direction: "down"
-                        available: root.infoSizeLevel>0
-                        onResizeRequested: delta=>root.infoSizeLevel+=delta
-                    }
-                    ResizeButton {
-                        width: 26
-                        direction: "up"
-                        available: root.infoSizeLevel<2
-                        onResizeRequested: delta=>root.infoSizeLevel+=delta
+                        managementEnabled: true
+                        readonly property bool canShrink: root.infoSizeLevel > 0
+                        readonly property bool canGrow: root.infoSizeLevel < 2
+                        available: canShrink || canGrow
+                        onResizeStepRequested: (delta) => {
+                            if (delta > 0 && canGrow) {
+                                root.infoSizeLevel += 1;
+                            } else if (delta < 0 && canShrink) {
+                                root.infoSizeLevel -= 1;
+                            }
+                        }
                     }
                     CrossCloseButton {
                         objectName: "cpuplusCapDetailsInfoClose"

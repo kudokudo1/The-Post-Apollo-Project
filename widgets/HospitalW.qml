@@ -3881,28 +3881,23 @@ PanelWindow {
                     // Finance-style geometry controls, rotated horizontal.
                     // They resize this SAME PanelWindow; no new window, Room,
                     // Provider command, or vertical extent is created.
-                    ResizeButton {
-                        id: narrowHospitalButton
-                        direction: "left"
-                        available: root.canNarrowHospital
-                        Accessible.name: "Narrow Hospital window"
-                        onResizeRequested: function(delta) {
-                            if (delta !== -1)
-                                return;
-                            root.stepHospitalWidth(-1);
-                            root.keyboardOwnershipRequested();
-                        }
-                    }
-                    ResizeButton {
-                        id: widenHospitalButton
-                        direction: "right"
-                        available: root.canWidenHospital
-                        Accessible.name: "Widen Hospital window"
-                        onResizeRequested: function(delta) {
-                            if (delta !== 1)
-                                return;
-                            root.stepHospitalWidth(1);
-                            root.keyboardOwnershipRequested();
+                    // Tesseract replaces the former down/up (or narrow/widen) pair:
+                    // left click / wheel up = grow (+1), right click / wheel down =
+                    // shrink (-1), each gated by that direction's former limit.
+                    ResizeCubeButton {
+                        id: hospitalResizeCube
+                        managementEnabled: true
+                        readonly property bool canShrink: root.canNarrowHospital
+                        readonly property bool canGrow: root.canWidenHospital
+                        available: canShrink || canGrow
+                        onResizeStepRequested: (delta) => {
+                            if (delta > 0 && canGrow) {
+                                root.stepHospitalWidth(1);
+                                root.keyboardOwnershipRequested();
+                            } else if (delta < 0 && canShrink) {
+                                root.stepHospitalWidth(-1);
+                                root.keyboardOwnershipRequested();
+                            }
                         }
                     }
 

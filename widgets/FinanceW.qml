@@ -859,7 +859,7 @@ PanelWindow {
             // No diagnostic fetch and no extra service owner.
             DiagnosticsDockButton {
                 id: financeDiagnosticsButton
-                anchors.right: collapseChassisButton.left
+                anchors.right: financeResizeCube.left
                 anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
                 diagnosticsOpen: root.diagnosticsOpen
@@ -869,32 +869,26 @@ PanelWindow {
 
             // Size controls stay inside FinanceW; they never open another app.
             // They only update the window geometry, not financial or edit state.
-            ResizeButton {
-                id: collapseChassisButton
-                anchors.right: expandChassisButton.left
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                direction: "down"
-                available: root.chassisLevel !== "compact"
-                onResizeRequested: function(delta) {
-                    if (delta !== -1)
-                        return;
-                    root.collapseChassis();
-                    root.keyboardOwnershipRequested();
-                }
-            }
-            ResizeButton {
-                id: expandChassisButton
+            // Tesseract replaces the former down/up (or narrow/widen) pair:
+            // left click / wheel up = grow (+1), right click / wheel down =
+            // shrink (-1), each gated by that direction's former limit.
+            ResizeCubeButton {
+                id: financeResizeCube
                 anchors.right: financeFeedIndicator.left
                 anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
-                direction: "up"
-                available: root.chassisLevel !== "fullscreen"
-                onResizeRequested: function(delta) {
-                    if (delta !== 1)
-                        return;
-                    root.expandChassis();
-                    root.keyboardOwnershipRequested();
+                managementEnabled: true
+                readonly property bool canShrink: root.chassisLevel !== "compact"
+                readonly property bool canGrow: root.chassisLevel !== "fullscreen"
+                available: canShrink || canGrow
+                onResizeStepRequested: (delta) => {
+                    if (delta > 0 && canGrow) {
+                        root.expandChassis();
+                        root.keyboardOwnershipRequested();
+                    } else if (delta < 0 && canShrink) {
+                        root.collapseChassis();
+                        root.keyboardOwnershipRequested();
+                    }
                 }
             }
 

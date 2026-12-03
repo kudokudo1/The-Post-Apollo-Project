@@ -1781,9 +1781,9 @@ PanelWindow {
                     // every chassis size. Reusable button widths stay owned
                     // by those controls, not copied into a magic offset.
                     width: Math.max(0, parent.width
-                           - collapseTrashButton.width - expandTrashButton.width
+                           - trashResizeCube.width
                            - trashLiveIndicator.width - trashHeaderReloadButton.width
-                           - closeTrashButton.width - trashHeaderRow.spacing * 5)
+                           - closeTrashButton.width - trashHeaderRow.spacing * 4)
                     height: parent.height
                     text: "TRASH++ // " + trashLauncher.activeMode.toUpperCase()
                           + " // " + trashLauncher.chassisSize.toUpperCase()
@@ -1794,27 +1794,22 @@ PanelWindow {
                 }
 
                 // Finance-style in-place size stepping: no extra window.
-                ResizeButton {
-                    id: collapseTrashButton
+                // Tesseract replaces the former down/up (or narrow/widen) pair:
+                // left click / wheel up = grow (+1), right click / wheel down =
+                // shrink (-1), each gated by that direction's former limit.
+                ResizeCubeButton {
+                    id: trashResizeCube
                     width: 28
-                    direction: "down"
-                    available: trashLauncher.chassisSize !== "compact"
-                    onResizeRequested: function(delta) {
-                        if (delta !== -1)
-                            return;
-                        trashLauncher.stepChassis(-1);
-                    }
-                }
-
-                ResizeButton {
-                    id: expandTrashButton
-                    width: 28
-                    direction: "up"
-                    available: trashLauncher.chassisSize !== "full"
-                    onResizeRequested: function(delta) {
-                        if (delta !== 1)
-                            return;
-                        trashLauncher.stepChassis(1);
+                    managementEnabled: true
+                    readonly property bool canShrink: trashLauncher.chassisSize !== "compact"
+                    readonly property bool canGrow: trashLauncher.chassisSize !== "full"
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if (delta > 0 && canGrow) {
+                            trashLauncher.stepChassis(1);
+                        } else if (delta < 0 && canShrink) {
+                            trashLauncher.stepChassis(-1);
+                        }
                     }
                 }
 

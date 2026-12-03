@@ -3146,8 +3146,8 @@ PanelWindow {
                 GohuText {
                     width: Math.max(90, parent.width - stateIndicator.width
                            - syncButton.width - closeButton.width
-                           - shrinkTimeButton.width - growTimeButton.width
-                           - header.spacing * 5)
+                           - timeResizeCube.width
+                           - header.spacing * 4)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: 18
@@ -3161,20 +3161,21 @@ PanelWindow {
 
                 // Size controls belong in the top header, directly LEFT of
                 // the measured clock-status indicator (before sync/close).
-                ResizeButton {
-                    id: shrinkTimeButton
-                    direction: "down"
-                    available: timew.resizeLevel > 0
-                    onResizeRequested: function(delta) {
-                        timew.stepWindowSize(delta);
-                    }
-                }
-                ResizeButton {
-                    id: growTimeButton
-                    direction: "up"
-                    available: timew.resizeLevel < timew.resizeSteps.length - 1
-                    onResizeRequested: function(delta) {
-                        timew.stepWindowSize(delta);
+                // Tesseract replaces the former down/up (or narrow/widen) pair:
+                // left click / wheel up = grow (+1), right click / wheel down =
+                // shrink (-1), each gated by that direction's former limit.
+                ResizeCubeButton {
+                    id: timeResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: timew.resizeLevel > 0
+                    readonly property bool canGrow: timew.resizeLevel < timew.resizeSteps.length - 1
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if (delta > 0 && canGrow) {
+                            timew.stepWindowSize(1);
+                        } else if (delta < 0 && canShrink) {
+                            timew.stepWindowSize(-1);
+                        }
                     }
                 }
 

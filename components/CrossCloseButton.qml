@@ -30,6 +30,11 @@ ActionButton {
     label: "\u0F12\uFE0E"
     labelPixelSize: Math.round(width * 22 / 34)
     contentPadding: 4
+    // Optical centering: the label is centered on Jomolhari's line box, not
+    // on the glyph's ink, which sits low (the tail crossed the bottom
+    // border). -2px at 34px width, scaling with the button. Tuned to the
+    // Jomolhari fallback only; see the ink-bounds centering issue.
+    labelCenterOffsetY: -Math.round(width * 2 / 34)
     acceptedButtons: Qt.LeftButton
     Accessible.name: "Close"
 

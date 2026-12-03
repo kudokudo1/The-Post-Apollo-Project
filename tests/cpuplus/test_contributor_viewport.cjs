@@ -1,0 +1,35 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const qml=fs.readFileSync(path.resolve(__dirname,"../../widgets/appcontrol/SystemMonitorView.qml"),"utf8");
+const a=qml.indexOf("                ListView {\n                    id: contributorScroll");
+const z=qml.indexOf("                NeonScrollBar {",a);
+const list=qml.slice(a,z);
+test("one contributor model uses a native finite viewport in the pinned host",()=>{
+    assert.ok(a>=0&&z>a);
+    assert.match(list,/model: controller\.contributorRows\(systemMonitorBody.currentComponent\)/);
+    assert.doesNotMatch(list,/\bRepeater\s*\{/);
+    assert.match(list,/cacheBuffer: 80/);
+    assert.match(list,/reuseItems: false/);
+    assert.match(list,/clip: systemMonitorBody.pinnedInstrument/);
+    assert.match(list,/interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
+    assert.match(qml,/systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing\)\s*: contributorScroll.fullFlowHeight/);
+    assert.match(qml,/flickable: contributorScroll/);
+    assert.match(qml,/contributorScroll.positionViewAtBeginning\(\)/);
+});
+test("row geometry, source order, note and action remain intact",()=>{
+    assert.match(list,/width: Math.max\(0, parent.width - 8\)\s*height: 38/);
+    assert.match(list,/count \* 38 \+ Math.max\(0, count - 1\) \* systemMonitorBody.spacing/);
+    assert.match(list,/required property var modelData/);
+    assert.match(list,/String\(contributorRow.modelData.name \|\| "PROCESS"\)/);
+    assert.match(list,/String\(contributorRow.modelData.valueText \|\| ""\)/);
+    assert.match(list,/!!contributorRow.modelData.killable\s*&& Number\(contributorRow.modelData.pid \|\| 0\) > 1/);
+    assert.match(list,/controller.terminateSystemContributor\(\s*contributorRow.modelData\s*\)/);
+    assert.match(list,/text: "TERM"/);
+    assert.match(list,/text: "⚙"/);
+    assert.match(list,/NO PER-PROCESS ATTRIBUTION AVAILABLE/);
+    assert.match(list,/visible: contributorScroll.count === 0/);
+    assert.doesNotMatch(list,/\.slice\(|\.sort\(|\.filter\(/);
+});

@@ -1193,9 +1193,9 @@ test("K7f: swap replaces PID only in recipient cards and identity stays readable
     const a=src.indexOf("    function refreshDetailProbe(");
     const b=src.indexOf("    function parseDetailProbe(",a);
     const probe=src.slice(a,b);
-    assert.match(probe,/\^VmRSS:/);
-    assert.match(probe,/\^VmSwap:/);
-    assert.equal((probe.match(/\/proc\/\$pid\/status/g)||[]).length,1);
+    assert.match(probe,/VmRSS:/);
+    assert.match(probe,/VmSwap:/);
+    assert.equal((probe.match(/read\(root \+ '\/status'\)/g)||[]).length,1);
 });
 
 test("K8b1: gateway dispatch binds signals to a pidfd and checks actual results", () => {
@@ -1581,4 +1581,41 @@ test("K12b/K12d manager receipt binds exact application unit, invocation and res
     assert.equal(api.decode(restoreIo,envelope(restoreIo,{state:"reviewed",plan:{...restorePlan,
         original:changedDisk,requested:changedDisk}})),null);
     assert.match(read("widgets/cpuplus/CpuPlusKillWorkspace.qml"),/SYSTEMD USER UNIT/);
+});
+
+test("P2.5b direct detail reader emits native 19-field sample without subprocesses",()=>{
+    const src=read("services/system/ProcessTelemetry.qml");
+    const a=src.indexOf("    function detailProbeScript()");
+    const b=src.indexOf("    function parseDetailProbe(",a);
+    const script=new Function(src.slice(a,b)+"return detailProbeScript();")();
+    assert.doesNotMatch(script,/subprocess|os\.system|os\.popen/);
+    const cp=require("node:child_process");
+    const result=cp.spawnSync("python3",["-c",script,String(process.pid)],{encoding:"utf8",timeout:3000});
+    assert.equal(result.status,0,result.stderr);
+    const fields=result.stdout.trim().split(/\s+/);
+    assert.equal(fields.length,19);
+    assert.equal(Number(fields[0]),process.pid);
+    const stat=fs.readFileSync("/proc/"+process.pid+"/stat","utf8");
+    assert.equal(fields[7],stat.slice(stat.lastIndexOf(") ")+2).split(/\s+/)[19]);
+    assert.ok(Number(fields[2])>0);
+    assert.ok(Number(fields[9])>0);
+    const gone=cp.spawnSync("python3",["-c",script,"999999999"],{encoding:"utf8",timeout:3000});
+    assert.equal(gone.status,0);
+    assert.equal(gone.stdout,"");
+});
+test("P2.5b detail settlement waits for exit and both streams and rejects expiry",()=>{
+    const src=read("services/system/ProcessTelemetry.qml");
+    const a=src.indexOf("    function newAcquisitionSettlement()");
+    const b=src.indexOf("    function acceptSnapshotEvent(",a);
+    const helpers=new Function(src.slice(a,b)+"return {newAcquisitionSettlement,recordAcquisitionEvent,markAcquisitionExpired,acquisitionSucceeded};")();
+    for(const events of [["stdout","stderr","exit"],["exit","stderr","stdout"],["stderr","stdout","exit"],["stdout","exit","stderr"],["stderr","exit","stdout"],["exit","stdout","stderr"]]){
+        const state=helpers.newAcquisitionSettlement();
+        events.forEach((e,i)=>assert.equal(helpers.recordAcquisitionEvent(state,e,e==="exit"?0:"",0),i===2));
+        assert.equal(helpers.acquisitionSucceeded(state),true);
+    }
+    const expired=helpers.newAcquisitionSettlement();
+    helpers.markAcquisitionExpired(expired);
+    for(const e of ["stdout","stderr","exit"]) helpers.recordAcquisitionEvent(expired,e,e==="exit"?0:"",0);
+    assert.equal(helpers.acquisitionSucceeded(expired),false);
+    assert.match(src,/function acceptDetailEvent[\s\S]*?if \(!recordAcquisitionEvent\(state, event, value, status\)\) return;/);
 });

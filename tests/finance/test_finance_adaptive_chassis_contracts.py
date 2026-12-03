@@ -47,10 +47,9 @@ assert 'FinanceChassisPolicy.topMargin(' in menu
 assert 'FinanceChassisPolicy.leftMargin(' in menu
 assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, 1, "finance");' in menu
 assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1, "finance");' in menu
-assert 'id: expandChassisButton' in menu
-assert 'id: collapseChassisButton' in menu
-assert 'available: root.chassisLevel !== "fullscreen"' in menu
-assert 'available: root.chassisLevel !== "compact"' in menu
+assert 'id: financeResizeCube' in menu
+assert 'canGrow: root.chassisLevel !== "fullscreen"' in menu
+assert 'canShrink: root.chassisLevel !== "compact"' in menu
 assert 'onLeftClicked: {' in menu
 assert 'root.expandChassis();' in menu
 assert 'root.collapseChassis();' in menu

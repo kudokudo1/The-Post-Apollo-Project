@@ -124,7 +124,8 @@ for forbidden in ("burn(", "burnAll(", "runBurn(", "moveToTrash(", "hospitalRest
     assert forbidden not in trash_refresh
 assert "id: trashHeaderRow" in TRASH
 assert "trashHeaderReloadButton.width" in TRASH
-assert "trashHeaderRow.spacing * 5" in TRASH
+# Five siblings after the Tesseract replaced the size pair: four spacings.
+assert "trashHeaderRow.spacing * 4" in TRASH
 
 # Camera: read-only status and existing gallery inventory only. Never
 # auto-take a screenshot, open Zoom or mutate cleanup/Trash marks.

@@ -164,18 +164,16 @@ test("Camera's transparent Zoom frame seals its inner 2px perimeter but leaves d
     assert.match(camera, /intersection: Intersection\.Subtract/);
 });
 
-test("Header uses shared ResizeButton for bounded down/up sizing and close", () => {
-    assert.match(camera, /ResizeButton \{\s+id: cameraCollapseButton/);
-    assert.match(camera, /direction: "down"/);
-    assert.match(camera, /available: camera\.chassisLevel !== "compact"/);
-    assert.match(camera, /onResizeRequested: function\(delta\)/);
-    assert.match(camera, /if \(delta !== -1\)/);
-    assert.match(camera, /camera\.collapseChassis\(\);/);
-    assert.match(camera, /ResizeButton \{\s+id: cameraExpandButton/);
-    assert.match(camera, /direction: "up"/);
-    assert.match(camera, /available: camera\.chassisLevel !== "fullscreen"/);
-    assert.match(camera, /if \(delta !== 1\)/);
-    assert.match(camera, /camera\.expandChassis\(\);/);
+test("Header uses one Tesseract for bounded down/up sizing and close", () => {
+    assert.match(camera, /ResizeCubeButton \{\s+id: cameraResizeCube/);
+    assert.doesNotMatch(camera, /ResizeButton \{/);
+    assert.match(camera, /managementEnabled: true/);
+    assert.match(camera, /canShrink: camera\.chassisLevel !== "compact"/);
+    assert.match(camera, /canGrow: camera\.chassisLevel !== "fullscreen"/);
+    assert.match(camera, /onResizeStepRequested: \(delta\) => \{/);
+    assert.match(camera, /if \(delta > 0 && canGrow\) \{\s+camera\.expandChassis\(\);/);
+    assert.match(camera, /else if \(delta < 0 && canShrink\) \{\s+camera\.collapseChassis\(\);/);
+    assert.match(camera, /width: parent\.width - \(cameraResizeCube\.width \+ cameraCloseButton\.width/);
     assert.match(camera, /CloseButton \{\s+id: cameraCloseButton/);
     assert.match(camera, /onCloseRequested: camera\.menuOpen = false/);
     assert.match(camera, /cameraCloseButton\.width/);

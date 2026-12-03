@@ -1284,7 +1284,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
 
     def test_live_status_is_between_resize_and_close(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
-        first = text.index("id: expandButton")
+        first = text.index("id: forestResizeCube")
         middle = text.index("id: liveIndicator")
         last = text.index("id: closeButton")
         self.assertLess(first, middle)

@@ -154,11 +154,11 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn("fullHeightReserve: 70 + 10 + 85", TRASH)
         self.assertIn("usableHeight - fullHeightReserve", TRASH)
         self.assertNotIn("usableHeight - 120", TRASH)
-        self.assertIn('direction: "down"', TRASH)
-        self.assertIn('direction: "up"', TRASH)
-        self.assertIn("onResizeRequested: function(delta)", TRASH)
-        self.assertIn("if (delta !== -1)", TRASH)
-        self.assertIn("if (delta !== 1)", TRASH)
+        # One Tesseract replaced the down/up pair; each direction keeps its limit.
+        self.assertIn("managementEnabled: true", TRASH)
+        self.assertIn("onResizeStepRequested: (delta) => {", TRASH)
+        self.assertIn("if (delta > 0 && canGrow)", TRASH)
+        self.assertIn("if (delta < 0 && canShrink)", TRASH)
         self.assertIn("trashLauncher.stepChassis(-1);", TRASH)
         self.assertIn("trashLauncher.stepChassis(1);", TRASH)
         self.assertIn("WindowPanelFrame {", TRASH)
@@ -178,9 +178,7 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn('readonly property color liveColor:', TRASH)
         self.assertIn('liveLabel === "LIVE" ? Colors.omnitrix', TRASH)
         self.assertIn('liveLabel === "STALE" ? Colors.red', TRASH)
-        self.assertLess(TRASH.index('id: collapseTrashButton'),
-                        TRASH.index('id: expandTrashButton'))
-        self.assertLess(TRASH.index('id: expandTrashButton'),
+        self.assertLess(TRASH.index('id: trashResizeCube'),
                         TRASH.index('id: trashLiveIndicator'))
         self.assertLess(TRASH.index('id: trashLiveIndicator'),
                         TRASH.index('id: closeTrashButton'))

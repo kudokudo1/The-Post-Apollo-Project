@@ -38,30 +38,32 @@ check('visible: true' in host
       and 'width: root.menuOpen ? root.width : 0' in host
       and 'height: root.menuOpen ? root.height : 0' in host,
       "Permanent map and click-through closed input mask must remain")
+cube_path = ROOT / "components/ResizeCubeButton.qml"
+cube_shared = cube_path.read_text()
 check('id: hospitalHeaderActions' in host
-      and 'id: narrowHospitalButton' in host
-      and 'id: widenHospitalButton' in host,
-      "Arrows must live in the existing header action row")
-check('ResizeButton {' in host
-      and 'direction: "left"' in host
-      and 'direction: "right"' in host
-      and 'available: root.canNarrowHospital' in host
-      and 'available: root.canWidenHospital' in host,
-      "Left/right shared ResizeButton pair must preserve horizontal size boundaries")
+      and 'id: hospitalResizeCube' in host,
+      "Tesseract must live in the existing header action row")
+check('ResizeCubeButton {' in host
+      and 'ResizeButton {' not in host
+      and 'managementEnabled: true' in host
+      and 'canShrink: root.canNarrowHospital' in host
+      and 'canGrow: root.canWidenHospital' in host,
+      "One Tesseract (grow = widen, shrink = narrow) must preserve horizontal size boundaries")
 check('root.stepHospitalWidth(-1);' in host
       and 'root.stepHospitalWidth(1);' in host,
       "Arrow activation must only adjust a width level")
-check('contentGlowEnabled: false' not in host.split('id: narrowHospitalButton',1)[1][:450]
-      and 'contentGlowEnabled: false' not in host.split('id: widenHospitalButton',1)[1][:450]
+cube_block = host.split('id: hospitalResizeCube',1)[1].split('id: intercomButton',1)[0]
+check('Glow' not in cube_block and 'Color:' not in cube_block
+      and 'objectName: "resizeCubeGlow"' in cube_shared
+      and 'contentGlowEnabled: false' in cube_shared
       and 'trackLabelGlowLocally: true' in shared
-      and 'contentGlowEnabled: true' in shared
       and 'safeSource: actionButton.contentGlowSource' in base,
-      "Arrows must use shared source-aligned sampled glyph glow, not duplicate shadows")
-check('onResizeRequested: function(delta)' in host
-      and 'if (delta !== -1)' in host
-      and 'if (delta !== 1)' in host
-      and 'root.keyboardOwnershipRequested();' in host,
-      "Hospital shared arrows must retain guarded width steps and keyboard focus")
+      "Tesseract keeps its stock co-registered SVG glow; no per-caller glow override")
+check('onResizeStepRequested: (delta) => {' in host
+      and 'if (delta > 0 && canGrow)' in host
+      and 'if (delta < 0 && canShrink)' in host
+      and cube_block.count('root.keyboardOwnershipRequested();') == 2,
+      "Hospital Tesseract must retain guarded width steps and keyboard focus")
 check('right: hospitalHeaderActions.left' in host
       and 'elide: Text.ElideRight' in host,
       "Long title must not overlap header size buttons on compact")

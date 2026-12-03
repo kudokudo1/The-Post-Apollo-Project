@@ -278,7 +278,7 @@ PanelWindow {
             GohuText {
                 anchors.left: parent.left
                 anchors.leftMargin: 14
-                anchors.right: collapseChassisButton.left
+                anchors.right: tasksResizeCube.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: "TASKS // " + root.activeMode.label
@@ -289,31 +289,24 @@ PanelWindow {
             }
 
             // FinanceW's up/down ActionButtons, scoped to this one TASKS window.
-            ResizeButton {
-                id: collapseChassisButton
-                anchors.right: expandChassisButton.left
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                direction: "down"
-                available: root.chassisLevel !== "compact"
-                onResizeRequested: function(delta) {
-                    if (delta !== -1)
-                        return;
-                    root.collapseChassis();
-                }
-            }
-
-            ResizeButton {
-                id: expandChassisButton
+            // Tesseract replaces the former down/up (or narrow/widen) pair:
+            // left click / wheel up = grow (+1), right click / wheel down =
+            // shrink (-1), each gated by that direction's former limit.
+            ResizeCubeButton {
+                id: tasksResizeCube
                 anchors.right: feedBadge.left
                 anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
-                direction: "up"
-                available: root.chassisLevel !== "large"
-                onResizeRequested: function(delta) {
-                    if (delta !== 1)
-                        return;
-                    root.expandChassis();
+                managementEnabled: true
+                readonly property bool canShrink: root.chassisLevel !== "compact"
+                readonly property bool canGrow: root.chassisLevel !== "large"
+                available: canShrink || canGrow
+                onResizeStepRequested: (delta) => {
+                    if (delta > 0 && canGrow) {
+                        root.expandChassis();
+                    } else if (delta < 0 && canShrink) {
+                        root.collapseChassis();
+                    }
                 }
             }
 

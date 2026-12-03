@@ -1394,26 +1394,33 @@ Item {
                 spacing: 4
                 Row {
                     width: parent.width
-                    height: 26
+                    // Tall enough for the stock 34x32 Tesseract; at 26 its
+                    // bottom edge overlapped the next readout line.
+                    height: Math.max(26, infoResizeCube.height)
                     CpuPlusMemoryReadout {
-                        width: Math.max(0,parent.width-78)
+                        width: Math.max(0,parent.width-60)
                         height: parent.height
                         text: "MEMORY // INFO"
                         color: Colors.red
                         font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
-                    ResizeButton {
-                        width: 26
-                        direction: "down"
-                        available: root.infoSizeLevel>0
-                        onResizeRequested: delta=>root.infoSizeLevel+=delta
-                    }
-                    ResizeButton {
-                        width: 26
-                        direction: "up"
-                        available: root.infoSizeLevel<2
-                        onResizeRequested: delta=>root.infoSizeLevel+=delta
+                    // Tesseract replaces the former down/up (or narrow/widen) pair:
+                    // left click / wheel up = grow (+1), right click / wheel down =
+                    // shrink (-1), each gated by that direction's former limit.
+                    ResizeCubeButton {
+                        id: infoResizeCube
+                        managementEnabled: true
+                        readonly property bool canShrink: root.infoSizeLevel > 0
+                        readonly property bool canGrow: root.infoSizeLevel < 2
+                        available: canShrink || canGrow
+                        onResizeStepRequested: (delta) => {
+                            if (delta > 0 && canGrow) {
+                                root.infoSizeLevel += 1;
+                            } else if (delta < 0 && canShrink) {
+                                root.infoSizeLevel -= 1;
+                            }
+                        }
                     }
                     CrossCloseButton {
                         objectName: "cpuplusCapDetailsInfoClose"

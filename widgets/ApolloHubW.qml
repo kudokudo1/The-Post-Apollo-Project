@@ -811,8 +811,8 @@ PanelWindow {
 
                 GohuText {
                     width: Math.max(125, parent.width - editButton.width
-                           - closeButton.width - shrinkHubButton.width
-                           - growHubButton.width - header.spacing * 4)
+                           - closeButton.width - hubResizeCube.width
+                           - header.spacing * 3)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: 18
@@ -820,22 +820,23 @@ PanelWindow {
                     color: Colors.magenta
                     text: "APOLLO // HUB"
                 }
-                // The Hub has no separate LIVE badge; keep these arrows
+                // The Hub has no separate LIVE badge; keep this Tesseract
                 // in its top header left of EDIT and the red CloseButton.
-                ResizeButton {
-                    id: shrinkHubButton
-                    direction: "down"
-                    available: hub.resizeLevel > 0
-                    onResizeRequested: function(delta) {
-                        hub.stepWindowSize(delta);
-                    }
-                }
-                ResizeButton {
-                    id: growHubButton
-                    direction: "up"
-                    available: hub.resizeLevel < hub.resizeSteps.length - 1
-                    onResizeRequested: function(delta) {
-                        hub.stepWindowSize(delta);
+                // Tesseract replaces the former down/up (or narrow/widen) pair:
+                // left click / wheel up = grow (+1), right click / wheel down =
+                // shrink (-1), each gated by that direction's former limit.
+                ResizeCubeButton {
+                    id: hubResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: hub.resizeLevel > 0
+                    readonly property bool canGrow: hub.resizeLevel < hub.resizeSteps.length - 1
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if (delta > 0 && canGrow) {
+                            hub.stepWindowSize(1);
+                        } else if (delta < 0 && canShrink) {
+                            hub.stepWindowSize(-1);
+                        }
                     }
                 }
                 ActionButton {

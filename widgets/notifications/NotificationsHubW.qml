@@ -1637,22 +1637,21 @@ PanelWindow {
                     spacing: 4
                     z: 3
 
-                    ResizeButton {
-                        id: widenNotificationButton
-                        direction: "left"
-                        reverseHorizontalGrowth: true
-                        available: root.resizeLevel < root.resizeSteps.length - 1
-                        onResizeRequested: function(delta) {
-                            root.stepWindowWidth(delta);
-                        }
-                    }
-                    ResizeButton {
-                        id: narrowNotificationButton
-                        direction: "right"
-                        reverseHorizontalGrowth: true
-                        available: root.resizeLevel > 0
-                        onResizeRequested: function(delta) {
-                            root.stepWindowWidth(delta);
+                    // Tesseract replaces the former down/up (or narrow/widen) pair:
+                    // left click / wheel up = grow (+1), right click / wheel down =
+                    // shrink (-1), each gated by that direction's former limit.
+                    ResizeCubeButton {
+                        id: notificationResizeCube
+                        managementEnabled: true
+                        readonly property bool canShrink: root.resizeLevel > 0
+                        readonly property bool canGrow: root.resizeLevel < root.resizeSteps.length - 1
+                        available: canShrink || canGrow
+                        onResizeStepRequested: (delta) => {
+                            if (delta > 0 && canGrow) {
+                                root.stepWindowWidth(1);
+                            } else if (delta < 0 && canShrink) {
+                                root.stepWindowWidth(-1);
+                            }
                         }
                     }
                 }

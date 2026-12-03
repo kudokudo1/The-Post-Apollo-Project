@@ -1085,27 +1085,24 @@ PanelWindow {
             onCloseRequested: cpuPlusWindow.close()
         }
 
-        ResizeButton {
-            id: shrinkCpuButton
-            anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
-            anchors.right: growCpuButton.left
-            anchors.rightMargin: 4
-            direction: "down"
-            available: cpuPlusWindow.resizeLevel > 0
-            onResizeRequested: function(delta) {
-                cpuPlusWindow.stepWindowSize(delta);
-            }
-        }
-        ResizeButton {
-            id: growCpuButton
+        // Tesseract replaces the former down/up (or narrow/widen) pair:
+        // left click / wheel up = grow (+1), right click / wheel down =
+        // shrink (-1), each gated by that direction's former limit.
+        ResizeCubeButton {
+            id: cpuPlusResizeCube
             anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
             anchors.right: cpuPlusScanDiagnosticsButton.left
             anchors.rightMargin: 8
-            direction: "up"
-            available: cpuPlusWindow.resizeLevel
-                       < cpuPlusWindow.resizeSteps.length - 1
-            onResizeRequested: function(delta) {
-                cpuPlusWindow.stepWindowSize(delta);
+            managementEnabled: true
+            readonly property bool canShrink: cpuPlusWindow.resizeLevel > 0
+            readonly property bool canGrow: cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1
+            available: canShrink || canGrow
+            onResizeStepRequested: (delta) => {
+                if (delta > 0 && canGrow) {
+                    cpuPlusWindow.stepWindowSize(1);
+                } else if (delta < 0 && canShrink) {
+                    cpuPlusWindow.stepWindowSize(-1);
+                }
             }
         }
 

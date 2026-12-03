@@ -1086,26 +1086,21 @@ PanelWindow {
                 }
 
                 // Reused TASKS/Finance size controls; no automatic changes.
-                ResizeButton {
-                    id: collapseChassisButton
-                    direction: "down"
-                    available: weatherStation.menuOpen
-                               && weatherStation.chassisLevel !== "compact"
-                    onResizeRequested: function(delta) {
-                        if (delta !== -1)
-                            return;
-                        weatherStation.collapseChassis();
-                    }
-                }
-                ResizeButton {
-                    id: expandChassisButton
-                    direction: "up"
-                    available: weatherStation.menuOpen
-                               && weatherStation.chassisLevel !== "fullscreen"
-                    onResizeRequested: function(delta) {
-                        if (delta !== 1)
-                            return;
-                        weatherStation.expandChassis();
+                // Tesseract replaces the former down/up (or narrow/widen) pair:
+                // left click / wheel up = grow (+1), right click / wheel down =
+                // shrink (-1), each gated by that direction's former limit.
+                ResizeCubeButton {
+                    id: weatherResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"
+                    readonly property bool canGrow: weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if (delta > 0 && canGrow) {
+                            weatherStation.expandChassis();
+                        } else if (delta < 0 && canShrink) {
+                            weatherStation.collapseChassis();
+                        }
                     }
                 }
 

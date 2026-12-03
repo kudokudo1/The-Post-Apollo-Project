@@ -10,17 +10,18 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 
 WINDOWS = (
-    ("widgets/TimeW.qml", "timew", "stepWindowSize", "shrinkTimeButton",
-     "growTimeButton", "down", "up", 0, (432, 560, 760), (790, 1020, 1345)),
-    ("widgets/ApolloHubW.qml", "hub", "stepWindowSize", "shrinkHubButton",
-     "growHubButton", "down", "up", 1, (860, 1000, 1200, 99999), (640, 700, 850, 99999)),
-    ("widgets/GitW.qml", "root", "stepWindowSize", "shrinkGitButton",
-     "growGitButton", "down", "up", 1, (1000, 1120, 1360, 99999), (720, 790, 920, 99999)),
-    ("widgets/CpuPlusW.qml", "cpuPlusWindow", "stepWindowSize", "shrinkCpuButton",
-     "growCpuButton", "down", "up", 1, (960, 1000, 1180, 99999), (834, 834, 980, 99999)),
+    # One Tesseract per window replaces the former shrink/grow pair.
+    # Notifications: grow (+1) widens, shrink (-1) narrows.
+    ("widgets/TimeW.qml", "timew", "stepWindowSize", "timeResizeCube",
+     0, (432, 560, 760), (790, 1020, 1345)),
+    ("widgets/ApolloHubW.qml", "hub", "stepWindowSize", "hubResizeCube",
+     1, (860, 1000, 1200, 99999), (640, 700, 850, 99999)),
+    ("widgets/GitW.qml", "root", "stepWindowSize", "gitResizeCube",
+     1, (1000, 1120, 1360, 99999), (720, 790, 920, 99999)),
+    ("widgets/CpuPlusW.qml", "cpuPlusWindow", "stepWindowSize", "cpuPlusResizeCube",
+     1, (960, 1000, 1180, 99999), (834, 834, 980, 99999)),
     ("widgets/notifications/NotificationsHubW.qml", "root", "stepWindowWidth",
-     "narrowNotificationButton", "widenNotificationButton", "right", "left",
-     1, (480, 520, 680), None),
+     "notificationResizeCube", 1, (480, 520, 680), None),
 )
 
 
@@ -29,9 +30,8 @@ def control_block(source, ident):
     hits = [i for i, line in enumerate(lines) if line.strip() == f"id: {ident}"]
     assert len(hits) == 1, (ident, hits)
     idx = hits[0]
-    assert lines[idx - 1].strip() == "ResizeButton {" or (
-        lines[idx - 1].strip() == "SharedComponents.ResizeButton {"
-    ), ident
+    assert lines[idx - 1].strip() in (
+        "ResizeCubeButton {", "SharedComponents.ResizeCubeButton {"), ident
     start = idx - 1
     indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
     end = next(i for i in range(idx + 1, len(lines))
@@ -39,7 +39,7 @@ def control_block(source, ident):
     return "\n".join(lines[start:end+1])
 
 
-for path, owner, func, low_id, high_id, low_dir, high_dir, default, widths, heights in WINDOWS:
+for path, owner, func, cube_id, default, widths, heights in WINDOWS:
     source = (ROOT / path).read_text(encoding="utf-8")
     assert source.count("PanelWindow {") == 1, path
     assert f"property int resizeLevel: {default}" in source, path
@@ -58,23 +58,16 @@ for path, owner, func, low_id, high_id, low_dir, high_dir, default, widths, heig
         for h in heights:
             assert f"{h}" in source, (path, h)
     assert "screen ? screen.width" in source, (path, "screen clamp")
-    for ident, direction, bound in (
-        (low_id, low_dir, f"{owner}.resizeLevel > 0"),
-        (high_id, high_dir, f"{owner}.resizeLevel < {owner}.resizeSteps.length - 1"),
-    ):
-        block = control_block(source, ident)
-        assert f'direction: "{direction}"' in block, (path, ident)
-        # CPU++ formats the comparison across two lines, both sides retained.
-        if path == "widgets/CpuPlusW.qml" and ident == high_id:
-            assert f"{owner}.resizeLevel" in block
-            assert f"< {owner}.resizeSteps.length - 1" in block
-        else:
-            assert bound in block, (path, ident)
-        assert f"{owner}.{func}(delta);" in block, (path, ident)
-        if path == "widgets/notifications/NotificationsHubW.qml":
-            assert "reverseHorizontalGrowth: true" in block, (path, ident)
-        assert "onResizeRequested: function(delta)" in block, (path, ident)
-        assert not any(f"{x}:" in block for x in ("label", "accentColor", "labelPixelSize"))
+    block = control_block(source, cube_id)
+    assert "managementEnabled: true" in block, (path, cube_id)
+    assert f"canShrink: {owner}.resizeLevel > 0" in block, (path, cube_id)
+    assert f"canGrow: {owner}.resizeLevel < {owner}.resizeSteps.length - 1" in block, (path, cube_id)
+    assert "onResizeStepRequested: (delta) => {" in block, (path, cube_id)
+    grow_at = block.index("if (delta > 0 && canGrow) {")
+    shrink_at = block.index("} else if (delta < 0 && canShrink) {")
+    assert grow_at < block.index(f"{owner}.{func}(1);") < shrink_at, (path, cube_id)
+    assert shrink_at < block.index(f"{owner}.{func}(-1);"), (path, cube_id)
+    assert not any(f"{x}:" in block for x in ("label", "accentColor", "labelPixelSize"))
     if path in ("widgets/TimeW.qml", "widgets/ApolloHubW.qml", "widgets/GitW.qml",
                 "widgets/notifications/NotificationsHubW.qml"):
         assert "visible: true" in source, (path, "mapped window")

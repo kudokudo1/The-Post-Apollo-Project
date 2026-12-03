@@ -101,6 +101,15 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         near(button.property("width"), 34, "default width")
         near(button.property("height"), 32, "17:16 default")
         near(button.property("labelPixelSize"), 22, "label size")
+        near(button.property("labelCenterOffsetY"), -3, "optical offset at 34px")
+
+        # One-line rollback: a multiplication-sign label drops the offset.
+        button.setProperty("label", chr(0xD7))
+        app.processEvents()
+        near(button.property("labelCenterOffsetY"), 0, "rollback glyph offset")
+        button.setProperty("label", chr(0x0F12) + chr(0xFE0E))
+        app.processEvents()
+        near(button.property("labelCenterOffsetY"), -3, "restored offset")
         check_alignment("initial")
 
         # Stock red recipe, idle: white glyph on black, red border and halos.

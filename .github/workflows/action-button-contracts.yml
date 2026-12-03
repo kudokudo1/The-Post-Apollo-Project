@@ -8,6 +8,7 @@ on:
     paths:
       - "components/ActionButton.qml"
       - "components/CloseButton.qml"
+      - "components/CrossCloseButton.qml"
       - "components/SoulButton.qml"
       - "assets/prism/soul-kudo*.svg"
       - "tests/components/test_soul_button_contract.py"
@@ -31,6 +32,9 @@ on:
       - "tests/components/test_close_button_contracts.py"
       - "tests/components/test_close_button_qt_runtime.py"
       - "tests/components/close_button_runtime_harness.qml"
+      - "tests/components/test_cross_close_button_contracts.py"
+      - "tests/components/test_cross_close_button_qt_runtime.py"
+      - "tests/components/cross_close_button_runtime_harness.qml"
       - "tests/components/test_action_button_glow_qt_runtime.py"
       - "tests/components/action_button_glow_runtime_harness.qml"
       - ".github/workflows/action-button-contracts.yml"
@@ -38,6 +42,7 @@ on:
     paths:
       - "components/ActionButton.qml"
       - "components/CloseButton.qml"
+      - "components/CrossCloseButton.qml"
       - "components/SoulButton.qml"
       - "assets/prism/soul-kudo*.svg"
       - "tests/components/test_soul_button_contract.py"
@@ -61,6 +66,9 @@ on:
       - "tests/components/test_close_button_contracts.py"
       - "tests/components/test_close_button_qt_runtime.py"
       - "tests/components/close_button_runtime_harness.qml"
+      - "tests/components/test_cross_close_button_contracts.py"
+      - "tests/components/test_cross_close_button_qt_runtime.py"
+      - "tests/components/cross_close_button_runtime_harness.qml"
       - "tests/components/test_action_button_glow_qt_runtime.py"
       - "tests/components/action_button_glow_runtime_harness.qml"
       - ".github/workflows/action-button-contracts.yml"
@@ -81,6 +89,7 @@ jobs:
         run: |
           python3 tests/components/test_action_button_contracts.py
           python3 tests/components/test_close_button_contracts.py
+          python3 tests/components/test_cross_close_button_contracts.py
           python3 tests/components/test_soul_button_contract.py
           python3 tests/git/test_primary_action_button_contracts.py
           python3 tests/components/test_mode_button_contracts.py
@@ -111,3 +120,4 @@ jobs:
         run: |
           python tests/components/test_action_button_glow_qt_runtime.py
           python tests/components/test_close_button_qt_runtime.py
+          python tests/components/test_cross_close_button_qt_runtime.py

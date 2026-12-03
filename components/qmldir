@@ -35,6 +35,7 @@ DiagnosticsServicePopup 1.0 DiagnosticsServicePopup.qml
 VoiceToTextButton 1.0 VoiceToTextButton.qml
 AskSendButton 1.0 AskSendButton.qml
 CloseButton 1.0 CloseButton.qml
+CrossCloseButton 1.0 CrossCloseButton.qml
 ReloadButton 1.0 ReloadButton.qml
 ResizeButton 1.0 ResizeButton.qml
 ResizeCubeButton 1.0 ResizeCubeButton.qml

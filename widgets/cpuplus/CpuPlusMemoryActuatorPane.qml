@@ -1394,9 +1394,11 @@ Item {
                 spacing: 4
                 Row {
                     width: parent.width
-                    height: 26
+                    // Tall enough for the stock 34x32 Tesseract; at 26 its
+                    // bottom edge overlapped the next readout line.
+                    height: Math.max(26, infoResizeCube.height)
                     CpuPlusMemoryReadout {
-                        width: Math.max(0,parent.width-52)
+                        width: Math.max(0,parent.width-60)
                         height: parent.height
                         text: "MEMORY // INFO"
                         color: Colors.red
@@ -1408,7 +1410,6 @@ Item {
                     // shrink (-1), each gated by that direction's former limit.
                     ResizeCubeButton {
                         id: infoResizeCube
-                        width: 26
                         managementEnabled: true
                         readonly property bool canShrink: root.infoSizeLevel > 0
                         readonly property bool canGrow: root.infoSizeLevel < 2

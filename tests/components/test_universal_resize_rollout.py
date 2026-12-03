@@ -29,7 +29,8 @@ CONTROLS = (
     ("widgets/notifications/NotificationsHubW.qml", "notificationResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowWidth(-1);", "root.stepWindowWidth(1);"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
 )
-COMPACT_WIDTHS = {"modules/Trash.qml": "width: 28", "widgets/cpuplus/CpuPlusMemoryActuatorPane.qml": "width: 26"}
+# Trash keeps its compact 28px cube; every other host uses the stock 34px.
+COMPACT_WIDTHS = {"modules/Trash.qml": "width: 28"}
 
 
 def block_at_id(source, ident):
@@ -124,5 +125,9 @@ assert 'root.submitSpatial("size", {level: level})' in company
 assert "CompanyChassisPolicy.levels.map" in company
 assert "if (!companyTesseractMenu.closeDescendant())" in company
 assert "positionSupported: true" not in company
+
+actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
+assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"
+assert "width: Math.max(0,parent.width-60)" in actuator, "readout leaves cube 34 + close 26"
 
 print(f"Universal chassis resize rollout PASS: {len(CONTROLS)} controls in {len(seen_sources)} hosts")

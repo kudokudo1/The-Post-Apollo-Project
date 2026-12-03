@@ -26,31 +26,32 @@ assert "media cava-frame synchronous=" in media
 assert "media cava-frames 5s count=" in media
 assert "if (traceStartMs)" in media
 
-# Preserve the original high-frequency network work and notification consumers.
-assert "interval: 500" in network
-for running in ("wifiEnabledProcess", "wifiSignalProcess",
-                "wifiLinkProcess", "ethernetProcess"):
-    assert f"{running}.running = true;" in network
-assert "networkLinkProducer.observeDeviceResult(text);" in network
-assert "networkInternetHealthProducer.observeDeviceResult(text);" in network
+# Preserve bounded polling, native signal/radio observation and shared consumers.
+assert "interval: 2000" in network
+assert "Networking.wifiEnabled === true" in network
+assert "root.active.signalStrength" in network
+for client in ("wifiLinkProcess", "ethernetProcess", "ethernetSpeedProcess"):
+    assert f"{client}.request([" in network
+assert network.count(".request([") == 3
+assert "networkLinkProducer.observeDeviceResult(payload);" in network
+assert "networkInternetHealthProducer.observeDeviceResult(payload);" in network
 assert "network poll-gap=" in network
 
-# Isolation switch defaults off and suppresses BOTH Network dock timer work
-# and its startup commands. It never requests link/radio/route changes.
+# Isolation still suppresses the existing dock polling, including startup.
 assert 'Quickshell.env("POST_APOLLO_NETWORK_POLL_PAUSED")' in network
 assert 'trim() === "1"' in network
 assert "readonly property bool networkPollPaused:" in network
 assert "running: !networkDock.networkPollPaused" in network
-assert "if (networkDock.networkPollPaused) {" in network
-assert "network widget polling PAUSED" in network
-assert network.count("Process {") == 5  # Existing command clients, no new ones.
+assert "if (networkDock.networkPollPaused) return;" in network
+assert "network module polling PAUSED" in network
+assert network.count("NetworkReadProbe {") == 3
+assert network.count("Process {") == 1  # Shared worker factory, one per probe.
+assert "if (pending || (worker && worker.running)) return false;" in network
 for forbidden in ("nmcli radio wifi off", "nmcli networking off",
                   "nmcli dev disconnect", "systemctl stop NetworkManager"):
     assert forbidden not in network
 assert 'reportBgCallback("poll-dispatch"' in network
-for stage in ("wifi-radio", "wifi-signal", "wifi-link",
-              "device-and-notification-producers", "ethernet-speed"):
-    assert f'reportBgCallback("{stage}"' in network
+assert 'reportBgCallback("device-and-notification-producers"' in network
 
 # Preserve filtering, sorting, and model population; log only timing and counts.
 assert "filteredNotifications.clear();" in notifications

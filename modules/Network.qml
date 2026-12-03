@@ -7,6 +7,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import Quickshell.Networking
 import qs.services.notifications
+import "NetworkReadPolicy.js" as NetworkReadPolicy
 
 DockButton {
     id: networkDock
@@ -15,6 +16,9 @@ DockButton {
     readonly property bool bgLagProbeEnabled:
         String(Quickshell.env("POST_APOLLO_UI_LAG_PROBE") || "").trim() === "1"
     property double bgLastPollMs: 0
+
+    // Native NetworkManager observations replace radio/signal CLI polling.
+    // The remaining direct probes retain their original measurement meanings.
 
     // Opt-in freeze isolation only. This suppresses the dock's own subprocess
     // polling without touching NetworkManager, Wi-Fi, Ethernet, or the passive
@@ -93,6 +97,56 @@ DockButton {
         id: networkInternetHealthProducer
     }
 
+    // Wait for both exit and stdout completion before accepting a sample.
+    // A slow or failed launch must not create an overlapping retry loop.
+    component NetworkReadProbe: Process {
+        id: probe
+        property bool pending: false
+        property bool exitSeen: false
+        property bool outputSeen: false
+        property bool exitOk: false
+        property string outputText: ""
+        property int requestEpoch: 0
+        signal observation(bool ok, string payload, int epoch)
+
+        environment: ({ LC_ALL: "C" })
+
+        function request(argv, epoch) {
+            if (pending || running) return false;
+            pending = true;
+            exitSeen = false;
+            outputSeen = false;
+            exitOk = false;
+            outputText = "";
+            requestEpoch = epoch;
+            exec(argv);
+            return true;
+        }
+
+        function settle() {
+            if (!pending || !exitSeen || !outputSeen) return;
+            const payload = outputText;
+            const ok = exitOk;
+            const epoch = requestEpoch;
+            outputText = "";
+            pending = false;
+            observation(ok, payload, epoch);
+        }
+
+        onExited: function(code, status) {
+            exitOk = code === 0 && status === 0;
+            exitSeen = true;
+            settle();
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                probe.outputText = String(text || "");
+                probe.outputSeen = true;
+                probe.settle();
+            }
+        }
+    }
+
     RowLayout {
         id: root
 
@@ -106,12 +160,12 @@ DockButton {
 
         property var active: wifiDevice ? wifiDevice.networks.values.find(n => n.connected) : null
 
-        property int signalPercent: 0
+        readonly property int signalPercent: NetworkReadPolicy.signalPercent(root.active ? root.active.signalStrength : null)
         property string linkSpeed: "0"
 
         readonly property real signal: root.signalPercent / 100
 
-        property bool wifiEnabled: false
+        readonly property bool wifiEnabled: Networking.wifiEnabled === true
         property bool ethernetMode: false
 
         property var ethernetDevice: Networking.devices.values.find(d => d.type === DeviceType.Ethernet)
@@ -160,173 +214,101 @@ DockButton {
         }
 
         // =========================================
-        // WIFI ENABLED
+        // BOUNDED READ-ONLY ACQUISITION
         // =========================================
 
-        Process {
-            id: wifiEnabledProcess
+        readonly property string wifiInterface: wifiDevice ? String(wifiDevice.name || "") : ""
+        property int wifiEpoch: 0
+        property int ethernetEpoch: 0
 
-            command: ["nmcli", "radio", "wifi"]
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                    root.wifiEnabled = text.trim() === "enabled";
-                    if (traceStartMs)
-                        networkDock.reportBgCallback("wifi-radio", traceStartMs);
-                }
-            }
+        function invalidateWifiSpeed() {
+            wifiEpoch += 1;
+            linkSpeed = "0";
+        }
+        onWifiInterfaceChanged: invalidateWifiSpeed()
+        onActiveChanged: invalidateWifiSpeed()
+        onWifiEnabledChanged: invalidateWifiSpeed()
+        onEthernetNameChanged: {
+            ethernetEpoch += 1;
+            ethernetSpeed = "0";
+        }
+        onEthernetConnectedChanged: {
+            ethernetEpoch += 1;
+            ethernetSpeed = "0";
         }
 
-        // =========================================
-        // WIFI SIGNAL
-        // =========================================
-
-        Process {
-            id: wifiSignalProcess
-
-            command: ["nmcli", "-t", "-f", "IN-USE,SIGNAL", "dev", "wifi"]
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                    const match = text.split("\n").find(line => line.startsWith("*:"));
-
-                    root.signalPercent = match ? parseInt(match.split(":")[1]) : 0;
-                    if (traceStartMs)
-                        networkDock.reportBgCallback("wifi-signal", traceStartMs);
-                }
-            }
-        }
-
-        // =========================================
-        // ETHERNET
-        // =========================================
-
-        Process {
+        // Preserve the existing notification producers' raw device-status
+        // contract, including uncertain and multi-device states. Do not
+        // synthesize nmcli rows from partial native properties.
+        NetworkReadProbe {
             id: ethernetProcess
-
-            command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                    try {
-                    // One shared observation for both Wi-Fi and Ethernet.
-                    // Unknown/partial results are ignored by the policy.
-                    networkLinkProducer.observeDeviceResult(text);
-                    networkInternetHealthProducer.observeDeviceResult(text);
-                    const lines = text.trim().split("\n");
-
-                    const ethernetLine = lines.find(line => line.includes(":ethernet:"));
-
-                    if (!ethernetLine) {
-                        root.ethernetConnected = false;
-                        root.ethernetName = "";
-                        return;
-                    }
-
-                    const parts = ethernetLine.split(":");
-
-                    root.ethernetName = parts[0] || "";
-                    root.ethernetConnected = parts[2] === "connected";
-                    } finally {
-                        if (traceStartMs)
-                            networkDock.reportBgCallback("device-and-notification-producers", traceStartMs);
-                    }
+            onObservation: function(ok, payload, epoch) {
+                if (!ok || networkDock.networkPollPaused || !payload.trim()) return;
+                const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
+                try {
+                    networkLinkProducer.observeDeviceResult(payload);
+                    networkInternetHealthProducer.observeDeviceResult(payload);
+                    const result = NetworkReadPolicy.ethernetStatus(payload);
+                    root.ethernetName = result.name;
+                    root.ethernetConnected = result.connected;
+                } finally {
+                    if (traceStartMs)
+                        networkDock.reportBgCallback("device-and-notification-producers", traceStartMs);
                 }
             }
         }
 
-        // =========================================
-        // WIFI LINK SPEED
-        // =========================================
-
-        Process {
+        NetworkReadProbe {
             id: wifiLinkProcess
-
-            command: ["bash", "-c", "iw dev $(iw dev | awk '$1==\"Interface\"{print $2; exit}') link"]
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                    const match = text.match(/rx bitrate:\s*([\d.]+)\s*MBit\/s/);
-
-                    root.linkSpeed = match ? Math.round(parseFloat(match[1])) : "0";
-                    if (traceStartMs)
-                        networkDock.reportBgCallback("wifi-link", traceStartMs);
-                }
+            onObservation: function(ok, payload, epoch) {
+                if (epoch !== root.wifiEpoch || networkDock.networkPollPaused
+                        || !root.wifiEnabled || !root.active) return;
+                root.linkSpeed = ok ? NetworkReadPolicy.wifiRxMbps(payload) : "0";
             }
         }
 
-        // =========================================
-        // ETHERNET SPEED
-        // =========================================
-
-        Process {
+        NetworkReadProbe {
             id: ethernetSpeedProcess
-
-            command: ["bash", "-c", "ethtool " + root.ethernetName + " 2>/dev/null"]
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                    const match = text.match(/Speed:\s*([^\s]+)/);
-
-                    if (match) {
-                        root.ethernetSpeed = match[1].replace("Mb/s", "").replace("Gb/s", "000");
-                    } else {
-                        root.ethernetSpeed = "0";
-                    }
-                    if (traceStartMs)
-                        networkDock.reportBgCallback("ethernet-speed", traceStartMs);
-                }
+            onObservation: function(ok, payload, epoch) {
+                if (epoch !== root.ethernetEpoch || networkDock.networkPollPaused
+                        || !root.ethernetConnected) return;
+                root.ethernetSpeed = ok ? NetworkReadPolicy.ethernetMbps(payload) : "0";
             }
         }
 
-        // =========================================
-        // UPDATE TIMER
-        // =========================================
+        function pollNetwork() {
+            if (networkDock.networkPollPaused) return;
+            const startedAtMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
+            if (startedAtMs) {
+                if (networkDock.bgLastPollMs) {
+                    const gap = startedAtMs - networkDock.bgLastPollMs;
+                    if (gap >= 3400)
+                        console.warn("SYNTAGMA_BG_PROBE // network poll-gap="
+                                     + gap + "ms target=2000ms tsMs=" + startedAtMs);
+                }
+                networkDock.bgLastPollMs = startedAtMs;
+            }
+            ethernetProcess.request(["nmcli", "-w", "2", "-t", "-f",
+                "DEVICE,TYPE,STATE,CONNECTION", "device"], 0);
+            if (root.wifiEnabled && root.active && NetworkReadPolicy.validInterface(root.wifiInterface))
+                wifiLinkProcess.request(["iw", "dev", root.wifiInterface, "link"], root.wifiEpoch);
+            if (root.ethernetConnected && NetworkReadPolicy.validInterface(root.ethernetName))
+                ethernetSpeedProcess.request(["ethtool", root.ethernetName], root.ethernetEpoch);
+            if (startedAtMs)
+                networkDock.reportBgCallback("poll-dispatch", startedAtMs);
+        }
 
         Timer {
-            interval: 500
+            interval: 2000
             running: !networkDock.networkPollPaused
             repeat: true
-
-            onTriggered: {
-                const startedAtMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
-                if (startedAtMs) {
-                    if (networkDock.bgLastPollMs) {
-                        const gap = startedAtMs - networkDock.bgLastPollMs;
-                        // A missed deadline is not evidence that Network caused it.
-                        if (gap >= 850)
-                            console.warn("SYNTAGMA_BG_PROBE // network poll-gap="
-                                         + gap + "ms target=500ms tsMs=" + startedAtMs);
-                    }
-                    networkDock.bgLastPollMs = startedAtMs;
-                }
-                wifiEnabledProcess.running = true;
-                wifiSignalProcess.running = true;
-                wifiLinkProcess.running = true;
-                ethernetProcess.running = true;
-
-                ethernetSpeedProcess.running = root.ethernetName !== "";
-
-                if (startedAtMs)
-                    networkDock.reportBgCallback("poll-dispatch", startedAtMs);
-            }
+            triggeredOnStart: true
+            onTriggered: root.pollNetwork()
         }
 
         Component.onCompleted: {
-            if (networkDock.networkPollPaused) {
-                console.warn("SYNTAGMA_BG_PROBE // network widget polling PAUSED"
-                             + " (startup and timer subprocess probes skipped)");
-                return;
-            }
-            wifiEnabledProcess.running = true;
-            wifiSignalProcess.running = true;
-            wifiLinkProcess.running = true;
-            ethernetProcess.running = true;
+            if (networkDock.networkPollPaused)
+                console.warn("SYNTAGMA_BG_PROBE // network module polling PAUSED");
         }
 
         // =========================================

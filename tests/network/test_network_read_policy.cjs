@@ -34,16 +34,63 @@ test("acquisition budget and existing consumers", () => {
     assert.ok(qml.includes("Networking.wifiEnabled === true"));
     assert.ok(qml.includes("root.active.signalStrength"));
     assert.ok(qml.includes("interval: 2000"));
-    assert.ok(!qml.includes("interval: 500"));
+    assert.doesNotMatch(qml, /interval:\s*500\b/);
     assert.ok(!qml.includes('"bash"'));
     assert.ok(!qml.includes("wifiEnabledProcess"));
     assert.ok(!qml.includes("wifiSignalProcess"));
     assert.equal((qml.match(/\.request\(\[/g) || []).length, 3);
-    for (const token of ["if (pending || running)", "!exitSeen || !outputSeen",
+    for (const token of ["if (pending || (worker && worker.running))", "!exitSeen || !outputSeen",
         "epoch !== root.wifiEpoch", "epoch !== root.ethernetEpoch",
         "networkLinkProducer.observeDeviceResult(payload)",
         "networkInternetHealthProducer.observeDeviceResult(payload)",
         'Quickshell.execDetached(["nm-connection-editor"])',
         "POST_APOLLO_NETWORK_POLL_PAUSED", "observedWifiLinkMbps"])
         assert.ok(qml.includes(token), token);
+});
+
+test("network probe expires once, fences retired worker, and retries only after stop",()=>{
+    const a=qml.indexOf("        function retireStoppedWorker()");
+    const z=qml.indexOf("        Timer {",a);
+    assert.ok(a>=0&&z>a);
+    const run=new Function(`let worker=null,pending=false,expired=false,exitSeen=false,outputSeen=false,exitOk=false,outputText="",requestEpoch=0;
+    let observations=[],workers=[];
+    const workerFactory={createObject(){const w={running:false,destroyed:false,exec(){this.running=true},destroy(){this.destroyed=true}};workers.push(w);return w}};
+    const probe={};
+    function observation(...args){observations.push(args)}
+    `+qml.slice(a,z)+`
+    return {request,expire,recordExit,recordOutput,observations,workers,worker:()=>worker};`)();
+    assert.equal(run.request(["iw"],7),true);
+    const old=run.worker();
+    assert.equal(run.request(["iw"],8),false);
+    run.expire();
+    run.expire();
+    assert.deepEqual(run.observations,[[false,"",7]]);
+    // A still-running worker must block replacement.
+    old.running=true;
+    assert.equal(run.request(["iw"],8),false);
+    old.running=false;
+    assert.equal(run.request(["iw"],8),true);
+    assert.equal(old.destroyed,true);
+    const next=run.worker();
+    run.recordExit(old,0,0);
+    run.recordOutput(old,"stale");
+    assert.equal(run.observations.length,1);
+    run.recordOutput(next,"fresh");
+    assert.equal(run.observations.length,1);
+    next.running=false;
+    run.recordExit(next,0,0);
+    assert.deepEqual(run.observations,[[false,"",7],[true,"fresh",8]]);
+    assert.equal(run.request(["iw"],9),true);
+    assert.equal(run.worker(),next);
+    // Missing executable / no completion: stopped worker can be retired.
+    next.running=false;
+    run.expire();
+    assert.equal(run.request(["iw"],10),true);
+    assert.equal(next.destroyed,true);
+});
+test("watchdog runs only during pending acquisition; no new poll cadence",()=>{
+    assert.match(qml,/interval: 5000\s*repeat: false\s*running: probe.pending\s*onTriggered: probe.expire\(\)/);
+    assert.match(qml,/if \(worker && worker.running\) worker.running = false/);
+    assert.match(qml,/source !== worker \|\| !pending \|\| expired/);
+    assert.equal((qml.match(/interval: 2000/g)||[]).length,1);
 });

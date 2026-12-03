@@ -99,9 +99,11 @@ DockButton {
 
     // Wait for both exit and stdout completion before accepting a sample.
     // A slow or failed launch must not create an overlapping retry loop.
-    component NetworkReadProbe: Process {
+    component NetworkReadProbe: Scope {
         id: probe
+        property var worker: null
         property bool pending: false
+        property bool expired: false
         property bool exitSeen: false
         property bool outputSeen: false
         property bool exitOk: false
@@ -109,22 +111,48 @@ DockButton {
         property int requestEpoch: 0
         signal observation(bool ok, string payload, int epoch)
 
-        environment: ({ LC_ALL: "C" })
+        // Reuse the ordinary worker. Only a failed acquisition retires it,
+        // so late events from that object cannot settle a replacement.
+        Component {
+            id: workerFactory
+            Process {
+                id: child
+                environment: ({ LC_ALL: "C" })
+                onExited: function(code, status) {
+                    probe.recordExit(child, code, status);
+                }
+                stdout: StdioCollector {
+                    onStreamFinished: probe.recordOutput(child, text)
+                }
+            }
+        }
+
+        function retireStoppedWorker() {
+            if (!expired || !worker || worker.running) return false;
+            const old = worker;
+            worker = null;
+            old.destroy();
+            expired = false;
+            return true;
+        }
 
         function request(argv, epoch) {
-            if (pending || running) return false;
+            if (expired && !retireStoppedWorker()) return false;
+            if (pending || (worker && worker.running)) return false;
+            if (!worker) worker = workerFactory.createObject(probe);
+            if (!worker) return false;
             pending = true;
             exitSeen = false;
             outputSeen = false;
             exitOk = false;
             outputText = "";
             requestEpoch = epoch;
-            exec(argv);
+            worker.exec(argv);
             return true;
         }
 
         function settle() {
-            if (!pending || !exitSeen || !outputSeen) return;
+            if (!pending || expired || !exitSeen || !outputSeen) return;
             const payload = outputText;
             const ok = exitOk;
             const epoch = requestEpoch;
@@ -133,17 +161,36 @@ DockButton {
             observation(ok, payload, epoch);
         }
 
-        onExited: function(code, status) {
+        function recordExit(source, code, status) {
+            if (source !== worker || !pending || expired) return;
             exitOk = code === 0 && status === 0;
             exitSeen = true;
             settle();
         }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                probe.outputText = String(text || "");
-                probe.outputSeen = true;
-                probe.settle();
-            }
+
+        function recordOutput(source, text) {
+            if (source !== worker || !pending || expired) return;
+            outputText = String(text || "");
+            outputSeen = true;
+            settle();
+        }
+
+        function expire() {
+            if (!pending || expired) return;
+            expired = true;
+            pending = false;
+            outputText = "";
+            const epoch = requestEpoch;
+            // Stop only the owned read helper, never NetworkManager or a link.
+            if (worker && worker.running) worker.running = false;
+            observation(false, "", epoch);
+        }
+
+        Timer {
+            interval: 5000
+            repeat: false
+            running: probe.pending
+            onTriggered: probe.expire()
         }
     }
 

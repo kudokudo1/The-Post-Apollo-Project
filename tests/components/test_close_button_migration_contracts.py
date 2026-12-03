@@ -6,27 +6,27 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
-    "widgets/FinanceW.qml": ("CloseButton {", "onCloseRequested: root.menuOpen = false"),
-    "widgets/CameraW.qml": ("CloseButton {", "onCloseRequested: camera.menuOpen = false"),
-    "widgets/CompanyNetworkW.qml": ("CloseButton {", "onCloseRequested: root.menuOpen = false"),
-    "widgets/TasksW.qml": ("CloseButton {", "onCloseRequested: root.menuOpen = false"),
-    "widgets/CpuPlusW.qml": ("CloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
-    "widgets/weather/WeatherStationW.qml": ("CloseButton {", "onCloseRequested: weatherStation.close()"),
-    "widgets/TimeW.qml": ("CloseButton {", "onCloseRequested: timew.menuOpen = false"),
-    "widgets/ApolloHubW.qml": ("CloseButton {", "onCloseRequested: hub.menuOpen = false"),
-    "widgets/GitW.qml": ("SharedComponents.CloseButton {", "onCloseRequested: root.close()"),
-    "widgets/HospitalW.qml": ("CloseButton {", "onCloseRequested: root.close()"),
-    "modules/Trash.qml": ("CloseButton {", "onCloseRequested: trashLauncher.toggle()"),
-    "widgets/CompanyHubEditor.qml": ("CloseButton {", "onCloseRequested: editor.cancelRequested()"),
-    "widgets/TimeResyncPopup.qml": ("CloseButton {", "onCloseRequested: popup.closeRequested()"),
+    "widgets/FinanceW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
+    "widgets/CameraW.qml": ("CrossCloseButton {", "onCloseRequested: camera.menuOpen = false"),
+    "widgets/CompanyNetworkW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
+    "widgets/TasksW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
+    "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
+    "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
+    "widgets/TimeW.qml": ("CrossCloseButton {", "onCloseRequested: timew.menuOpen = false"),
+    "widgets/ApolloHubW.qml": ("CrossCloseButton {", "onCloseRequested: hub.menuOpen = false"),
+    "widgets/GitW.qml": ("SharedComponents.CrossCloseButton {", "onCloseRequested: root.close()"),
+    "widgets/HospitalW.qml": ("CrossCloseButton {", "onCloseRequested: root.close()"),
+    "modules/Trash.qml": ("CrossCloseButton {", "onCloseRequested: trashLauncher.toggle()"),
+    "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
+    "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
     "widgets/notifications/NotificationsHubW.qml": (
-        "CloseButton {", "root.dismissNotification(notificationEntry.notificationId)"),
-    "widgets/GitHubProjectsFieldEditor.qml": ("Components.CloseButton {", "onCloseRequested: root.closeEditor()"),
+        "CrossCloseButton {", "root.dismissNotification(notificationEntry.notificationId)"),
+    "widgets/GitHubProjectsFieldEditor.qml": ("Components.CrossCloseButton {", "onCloseRequested: root.closeEditor()"),
 }
 for path, (component, handler) in cases.items():
     source = (ROOT / path).read_text(encoding="utf-8")
     expected = 2 if path == "widgets/notifications/NotificationsHubW.qml" else 1
-    assert source.count(component) == expected, (path, "reviewed CloseButton count")
+    assert source.count(component) == expected, (path, "reviewed CrossCloseButton count")
     assert handler in source, (path, "original close behavior")
     if path == "widgets/CameraW.qml":
         assert 'label: "X"' not in source
@@ -64,7 +64,9 @@ assert "onCloseRequested: root.close()" in notifications
 identity = (ROOT / "widgets/cpuplus/CpuPlusIdManagementPane.qml").read_text(encoding="utf-8")
 assert "id: removeButton" in identity and 'label: "X"' in identity
 
-# Visual identity is defined ONCE by the shared control.
+# Callers now render CrossCloseButton (one-line glyph rollback in its label).
+# CloseButton stays untouched as the full rollback target: revert the
+# migration commit to restore it. Its visual identity is still pinned here.
 for key in (
     'label: "×"', "height: width * 16 / 17",
     "hoverFillColor: Colors.yellow", "hoverForegroundColor: Colors.red",

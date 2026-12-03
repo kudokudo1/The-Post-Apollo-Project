@@ -2651,7 +2651,7 @@ PanelWindow {
                     onReloadRequested: camera.refreshVisibleCamera()
                 }
 
-                CloseButton {
+                CrossCloseButton {
                     id: cameraCloseButton
                     Accessible.name: "Close Camera menu"
                     onCloseRequested: camera.menuOpen = false

@@ -46,7 +46,7 @@ WindowPanelFrame {
                 color: Colors.yellow
                 font.pixelSize: 12
             }
-            CloseButton {
+            CrossCloseButton {
                 id: closePopup
                 // Compact popup header retains its 25px-wide control.
                 width: 25

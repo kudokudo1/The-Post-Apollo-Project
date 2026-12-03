@@ -204,16 +204,16 @@ print("Git main-panel ActionButtons: PASS // seven actions, selectors preserved"
 HOSPITAL = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 for owner, source, widget, control_type, accessible in (
-    ("Git", GIT, "gitCloseButton", "SharedComponents.CloseButton",
+    ("Git", GIT, "gitCloseButton", "SharedComponents.CrossCloseButton",
      'Accessible.name: "Close Git/GitHub window"'),
-    ("Hospital", HOSPITAL, "hospitalCloseButton", "CloseButton",
+    ("Hospital", HOSPITAL, "hospitalCloseButton", "CrossCloseButton",
      'Accessible.name: "Close Hospital window"'),
 ):
     marker = "id: " + widget
     assert source.count(marker) == 1, f"{owner} close widget identity changed"
     offset = source.index(marker)
     beginning = source.rfind(control_type + " {", 0, offset)
-    assert beginning >= 0, f"{owner} close must inherit universal CloseButton"
+    assert beginning >= 0, f"{owner} close must inherit shared CrossCloseButton"
     end = source.index("onCloseRequested: root.close()", offset)
     header = source[beginning:end + len("onCloseRequested: root.close()")]
     for token in (accessible, "anchors.verticalCenter: parent.verticalCenter",
@@ -222,6 +222,8 @@ for owner, source, widget, control_type, accessible in (
     assert "MouseArea {" not in header, f"{owner} close regained custom mouse handling"
     assert "onLeftClicked:" not in header, f"{owner} close bypasses close request"
 
+# Callers now use CrossCloseButton; CloseButton below is kept intact as the
+# rollback target (revert the migration commit to restore it).
 # One shared visual specification: 17:16, red-on-yellow hover, black-on-red
 # pressed, source-aligned glyph glow and persistent triple halo at full press.
 for token in (

@@ -1415,7 +1415,7 @@ Item {
                         available: root.infoSizeLevel<2
                         onResizeRequested: delta=>root.infoSizeLevel+=delta
                     }
-                    CloseButton {
+                    CrossCloseButton {
                         objectName: "cpuplusCapDetailsInfoClose"
                         width: 26
                         onCloseRequested: root.detailsInfoOpen=false

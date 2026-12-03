@@ -1560,7 +1560,7 @@ PanelWindow {
 
                 // Whole-hub red X in the universal top-right position.
                 // This only closes the history UI, never dismisses a card.
-                CloseButton {
+                CrossCloseButton {
                     id: closeNotificationsHubButton
                     anchors.top: parent.top
                     anchors.topMargin: 7
@@ -3679,7 +3679,7 @@ PanelWindow {
                                     }
                                 }
 
-                                CloseButton {
+                                CrossCloseButton {
                                     // Card-level dismiss, not app-wide CLEAR ALL.
                                     width: 29
                                     Accessible.name: "Dismiss notification"

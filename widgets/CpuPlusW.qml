@@ -1074,7 +1074,7 @@ PanelWindow {
         // Standard CloseButton owns the 17:16 geometry and three persistent
         // red halo planes; CPU++ keeps its existing close() authority.
         // Top row height is coordinated with the divider beneath it.
-        CloseButton {
+        CrossCloseButton {
             id: cpuPlusCloseButton
             anchors.top: parent.top
             anchors.right: parent.right

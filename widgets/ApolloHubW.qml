@@ -848,7 +848,7 @@ PanelWindow {
                     selected: hub.editMode
                     onLeftClicked: hub.editMode = !hub.editMode
                 }
-                CloseButton {
+                CrossCloseButton {
                     id: closeButton
                     Accessible.name: "Close Apollo Hub"
                     onCloseRequested: hub.menuOpen = false

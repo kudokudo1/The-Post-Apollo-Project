@@ -59,7 +59,7 @@ Rectangle {
                 color: Colors.magenta; font.pixelSize: 15
                 elide: Text.ElideRight
             }
-            CloseButton { id: closeButton; width: 34; onCloseRequested: root.closeRequested() }
+            CrossCloseButton { id: closeButton; width: 34; onCloseRequested: root.closeRequested() }
         }
         Rectangle { width: parent.width; height: 2; color: Colors.cyan }
         Row {

@@ -415,7 +415,7 @@ PanelWindow {
                     + prismReloadButton.width + prismIndexButton.width + prismResizeButton.width
                 readonly property real titleReserve: 64
 
-                CloseButton {
+                CrossCloseButton {
                     id: closePrismButton
                     Accessible.name: "Close Prism widget"
                     onCloseRequested: root.requestClose(true)

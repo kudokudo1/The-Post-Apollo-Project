@@ -4199,7 +4199,7 @@ PanelWindow {
                     }
 
                     // Finance-style CloseButton visuals, existing root.close() authority.
-                    CloseButton {
+                    CrossCloseButton {
                         id: hospitalCloseButton
                         anchors.verticalCenter: parent.verticalCenter
                         Accessible.name: "Close Hospital window"

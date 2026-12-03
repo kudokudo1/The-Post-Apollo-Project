@@ -352,7 +352,7 @@ PanelWindow {
                 }
             }
 
-            CloseButton {
+            CrossCloseButton {
                 id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: 10

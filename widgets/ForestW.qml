@@ -649,7 +649,7 @@ PanelWindow {
                 }
             }
 
-            CloseButton {
+            CrossCloseButton {
                 id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: 10
@@ -1101,7 +1101,7 @@ PanelWindow {
                     // Reuse the ordinary red CloseButton contract:
                     // U+00D7, red border/foreground/glow, yellow hover,
                     // 17:16 ratio, and guarded ActionButton illumination.
-                    CloseButton {
+                    CrossCloseButton {
                         id: closeModelPopupButton
                         anchors.right: parent.right
                         anchors.rightMargin: 6
@@ -2534,7 +2534,7 @@ PanelWindow {
                     color: Colors.magenta
                     elide: Text.ElideRight
                 }
-                CloseButton {
+                CrossCloseButton {
                     id: diagnosticsClose
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -2611,7 +2611,7 @@ PanelWindow {
                     color: Colors.magenta
                     elide: Text.ElideRight
                 }
-                CloseButton {
+                CrossCloseButton {
                     id: workshopClose
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter

@@ -1140,7 +1140,7 @@ PanelWindow {
                 }
 
                 // Standard Post-Apollo Close / Dismiss glyph: × (U+00D7).
-                CloseButton {
+                CrossCloseButton {
                     id: closeButton
                     Accessible.name: "Close Weather Station"
                     onCloseRequested: weatherStation.close()

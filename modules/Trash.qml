@@ -1858,7 +1858,7 @@ PanelWindow {
                 }
 
                 // Shared CloseButton handles all three persistent red glows.
-                CloseButton {
+                CrossCloseButton {
                     id: closeTrashButton
                     // Compact 29px row: preserve 17:16 inside existing header.
                     width: 30

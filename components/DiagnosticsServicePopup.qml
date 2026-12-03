@@ -122,7 +122,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
             }
-            CloseButton {
+            CrossCloseButton {
                 id: diagnosticsCloseButton
                 width: 34
                 onCloseRequested: diagnosticsPane.closeRequested()

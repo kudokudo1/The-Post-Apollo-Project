@@ -127,7 +127,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            Components.CloseButton {
+            Components.CrossCloseButton {
                 // Compact edit-overlay header, close only (never save).
                 width: 27
                 Accessible.name: "Close GitHub project field editor"

@@ -131,7 +131,7 @@ Rectangle {
                     elide: Text.ElideRight
                 }
 
-                CloseButton {
+                CrossCloseButton {
                     available: !editor.saving
                     Accessible.name: "Cancel new Company hub"
                     onCloseRequested: editor.cancelRequested()

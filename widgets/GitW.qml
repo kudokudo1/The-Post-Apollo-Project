@@ -4465,7 +4465,7 @@ PanelWindow {
                     }
 
                     // Unified Finance-style close visuals; root.close() remains owned here.
-                    SharedComponents.CloseButton {
+                    SharedComponents.CrossCloseButton {
                         id: gitCloseButton
                         anchors.verticalCenter: parent.verticalCenter
                         Accessible.name: "Close Git/GitHub window"

@@ -110,6 +110,15 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         button.setProperty("label", chr(0x0F12) + chr(0xFE0E))
         app.processEvents()
         near(button.property("labelCenterOffsetY"), -2, "restored offset")
+
+        # Per-caller-width offsets (measured ink centring), then restore.
+        for w, expected in ((24, -1), (25, -1), (26, -1), (27, -3), (28, -3),
+                            (29, -3), (30, -2), (34, -2), (40, -2)):
+            button.setProperty("width", w)
+            app.processEvents()
+            near(button.property("labelCenterOffsetY"), expected, f"offset at {w}px")
+        button.setProperty("width", 34)
+        app.processEvents()
         check_alignment("initial")
 
         # Stock red recipe, idle: white glyph on black, red border and halos.

@@ -41,7 +41,11 @@ assert chr(0x0F12) not in CROSS and chr(0xFE0E) not in CROSS, "label must stay e
 # to revert, and the optical offset follows the glyph instead of the type.
 assert CROSS.count("\\u0F12") == 1, "glyph must be defined only in the label"
 has("ROLLBACK:")
-has("labelCenterOffsetY:\n        label.charCodeAt(0) === 0x0F12 ? -Math.round(width * 2 / 34) : 0")
+# Measured per-pixel-size ink offsets cover every caller width; other sizes
+# fall back to the 34px scale. Only the cross glyph is offset (rollback).
+has("({ 14: -1, 15: -1, 16: -3, 17: -3, 18: -2, 20: -2 })")
+has("labelCenterOffsetY: label.charCodeAt(0) !== 0x0F12 ? 0")
+has(": -Math.round(width * 2 / 34)")
 
 # Migrated callers never override the glyph (one-line rollback stays true).
 for scope in ("widgets", "modules", "components"):

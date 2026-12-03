@@ -40,12 +40,21 @@ ActionButton {
     label: "\u0F12\uFE0E"
     labelPixelSize: Math.round(width * 20 / 34)
     contentPadding: 4
-    // Optical centering: the label is centered on Jomolhari's line box, not
-    // on the glyph's ink, which sits low. With the 20/34 glyph, -2px at 34px
-    // puts the ink centre on the frame centre (offscreen measurement).
+    // Optical centering: the label is centered on its line box, not on the
+    // glyph's ink. The Jomolhari fallback's ink sits low and its rasterized
+    // height steps unevenly with pixel size, so neither one scale factor
+    // nor TextMetrics (it measures GohuFont, which lacks U+0F12) centres it.
+    // Offsets below were measured offscreen per label pixel size at every
+    // caller width (24-30, 34, 26x26): ink centre within 0.5px, at least
+    // 1px clear of the border. Other sizes fall back to the 34px scale.
+    // Applies only while the label is the cross glyph (one-line rollback).
     // Tuned to the Jomolhari fallback only; see issue #3322.
-    labelCenterOffsetY:
-        label.charCodeAt(0) === 0x0F12 ? -Math.round(width * 2 / 34) : 0
+    readonly property var crossInkOffsetByPixelSize:
+        ({ 14: -1, 15: -1, 16: -3, 17: -3, 18: -2, 20: -2 })
+    labelCenterOffsetY: label.charCodeAt(0) !== 0x0F12 ? 0
+        : crossInkOffsetByPixelSize[labelPixelSize] !== undefined
+          ? crossInkOffsetByPixelSize[labelPixelSize]
+          : -Math.round(width * 2 / 34)
     acceptedButtons: Qt.LeftButton
     Accessible.name: "Close"
 

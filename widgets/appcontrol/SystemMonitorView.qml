@@ -810,6 +810,7 @@ required property var controller
                     delegate:
                         Item {
                             id: contributorRow
+                            objectName: "systemMonitorContributorRow"
                             required property var modelData
                             required property int index
                             width: contributorScroll.rowAreaWidth

@@ -37,6 +37,9 @@ jobs:
       - name: Render and validate isolated attachments
         run: python tests/notes_rich_editor_r0/attachments.py | tee notes-r0d-attachments.json
         shell: bash
+      - name: Verify rich formatting overlay
+        run: python tests/notes_rich_editor_r0/format_overlay.py | tee notes-r0e-format.json
+        shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,3 +49,4 @@ jobs:
             notes-r0b-interaction.json
             notes-r0c-checklist.json
             notes-r0d-attachments.json
+            notes-r0e-format.json

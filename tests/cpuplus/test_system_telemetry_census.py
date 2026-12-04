@@ -95,5 +95,74 @@ class CensusTests(unittest.TestCase):
             child.stdout.close()
 
 
+
+class DemandTests(unittest.TestCase):
+    def test_attribution_acquisition_budget(self):
+        import sys
+        from types import SimpleNamespace
+        from collections import Counter
+        start = SCRIPT.index("import sys\nATTRIBUTION_KINDS")
+        end = SCRIPT.index("systemctl_available =", start)
+        code = compile(SCRIPT[start:end], "<actual attribution block>", "exec")
+        for kinds, expected in [
+            ("", {}),
+            ("MEMORY", {"ps": 1}),
+            ("CPU", {"ps": 1}),
+            ("SWAP", {"ps": 1, "swap": 2}),
+            ("STORAGE", {"ps": 2, "io": 4}),
+            ("GPU", {"ps": 2, "gpu": 4}),
+            ("MEMORY,GPU,STORAGE", {"ps": 2, "gpu": 4, "io": 4}),
+        ]:
+            calls = Counter()
+            def count(kind, result):
+                calls[kind] += 1
+                return result
+            def census():
+                return count("ps", [dict(pid=i, cpu=2, rss=1024, name="test") for i in (10, 11)])
+            ns = dict(NS, ps_rows=census,
+                      proc_swap_bytes=lambda pid: count("swap", 1024),
+                      proc_io=lambda pid: count("io", {"read": 2, "write": 3}),
+                      proc_gpu=lambda pid: count("gpu", {"engine": 10, "vram": 8}),
+                      cpu_sample=lambda: count("cpu-summary", (100, 50)),
+                      net_sample=lambda: count("net-summary", {}),
+                      disk_sample=lambda: count("disk-summary", {}),
+                      time=SimpleNamespace(sleep=lambda _: None))
+            with patch.object(sys, "argv", ["monitor", kinds]):
+                exec(code, ns)
+            for key in ("cpu-summary", "net-summary", "disk-summary"):
+                self.assertEqual(calls.pop(key), 2, kinds)
+            self.assertEqual(dict(calls), expected, kinds)
+            for category, name in [("CPU", "cpu"), ("MEMORY", "mem"),
+                                   ("SWAP", "swap"), ("STORAGE", "io"), ("GPU", "gpu")]:
+                if category not in kinds.split(","):
+                    self.assertEqual(ns[name + "_contributors"], [], kinds)
+            if "MEMORY" in kinds.split(","):
+                self.assertEqual(len(ns["mem_contributors"]), 2)
+
+    @unittest.skipUnless(os.path.isdir("/proc/self"), "Linux procfs required")
+    def test_native_summary_only_and_memory(self):
+        import sys
+        for kinds in ("", "MEMORY"):
+            result = subprocess.run([sys.executable, "-c", SCRIPT, kinds],
+                                    capture_output=True, text=True, timeout=20, check=True)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["error"], "")
+            for key in ("thermal", "fans", "system"):
+                self.assertIsInstance(payload[key], list)
+            rows = {row["id"]: row for row in payload["system"]}
+            for name in ("system:cpu", "system:memory", "system:swap", "system:rootfs"):
+                self.assertIn(name, rows)
+            for row in rows.values():
+                if row["category"] != kinds or not kinds:
+                    self.assertEqual(row["contributors"], [])
+                    self.assertFalse(row["contributorsObserved"])
+            memory = rows["system:memory"]
+            if kinds:
+                self.assertTrue(memory["contributorsObserved"])
+                self.assertTrue(memory["contributors"])
+            else:
+                self.assertIn("ON DEMAND", memory["contributorNote"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

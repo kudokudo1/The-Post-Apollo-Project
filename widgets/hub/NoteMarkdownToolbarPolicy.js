@@ -32,11 +32,13 @@ function edit(source,start,end,action,limit) {
         const lines=old.split("\n")
         const all=lines.every(l=>l.startsWith(prefix))
         if (!all && lines.some(l=>/^(?:#{1,6} |[-+*] |\d+[.)] )/.test(l))) return null
+        if (action==="bullet" && lines.some(l=>/^[-] \[[ xX]\]/.test(l))) return null
         replacement=lines.map(l=>all?l.slice(prefix.length):prefix+l).join("\n")
         selectionStart=from;selectionEnd=from+replacement.length
         if (start===end) selectionStart=selectionEnd=from+replacement.length
     } else return null
     // Conservative fence admission: reject any operation in or touching a fenced block.
+    if (source.split("\n").some(l=>/^\s*</.test(l) || /^(?:\s*>.*| {4,}|\t+|\s*[-+*]\s+|\s*\d+[.)]\s+)(?:`{3,}|~{3,})/.test(l))) return null
     let fence=null,offset=0
     for (const line of source.split("\n")) {
         const f=/^\s*(`{3,}|~{3,})(.*)$/.exec(line)

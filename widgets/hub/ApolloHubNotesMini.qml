@@ -1,6 +1,7 @@
 import QtQuick
 import "../../components"
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
+import "NoteChecklistPolicy.js" as ChecklistPolicy
 
 // B8 quick-notes presentation. The injected singleton owns ALL durable
 // storage and revision checks. No autosave, polling, hidden writes or AI.
@@ -380,6 +381,17 @@ Item {
         clearEditor();
         openNote({id:id});
         if (editorOpen) linksOpen = true;
+    }
+
+    // READ checklist interaction changes only the same detached SOURCE draft.
+    function toggleReadChecklist(expected, offset, checked) {
+        if (!fullNotebookMode || !visible || !editorOpen || !previewMode || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
+        const next = ChecklistPolicy.toggle(bodyInput.text, expected, offset, checked);
+        if (next === null || next === bodyInput.text) return;
+        bodyInput.text = next;
+        discardArmed = false;
+        deleteArmed = false;
+        feedback = "";
     }
 
     function saveDraft() {
@@ -1148,7 +1160,21 @@ Item {
             anchors.fill: bodyFrame
             anchors.margins: 5
             active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
-            sourceComponent: Component {
+            sourceComponent: notesMini.fullNotebookMode ? interactiveReadComponent : legacyReadComponent
+        }
+        Component {
+            id: interactiveReadComponent
+            NoteInteractiveRead {
+                sourceBody: bodyInput.text
+                writable: notesMini.writable && notesMini.bodyValid
+                textColor: Colors.white
+                accentColor: Colors.magenta
+                backgroundColor: Colors.black
+                onToggleRequested: function(expected, offset, checked) { notesMini.toggleReadChecklist(expected, offset, checked); }
+            }
+        }
+        Component {
+            id: legacyReadComponent
                 Flickable {
                     id: renderedFlick
                     clip: true
@@ -1168,7 +1194,6 @@ Item {
                         text: bodyInput.text.length<=65536 ? NotesPolicy.markdownPreview(bodyInput.text) : NotesPolicy.boundedMarkdownPreview(bodyInput.text)
                     }
                 }
-            }
         }
 
         ListView {

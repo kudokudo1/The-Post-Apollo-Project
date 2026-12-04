@@ -64,7 +64,7 @@ class CensusTests(unittest.TestCase):
         assignment = next(n for n in TREE.body if isinstance(n, ast.Assign)
                           and any(isinstance(t, ast.Name) and t.id == "mem_contributors"
                                   for t in n.targets))
-        ns = dict(NS, ps1=rows)
+        ns = dict(NS, ps1=rows, demand={"MEMORY"})
         exec(compile(ast.Module(body=[assignment], type_ignores=[]), "<memory rows>", "exec"), ns)
         self.assertEqual([r["pid"] for r in ns["mem_contributors"]], [13, 17, 14, 11])
 

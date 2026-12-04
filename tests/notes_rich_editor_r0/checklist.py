@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import QUrl, Qt
-from PySide6.QtQuick import QQuickItem
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
@@ -29,12 +28,12 @@ def current():
     return window.property("sourceText")
 
 def click(index):
-    # Column layout begins with a text line; derive actual checkbox coordinates.
-    items = window.findChildren(QQuickItem, "checkRow")
-    controls = items
-    controls.sort(key=lambda i: i.mapToScene(i.boundingRect().center()).y())
-    assert len(controls) >= index + 1, "checkbox control missing"
-    pt = controls[index].mapToScene(controls[index].boundingRect().center()).toPoint()
+    # Repeater delegates are visual siblings, not necessarily QObject descendants.
+    window.setProperty("probeIndex", -1)
+    window.setProperty("probeIndex", index)
+    QTest.qWait(30)
+    assert window.property("probeReady"), "checkbox delegate missing"
+    pt = window.property("probeCenter").toPoint()
     QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
     QTest.qWait(30)
 

@@ -40,7 +40,7 @@ function segments(source) {
     let start = 0
     for (const task of tasks) {
         if (task.start > start) out.push({kind:"text",text:source.slice(start,task.start)})
-        out.push({kind:"task",task:task,expected:source})
+        out.push({kind:"task",task:task})
         start = task.end+1
     }
     if (start < source.length) out.push({kind:"text",text:source.slice(start)})

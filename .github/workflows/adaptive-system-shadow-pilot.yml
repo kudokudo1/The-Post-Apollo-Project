@@ -1,0 +1,18 @@
+name: Adaptive SYSTEM disposable shadow pilot
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'services/system/AdaptiveSamplingPolicy.js'
+      - 'tests/cpuplus/test_adaptive_system_shadow_pilot.py'
+      - 'tests/cpuplus/adaptive_shadow_replay.cjs'
+      - '.github/workflows/adaptive-system-shadow-pilot.yml'
+jobs:
+  disposable-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      POST_APOLLO_ADAPTIVE_PILOT: CI_DISPOSABLE_ONLY
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/cpuplus/test_adaptive_system_shadow_pilot.py

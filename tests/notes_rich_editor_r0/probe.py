@@ -110,6 +110,5 @@ def large():
 for name,fn in [("markdown_semantics",markdown),("checkbox_native_mutation",checkbox),("native_format_undo",format_undo),("html_style_roundtrip",rich_fidelity),("table_edit",table),("approved_image_resource",assets),("unapproved_resource_denial",blocked),("qml_markdown_smoke",qml),("large_document_smoke",large)]:
     probe(name,fn)
 print(json.dumps(results,indent=2))
-# Feasibility results are evidence, not a release gate. Fail only if no probe passed;
-# individual failures remain explicit and must be reviewed before selecting an editor.
-raise SystemExit(0 if any(v.get("pass") for v in results.values()) else 1)
+# Regression gate for the now-observed nine capabilities; observations are not assertions.
+raise SystemExit(0 if all(v["pass"] for v in results.values() if "pass" in v) else 1)

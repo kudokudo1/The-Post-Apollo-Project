@@ -21,10 +21,15 @@ Window {
         lastAccepted = result.ok
         if (result.ok) sourceText = result.source
     }
+    property int probeIndex: -1
+    readonly property var probeItem: probeIndex >= 0 && probeIndex < repeater.count ? repeater.itemAt(probeIndex) : null
+    readonly property bool probeReady: probeItem !== null
+    readonly property point probeCenter: probeReady ? probeItem.mapToItem(null, probeItem.width / 2, probeItem.height / 2) : Qt.point(-1,-1)
     Column {
         x: 12; y: 12; spacing: 4
         Text { text: root.completed + " / " + root.rows.length }
         Repeater {
+            id: repeater
             model: root.rows
             delegate: CheckBox {
                 required property var modelData

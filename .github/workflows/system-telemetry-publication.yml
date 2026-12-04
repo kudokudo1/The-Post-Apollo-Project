@@ -1,0 +1,13 @@
+name: System telemetry change-aware publication
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'tests/cpuplus/test_system_telemetry_publication.cjs'
+      - '.github/workflows/system-telemetry-publication.yml'
+jobs:
+  publication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_system_telemetry_publication.cjs

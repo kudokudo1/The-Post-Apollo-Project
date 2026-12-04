@@ -82,7 +82,17 @@ test("recursive header controls manage only the immediate Soul surface", () => {
 test("Artifact preserves the operator-final author text and supports future chapters", () => {
     const e = policy.artifact();
     assert.equal(e.status, "author-approved");
-    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes", "projector"]);
+    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes", "projector", "embers-of-the-flame", "hamilton", "nf", "minecraft", "dream-smp", "technoblade", "wilbur", "ranboo"]);
+    for (const c of e.chapters.slice(2)) {
+        assert.ok(c.title && c.text.length > 100);
+        assert.equal(policy.chapter(e, c.id), c);
+        assert.ok(policy.blocks(c.text).length > 1);
+    }
+    const songs = policy.chapter(e, "ranboo").musicCommentary;
+    assert.equal(songs.length, 1);
+    assert.equal(songs[0].id, "typical-me");
+    assert.equal(songs[0].artist, "Kroh");
+    assert.ok(songs[0].text.length > 100);
     assert.equal(policy.chapter(e, "projector").kind, "exhibit");
     assert.equal(policy.chapter(e, "projector").text, "");
     const c = policy.chapter(e, "artist-eyes");
@@ -141,4 +151,20 @@ test("Projector exhibit is local, lazy, and never presented as authored commenta
     assert.match(exhibit, /ProjectorArtwork\s*\{[\s\S]*?beamGlowEnabled: exhibit.glowEnabled/);
     assert.match(exhibit, /onLeftClicked: exhibit.glowEnabled = !exhibit.glowEnabled/);
     assert.doesNotMatch(exhibit, /ProjectorButton\s*\{|Process\s*\{|FileView\s*\{|XMLHttpRequest|paletteWrite|submitSpatial/);
+});
+
+test("Projector Prism subnavigation reserves space as a sibling above the body", () => {
+    const prism = read("widgets/ProjectorW.qml");
+    const main = prism.indexOf("        Row {\n            id: prismMainModes");
+    const sub = prism.indexOf("        Row {\n            id: prismSubModes");
+    const body = prism.indexOf("        Item {\n            id: prismBody");
+    assert.ok(main >= 0 && sub > main && body > sub);
+    const row = prism.slice(sub, body);
+    assert.match(row, /anchors\.top: prismMainModes\.bottom/);
+    assert.match(row, /anchors\.topMargin: 4/);
+    assert.match(row, /height: 28/);
+    assert.match(row, /visible: root\.helpPage === "prism"/);
+    assert.match(row, /\n        \}\s*$/);
+    assert.match(prism.slice(body), /anchors\.top: root\.helpPage === "prism" \? prismSubModes\.bottom : prismMainModes\.bottom\s+anchors\.topMargin: 8/);
+    assert.doesNotMatch(prism.slice(body), /id: prismSubModes/);
 });

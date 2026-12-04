@@ -603,6 +603,38 @@ PanelWindow {
             PrismBorderGlow { anchors.fill: parent; divider: true }
         }
 
+        // Keep both navigation rows outside the body so Qt anchors only to siblings.
+        Row {
+            id: prismSubModes
+            anchors.top: prismMainModes.bottom
+            anchors.topMargin: 4
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            height: 28
+            spacing: 5
+            visible: root.helpPage === "prism"
+            Repeater {
+                model: [
+                    { id: "syntagma", label: "SYNTAGMA" },
+                    { id: "atlas", label: "ATLAS" },
+                    { id: "soul", label: "SOUL" }
+                ]
+                ModeButton {
+                    required property var modelData
+                    width: Math.max(0, (prismSubModes.width - prismSubModes.spacing * 2) / 3)
+                    height: prismSubModes.height
+                    textOnly: true
+                    labelText: modelData.label
+                    labelFontSize: 10
+                    bordered: false
+                    selected: root.prismHelpPage === modelData.id
+                    onTriggered: root.selectPrismHelpPage(modelData.id)
+                }
+            }
+        }
+
         Item {
             id: prismBody
             anchors.top: root.helpPage === "prism" ? prismSubModes.bottom : prismMainModes.bottom
@@ -655,37 +687,6 @@ PanelWindow {
                     color: Colors.cyan
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
-                }
-            }
-
-            Row {
-                id: prismSubModes
-                anchors.top: prismMainModes.bottom
-                anchors.topMargin: 4
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                height: 28
-                spacing: 5
-                visible: root.helpPage === "prism"
-                Repeater {
-                    model: [
-                        { id: "syntagma", label: "SYNTAGMA" },
-                        { id: "atlas", label: "ATLAS" },
-                        { id: "soul", label: "SOUL" }
-                    ]
-                    ModeButton {
-                        required property var modelData
-                        width: Math.max(0, (prismSubModes.width - prismSubModes.spacing * 2) / 3)
-                        height: prismSubModes.height
-                        textOnly: true
-                        labelText: modelData.label
-                        labelFontSize: 10
-                        bordered: false
-                        selected: root.prismHelpPage === modelData.id
-                        onTriggered: root.selectPrismHelpPage(modelData.id)
-                    }
                 }
             }
 

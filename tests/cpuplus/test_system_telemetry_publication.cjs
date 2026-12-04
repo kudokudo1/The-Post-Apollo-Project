@@ -57,7 +57,7 @@ test("clearing failed payload preserves empty arrays and existing fresh-observat
     const f=fixture();f.publish(copy(payload));f.publish({});const empty=f.rows();
     assert.deepEqual(empty,{thermal:[],fans:[],system:[]});
     f.publish({});for(const k of Object.keys(empty))assert.equal(f.rows()[k],empty[k]);
-    const handler=src.slice(src.indexOf("    Process {"));
+    const handler=src.slice(src.indexOf("    function finishMonitorObservation("));
     assert.match(handler,/systemTelemetry.publishObservationRows\(payload\)/);
     assert.match(handler,/systemTelemetry.publishObservationRows\(\{\}\)/);
     assert.match(handler,/systemTelemetry.loading = false;[\s\S]*?systemTelemetry.refreshed\(\);[\s\S]*?systemTelemetry.monitorObservation\(/);

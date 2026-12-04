@@ -1,0 +1,13 @@
+name: Adaptive SYSTEM sampling policy
+on:
+  pull_request:
+    paths:
+      - 'services/system/AdaptiveSamplingPolicy.js'
+      - 'tests/cpuplus/test_adaptive_sampling_policy.cjs'
+      - '.github/workflows/adaptive-system-sampling-policy.yml'
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_adaptive_sampling_policy.cjs

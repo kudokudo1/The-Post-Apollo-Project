@@ -31,6 +31,9 @@ jobs:
       - name: Exercise QML interaction
         run: python tests/notes_rich_editor_r0/interaction.py | tee notes-r0b-interaction.json
         shell: bash
+      - name: Exercise individual checklist controls
+        run: python tests/notes_rich_editor_r0/checklist.py | tee notes-r0c-checklist.json
+        shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,3 +41,4 @@ jobs:
           path: |
             notes-r0-results.json
             notes-r0b-interaction.json
+            notes-r0c-checklist.json

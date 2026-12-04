@@ -720,6 +720,25 @@ PanelWindow {
     SystemTelemetry {
         id: sharedSystemTelemetry
 
+        // One shared acquisition, union of currently visible detail consumers.
+        // Hub, alerts and saved watch boxes retain fresh summary measurements.
+        contributorDemand: {
+            const kinds = [];
+            function include(entry) {
+                const kind = String(entry && entry.category || "").toUpperCase();
+                if (["CPU", "MEMORY", "SWAP", "STORAGE", "GPU"].includes(kind)
+                        && !kinds.includes(kind))
+                    kinds.push(kind);
+            }
+            if (cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3)
+                include(cpuPlusWindow.selectedMonitorEntry());
+            if (appControlWindow.menuOpen && appControlWindow.selectedResultIsSystemComponent()) {
+                const entry = appControlWindow.selectedResult();
+                include(appControlWindow.favoriteSourceItem(entry) || entry);
+            }
+            return kinds;
+        }
+
         onFanRowsChanged: {
             sharedFanControl.reconcilePendingPercent(fanRows);
         }

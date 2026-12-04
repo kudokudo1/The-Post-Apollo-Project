@@ -13,6 +13,9 @@ on:
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
+      - "widgets/hub/NoteInteractiveRead.qml"
+      - "widgets/hub/NoteChecklistPolicy.js"
+      - "tests/hub/test_note_interactive_read.cjs"
       - "widgets/hub/NoteKnowledgeGraph.qml"
       - "widgets/hub/NoteKnowledgeGraphPolicy.js"
       - "tests/hub/test_note_knowledge_graph.cjs"
@@ -36,6 +39,9 @@ on:
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
+      - "widgets/hub/NoteInteractiveRead.qml"
+      - "widgets/hub/NoteChecklistPolicy.js"
+      - "tests/hub/test_note_interactive_read.cjs"
       - "widgets/hub/NoteKnowledgeGraph.qml"
       - "widgets/hub/NoteKnowledgeGraphPolicy.js"
       - "tests/hub/test_note_knowledge_graph.cjs"
@@ -60,6 +66,9 @@ jobs:
         run: node tests/hub/test_apollo_hub_notes_policy.cjs
       - name: Guard single Notes store and no-autosave contract
         run: python3 tests/hub/test_apollo_hub_notes_store.py
+
+      - name: Test interactive READ checklist draft contracts
+        run: node tests/hub/test_note_interactive_read.cjs
 
       - name: Test explicit Markdown file transfer
         run: python3 tests/hub/test_notes_markdown_file.py

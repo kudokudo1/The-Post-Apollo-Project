@@ -97,11 +97,9 @@ Flickable {
                 verticalAlignment: Text.AlignVCenter
             }
             background: null
-            onClicked: {
-                root.toggleRequested(parent.expectedBody,row.offset,!row.checked)
-                // Restore the binding even when the parent denies the request.
-                checked = Qt.binding(function(){return row.checked})
-            }
+            // Disable implicit control mutation; the source projection owns state.
+            nextCheckState: function() { return row.checked ? Qt.Checked : Qt.Unchecked }
+            onClicked: root.toggleRequested(parent.expectedBody,row.offset,!row.checked)
         }
     }
 }

@@ -28,8 +28,29 @@ jobs:
       - name: Execute native Qt document probes
         run: python tests/notes_rich_editor_r0/probe.py | tee notes-r0-results.json
         shell: bash
+      - name: Exercise QML interaction
+        run: python tests/notes_rich_editor_r0/interaction.py | tee notes-r0b-interaction.json
+        shell: bash
+      - name: Exercise individual checklist controls
+        run: python tests/notes_rich_editor_r0/checklist.py | tee notes-r0c-checklist.json
+        shell: bash
+      - name: Render and validate isolated attachments
+        run: python tests/notes_rich_editor_r0/attachments.py | tee notes-r0d-attachments.json
+        shell: bash
+      - name: Verify rich formatting overlay
+        run: python tests/notes_rich_editor_r0/format_overlay.py | tee notes-r0e-format.json
+        shell: bash
+      - name: Exercise Notes draft lifecycle pilot
+        run: python tests/notes_rich_editor_r0/draft_pilot.py | tee notes-r1a-draft.json
+        shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: notes-r0-results
-          path: notes-r0-results.json
+          path: |
+            notes-r0-results.json
+            notes-r0b-interaction.json
+            notes-r0c-checklist.json
+            notes-r0d-attachments.json
+            notes-r0e-format.json
+            notes-r1a-draft.json

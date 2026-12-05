@@ -4,6 +4,7 @@ Only the upgraded shell cooperates with this lock. No SQLite activation,
 no live freeze CLI, no automatic migration or rollback. Same-user malicious
 processes and old shell binaries are outside this advisory-lock boundary.
 """
+import base64
 import fcntl
 import hashlib
 import importlib.util
@@ -188,6 +189,28 @@ def freeze_json(root,expected):
             raise OSError("freeze readback mismatch")
         return raw
 
+def candidate_transport(root,req):
+    """Explicit candidate frame; no live UI activation or external callers."""
+    # Only a disposable marked root can exercise this transport.
+    if root.parent!=Path("/tmp") or not root.name.startswith("pa-notes-r1d3e-") or root.resolve(strict=True)!=root:
+        raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
+    if read_file(root/"attachment-transport.fixture",128,private=True)!=b"R1d3e disposable transport\n":
+        raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
+    op=req["op"]; value=req["source"]; expected=req["expected"]
+    if op=="attachment_import":
+        if type(value) is not dict or set(value)!={"kind","base64"} or type(value["base64"]) is not str or len(value["base64"])>350000:
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        try: raw=base64.b64decode(value["base64"],validate=True)
+        except (ValueError,TypeError): raise Rejected("INVALID_ATTACHMENT_FRAME") from None
+        return import_attachment_candidate(root,expected,value["kind"],raw)
+    if op=="attachment_resolve":
+        if expected is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
+        raw=resolve_attachment_candidate(root,value)
+        return {"ref":value,"bytes":len(raw),"base64":base64.b64encode(raw).decode("ascii")}
+    if op=="attachment_save":
+        return save(root,expected,value,attachment_candidate=True)
+    raise Rejected("INVALID_ATTACHMENT_FRAME")
+
 def main():
     # Data directory is supplied by the installed singleton, not a user note.
     if len(sys.argv)!=2: return 2
@@ -200,12 +223,13 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
                 data=load(root)
-            else: data=save(root,req["expected"],req["source"])
+            elif op=="save": data=save(root,req["expected"],req["source"])
+            else: data=candidate_transport(root,req)
             reply={"id":token,"op":op,"ok":True,"data":data,"error":""}
         except Rejected as e:
             reply={"id":token,"op":op,"ok":False,"data":None,"error":str(e)}

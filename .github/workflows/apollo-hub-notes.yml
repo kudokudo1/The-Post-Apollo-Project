@@ -14,6 +14,8 @@ on:
       - "tests/hub/test_notes_attachment_custody.py"
       - "tests/hub/notes_media_admission_fixture.py"
       - "tests/hub/test_notes_media_admission.py"
+      - "tests/hub/notes_attachment_projection_fixture.py"
+      - "tests/hub/test_notes_attachment_projection.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -46,6 +48,8 @@ on:
       - "tests/hub/test_notes_attachment_custody.py"
       - "tests/hub/notes_media_admission_fixture.py"
       - "tests/hub/test_notes_media_admission.py"
+      - "tests/hub/notes_attachment_projection_fixture.py"
+      - "tests/hub/test_notes_attachment_projection.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -99,3 +103,6 @@ jobs:
 
       - name: Rehearse selected media admission
         run: python3 tests/hub/test_notes_media_admission.py
+
+      - name: Rehearse document attachment reference projection
+        run: python3 tests/hub/test_notes_attachment_projection.py

@@ -10,6 +10,8 @@ on:
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
+      - "tests/hub/notes_attachment_custody_fixture.py"
+      - "tests/hub/test_notes_attachment_custody.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -38,6 +40,8 @@ on:
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
+      - "tests/hub/notes_attachment_custody_fixture.py"
+      - "tests/hub/test_notes_attachment_custody.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -85,3 +89,6 @@ jobs:
 
       - name: Test durable Notes writer ownership and source compare-and-swap
         run: python3 tests/hub/test_notes_json_writer_authority.py
+
+      - name: Rehearse disposable attachment custody and recovery
+        run: python3 tests/hub/test_notes_attachment_custody.py

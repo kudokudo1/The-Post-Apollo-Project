@@ -1,0 +1,14 @@
+name: SYSTEM bounded observation history
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemObservationHistory.js'
+      - 'services/system/CircularHistory.js'
+      - 'tests/cpuplus/test_system_observation_history.cjs'
+      - '.github/workflows/system-observation-history.yml'
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_system_observation_history.cjs

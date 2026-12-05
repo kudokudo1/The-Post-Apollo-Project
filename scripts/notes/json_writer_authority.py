@@ -20,6 +20,21 @@ spec=importlib.util.spec_from_file_location("migration",Path(__file__).with_name
 migration=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(migration)
 Rejected=migration.Rejected
+
+def sibling(name):
+    spec=importlib.util.spec_from_file_location(name,Path(__file__).with_name(name+".py"))
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+attachment_storage=sibling("attachment_storage")
+attachment_media=sibling("attachment_media")
+
+@contextmanager
+def attachment_errors():
+    try: yield
+    except (attachment_storage.AttachmentRejected,attachment_media.MediaRejected) as e:
+        raise Rejected(str(e)) from None
 MAX_SOURCE=migration.MAX_SOURCE
 MAX_FRAME=8*1024*1024
 SOURCE="apollo-hub-notes-v1.json"
@@ -121,7 +136,7 @@ def load(root):
         raw=current(root)
         return {"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
 
-def save(root,expected,text):
+def save(root,expected,text,*,attachment_candidate=False):
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
         raise Rejected("INVALID_SOURCE_HASH")
     if type(text) is not str:
@@ -129,16 +144,35 @@ def save(root,expected,text):
     try: raw=text.encode("utf-8",errors="strict")
     except UnicodeError: raise Rejected("INVALID_SOURCE_UTF8") from None
     # Validate the canonical serialized document independently before replacing.
-    migration.legacy(raw)
+    _,model=migration.legacy(raw)
     with ownership(root):
         previous=current(root)
         if digest(previous)!=expected:
             raise Rejected("SOURCE_CHANGED")
+        if attachment_candidate:
+            with attachment_errors():
+                attachment_storage.validate_references_locked(root,model,attachment_media.validate)
         atomic(root,SOURCE,raw,previous)
         if current(root)!=raw:
             # This may be a committed write. Do not report a clean rejection.
             raise OSError("readback mismatch")
         return {"sourceHash":digest(raw)}
+
+def import_attachment_candidate(root,expected,kind,raw):
+    """Explicit candidate operation, not exposed through the live CLI."""
+    if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+        raise Rejected("INVALID_SOURCE_HASH")
+    with ownership(root),attachment_errors():
+        if digest(current(root))!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        ref=attachment_storage.publish_locked(root,kind,raw,attachment_media.validate)
+        return {"ref":ref,"sourceHash":expected,"bytes":len(raw)}
+
+def resolve_attachment_candidate(root,ref):
+    """Internal candidate retrieval, not a caller authorization grant."""
+    with ownership(root),attachment_errors():
+        raw=attachment_storage.resolve_locked(root,ref,attachment_media.validate)
+        return raw
 
 def freeze_json(root,expected):
     """Offline primitive for future explicit cutover. Not exposed by CLI."""

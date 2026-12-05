@@ -1,0 +1,13 @@
+name: SYSTEM telemetry settlement
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'tests/cpuplus/test_system_telemetry_settlement.cjs'
+      - '.github/workflows/system-telemetry-settlement.yml'
+jobs:
+  settlement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_system_telemetry_settlement.cjs

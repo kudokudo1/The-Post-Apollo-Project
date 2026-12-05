@@ -58,14 +58,17 @@ for stage in ("stdout:begin", "parse:begin", "parse:end", "publish:begin",
               "monitor-observation:end", "stdout:end", "stderr:begin",
               "stderr:end"):
     assert f'traceSubprocessLag("{stage}"' in telemetry, stage
-assert telemetry.index('traceSubprocessLag("parse:begin"') < telemetry.index('JSON.parse(text || "{}")')
+assert telemetry.index('traceSubprocessLag("parse:begin"') < telemetry.index('JSON.parse(state.stdout)')
 assert telemetry.index('traceSubprocessLag("publish:begin"') < telemetry.index("systemTelemetry.publishObservationRows(payload);") < telemetry.index('traceSubprocessLag("publish:end"')
 publication = telemetry.split("function publishObservationRows(payload)", 1)[1].split("\n    }", 1)[0]
 for name, value in (("thermalRows", "thermal"), ("fanRows", "fans"), ("systemRows", "system")):
     assert f"if (!sameObservationValue({name}, {value})) {name} = {value};" in publication
 assert telemetry.index('traceSubprocessLag("refreshed:begin"') < telemetry.index("systemTelemetry.refreshed();")
 assert telemetry.count("    Process {") == 1
-assert "Timer {" not in telemetry
+assert telemetry.count("    Timer {") == 1
+assert "repeat: false" in telemetry
+assert "running: systemTelemetry.loading" in telemetry
+assert "onTriggered: systemTelemetry.expireMonitor()" in telemetry
 assert "monitorProcess.exec([" in telemetry
 assert '"/usr/bin/python3"' in telemetry
 

@@ -24,6 +24,7 @@ Scope {
     // Compatibility default for standalone consumers; shell supplies union.
     property var contributorDemand: ["CPU", "MEMORY", "SWAP", "STORAGE", "GPU"]
 
+    property var monitorSettlement: null
     property bool loading: false
     property string errorText: ""
 
@@ -72,9 +73,11 @@ Scope {
     }
 
     function refresh() {
-        if (loading || monitorProcess.running)
+        if (loading || monitorSettlement || monitorProcess.running)
             return;
 
+        monitorSettlement = {stdoutDone:false, stderrDone:false, exited:false,
+            stdout:"", stderr:"", code:-1, status:-1, expired:false, reported:false};
         loading = true;
         errorText = "";
 
@@ -86,60 +89,110 @@ Scope {
         ]);
     }
 
+    // Keep the single worker in custody until all three callbacks arrive.
+    // Expiry revokes publication immediately, but never opens another slot
+    // while exit or stream custody is ambiguous.
+    function acceptMonitorEvent(event, value, status) {
+        const state = monitorSettlement;
+        if (!state) return;
+        if (event === "stdout" && !state.stdoutDone) {
+            state.stdoutDone = true;
+            if (!state.expired) state.stdout = String(value || "");
+        } else if (event === "stderr" && !state.stderrDone) {
+            state.stderrDone = true;
+            if (!state.expired) state.stderr = String(value || "");
+        } else if (event === "exit" && !state.exited) {
+            state.exited = true;
+            state.code = value;
+            state.status = status;
+        } else return;
+        if (!state.stdoutDone || !state.stderrDone || !state.exited) return;
+        if (state.expired) {
+            monitorSettlement = null;
+            return;
+        }
+        finishMonitorObservation(state);
+    }
+
+    function finishMonitorObservation(state) {
+        if (state.reported) return;
+        state.reported = true;
+        try {
+            if (state.code !== 0 || state.status !== 0 || state.stderr.trim())
+                throw new Error("Collector exit or stream failure");
+            systemTelemetry.traceSubprocessLag("parse:begin", state.stdout.length);
+            const payload = JSON.parse(state.stdout);
+            systemTelemetry.traceSubprocessLag("parse:end", 0);
+            if (!payload || !Array.isArray(payload.thermal)
+                    || !Array.isArray(payload.fans) || !Array.isArray(payload.system)
+                    || typeof payload.error !== "string" || payload.error
+                    || !payload.system.some(row => row && row.id === "system:memory")
+                    || !payload.system.some(row => row && row.id === "system:cpu"))
+                throw new Error("Incomplete collector observation");
+            systemTelemetry.traceSubprocessLag("publish:begin",
+                payload.thermal.length + payload.fans.length + payload.system.length);
+            systemTelemetry.publishObservationRows(payload);
+            systemTelemetry.errorText = "";
+            systemTelemetry.traceSubprocessLag("publish:end",
+                thermalRows.length + fanRows.length + systemRows.length);
+        } catch (error) {
+            systemTelemetry.traceSubprocessLag("parse-or-publish:error", 0);
+            systemTelemetry.publishObservationRows({});
+            systemTelemetry.errorText = "MONITOR: " + String(error);
+        }
+        // Keep custody through synchronous publication callbacks.
+        reportMonitorOutcome();
+        monitorSettlement = null;
+    }
+
+    function reportMonitorOutcome() {
+        systemTelemetry.loading = false;
+        systemTelemetry.traceSubprocessLag("refreshed:begin", 0);
+        systemTelemetry.refreshed();
+        systemTelemetry.traceSubprocessLag("refreshed:end", 0);
+        systemTelemetry.traceSubprocessLag("monitor-observation:begin", 0);
+        systemTelemetry.monitorObservation(systemTelemetry.errorText === "");
+        systemTelemetry.traceSubprocessLag("monitor-observation:end", 0);
+    }
+
+    function expireMonitor() {
+        const state = monitorSettlement;
+        if (!state || state.reported) return;
+        state.expired = true;
+        state.reported = true;
+        state.stdout = "";
+        state.stderr = "";
+        systemTelemetry.publishObservationRows({});
+        systemTelemetry.errorText = "MONITOR: acquisition timed out";
+        reportMonitorOutcome();
+        if (monitorProcess.running) monitorProcess.running = false;
+    }
+
+    // One-shot deadline only; no additional polling.
+    Timer {
+        id: monitorDeadline
+        interval: 15000
+        repeat: false
+        running: systemTelemetry.loading
+        onTriggered: systemTelemetry.expireMonitor()
+    }
+
     Process {
         id: monitorProcess
-
+        onExited: function(code, status) {
+            systemTelemetry.acceptMonitorEvent("exit", code, status);
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 systemTelemetry.traceSubprocessLag("stdout:begin", this.text.length);
-                try {
-                    systemTelemetry.traceSubprocessLag("parse:begin", this.text.length);
-                    const payload = JSON.parse(text || "{}");
-                    systemTelemetry.traceSubprocessLag("parse:end", 0);
-                    systemTelemetry.traceSubprocessLag("publish:begin",
-                        (Array.isArray(payload.thermal) ? payload.thermal.length : 0)
-                        + (Array.isArray(payload.fans) ? payload.fans.length : 0)
-                        + (Array.isArray(payload.system) ? payload.system.length : 0));
-                    systemTelemetry.publishObservationRows(payload);
-                    systemTelemetry.errorText =
-                        String(payload.error || "");
-                    systemTelemetry.traceSubprocessLag("publish:end",
-                        systemTelemetry.thermalRows.length
-                        + systemTelemetry.fanRows.length
-                        + systemTelemetry.systemRows.length);
-                } catch (error) {
-                    systemTelemetry.traceSubprocessLag("parse-or-publish:error", 0);
-                    systemTelemetry.publishObservationRows({});
-                    systemTelemetry.errorText =
-                        "MONITOR PARSE: " + String(error);
-                }
-
-                systemTelemetry.loading = false;
-                // A fresh measurement is still an observation even if no
-                // row changed. Alert dwell, freshness and selection recovery
-                // retain their existing sample cadence.
-                systemTelemetry.traceSubprocessLag("refreshed:begin", 0);
-                systemTelemetry.refreshed();
-                systemTelemetry.traceSubprocessLag("refreshed:end", 0);
-                systemTelemetry.traceSubprocessLag("monitor-observation:begin", 0);
-                systemTelemetry.monitorObservation(
-                    systemTelemetry.errorText === "");
-                systemTelemetry.traceSubprocessLag("monitor-observation:end", 0);
+                systemTelemetry.acceptMonitorEvent("stdout", text, 0);
                 systemTelemetry.traceSubprocessLag("stdout:end", 0);
             }
         }
-
         stderr: StdioCollector {
             onStreamFinished: {
                 systemTelemetry.traceSubprocessLag("stderr:begin", this.text.length);
-                const message = String(text || "").trim();
-
-                if (message.length > 0) {
-                    systemTelemetry.errorText = message;
-                    systemTelemetry.monitorObservation(false);
-                }
-
-                systemTelemetry.loading = false;
+                systemTelemetry.acceptMonitorEvent("stderr", text, 0);
                 systemTelemetry.traceSubprocessLag("stderr:end", 0);
             }
         }

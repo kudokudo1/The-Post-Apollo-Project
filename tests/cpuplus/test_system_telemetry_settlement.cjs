@@ -1,0 +1,60 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const src=fs.readFileSync(path.resolve(__dirname,"../../services/system/SystemTelemetry.qml"),"utf8");
+const a=src.indexOf("    function refresh()");
+const z=src.indexOf("    // One-shot deadline",a);
+assert.ok(a>=0&&z>a);
+function fixture(){
+    return new Function(`let monitorSettlement=null,loading=false,errorText="",thermalRows=[],fanRows=[],systemRows=[];
+    let launches=0,outcomes=[],refreshes=0;
+    const monitorProcess={running:false,exec(){launches++;this.running=true;}};
+    const contributorDemand=[];
+    function monitorScript(){return "fixture";}
+    const systemTelemetry={
+        get errorText(){return errorText;},set errorText(v){errorText=v;},
+        get loading(){return loading;},set loading(v){loading=v;},
+        traceSubprocessLag(){},publishObservationRows(p){thermalRows=p.thermal||[];fanRows=p.fans||[];systemRows=p.system||[];},
+        refreshed(){refreshes++;},monitorObservation(ok){outcomes.push(ok);}
+    };
+    `+src.slice(a,z)+`
+    return {refresh,event:acceptMonitorEvent,expire:expireMonitor,worker:monitorProcess,
+        state:()=>({monitorSettlement,loading,errorText,launches,outcomes:[...outcomes],refreshes,systemRows})};`)();
+}
+const valid=JSON.stringify({thermal:[],fans:[],system:[{id:"system:cpu"},{id:"system:memory"}],error:""});
+const events={stdout:["stdout",valid,0],stderr:["stderr","",0],exit:["exit",0,0]};
+for(const order of [["stdout","stderr","exit"],["stdout","exit","stderr"],["stderr","stdout","exit"],["stderr","exit","stdout"],["exit","stdout","stderr"],["exit","stderr","stdout"]]){
+    test("settles exactly once: "+order.join(","),()=>{
+        const f=fixture();f.refresh();
+        for(const e of order.slice(0,2)){
+            f.event(...events[e]);f.refresh();
+            assert.equal(f.state().launches,1);
+            assert.equal(f.state().loading,true);
+            assert.deepEqual(f.state().outcomes,[]);
+        }
+        f.worker.running=false;f.event(...events[order[2]]);
+        assert.deepEqual(f.state().outcomes,[true]);assert.equal(f.state().refreshes,1);
+        assert.equal(f.state().monitorSettlement,null);
+        f.event(...events[order[2]]);assert.deepEqual(f.state().outcomes,[true]);
+        f.refresh();assert.equal(f.state().launches,2);
+    });
+}
+test("invalid payload, nonzero exit, abnormal exit and stderr never succeed",()=>{
+    for(const [output,stderr,code,status] of [["{}","",0,0],["","",0,0],[valid,"warning",0,0],[valid,"",1,0],[valid,"",0,1]]){
+        const f=fixture();f.refresh();f.event("stdout",output,0);f.event("stderr",stderr,0);
+        f.worker.running=false;f.event("exit",code,status);
+        assert.deepEqual(f.state().outcomes,[false]);assert.equal(f.state().refreshes,1);
+        assert.deepEqual(f.state().systemRows,[]);assert.ok(f.state().errorText);
+    }
+});
+test("timeout reports once, rejects late success, blocks reuse until custody settled",()=>{
+    const f=fixture();f.refresh();f.event(...events.stdout);f.expire();f.expire();
+    assert.deepEqual(f.state().outcomes,[false]);assert.equal(f.state().loading,false);
+    assert.equal(f.worker.running,false);f.refresh();assert.equal(f.state().launches,1);
+    f.event(...events.exit);f.refresh();assert.equal(f.state().launches,1);
+    f.event(...events.stderr);assert.equal(f.state().monitorSettlement,null);
+    assert.deepEqual(f.state().outcomes,[false]);assert.deepEqual(f.state().systemRows,[]);
+    f.refresh();assert.equal(f.state().launches,2);
+});

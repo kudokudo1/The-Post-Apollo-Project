@@ -48,7 +48,8 @@ Scope {
             return typeof data.ref==="string" && data.ref===requestRef && ref.test(data.ref) &&
                 Number.isInteger(data.bytes) && data.bytes>0 && data.bytes<=262144 &&
                 typeof data.base64==="string" && data.base64.length===4*Math.ceil(data.bytes/3) &&
-                /^[A-Za-z0-9+/]+={0,2}$/.test(data.base64);
+                /^[A-Za-z0-9+/]+={0,2}$/.test(data.base64) &&
+                (data.base64.endsWith("==")?2:data.base64.endsWith("=")?1:0)===(3-data.bytes%3)%3;
         if (typeof data.sourceHash!=="string" || !hash.test(data.sourceHash)) return false;
         if (op==="save" || op==="attachment_save") return data.sourceHash!=="ABSENT";
         return op==="load" && ((data.source===null && data.sourceHash==="ABSENT") ||

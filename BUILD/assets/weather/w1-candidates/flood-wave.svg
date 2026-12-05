@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128" width="144" height="128">
+<title>FL19 flood wave recovered geometry candidate</title>
+<!-- W1b: transparent chassis; unglowed source geometry. Native glow and preview parity pending. -->
+<g transform="translate(72 58)">
+<g transform="translate(-41 -30)" fill="#ffffff" opacity="1"><g transform="scale(0.1875)"><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(0)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(90)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(180)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(270)"/></g></g>
+<g transform="translate(-28.5 -40)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(-6.5 -48.5)" fill="#ffffff" opacity="1"><g transform="scale(0.11666666666666665)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(26.5 -42)" fill="#ffffff" opacity="1"><path transform="scale(0.825)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(51 -16)" fill="#ffffff" opacity="1"><circle r="1.4"/></g>
+<g transform="translate(53 21.5)" fill="#ffffff" opacity="1"><g transform="scale(0.3)"><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(0)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(90)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(180)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(270)"/></g></g>
+<g transform="translate(-54 9)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(-50.5 34)" fill="#ffffff" opacity="1"><path transform="scale(0.7)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(48 47.5)" fill="#ffffff" opacity="1"><path transform="scale(0.85)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(-30 23.5)" fill="#ffffff" opacity="1"><g transform="scale(0.09583333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(34 31)" fill="#ffffff" opacity="1"><circle r="1"/></g>
+<g transform="translate(-17 47)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(17 59)" fill="#ffffff" opacity="1"><g transform="scale(0.12916666666666668)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(9 16.5)" fill="#ffffff" opacity="1"><circle r="1.1"/></g>
+<g transform="translate(-56 -17.5)" fill="#ffffff" opacity="1"><g transform="scale(0.08333333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(39 -28.5)" fill="#ffffff" opacity="1"><g transform="scale(0.09583333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(-7.5 33)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+<g transform="translate(-54 -39)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+<g transform="translate(48.5 -41.5)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+
+</g>
+<g transform="translate(72 64) scale(.86) translate(-68 -64)"><path d="M17 108 C-1 83 12 41 36 23 C57 5.625 80.75 6.25 98 19 C105.675 25 98.325 29 85.75 24 C84.25 23.675 84.25 25.975 88 28 C99 34 110 46 101 51 C94 56 84 37 78 43 C56 58 82 91 128 108 C114 125 85 123 61 115 Q34 102 17 108Z" fill="#100b19" opacity=".9"/><g fill="none" stroke="#649cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 108 C-1 83 12 41 36 23 C57 5.625 80.75 6.25 98 19 C105.675 25 98.325 29 85.75 24 C84.25 23.675 84.25 25.975 88 28 C99 34 110 46 101 51 C94 56 84 37 69 34 C58 29.75 47 31 42 36 C61 29 66 44 53 47 C42 47 34 50 29 57 C46 48.9 63 58 60 68 C57 79 43 72 34 77 C23 82 19 95 17 108Z"/><path d="M78 36.8 C56 49 69 86 128 108 C114 125 85 123 61 115 Q34 102 17 108"/></g></g>
+</svg>

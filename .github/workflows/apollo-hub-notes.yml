@@ -12,6 +12,8 @@ on:
       - "tests/hub/test_notes_json_writer_authority.py"
       - "tests/hub/notes_attachment_custody_fixture.py"
       - "tests/hub/test_notes_attachment_custody.py"
+      - "tests/hub/notes_media_admission_fixture.py"
+      - "tests/hub/test_notes_media_admission.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -42,6 +44,8 @@ on:
       - "tests/hub/test_notes_json_writer_authority.py"
       - "tests/hub/notes_attachment_custody_fixture.py"
       - "tests/hub/test_notes_attachment_custody.py"
+      - "tests/hub/notes_media_admission_fixture.py"
+      - "tests/hub/test_notes_media_admission.py"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -92,3 +96,6 @@ jobs:
 
       - name: Rehearse disposable attachment custody and recovery
         run: python3 tests/hub/test_notes_attachment_custody.py
+
+      - name: Rehearse selected media admission
+        run: python3 tests/hub/test_notes_media_admission.py

@@ -29,6 +29,8 @@ Scope {
     property var observationHistoryBank: null
     property double observationHistorySequence: 0
     property double observationHistoryUnrecorded: 0
+    property double observationHistoryFailures: 0
+    property double observationHistoryTimeouts: 0
 
     function configureObservationHistory(capacity, maxGapMs) {
         if (monitorSettlement || monitorProcess.running || observationHistoryBank)
@@ -36,6 +38,8 @@ Scope {
         observationHistoryBank = ObservationHistory.create(capacity, maxGapMs);
         observationHistorySequence = 0;
         observationHistoryUnrecorded = 0;
+        observationHistoryFailures = 0;
+        observationHistoryTimeouts = 0;
         return true;
     }
 
@@ -44,6 +48,8 @@ Scope {
         observationHistoryBank = null;
         observationHistorySequence = 0;
         observationHistoryUnrecorded = 0;
+        observationHistoryFailures = 0;
+        observationHistoryTimeouts = 0;
         return true;
     }
 
@@ -51,28 +57,35 @@ Scope {
         return ObservationHistory.snapshot(observationHistoryBank);
     }
 
-    function recordHistoryOutcome(payload) {
+    function recordHistoryOutcome(payload, outcome) {
         const bank = observationHistoryBank;
         if (!bank) return;
         observationHistorySequence += 1;
+        if (outcome === "failure") observationHistoryFailures += 1;
+        if (outcome === "timeout") observationHistoryTimeouts += 1;
         const meta = payload && payload.history;
         // Failed or timed-out requests have no trustworthy source timestamp.
         // Count them without inventing one; next success exposes sequence gap.
-        if (!meta || meta.clock !== "monotonic" || !Number.isFinite(meta.atMs)) {
+        if (outcome !== "success" || !meta || meta.clock !== "monotonic" || !Number.isFinite(meta.atMs)) {
             observationHistoryUnrecorded += 1;
             return;
         }
-        function usage(id) {
-            const row = payload.system.find(entry => entry && entry.id === id);
-            return row ? row.usage : null;
+        // Optional diagnostics cannot break authoritative publication.
+        try {
+            function usage(id) {
+                const row = payload.system.find(entry => entry && entry.id === id);
+                return row ? row.usage : null;
+            }
+            if (!ObservationHistory.append(bank, {
+                sequence:observationHistorySequence, atMs:meta.atMs, outcome:"success",
+                mode:null, values:{cpuPercent:usage("system:cpu"),
+                    memoryPercent:usage("system:memory"), swapPercent:usage("system:swap"),
+                    rootStoragePercent:usage("system:rootfs"),
+                    collectorCpuMs:meta.collectorCpuMs, collectorWallMs:meta.collectorWallMs}
+            })) observationHistoryUnrecorded += 1;
+        } catch (error) {
+            observationHistoryUnrecorded += 1;
         }
-        if (!ObservationHistory.append(bank, {
-            sequence:observationHistorySequence, atMs:meta.atMs, outcome:"success",
-            mode:null, values:{cpuPercent:usage("system:cpu"),
-                memoryPercent:usage("system:memory"), swapPercent:usage("system:swap"),
-                rootStoragePercent:usage("system:rootfs"),
-                collectorCpuMs:meta.collectorCpuMs, collectorWallMs:meta.collectorWallMs}
-        })) observationHistoryUnrecorded += 1;
     }
 
     property var monitorSettlement: null
@@ -194,7 +207,8 @@ Scope {
             systemTelemetry.publishObservationRows({});
             systemTelemetry.errorText = "MONITOR: " + String(error);
         }
-        systemTelemetry.recordHistoryOutcome(historyPayload);
+        systemTelemetry.recordHistoryOutcome(historyPayload,
+            systemTelemetry.errorText === "" ? "success" : "failure");
         // Keep custody through synchronous publication callbacks.
         reportMonitorOutcome();
         monitorSettlement = null;
@@ -219,7 +233,7 @@ Scope {
         state.stderr = "";
         systemTelemetry.publishObservationRows({});
         systemTelemetry.errorText = "MONITOR: acquisition timed out";
-        systemTelemetry.recordHistoryOutcome(null);
+        systemTelemetry.recordHistoryOutcome(null, "timeout");
         reportMonitorOutcome();
         if (monitorProcess.running) monitorProcess.running = false;
     }

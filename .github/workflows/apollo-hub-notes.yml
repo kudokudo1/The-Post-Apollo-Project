@@ -15,6 +15,8 @@ on:
       - "widgets/hub/ApolloHubNotesMini.qml"
       - "widgets/hub/NoteInteractiveRead.qml"
       - "widgets/hub/NoteChecklistPolicy.js"
+      - "widgets/hub/NoteMarkdownToolbarPolicy.js"
+      - "tests/hub/test_note_markdown_toolbar.cjs"
       - "tests/hub/test_note_interactive_read.cjs"
       - "widgets/hub/NoteKnowledgeGraph.qml"
       - "widgets/hub/NoteKnowledgeGraphPolicy.js"
@@ -41,6 +43,8 @@ on:
       - "widgets/hub/ApolloHubNotesMini.qml"
       - "widgets/hub/NoteInteractiveRead.qml"
       - "widgets/hub/NoteChecklistPolicy.js"
+      - "widgets/hub/NoteMarkdownToolbarPolicy.js"
+      - "tests/hub/test_note_markdown_toolbar.cjs"
       - "tests/hub/test_note_interactive_read.cjs"
       - "widgets/hub/NoteKnowledgeGraph.qml"
       - "widgets/hub/NoteKnowledgeGraphPolicy.js"
@@ -69,6 +73,9 @@ jobs:
 
       - name: Test interactive READ checklist draft contracts
         run: node tests/hub/test_note_interactive_read.cjs
+
+      - name: Test Markdown formatting toolbar
+        run: node tests/hub/test_note_markdown_toolbar.cjs
 
       - name: Test explicit Markdown file transfer
         run: python3 tests/hub/test_notes_markdown_file.py

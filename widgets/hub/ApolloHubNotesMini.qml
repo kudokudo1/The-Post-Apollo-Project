@@ -2,6 +2,7 @@ import QtQuick
 import "../../components"
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 import "NoteChecklistPolicy.js" as ChecklistPolicy
+import "NoteMarkdownToolbarPolicy.js" as ToolbarPolicy
 
 // B8 quick-notes presentation. The injected singleton owns ALL durable
 // storage and revision checks. No autosave, polling, hidden writes or AI.
@@ -384,6 +385,21 @@ Item {
     }
 
     // READ checklist interaction changes only the same detached SOURCE draft.
+    function applyMarkdownFormat(action) {
+        if (!fullNotebookMode || !visible || !editorOpen || previewMode || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
+        const edit = ToolbarPolicy.edit(bodyInput.text, bodyInput.selectionStart, bodyInput.selectionEnd, action, notesStore.maxBodyLength);
+        if (!edit) { feedback = "FORMAT NOT AVAILABLE FOR SELECTION"; return; }
+        if (edit.source === bodyInput.text) return;
+        // Use native edit operations rather than assigning text, to preserve undo history.
+        if (edit.to > edit.from) bodyInput.remove(edit.from, edit.to);
+        if (edit.replacement.length) bodyInput.insert(edit.from, edit.replacement);
+        bodyInput.forceActiveFocus();
+        bodyInput.select(edit.start, edit.end);
+        discardArmed = false;
+        deleteArmed = false;
+        feedback = "";
+    }
+
     function toggleReadChecklist(expected, offset, checked) {
         if (!fullNotebookMode || !visible || !editorOpen || !previewMode || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
         const next = ChecklistPolicy.toggle(bodyInput.text, expected, offset, checked);
@@ -1108,10 +1124,41 @@ Item {
                 font.pixelSize: 11
             }
         }
+        Flow {
+            id: formatBar
+            visible: notesMini.fullNotebookMode && !notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
+            anchors.top: moveBar.bottom
+            anchors.topMargin: visible ? 3 : 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: visible ? implicitHeight : 0
+            spacing: 4
+            Repeater {
+                model: [{label:"BOLD",action:"bold"},{label:"ITALIC",action:"italic"},{label:"H2",action:"heading"},{label:"CODE",action:"code"},{label:"LIST",action:"bullet"},{label:"TASK",action:"task"}]
+                delegate: ActionButton {
+                    required property var modelData
+                    width: 51; height: 24
+                    label: modelData.label
+                    labelPixelSize: 10
+                    available: notesMini.writable && notesMini.bodyValid
+                    onLeftClicked: notesMini.applyMarkdownFormat(modelData.action)
+                }
+            }
+            ActionButton {
+                width: 51; height: 24; label: "UNDO"; labelPixelSize: 10
+                available: notesMini.writable && bodyInput.canUndo
+                onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
+            }
+            ActionButton {
+                width: 51; height: 24; label: "REDO"; labelPixelSize: 10
+                available: notesMini.writable && bodyInput.canRedo
+                onLeftClicked: { bodyInput.redo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
+            }
+        }
         Rectangle {
             id: bodyFrame
             anchors {
-                top: notesMini.fullNotebookMode ? moveBar.bottom : editorHeader.bottom
+                top: notesMini.fullNotebookMode ? formatBar.bottom : editorHeader.bottom
                 topMargin: 3
                 left: parent.left
                 right: parent.right

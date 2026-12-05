@@ -138,3 +138,6 @@ jobs:
 
       - name: Verify actual Notes READ component
         run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_read_qt.py
+
+      - name: Verify attachment bridge response lifecycle
+        run: node tests/hub/test_notes_attachment_bridge.cjs

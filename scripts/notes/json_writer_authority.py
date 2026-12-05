@@ -4,6 +4,7 @@ Only the upgraded shell cooperates with this lock. No SQLite activation,
 no live freeze CLI, no automatic migration or rollback. Same-user malicious
 processes and old shell binaries are outside this advisory-lock boundary.
 """
+import base64
 import fcntl
 import hashlib
 import importlib.util
@@ -20,6 +21,21 @@ spec=importlib.util.spec_from_file_location("migration",Path(__file__).with_name
 migration=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(migration)
 Rejected=migration.Rejected
+
+def sibling(name):
+    spec=importlib.util.spec_from_file_location(name,Path(__file__).with_name(name+".py"))
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+attachment_storage=sibling("attachment_storage")
+attachment_media=sibling("attachment_media")
+
+@contextmanager
+def attachment_errors():
+    try: yield
+    except (attachment_storage.AttachmentRejected,attachment_media.MediaRejected) as e:
+        raise Rejected(str(e)) from None
 MAX_SOURCE=migration.MAX_SOURCE
 MAX_FRAME=8*1024*1024
 SOURCE="apollo-hub-notes-v1.json"
@@ -121,7 +137,7 @@ def load(root):
         raw=current(root)
         return {"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
 
-def save(root,expected,text):
+def save(root,expected,text,*,attachment_candidate=False):
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
         raise Rejected("INVALID_SOURCE_HASH")
     if type(text) is not str:
@@ -129,16 +145,35 @@ def save(root,expected,text):
     try: raw=text.encode("utf-8",errors="strict")
     except UnicodeError: raise Rejected("INVALID_SOURCE_UTF8") from None
     # Validate the canonical serialized document independently before replacing.
-    migration.legacy(raw)
+    _,model=migration.legacy(raw)
     with ownership(root):
         previous=current(root)
         if digest(previous)!=expected:
             raise Rejected("SOURCE_CHANGED")
+        if attachment_candidate:
+            with attachment_errors():
+                attachment_storage.validate_references_locked(root,model,attachment_media.validate)
         atomic(root,SOURCE,raw,previous)
         if current(root)!=raw:
             # This may be a committed write. Do not report a clean rejection.
             raise OSError("readback mismatch")
         return {"sourceHash":digest(raw)}
+
+def import_attachment_candidate(root,expected,kind,raw):
+    """Explicit candidate operation, not exposed through the live CLI."""
+    if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+        raise Rejected("INVALID_SOURCE_HASH")
+    with ownership(root),attachment_errors():
+        if digest(current(root))!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        ref=attachment_storage.publish_locked(root,kind,raw,attachment_media.validate)
+        return {"ref":ref,"sourceHash":expected,"bytes":len(raw)}
+
+def resolve_attachment_candidate(root,ref):
+    """Internal candidate retrieval, not a caller authorization grant."""
+    with ownership(root),attachment_errors():
+        raw=attachment_storage.resolve_locked(root,ref,attachment_media.validate)
+        return raw
 
 def freeze_json(root,expected):
     """Offline primitive for future explicit cutover. Not exposed by CLI."""
@@ -154,6 +189,28 @@ def freeze_json(root,expected):
             raise OSError("freeze readback mismatch")
         return raw
 
+def candidate_transport(root,req):
+    """Explicit candidate frame; no live UI activation or external callers."""
+    # Only a disposable marked root can exercise this transport.
+    if root.parent!=Path("/tmp") or not root.name.startswith("pa-notes-r1d3e-") or root.resolve(strict=True)!=root:
+        raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
+    if read_file(root/"attachment-transport.fixture",128,private=True)!=b"R1d3e disposable transport\n":
+        raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
+    op=req["op"]; value=req["source"]; expected=req["expected"]
+    if op=="attachment_import":
+        if type(value) is not dict or set(value)!={"kind","base64"} or type(value["base64"]) is not str or len(value["base64"])>350000:
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        try: raw=base64.b64decode(value["base64"],validate=True)
+        except (ValueError,TypeError): raise Rejected("INVALID_ATTACHMENT_FRAME") from None
+        return import_attachment_candidate(root,expected,value["kind"],raw)
+    if op=="attachment_resolve":
+        if expected is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
+        raw=resolve_attachment_candidate(root,value)
+        return {"ref":value,"bytes":len(raw),"base64":base64.b64encode(raw).decode("ascii")}
+    if op=="attachment_save":
+        return save(root,expected,value,attachment_candidate=True)
+    raise Rejected("INVALID_ATTACHMENT_FRAME")
+
 def main():
     # Data directory is supplied by the installed singleton, not a user note.
     if len(sys.argv)!=2: return 2
@@ -166,12 +223,13 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
                 data=load(root)
-            else: data=save(root,req["expected"],req["source"])
+            elif op=="save": data=save(root,req["expected"],req["source"])
+            else: data=candidate_transport(root,req)
             reply={"id":token,"op":op,"ok":True,"data":data,"error":""}
         except Rejected as e:
             reply={"id":token,"op":op,"ok":False,"data":None,"error":str(e)}

@@ -7,6 +7,9 @@ Scope {
     id: gate
     property string dataDirectory: ""
     property bool busy: false
+    property bool attachmentCandidateEnabled: false
+    property var requestExpected: null
+    property var requestRef: null
     property int serial: 0
     property string token: ""
     property string operation: ""
@@ -20,6 +23,9 @@ Scope {
 
     function request(op,expected,source) {
         if (busy || worker.running || serial>=2147483647 || dataDirectory==="") return false;
+        if (op!=="load" && op!=="save" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save"].includes(op))) return false;
+        requestExpected=expected;
+        requestRef=op==="attachment_resolve"?source:null;
         token=String(++serial);
         operation=op;
         frame=JSON.stringify({id:token,op:op,expected:expected,source:source})+"\n";
@@ -30,6 +36,25 @@ Scope {
             Quickshell.shellPath("scripts/notes/json_writer_authority.py"),dataDirectory]});
         return true;
     }
+    function validResult(op,data) {
+        if (!data || typeof data!=="object") return false;
+        const hash=/^(ABSENT|[0-9a-f]{64})$/;
+        const ref=/^asset:[0-9a-f]{64}\.(png|svg)$/;
+        if (op==="attachment_import")
+            return typeof data.ref==="string" && ref.test(data.ref) &&
+                data.sourceHash===requestExpected && Number.isInteger(data.bytes) &&
+                data.bytes>0 && data.bytes<=262144;
+        if (op==="attachment_resolve")
+            return typeof data.ref==="string" && data.ref===requestRef && ref.test(data.ref) &&
+                Number.isInteger(data.bytes) && data.bytes>0 && data.bytes<=262144 &&
+                typeof data.base64==="string" && data.base64.length===4*Math.ceil(data.bytes/3) &&
+                /^[A-Za-z0-9+/]+={0,2}$/.test(data.base64) &&
+                (data.base64.endsWith("==")?2:data.base64.endsWith("=")?1:0)===(3-data.bytes%3)%3;
+        if (typeof data.sourceHash!=="string" || !hash.test(data.sourceHash)) return false;
+        if (op==="save" || op==="attachment_save") return data.sourceHash!=="ABSENT";
+        return op==="load" && ((data.source===null && data.sourceHash==="ABSENT") ||
+            (typeof data.source==="string" && data.sourceHash!=="ABSENT"));
+    }
     function settle() {
         if (!busy || !exited || !streamed) return;
         deadline.stop();
@@ -39,17 +64,13 @@ Scope {
             try {
                 const r=JSON.parse(response);
                 if (r && r.id===token && r.op===op && typeof r.ok==="boolean") {
-                    if (r.ok===true && r.error==="" && r.data && typeof r.data.sourceHash==="string" &&
-                            /^(ABSENT|[0-9a-f]{64})$/.test(r.data.sourceHash) &&
-                            (op==="save" ? r.data.sourceHash!=="ABSENT" :
-                             (r.data.source===null && r.data.sourceHash==="ABSENT") ||
-                             (typeof r.data.source==="string" && r.data.sourceHash!=="ABSENT"))) {
+                    if (r.ok===true && r.error==="" && validResult(op,r.data)) {
                         data=r.data;error="";
                     } else if (r.ok===false && r.data===null && /^[A-Z0-9_]{1,80}$/.test(r.error)) error=r.error;
                 }
             } catch(e) {}
         }
-        frame="";response="";busy=false;operation="";
+        frame="";response="";busy=false;operation="";requestExpected=null;requestRef=null;
         completed(op,data,error);
     }
     Timer {

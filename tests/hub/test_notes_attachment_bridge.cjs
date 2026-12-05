@@ -1,0 +1,27 @@
+// Execute the actual bridge's JS methods with deterministic callback ordering.
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const src=fs.readFileSync("services/hub/NotesJsonWriterBridge.qml","utf8");
+const methods=src.slice(src.indexOf("    function request("),src.indexOf("    Timer {"));
+const results=[],calls=[];
+const ctx={busy:false,worker:{running:false,exec:x=>calls.push(x)},serial:0,dataDirectory:"/tmp/fixture",attachmentCandidateEnabled:false,deadline:{restart(){},stop(){}},Quickshell:{shellPath:x=>x},completed:(...x)=>results.push(x),requestExpected:null,requestRef:null,token:"",operation:"",frame:"",response:"",exited:false,streamed:false,timedOut:false,exitCode:-1};
+vm.createContext(ctx);vm.runInContext(methods,ctx);
+const ref="asset:"+"a".repeat(64)+".svg";
+assert.equal(ctx.request("attachment_import","ABSENT",{}),false);
+assert.equal(calls.length,0);
+ctx.attachmentCandidateEnabled=true;
+function start(op,expected,source){assert.equal(ctx.request(op,expected,source),true);assert.equal(ctx.request("load",null,null),false);}
+function finish(data,{id=ctx.token,op=ctx.operation,timeout=false,code=0,reverse=false}={}){
+ ctx.response=JSON.stringify({id,op,ok:true,error:"",data});ctx.timedOut=timeout;ctx.exitCode=code;
+ const n=results.length;ctx[reverse?"streamed":"exited"]=true;ctx.settle();assert.equal(results.length,n);
+ ctx[reverse?"exited":"streamed"]=true;ctx.settle();assert.equal(results.length,n+1);assert.equal(ctx.busy,false);
+ ctx.settle();assert.equal(results.length,n+1);return results.at(-1)[2];
+}
+start("attachment_import","ABSENT",{});assert.equal(finish({ref,sourceHash:"ABSENT",bytes:3}),"");
+start("attachment_import","ABSENT",{});assert.equal(finish({ref,sourceHash:"b".repeat(64),bytes:3}),"RESULT_NOT_CONFIRMED");
+start("attachment_resolve",null,ref);assert.equal(finish({ref,bytes:3,base64:"YWJj"},{reverse:true}),"");
+start("attachment_resolve",null,ref);assert.equal(finish({ref:ref.replace(/a/g,"b"),bytes:3,base64:"YWJj"}),"RESULT_NOT_CONFIRMED");
+start("attachment_resolve",null,ref);assert.equal(finish({ref,bytes:3,base64:"YQ=="}),"RESULT_NOT_CONFIRMED");
+start("attachment_save","ABSENT","{}");assert.equal(finish({sourceHash:"b".repeat(64)},{timeout:true}),"RESULT_NOT_CONFIRMED");
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null},{id:"999"}),"RESULT_NOT_CONFIRMED");
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null}),"");
+console.log("R1d3e bridge JS lifecycle: correlation, callback ordering, disabled gate, timeout and single flight PASS");

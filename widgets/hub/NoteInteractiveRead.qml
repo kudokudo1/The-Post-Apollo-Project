@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "NoteChecklistPolicy.js" as Checklist
+import "NoteAttachmentPresentationPolicy.js" as Attachments
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 
 // Presentation only. The parent owns the single draft and all save operations.
@@ -11,7 +12,10 @@ Flickable {
     property color textColor: "white"
     property color accentColor: "#ff00ff"
     property color backgroundColor: "black"
-    readonly property var segments: Checklist.segments(sourceBody)
+    // Disabled until an authorized resolver is connected by the parent.
+    property bool attachmentPresentationEnabled: false
+    readonly property var attachmentSegments: attachmentPresentationEnabled ? Attachments.segments(sourceBody, Checklist.project(sourceBody)) : null
+    readonly property var segments: attachmentSegments !== null ? attachmentSegments : Checklist.segments(sourceBody)
     readonly property int taskCount: segments.filter(s=>s.kind==="task").length
     readonly property int completedCount: segments.filter(s=>s.kind==="task" && s.task.checked).length
     signal toggleRequested(string expected, int offset, bool checked)
@@ -33,11 +37,11 @@ Flickable {
             wrapMode: Text.Wrap
         }
         Repeater {
-            model: root.taskCount > 0 ? root.segments : [{kind:"text",text:root.sourceBody}]
+            model: root.attachmentSegments !== null || root.taskCount > 0 ? root.segments : [{kind:"text",text:root.sourceBody}]
             delegate: Loader {
                 required property var modelData
                 width: content.width
-                sourceComponent: modelData.kind === "task" ? taskComponent : textComponent
+                sourceComponent: modelData.kind === "task" ? taskComponent : modelData.kind === "attachment" ? attachmentComponent : textComponent
                 property var segment: modelData
                 property string expectedBody: root.sourceBody
             }
@@ -55,6 +59,23 @@ Flickable {
             color: root.textColor
             font.pixelSize: 14
             text: parent.segment.text.length<=65536 ? NotesPolicy.markdownPreview(parent.segment.text) : NotesPolicy.boundedMarkdownPreview(parent.segment.text)
+        }
+    }
+    Component {
+        id: attachmentComponent
+        Rectangle {
+            width: parent.width
+            height: 48
+            color: root.backgroundColor
+            border.color: root.accentColor
+            Text {
+                anchors.fill: parent
+                anchors.margins: 5
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: root.textColor
+                text: parent.parent.segment.label + "\nATTACHMENT // RESOLVER NOT CONNECTED"
+            }
         }
     }
     Component {

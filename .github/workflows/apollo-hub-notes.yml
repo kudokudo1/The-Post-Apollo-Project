@@ -7,9 +7,22 @@ on:
       - "services/hub/ApolloHubNotesStore.qml"
       - "services/hub/NotesJsonWriterBridge.qml"
       - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/attachment_media.py"
+      - "scripts/notes/attachment_storage.py"
+      - "tests/hub/test_notes_attachment_authority.py"
+      - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
+      - "tests/hub/notes_attachment_custody_fixture.py"
+      - "tests/hub/test_notes_attachment_custody.py"
+      - "tests/hub/notes_media_admission_fixture.py"
+      - "tests/hub/test_notes_media_admission.py"
+      - "tests/hub/notes_attachment_projection_fixture.py"
+      - "tests/hub/test_notes_attachment_projection.py"
+      - "tests/hub/test_notes_attachment_native_qt.py"
+      - "tests/hub/test_notes_attachment_read_qt.py"
+      - "widgets/hub/NoteAttachmentPresentationPolicy.js"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -35,9 +48,22 @@ on:
       - "services/hub/ApolloHubNotesStore.qml"
       - "services/hub/NotesJsonWriterBridge.qml"
       - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/attachment_media.py"
+      - "scripts/notes/attachment_storage.py"
+      - "tests/hub/test_notes_attachment_authority.py"
+      - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
+      - "tests/hub/notes_attachment_custody_fixture.py"
+      - "tests/hub/test_notes_attachment_custody.py"
+      - "tests/hub/notes_media_admission_fixture.py"
+      - "tests/hub/test_notes_media_admission.py"
+      - "tests/hub/notes_attachment_projection_fixture.py"
+      - "tests/hub/test_notes_attachment_projection.py"
+      - "tests/hub/test_notes_attachment_native_qt.py"
+      - "tests/hub/test_notes_attachment_read_qt.py"
+      - "widgets/hub/NoteAttachmentPresentationPolicy.js"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -63,7 +89,7 @@ permissions:
 jobs:
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Test notes schema revisions and explicit mutation safety
@@ -85,3 +111,33 @@ jobs:
 
       - name: Test durable Notes writer ownership and source compare-and-swap
         run: python3 tests/hub/test_notes_json_writer_authority.py
+
+      - name: Rehearse disposable attachment custody and recovery
+        run: python3 tests/hub/test_notes_attachment_custody.py
+
+      - name: Rehearse selected media admission
+        run: python3 tests/hub/test_notes_media_admission.py
+
+      - name: Rehearse document attachment reference projection
+        run: python3 tests/hub/test_notes_attachment_projection.py
+
+      - name: Verify actual attachment authority integration
+        run: python3 tests/hub/test_notes_attachment_authority.py
+
+      - name: Verify isolated attachment request transport
+        run: python3 tests/hub/test_notes_attachment_transport.py
+
+      - name: Install native Qt fixture dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+          python3 -m venv /tmp/notes-qt-venv
+          /tmp/notes-qt-venv/bin/pip install PySide6==6.10.1
+      - name: Verify native attachment pixels
+        run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_native_qt.py
+
+      - name: Verify actual Notes READ component
+        run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_read_qt.py
+
+      - name: Verify attachment bridge response lifecycle
+        run: node tests/hub/test_notes_attachment_bridge.cjs

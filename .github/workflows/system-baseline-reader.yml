@@ -1,0 +1,14 @@
+name: SYSTEM direct procfs baseline pilot
+on:
+  pull_request:
+    paths:
+      - 'services/system/baseline_reader.py'
+      - 'tests/cpuplus/test_baseline_reader.py'
+      - '.github/workflows/system-baseline-reader.yml'
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/cpuplus/test_baseline_reader.py

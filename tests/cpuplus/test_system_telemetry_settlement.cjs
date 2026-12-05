@@ -11,13 +11,13 @@ function fixture(){
     return new Function(`let monitorSettlement=null,loading=false,errorText="",thermalRows=[],fanRows=[],systemRows=[];
     let launches=0,outcomes=[],refreshes=0;
     const monitorProcess={running:false,exec(){launches++;this.running=true;}};
-    const contributorDemand=[];
+    const contributorDemand=[], observationHistoryBank=null;
     function monitorScript(){return "fixture";}
     const systemTelemetry={
         get errorText(){return errorText;},set errorText(v){errorText=v;},
         get loading(){return loading;},set loading(v){loading=v;},
         traceSubprocessLag(){},publishObservationRows(p){thermalRows=p.thermal||[];fanRows=p.fans||[];systemRows=p.system||[];},
-        refreshed(){refreshes++;},monitorObservation(ok){outcomes.push(ok);}
+        recordHistoryOutcome(){},refreshed(){refreshes++;},monitorObservation(ok){outcomes.push(ok);}
     };
     `+src.slice(a,z)+`
     return {refresh,event:acceptMonitorEvent,expire:expireMonitor,worker:monitorProcess,

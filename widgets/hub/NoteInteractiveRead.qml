@@ -14,6 +14,14 @@ Flickable {
     property color backgroundColor: "black"
     // Disabled until an authorized resolver is connected by the parent.
     property bool attachmentPresentationEnabled: false
+    // Parent supplies only confirmed resolver receipts for the current draft.
+    property var attachmentReceipts: ({})
+    function imageSource(ref) {
+        if (!attachmentPresentationEnabled || !/^asset:[0-9a-f]{64}\.(png|svg)$/.test(ref)) return "";
+        const r=attachmentReceipts[ref];
+        if (!r || r.ref!==ref || !Number.isInteger(r.bytes) || r.bytes<1 || r.bytes>262144 || typeof r.base64!=="string" || r.base64.length!==4*Math.ceil(r.bytes/3) || !/^[A-Za-z0-9+/]+={0,2}$/.test(r.base64) || (r.base64.endsWith("==")?2:r.base64.endsWith("=")?1:0)!==(3-r.bytes%3)%3) return "";
+        return "data:"+(ref.endsWith(".png")?"image/png":"image/svg+xml")+";base64,"+r.base64;
+    }
     readonly property var attachmentSegments: attachmentPresentationEnabled ? Attachments.segments(sourceBody, Checklist.project(sourceBody)) : null
     readonly property var segments: attachmentSegments !== null ? attachmentSegments : Checklist.segments(sourceBody)
     readonly property int taskCount: segments.filter(s=>s.kind==="task").length
@@ -64,17 +72,35 @@ Flickable {
     Component {
         id: attachmentComponent
         Rectangle {
+            id: attachmentCard
+            objectName: "notesReadAttachment"
+            property var row: parent.segment
             width: parent.width
-            height: 48
+            height: image.status===Image.Ready ? image.height+caption.height+12 : 48
             color: root.backgroundColor
             border.color: root.accentColor
             Text {
-                anchors.fill: parent
-                anchors.margins: 5
+                id: caption
+                width: parent.width-10
+                x: 5; y: 5
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: root.textColor
-                text: parent.parent.segment.label + "\nATTACHMENT // RESOLVER NOT CONNECTED"
+                text: attachmentCard.row.label + (image.status===Image.Ready ? "" : "\nATTACHMENT // UNAVAILABLE")
+            }
+            Image {
+                id: image
+                objectName: "notesReadAttachmentImage"
+                anchors.top: caption.bottom
+                anchors.topMargin: 3
+                x: 5
+                width: Math.max(0,parent.width-10)
+                height: status===Image.Ready ? Math.min(320,width*sourceSize.height/Math.max(1,sourceSize.width)) : 0
+                source: root.imageSource(attachmentCard.row.ref)
+                visible: status===Image.Ready
+                fillMode: Image.PreserveAspectFit
+                cache: false
+                asynchronous: true
             }
         }
     }

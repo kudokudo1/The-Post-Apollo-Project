@@ -7,6 +7,9 @@ on:
       - "services/hub/ApolloHubNotesStore.qml"
       - "services/hub/NotesJsonWriterBridge.qml"
       - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/attachment_media.py"
+      - "scripts/notes/attachment_storage.py"
+      - "tests/hub/test_notes_attachment_authority.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
@@ -44,6 +47,9 @@ on:
       - "services/hub/ApolloHubNotesStore.qml"
       - "services/hub/NotesJsonWriterBridge.qml"
       - "scripts/notes/json_writer_authority.py"
+      - "scripts/notes/attachment_media.py"
+      - "scripts/notes/attachment_storage.py"
+      - "tests/hub/test_notes_attachment_authority.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
       - "tests/hub/test_notes_json_writer_authority.py"
@@ -112,6 +118,9 @@ jobs:
 
       - name: Rehearse document attachment reference projection
         run: python3 tests/hub/test_notes_attachment_projection.py
+
+      - name: Verify actual attachment authority integration
+        run: python3 tests/hub/test_notes_attachment_authority.py
 
       - name: Install native Qt fixture dependencies
         run: |

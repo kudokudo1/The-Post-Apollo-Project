@@ -154,3 +154,16 @@ Frost arrays [[[-9,-25,13,-65],[13,22,13,60]],[[-9,-30,15,-65],[9,-12,11,65],[-1
 ### Parked T1 / MW4
 T1 magenta bolt M3 -25 L-18 4 H-3 L-10 28 L20 -8 H4 L14 -25Z, arrays [[[0,6,1.15,0]],[[0,27,.85,0]],[[-25,23,.67,-8],[5,34,1,0],[32,17,.56,8]]], scale91%, R40 sky/cloud always present. No animation until later; avoid unsafe flashing.
 MW4 moon anchor(-9,-13), scale .83, transmission60/30/10. Mostly clear clouds [[13,23,.65]], partly [[9,23,.95]], mostly [[-20,2,.65],[12,29,1]]. Clear night no clouds. Rain variants 3/5/8 drops, experimental translate(x*.85+7,y*.55+32) rotate18 scale(size/14). Not accepted final artwork.
+
+## W1c // Candidate inventory and promotion gate
+
+Inventory: [registry.json](../../BUILD/assets/weather/w1-candidates/registry.json). 59 unique recovered candidates, all runtime-ineligible. Registry IDs are inventory IDs, not provider condition codes. Source readback on PR #3351 branch checked expected viewBox, 19 white star groups, closing SVG tag and absence of NaN/Infinity/undefined tokens for every candidate. This is not XML validation, native rendering, or visual acceptance. Eight assets contain text, eight masks, thirteen clip paths; dense fog also needs dash/pathLength verification. Preview values are not live inputs.
+
+Promotion requires:
+- Validate XML, unique IDs and local references; reconcile inventory with actual files.
+- Render on target Qt/Quickshell at actual current/hourly/daily icon sizes and 24/42/64/96px inspection sizes; compare against original accepted artwork. Test masks, clips, text baseline/font, dash behavior, star opacity and independent semantic glow. Never replace font glyphs with guessed shapes.
+- Verify transparent chassis, no double glow, no clipping/cropping and stable resource use. Record per-asset evidence and remaining differences.
+- Preserve legacy fallback for unavailable or unpromoted art; no selection based on absent measurements. No changes to warning/freshness precedence, provider, polling or dock during W1c.
+- Keep partly-sunny UV, horizon elevation/phase and thermal liquid levels as preview-only until live parameter binding is verified. Parked lightning/lunar weather and unfinished flood concepts excluded.
+
+Known unresolved differences: FL19 lower join/fill approximation accepted for now; SR03 reconstructed full sky/clip; wind/tornado font parity; sleet perimeter, hail glow, dense fog dash support, pollen layering, particle overlay and thermal liquid/glow comparison. Native render evidence and operator acceptance remain outstanding.

@@ -68,7 +68,7 @@ def inventory_locked(fd):
     if len(items)>MAX_ASSETS or sum(items.values())>MAX_TOTAL: raise AttachmentRejected("INVENTORY_LIMIT")
     return items
 
-def publish_locked(root,kind,raw,validate):
+def publish_locked(root,kind,raw,validate,*,checkpoint=None):
     validate(kind,raw)
     name=sha(raw)+"."+kind
     with directory_locked(root,True) as fd:
@@ -83,8 +83,10 @@ def publish_locked(root,kind,raw,validate):
         with os.fdopen(file,"wb") as stream:
             stream.write(raw);stream.flush();os.fsync(stream.fileno())
         os.fsync(fd)
+        if checkpoint is not None: checkpoint("staged")
         os.link(stage,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
         os.fsync(fd)
+        if checkpoint is not None: checkpoint("published")
         os.unlink(stage,dir_fd=fd)
         os.fsync(fd)
         if read_locked(fd,name)!=raw: raise OSError("attachment readback mismatch")

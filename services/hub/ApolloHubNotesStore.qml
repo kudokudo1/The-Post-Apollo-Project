@@ -19,6 +19,13 @@ Scope {
     property var document: NotesPolicy.emptyDocument()
     property var pendingDocument: null
     property string sourceHash: ""
+    // Production activation requires recovery and mandatory reference validation.
+    readonly property bool attachmentImportReady: false
+    signal attachmentImported(var receipt,string error)
+    function requestAttachment(url) {
+        if (!attachmentImportReady || authority.busy || (storageState!=="ready" && storageState!=="empty")) return false;
+        return authority.request("attachment_select",sourceHash,url);
+    }
 
     readonly property var snapshot:
         NotesPolicy.displayList(storageState,document,errorCode)
@@ -130,7 +137,12 @@ Scope {
     NotesJsonWriterBridge {
         id: authority
         dataDirectory: Quickshell.dataDir
+        attachmentCandidateEnabled: notes.attachmentImportReady
         onCompleted: function(operation,data,error) {
+            if (operation==="attachment_select") {
+                notes.attachmentImported(data,error);
+                return;
+            }
             if (operation==="load") {
                 if (notes.storageState!=="loading") return;
                 if (error!=="" || !data) {

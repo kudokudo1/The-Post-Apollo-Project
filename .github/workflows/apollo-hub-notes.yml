@@ -23,6 +23,13 @@ on:
       - "tests/hub/test_notes_attachment_native_qt.py"
       - "tests/hub/test_notes_attachment_read_qt.py"
       - "widgets/hub/NoteAttachmentPresentationPolicy.js"
+      - "widgets/hub/NoteAttachmentReadSession.qml"
+      - "widgets/hub/NoteAttachmentReadPolicy.js"
+      - "widgets/hub/NoteAttachmentDraftPolicy.js"
+      - "widgets/hub/NoteImageFileDialog.qml"
+      - "tests/hub/test_notes_attachment_session_qt.py"
+      - "tests/hub/test_notes_attachment_draft.cjs"
+      - "tests/hub/test_notes_attachment_bridge.cjs"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -64,6 +71,13 @@ on:
       - "tests/hub/test_notes_attachment_native_qt.py"
       - "tests/hub/test_notes_attachment_read_qt.py"
       - "widgets/hub/NoteAttachmentPresentationPolicy.js"
+      - "widgets/hub/NoteAttachmentReadSession.qml"
+      - "widgets/hub/NoteAttachmentReadPolicy.js"
+      - "widgets/hub/NoteAttachmentDraftPolicy.js"
+      - "widgets/hub/NoteImageFileDialog.qml"
+      - "tests/hub/test_notes_attachment_session_qt.py"
+      - "tests/hub/test_notes_attachment_draft.cjs"
+      - "tests/hub/test_notes_attachment_bridge.cjs"
       - "services/hub/qmldir"
       - "widgets/TasksW.qml"
       - "widgets/hub/ApolloHubNotesMini.qml"
@@ -144,3 +158,6 @@ jobs:
 
       - name: Verify attachment draft insertion
         run: node tests/hub/test_notes_attachment_draft.cjs
+
+      - name: Verify native attachment READ session lifecycle
+        run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_session_qt.py

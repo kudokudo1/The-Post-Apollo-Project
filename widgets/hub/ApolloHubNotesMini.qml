@@ -90,6 +90,7 @@ Item {
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
         && pendingAction === "" && !fileBusy && (!asyncNotebook || !notesStore.busy)
+        && notesStore.attachmentBusy !== true
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
@@ -1273,6 +1274,15 @@ Item {
         Component {
             id: interactiveReadComponent
             NoteInteractiveRead {
+                id: readView
+                attachmentPresentationEnabled: notesMini.imageImportReady
+                attachmentReceipts: readSession.receipts
+                NoteAttachmentReadSession {
+                    id: readSession
+                    store: notesMini.notesStore
+                    enabledForRead: readView.attachmentPresentationEnabled
+                    segments: readView.attachmentSegments
+                }
                 sourceBody: bodyInput.text
                 writable: notesMini.writable && notesMini.bodyValid
                 textColor: Colors.white

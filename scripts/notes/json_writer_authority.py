@@ -5,6 +5,7 @@ no live freeze CLI, no automatic migration or rollback. Same-user malicious
 processes and old shell binaries are outside this advisory-lock boundary.
 """
 import base64
+from urllib.parse import urlsplit, unquote
 import fcntl
 import hashlib
 import importlib.util
@@ -189,6 +190,23 @@ def freeze_json(root,expected):
             raise OSError("freeze readback mismatch")
         return raw
 
+def selected_attachment(url):
+    if type(url) is not str or len(url)>16384:
+        raise Rejected("INVALID_PATH")
+    parsed=urlsplit(url)
+    if parsed.scheme!="file" or parsed.netloc not in ("","localhost") or parsed.query or parsed.fragment:
+        raise Rejected("LOCAL_FILE_REQUIRED")
+    value=unquote(parsed.path,encoding="utf-8",errors="strict")
+    if not value.startswith("/") or "\x00" in value:
+        raise Rejected("INVALID_PATH")
+    path=Path(value)
+    kind=path.suffix.lower()[1:]
+    if kind not in ("png","svg"):
+        raise Rejected("MEDIA_REJECTED")
+    raw=read_file(path,attachment_storage.MAX_BYTES)
+    if raw is None: raise Rejected("MISSING_ASSET")
+    return kind,raw
+
 def candidate_transport(root,req):
     """Explicit candidate frame; no live UI activation or external callers."""
     # Only a disposable marked root can exercise this transport.
@@ -197,6 +215,9 @@ def candidate_transport(root,req):
     if read_file(root/"attachment-transport.fixture",128,private=True)!=b"R1d3e disposable transport\n":
         raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
     op=req["op"]; value=req["source"]; expected=req["expected"]
+    if op=="attachment_select":
+        kind,raw=selected_attachment(value)
+        return import_attachment_candidate(root,expected,kind,raw)
     if op=="attachment_import":
         if type(value) is not dict or set(value)!={"kind","base64"} or type(value["base64"]) is not str or len(value["base64"])>350000:
             raise Rejected("INVALID_ATTACHMENT_FRAME")
@@ -223,7 +244,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2

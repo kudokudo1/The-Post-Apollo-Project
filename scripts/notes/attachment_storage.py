@@ -111,3 +111,49 @@ def references(model):
 def validate_references_locked(root,model,validate):
     for ref in sorted(references(model)):
         resolve_locked(root,ref,validate)
+
+def recovery_plan_locked(fd,validate):
+    """Validate the entire inventory before removing any interrupted stages."""
+    names=[]
+    with os.scandir(fd) as entries:
+        for entry in entries:
+            names.append(entry.name)
+            if len(names)>MAX_ASSETS*2: raise AttachmentRejected("INVENTORY_LIMIT")
+    finals=[n for n in names if NAME.fullmatch(n)]
+    stages=[n for n in names if STAGE.fullmatch(n)]
+    if len(finals)+len(stages)!=len(names): raise AttachmentRejected("UNKNOWN_ENTRY")
+    if len(finals)>MAX_ASSETS: raise AttachmentRejected("INVENTORY_LIMIT")
+    seen={}
+    total=0
+    for name in finals+stages:
+        file=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
+        with os.fdopen(file,"rb") as stream:
+            st=os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077 or st.st_nlink not in (1,2) or st.st_size>MAX_BYTES:
+                raise AttachmentRejected("UNSAFE_ASSET")
+            raw=stream.read(MAX_BYTES+1)
+            end=os.fstat(stream.fileno())
+            if len(raw)!=st.st_size or (st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_nlink)!=(end.st_size,end.st_mtime_ns,end.st_ctime_ns,end.st_nlink):
+                raise AttachmentRejected("ASSET_CHANGED")
+            if name in finals:
+                if sha(raw)!=name.split(".")[0]: raise AttachmentRejected("ASSET_INTEGRITY")
+                validate(name.rsplit(".",1)[1],raw)
+                total+=len(raw)
+            seen.setdefault((st.st_dev,st.st_ino),[]).append((name,st.st_nlink))
+    if total>MAX_TOTAL: raise AttachmentRejected("INVENTORY_LIMIT")
+    for links in seen.values():
+        if any(n!=len(links) for _,n in links): raise AttachmentRejected("UNSAFE_ASSET")
+        if len(links)==2 and sum(bool(NAME.fullmatch(n)) for n,_ in links)!=1:
+            raise AttachmentRejected("UNSAFE_ASSET")
+    return sorted(stages)
+
+def recover_locked(root,validate):
+    """Explicit recovery; published assets are never deleted."""
+    with directory_locked(root) as fd:
+        if fd is None: return {"removedStages":0}
+        stages=recovery_plan_locked(fd,validate)
+        for name in stages:
+            os.unlink(name,dir_fd=fd)
+        if stages: os.fsync(fd)
+        inventory_locked(fd)
+        return {"removedStages":len(stages)}

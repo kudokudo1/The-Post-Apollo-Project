@@ -3,6 +3,7 @@ import "../../components"
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 import "NoteChecklistPolicy.js" as ChecklistPolicy
 import "NoteMarkdownToolbarPolicy.js" as ToolbarPolicy
+import "NoteAttachmentDraftPolicy.js" as AttachmentDraft
 
 // B8 quick-notes presentation. The injected singleton owns ALL durable
 // storage and revision checks. No autosave, polling, hidden writes or AI.
@@ -21,7 +22,10 @@ Item {
     property bool previewMode: false
     property string fileAction: ""
     property string exportBody: ""
-    readonly property bool fileBusy: fileAction !== ""
+    readonly property bool fileBusy: fileAction !== "" || imageRequest !== null
+    property var imageRequest: null
+    property bool imageContextHidden: false
+    readonly property bool imageImportReady: notesStore !== null && notesStore.attachmentImportReady === true
     property string selectedFolderId: ""
     property string draftFolderId: ""
     property string openedFolderId: ""
@@ -86,6 +90,7 @@ Item {
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
         && pendingAction === "" && !fileBusy && (!asyncNotebook || !notesStore.busy)
+        && notesStore.attachmentBusy !== true
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
@@ -120,6 +125,53 @@ Item {
                 : "NOTES // REV " + openedRevision
                   + (draftDirty ? " // UNSAVED CHANGES" : " // SAVED");
         return "NOTES // " + entries.length + " CONFIRMED";
+    }
+
+    function chooseImage() {
+        if (!imageImportReady || !fullNotebookMode || !visible || !editorOpen || previewMode || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
+        imageContextHidden=false;
+        imageRequest={store:notesStore,id:openedId,revision:openedRevision,body:bodyInput.text,title:titleInput.text,folder:draftFolderId,submitted:false};
+        feedback="SELECT IMAGE";
+        imagePicker.begin();
+    }
+    function submitImage(url) {
+        if (!imageRequest || imageRequest.submitted || imageContextHidden || !visible || imageRequest.store!==notesStore) return;
+        const snapshot=imageRequest;
+        imageRequest=Object.assign({},snapshot,{submitted:true});
+        feedback="IMPORTING IMAGE // NOT CONFIRMED";
+        if (!notesStore.requestAttachment(url)) {
+            imageRequest=null;
+            feedback="IMAGE IMPORT NOT STARTED";
+        }
+    }
+    function finishImage(receipt,error) {
+        const snapshot=imageRequest;
+        if (!snapshot || !snapshot.submitted) return;
+        imageRequest=null;
+        if (error || !receipt) {feedback=error || "IMAGE RESULT NOT CONFIRMED";return;}
+        if (imageContextHidden || !visible || !editorOpen || !writable || snapshot.store!==notesStore ||
+                snapshot.id!==openedId || snapshot.revision!==openedRevision || snapshot.title!==titleInput.text || snapshot.folder!==draftFolderId) {
+            feedback="IMAGE RETAINED // DRAFT CHANGED";return;
+        }
+        const edit=AttachmentDraft.insert(bodyInput.text,snapshot.body,receipt.ref,"Image",notesStore.maxBodyLength);
+        if (!edit) {feedback="IMAGE RETAINED // INSERTION REFUSED";return;}
+        bodyInput.insert(edit.offset,edit.text);
+        discardArmed=false;deleteArmed=false;
+        feedback="IMAGE INSERTED // SAVE TO KEEP";
+    }
+    NoteImageFileDialog {
+        id: imagePicker
+        onSelected: function(url) {notesMini.submitImage(url);}
+        onCancelled: {
+            if (notesMini.imageRequest && !notesMini.imageRequest.submitted) {
+                notesMini.imageRequest=null;notesMini.feedback="IMAGE SELECTION CANCELLED";
+            }
+        }
+    }
+    Connections {
+        target: notesMini.imageRequest ? notesMini.imageRequest.store : null
+        ignoreUnknownSignals: true
+        function onAttachmentImported(receipt,error) {notesMini.finishImage(receipt,error);}
     }
 
     // File transfer is separate from notebook persistence. No implicit SAVE.
@@ -163,7 +215,7 @@ Item {
 
     Loader {
         id: noteFileDialog
-        active: notesMini.fileBusy
+        active: notesMini.fileAction !== ""
         source: "NoteMarkdownFileDialog.qml"
         onLoaded: {
             item.completed.connect(function(result) {
@@ -613,7 +665,11 @@ Item {
             tagInput.focus = false;
             linkSearchInput.focus = false;
             folderDeleteArmed = false;
-            if (fileBusy) {
+            if (imageRequest) {
+                imageContextHidden=true;
+                if (!imageRequest.submitted) {imageRequest=null;imagePicker.cancel();}
+            }
+            if (fileAction !== "") {
                 fileContextHidden = true;
                 if (noteFileDialog.item) noteFileDialog.item.contextHidden();
             }
@@ -1145,6 +1201,12 @@ Item {
                 }
             }
             ActionButton {
+                visible: notesMini.imageImportReady
+                width: 96; height: 24; label: "INSERT IMAGE"; labelPixelSize: 10
+                available: notesMini.writable && notesMini.bodyValid
+                onLeftClicked: notesMini.chooseImage()
+            }
+            ActionButton {
                 width: 51; height: 24; label: "UNDO"; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canUndo
                 onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
@@ -1212,6 +1274,15 @@ Item {
         Component {
             id: interactiveReadComponent
             NoteInteractiveRead {
+                id: readView
+                attachmentPresentationEnabled: notesMini.imageImportReady
+                attachmentReceipts: readSession.receipts
+                NoteAttachmentReadSession {
+                    id: readSession
+                    store: notesMini.notesStore
+                    enabledForRead: readView.attachmentPresentationEnabled
+                    segments: readView.attachmentSegments
+                }
                 sourceBody: bodyInput.text
                 writable: notesMini.writable && notesMini.bodyValid
                 textColor: Colors.white

@@ -176,6 +176,13 @@ def resolve_attachment_candidate(root,ref):
         raw=attachment_storage.resolve_locked(root,ref,attachment_media.validate)
         return raw
 
+def recover_attachment_candidate(root,expected):
+    """Explicit recovery under existing writer lock; no live CLI."""
+    with ownership(root),attachment_errors():
+        if digest(current(root))!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        return attachment_storage.recover_locked(root,attachment_media.validate)
+
 def freeze_json(root,expected):
     """Offline primitive for future explicit cutover. Not exposed by CLI."""
     with ownership(root):

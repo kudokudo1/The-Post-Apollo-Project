@@ -164,5 +164,26 @@ class DemandTests(unittest.TestCase):
                 self.assertIn("ON DEMAND", memory["contributorNote"])
 
 
+
+    @unittest.skipUnless(os.path.isdir("/proc/self"), "Linux procfs required")
+    def test_history_metadata_is_opt_in_and_monotonic(self):
+        import sys
+        import time
+        before = time.monotonic_ns() / 1e6
+        for flag in ("", "history"):
+            result = subprocess.run([sys.executable, "-c", SCRIPT, "", flag],
+                                    capture_output=True, text=True, timeout=20, check=True)
+            payload = json.loads(result.stdout)
+            if not flag:
+                self.assertNotIn("history", payload)
+                continue
+            meta = payload["history"]
+            self.assertEqual(meta["clock"], "monotonic")
+            self.assertGreaterEqual(meta["atMs"], before)
+            self.assertLessEqual(meta["atMs"], time.monotonic_ns() / 1e6)
+            self.assertGreater(meta["collectorWallMs"], 0)
+            self.assertGreaterEqual(meta["collectorCpuMs"], 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

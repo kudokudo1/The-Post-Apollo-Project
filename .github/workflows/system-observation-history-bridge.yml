@@ -1,0 +1,15 @@
+name: SYSTEM observation history bridge
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'services/system/SystemObservationHistory.js'
+      - 'tests/cpuplus/test_system_observation_history_bridge.cjs'
+      - '.github/workflows/system-observation-history-bridge.yml'
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_system_observation_history_bridge.cjs
+      - run: python3 tests/cpuplus/test_system_telemetry_census.py

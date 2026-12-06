@@ -141,3 +141,6 @@ jobs:
 
       - name: Verify attachment bridge response lifecycle
         run: node tests/hub/test_notes_attachment_bridge.cjs
+
+      - name: Verify attachment draft insertion
+        run: node tests/hub/test_notes_attachment_draft.cjs

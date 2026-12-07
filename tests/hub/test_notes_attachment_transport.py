@@ -20,6 +20,10 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
     r=call(root,"attachment_import","ABSENT",payload)
     assert r["ok"],r
     ref=r["data"]["ref"]
+    selected=root/"selected.svg";selected.write_bytes(SVG)
+    assert call(root,"attachment_select","ABSENT",selected.as_uri())["data"]==r["data"]
+    assert call(root,"attachment_select","ABSENT","https://example.com/image.svg")["error"]=="LOCAL_FILE_REQUIRED"
+    assert call(root,"attachment_select","ABSENT",(root/"missing.svg").as_uri())["error"]=="MISSING_ASSET"
     assert r["data"]["bytes"]==len(SVG) and r["data"]["sourceHash"]=="ABSENT"
     assert call(root,"attachment_import","ABSENT",payload)["data"]==r["data"]
     r=call(root,"attachment_resolve",None,ref,"43")

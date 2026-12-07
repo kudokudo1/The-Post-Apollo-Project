@@ -19,6 +19,22 @@ Scope {
     property var document: NotesPolicy.emptyDocument()
     property var pendingDocument: null
     property string sourceHash: ""
+    // Production activation requires recovery and mandatory reference validation.
+    readonly property bool attachmentImportReady: false
+    signal attachmentImported(var receipt,string error)
+    signal attachmentResolved(string ref,var receipt,string error)
+    property string resolvingAttachment: ""
+    readonly property bool attachmentBusy: authority.busy
+    function requestAttachmentRead(ref) {
+        if (!attachmentImportReady || authority.busy || (storageState!=="ready" && storageState!=="empty") || typeof ref!=="string" || !/^asset:[0-9a-f]{64}\.(png|svg)$/.test(ref)) return false;
+        resolvingAttachment=ref;
+        if (!authority.request("attachment_resolve",null,ref)) {resolvingAttachment="";return false;}
+        return true;
+    }
+    function requestAttachment(url) {
+        if (!attachmentImportReady || authority.busy || (storageState!=="ready" && storageState!=="empty")) return false;
+        return authority.request("attachment_select",sourceHash,url);
+    }
 
     readonly property var snapshot:
         NotesPolicy.displayList(storageState,document,errorCode)
@@ -72,6 +88,7 @@ Scope {
     }
 
     function stage(result) {
+        if (authority.busy) return false;
         if (storageState !== "ready" && storageState !== "empty")
             return false;
         if (!result || result.ok !== true) {
@@ -130,7 +147,18 @@ Scope {
     NotesJsonWriterBridge {
         id: authority
         dataDirectory: Quickshell.dataDir
+        attachmentCandidateEnabled: notes.attachmentImportReady
         onCompleted: function(operation,data,error) {
+            if (operation==="attachment_resolve") {
+                const ref=notes.resolvingAttachment;
+                notes.resolvingAttachment="";
+                notes.attachmentResolved(ref,data,error);
+                return;
+            }
+            if (operation==="attachment_select") {
+                notes.attachmentImported(data,error);
+                return;
+            }
             if (operation==="load") {
                 if (notes.storageState!=="loading") return;
                 if (error!=="" || !data) {

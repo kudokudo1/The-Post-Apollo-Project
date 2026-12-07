@@ -1,0 +1,18 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const ctx={};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync("widgets/hub/NoteAttachmentDraftPolicy.js","utf8").replace(".pragma library",""),ctx);
+const ref="asset:"+"a".repeat(64)+".png";
+const edit=ctx.insert("hello","hello",ref,"[Image]",65536);
+assert.equal(edit.offset,5);assert.equal(edit.text,"\n\n![Image]("+ref+")\n");
+assert.equal(ctx.insert("changed","hello",ref,"Image",65536),null);
+assert.equal(ctx.insert("~~~\ncode","~~~\ncode",ref,"Image",65536),null);
+assert.equal(ctx.insert("hello","hello",ref,"Image",5),null);
+assert.equal(ctx.insert("","","file:///tmp/a.png","Image",65536),null);
+const ui=fs.readFileSync("widgets/hub/ApolloHubNotesMini.qml","utf8");
+const finish=ui.slice(ui.indexOf("function finishImage("),ui.indexOf("    NoteImageFileDialog {"));
+assert.match(finish,/snapshot\.revision!==openedRevision/);
+assert.match(finish,/AttachmentDraft\.insert\(bodyInput\.text,snapshot\.body/);
+assert.match(finish,/bodyInput\.insert\(edit\.offset,edit\.text\)/);
+assert.doesNotMatch(finish,/saveDraft\(|saveNote\(|createNote\(/);
+assert.match(fs.readFileSync("services/hub/ApolloHubNotesStore.qml","utf8"),/readonly property bool attachmentImportReady: false/);
+console.log("R1d3f draft insertion and disabled editor wiring contracts PASS");

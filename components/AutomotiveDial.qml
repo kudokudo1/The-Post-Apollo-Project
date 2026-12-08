@@ -15,6 +15,9 @@ Item {
     property color screwColor: "#40899b"
     property real screwColorStrength: 0.75
     property bool showGlow: true
+    // A passive instrument may display an unpowered face without removing hardware.
+    property bool powered: true
+    function lampColor(litColor) { return powered ? litColor : Qt.darker(litColor, 3.0); }
     property bool showValue: true
     property bool showSetValue: true
     // Caller may provide an unobstructed external value/unit readout.
@@ -67,7 +70,7 @@ Item {
     readonly property int teethCount: detailTier==="large"?60:detailTier==="medium"?40:detailTier==="small"?24:12
     readonly property int valuePixelSize: Math.max(12,Math.round(actualFaceDiameter*0.18))
     readonly property int unitPixelSize: Math.max(9,Math.round(actualFaceDiameter*0.085))
-    readonly property color liveColor: flash ? Colors.white : accentColor
+    readonly property color liveColor: powered ? (flash ? Colors.white : accentColor) : Qt.darker(accentColor, 3.0)
     implicitWidth: faceDiameter + (showChassis ? 2*Math.max(0,Math.min(40,chassisClearance)) : 0)
     implicitHeight: implicitWidth
     width: implicitWidth
@@ -111,9 +114,10 @@ Item {
                 function onScaleMinimumChanged() { gauge.requestPaint() }
                 function onScaleMaximumChanged() { gauge.requestPaint() }
                 function onShowGlowChanged() { gauge.requestPaint() }
+                function onPoweredChanged() { gauge.requestPaint() }
             }
             onPaint: {
-                const c=getContext("2d"), tau=2*Math.PI, f=root.boundedFraction;
+                const c=getContext("2d"), tau=2*Math.PI, f=root.powered ? root.boundedFraction : 0;
                 c.reset(); c.clearRect(0,0,width,height);
                 if(width<=0)return;
                 const u=width/216;
@@ -129,10 +133,10 @@ Item {
                     c.strokeStyle=color;c.lineWidth=w;c.stroke();
                 }
                 ring(107,"#09060e","#78858a",1);
-                if(root.showGlow) {
+                if(root.powered && root.showGlow) {
                     c.globalAlpha=0.1; ring(104,null,root.accentColor,6); c.globalAlpha=1;
                 }
-                ring(103,null,root.accentColor,1.5);
+                ring(103,null,root.lampColor(root.accentColor),1.5);
                 if(root.gaugeStyle==="continuous" || root.gaugeStyle==="dualRail") {
                     const rails=root.gaugeStyle==="dualRail" ? [89,99] : [93];
                     for(const r of rails) {
@@ -166,14 +170,14 @@ Item {
                         c.restore();
                     }
                 }
-                ring(82,null,root.structuralColor,1);
+                ring(82,null,root.lampColor(root.structuralColor),1);
                 if(root.detailTier==="large" || root.detailTier==="medium") ring(79,null,"#78858a",0.8);
-                ring(70,"#120c19",root.accentColor,0.8);
+                ring(70,"#120c19",root.lampColor(root.accentColor),0.8);
                 // Radius 70 is the clear mechanical/display boundary.
                 if(root.scaleStyle!=="none") for(let i=0;i<root.tickCount;i++){
                     const major=root.tickCount<=12 || i%Math.max(1,Math.floor(root.tickCount/12))===0;
                     const tickWidth=Math.max(major?2:1.2,(major?1.25:0.8)/u);
-                    c.save();c.rotate(i*tau/root.tickCount);c.fillStyle=major?Colors.white:root.accentColor;
+                    c.save();c.rotate(i*tau/root.tickCount);c.fillStyle=major?Colors.white:root.lampColor(root.accentColor);
                     c.globalAlpha=major?1:0.75;c.fillRect(-tickWidth/2,-79,tickWidth,major?8:4);c.restore();
                 }
                 if(root.scaleStyle==="numbers" || root.scaleStyle==="sparse"){
@@ -213,7 +217,7 @@ Item {
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onAvailableChanged: if(available) requestPaint()
-                Connections {target: root; function onAccentColorChanged(){valueFrame.requestPaint()}}
+                Connections {target: root; function onAccentColorChanged(){valueFrame.requestPaint()} function onPoweredChanged(){valueFrame.requestPaint()}}
                 onPaint: {
                     const c=getContext("2d"); c.reset();c.clearRect(0,0,width,height);
                     function cut(m,k,fill,stroke){
@@ -224,7 +228,7 @@ Item {
                         c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=1;c.stroke();
                     }
                     cut(0.5,root.upperGeometry.cut,"#33263d","#78858a");
-                    cut(1.5,Math.max(1,root.upperGeometry.cut-1),"#07040b",root.accentColor);
+                    cut(1.5,Math.max(1,root.upperGeometry.cut-1),"#07040b",root.lampColor(root.accentColor));
                 }
             }
             GohuText {
@@ -234,6 +238,7 @@ Item {
                 width: Math.max(0,parent.width-4-parent.unitWidth)
                 height: Math.max(0,parent.height-2-parent.unitHeight)
                 text: root.valueText
+                opacity: root.powered ? 1 : 0
                 color: root.liveColor
                 font.pixelSize: root.valuePixelSize
                 horizontalAlignment: Text.AlignHCenter
@@ -246,6 +251,7 @@ Item {
                 id: unitLabel
                 objectName: "automotiveValueUnit"
                 visible: parent.inlineUnit || parent.stackedUnit
+                opacity: root.powered ? 1 : 0
                 x: parent.inlineUnit ? parent.width-parent.unitWidth-1 : 2
                 y: parent.inlineUnit ? 1 : parent.height-parent.unitHeight-1
                 width: parent.inlineUnit ? parent.unitWidth : Math.max(0,parent.width-4)
@@ -272,12 +278,12 @@ Item {
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onAvailableChanged: if(available) requestPaint()
-                Connections {target:root; function onStructuralColorChanged(){setFrame.requestPaint()}}
+                Connections {target:root; function onStructuralColorChanged(){setFrame.requestPaint()} function onPoweredChanged(){setFrame.requestPaint()}}
                 onPaint: {
                     const c=getContext("2d"),k=root.lowerGeometry.cut,b=width-0.5,d=height-0.5;
                     c.reset();c.clearRect(0,0,width,height);
                     c.beginPath();c.moveTo(k+0.5,0.5);c.lineTo(b-k,0.5);c.lineTo(b,k+0.5);c.lineTo(b,d-k);c.lineTo(b-k,d);c.lineTo(k+0.5,d);c.lineTo(0.5,d-k);c.lineTo(0.5,k+0.5);c.closePath();
-                    c.fillStyle="#09060e";c.fill();c.strokeStyle=root.structuralColor;c.lineWidth=1;c.stroke();
+                    c.fillStyle="#09060e";c.fill();c.strokeStyle=root.lampColor(root.structuralColor);c.lineWidth=1;c.stroke();
                 }
             }
             GohuText {
@@ -288,6 +294,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 text: root.detailTier==="small"||root.detailTier==="compact" ? root.compactSetText : root.setText
                 textFormat: Text.RichText; color: root.accentColor
+                opacity: root.powered ? 1 : 0
                 font.pixelSize: Math.max(9,Math.round(face.width*0.09))
                 fontSizeMode: Text.Fit; minimumPixelSize: 8
                 elide: Text.ElideRight
@@ -356,7 +363,7 @@ Item {
             Rectangle {
                 anchors.centerIn:parent; width:parent.width*0.70;height:width;radius:width/2
                 color:"#241a29";border.color:"#d4dfe3"
-                Rectangle {anchors.centerIn:parent;width:parent.width*0.58;height:width;radius:width/2;color:"#09060e";border.color:root.accentColor;border.width:2}
+                Rectangle {anchors.centerIn:parent;width:parent.width*0.58;height:width;radius:width/2;color:"#09060e";border.color:root.lampColor(root.accentColor);border.width:2}
             }
         }
     }

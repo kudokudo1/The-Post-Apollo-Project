@@ -39,6 +39,8 @@ def attachment_errors():
         raise Rejected(str(e)) from None
 MAX_SOURCE=migration.MAX_SOURCE
 MAX_FRAME=8*1024*1024
+# Operator authorization required before changing this release hold.
+PRODUCTION_ATTACHMENT_RELEASED=False
 SOURCE="apollo-hub-notes-v1.json"
 LOCK="apollo-hub-notes-writer.lock"
 OWNER="apollo-hub-notes-authority.json"
@@ -426,7 +428,15 @@ def main():
                 if req["expected"] is not None or req["source"] is not None: return 2
                 data=load(root,include_policy=True)
             elif op=="save": data=save(root,req["expected"],req["source"])
-            else: data=candidate_transport(root,req)
+            else:
+                # Preserve the disposable fixture path; production release is
+                # independent and must be explicitly authorized.
+                if root.parent==Path("/tmp") and root.name.startswith("pa-notes-r1d3e-"):
+                    data=candidate_transport(root,req)
+                elif PRODUCTION_ATTACHMENT_RELEASED:
+                    data=production_attachment_dispatch(root,req)
+                else:
+                    raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
             reply={"id":token,"op":op,"ok":True,"data":data,"error":""}
         except Rejected as e:
             reply={"id":token,"op":op,"ok":False,"data":None,"error":str(e)}

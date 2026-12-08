@@ -159,22 +159,21 @@ with tempfile.TemporaryDirectory() as d:
     assert reply["data"]["sourceHash"]==h
     imported=dispatch("attachment_select",h,selected.as_uri())
     assert base64.b64decode(dispatch("attachment_resolve",None,imported["ref"])["base64"])==OTHER
-    # Production CLI still refuses access; this branch does not release it.
+    # Released CLI permits strict retrieval only after explicit activation.
     frame={"id":"2","op":"attachment_resolve","expected":None,"source":ref}
     proc=subprocess.run([sys.executable,"-I","-B",str(ROOT/"scripts/notes/json_writer_authority.py"),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)
-    assert json.loads(proc.stdout)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
-    print("R1d7 production admission candidate: strict marker enforcement, restart policy and live transport hold PASS")
+    assert base64.b64decode(json.loads(proc.stdout)["data"]["base64"])==SVG
+    print("R1d7 production admission candidate: strict marker enforcement, restart policy and released strict retrieval PASS")
 
-# Exercise the exact released CLI path in a disposable copy, never the
-# installed source or operator notebook. The checked-in release stays off.
+# Exercise the exact released CLI path in disposable storage, never the
+# operator notebook.
 with tempfile.TemporaryDirectory() as d:
     import shutil,sys
     base=Path(d);root=base/"notebook";root.mkdir()
     scripts=base/"scripts";shutil.copytree(ROOT/"scripts/notes",scripts)
     script=scripts/"json_writer_authority.py"
     source=script.read_text()
-    assert source.count("PRODUCTION_ATTACHMENT_RELEASED=False")==1
-    script.write_text(source.replace("PRODUCTION_ATTACHMENT_RELEASED=False","PRODUCTION_ATTACHMENT_RELEASED=True"))
+    assert source.count("PRODUCTION_ATTACHMENT_RELEASED=True")==1
     def cli(op,expected=None,value=None):
         frame={"id":"42","op":op,"expected":expected,"source":value}
         proc=subprocess.run([sys.executable,"-I","-B",str(script),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)

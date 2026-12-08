@@ -592,6 +592,7 @@ PanelWindow {
         }
 
         Rectangle {
+            id: prismSoulModeDivider
             objectName: "prismSoulModeDivider"
             anchors.top: prismMainModes.bottom
             anchors.topMargin: 3
@@ -606,8 +607,8 @@ PanelWindow {
         // Keep both navigation rows outside the body so Qt anchors only to siblings.
         Row {
             id: prismSubModes
-            anchors.top: prismMainModes.bottom
-            anchors.topMargin: 4
+            anchors.top: prismSoulModeDivider.bottom
+            anchors.topMargin: prismSoulModeDivider.anchors.topMargin
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: 12

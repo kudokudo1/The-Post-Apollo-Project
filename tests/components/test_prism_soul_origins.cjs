@@ -160,8 +160,12 @@ test("Projector Prism subnavigation reserves space as a sibling above the body",
     const body = prism.indexOf("        Item {\n            id: prismBody");
     assert.ok(main >= 0 && sub > main && body > sub);
     const row = prism.slice(sub, body);
-    assert.match(row, /anchors\.top: prismMainModes\.bottom/);
-    assert.match(row, /anchors\.topMargin: 4/);
+    const divider = prism.slice(prism.indexOf("id: prismSoulModeDivider"), sub);
+    assert.match(divider, /anchors\.top: prismMainModes\.bottom/);
+    assert.match(divider, /anchors\.topMargin: 3/);
+    assert.match(divider, /height: 1/);
+    assert.match(row, /anchors\.top: prismSoulModeDivider\.bottom/);
+    assert.match(row, /anchors\.topMargin: prismSoulModeDivider\.anchors\.topMargin/);
     assert.match(row, /height: 28/);
     assert.match(row, /visible: root\.helpPage === "prism"/);
     assert.match(row, /\n        \}\s*$/);

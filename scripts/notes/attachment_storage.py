@@ -149,9 +149,21 @@ def recovery_plan_locked(fd,validate):
             raise AttachmentRejected("UNSAFE_ASSET")
     return sorted(stages)
 
-def recover_locked(root,validate):
+def inspect_recovery_locked(root,validate):
+    """Return a bounded review token for the exact validated staging inventory."""
+    with directory_locked(root) as fd:
+        stages=[] if fd is None else recovery_plan_locked(fd,validate)
+        records=[]
+        for name in stages:
+            st=os.stat(name,dir_fd=fd,follow_symlinks=False)
+            records.append((name,st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_nlink))
+        return {"stages":len(stages),"reviewHash":sha(repr(records).encode("ascii"))}
+
+def recover_locked(root,validate,*,review_hash=None):
     """Explicit recovery; published assets are never deleted."""
     with directory_locked(root) as fd:
+        if review_hash is not None and inspect_recovery_locked(root,validate)["reviewHash"]!=review_hash:
+            raise AttachmentRejected("RECOVERY_REVIEW_CHANGED")
         if fd is None: return {"removedStages":0}
         stages=recovery_plan_locked(fd,validate)
         for name in stages:

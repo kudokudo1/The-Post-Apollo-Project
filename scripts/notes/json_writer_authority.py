@@ -183,12 +183,18 @@ def resolve_attachment_candidate(root,ref):
         raw=attachment_storage.resolve_locked(root,ref,attachment_media.validate)
         return raw
 
-def recover_attachment_candidate(root,expected):
+def inspect_attachment_candidate(root,expected):
+    with ownership(root),attachment_errors():
+        if digest(current(root))!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        return attachment_storage.inspect_recovery_locked(root,attachment_media.validate)
+
+def recover_attachment_candidate(root,expected,*,review_hash=None):
     """Explicit recovery under existing writer lock; no live CLI."""
     with ownership(root),attachment_errors():
         if digest(current(root))!=expected:
             raise Rejected("SOURCE_CHANGED")
-        return attachment_storage.recover_locked(root,attachment_media.validate)
+        return attachment_storage.recover_locked(root,attachment_media.validate,review_hash=review_hash)
 
 def admit_strict_attachment_candidate(root,expected):
     """Offline candidate transition; deliberately not exposed by CLI.
@@ -263,6 +269,16 @@ def candidate_transport(root,req):
         if expected is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
         raw=resolve_attachment_candidate(root,value)
         return {"ref":value,"bytes":len(raw),"base64":base64.b64encode(raw).decode("ascii")}
+    if op in ("attachment_inspect","attachment_recover"):
+        if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        if op=="attachment_inspect":
+            if value is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
+            return {"sourceHash":expected,**inspect_attachment_candidate(root,expected)}
+        if type(value) is not str or not re.fullmatch(r"[0-9a-f]{64}",value):
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        result=recover_attachment_candidate(root,expected,review_hash=value)
+        return {"sourceHash":expected,"reviewHash":value,**result}
     if op=="attachment_save":
         return save(root,expected,value,attachment_candidate=True)
     raise Rejected("INVALID_ATTACHMENT_FRAME")
@@ -279,7 +295,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2

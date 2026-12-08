@@ -20,7 +20,7 @@ Scope {
     property var pendingDocument: null
     property string sourceHash: ""
     // Production activation requires recovery and mandatory reference validation.
-    readonly property bool attachmentProductionReleased: false
+    readonly property bool attachmentProductionReleased: true
     property string loadedAttachmentPolicy: ""
     readonly property bool attachmentImportReady: attachmentProductionReleased && loadedAttachmentPolicy==="strict" && (storageState==="ready" || storageState==="empty")
     // Separate disabled candidate gate; activation must not depend on image import.

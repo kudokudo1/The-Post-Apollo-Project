@@ -9,12 +9,17 @@ class TomographCatalog(unittest.TestCase):
     def test_source_records(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 15)
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         for row in rows:
             self.assertTrue((ROOT / row["source"]).is_file())
             self.assertTrue(row["owner"])
             self.assertNotIn("state", row)
+            if row["kind"] == "Shared singleton":
+                path = ROOT / row["source"]
+                self.assertIn("pragma Singleton", path.read_text())
+                self.assertIn("singleton " + path.stem + " 1.0 " + path.name,
+                              (path.parent / "qmldir").read_text())
         self.assertNotIn("Process {", source)
         self.assertNotIn("Timer {", source)
 

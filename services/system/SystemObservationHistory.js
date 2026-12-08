@@ -6,23 +6,31 @@
 // -1 is a private unavailable sentinel, decoded to null at the read boundary.
 var metrics = ["cpuPercent", "memoryPercent", "swapPercent", "rootStoragePercent",
                "collectorCpuMs", "collectorWallMs"];
+// Explicit baseline profile; legacy SYSTEM banks retain their original schema.
+var baselineMetrics = ["taskCreationsPerSecond", "availableBytes", "swapActive",
+    "cpuSomePercent", "memorySomePercent", "memoryFullPercent",
+    "ioSomePercent", "ioFullPercent"];
 var states = ["WATCH", "FOCUS", "ALERT"];
 var outcomes = ["success", "failure", "timeout", "unavailable"];
 var columns = ["sequence", "atMs", "gapBefore", "outcome", "mode"].concat(metrics);
 
-function create(capacity, maxGapMs) {
+function create(capacity, maxGapMs, profile) {
+    if (profile !== undefined && profile !== "baseline")
+        throw new RangeError("Invalid recorder profile");
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 4096
             || !Number.isFinite(maxGapMs) || maxGapMs <= 0)
         throw new RangeError("Invalid recorder configuration");
     const rings = Object.create(null);
-    for (const key of columns) rings[key] = Ring.create(capacity);
+    const keys = profile === "baseline" ? columns.concat(baselineMetrics) : columns;
+    for (const key of keys) rings[key] = Ring.create(capacity);
     return {capacity:capacity, maxGapMs:maxGapMs, rings:rings,
-            lastSequence:null, lastAtMs:null};
+            lastSequence:null, lastAtMs:null, profile:profile || "system"};
 }
 
 function validMetric(key, value) {
     return typeof value === "number" && Number.isFinite(value) && value >= 0
-        && (!key.endsWith("Percent") || value <= 100);
+        && (!key.endsWith("Percent") || value <= 100)
+        && (key !== "swapActive" || value === 0 || value === 1);
 }
 
 // Sequence is issued by the owner; atMs must be on one monotonic clock
@@ -47,7 +55,7 @@ function append(bank, observation) {
     Ring.append(bank.rings.gapBefore, gap ? 1 : 0);
     Ring.append(bank.rings.outcome, outcome);
     Ring.append(bank.rings.mode, mode);
-    for (const key of metrics) {
+    for (const key of bank.profile === "baseline" ? metrics.concat(baselineMetrics) : metrics) {
         const value = values[key];
         const cost = key === "collectorCpuMs" || key === "collectorWallMs";
         Ring.append(bank.rings[key], (cost || outcome === 0) && validMetric(key,value) ? value : -1);
@@ -68,7 +76,7 @@ function snapshot(bank) {
     }
     for (let i=0;i<ring.size;i++) {
         const values = {};
-        for (const key of metrics) {
+        for (const key of bank.profile === "baseline" ? metrics.concat(baselineMetrics) : metrics) {
             const value = get(key,i);
             values[key] = value < 0 ? null : value;
         }

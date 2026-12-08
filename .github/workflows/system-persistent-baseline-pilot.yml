@@ -1,0 +1,21 @@
+name: SYSTEM persistent baseline pilot
+on:
+  pull_request:
+    paths:
+      - 'services/system/baseline_worker.py'
+      - 'services/system/baseline_reader.py'
+      - 'services/system/BaselineObservationReceiver.js'
+      - 'services/system/SystemObservationHistory.js'
+      - 'tests/cpuplus/test_baseline_observation_receiver.cjs'
+      - 'tests/cpuplus/test_persistent_baseline_worker.py'
+      - '.github/workflows/system-persistent-baseline-pilot.yml'
+jobs:
+  persistent-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/cpuplus/test_persistent_baseline_worker.py
+      - run: python3 -B tests/cpuplus/test_baseline_reader.py
+
+      - run: node --test tests/cpuplus/test_baseline_observation_receiver.cjs tests/cpuplus/test_system_observation_history.cjs

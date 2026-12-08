@@ -29,6 +29,10 @@ PanelWindow {
         }
     }
 
+    // Observation only: expose bounded lifecycle values, never the service
+    // object, its request text, or execution methods.
+    readonly property string tomographVoiceState: speech.state
+    readonly property bool tomographVoiceBusy: speech.busy
     Speech.HyperVoiceService { id: speech }
 
     DockButton {

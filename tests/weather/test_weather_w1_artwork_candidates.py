@@ -63,6 +63,14 @@ class ArtworkCandidates(unittest.TestCase):
                     self.assertTrue(all(el.tag == NS + "path" and el.get("d", "").strip().endswith("Z") for el in shapes))
                     self.assertEqual(len(shapes), {"sunrise-preview": 31, "sunset-preview": 19, "moonrise-preview": 3, "moonset-preview": 3}[e["id"]])
                     self.assertTrue(all("clip-path" not in el.attrib for el in elements))
+                if "original-outline-parity" in e["requirements"]:
+                    self.assertNotIn(NS + "text", tags)
+                    outlines = [el for el in elements if el.get("id", "").startswith("original-glyph-")]
+                    self.assertEqual(len(outlines), 2 if e["id"] == "hurricane" else 1)
+                    for outline in outlines:
+                        self.assertEqual(outline.tag, NS + "path")
+                        self.assertIn("Q", outline.get("d", ""))
+                        self.assertTrue(outline.get("d", "").endswith("Z"))
                 for el in elements:
                     self.assertTrue(el.tag.startswith(NS))
                     self.assertNotIn(el.tag, {NS + "script", NS + "foreignObject", NS + "image"})

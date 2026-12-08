@@ -250,7 +250,7 @@ def activation_snapshot_locked(root,raw,marker):
         raise Rejected("BACKUP_LIMIT")
     return encoded
 
-def prepare_attachment_backup_candidate(root,expected):
+def prepare_attachment_backup_candidate(root,expected,*,reuse_exact=False):
     """Explicit offline candidate; no overwrite, no activation."""
     with ownership(root) as marker,attachment_errors():
         raw=current(root)
@@ -259,10 +259,42 @@ def prepare_attachment_backup_candidate(root,expected):
         encoded=activation_snapshot_locked(root,raw,marker)
         path=root/ACTIVATION_BACKUP
         try: migration.exclusive(path,encoded)
-        except FileExistsError: raise Rejected("BACKUP_ALREADY_EXISTS") from None
+        except FileExistsError:
+            if not reuse_exact or read_file(path,MAX_ACTIVATION_BACKUP,private=True)!=encoded:
+                raise Rejected("BACKUP_ALREADY_EXISTS") from None
         if read_file(path,MAX_ACTIVATION_BACKUP,private=True)!=encoded:
             raise OSError("backup readback mismatch")
         return {"sourceHash":expected,"backupHash":digest(encoded),"backupBytes":len(encoded)}
+
+def archive_activation_backup_candidate(root,expected,backup_hash):
+    """Offline operator recovery primitive; never invoked automatically.
+
+    Preserve the reviewed backup bytes under a content-addressed name before
+    clearing the active backup slot. A crash between copy and removal leaves
+    both copies; a repeat verifies the archived bytes before proceeding.
+    """
+    if type(backup_hash) is not str or not re.fullmatch(r"[0-9a-f]{64}",backup_hash):
+        raise Rejected("INVALID_BACKUP_HASH")
+    with ownership(root) as marker,attachment_errors():
+        if marker!=JSON_OWNER: raise Rejected("ATTACHMENT_ALREADY_STRICT")
+        if digest(current(root))!=expected: raise Rejected("SOURCE_CHANGED")
+        path=root/ACTIVATION_BACKUP
+        raw=read_file(path,MAX_ACTIVATION_BACKUP,private=True)
+        if raw is None: raise Rejected("BACKUP_REQUIRED")
+        if digest(raw)!=backup_hash: raise Rejected("BACKUP_CHANGED")
+        archive=root/(ACTIVATION_BACKUP+"."+backup_hash+".retained")
+        try: migration.exclusive(archive,raw)
+        except FileExistsError:
+            if read_file(archive,MAX_ACTIVATION_BACKUP,private=True)!=raw:
+                raise Rejected("BACKUP_ARCHIVE_CONFLICT") from None
+        if read_file(archive,MAX_ACTIVATION_BACKUP,private=True)!=raw:
+            raise OSError("backup archive readback mismatch")
+        migration.sync_dir(root)
+        if read_file(path,MAX_ACTIVATION_BACKUP,private=True)!=raw:
+            raise Rejected("BACKUP_CHANGED")
+        path.unlink()
+        migration.sync_dir(root)
+        return {"sourceHash":expected,"backupHash":backup_hash,"archive":archive.name}
 
 def activate_from_backup_candidate(root,expected,backup_hash):
     """Offline candidate activation, bound to verified backup and current bytes."""
@@ -390,7 +422,7 @@ def production_attachment_dispatch(root,req):
     if op=="attachment_preflight" and value is None:
         return inspect_strict_attachment_candidate(root,expected)
     if op=="attachment_backup" and value is None:
-        return prepare_attachment_backup_candidate(root,expected)
+        return prepare_attachment_backup_candidate(root,expected,reuse_exact=True)
     if op=="attachment_activate":
         return activate_from_backup_candidate(root,expected,value)
     if op=="attachment_select":

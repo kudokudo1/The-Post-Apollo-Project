@@ -23,7 +23,7 @@ Scope {
 
     function request(op,expected,source) {
         if (busy || worker.running || serial>=2147483647 || dataDirectory==="") return false;
-        if (op!=="load" && op!=="save" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select"].includes(op))) return false;
+        if (op!=="load" && op!=="save" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_recover"].includes(op))) return false;
         requestExpected=expected;
         requestRef=op==="attachment_resolve"?source:null;
         token=String(++serial);
@@ -40,6 +40,8 @@ Scope {
         if (!data || typeof data!=="object") return false;
         const hash=/^(ABSENT|[0-9a-f]{64})$/;
         const ref=/^asset:[0-9a-f]{64}\.(png|svg)$/;
+        if (op==="attachment_recover")
+            return data.sourceHash===requestExpected && hash.test(data.sourceHash) && Number.isInteger(data.removedStages) && data.removedStages>=0 && data.removedStages<=128;
         if (op==="attachment_import" || op==="attachment_select")
             return typeof data.ref==="string" && ref.test(data.ref) &&
                 data.sourceHash===requestExpected && Number.isInteger(data.bytes) &&

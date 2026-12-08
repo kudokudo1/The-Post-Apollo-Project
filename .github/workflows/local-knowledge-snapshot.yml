@@ -1,0 +1,21 @@
+name: Local knowledge snapshot
+on:
+  pull_request:
+    paths:
+      - 'services/knowledge/**'
+      - 'tests/components/test_local_knowledge.py'
+      - '.github/workflows/local-knowledge-snapshot.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/knowledge/**'
+      - 'tests/components/test_local_knowledge.py'
+      - '.github/workflows/local-knowledge-snapshot.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/components/test_local_knowledge.py -v

@@ -1,0 +1,23 @@
+# Local knowledge // K2 snapshot candidate
+
+The canonical owners remain Syntagma, How I Think, and Meta Apollo Logos. This is a pinned, read-only local projection, not a second rules authority. No source documents are rewritten or imported into Notes. Classification labels identify source families, not permission grants or executable instructions.
+
+## Explicit offline preparation (Linux)
+
+Prerequisite: local Git repositories under a common, operator-selected source directory, named exactly as the three repository names in manifest.json, containing the listed revisions and blobs. No clone, fetch, checkout, network request, or live-shell activation is performed by this tool. Missing objects are errors. Do not run against an untrusted Git repository.
+
+Run from the Post-Apollo checkout, only after approving a new snapshot destination under an existing trusted parent directory:
+
+```sh
+python3 services/knowledge/snapshot.py list
+python3 services/knowledge/snapshot.py build --source-root /path/to/checkouts --destination /path/to/new-snapshot
+python3 services/knowledge/snapshot.py read --snapshot /path/to/new-snapshot Meta-Apollo-Logos-Syntagma/AGENTS.md
+```
+
+The build verifies each Git blob ID and preserves exact bytes and relative paths, stages all files, and publishes a new directory without replacing an existing one. Read checks the selected document's integrity. A different revision requires a reviewed manifest and a new destination. A pinned snapshot may be stale; it is not proof of current remote state. All operations assume a trusted local user and directories; this is not a hostile same-UID security boundary or a durable crash-recovery protocol. SVGs are stored as bytes only; no rendering or remote loading is enabled.
+
+## Scope and remaining work
+
+19 Markdown documents and 18 SVG paths; public source selection only. No complete repository archive, no automatic synchronization, no private evidence, no unreviewed AI instruction promotion, no GUI or Forest/Hospital grant. Links outside the selected set remain unresolved locally. Source root and destination are intentionally not guessed. K3: reuse the Soul/Syntagma reader and resolve approved links and assets, after native verification. K4: local search. Keep Notes and Forest owners involved in later integration.
+
+Fixture: `python3 tests/components/test_local_knowledge.py -v`.

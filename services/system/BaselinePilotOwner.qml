@@ -46,8 +46,8 @@ Scope {
         Receiver.revoke(owner,sessionTicket,reason === "operator" ? "operator" : "protocol");
         state = reason;
         deadline.stop();
-        if (worker.running) worker.write("!");
         grace.start();
+        if (worker.running) worker.write("!");
         return true;
     }
 
@@ -106,8 +106,8 @@ Scope {
         onTriggered: {
             if (!root.active) return;
             // Signal only the owned Process; never use an externally supplied PID.
-            if (worker.running) worker.signal(9);
             root.state = "termination unconfirmed";
+            if (worker.running) worker.signal(9);
             // No exit callback means no completion or reuse. Fail closed.
         }
     }

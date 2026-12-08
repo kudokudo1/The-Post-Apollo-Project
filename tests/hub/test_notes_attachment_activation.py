@@ -75,3 +75,61 @@ with tempfile.TemporaryDirectory() as d:
     refuse(lambda:gate.prepare_attachment_backup_candidate(root,h),"MEDIA_REJECTED")
     assert not (root/gate.ACTIVATION_BACKUP).exists()
     print("R1d5 unreferenced invalid media blocks activation PASS")
+
+# Kill the actual backup operation during its exclusive write. The injected
+# writer uses the same exclusive creation and durability primitives but writes
+# only a prefix before exiting. No cleanup handler runs in the child.
+with tempfile.TemporaryDirectory() as d:
+    root=Path(d);h,ref,doc=setup(root)
+    before=(root/gate.SOURCE).read_bytes()
+    pid=os.fork()
+    if pid==0:
+        real_exclusive=gate.migration.exclusive
+        def interrupted(path,raw):
+            if path.name!=gate.ACTIVATION_BACKUP:
+                return real_exclusive(path,raw)
+            real_exclusive(path,raw[:len(raw)//2])
+            os._exit(73)
+        gate.migration.exclusive=interrupted
+        try:
+            gate.prepare_attachment_backup_candidate(root,h)
+        except BaseException:
+            os._exit(74)
+        os._exit(75)
+    _,status=os.waitpid(pid,0)
+    assert os.WIFEXITED(status) and os.WEXITSTATUS(status)==73,status
+    path=root/gate.ACTIVATION_BACKUP
+    partial=path.read_bytes()
+    assert partial and (root/gate.SOURCE).read_bytes()==before
+    assert (root/gate.OWNER).read_bytes()==gate.JSON_OWNER
+    refuse(lambda:gate.prepare_attachment_backup_candidate(root,h),"BACKUP_ALREADY_EXISTS")
+    refuse(lambda:gate.activate_from_backup_candidate(root,h,gate.digest(partial)),"ACTIVATION_REVIEW_CHANGED")
+    assert path.read_bytes()==partial
+    assert gate.resolve_attachment_candidate(root,ref)==SVG
+    print("R1d5 actual backup worker death with durable partial write: safe refusal PASS")
+
+# Reconstruct in a fresh disposable directory, never over an existing notebook.
+with tempfile.TemporaryDirectory() as d:
+    base=Path(d);root=base/"original";root.mkdir();restored=base/"restored";restored.mkdir()
+    h,ref,doc=setup(root)
+    extra=gate.import_attachment_candidate(root,h,"svg",OTHER)["ref"]
+    receipt=gate.prepare_attachment_backup_candidate(root,h)
+    raw=(root/gate.ACTIVATION_BACKUP).read_bytes()
+    assert gate.digest(raw)==receipt["backupHash"]
+    snapshot=json.loads(raw)
+    source=base64.b64decode(snapshot["source"],validate=True)
+    assert gate.digest(source)==h
+    assert base64.b64decode(snapshot["owner"],validate=True)==gate.JSON_OWNER
+    gate.load(restored)
+    for name,encoded in snapshot["assets"].items():
+        data=base64.b64decode(encoded,validate=True)
+        assert gate.attachment_storage.NAME.fullmatch(name)
+        result=gate.import_attachment_candidate(restored,"ABSENT",name.rsplit(".",1)[1],data)
+        assert result["ref"]=="asset:"+name
+    assert gate.save(restored,"ABSENT",source.decode("utf-8"))["sourceHash"]==h
+    assert (restored/gate.SOURCE).read_bytes()==(root/gate.SOURCE).read_bytes()
+    assert gate.resolve_attachment_candidate(restored,ref)==SVG
+    assert gate.resolve_attachment_candidate(restored,extra)==OTHER
+    assert gate.inspect_strict_attachment_candidate(restored,h)==gate.inspect_strict_attachment_candidate(root,h)
+    assert (root/gate.ACTIVATION_BACKUP).read_bytes()==raw
+    print("R1d5 disposable restoration: exact notebook and referenced/unreferenced asset reconstruction PASS")

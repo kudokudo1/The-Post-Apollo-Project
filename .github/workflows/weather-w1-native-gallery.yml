@@ -49,11 +49,11 @@ jobs:
           from PIL import Image
           for size in (24,42,64,96,156):
               im = Image.open(f"/tmp/weather-w1-gallery-{size}.png").convert("RGB")
-              assert im.size == (1200,1400), (size, im.size)
+              assert im.size == (1408,1600), (size, im.size)
               # Exclude labels. Every cell must contain non-background artwork.
               for i in range(59):
-                  x, y = (i % 8)*150, (i // 8)*175
-                  crop = im.crop((x,y+4,x+150,y+min(size+4,140)))
+                  x, y = (i % 8)*176, (i // 8)*200
+                  crop = im.crop((x,y+4,x+176,y+size+4))
                   assert len(crop.getcolors(maxcolors=1000000)) > 1, (size,i,"blank")
           PY
       - name: Preserve native visual evidence

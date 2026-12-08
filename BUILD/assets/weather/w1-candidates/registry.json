@@ -421,7 +421,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -535,7 +535,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -550,7 +550,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -565,7 +565,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -622,7 +622,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -637,7 +637,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "svg-mask",
         "svg-clip",
         "independent-star-and-semantic-glow"
@@ -654,7 +654,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "svg-mask",
         "svg-clip",
         "independent-star-and-semantic-glow"
@@ -862,7 +862,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "font-glyph-parity",
+        "original-outline-parity",
         "independent-star-and-semantic-glow"
       ]
     },

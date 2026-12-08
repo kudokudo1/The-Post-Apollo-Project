@@ -332,6 +332,15 @@ def candidate_transport(root,req):
     if read_file(root/"attachment-transport.fixture",128,private=True)!=b"R1d3e disposable transport\n":
         raise Rejected("ATTACHMENT_TRANSPORT_DISABLED")
     op=req["op"]; value=req["source"]; expected=req["expected"]
+    if op in ("attachment_preflight","attachment_backup","attachment_activate"):
+        if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        if op=="attachment_activate":
+            return activate_from_backup_candidate(root,expected,value)
+        if value is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
+        if op=="attachment_preflight":
+            return inspect_strict_attachment_candidate(root,expected)
+        return prepare_attachment_backup_candidate(root,expected)
     if op=="attachment_select":
         kind,raw=selected_attachment(value)
         return import_attachment_candidate(root,expected,kind,raw)
@@ -371,7 +380,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2

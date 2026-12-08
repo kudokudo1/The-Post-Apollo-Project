@@ -198,3 +198,37 @@ with tempfile.TemporaryDirectory() as d:
     assert cli("load")["data"]["sourceHash"]==saved["data"]["sourceHash"]
     assert base64.b64decode(cli("attachment_resolve",None,ref)["data"]["base64"])==SVG
     print("R1d8 released CLI rehearsal: explicit activation, selection, ordinary save, restart and resolve PASS")
+
+# A cancelled activation may resume from a byte-identical existing backup.
+# An interrupted or stale backup requires explicit offline preservation.
+with tempfile.TemporaryDirectory() as d:
+    root=Path(d);h,ref,doc=setup(root)
+    def dispatch(op,expected,source=None):
+        return gate.production_attachment_dispatch(root,{"op":op,"expected":expected,"source":source})
+    receipt=dispatch("attachment_backup",h)
+    path=root/gate.ACTIVATION_BACKUP
+    initial=path.read_bytes();stat=path.stat()
+    assert dispatch("attachment_backup",h)==receipt
+    assert path.read_bytes()==initial and path.stat().st_ino==stat.st_ino
+    assert path.stat().st_mtime_ns==stat.st_mtime_ns
+    path.write_bytes(initial[:len(initial)//2])
+    partial=path.read_bytes();partial_hash=gate.digest(partial)
+    refuse(lambda:dispatch("attachment_backup",h),"BACKUP_ALREADY_EXISTS")
+    refuse(lambda:gate.archive_activation_backup_candidate(root,h,"0"*64),"BACKUP_CHANGED")
+    refuse(lambda:gate.archive_activation_backup_candidate(root,"ABSENT",partial_hash),"SOURCE_CHANGED")
+    archive=root/(gate.ACTIVATION_BACKUP+"."+partial_hash+".retained")
+    archive.write_bytes(b"conflict");archive.chmod(0o600)
+    refuse(lambda:gate.archive_activation_backup_candidate(root,h,partial_hash),"BACKUP_ARCHIVE_CONFLICT")
+    assert path.read_bytes()==partial
+    # Simulate a process exit after the verified archive copy, before unlink.
+    archive.write_bytes(partial)
+    result=gate.archive_activation_backup_candidate(root,h,partial_hash)
+    assert result["archive"]==archive.name
+    assert not path.exists() and archive.read_bytes()==partial
+    assert (root/gate.OWNER).read_bytes()==gate.JSON_OWNER
+    assert gate.resolve_attachment_candidate(root,ref)==SVG
+    assert dispatch("attachment_backup",h)==receipt
+    assert path.read_bytes()==initial and archive.read_bytes()==partial
+    assert dispatch("attachment_activate",h,receipt["backupHash"])["attachmentPolicy"]=="strict"
+    refuse(lambda:gate.archive_activation_backup_candidate(root,h,receipt["backupHash"]),"ATTACHMENT_ALREADY_STRICT")
+    print("R1d8 backup resumption: exact reuse, stale rejection, retained recovery and restart-safe archive copy PASS")

@@ -134,10 +134,12 @@ def current(root):
             raise Rejected("LEGACY_FILE_LIMIT")
     return raw
 
-def load(root):
-    with ownership(root):
+def load(root,*,include_policy=False):
+    with ownership(root) as marker:
         raw=current(root)
-        return {"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
+        result={"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
+        if include_policy: result["attachmentPolicy"]="strict" if marker==STRICT_OWNER else "legacy"
+        return result
 
 def save(root,expected,text,*,attachment_candidate=False):
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
@@ -167,19 +169,21 @@ def save(root,expected,text,*,attachment_candidate=False):
             raise OSError("readback mismatch")
         return {"sourceHash":digest(raw)}
 
-def import_attachment_candidate(root,expected,kind,raw):
+def import_attachment_candidate(root,expected,kind,raw,*,require_strict=False):
     """Explicit candidate operation, not exposed through the live CLI."""
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
         raise Rejected("INVALID_SOURCE_HASH")
-    with ownership(root),attachment_errors():
+    with ownership(root) as marker,attachment_errors():
+        if require_strict and marker!=STRICT_OWNER: raise Rejected("ATTACHMENT_NOT_ACTIVATED")
         if digest(current(root))!=expected:
             raise Rejected("SOURCE_CHANGED")
         ref=attachment_storage.publish_locked(root,kind,raw,attachment_media.validate)
         return {"ref":ref,"sourceHash":expected,"bytes":len(raw)}
 
-def resolve_attachment_candidate(root,ref):
+def resolve_attachment_candidate(root,ref,*,require_strict=False):
     """Internal candidate retrieval, not a caller authorization grant."""
-    with ownership(root),attachment_errors():
+    with ownership(root) as marker,attachment_errors():
+        if require_strict and marker!=STRICT_OWNER: raise Rejected("ATTACHMENT_NOT_ACTIVATED")
         raw=attachment_storage.resolve_locked(root,ref,attachment_media.validate)
         return raw
 
@@ -189,9 +193,10 @@ def inspect_attachment_candidate(root,expected):
             raise Rejected("SOURCE_CHANGED")
         return attachment_storage.inspect_recovery_locked(root,attachment_media.validate)
 
-def recover_attachment_candidate(root,expected,*,review_hash=None):
+def recover_attachment_candidate(root,expected,*,review_hash=None,require_strict=False):
     """Explicit recovery under existing writer lock; no live CLI."""
-    with ownership(root),attachment_errors():
+    with ownership(root) as marker,attachment_errors():
+        if require_strict and marker!=STRICT_OWNER: raise Rejected("ATTACHMENT_NOT_ACTIVATED")
         if digest(current(root))!=expected:
             raise Rejected("SOURCE_CHANGED")
         return attachment_storage.recover_locked(root,attachment_media.validate,review_hash=review_hash)
@@ -366,6 +371,41 @@ def candidate_transport(root,req):
         return {"sourceHash":expected,"reviewHash":value,**result}
     if op=="attachment_save":
         return save(root,expected,value,attachment_candidate=True)
+    raise Rejected("INVALID_ATTACHMENT_FRAME")
+
+# Production-shaped dispatch remains unreachable from the installed CLI.
+# Only the future reviewed admission path may expose this function.
+def production_attachment_dispatch(root,req):
+    op=req["op"]; value=req["source"]; expected=req["expected"]
+    if not exists(root/OWNER) or not exists(root/LOCK):
+        raise Rejected("AUTHORITY_NOT_INITIALIZED")
+    if op=="attachment_resolve":
+        if expected is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
+        raw=resolve_attachment_candidate(root,value,require_strict=True)
+        return {"ref":value,"bytes":len(raw),"base64":base64.b64encode(raw).decode("ascii")}
+    if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+        raise Rejected("INVALID_ATTACHMENT_FRAME")
+    if op=="attachment_preflight" and value is None:
+        return inspect_strict_attachment_candidate(root,expected)
+    if op=="attachment_backup" and value is None:
+        return prepare_attachment_backup_candidate(root,expected)
+    if op=="attachment_activate":
+        return activate_from_backup_candidate(root,expected,value)
+    if op=="attachment_select":
+        # Check activation before opening a selected external file; recheck
+        # under the mutation lock when publishing.
+        with ownership(root) as marker:
+            if marker!=STRICT_OWNER: raise Rejected("ATTACHMENT_NOT_ACTIVATED")
+            if digest(current(root))!=expected: raise Rejected("SOURCE_CHANGED")
+        kind,raw=selected_attachment(value)
+        return import_attachment_candidate(root,expected,kind,raw,require_strict=True)
+    if op=="attachment_inspect" and value is None:
+        # Read-only recovery inspection also helps diagnose preactivation
+        # interrupted assets, without granting deletion authority.
+        return {"sourceHash":expected,**inspect_attachment_candidate(root,expected)}
+    if op=="attachment_recover" and type(value) is str and re.fullmatch(r"[0-9a-f]{64}",value):
+        return {"sourceHash":expected,"reviewHash":value,
+                **recover_attachment_candidate(root,expected,review_hash=value,require_strict=True)}
     raise Rejected("INVALID_ATTACHMENT_FRAME")
 
 def main():

@@ -1809,6 +1809,10 @@ PanelWindow {
 
     // Contextual Prism buttons are owner-local and never toggle Projector.
 
+    // ===== HYPER VOICE ==========================================
+    // Independent masked reader; preserve Power at the far-right corner.
+    HyperVoice {}
+
     // ===== POWER ================================================
 
     Power {}

@@ -1790,6 +1790,15 @@ PanelWindow {
         frameColor: tomographDock.tomographBorderColor
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
+        killEnabled: KillBackend.KillStore.collectionEnabled
+        snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
+        miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null
+        diagnosticBusy: CpuPlusDiagnostics.busy
+        diagnosticFaulted: CpuPlusDiagnostics.faulted
+        archiveBusy: CpuPlusDiagnostics.archiveBusy
+        workflowBusy: CpuPlusDiagnostics.workflowCatalogBusy
+        memoryBusy: MemoryOperation.busy
+        memoryWaiting: MemoryOperation.waiting
     }
 
     // Projector remains a normal 50px bottom-left dock. Its open state is owned

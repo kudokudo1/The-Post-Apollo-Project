@@ -14,6 +14,7 @@ on:
       - "tests/hub/test_notes_attachment_recovery_panel_qt.py"
       - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
+      - "tests/hub/test_notes_attachment_activation.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -66,6 +67,7 @@ on:
       - "tests/hub/test_notes_attachment_recovery_panel_qt.py"
       - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
+      - "tests/hub/test_notes_attachment_activation.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -180,3 +182,6 @@ jobs:
 
       - name: Verify native recovery panel lifecycle
         run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_recovery_panel_qt.py
+
+      - name: Verify attachment activation backup candidate
+        run: python3 tests/hub/test_notes_attachment_activation.py

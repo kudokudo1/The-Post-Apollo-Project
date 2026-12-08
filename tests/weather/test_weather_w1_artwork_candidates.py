@@ -55,6 +55,14 @@ class ArtworkCandidates(unittest.TestCase):
                     self.assertTrue(liquid[0].get("d", "").strip().upper().endswith("Z"))
                     self.assertNotIn("clip-path", liquid[0].attrib)
                     self.assertNotIn(NS + "clipPath", tags)
+                if "explicit-horizon-geometry" in e["requirements"]:
+                    self.assertNotIn(NS + "clipPath", tags)
+                    groups = [el for el in elements if el.get("id") == "horizon-celestial"]
+                    self.assertEqual(len(groups), 1)
+                    shapes = list(groups[0])
+                    self.assertTrue(all(el.tag == NS + "path" and el.get("d", "").strip().endswith("Z") for el in shapes))
+                    self.assertEqual(len(shapes), {"sunrise-preview": 31, "sunset-preview": 19, "moonrise-preview": 3, "moonset-preview": 3}[e["id"]])
+                    self.assertTrue(all("clip-path" not in el.attrib for el in elements))
                 for el in elements:
                     self.assertTrue(el.tag.startswith(NS))
                     self.assertNotIn(el.tag, {NS + "script", NS + "foreignObject", NS + "image"})

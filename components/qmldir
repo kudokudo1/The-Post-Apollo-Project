@@ -28,6 +28,7 @@ SoulPopupText 1.0 SoulPopupText.qml
 PrismButton 1.0 PrismButton.qml
 ProjectorArtwork 1.0 ProjectorArtwork.qml
 ProjectorButton 1.0 ProjectorButton.qml
+TomographButton 1.0 TomographButton.qml
 PrismBorderGlow 1.0 PrismBorderGlow.qml
 PrismTextGlow 1.0 PrismTextGlow.qml
 DiagnosticsDockButton 1.0 DiagnosticsDockButton.qml

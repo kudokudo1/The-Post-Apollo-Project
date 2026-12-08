@@ -20,6 +20,14 @@ Item {
     property bool pendingOpenRelated: false
     property bool fullNotebookMode: false
     property bool previewMode: false
+    property bool recoveryOpen: false
+    readonly property bool recoveryAvailable: fullNotebookMode && notesStore !== null && notesStore.attachmentRecoveryReady === true
+    onRecoveryAvailableChanged: if (!recoveryAvailable) recoveryOpen=false
+    onNotesStoreChanged: recoveryOpen=false
+    function openRecovery() {
+        if (!visible || !recoveryAvailable || editorOpen || fileBusy || pendingAction!=="" || folderEdit!=="" || notesStore.attachmentBusy) return;
+        recoveryOpen=true;
+    }
     property string fileAction: ""
     property string exportBody: ""
     readonly property bool fileBusy: fileAction !== "" || imageRequest !== null
@@ -89,7 +97,7 @@ Item {
         notesStore !== null && notesSnapshot !== null
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
-        && pendingAction === "" && !fileBusy && (!asyncNotebook || !notesStore.busy)
+        && pendingAction === "" && !fileBusy && !recoveryOpen && (!asyncNotebook || !notesStore.busy)
         && notesStore.attachmentBusy !== true
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
@@ -657,6 +665,7 @@ Item {
 
     onVisibleChanged: {
         if (!visible) {
+            recoveryOpen=false;
             pendingOpenId = "";
             titleInput.focus = false;
             bodyInput.focus = false;
@@ -680,7 +689,7 @@ Item {
     // List mode: max three recent rows fit the half-width 140px tile.
     Item {
         anchors.fill: parent
-        visible: !notesMini.editorOpen
+        visible: !notesMini.editorOpen && !notesMini.recoveryOpen
 
         Row {
             id: listHeader
@@ -695,7 +704,8 @@ Item {
                 width: Math.max(20, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
                                 - (importButton.visible ? importButton.width + parent.spacing : 0)
-                                - (graphButton.visible ? graphButton.width + parent.spacing : 0))
+                                - (graphButton.visible ? graphButton.width + parent.spacing : 0)
+                                - (recoveryButton.visible ? recoveryButton.width + parent.spacing : 0))
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 11
@@ -724,6 +734,16 @@ Item {
                 onLeftClicked: notesMini.reloadNotes()
             }
 
+            ActionButton {
+                id: recoveryButton
+                visible: notesMini.recoveryAvailable
+                width: visible ? 70 : 0
+                height: parent.height
+                labelPixelSize: 9
+                label: "RECOVERY"
+                available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
+                onLeftClicked: notesMini.openRecovery()
+            }
             ActionButton {
                 id: graphButton
                 visible: notesMini.fullNotebookMode
@@ -1564,6 +1584,17 @@ Item {
                 label: notesMini.deleteArmed ? "YES" : "DEL"
                 available: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== ""
                 onLeftClicked: notesMini.deleteNote()
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: notesMini.visible && notesMini.recoveryAvailable && notesMini.recoveryOpen && !notesMini.editorOpen
+        sourceComponent: Component {
+            NoteAttachmentRecoveryPanel {
+                store: notesMini.notesStore
+                contextActive: notesMini.visible && notesMini.recoveryOpen && notesMini.recoveryAvailable
+                onCloseRequested: notesMini.recoveryOpen=false
             }
         }
     }

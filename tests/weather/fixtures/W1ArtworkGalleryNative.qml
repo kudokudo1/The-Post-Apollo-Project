@@ -20,8 +20,8 @@ ShellRoot {
     Window {
         id: gallery
         visible: true
-        width: 1200
-        height: 1400
+        width: 1408
+        height: 1600
         color: "#100b19"
         Grid {
             id: grid
@@ -33,8 +33,8 @@ ShellRoot {
                 model: Inventory.ids
                 delegate: Item {
                     required property string modelData
-                    width: 150
-                    height: 175
+                    width: 176
+                    height: 200
                     property alias artwork: picture
                     Image {
                         id: picture

@@ -18,12 +18,18 @@ for file in BaselinePilotOwner.qml BaselineObservationReceiver.js SystemObservat
 done
 cp -- "$root/tests/cpuplus/fixtures/BaselinePilotNative.qml" "$temp/shell.qml"
 # Unique configuration and runtime paths. Do not address the running desktop.
+echo "BASELINE_NATIVE_STAGE=launch"
+"$qs_bin" --version
 set +e
-XDG_RUNTIME_DIR="$temp/runtime" QT_QPA_PLATFORM=offscreen timeout --kill-after=3s 20s "$qs_bin" -p "$temp/shell.qml" >"$temp/test.log" 2>&1
+env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$temp/runtime" QT_QPA_PLATFORM=offscreen timeout --kill-after=3s 20s "$qs_bin" -p "$temp/shell.qml" >"$temp/test.log" 2>&1
 rc=$?
 set -e
 cat "$temp/test.log"
-if [[ "$rc" != 0 ]] || grep -q 'BASELINE_NATIVE_FAIL' "$temp/test.log" || ! grep -q 'BASELINE_NATIVE_PASS' "$temp/test.log"; then
+printf 'BASELINE_NATIVE_EXIT=%s\n' "$rc"
+if [[ "$rc" == 124 || "$rc" == 137 ]]; then
+    echo "BASELINE_NATIVE_TIMEOUT=1"
+fi
+if [[ "$rc" != 0 ]] || grep -q 'BASELINE_NATIVE_FAIL' "$temp/test.log" || ! grep -q 'BASELINE_NATIVE_NORMAL_PASS' "$temp/test.log" || ! grep -q 'BASELINE_NATIVE_STOP_PASS' "$temp/test.log" || ! grep -q 'BASELINE_NATIVE_PASS' "$temp/test.log"; then
     echo "BASELINE_NATIVE_RESULT=FAIL" >&2
     exit 1
 fi

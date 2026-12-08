@@ -29,7 +29,7 @@ class TomographFoundation(unittest.TestCase):
             for forbidden in ("Process {", "Timer {", "Quickshell.execDetached", "import Quickshell.Io"):
                 self.assertNotIn(forbidden, source)
         widget = (ROOT / "widgets/TomographW.qml").read_text()
-        self.assertIn("INSTANCE / ACTIVITY / HEALTH // UNKNOWN", widget)
+        self.assertIn("Observation.describe(modelData.id, root.voiceState, root.voiceBusy)", widget)
         self.assertIn("width: root.menuOpen ? panel.width : 0", widget)
 
 if __name__ == "__main__":

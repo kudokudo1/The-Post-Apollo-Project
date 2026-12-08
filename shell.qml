@@ -1782,6 +1782,8 @@ PanelWindow {
         id: tomographWindow
         screen: shellRoot.screen
         frameColor: tomographDock.tomographBorderColor
+        voiceState: hyperVoiceReader.tomographVoiceState
+        voiceBusy: hyperVoiceReader.tomographVoiceBusy
     }
 
     // Projector remains a normal 50px bottom-left dock. Its open state is owned
@@ -1822,7 +1824,7 @@ PanelWindow {
 
     // ===== HYPER VOICE ==========================================
     // Independent masked reader; preserve Power at the far-right corner.
-    HyperVoice {}
+    HyperVoice { id: hyperVoiceReader }
 
     // ===== POWER ================================================
 

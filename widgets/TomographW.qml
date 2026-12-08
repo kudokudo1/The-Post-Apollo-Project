@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "../services/tomograph/ServiceCatalog.js" as Catalog
+import "../services/tomograph/RuntimeObservation.js" as Observation
 
 PanelWindow {
     id: root
@@ -10,6 +11,8 @@ PanelWindow {
     property bool menuOpen: false
     function toggle() { menuOpen = !menuOpen }
     readonly property var catalogRows: Catalog.entries()
+    property string voiceState: ""
+    property var voiceBusy: null
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -138,7 +141,7 @@ PanelWindow {
                                     + "\nOWNER // " + modelData.owner
                                     + "\n" + modelData.detail + "\nRELATIONSHIPS // " + Catalog.relationshipText(modelData)
                                     + "\nDEFINED // SOURCE VERIFIED"
-                                    + "\nINSTANCE / ACTIVITY / HEALTH // UNKNOWN"
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy)
                             }
                         }
                     }

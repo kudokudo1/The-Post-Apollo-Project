@@ -13,6 +13,15 @@ PanelWindow {
     readonly property var catalogRows: Catalog.entries()
     property string voiceState: ""
     property var voiceBusy: null
+    property var killEnabled: null
+    property var snapshotLoading: null
+    property var miniLoading: null
+    property var diagnosticBusy: null
+    property var diagnosticFaulted: null
+    property var archiveBusy: null
+    property var workflowBusy: null
+    property var memoryBusy: null
+    property var memoryWaiting: null
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -141,7 +150,7 @@ PanelWindow {
                                     + "\nOWNER // " + modelData.owner
                                     + "\n" + modelData.detail + "\nRELATIONSHIPS // " + Catalog.relationshipText(modelData)
                                     + "\nDEFINED // SOURCE VERIFIED"
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy)
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting)
                             }
                         }
                     }

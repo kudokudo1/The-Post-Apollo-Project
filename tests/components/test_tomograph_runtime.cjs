@@ -28,3 +28,13 @@ test("shell exposes only lifecycle scalars", () => {
     assert.match(shell,/voiceState: hyperVoiceReader.tomographVoiceState/);
     assert.match(shell,/voiceBusy: hyperVoiceReader.tomographVoiceBusy/);
 });
+
+test("shared service observations preserve scope and uncertainty", () => {
+    assert.equal(p.sharedObservation("kill-store",true).activity,"COLLECTION ENABLED");
+    assert.equal(p.sharedObservation("kill-store",null),null);
+    assert.equal(p.sharedObservation("process-telemetry",null,true,false).instance,"PRIMARY SAMPLER ONLY");
+    assert.equal(p.sharedObservation("process-telemetry",null,false,false).health,"UNKNOWN");
+    assert.equal(p.sharedObservation("cpuplus-diagnostics",null,null,null,true,true,false,true).health,"OWNER REPORTS FAULT");
+    assert.equal(p.sharedObservation("memory-operation",null,null,null,null,null,null,null,true,true).activity,"WAITING FOR AUTH AGENT");
+    assert.equal(p.sharedObservation("memory-operation",null,null,null,null,null,null,null,false,true),null);
+});

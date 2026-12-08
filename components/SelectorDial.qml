@@ -79,6 +79,11 @@ Item {
     property bool interactive: selectorMode === "continuous"
         ? maximumValue > minimumValue
         : options && options.length > 1
+    // Power is visual state, independent of input permission. A real
+    // running operation retains feedback even while rotary input is locked.
+    readonly property bool powered: interactive || (stopwatchFace && stopwatchActive)
+        || (!stopwatchFace && loadingState !== "idle")
+    function lampColor(litColor) { return powered ? litColor : Qt.darker(litColor, 3.0); }
     property bool keyboardSelected: false
     property var keyboardHost: null
 
@@ -104,7 +109,7 @@ Item {
     readonly property bool pointerOverDial: dialHoverHandler.hovered
     property int hoveredOptionIndex: -1
     readonly property bool rotating: dragging || motionActive
-    readonly property real ringGlowStrength: !interactive ? 0.10
+    readonly property real ringGlowStrength: !powered ? 0.0 : !interactive ? 0.10
         : rotating ? 0.95 : dialHovered ? Math.max(0.64,idleRingGlowStrength) : idleRingGlowStrength
 
     readonly property string selectedValue:
@@ -140,8 +145,8 @@ Item {
     width: 136
     height: 160
     activeFocusOnTab: true
-    opacity: interactive || (stopwatchFace && stopwatchActive) ? 1.0 : 0.42
-    Behavior on opacity { NumberAnimation { duration: 125 } }
+    // Do not dim the entire physical instrument. Only its lamps and displays
+    // change with power; the chassis, fasteners and handle remain opaque.
 
     HoverHandler {
         id: dialHoverHandler
@@ -596,9 +601,9 @@ Item {
         font.pixelSize: Math.min(dialRoot.titlePixelSize,Math.max(10,Math.floor(dialRoot.width*0.12)))
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 9
-        color: dialRoot.titleColor
+        color: dialRoot.lampColor(dialRoot.titleColor)
 
-        layer.enabled: true
+        layer.enabled: dialRoot.powered
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: dialRoot.titleColor
@@ -673,7 +678,7 @@ Item {
             color: "#121018"
             border.width: 1
             border.color: "#49414F"
-            layer.enabled: true
+            layer.enabled: dialRoot.powered
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowColor: dialRoot.rotating || dialRoot.dialHovered ? dialRoot.interactionGlowColor : dialRoot.accentColor
@@ -758,9 +763,9 @@ Item {
                 radius: 36
                 color: "transparent"
                 border.width: 2
-                border.color: dialRoot.accentColor
+                border.color: dialRoot.lampColor(dialRoot.accentColor)
                 opacity: dialRoot.loadingState === "idle" ? 1.0 : 0.16
-                layer.enabled: true
+                layer.enabled: dialRoot.powered
                 layer.effect: MultiEffect {
                     shadowEnabled: true
                     shadowColor: dialRoot.accentColor
@@ -834,7 +839,7 @@ Item {
                 anchors.centerIn: parent
                 width: 78
                 height: 78
-                visible: dialRoot.loadingState !== "idle"
+                visible: dialRoot.powered && dialRoot.loadingState !== "idle"
 
                 Canvas {
                     id: progressCanvas
@@ -874,7 +879,7 @@ Item {
                         to: 360
                         duration: 950
                         loops: Animation.Infinite
-                        running: dialRoot.loadingState === "loading"
+                        running: dialRoot.powered && dialRoot.loadingState === "loading"
                                  && dialRoot.loadingProgress < 0
                         onStopped: progressCanvas.rotation = 0
                     }
@@ -919,9 +924,9 @@ Item {
                     y: 2
                     width: 5
                     height: 5
-                    color: dialRoot.markerColor
+                    color: dialRoot.lampColor(dialRoot.markerColor)
 
-                    layer.enabled: true
+                    layer.enabled: dialRoot.powered
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: dialRoot.markerColor
@@ -971,9 +976,9 @@ Item {
                     width: 2
                     height: 5
                     rotation: detentTick.angle - 90
-                    color: detentTick.active ? dialRoot.activeDetentColor : dialRoot.labelColor
+                    color: dialRoot.lampColor(detentTick.active ? dialRoot.activeDetentColor : dialRoot.labelColor)
                     opacity: detentTick.active ? 1.0 : 0.66
-                    layer.enabled: detentTick.active
+                    layer.enabled: dialRoot.powered && detentTick.active
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: dialRoot.activeDetentColor
@@ -1014,14 +1019,14 @@ Item {
                         /^[+-]?\d/.test(dialRoot.optionDisplay(index))
                         ? dialRoot.numericLabelPixelSize
                         : dialRoot.textLabelPixelSize
-                    color: dialRoot.isOptionActive(index)
+                    color: dialRoot.lampColor(dialRoot.isOptionActive(index)
                            ? (dialRoot.selectorMode === "continuous"
                               ? dialRoot.activeDetentColor : dialRoot.markerColor)
-                           : dialRoot.labelColor
+                           : dialRoot.labelColor)
                     style: dialRoot.outlinedOptionLabels ? Text.Outline : Text.Normal
                     styleColor: "#08060D"
 
-                    layer.enabled: true
+                    layer.enabled: dialRoot.powered
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: dialRoot.isOptionActive(optionMark.index)
@@ -1089,6 +1094,7 @@ Item {
                 screwColor: dialRoot.screwColor
                 screwColorStrength: dialRoot.screwColorStrength
                 accentColor: dialRoot.accentColor
+                powered: dialRoot.powered
                 fraction: dialRoot.stopwatchVisualFraction
                 rotationDegrees: dialRoot.stopwatchActive ? 360*boundedFraction : dialRoot.visualAngle+90
                 flash: dialRoot.stopwatchFlash
@@ -1248,14 +1254,14 @@ Item {
             radius: width/2
             color: "transparent"
             border.width:
-                dialRoot.activeFocus || dialRoot.keyboardSelected
+                dialRoot.powered && (dialRoot.activeFocus || dialRoot.keyboardSelected)
                 ? 2 : 0
             border.color:
                 dialRoot.activeFocus
                 ? Colors.magenta
                 : Colors.orange
             opacity:
-                dialRoot.activeFocus || dialRoot.keyboardSelected
+                dialRoot.powered && (dialRoot.activeFocus || dialRoot.keyboardSelected)
                 ? 0.82 : 0.0
         }
     }
@@ -1279,8 +1285,8 @@ Item {
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 9
         color: dialRoot.interactive || dialRoot.readoutGlowEnabled ? dialRoot.readoutColor : Colors.orange
-        opacity: dialRoot.interactive ? 1.0 : 0.78
-        layer.enabled: dialRoot.readoutGlowEnabled && !dialRoot.stopwatchFace
+        opacity: !dialRoot.powered ? 0.32 : dialRoot.interactive ? 1.0 : 0.78
+        layer.enabled: dialRoot.powered && dialRoot.readoutGlowEnabled && !dialRoot.stopwatchFace
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: dialRoot.readoutColor

@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const src=fs.readFileSync("services/hub/NotesJsonWriterBridge.qml","utf8");
 const methods=src.slice(src.indexOf("    function request("),src.indexOf("    Timer {"));
 const results=[],calls=[];
-const ctx={busy:false,worker:{running:false,exec:x=>calls.push(x)},serial:0,dataDirectory:"/tmp/fixture",attachmentCandidateEnabled:false,deadline:{restart(){},stop(){}},Quickshell:{shellPath:x=>x},completed:(...x)=>results.push(x),requestExpected:null,requestRef:null,token:"",operation:"",frame:"",response:"",exited:false,streamed:false,timedOut:false,exitCode:-1};
+const ctx={busy:false,worker:{running:false,exec:x=>calls.push(x)},serial:0,dataDirectory:"/tmp/fixture",attachmentCandidateEnabled:false,activationCandidateEnabled:false,deadline:{restart(){},stop(){}},Quickshell:{shellPath:x=>x},completed:(...x)=>results.push(x),requestExpected:null,requestRef:null,token:"",operation:"",frame:"",response:"",exited:false,streamed:false,timedOut:false,exitCode:-1};
 vm.createContext(ctx);vm.runInContext(methods,ctx);
 const ref="asset:"+"a".repeat(64)+".svg";
 assert.equal(ctx.request("attachment_import","ABSENT",{}),false);
@@ -25,3 +25,17 @@ start("attachment_save","ABSENT","{}");assert.equal(finish({sourceHash:"b".repea
 start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null},{id:"999"}),"RESULT_NOT_CONFIRMED");
 start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null}),"");
 console.log("R1d3e bridge JS lifecycle: correlation, callback ordering, disabled gate, timeout and single flight PASS");
+
+assert.equal(ctx.request("attachment_preflight","ABSENT",null),false);
+ctx.attachmentCandidateEnabled=false;
+ctx.activationCandidateEnabled=true;
+assert.equal(ctx.request("attachment_import","ABSENT",{}),false);
+const info={sourceHash:"ABSENT",attachmentPolicy:"legacy",notes:0,references:0,assets:0,assetBytes:0};
+start("attachment_preflight","ABSENT",null);assert.equal(finish(info),"");
+start("attachment_preflight","ABSENT",null);assert.equal(finish({...info,assets:65}),"RESULT_NOT_CONFIRMED");
+const backupHash="a".repeat(64);
+start("attachment_backup","ABSENT",null);assert.equal(finish({sourceHash:"ABSENT",backupHash,backupBytes:256}),"");
+start("attachment_backup","ABSENT",null);assert.equal(finish({sourceHash:"ABSENT",backupHash,backupBytes:0}),"RESULT_NOT_CONFIRMED");
+start("attachment_activate","ABSENT",backupHash);assert.equal(finish({sourceHash:"ABSENT",attachmentPolicy:"strict",backupHash:"b".repeat(64)}),"RESULT_NOT_CONFIRMED");
+start("attachment_activate","ABSENT",backupHash);assert.equal(finish({sourceHash:"ABSENT",attachmentPolicy:"strict",backupHash}),"");
+console.log("R1d6 activation bridge: independent gate, bounded receipts and exact backup correlation PASS");

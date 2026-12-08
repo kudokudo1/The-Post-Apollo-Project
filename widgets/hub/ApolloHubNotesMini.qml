@@ -21,9 +21,16 @@ Item {
     property bool fullNotebookMode: false
     property bool previewMode: false
     property bool recoveryOpen: false
+    property bool activationOpen: false
+    readonly property bool activationAvailable: fullNotebookMode && notesStore !== null && notesStore.attachmentActivationReady === true
+    onActivationAvailableChanged: if (!activationAvailable) activationOpen=false
+    function openActivation() {
+        if (!visible || !activationAvailable || editorOpen || recoveryOpen || fileBusy || pendingAction!=="" || folderEdit!=="" || notesStore.attachmentBusy || (storeState!=="ready" && storeState!=="empty")) return;
+        activationOpen=true;
+    }
     readonly property bool recoveryAvailable: fullNotebookMode && notesStore !== null && notesStore.attachmentRecoveryReady === true
     onRecoveryAvailableChanged: if (!recoveryAvailable) recoveryOpen=false
-    onNotesStoreChanged: recoveryOpen=false
+    onNotesStoreChanged: {recoveryOpen=false;activationOpen=false;}
     function openRecovery() {
         if (!visible || !recoveryAvailable || editorOpen || fileBusy || pendingAction!=="" || folderEdit!=="" || notesStore.attachmentBusy) return;
         recoveryOpen=true;
@@ -97,7 +104,7 @@ Item {
         notesStore !== null && notesSnapshot !== null
         && notesSnapshot.writable === true
         && (storeState === "ready" || storeState === "empty")
-        && pendingAction === "" && !fileBusy && !recoveryOpen && (!asyncNotebook || !notesStore.busy)
+        && pendingAction === "" && !fileBusy && !recoveryOpen && !activationOpen && (!asyncNotebook || !notesStore.busy)
         && notesStore.attachmentBusy !== true
     readonly property var entries:
         notesSnapshot && Array.isArray(notesSnapshot.items)
@@ -666,6 +673,7 @@ Item {
     onVisibleChanged: {
         if (!visible) {
             recoveryOpen=false;
+            activationOpen=false;
             pendingOpenId = "";
             titleInput.focus = false;
             bodyInput.focus = false;
@@ -689,7 +697,7 @@ Item {
     // List mode: max three recent rows fit the half-width 140px tile.
     Item {
         anchors.fill: parent
-        visible: !notesMini.editorOpen && !notesMini.recoveryOpen
+        visible: !notesMini.editorOpen && !notesMini.recoveryOpen && !notesMini.activationOpen
 
         Row {
             id: listHeader
@@ -705,7 +713,8 @@ Item {
                                 - listReloadButton.width - 2 * parent.spacing
                                 - (importButton.visible ? importButton.width + parent.spacing : 0)
                                 - (graphButton.visible ? graphButton.width + parent.spacing : 0)
-                                - (recoveryButton.visible ? recoveryButton.width + parent.spacing : 0))
+                                - (recoveryButton.visible ? recoveryButton.width + parent.spacing : 0)
+                                - (activationButton.visible ? activationButton.width + parent.spacing : 0))
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 11
@@ -734,6 +743,16 @@ Item {
                 onLeftClicked: notesMini.reloadNotes()
             }
 
+            ActionButton {
+                id: activationButton
+                visible: notesMini.activationAvailable
+                width: visible ? 70 : 0
+                height: parent.height
+                labelPixelSize: 9
+                label: "ENABLE IMG"
+                available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
+                onLeftClicked: notesMini.openActivation()
+            }
             ActionButton {
                 id: recoveryButton
                 visible: notesMini.recoveryAvailable
@@ -1595,6 +1614,17 @@ Item {
                 store: notesMini.notesStore
                 contextActive: notesMini.visible && notesMini.recoveryOpen && notesMini.recoveryAvailable
                 onCloseRequested: notesMini.recoveryOpen=false
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: notesMini.visible && notesMini.activationAvailable && notesMini.activationOpen && !notesMini.editorOpen
+        sourceComponent: Component {
+            NoteAttachmentActivationPanel {
+                store: notesMini.notesStore
+                contextActive: notesMini.visible && notesMini.activationOpen && notesMini.activationAvailable
+                onCloseRequested: notesMini.activationOpen=false
             }
         }
     }

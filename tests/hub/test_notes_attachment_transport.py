@@ -85,3 +85,23 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
     assert call(root,"attachment_recover",h,review["reviewHash"])["error"]=="RECOVERY_REVIEW_CHANGED"
     assert call(root,"attachment_inspect",h,None)["data"]["stages"]==0
 print("R1d4 recovery transport: disabled gate, read-only inspection, stale source and review, confirmed cleanup and replay rejection PASS")
+
+with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
+    root=Path(d)
+    for op,value in (("attachment_preflight",None),("attachment_backup",None),("attachment_activate","0"*64)):
+        assert call(root,op,"ABSENT",value)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
+    assert not list(root.iterdir())
+    marker=root/"attachment-transport.fixture";marker.write_bytes(b"R1d3e disposable transport\n");marker.chmod(0o600)
+    assert call(root,"load",None,None)["ok"]
+    info=call(root,"attachment_preflight","ABSENT",None)["data"]
+    assert info["attachmentPolicy"]=="legacy" and info["notes"]==0
+    assert call(root,"attachment_activate","ABSENT","0"*64)["error"]=="BACKUP_REQUIRED"
+    assert call(root,"attachment_backup","ABSENT",{})["error"]=="INVALID_ATTACHMENT_FRAME"
+    receipt=call(root,"attachment_backup","ABSENT",None)["data"]
+    assert receipt["backupBytes"]>0
+    assert call(root,"attachment_activate","ABSENT","0"*64)["error"]=="BACKUP_CHANGED"
+    result=call(root,"attachment_activate","ABSENT",receipt["backupHash"])
+    assert result["ok"] and result["data"]["attachmentPolicy"]=="strict",result
+    assert call(root,"attachment_preflight","ABSENT",None)["data"]["attachmentPolicy"]=="strict"
+    assert call(root,"attachment_activate","ABSENT",receipt["backupHash"])["error"]=="ATTACHMENT_ALREADY_STRICT"
+print("R1d6 actual activation transport: disabled gate, explicit backup, hash confirmation, persisted strict policy PASS")

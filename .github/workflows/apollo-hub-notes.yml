@@ -11,6 +11,8 @@ on:
       - "scripts/notes/attachment_storage.py"
       - "tests/hub/test_notes_attachment_authority.py"
       - "tests/hub/test_notes_attachment_recovery.py"
+      - "tests/hub/test_notes_attachment_recovery_panel_qt.py"
+      - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
@@ -61,6 +63,8 @@ on:
       - "scripts/notes/attachment_storage.py"
       - "tests/hub/test_notes_attachment_authority.py"
       - "tests/hub/test_notes_attachment_recovery.py"
+      - "tests/hub/test_notes_attachment_recovery_panel_qt.py"
+      - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
@@ -171,3 +175,6 @@ jobs:
 
       - name: Verify durable strict attachment policy
         run: python3 tests/hub/test_notes_attachment_strict.py
+
+      - name: Verify native recovery panel lifecycle
+        run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_recovery_panel_qt.py

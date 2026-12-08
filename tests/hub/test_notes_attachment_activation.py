@@ -164,3 +164,37 @@ with tempfile.TemporaryDirectory() as d:
     proc=subprocess.run([sys.executable,"-I","-B",str(ROOT/"scripts/notes/json_writer_authority.py"),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)
     assert json.loads(proc.stdout)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
     print("R1d7 production admission candidate: strict marker enforcement, restart policy and live transport hold PASS")
+
+# Exercise the exact released CLI path in a disposable copy, never the
+# installed source or operator notebook. The checked-in release stays off.
+with tempfile.TemporaryDirectory() as d:
+    import shutil,sys
+    base=Path(d);root=base/"notebook";root.mkdir()
+    scripts=base/"scripts";shutil.copytree(ROOT/"scripts/notes",scripts)
+    script=scripts/"json_writer_authority.py"
+    source=script.read_text()
+    assert source.count("PRODUCTION_ATTACHMENT_RELEASED=False")==1
+    script.write_text(source.replace("PRODUCTION_ATTACHMENT_RELEASED=False","PRODUCTION_ATTACHMENT_RELEASED=True"))
+    def cli(op,expected=None,value=None):
+        frame={"id":"42","op":op,"expected":expected,"source":value}
+        proc=subprocess.run([sys.executable,"-I","-B",str(script),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)
+        reply=json.loads(proc.stdout)
+        assert reply["id"]=="42" and reply["op"]==op
+        return reply
+    assert cli("attachment_preflight","ABSENT")["error"]=="AUTHORITY_NOT_INITIALIZED"
+    assert cli("load")["data"]["attachmentPolicy"]=="legacy"
+    selected=base/"image.svg";selected.write_bytes(SVG)
+    assert cli("attachment_select","ABSENT",selected.as_uri())["error"]=="ATTACHMENT_NOT_ACTIVATED"
+    assert cli("attachment_import","ABSENT",{})["error"]=="INVALID_ATTACHMENT_FRAME"
+    assert cli("attachment_preflight","ABSENT")["data"]["attachmentPolicy"]=="legacy"
+    receipt=cli("attachment_backup","ABSENT")["data"]
+    assert cli("attachment_activate","ABSENT",receipt["backupHash"])["ok"]
+    assert cli("load")["data"]["attachmentPolicy"]=="strict"
+    ref=cli("attachment_select","ABSENT",selected.as_uri())["data"]["ref"]
+    doc=json.loads(json.dumps(fixtures[-1]))
+    doc["notes"][0]["body"]="![Diagram]("+ref+")"
+    saved=cli("save","ABSENT",json.dumps(doc))
+    assert saved["ok"],saved
+    assert cli("load")["data"]["sourceHash"]==saved["data"]["sourceHash"]
+    assert base64.b64decode(cli("attachment_resolve",None,ref)["data"]["base64"])==SVG
+    print("R1d8 released CLI rehearsal: explicit activation, selection, ordinary save, restart and resolve PASS")

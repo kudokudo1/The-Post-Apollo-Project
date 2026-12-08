@@ -196,6 +196,34 @@ def recover_attachment_candidate(root,expected,*,review_hash=None):
             raise Rejected("SOURCE_CHANGED")
         return attachment_storage.recover_locked(root,attachment_media.validate,review_hash=review_hash)
 
+def strict_preflight_locked(root,raw):
+    """Validate existing notebook and every published asset without cleanup."""
+    model=migration.legacy(raw)[1] if raw is not None else {"notes":[]}
+    count=0
+    total=0
+    with attachment_storage.directory_locked(root) as fd:
+        if fd is not None:
+            items=attachment_storage.inventory_locked(fd)
+            for name in sorted(items):
+                image=attachment_storage.read_locked(fd,name)
+                attachment_media.validate(name.rsplit(".",1)[1],image)
+            count=len(items)
+            total=sum(items.values())
+    attachment_storage.validate_references_locked(root,model,attachment_media.validate)
+    return {"notes":len(model["notes"]),"references":len(attachment_storage.references(model)),
+            "assets":count,"assetBytes":total}
+
+def inspect_strict_attachment_candidate(root,expected):
+    """Candidate inspection; an existing authority must already be initialized."""
+    if not exists(root/OWNER) or not exists(root/LOCK):
+        raise Rejected("AUTHORITY_NOT_INITIALIZED")
+    with ownership(root) as marker,attachment_errors():
+        raw=current(root)
+        if digest(raw)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        return {"sourceHash":expected,"attachmentPolicy":"strict" if marker==STRICT_OWNER else "legacy",
+                **strict_preflight_locked(root,raw)}
+
 def admit_strict_attachment_candidate(root,expected):
     """Offline candidate transition; deliberately not exposed by CLI.
     All existing reserved references must resolve before policy changes.
@@ -205,10 +233,7 @@ def admit_strict_attachment_candidate(root,expected):
         raw=current(root)
         if digest(raw)!=expected:
             raise Rejected("SOURCE_CHANGED")
-        model=migration.legacy(raw)[1] if raw is not None else {"notes":[]}
-        with attachment_storage.directory_locked(root) as fd:
-            if fd is not None: attachment_storage.inventory_locked(fd)
-        attachment_storage.validate_references_locked(root,model,attachment_media.validate)
+        strict_preflight_locked(root,raw)
         if marker!=STRICT_OWNER:
             atomic(root,OWNER,STRICT_OWNER,marker)
         if read_file(root/OWNER,4096,private=True)!=STRICT_OWNER:

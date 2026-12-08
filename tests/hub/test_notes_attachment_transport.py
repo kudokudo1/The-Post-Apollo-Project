@@ -54,3 +54,34 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
 print("R1d3e isolated subprocess transport: correlation, receipts, disabled gate and guarded save PASS")
 
 print("R1d4 ordinary subprocess save: missing and corrupt attachment rejection, valid duplicate PASS")
+
+with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
+    root=Path(d)
+    assert call(root,"attachment_inspect","ABSENT",None)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
+    marker=root/"attachment-transport.fixture";marker.write_bytes(b"R1d3e disposable transport\n");marker.chmod(0o600)
+    r=call(root,"attachment_import","ABSENT",payload)
+    assert r["ok"],r
+    published=root/"assets"/r["data"]["ref"][6:]
+    doc=json.loads(subprocess.check_output(["node",str(ROOT/"tests/hub/notes_record_storage_oracle.cjs")]))[-1]
+    saved=call(root,"save","ABSENT",json.dumps(doc))
+    assert saved["ok"],saved
+    h=saved["data"]["sourceHash"]
+    original=(root/"apollo-hub-notes-v1.json").read_bytes()
+    stage=root/"assets"/(".stage-"+"a"*32)
+    stage.write_bytes(b"interrupted");stage.chmod(0o600)
+    review=call(root,"attachment_inspect",h,None)["data"]
+    assert review["stages"]==1 and review["sourceHash"]==h
+    assert stage.read_bytes()==b"interrupted"
+    assert call(root,"attachment_recover",h,None)["error"]=="INVALID_ATTACHMENT_FRAME"
+    assert call(root,"attachment_recover","ABSENT",review["reviewHash"])["error"]=="SOURCE_CHANGED"
+    stage.write_bytes(b"changed interrupted data")
+    assert call(root,"attachment_recover",h,review["reviewHash"])["error"]=="RECOVERY_REVIEW_CHANGED"
+    assert stage.exists()
+    review=call(root,"attachment_inspect",h,None)["data"]
+    result=call(root,"attachment_recover",h,review["reviewHash"])
+    assert result["ok"] and result["data"]=={"sourceHash":h,"reviewHash":review["reviewHash"],"removedStages":1},result
+    assert not stage.exists() and published.read_bytes()==SVG
+    assert (root/"apollo-hub-notes-v1.json").read_bytes()==original
+    assert call(root,"attachment_recover",h,review["reviewHash"])["error"]=="RECOVERY_REVIEW_CHANGED"
+    assert call(root,"attachment_inspect",h,None)["data"]["stages"]==0
+print("R1d4 recovery transport: disabled gate, read-only inspection, stale source and review, confirmed cleanup and replay rejection PASS")

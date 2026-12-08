@@ -48,6 +48,13 @@ class ArtworkCandidates(unittest.TestCase):
                 tags = {el.tag for el in elements}
                 for tag, requirement in [("text", "font-glyph-parity"), ("mask", "svg-mask"), ("clipPath", "svg-clip")]:
                     self.assertEqual(NS + tag in tags, requirement in e["requirements"])
+                if "explicit-liquid-geometry" in e["requirements"]:
+                    liquid = [el for el in elements if el.get("id") == "liquid-fill"]
+                    self.assertEqual(len(liquid), 1)
+                    self.assertEqual(liquid[0].tag, NS + "path")
+                    self.assertTrue(liquid[0].get("d", "").strip().upper().endswith("Z"))
+                    self.assertNotIn("clip-path", liquid[0].attrib)
+                    self.assertNotIn(NS + "clipPath", tags)
                 for el in elements:
                     self.assertTrue(el.tag.startswith(NS))
                     self.assertNotIn(el.tag, {NS + "script", NS + "foreignObject", NS + "image"})

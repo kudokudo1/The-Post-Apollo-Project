@@ -671,7 +671,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -687,7 +687,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -703,7 +703,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -719,7 +719,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -735,7 +735,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -751,7 +751,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]
@@ -767,7 +767,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-clip",
+        "explicit-liquid-geometry",
         "live-parameter-binding",
         "independent-star-and-semantic-glow"
       ]

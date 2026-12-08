@@ -82,6 +82,9 @@ ShellRoot {
                         && store.graphState.taskMiniHistoryRevision===root.baseline+2,
                         "second census shared read and immutable frame")) return;
                 store.cpuVisible = true;
+                if (!root.check(!store.miniProbeNeeded, "census replaces redundant mini")) return;
+                // Exercise the opt-in mini path (POST_APOLLO_MINI_PROBE=1).
+                store.legacyMiniDemand = true;
                 if (!root.check(store.miniProbeNeeded, "real mini demand")) return;
                 sampler.refreshSnapshot();
                 root.phase = 3;

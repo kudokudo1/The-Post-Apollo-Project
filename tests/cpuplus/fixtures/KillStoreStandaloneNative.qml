@@ -215,6 +215,8 @@ ShellRoot {
     }
 
     function verifyCircularCandidate() {
+        // This fixture exercises the dedicated mini path deliberately.
+        first.store.legacyMiniDemand = true;
         const store = first.store;
         const g = store.graphController;
         const other = store.cpuGraphController;
@@ -258,6 +260,8 @@ ShellRoot {
     }
 
     function verifyStore() {
+        // This fixture exercises the dedicated mini path deliberately.
+        first.store.legacyMiniDemand = true;
         // This fixture retains the legacy contract and then exercises the
         // alternate storage. The actual default is tested in the real fixture.
         first.store.circularMiniCandidateEnabled = false;
@@ -280,7 +284,17 @@ ShellRoot {
         // Real singleton remains disarmed throughout this synthetic test.
         first.store.cpuVisible=true;
         const cpuCadence=first.store.snapshotInterval===600 && first.store.miniProbeNeeded;
+        // Default rule: a 600 ms census makes the 1200 ms mini redundant.
+        first.store.legacyMiniDemand=false;
+        const censusReplacesMini=!first.store.miniProbeNeeded;
         first.store.cpuVisible=false;
+        first.store.donorKillVisible=true;
+        const killCensusReplacesMini=first.store.snapshotInterval===600 && !first.store.miniProbeNeeded;
+        first.store.donorKillVisible=false;
+        first.store.donorFavoritesVisible=true;
+        const coarseFavoritesKeepMini=first.store.snapshotInterval>1200 && first.store.miniProbeNeeded;
+        first.store.donorFavoritesVisible=false;
+        first.store.legacyMiniDemand=true;
         const idleGraphDemand = !first.store.graphVisible
             && !first.graphState.taskMiniHistoryKeepImmutable;
         first.store.donorGraphVisible=true;
@@ -295,7 +309,7 @@ ShellRoot {
         const combiCadence=first.store.snapshotInterval===1800 && first.store.miniProbeNeeded;
         first.store.donorFavoritesVisible=false;
         first.store.donorCombiVisible=false;
-        if (!verifyActionGateway() || !verifyControlCustody() || !verifyReportCustody() || !verifyIndependentDetail() || !verifySession() || !cpuCadence || !resourceCadence || !combiCadence
+        if (!verifyActionGateway() || !verifyControlCustody() || !verifyReportCustody() || !verifyIndependentDetail() || !verifySession() || !cpuCadence || !censusReplacesMini || !killCensusReplacesMini || !coarseFavoritesKeepMini || !resourceCadence || !combiCadence
                 || !cpuGraphDemand || !idleGraphDemand || !donorGraphDemand || !censusDidNotAppend
                 || first.store.collectionEnabled || first.store !== second.store
                 || first.store.telemetry !== second.store.telemetry

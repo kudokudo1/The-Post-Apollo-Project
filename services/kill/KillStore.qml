@@ -34,8 +34,16 @@ Scope {
         favoriteStore.favoriteTaskMetricKeys,
         function() { return root.favoriteStore.favoriteKeys; })
 
+    // The census reads stat+io per PID with read clocks, so while it already
+    // runs at least as often as the 1200 ms mini, the all-row mini probe is
+    // a second read of the same files. History then comes from the census
+    // ring path. FAVORITES without task favorites keeps a coarser census
+    // and still needs the mini. POST_APOLLO_MINI_PROBE=1 restores the
+    // previous demand rule without a revert.
+    property bool legacyMiniDemand: Quickshell.env("POST_APOLLO_MINI_PROBE") === "1"
     readonly property bool miniProbeNeeded:
-        cpuVisible || donorKillVisible || donorFavoritesVisible
+        (cpuVisible || donorKillVisible || donorFavoritesVisible)
+        && (legacyMiniDemand || snapshotInterval > 1200)
     readonly property int snapshotInterval: snapshotCadence(cpuVisible,
         donorResourceVisible, donorKillVisible, donorFavoriteTasksVisible,
         donorCombiVisible, histories.taskMiniPreloadSnapshots,

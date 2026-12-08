@@ -1,0 +1,14 @@
+name: SYSTEM baseline owner lifecycle contracts
+on:
+  pull_request:
+    paths:
+      - 'services/system/BaselinePilotOwner.qml'
+      - 'services/system/BaselineObservationReceiver.js'
+      - 'tests/cpuplus/test_baseline_pilot_owner.cjs'
+      - '.github/workflows/system-baseline-owner.yml'
+jobs:
+  owner-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cpuplus/test_baseline_pilot_owner.cjs tests/cpuplus/test_baseline_observation_receiver.cjs

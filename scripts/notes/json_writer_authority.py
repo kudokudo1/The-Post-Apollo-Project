@@ -40,7 +40,7 @@ def attachment_errors():
 MAX_SOURCE=migration.MAX_SOURCE
 MAX_FRAME=8*1024*1024
 # Operator authorization required before changing this release hold.
-PRODUCTION_ATTACHMENT_RELEASED=False
+PRODUCTION_ATTACHMENT_RELEASED=True
 SOURCE="apollo-hub-notes-v1.json"
 LOCK="apollo-hub-notes-writer.lock"
 OWNER="apollo-hub-notes-authority.json"

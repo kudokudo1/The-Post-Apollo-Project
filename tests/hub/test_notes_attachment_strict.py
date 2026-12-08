@@ -63,3 +63,31 @@ with tempfile.TemporaryDirectory() as d:
     assert call(root,"save",h,json.dumps(doc))["error"]=="MISSING_ASSET"
     assert (root/gate.SOURCE).read_bytes()==raw
     print("R1d4 legacy literal retained; strict admission and additional missing occurrence rejected PASS")
+
+# Run the historical writer from an exact Git object, with its own siblings.
+# CI fetches the pinned historical commit; absence is a test failure.
+OLD="5efd8398c785bade8fc001e3250c3e5079aba5a9"
+with tempfile.TemporaryDirectory() as d:
+    base=Path(d);old=base/"old";old.mkdir();root=base/"notebook";root.mkdir()
+    files=subprocess.check_output(["git","ls-tree","-r","--name-only",OLD,"scripts/notes"],cwd=ROOT,text=True).splitlines()
+    for name in files:
+        if not name.endswith(".py"): continue
+        target=old/Path(name).name
+        target.write_bytes(subprocess.check_output(["git","show",OLD+":"+name],cwd=ROOT))
+    doc=document()
+    h=gate.save(root,"ABSENT",json.dumps(doc))["sourceHash"]
+    ref=gate.import_attachment_candidate(root,h,"svg",SVG)["ref"]
+    doc["notes"][0]["body"]="![Diagram]("+ref+")"
+    h=gate.save(root,h,json.dumps(doc))["sourceHash"]
+    original=(root/gate.SOURCE).read_bytes()
+    def old_call(op,expected,source):
+        frame={"id":"42","op":op,"expected":expected,"source":source}
+        proc=subprocess.run([sys.executable,"-I","-B",str(old/SCRIPT.name),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,timeout=10,check=True)
+        return json.loads(proc.stdout)
+    assert old_call("load",None,None)["ok"]
+    gate.admit_strict_attachment_candidate(root,h)
+    assert old_call("load",None,None)["error"]=="JSON_AUTHORITY_LOCKED"
+    assert old_call("save",h,json.dumps(doc))["error"]=="JSON_AUTHORITY_LOCKED"
+    assert (root/gate.SOURCE).read_bytes()==original
+    assert (root/gate.OWNER).read_bytes()==gate.STRICT_OWNER
+    print("R1d4 exact historical writer: works before strict admission; load and save refused afterward PASS")

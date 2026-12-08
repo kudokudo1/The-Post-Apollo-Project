@@ -1,0 +1,884 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Inventory only; not a weather classifier or activation list.",
+  "viewBox": "0 0 144 128",
+  "expectedStarCount": 19,
+  "defaultRuntimeEligible": false,
+  "excluded": [
+    "T1 lightning",
+    "MW4 lunar weather",
+    "unfinished flood concepts"
+  ],
+  "entries": [
+    {
+      "id": "rain-light",
+      "revision": "R40",
+      "family": "rain",
+      "file": "rain-light.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "rain-moderate",
+      "revision": "R40",
+      "family": "rain",
+      "file": "rain-moderate.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "rain-heavy",
+      "revision": "R40",
+      "family": "rain",
+      "file": "rain-heavy.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "cloud-1",
+      "revision": "C3",
+      "family": "cloud",
+      "file": "cloud-1.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "cloud-2",
+      "revision": "C3",
+      "family": "cloud",
+      "file": "cloud-2.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "cloud-3",
+      "revision": "C3",
+      "family": "cloud",
+      "file": "cloud-3.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sun-uv-low",
+      "revision": "UV",
+      "family": "solar",
+      "file": "sun-uv-low.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sun-uv-moderate",
+      "revision": "UV",
+      "family": "solar",
+      "file": "sun-uv-moderate.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sun-uv-high",
+      "revision": "UV",
+      "family": "solar",
+      "file": "sun-uv-high.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sun-uv-very-high",
+      "revision": "UV",
+      "family": "solar",
+      "file": "sun-uv-very-high.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sun-uv-extreme",
+      "revision": "UV",
+      "family": "solar",
+      "file": "sun-uv-extreme.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "partly-sunny-1-uv-moderate-preview",
+      "revision": "PS6",
+      "family": "partly-sunny",
+      "file": "partly-sunny-1-uv-moderate-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "partly-sunny-2-uv-moderate-preview",
+      "revision": "PS6",
+      "family": "partly-sunny",
+      "file": "partly-sunny-2-uv-moderate-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "partly-sunny-3-uv-moderate-preview",
+      "revision": "PS6",
+      "family": "partly-sunny",
+      "file": "partly-sunny-3-uv-moderate-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-new",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-new.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-waxing-crescent",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-waxing-crescent.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-first-quarter",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-first-quarter.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-waxing-gibbous",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-waxing-gibbous.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-full",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-full.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-waning-gibbous",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-waning-gibbous.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-last-quarter",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-last-quarter.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moon-waning-crescent",
+      "revision": "M2",
+      "family": "lunar",
+      "file": "moon-waning-crescent.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "snow-light",
+      "revision": "S1/S8/S5",
+      "family": "snow",
+      "file": "snow-light.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "snow-moderate",
+      "revision": "S1/S8/S5",
+      "family": "snow",
+      "file": "snow-moderate.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "snow-heavy",
+      "revision": "S1/S8/S5",
+      "family": "snow",
+      "file": "snow-heavy.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "freezing-rain",
+      "revision": "I4",
+      "family": "ice",
+      "file": "freezing-rain.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sleet",
+      "revision": "I4",
+      "family": "ice",
+      "file": "sleet.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "hail",
+      "revision": "I4",
+      "family": "ice",
+      "file": "hail.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "wind",
+      "revision": "W6",
+      "family": "wind-pollen",
+      "file": "wind.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "pollen",
+      "revision": "W6",
+      "family": "wind-pollen",
+      "file": "pollen.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "mist",
+      "revision": "F6A/F6B/F11",
+      "family": "mist-fog",
+      "file": "mist.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "fog",
+      "revision": "F6A/F6B/F11",
+      "family": "mist-fog",
+      "file": "fog.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "fog-dense",
+      "revision": "F6A/F6B/F11",
+      "family": "mist-fog",
+      "file": "fog-dense.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-dash-pathlength",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "haze-light",
+      "revision": "H9",
+      "family": "haze",
+      "file": "haze-light.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "haze-moderate",
+      "revision": "H9",
+      "family": "haze",
+      "file": "haze-moderate.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "haze-dense",
+      "revision": "H9",
+      "family": "haze",
+      "file": "haze-dense.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sand",
+      "revision": "AP14/AP18",
+      "family": "wind-particles",
+      "file": "sand.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "soot",
+      "revision": "AP14/AP18",
+      "family": "wind-particles",
+      "file": "soot.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "dust",
+      "revision": "AP14/AP18",
+      "family": "wind-particles",
+      "file": "dust.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "volcanic-ash",
+      "revision": "AP15",
+      "family": "ash",
+      "file": "volcanic-ash.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "smoke",
+      "revision": "SM10",
+      "family": "smoke",
+      "file": "smoke.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "smoke-dense",
+      "revision": "SM10",
+      "family": "smoke",
+      "file": "smoke-dense.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "tornado",
+      "revision": "HUR09",
+      "family": "rotating-storm",
+      "file": "tornado.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "waterspout",
+      "revision": "HUR09",
+      "family": "rotating-storm",
+      "file": "waterspout.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "svg-mask",
+        "svg-clip",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "hurricane",
+      "revision": "HUR09",
+      "family": "rotating-storm",
+      "file": "hurricane.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "svg-mask",
+        "svg-clip",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "thermometer-preview",
+      "revision": "TH04",
+      "family": "thermometer",
+      "file": "thermometer-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "heat",
+      "revision": "TH15",
+      "family": "heat",
+      "file": "heat.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "heat-extreme",
+      "revision": "TH15",
+      "family": "heat",
+      "file": "heat-extreme.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "cold",
+      "revision": "TH16",
+      "family": "cold-frost",
+      "file": "cold.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "cold-extreme",
+      "revision": "TH16",
+      "family": "cold-frost",
+      "file": "cold-extreme.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "frost",
+      "revision": "TH16",
+      "family": "cold-frost",
+      "file": "frost.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "frost-heavy",
+      "revision": "TH16",
+      "family": "cold-frost",
+      "file": "frost-heavy.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sunrise-preview",
+      "revision": "SR03",
+      "family": "solar-horizon",
+      "file": "sunrise-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "sunset-preview",
+      "revision": "SR03",
+      "family": "solar-horizon",
+      "file": "sunset-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moonrise-preview",
+      "revision": "MR01",
+      "family": "lunar-horizon",
+      "file": "moonrise-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "moonset-preview",
+      "revision": "MR01",
+      "family": "lunar-horizon",
+      "file": "moonset-preview.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-clip",
+        "live-parameter-binding",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "rainbow",
+      "revision": "RB06",
+      "family": "rainbow",
+      "file": "rainbow.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "svg-mask",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "blizzard",
+      "revision": "BL09",
+      "family": "blizzard",
+      "file": "blizzard.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "font-glyph-parity",
+        "independent-star-and-semantic-glow"
+      ]
+    },
+    {
+      "id": "flood-wave",
+      "revision": "FL19",
+      "family": "flood",
+      "file": "flood-wave.svg",
+      "status": "candidate",
+      "runtimeEligible": false,
+      "sourceReadback": "pass",
+      "nativeRender": "pending",
+      "visualParity": "pending",
+      "requirements": [
+        "independent-star-and-semantic-glow"
+      ]
+    }
+  ]
+}

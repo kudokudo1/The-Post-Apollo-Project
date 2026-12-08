@@ -21,6 +21,16 @@ Scope {
     property string sourceHash: ""
     // Production activation requires recovery and mandatory reference validation.
     readonly property bool attachmentImportReady: false
+    signal attachmentRecoveryResult(string operation,var receipt,string error)
+    readonly property bool attachmentRecoveryReady: attachmentImportReady
+    function requestRecoveryInspection() {
+        if (!attachmentRecoveryReady || authority.busy || (storageState!=="ready" && storageState!=="empty")) return false;
+        return authority.request("attachment_inspect",sourceHash,null);
+    }
+    function requestReviewedRecovery(review) {
+        if (!attachmentRecoveryReady || authority.busy || (storageState!=="ready" && storageState!=="empty") || !review || review.sourceHash!==sourceHash || !/^[0-9a-f]{64}$/.test(review.reviewHash) || !Number.isInteger(review.stages) || review.stages<1 || review.stages>128) return false;
+        return authority.request("attachment_recover",sourceHash,review.reviewHash);
+    }
     signal attachmentImported(var receipt,string error)
     signal attachmentResolved(string ref,var receipt,string error)
     property string resolvingAttachment: ""
@@ -149,6 +159,10 @@ Scope {
         dataDirectory: Quickshell.dataDir
         attachmentCandidateEnabled: notes.attachmentImportReady
         onCompleted: function(operation,data,error) {
+            if (operation==="attachment_inspect" || operation==="attachment_recover") {
+                notes.attachmentRecoveryResult(operation,data,error);
+                return;
+            }
             if (operation==="attachment_resolve") {
                 const ref=notes.resolvingAttachment;
                 notes.resolvingAttachment="";

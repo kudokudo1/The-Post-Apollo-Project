@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "kind": "read-only-source-snapshot",
+  "collections": [
+    {
+      "repository": "kudokudo1/Meta-Apollo-Logos-Syntagma",
+      "revision": "d6da5bf1dadc3551fec6533b9881a6366f9a1bf9",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "blob": "70b3934c1bf477e132737ada662178ac4d050815",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "ATLAS/SOURCE-MAP.md",
+          "blob": "18c5a1452d768342c8d1dd014bd59ae9b3a5dbc5",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/README.md",
+          "blob": "4eaad9e950e93f8387e135ef41b095b5787b2144",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/WORKING-WITH-ME.md",
+          "blob": "392ae479232963679233c02cb8a86c055c5158e4",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/AUTHORITY-AND-PERMISSIONS.md",
+          "blob": "57023cba747f8fa10bde50d008c24ccdb2fc798d",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/DEBUGGING-AND-PLANNING.md",
+          "blob": "3f2443550764ce9f16b9eab93baa054d88d97339",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/COMMAND-ENVIRONMENT.md",
+          "blob": "8c98d7f11b7b54797292fe1b98fd026334670dda",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/POST-APOLLO-WORKING-GUIDE.md",
+          "blob": "8f24827b323a5a6205fdbf2f5e5cb5300585812d",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/POST-APOLLO-ICON-GRAMMAR.md",
+          "blob": "10174721a27cc8488c8c8185d61c990ca3f53a28",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/CONTROL-SURFACES.md",
+          "blob": "e150538bc537e4300e1aa19178499176d3630d34",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/DESKTOP-LIFECYCLE.md",
+          "blob": "6c0efda2cefe98918d7e2696e9057012a038a193",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/HOSPITAL-AGENT-PROTOCOL.md",
+          "blob": "800b4121d2ccaa14e250cca0aee61029a7903d69",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/HOSPITAL-ORGANIZATION-PROTOCOL.md",
+          "blob": "53471b164a24819d75e543b5f3a43f0dcd1272d9",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "OPERATE/HOSPITAL-REPORT-PROTOCOL.md",
+          "blob": "2664accccf4fe4afe7962af1e8283d161b630de8",
+          "kind": "document",
+          "classification": "shared-rules-source"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/scope-rail.svg",
+          "blob": "a6a990c36a84de5a70ae5cc8d35baa3c600fbb6c",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/focus-rail.svg",
+          "blob": "1d3aae88088643eaf0f67c5f4ea919765d34f7fa",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/nav-rail.svg",
+          "blob": "c39ea0463921afed82abbd4d9446fee3ab16cded",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/agency-rail.svg",
+          "blob": "0d8bf4f3e39680adf1804cefc9dba6b9d35ce222",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/warning-rail.svg",
+          "blob": "c4652c78ae8fe754f0e5f9016a4cbfd33ee4f166",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/model-rail.svg",
+          "blob": "16e6bf0ad9a901fdf0f2639c1448a497239bc731",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/system-rail.svg",
+          "blob": "f35279b0fe72af5d119d4d1ab600d5424c03972d",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/neutral-rail.svg",
+          "blob": "5a96b07634a015099bf9261c852380740822f1d3",
+          "kind": "asset",
+          "classification": "presentation"
+        }
+      ]
+    },
+    {
+      "repository": "kudokudo1/Meta-Apollo-Logos-How-I-Think",
+      "revision": "43f104c3b842c8a944767a315fa77afbc05777a6",
+      "files": [
+        {
+          "path": "README.md",
+          "blob": "e9fd4d97082885f02786434099af1310dbb58b73",
+          "kind": "document",
+          "classification": "personal-model"
+        },
+        {
+          "path": "HOW-I-THINK-PUBLIC.md",
+          "blob": "22132ff59221993a220b870616c7559ae676b56c",
+          "kind": "document",
+          "classification": "personal-model"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/focus-rail.svg",
+          "blob": "1d3aae88088643eaf0f67c5f4ea919765d34f7fa",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/nav-rail.svg",
+          "blob": "c39ea0463921afed82abbd4d9446fee3ab16cded",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/how-i-think-banner.svg",
+          "blob": "7e1d1186996b19f85b3541722243f1a5e1ff8847",
+          "kind": "asset",
+          "classification": "presentation"
+        }
+      ]
+    },
+    {
+      "repository": "kudokudo1/Meta-Apollo-Logos",
+      "revision": "b23dec8e8c741803e1d3dc7d3be49b3df8ecf534",
+      "files": [
+        {
+          "path": "README.md",
+          "blob": "f65e0c56f59baa573e69331642d2dc0781222930",
+          "kind": "document",
+          "classification": "family-philosophy-source"
+        },
+        {
+          "path": "MODEL/Meta-Apollo-Logos-Principles.md",
+          "blob": "a736da7ac3d9e805dfdf6cb205e015fcc9049afc",
+          "kind": "document",
+          "classification": "family-philosophy-source"
+        },
+        {
+          "path": "MODEL/Repo-Design-Language.md",
+          "blob": "eec27bb89617b79642f8f25a3ad0d3719a4760fb",
+          "kind": "document",
+          "classification": "family-philosophy-source"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/focus-rail.svg",
+          "blob": "b3398628be18b727c9de405612989ecc73c747e6",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/nav-rail.svg",
+          "blob": "a03b5b4214748548cfff630d812ee35633ca7f4f",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/model-rail.svg",
+          "blob": "a25fa0e9266e7a5cfb6ee14647971a477851ee77",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/agency-rail.svg",
+          "blob": "65425ff2949dc21b0c175b760f347f854c56a3f7",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/chassis/system-rail.svg",
+          "blob": "f4558bdd372993efbaeda43eb94e8718a234c2e2",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/meta-apollo-banner.svg",
+          "blob": "afd2e1b77f3ec4aa6caa7a6b1b705dd8106d6db1",
+          "kind": "asset",
+          "classification": "presentation"
+        },
+        {
+          "path": "BUILD/assets/design/meta-apollo-repository-map.svg",
+          "blob": "b2db08caffca9cafadb93f6700a75b71f67abead",
+          "kind": "asset",
+          "classification": "presentation"
+        }
+      ]
+    }
+  ]
+}

@@ -7,25 +7,27 @@ Item {
     property var store: null
     property bool contextActive: false
     property var review: null
+    property bool requestInvalidated: false
     property string phase: "idle"
     property string message: "Inspect interrupted attachment files. Published images are retained."
     readonly property bool busy: phase==="inspecting" || phase==="recovering"
     signal closeRequested()
     function invalidate() {
         review=null;
-        if (!busy) phase="idle";
+        if (busy) requestInvalidated=true;
+        else phase="idle";
     }
     onContextActiveChanged: if(!contextActive) invalidate()
-    onStoreChanged: invalidate()
+    onStoreChanged: {review=null;phase="idle";requestInvalidated=true;}
     function inspect() {
         if (!contextActive || busy || !store || !store.attachmentRecoveryReady) return;
-        review=null;phase="inspecting";message="INSPECTING // NOT CONFIRMED";
+        requestInvalidated=false;review=null;phase="inspecting";message="INSPECTING // NOT CONFIRMED";
         if (!store.requestRecoveryInspection()) {phase="idle";message="INSPECTION NOT STARTED";}
     }
     function recover() {
         if (!contextActive || phase!=="review" || !store || !review || review.sourceHash!==store.sourceHash || review.stages<1) return;
         const confirmed=review;
-        review=null;phase="recovering";message="RECOVERING // NOT CONFIRMED";
+        requestInvalidated=false;review=null;phase="recovering";message="RECOVERING // NOT CONFIRMED";
         if (!store.requestReviewedRecovery(confirmed)) {phase="idle";message="RECOVERY NOT STARTED // INSPECT AGAIN";}
     }
     Connections {
@@ -36,7 +38,7 @@ Item {
             const recovering=panel.phase==="recovering" && operation==="attachment_recover";
             if (!inspecting && !recovering) return;
             panel.phase="idle";panel.review=null;
-            if (!panel.contextActive) {panel.message="CONTEXT CLOSED // INSPECT AGAIN";return;}
+            if (!panel.contextActive || panel.requestInvalidated) {panel.message="CONTEXT CLOSED // INSPECT AGAIN";return;}
             if (error || !receipt) {panel.message=(error||"RESULT NOT CONFIRMED")+" // INSPECT AGAIN";return;}
             if (inspecting && receipt.sourceHash===panel.store.sourceHash) {
                 panel.review=receipt;
@@ -78,7 +80,7 @@ Item {
             spacing: 5
             Button {objectName:"inspectRecovery";text:"INSPECT";enabled:panel.contextActive && !panel.busy && panel.store && !panel.store.attachmentBusy;onClicked:panel.inspect()}
             Button {objectName:"confirmRecovery";text:"RECOVER";enabled:panel.contextActive && panel.phase==="review" && panel.review!==null && panel.store && !panel.store.attachmentBusy;onClicked:panel.recover()}
-            Button {text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
+            Button {objectName:"backRecovery";text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
         }
     }
 }

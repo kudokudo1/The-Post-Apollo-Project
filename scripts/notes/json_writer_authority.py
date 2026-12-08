@@ -151,9 +151,15 @@ def save(root,expected,text,*,attachment_candidate=False):
         previous=current(root)
         if digest(previous)!=expected:
             raise Rejected("SOURCE_CHANGED")
-        if attachment_candidate:
-            with attachment_errors():
+        # Ordinary saves must not introduce unresolved reserved references.
+        # Preserve legacy literal references until explicitly edited; do not
+        # silently grandfather a new occurrence in another note.
+        with attachment_errors():
+            if attachment_candidate:
                 attachment_storage.validate_references_locked(root,model,attachment_media.validate)
+            else:
+                previous_model=migration.legacy(previous)[1] if previous is not None else {"notes":[]}
+                attachment_storage.validate_new_references_locked(root,previous_model,model,attachment_media.validate)
         atomic(root,SOURCE,raw,previous)
         if current(root)!=raw:
             # This may be a committed write. Do not report a clean rejection.

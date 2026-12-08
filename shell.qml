@@ -1780,6 +1780,12 @@ PanelWindow {
     }
     TomographW {
         id: tomographWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: tomographWindow
+            widgetId: "tomograph"
+            displayName: "TOMOGRAPH"
+        }
         screen: shellRoot.screen
         frameColor: tomographDock.tomographBorderColor
         voiceState: hyperVoiceReader.tomographVoiceState

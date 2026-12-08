@@ -8,6 +8,7 @@ const base=path.resolve(__dirname,"../..");
 const dock=fs.readFileSync(path.join(base,"modules/ProjectorDock.qml"),"utf8");
 const panel=fs.readFileSync(path.join(base,"widgets/ProjectorW.qml"),"utf8");
 const shell=fs.readFileSync(path.join(base,"shell.qml"),"utf8");
+const tomograph=fs.readFileSync(path.join(base,"modules/TomographDock.qml"),"utf8");
 const trash=fs.readFileSync(path.join(base,"modules/Trash.qml"),"utf8");
 const tasks=fs.readFileSync(path.join(base,"widgets/TasksW.qml"),"utf8");
 const sizing=fs.readFileSync(path.join(base,"widgets/TasksChassisPolicy.js"),"utf8");
@@ -29,13 +30,17 @@ test("Projector dock binds its open state to one real widget, not a cosmetic pre
     assert.match(panel,/Keys\.onEscapePressed/);
 });
 
-test("Projector stays beside the original Trash dock with no new input stealing",()=>{
+test("Trash, Tomograph and Projector retain eight-pixel gaps and masked dock input",()=>{
     assert.match(trash,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 10/);
     assert.match(trash,/id: trashButton\s+x: 15\s+y: trashArea.height - 60\s+width: 50\s+height: 50/);
-    assert.match(dock,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 73/);
+    assert.match(tomograph,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 73/);
+    assert.match(tomograph,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
+    assert.match(tomograph,/mask: Region\s*\{\s*item: tomographButton/);
+    assert.match(dock,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 131/);
     assert.match(dock,/implicitWidth: 70\s+implicitHeight: 70/);
     assert.match(dock,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
     assert.equal((73+10)-(10+15+50),8);
+    assert.equal((131+10)-(73+10+50),8);
     assert.equal(10+(70-(10+50)),20);
     assert.match(dock,/mask: Region\s*\{\s*item: projectorButton/);
     assert.match(panel,/visible: true/);

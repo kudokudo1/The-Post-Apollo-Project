@@ -19,6 +19,7 @@ Item {
     property alias fake: fake
     QtObject {
         id: fake
+        objectName: "recoveryFake"
         property bool attachmentRecoveryReady: true
         property bool attachmentBusy: false
         property string sourceHash: "ABSENT"
@@ -36,6 +37,7 @@ Item {
     }
     NoteAttachmentRecoveryPanel {
         id: panel
+        objectName: "recoveryPanel"
         anchors.fill: parent
         store: fake
         contextActive: true
@@ -54,7 +56,8 @@ Item {
 assert component.isReady(),[e.toString() for e in component.errors()]
 obj=component.create()
 assert obj is not None,[e.toString() for e in component.errors()]
-panel=obj.property("panel");fake=obj.property("fake")
+panel=obj.findChild(QObject,"recoveryPanel");fake=obj.findChild(QObject,"recoveryFake")
+assert panel is not None and fake is not None
 inspect=obj.findChild(QObject,"inspectRecovery")
 recover=obj.findChild(QObject,"confirmRecovery")
 back=obj.findChild(QObject,"backRecovery")

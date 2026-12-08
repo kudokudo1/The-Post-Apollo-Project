@@ -5,8 +5,7 @@ import "../components"
 
 // PROJECTOR // Standalone bottom-left dock module, immediately beside Trash.
 // The button follows ordinary dock open/close behavior. The window owns
-// its panel frame, resizing and close controls; the contextual dictionary
-// remains empty until operator-authored meanings are available.
+// its panel frame and close controls; service inventory is deferred.
 PanelWindow {
     id: tomographDock
     objectName: "tomographDock"

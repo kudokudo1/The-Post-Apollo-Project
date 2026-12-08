@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell.Wayland
 import "../components"
 
-// PROJECTOR // Standalone bottom-left dock module, immediately beside Trash.
+// PROJECTOR // Standalone bottom-left dock module, immediately beside Tomograph.
 // The button follows ordinary dock open/close behavior. The window owns
 // its panel frame, resizing and close controls; the contextual dictionary
 // remains empty until operator-authored meanings are available.
@@ -23,11 +23,11 @@ PanelWindow {
     }
 
     // Trash's visible 50x50 face occupies screen x=25..75 and ends 20px
-    // above the bottom. Projector begins at x=83: an 8px dock-family gap.
+    // above the bottom. Tomograph begins at x=83; Projector at x=141.
     margins {
         top: 0
         bottom: 10
-        left: 73
+        left: 131
         right: 0
     }
     implicitWidth: 70

@@ -224,6 +224,57 @@ def inspect_strict_attachment_candidate(root,expected):
         return {"sourceHash":expected,"attachmentPolicy":"strict" if marker==STRICT_OWNER else "legacy",
                 **strict_preflight_locked(root,raw)}
 
+ACTIVATION_BACKUP="apollo-hub-notes-attachment-preactivation-v1.json"
+MAX_ACTIVATION_BACKUP=16*1024*1024
+
+def activation_snapshot_locked(root,raw,marker):
+    """Bounded, exact byte snapshot under the existing writer lock."""
+    strict_preflight_locked(root,raw)
+    assets={}
+    with attachment_storage.directory_locked(root) as fd:
+        if fd is not None:
+            for name in sorted(attachment_storage.inventory_locked(fd)):
+                assets[name]=base64.b64encode(attachment_storage.read_locked(fd,name)).decode("ascii")
+    snapshot={"version":1,"sourceHash":digest(raw),
+              "source":None if raw is None else base64.b64encode(raw).decode("ascii"),
+              "owner":base64.b64encode(marker).decode("ascii"),"assets":assets}
+    encoded=(json.dumps(snapshot,sort_keys=True,separators=(",",":"))+"\n").encode("ascii")
+    if len(encoded)>MAX_ACTIVATION_BACKUP:
+        raise Rejected("BACKUP_LIMIT")
+    return encoded
+
+def prepare_attachment_backup_candidate(root,expected):
+    """Explicit offline candidate; no overwrite, no activation."""
+    with ownership(root) as marker,attachment_errors():
+        raw=current(root)
+        if digest(raw)!=expected: raise Rejected("SOURCE_CHANGED")
+        if marker!=JSON_OWNER: raise Rejected("ATTACHMENT_ALREADY_STRICT")
+        encoded=activation_snapshot_locked(root,raw,marker)
+        path=root/ACTIVATION_BACKUP
+        try: migration.exclusive(path,encoded)
+        except FileExistsError: raise Rejected("BACKUP_ALREADY_EXISTS") from None
+        if read_file(path,MAX_ACTIVATION_BACKUP,private=True)!=encoded:
+            raise OSError("backup readback mismatch")
+        return {"sourceHash":expected,"backupHash":digest(encoded),"backupBytes":len(encoded)}
+
+def activate_from_backup_candidate(root,expected,backup_hash):
+    """Offline candidate activation, bound to verified backup and current bytes."""
+    if type(backup_hash) is not str or not re.fullmatch(r"[0-9a-f]{64}",backup_hash):
+        raise Rejected("INVALID_BACKUP_HASH")
+    with ownership(root) as marker,attachment_errors():
+        raw=current(root)
+        if digest(raw)!=expected: raise Rejected("SOURCE_CHANGED")
+        if marker!=JSON_OWNER: raise Rejected("ATTACHMENT_ALREADY_STRICT")
+        backup=read_file(root/ACTIVATION_BACKUP,MAX_ACTIVATION_BACKUP,private=True)
+        if backup is None: raise Rejected("BACKUP_REQUIRED")
+        if digest(backup)!=backup_hash: raise Rejected("BACKUP_CHANGED")
+        if activation_snapshot_locked(root,raw,marker)!=backup:
+            raise Rejected("ACTIVATION_REVIEW_CHANGED")
+        atomic(root,OWNER,STRICT_OWNER,marker)
+        if read_file(root/OWNER,4096,private=True)!=STRICT_OWNER:
+            raise OSError("strict policy readback mismatch")
+        return {"sourceHash":expected,"attachmentPolicy":"strict","backupHash":backup_hash}
+
 def admit_strict_attachment_candidate(root,expected):
     """Offline candidate transition; deliberately not exposed by CLI.
     All existing reserved references must resolve before policy changes.

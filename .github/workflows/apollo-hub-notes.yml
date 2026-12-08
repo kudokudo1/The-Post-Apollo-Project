@@ -173,6 +173,8 @@ jobs:
       - name: Verify actual attachment process interruption recovery
         run: python3 tests/hub/test_notes_attachment_recovery.py
 
+      - name: Fetch pinned historical Notes writer for compatibility test
+        run: git fetch --no-tags --depth=1 origin 5efd8398c785bade8fc001e3250c3e5079aba5a9
       - name: Verify durable strict attachment policy
         run: python3 tests/hub/test_notes_attachment_strict.py
 

@@ -703,22 +703,6 @@ Item {
                 color: "#3D3746"
             }
 
-            Rectangle {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    leftMargin: 14
-                    rightMargin: 14
-                    topMargin: 4
-                }
-
-                height: 2
-                radius: 1
-                color: "#5E5867"
-                opacity: 0.42
-            }
-
             // Deterministic molded-plastic grain. It is deliberately static.
             Canvas {
                 anchors.fill: parent
@@ -802,21 +786,6 @@ Item {
                     color: "#5B5361"
                 }
 
-                Rectangle {
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        top: parent.top
-                        leftMargin: 8
-                        rightMargin: 8
-                        topMargin: 4
-                    }
-
-                    height: 2
-                    radius: 1
-                    color: "#77717D"
-                    opacity: 0.46
-                }
             }
 
             Rectangle {

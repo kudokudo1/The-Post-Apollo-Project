@@ -44,6 +44,7 @@ LOCK="apollo-hub-notes-writer.lock"
 OWNER="apollo-hub-notes-authority.json"
 SQLITE="apollo-hub-notes-v2.sqlite3"
 JSON_OWNER=b'{"version":1,"owner":"JSON"}\n'
+STRICT_OWNER=b'{"version":2,"owner":"JSON","attachments":"strict"}\n'
 
 def digest(raw):
     return "ABSENT" if raw is None else hashlib.sha256(raw).hexdigest()
@@ -117,10 +118,10 @@ def ownership(root):
             migration.sync_dir(root)
             migration.exclusive(root/OWNER,JSON_OWNER)
             marker=JSON_OWNER
-        if marker!=JSON_OWNER or exists(root/SQLITE) or any(
+        if marker not in (JSON_OWNER,STRICT_OWNER) or exists(root/SQLITE) or any(
                 exists(root/(SQLITE+s)) for s in ("-wal","-shm","-journal")):
             raise Rejected("JSON_AUTHORITY_LOCKED")
-        yield
+        yield marker
     finally:
         os.close(fd)
 
@@ -147,13 +148,19 @@ def save(root,expected,text,*,attachment_candidate=False):
     except UnicodeError: raise Rejected("INVALID_SOURCE_UTF8") from None
     # Validate the canonical serialized document independently before replacing.
     _,model=migration.legacy(raw)
-    with ownership(root):
+    with ownership(root) as marker:
         previous=current(root)
         if digest(previous)!=expected:
             raise Rejected("SOURCE_CHANGED")
-        if attachment_candidate:
-            with attachment_errors():
+        # Ordinary saves must not introduce unresolved reserved references.
+        # Preserve legacy literal references until explicitly edited; do not
+        # silently grandfather a new occurrence in another note.
+        with attachment_errors():
+            if attachment_candidate or marker==STRICT_OWNER:
                 attachment_storage.validate_references_locked(root,model,attachment_media.validate)
+            else:
+                previous_model=migration.legacy(previous)[1] if previous is not None else {"notes":[]}
+                attachment_storage.validate_new_references_locked(root,previous_model,model,attachment_media.validate)
         atomic(root,SOURCE,raw,previous)
         if current(root)!=raw:
             # This may be a committed write. Do not report a clean rejection.
@@ -183,9 +190,30 @@ def recover_attachment_candidate(root,expected):
             raise Rejected("SOURCE_CHANGED")
         return attachment_storage.recover_locked(root,attachment_media.validate)
 
+def admit_strict_attachment_candidate(root,expected):
+    """Offline candidate transition; deliberately not exposed by CLI.
+    All existing reserved references must resolve before policy changes.
+    Older writers reject the new owner marker instead of bypassing checks.
+    """
+    with ownership(root) as marker, attachment_errors():
+        raw=current(root)
+        if digest(raw)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        model=migration.legacy(raw)[1] if raw is not None else {"notes":[]}
+        with attachment_storage.directory_locked(root) as fd:
+            if fd is not None: attachment_storage.inventory_locked(fd)
+        attachment_storage.validate_references_locked(root,model,attachment_media.validate)
+        if marker!=STRICT_OWNER:
+            atomic(root,OWNER,STRICT_OWNER,marker)
+        if read_file(root/OWNER,4096,private=True)!=STRICT_OWNER:
+            raise OSError("strict policy readback mismatch")
+        return {"sourceHash":expected,"attachmentPolicy":"strict"}
+
 def freeze_json(root,expected):
     """Offline primitive for future explicit cutover. Not exposed by CLI."""
-    with ownership(root):
+    with ownership(root) as owner_marker:
+        if owner_marker==STRICT_OWNER:
+            raise Rejected("ATTACHMENT_MIGRATION_NOT_READY")
         raw=current(root)
         if digest(raw)!=expected:
             raise Rejected("SOURCE_CHANGED")

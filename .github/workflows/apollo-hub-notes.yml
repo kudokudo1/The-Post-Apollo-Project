@@ -10,6 +10,8 @@ on:
       - "scripts/notes/attachment_media.py"
       - "scripts/notes/attachment_storage.py"
       - "tests/hub/test_notes_attachment_authority.py"
+      - "tests/hub/test_notes_attachment_recovery.py"
+      - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -58,6 +60,8 @@ on:
       - "scripts/notes/attachment_media.py"
       - "scripts/notes/attachment_storage.py"
       - "tests/hub/test_notes_attachment_authority.py"
+      - "tests/hub/test_notes_attachment_recovery.py"
+      - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -161,3 +165,9 @@ jobs:
 
       - name: Verify native attachment READ session lifecycle
         run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_session_qt.py
+
+      - name: Verify actual attachment process interruption recovery
+        run: python3 tests/hub/test_notes_attachment_recovery.py
+
+      - name: Verify durable strict attachment policy
+        run: python3 tests/hub/test_notes_attachment_strict.py

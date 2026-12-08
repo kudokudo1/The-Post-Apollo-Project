@@ -39,6 +39,18 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-r1d3e-",dir="/tmp") as d:
     doc["notes"][0]["body"]="![Missing](asset:"+"0"*64+".svg)"
     assert call(root,"attachment_save",source_hash,json.dumps(doc))["error"]=="MISSING_ASSET"
     assert (root/"apollo-hub-notes-v1.json").read_bytes()==before
+    assert call(root,"save",source_hash,json.dumps(doc))["error"]=="MISSING_ASSET"
+    assert (root/"apollo-hub-notes-v1.json").read_bytes()==before
+    doc["notes"][0]["body"]="![Diagram]("+ref+")\n![Duplicate]("+ref+")"
+    r=call(root,"save",source_hash,json.dumps(doc))
+    assert r["ok"],r
+    source_hash=r["data"]["sourceHash"]
+    before=(root/"apollo-hub-notes-v1.json").read_bytes()
+    (root/"assets"/ref[6:]).write_bytes(b"corrupt")
+    assert call(root,"save",source_hash,json.dumps(doc))["error"]=="ASSET_INTEGRITY"
+    assert (root/"apollo-hub-notes-v1.json").read_bytes()==before
     marker.unlink()
     assert call(root,"attachment_resolve",None,ref)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
 print("R1d3e isolated subprocess transport: correlation, receipts, disabled gate and guarded save PASS")
+
+print("R1d4 ordinary subprocess save: missing and corrupt attachment rejection, valid duplicate PASS")

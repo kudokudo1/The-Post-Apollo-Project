@@ -159,3 +159,28 @@ def recover_locked(root,validate):
         if stages: os.fsync(fd)
         inventory_locked(fd)
         return {"removedStages":len(stages)}
+
+def validate_new_references_locked(root,previous,model,validate):
+    """Legacy-compatible admission: only unchanged old occurrences are exempt.
+
+    Count occurrences per note ID and exact reference. Existing references
+    with a published file are always checked, including during metadata edits.
+    An old missing literal is not promoted to an attachment by this operation.
+    """
+    from collections import Counter
+    def counts(doc):
+        return Counter((note["id"],m[0]) for note in doc["notes"] for m in REF.finditer(note["body"]))
+    old=counts(previous)
+    new=counts(model)
+    refs=references(model)
+    required={ref for (note,ref),n in new.items() if n>old[(note,ref)]}
+    with directory_locked(root) as fd:
+        for ref in sorted(refs):
+            match=REF.fullmatch(ref)
+            name=match[1]+"."+match[2]
+            if ref not in required:
+                if fd is None: continue
+                try: os.stat(name,dir_fd=fd,follow_symlinks=False)
+                except FileNotFoundError: continue
+            raw=read_locked(fd,name)
+            validate(match[2],raw)

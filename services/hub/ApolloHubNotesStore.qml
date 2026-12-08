@@ -21,6 +21,24 @@ Scope {
     property string sourceHash: ""
     // Production activation requires recovery and mandatory reference validation.
     readonly property bool attachmentImportReady: false
+    // Separate disabled candidate gate; activation must not depend on image import.
+    readonly property bool attachmentActivationReady: false
+    signal attachmentActivationResult(string operation,var receipt,string error)
+    function requestActivationInspection() {
+        if (!attachmentActivationReady || authority.busy || (storageState!=="ready" && storageState!=="empty")) return false;
+        return authority.request("attachment_preflight",sourceHash,null);
+    }
+    function requestActivationBackup(review) {
+        if (!attachmentActivationReady || authority.busy || (storageState!=="ready" && storageState!=="empty") ||
+                !review || review.sourceHash!==sourceHash || review.attachmentPolicy!=="legacy") return false;
+        return authority.request("attachment_backup",sourceHash,null);
+    }
+    function requestReviewedActivation(receipt) {
+        if (!attachmentActivationReady || authority.busy || (storageState!=="ready" && storageState!=="empty") ||
+                !receipt || receipt.sourceHash!==sourceHash || typeof receipt.backupHash!=="string" ||
+                !/^[0-9a-f]{64}$/.test(receipt.backupHash)) return false;
+        return authority.request("attachment_activate",sourceHash,receipt.backupHash);
+    }
     signal attachmentRecoveryResult(string operation,var receipt,string error)
     readonly property bool attachmentRecoveryReady: attachmentImportReady
     function requestRecoveryInspection() {
@@ -158,7 +176,12 @@ Scope {
         id: authority
         dataDirectory: Quickshell.dataDir
         attachmentCandidateEnabled: notes.attachmentImportReady
+        activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if (["attachment_preflight","attachment_backup","attachment_activate"].includes(operation)) {
+                notes.attachmentActivationResult(operation,data,error);
+                return;
+            }
             if (operation==="attachment_inspect" || operation==="attachment_recover") {
                 notes.attachmentRecoveryResult(operation,data,error);
                 return;

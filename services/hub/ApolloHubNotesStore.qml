@@ -20,9 +20,11 @@ Scope {
     property var pendingDocument: null
     property string sourceHash: ""
     // Production activation requires recovery and mandatory reference validation.
-    readonly property bool attachmentImportReady: false
+    readonly property bool attachmentProductionReleased: false
+    property string loadedAttachmentPolicy: ""
+    readonly property bool attachmentImportReady: attachmentProductionReleased && loadedAttachmentPolicy==="strict" && (storageState==="ready" || storageState==="empty")
     // Separate disabled candidate gate; activation must not depend on image import.
-    readonly property bool attachmentActivationReady: false
+    readonly property bool attachmentActivationReady: attachmentProductionReleased && loadedAttachmentPolicy==="legacy" && (storageState==="ready" || storageState==="empty")
     signal attachmentActivationResult(string operation,var receipt,string error)
     function requestActivationInspection() {
         if (!attachmentActivationReady || authority.busy || (storageState!=="ready" && storageState!=="empty")) return false;
@@ -107,6 +109,7 @@ Scope {
     function reloadFromDisk() {
         if (storageState === "saving" || authority.busy)
             return false;
+        loadedAttachmentPolicy="";
         storageState="loading";
         errorCode="";
         if (!authority.request("load",null,null)) {
@@ -179,6 +182,7 @@ Scope {
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
             if (["attachment_preflight","attachment_backup","attachment_activate"].includes(operation)) {
+                if (operation==="attachment_activate") notes.loadedAttachmentPolicy="";
                 notes.attachmentActivationResult(operation,data,error);
                 return;
             }
@@ -204,6 +208,7 @@ Scope {
                     notes.errorCode=error||"FILE_LOAD_FAILED";
                     return;
                 }
+                notes.loadedAttachmentPolicy=data.attachmentPolicy;
                 notes.sourceHash=data.sourceHash;
                 if (data.source===null) {
                     notes.document=NotesPolicy.emptyDocument();
@@ -215,6 +220,7 @@ Scope {
             if (operation!=="save" || notes.storageState!=="saving" || !notes.pendingDocument) return;
             if (error!=="" || !data) {
                 notes.pendingDocument=null;
+                notes.loadedAttachmentPolicy="";
                 notes.sourceHash="";
                 notes.storageState="error";
                 notes.errorCode=error||"FILE_SAVE_FAILED";

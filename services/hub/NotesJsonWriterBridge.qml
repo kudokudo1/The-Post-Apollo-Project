@@ -73,7 +73,7 @@ Scope {
                 (data.base64.endsWith("==")?2:data.base64.endsWith("=")?1:0)===(3-data.bytes%3)%3;
         if (typeof data.sourceHash!=="string" || !hash.test(data.sourceHash)) return false;
         if (op==="save" || op==="attachment_save") return data.sourceHash!=="ABSENT";
-        return op==="load" && ((data.source===null && data.sourceHash==="ABSENT") ||
+        return op==="load" && ["legacy","strict"].includes(data.attachmentPolicy) && ((data.source===null && data.sourceHash==="ABSENT") ||
             (typeof data.source==="string" && data.sourceHash!=="ABSENT"));
     }
     function settle() {

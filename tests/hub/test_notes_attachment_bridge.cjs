@@ -23,7 +23,7 @@ start("attachment_resolve",null,ref);assert.equal(finish({ref:ref.replace(/a/g,"
 start("attachment_resolve",null,ref);assert.equal(finish({ref,bytes:3,base64:"YQ=="}),"RESULT_NOT_CONFIRMED");
 start("attachment_save","ABSENT","{}");assert.equal(finish({sourceHash:"b".repeat(64)},{timeout:true}),"RESULT_NOT_CONFIRMED");
 start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null},{id:"999"}),"RESULT_NOT_CONFIRMED");
-start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null}),"");
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null,attachmentPolicy:"legacy"}),"");
 console.log("R1d3e bridge JS lifecycle: correlation, callback ordering, disabled gate, timeout and single flight PASS");
 
 assert.equal(ctx.request("attachment_preflight","ABSENT",null),false);
@@ -39,3 +39,8 @@ start("attachment_backup","ABSENT",null);assert.equal(finish({sourceHash:"ABSENT
 start("attachment_activate","ABSENT",backupHash);assert.equal(finish({sourceHash:"ABSENT",attachmentPolicy:"strict",backupHash:"b".repeat(64)}),"RESULT_NOT_CONFIRMED");
 start("attachment_activate","ABSENT",backupHash);assert.equal(finish({sourceHash:"ABSENT",attachmentPolicy:"strict",backupHash}),"");
 console.log("R1d6 activation bridge: independent gate, bounded receipts and exact backup correlation PASS");
+
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null}),"RESULT_NOT_CONFIRMED");
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null,attachmentPolicy:"unknown"}),"RESULT_NOT_CONFIRMED");
+start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null,attachmentPolicy:"strict"}),"");
+console.log("R1d7 load policy: missing and unknown policy rejected, legacy and strict confirmed PASS");

@@ -133,3 +133,34 @@ with tempfile.TemporaryDirectory() as d:
     assert gate.inspect_strict_attachment_candidate(restored,h)==gate.inspect_strict_attachment_candidate(root,h)
     assert (root/gate.ACTIVATION_BACKUP).read_bytes()==raw
     print("R1d5 disposable restoration: exact notebook and referenced/unreferenced asset reconstruction PASS")
+
+# Exercise production-shaped dispatch directly, without enabling the CLI.
+with tempfile.TemporaryDirectory() as d:
+    root=Path(d)
+    def dispatch(op,expected,source=None):
+        return gate.production_attachment_dispatch(root,{"op":op,"expected":expected,"source":source})
+    refuse(lambda:dispatch("attachment_preflight","ABSENT"),"AUTHORITY_NOT_INITIALIZED")
+    assert not list(root.iterdir())
+    h,ref,doc=setup(root)
+    selected=root/"selected.svg";selected.write_bytes(OTHER)
+    assert gate.load(root,include_policy=True)["attachmentPolicy"]=="legacy"
+    refuse(lambda:dispatch("attachment_select",h,selected.as_uri()),"ATTACHMENT_NOT_ACTIVATED")
+    refuse(lambda:dispatch("attachment_resolve",None,ref),"ATTACHMENT_NOT_ACTIVATED")
+    refuse(lambda:dispatch("attachment_recover",h,"0"*64),"ATTACHMENT_NOT_ACTIVATED")
+    assert dispatch("attachment_preflight",h)["attachmentPolicy"]=="legacy"
+    receipt=dispatch("attachment_backup",h)
+    assert dispatch("attachment_activate",h,receipt["backupHash"])["attachmentPolicy"]=="strict"
+    # New authority process must rediscover policy from the durable marker.
+    frame={"id":"1","op":"load","expected":None,"source":None}
+    import sys
+    proc=subprocess.run([sys.executable,"-I","-B",str(ROOT/"scripts/notes/json_writer_authority.py"),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)
+    reply=json.loads(proc.stdout)
+    assert reply["ok"] and reply["data"]["attachmentPolicy"]=="strict"
+    assert reply["data"]["sourceHash"]==h
+    imported=dispatch("attachment_select",h,selected.as_uri())
+    assert base64.b64decode(dispatch("attachment_resolve",None,imported["ref"])["base64"])==OTHER
+    # Production CLI still refuses access; this branch does not release it.
+    frame={"id":"2","op":"attachment_resolve","expected":None,"source":ref}
+    proc=subprocess.run([sys.executable,"-I","-B",str(ROOT/"scripts/notes/json_writer_authority.py"),str(root)],input=json.dumps(frame)+"\n",text=True,capture_output=True,check=True,timeout=10)
+    assert json.loads(proc.stdout)["error"]=="ATTACHMENT_TRANSPORT_DISABLED"
+    print("R1d7 production admission candidate: strict marker enforcement, restart policy and live transport hold PASS")

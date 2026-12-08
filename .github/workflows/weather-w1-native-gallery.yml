@@ -1,0 +1,66 @@
+name: Weather W1 native candidate gallery
+on:
+  pull_request:
+    paths:
+      - 'BUILD/assets/weather/w1-candidates/**'
+      - 'tests/weather/fixtures/W1ArtworkGalleryNative.qml'
+      - '.github/workflows/weather-w1-native-gallery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:unstable
+    timeout-minutes: 10
+    steps:
+      - name: Install disposable Qt runtime
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 python3 python3-pil fonts-dejavu-core coreutils
+      - uses: actions/checkout@v4
+      - name: Capture native candidate gallery
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(pwd)"
+          work="$(mktemp -d /tmp/weather-w1.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/runtime" "$work/cache" "$work/config"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/assets"
+          cp "$root/tests/weather/fixtures/W1ArtworkGalleryNative.qml" "$work/config/shell.qml"
+          python3 - "$work/config" <<'PY'
+          import json, pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          entries = json.loads((p / "assets/registry.json").read_text())["entries"]
+          ids = [e["id"] for e in entries]
+          assert len(ids) == len(set(ids)) == 59
+          assert all(e["runtimeEligible"] is False for e in entries)
+          (p / "W1GalleryInventory.js").write_text("var ids = " + json.dumps(ids) + ";\n")
+          PY
+          rc=0
+          timeout --signal=TERM --kill-after=3s 40s env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software quickshell --no-color -p "$work/config/shell.qml" > /tmp/weather-w1-gallery.log 2>&1 || rc=$?
+          cat /tmp/weather-w1-gallery.log
+          test "$rc" -eq 0
+          grep -F "W1_GALLERY_PASS // 295_IMAGE_LOADS_5_CAPTURES" /tmp/weather-w1-gallery.log
+          if grep -E 'W1_GALLERY_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign' /tmp/weather-w1-gallery.log; then exit 1; fi
+          python3 - <<'PY'
+          from PIL import Image
+          for size in (24,42,64,96,156):
+              im = Image.open(f"/tmp/weather-w1-gallery-{size}.png").convert("RGB")
+              assert im.size == (1408,1600), (size, im.size)
+              # Exclude labels. Every cell must contain non-background artwork.
+              for i in range(59):
+                  x, y = (i % 8)*176, (i // 8)*200
+                  crop = im.crop((x,y+4,x+176,y+size+4))
+                  assert len(crop.getcolors(maxcolors=1000000)) > 1, (size,i,"blank")
+          PY
+      - name: Preserve native visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-w1-native-gallery
+          path: /tmp/weather-w1-gallery*
+          if-no-files-found: warn
+          retention-days: 14

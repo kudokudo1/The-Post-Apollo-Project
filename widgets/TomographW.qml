@@ -11,6 +11,15 @@ PanelWindow {
     function toggle() { menuOpen = !menuOpen }
     readonly property var catalogRows: Catalog.entries()
     property string selectedServiceId: ""
+    property string selectedDomain: "ALL"
+    readonly property var catalogDomains: Catalog.domains(catalogRows)
+    readonly property var filteredRows: Catalog.filter(catalogRows, selectedDomain)
+    function selectDomain(domain) {
+        if (catalogDomains.indexOf(domain) < 0 || selectedDomain === domain) return;
+        selectedDomain = domain;
+        selectedServiceId = "";
+        catalogPane.flickable.contentY = 0;
+    }
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }
     margins { bottom: 73; left: 15 }
@@ -61,11 +70,38 @@ PanelWindow {
             }
             GohuText {
                 width: parent.width
-                text: root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
+                text: root.filteredRows.length + "/" + root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
                 color: Colors.cyan
                 font.pixelSize: 12
             }
+            Flickable {
+                width: parent.width
+                height: 30
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                contentWidth: domainButtons.implicitWidth
+                contentHeight: height
+                Row {
+                    id: domainButtons
+                    spacing: 5
+                    Repeater {
+                        model: root.menuOpen ? root.catalogDomains : []
+                        delegate: ActionButton {
+                            required property string modelData
+                            width: Math.max(48, modelData.length * 8 + 16)
+                            height: 28
+                            label: modelData.toUpperCase()
+                            accentColor: Colors.cyan
+                            selected: root.selectedDomain === modelData
+                            acceptedButtons: Qt.LeftButton
+                            onLeftClicked: root.selectDomain(modelData)
+                        }
+                    }
+                }
+            }
             NeonScrollPaneV2 {
+                id: catalogPane
                 width: parent.width
                 height: Math.max(0, parent.height - y)
                 contentExtent: catalogContent.implicitHeight
@@ -74,7 +110,7 @@ PanelWindow {
                     width: Math.max(0, parent.width - 24)
                     spacing: 6
                     Repeater {
-                        model: root.menuOpen ? root.catalogRows : []
+                        model: root.menuOpen ? root.filteredRows : []
                         delegate: Column {
                             required property var modelData
                             width: catalogContent.width
@@ -100,7 +136,7 @@ PanelWindow {
                                     + "\nID // " + modelData.id
                                     + "\nSOURCE // " + modelData.source
                                     + "\nOWNER // " + modelData.owner
-                                    + "\n" + modelData.detail
+                                    + "\n" + modelData.detail + "\nRELATIONSHIPS // " + Catalog.relationshipText(modelData)
                                     + "\nDEFINED // SOURCE VERIFIED"
                                     + "\nINSTANCE / ACTIVITY / HEALTH // UNKNOWN"
                             }

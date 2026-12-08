@@ -15,6 +15,8 @@ class TomographCatalog(unittest.TestCase):
             self.assertTrue((ROOT / row["source"]).is_file())
             self.assertTrue(row["owner"])
             self.assertNotIn("state", row)
+            for link in row["relationships"]:
+                self.assertIn(link["marker"], (ROOT / link["source"]).read_text())
             if row["kind"] == "Shared singleton":
                 path = ROOT / row["source"]
                 self.assertIn("pragma Singleton", path.read_text())
@@ -26,8 +28,10 @@ class TomographCatalog(unittest.TestCase):
     def test_view_is_read_only(self):
         source = (ROOT / "widgets/TomographW.qml").read_text()
         self.assertIn("PARTIAL INVENTORY", source)
+        self.assertIn("Catalog.filter(catalogRows, selectedDomain)", source)
+        self.assertIn("Catalog.relationshipText(modelData)", source)
         self.assertIn("INSTANCE / ACTIVITY / HEALTH // UNKNOWN", source)
-        self.assertIn("root.menuOpen ? root.catalogRows : []", source)
+        self.assertIn("root.menuOpen ? root.filteredRows : []", source)
         for forbidden in ("Process {", "Timer {", "Quickshell.Io", "HyperVoiceService {"):
             self.assertNotIn(forbidden, source)
 

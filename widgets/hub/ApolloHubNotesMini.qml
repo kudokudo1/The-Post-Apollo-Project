@@ -23,7 +23,8 @@ Item {
     property bool recoveryOpen: false
     property bool activationOpen: false
     readonly property bool activationAvailable: fullNotebookMode && notesStore !== null && notesStore.attachmentActivationReady === true
-    onActivationAvailableChanged: if (!activationAvailable) activationOpen=false
+    // Keep a submitted activation result visible until the operator leaves.
+    // The panel independently disables requests when its permission is lost.
     function openActivation() {
         if (!visible || !activationAvailable || editorOpen || recoveryOpen || fileBusy || pendingAction!=="" || folderEdit!=="" || notesStore.attachmentBusy || (storeState!=="ready" && storeState!=="empty")) return;
         activationOpen=true;
@@ -1619,11 +1620,11 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: notesMini.visible && notesMini.activationAvailable && notesMini.activationOpen && !notesMini.editorOpen
+        active: notesMini.visible && notesMini.activationOpen && !notesMini.editorOpen
         sourceComponent: Component {
             NoteAttachmentActivationPanel {
                 store: notesMini.notesStore
-                contextActive: notesMini.visible && notesMini.activationOpen && notesMini.activationAvailable
+                contextActive: notesMini.visible && notesMini.activationOpen
                 onCloseRequested: notesMini.activationOpen=false
             }
         }

@@ -1,4 +1,4 @@
-// TM2b: curated source definitions only. No runtime objects or execution authority.
+// TM2c: curated source definitions only. No runtime objects or execution authority.
 // Catalog IDs are Tomograph identifiers, not claims of existing runtime object IDs.
 function entries() {
     return [
@@ -9,7 +9,14 @@ function entries() {
         "source": "services/speech/HyperVoiceService.qml",
         "kind": "Widget-owned",
         "owner": "Cherry / modules/HyperVoice.qml",
-        "detail": "On-demand speech synthesis; eSpeak NG subprocess."
+        "detail": "On-demand speech synthesis; eSpeak NG subprocess.",
+        "relationships": [
+            {
+                "label": "Cherry",
+                "source": "modules/HyperVoice.qml",
+                "marker": "Speech.HyperVoiceService {"
+            }
+        ]
     },
     {
         "id": "process-telemetry",
@@ -18,7 +25,14 @@ function entries() {
         "source": "services/system/ProcessTelemetry.qml",
         "kind": "Measurement service",
         "owner": "Owner mapping not audited",
-        "detail": "Read-only process measurements; not mutation authority."
+        "detail": "Read-only process measurements; not mutation authority.",
+        "relationships": [
+            {
+                "label": "Kill Store",
+                "source": "services/kill/KillStore.qml",
+                "marker": "ProcessTelemetry {"
+            }
+        ]
     },
     {
         "id": "cpuplus-diagnostics",
@@ -27,7 +41,14 @@ function entries() {
         "source": "services/diagnostics/CpuPlusDiagnostics.qml",
         "kind": "Shared singleton",
         "owner": "CPU++ diagnostic session / shell.qml",
-        "detail": "Capture and report owner; separate from diagnostic views."
+        "detail": "Capture and report owner; separate from diagnostic views.",
+        "relationships": [
+            {
+                "label": "Shell diagnostic routing",
+                "source": "shell.qml",
+                "marker": "CpuPlusDiagnostics.pendingReportView"
+            }
+        ]
     },
     {
         "id": "spatial-widget-registry",
@@ -36,7 +57,14 @@ function entries() {
         "source": "services/tesseract/SpatialWidgetRegistry.qml",
         "kind": "Shell-owned registry",
         "owner": "shell.qml / sharedWidgetRegistry",
-        "detail": "Registry of mounted widget registrations; not a service census."
+        "detail": "Registry of mounted widget registrations; not a service census.",
+        "relationships": [
+            {
+                "label": "Shell registry owner",
+                "source": "shell.qml",
+                "marker": "TesseractBackend.SpatialWidgetRegistry {"
+            }
+        ]
     },
     {
         "id": "connections-registry",
@@ -45,7 +73,14 @@ function entries() {
         "source": "services/connections/ConnectionsRegistry.qml",
         "kind": "Shared singleton",
         "owner": "Consumers not yet audited",
-        "detail": "Aggregates selected connection metadata; not credential authority."
+        "detail": "Aggregates selected connection metadata; not credential authority.",
+        "relationships": [
+            {
+                "label": "CPU++ Connections",
+                "source": "widgets/cpuplus/CpuPlusSettingsConnectionsOverviewPane.qml",
+                "marker": "ConnectionsRegistry.entry("
+            }
+        ]
     },
     {
         "id": "apollo-hub-store",
@@ -54,7 +89,14 @@ function entries() {
         "source": "services/hub/ApolloHubStore.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Hub arrangement storage; not live settings or service storage."
+        "detail": "Hub arrangement storage; not live settings or service storage.",
+        "relationships": [
+            {
+                "label": "Apollo Hub",
+                "source": "widgets/ApolloHubW.qml",
+                "marker": "ApolloHubStore.layoutJson"
+            }
+        ]
     },
     {
         "id": "apollo-hub-todo-store",
@@ -63,7 +105,8 @@ function entries() {
         "source": "services/hub/ApolloHubTodoStore.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Local checklist records; not Hospital assignments or calendar."
+        "detail": "Local checklist records; not Hospital assignments or calendar.",
+        "relationships": []
     },
     {
         "id": "apollo-hub-notes-store",
@@ -72,7 +115,8 @@ function entries() {
         "source": "services/hub/ApolloHubNotesStore.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Local notes and explicitly gated attachment operations."
+        "detail": "Local notes and explicitly gated attachment operations.",
+        "relationships": []
     },
     {
         "id": "kill-store",
@@ -81,7 +125,19 @@ function entries() {
         "source": "services/kill/KillStore.qml",
         "kind": "Shared singleton",
         "owner": "Shell / service admission",
-        "detail": "Authoritative runtime KILL store; shell owns service admission."
+        "detail": "Authoritative runtime KILL store; shell owns service admission.",
+        "relationships": [
+            {
+                "label": "App Control",
+                "source": "widgets/AppControlW.qml",
+                "marker": "KillBackend.KillStore."
+            },
+            {
+                "label": "Shell admission",
+                "source": "shell.qml",
+                "marker": "KillBackend.KillStore.collectionEnabled = true"
+            }
+        ]
     },
     {
         "id": "notifications-service",
@@ -90,7 +146,14 @@ function entries() {
         "source": "services/notifications/NotificationsService.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Notification delivery, active notifications and history."
+        "detail": "Notification delivery, active notifications and history.",
+        "relationships": [
+            {
+                "label": "Notifications Hub",
+                "source": "widgets/notifications/NotificationsHubW.qml",
+                "marker": "NotificationsService.maxHistoryEntries"
+            }
+        ]
     },
     {
         "id": "alarm-service",
@@ -99,7 +162,14 @@ function entries() {
         "source": "services/time/AlarmService.qml",
         "kind": "Shared singleton",
         "owner": "Clock alarm owner",
-        "detail": "Single Clock alarm owner; real system time."
+        "detail": "Single Clock alarm owner; real system time.",
+        "relationships": [
+            {
+                "label": "Alarm Pane",
+                "source": "widgets/AlarmPane.qml",
+                "marker": "AlarmService.ringing"
+            }
+        ]
     },
     {
         "id": "memory-operation",
@@ -108,7 +178,14 @@ function entries() {
         "source": "services/memory/MemoryOperation.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Transient authorized memory and swap requests; not a privilege store."
+        "detail": "Transient authorized memory and swap requests; not a privilege store.",
+        "relationships": [
+            {
+                "label": "CPU++ Memory",
+                "source": "widgets/cpuplus/CpuPlusMemoryActuatorPane.qml",
+                "marker": "MemoryOperation.busy"
+            }
+        ]
     },
     {
         "id": "favorites-service",
@@ -117,7 +194,8 @@ function entries() {
         "source": "services/favorites/FavoritesService.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Compatibility membership interface over FavoritesStore."
+        "detail": "Compatibility membership interface over FavoritesStore.",
+        "relationships": []
     },
     {
         "id": "place-registry",
@@ -126,7 +204,8 @@ function entries() {
         "source": "services/location/PlaceRegistry.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Local writer for Home and temporary Explore context."
+        "detail": "Local writer for Home and temporary Explore context.",
+        "relationships": []
     },
     {
         "id": "sound-library-service",
@@ -135,10 +214,21 @@ function entries() {
         "source": "services/sounds/SoundLibraryService.qml",
         "kind": "Shared singleton",
         "owner": "Consumer mapping not yet audited",
-        "detail": "Shared sound library; explicit user actions invoke bounded host."
+        "detail": "Shared sound library; explicit user actions invoke bounded host.",
+        "relationships": []
     }
 ];
 }
 function find(id) {
     return entries().find(row => row.id === id) || null;
+}
+
+function domains(rows) {
+    return ["ALL"].concat(Array.from(new Set(rows.map(row => row.domain))).sort());
+}
+function filter(rows, domain) {
+    return domain === "ALL" ? rows : rows.filter(row => row.domain === domain);
+}
+function relationshipText(row) {
+    return row.relationships.length ? row.relationships.map(link => link.label + " // " + link.source).join("\n") : "NOT YET AUDITED";
 }

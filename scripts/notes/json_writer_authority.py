@@ -424,7 +424,7 @@ def main():
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
-                data=load(root)
+                data=load(root,include_policy=True)
             elif op=="save": data=save(root,req["expected"],req["source"])
             else: data=candidate_transport(root,req)
             reply={"id":token,"op":op,"ok":True,"data":data,"error":""}

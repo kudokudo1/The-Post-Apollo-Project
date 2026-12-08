@@ -2,12 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../services/tomograph/ServiceCatalog.js" as Catalog
 
 PanelWindow {
     id: root
     objectName: "tomographWindow"
     property bool menuOpen: false
     function toggle() { menuOpen = !menuOpen }
+    readonly property var catalogRows: Catalog.entries()
+    property string selectedServiceId: ""
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }
     margins { bottom: 73; left: 15 }
@@ -58,10 +61,52 @@ PanelWindow {
             }
             GohuText {
                 width: parent.width
-                wrapMode: Text.WordWrap
-                text: "Service inventory not connected."
+                text: root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
                 color: Colors.cyan
                 font.pixelSize: 12
+            }
+            NeonScrollPaneV2 {
+                width: parent.width
+                height: Math.max(0, parent.height - y)
+                contentExtent: catalogContent.implicitHeight
+                Column {
+                    id: catalogContent
+                    width: Math.max(0, parent.width - 24)
+                    spacing: 6
+                    Repeater {
+                        model: root.menuOpen ? root.catalogRows : []
+                        delegate: Column {
+                            required property var modelData
+                            width: catalogContent.width
+                            spacing: 4
+                            ActionButton {
+                                width: parent.width
+                                height: 30
+                                label: modelData.label
+                                accentColor: Colors.cyan
+                                selected: root.selectedServiceId === modelData.id
+                                acceptedButtons: Qt.LeftButton
+                                onLeftClicked: root.selectedServiceId =
+                                    selected ? "" : modelData.id
+                            }
+                            GohuText {
+                                width: parent.width
+                                visible: root.selectedServiceId === modelData.id
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                color: Colors.white
+                                font.pixelSize: 12
+                                text: modelData.domain + " // " + modelData.kind
+                                    + "\nID // " + modelData.id
+                                    + "\nSOURCE // " + modelData.source
+                                    + "\nOWNER // " + modelData.owner
+                                    + "\n" + modelData.detail
+                                    + "\nDEFINED // SOURCE VERIFIED"
+                                    + "\nINSTANCE / ACTIVITY / HEALTH // UNKNOWN"
+                            }
+                        }
+                    }
+                }
             }
         }
     }

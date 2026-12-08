@@ -14,5 +14,5 @@ assert.match(finish,/snapshot\.revision!==openedRevision/);
 assert.match(finish,/AttachmentDraft\.insert\(bodyInput\.text,snapshot\.body/);
 assert.match(finish,/bodyInput\.insert\(edit\.offset,edit\.text\)/);
 assert.doesNotMatch(finish,/saveDraft\(|saveNote\(|createNote\(/);
-assert.match(fs.readFileSync("services/hub/ApolloHubNotesStore.qml","utf8"),/readonly property bool attachmentProductionReleased: false/);
+assert.match(fs.readFileSync("services/hub/ApolloHubNotesStore.qml","utf8"),/readonly property bool attachmentProductionReleased: true/);
 console.log("R1d3f draft insertion and disabled editor wiring contracts PASS");

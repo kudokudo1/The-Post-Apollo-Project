@@ -263,6 +263,11 @@ def candidate_transport(root,req):
         if expected is not None: raise Rejected("INVALID_ATTACHMENT_FRAME")
         raw=resolve_attachment_candidate(root,value)
         return {"ref":value,"bytes":len(raw),"base64":base64.b64encode(raw).decode("ascii")}
+    if op=="attachment_recover":
+        if value is not None or type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+            raise Rejected("INVALID_ATTACHMENT_FRAME")
+        result=recover_attachment_candidate(root,expected)
+        return {"sourceHash":expected,**result}
     if op=="attachment_save":
         return save(root,expected,value,attachment_candidate=True)
     raise Rejected("INVALID_ATTACHMENT_FRAME")
@@ -279,7 +284,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select"): return 2
+        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_recover"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2

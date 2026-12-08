@@ -15,6 +15,8 @@ on:
       - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_activation.py"
+      - "tests/hub/test_notes_attachment_activation_panel_qt.py"
+      - "widgets/hub/NoteAttachmentActivationPanel.qml"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -68,6 +70,8 @@ on:
       - "widgets/hub/NoteAttachmentRecoveryPanel.qml"
       - "tests/hub/test_notes_attachment_strict.py"
       - "tests/hub/test_notes_attachment_activation.py"
+      - "tests/hub/test_notes_attachment_activation_panel_qt.py"
+      - "widgets/hub/NoteAttachmentActivationPanel.qml"
       - "tests/hub/test_notes_attachment_transport.py"
       - "scripts/notes/record_migration_rehearsal.py"
       - "scripts/notes/record_storage_candidate.py"
@@ -185,3 +189,6 @@ jobs:
 
       - name: Verify attachment activation backup candidate
         run: python3 tests/hub/test_notes_attachment_activation.py
+
+      - name: Verify native attachment activation panel lifecycle
+        run: /tmp/notes-qt-venv/bin/python tests/hub/test_notes_attachment_activation_panel_qt.py

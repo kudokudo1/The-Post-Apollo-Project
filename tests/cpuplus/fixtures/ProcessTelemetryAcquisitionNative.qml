@@ -79,13 +79,24 @@ ShellRoot {
             } else if (root.phase === 2 && root.miniSettled()) {
                 if (!root.check(root.miniCount===2 && root.exact(root.lastMini),
                         "second real mini delivery")) return;
+                if (!root.check(sampler.telemetryResourceUsage().miniCpuEntries>0,
+                        "mini cache populated")) return;
                 sampler.refreshMiniProbe(root.miniRequest(root.target[1]));
+                sampler.miniCollectionAllowed = false;
+                if (!root.check(sampler.telemetryResourceUsage().miniCpuEntries===0
+                        && sampler.telemetryResourceUsage().miniIoEntries===0,
+                        "inactive mini caches released")) return;
+                sampler.refreshMiniProbe(root.miniRequest(root.target[1]));
+                if (!root.check(sampler.historyRequestSequence===3, "inactive launch refused")) return;
+                sampler.miniCollectionAllowed = true;
                 sampler.historyMode = "ring:snapshot:enabled";
                 sampler.historyMode = "ring:mini:enabled";
                 root.phase = 3;
             } else if (root.phase === 3 && root.miniSettled()) {
-                if (!root.check(root.miniCount===2 && sampler.historyRequestSequence===3,
-                        "stale real delivery suppressed")) return;
+                if (!root.check(root.miniCount===2 && sampler.historyRequestSequence===3
+                        && sampler.telemetryResourceUsage().miniCpuEntries===0
+                        && sampler.telemetryResourceUsage().miniIoEntries===0,
+                        "stale real delivery suppressed and cache remains released")) return;
                 sampler.refreshMiniProbe(root.miniRequest(root.target[1]+1));
                 root.phase = 4;
             } else if (root.phase === 4 && root.miniSettled()) {

@@ -256,12 +256,19 @@ Item {
     pressedContentGlowColor: accentColor
 
     // Media-specific two-plane glow: the root-level rear halo follows CAVA
-    // cyan/orange (magenta on open); the built-in front wash remains magenta.
+    // cyan/orange (magenta on open); the separate front perimeter follows the clef palette.
     // Disable only the original rear halo to prevent double stacking.
     softGlowEnabled: false
     normalDockGlowColor: Colors.magenta
     hoverDockGlowColor: Colors.magenta
     pressedDockGlowColor: Colors.magenta
+
+    // The front perimeter follows the exact clef palette independently of
+    // the rear/wide dock shadows. Preserve the canonical magenta open state.
+    normalBorderGlowColor: artworkAccentColor
+    hoverBorderGlowColor: artworkAccentColor
+    pressedBorderGlowColor: artworkAccentColor
+    openBorderGlowColor: artworkAccentColor
 
     // Do not texture-sample the entire mark or the animated CAVA spectrum.
     // Each static glyph has its own source-attached glow below the artwork.
@@ -324,7 +331,7 @@ Item {
     }
 
     // Strengthen the three *static* symbol shadows without sampling any
-    // moving CAVA bars. Leave the magenta full-width dock wash untouched.
+    // moving CAVA bars. Leave the independent full-width dock shadows untouched.
     SafeDropShadow {
         id: leadingStarsGlow
         safeSource: leadingStars

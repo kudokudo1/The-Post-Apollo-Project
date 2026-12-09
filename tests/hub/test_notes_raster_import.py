@@ -68,3 +68,57 @@ with tempfile.TemporaryDirectory() as d:
         else:raise AssertionError("decoder failure not reported")
     finally:builtins.__import__=original
 print("R2c raster import: actual CLI JPEG/WebP normalization, native Qt pixels, dedup, original source preservation and malformed/animated/oversized/missing-decoder rejection PASS")
+
+# R2d.2: original SVG bytes through production selection and native rendering.
+paint_svg=b'''<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" viewBox="0 0 160 100">
+<defs><linearGradient id="linear"><stop offset="0%" stop-color="#FF00AA"/><stop offset="100%" stop-color="#00D8D8"/></linearGradient><radialGradient id="radial"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FF9900"/></radialGradient></defs>
+<rect x="0" y="0" width="160" height="100" fill="#101018"/>
+<rect x="10" y="10" width="60" height="30" fill="url(#linear)"/>
+<circle cx="120" cy="25" r="20" fill="url(#radial)"/>
+<g transform="translate(60,50)"><rect x="0" y="0" width="20" height="20" fill="#00D8D8"/></g>
+<rect x="110" y="60" width="20" height="20" fill="#FF00AA" transform="rotate(45 120 70)"/>
+</svg>'''
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtCore import QByteArray
+from PySide6.QtGui import QPainter,QColor
+with tempfile.TemporaryDirectory() as d:
+    base=Path(d);root=base/"notes"
+    assert call(root,"load")["ok"]
+    backup=call(root,"attachment_backup","ABSENT")["data"]
+    assert call(root,"attachment_activate","ABSENT",backup["backupHash"])["ok"]
+    selected=base/"paint.svg";selected.write_bytes(paint_svg)
+    result=call(root,"attachment_select","ABSENT",selected.as_uri())
+    assert result["ok"],result
+    ref=result["data"]["ref"]
+    assert ref.endswith(".svg")
+    resolved=call(root,"attachment_resolve",None,ref)["data"]
+    assert base64.b64decode(resolved["base64"])==paint_svg
+    renderer=QSvgRenderer(QByteArray(paint_svg))
+    assert renderer.isValid()
+    canvas=QImage(160,100,QImage.Format.Format_ARGB32);canvas.fill(0)
+    painter=QPainter(canvas);renderer.render(painter);painter.end()
+    assert canvas.pixelColor(12,25).red()>220
+    assert canvas.pixelColor(67,25).green()>190
+    assert canvas.pixelColor(120,25).blue()>220
+    assert canvas.pixelColor(70,60)==QColor("#00D8D8")
+    assert canvas.pixelColor(120,70)==QColor("#FF00AA")
+    assert canvas.pixelColor(111,61)==QColor("#101018")
+    for bad in (
+        paint_svg.replace(b"url(#linear)",b"url(https://example.com/a)"),
+        paint_svg.replace(b"url(#linear)",b"url(#missing)"),
+        paint_svg.replace(b'id="radial"',b'id="linear"'),
+        paint_svg.replace(b'id="linear"',b'id="linear" href="#radial"'),
+        paint_svg.replace(b'offset="100%"',b'offset="110%"'),
+        paint_svg.replace(b'<stop offset="0%"',b'<stop offset="90%"').replace(b'offset="100%"',b'offset="10%"'),
+        paint_svg.replace(b'translate(60,50)',b'scale(100)'),
+        paint_svg.replace(b'translate(60,50)',b'translate(60,50) rotate(2)'),
+        paint_svg.replace(b'<rect x="0" y="0" width="20"',b'<rect transform="rotate(2)" x="0" y="0" width="20"'),
+        paint_svg.replace(b'<defs>',b'<defs><script/>'),
+    ):
+        selected.write_bytes(bad)
+        result=call(root,"attachment_select","ABSENT",selected.as_uri())
+        assert result["error"]=="MEDIA_REJECTED",result
+    assert len(list((root/"assets").iterdir()))==1
+    assert base64.b64decode(call(root,"attachment_resolve",None,ref)["data"]["base64"])==paint_svg
+    assert call(root,"load")["data"]["sourceHash"]=="ABSENT"
+print("R2d.2 local gradient/rigid transform production custody, native Qt pixels, external and nested reference rejection PASS")

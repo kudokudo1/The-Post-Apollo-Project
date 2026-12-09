@@ -67,7 +67,7 @@ PanelWindow {
         radius: tomographButton.radius
         blur: 10
         spread: 3
-        color: Colors.magenta
+        color: Colors.cyan
         opacity: tomographDock.menuOpen ? 0.86 : tomographButton.pressed
             ? 0.60 : tomographButton.hovered ? 0.50 : 0.40
         visible: tomographButton.visible
@@ -79,7 +79,7 @@ PanelWindow {
         z: -3
         radius: tomographButton.radius
         spread: 10
-        color: Colors.magenta
+        color: Colors.cyan
         opacity: tomographDock.menuOpen ? 0.22 : tomographButton.pressed
             ? 0.12 : tomographButton.hovered ? 0.09 : 0.07
         visible: tomographButton.visible
@@ -92,7 +92,7 @@ PanelWindow {
         requested: tomographButton.visible
         lineThickness: tomographButton.activeBorderWidth
         perimeterRadius: tomographButton.radius
-        glowColor: Colors.cyan
+        glowColor: Colors.magenta
         glowOpacity: tomographDock.menuOpen ? 1.0 : tomographButton.pressed
             ? 0.90 : tomographButton.hovered ? 0.80 : 0.70
     }

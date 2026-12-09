@@ -6,10 +6,9 @@ import "../components"
 // clicking it opens the Hub once the shell mounts the paired window.
 DockButton {
     id: dock
-    // Semantic border // TEST: white border, orange glow
+    // Semantic border // white border, matching chassis glow
     borderEnabled: true
     normalBorderColor: Colors.white
-    normalBorderGlowColor: Colors.orange
     borderGlowEnabled: true
     // SwayPX-inspired pilot: brighter halo without widening the border.
     borderWidth: 1

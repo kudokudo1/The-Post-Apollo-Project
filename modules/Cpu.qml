@@ -6,7 +6,7 @@ DockButton {
     id: cpuDock
     // Semantic border // default: existing identity
     borderEnabled: true
-    normalBorderColor: Colors.cyan
+    normalBorderColor: Colors.white
 
     property var cpuPlusWindow
     readonly property bool menuOpen:

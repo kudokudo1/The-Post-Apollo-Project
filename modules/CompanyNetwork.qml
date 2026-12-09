@@ -8,7 +8,7 @@ DockButton {
     id: companyDock
     // Semantic border // yellow over the blue glow
     borderEnabled: true
-    normalBorderColor: Colors.yellow
+    normalBorderColor: Colors.white
 
     property bool menuOpen: false
     signal toggleRequested()

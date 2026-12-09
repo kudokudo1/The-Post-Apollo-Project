@@ -6,7 +6,7 @@ DockButton {
     id: calendarDock
     // Semantic border // default: existing identity
     borderEnabled: true
-    normalBorderColor: Colors.cyan
+    normalBorderColor: Colors.white
 
     implicitHeight: 50
     implicitWidth: 113

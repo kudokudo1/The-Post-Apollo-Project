@@ -20,6 +20,7 @@ ModeButton 1.0 ModeButton.qml
 NeonScrollBar 1.0 NeonScrollBar.qml
 NeonScrollPaneV2 1.0 NeonScrollPaneV2.qml
 DockButton 1.0 DockButton.qml
+DockPerimeterGlow 1.0 DockPerimeterGlow.qml
 ActionButton 1.0 ActionButton.qml
 InformationButton 1.0 InformationButton.qml
 SoulButton 1.0 SoulButton.qml

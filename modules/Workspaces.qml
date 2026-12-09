@@ -18,7 +18,7 @@ Rectangle {
 
     color: Colors.black
     border.width: 1
-    border.color: Colors.cyan
+    border.color: Colors.white
 
     property color inactiveColor: Colors.cyan
     property color activeColor: Colors.orange
@@ -61,6 +61,18 @@ Rectangle {
         radius: workspacesDock.radius
         border.width: workspacesDock.border.width
         border.color: workspacesDock.border.color
+    }
+
+    DockPerimeterGlow {
+        anchors.fill: parent
+        z: 3
+        requested: workspacesDock.visible
+        lineThickness: workspacesDock.border.width
+        perimeterRadius: workspacesDock.radius
+        glowColor: workspacesDockSoftGlow.color
+        glowOpacity: workspacesDockMouse.pressed || workspacesDock.workspacesButtonPressed
+            ? 0.90 : workspacesDockMouse.containsMouse || workspacesDock.workspacesButtonHovered
+            ? 0.80 : 0.70
     }
 
     MouseArea {

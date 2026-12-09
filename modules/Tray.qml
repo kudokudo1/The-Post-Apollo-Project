@@ -21,7 +21,7 @@ Rectangle {
 
     color: Colors.black
     border.width: 1
-    border.color: accentColor
+    border.color: trayMenuOpen ? Colors.magenta : trayButtonPressed || trayButtonHovered ? Colors.orange : Colors.white
     radius: 0
 
     property bool trayButtonPressed: false
@@ -216,6 +216,17 @@ Rectangle {
                  : trayButtonPressed ? 0.12 : trayButtonHovered ? 0.09 : 0.07
 
         color: trayDock.accentColor
+    }
+
+    DockPerimeterGlow {
+        anchors.fill: parent
+        z: 3
+        requested: trayDock.visible
+        lineThickness: trayDock.border.width
+        perimeterRadius: trayDock.radius
+        glowColor: trayDock.accentColor
+        glowOpacity: trayDock.trayMenuOpen ? 1.0 : trayDock.trayButtonPressed
+            ? 0.90 : trayDock.trayButtonHovered ? 0.80 : 0.70
     }
 
     // ===== EMPTY STATE / VISIBLE GOHU LABEL =====================

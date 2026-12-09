@@ -5,10 +5,10 @@ import "../components"
 // TASKS dock launcher. Task storage and sync remain future work.
 DockButton {
     id: tasksDock
-    // Semantic border // notes: white border, cyan glow
+    // Semantic border // notes: white border, blue overglow
     borderEnabled: true
     normalBorderColor: Colors.white
-    normalBorderGlowColor: Colors.cyan
+    normalBorderGlowColor: Colors.blue
 
     implicitHeight: 50
     implicitWidth: Math.max(72, Math.ceil(tasksMark.implicitWidth) + 20)

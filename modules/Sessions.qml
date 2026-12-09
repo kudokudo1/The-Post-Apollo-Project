@@ -6,7 +6,7 @@ DockButton {
     id: sessionsDock
     // Semantic border // default: existing identity
     borderEnabled: true
-    normalBorderColor: Colors.omnitrix
+    normalBorderColor: Colors.white
 
     property var messagingWindow
     readonly property bool menuOpen:

@@ -316,9 +316,8 @@ Rectangle {
         }
     }
 
-    // Bounded transparent outline strokes, above the face and artwork plane.
-    // The center remains transparent even at full intensity; no texture
-    // capture, full-face tint, timer, or shader source lifetime is involved.
+    // Sample only the transparent border outline, never the filled face.
+    // Keep source and effect together for SafeDropShadow's lifetime guard.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
@@ -329,27 +328,30 @@ Rectangle {
             && dockButton.borderGlowSpread > 0
         visible: active
         sourceComponent: Item {
-            readonly property real reach: Math.max(0, Math.min(12,
-                dockButton.borderGlowSpread,
-                (Math.min(width, height) - dockButton.borderWidth - 2) / 2))
-            Repeater {
-                model: 6
-                delegate: Rectangle {
-                    required property int index
-                    readonly property real fraction: (6 - index) / 6
-                    readonly property real extension: parent.reach * fraction
-                    anchors.fill: parent
-                    anchors.margins: -extension
-                    color: "transparent"
-                    radius: dockButton.radius + extension
-                    border.width: dockButton.borderWidth + 2 * extension
-                    border.color: dockButton.activeBorderGlowColor
-                    opacity: Math.min(1, dockButton.borderGlowOpacity)
-                        * [0.07, 0.12, 0.20, 0.34, 0.56, 1.0][index]
-                    antialiasing: true
-                }
+            Rectangle {
+                id: borderGlowSource
+                anchors.fill: parent
+                color: "transparent"
+                radius: dockButton.radius
+                border.width: dockButton.borderWidth
+                border.color: dockButton.activeBorderColor
             }
-            // Keep the authored border line crisp and its own semantic color.
+
+            SafeDropShadow {
+                anchors.fill: borderGlowSource
+                safeSource: borderGlowSource
+                horizontalOffset: 0
+                verticalOffset: 0
+                radius: Math.max(0, Math.min(12, dockButton.borderGlowSpread,
+                    (Math.min(width, height) - dockButton.borderWidth - 2) / 2))
+                samples: 2 * Math.ceil(radius) + 1
+                color: dockButton.activeBorderGlowColor
+                opacity: dockButton.borderGlowOpacity
+                transparentBorder: true
+                requestedVisible: true
+            }
+
+            // Restore the authored line above the sampled effect.
             Rectangle {
                 anchors.fill: parent
                 color: "transparent"

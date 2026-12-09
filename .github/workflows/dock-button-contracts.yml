@@ -29,6 +29,7 @@ on:
       - "tests/components/test_dock_button_contracts.py"
       - "tests/components/test_dock_rear_glow_qt_runtime.py"
       - "tests/components/dock_rear_glow_runtime_harness.qml"
+      - "tests/components/compound_glow/**"
       - "tests/components/test_module_cluster_glow_grammar.py"
       - ".github/workflows/dock-button-contracts.yml"
   pull_request:
@@ -56,6 +57,7 @@ on:
       - "tests/components/test_dock_button_contracts.py"
       - "tests/components/test_dock_rear_glow_qt_runtime.py"
       - "tests/components/dock_rear_glow_runtime_harness.qml"
+      - "tests/components/compound_glow/**"
       - "tests/components/test_module_cluster_glow_grammar.py"
       - ".github/workflows/dock-button-contracts.yml"
 
@@ -98,3 +100,27 @@ jobs:
           python -m pip install "PySide6>=6.10,<6.12"
       - name: Compare rendered face, border and exterior pixels
         run: xvfb-run -a python tests/components/test_dock_rear_glow_qt_runtime.py
+
+  compound-glow-parity:
+    name: Experimental compound glow parity
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: xcb
+      QSG_RHI_BACKEND: opengl
+      QSG_RENDER_LOOP: basic
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      QT_SCALE_FACTOR: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt headless OpenGL dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libegl1 libopengl0 libgl1 libgl1-mesa-dri libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-render-util0
+          python -m pip install "PySide6>=6.10,<6.11"
+      - name: Compile experimental shader
+        run: pyside6-qsb --glsl "100 es,120,150" -o tests/components/compound_glow/compound.frag.qsb tests/components/compound_glow/compound.frag
+      - name: Compare with accepted native renderer
+        run: xvfb-run -a python tests/components/compound_glow/compare.py

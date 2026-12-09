@@ -485,9 +485,10 @@ assert 'blur: frontGlow.reach' in front
 assert 'spread: 0' in front
 assert 'color: dockButton.activeBorderGlowColor' in front
 assert 'opacity: dockButton.borderGlowOpacity' in front
-assert 'color: "transparent"' in front
-assert 'border.width: dockButton.borderWidth' in front
-assert 'border.color: dockButton.activeBorderColor' in front
+assert 'Rectangle {' not in front
+assert 'border.width: borderEnabled ? borderWidth : 0' in COMPONENT
+assert 'border.color: activeBorderColor' in COMPONENT
+assert 'delegate: RectangularShadow {' in front
 assert 'GaussianBlur {' not in front and 'SafeDropShadow {' not in front
 assert 'property int borderGlowSourceWidth' not in COMPONENT
 for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml", "Colors.orange")):

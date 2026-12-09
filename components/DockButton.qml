@@ -317,7 +317,7 @@ Rectangle {
     }
 
     // Native geometry shadows on the four perimeter edges, never the
-    // entire filled face. Keep the original crisp line above this effect.
+    // entire filled face. Composite the light above the authored border.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
@@ -351,13 +351,6 @@ Rectangle {
                     color: dockButton.activeBorderGlowColor
                     opacity: dockButton.borderGlowOpacity
                 }
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                radius: dockButton.radius
-                border.width: dockButton.borderWidth
-                border.color: dockButton.activeBorderColor
             }
         }
     }

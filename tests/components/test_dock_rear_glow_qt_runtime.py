@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                            for x in range(44, 60) for y in range(65, 95)), (
                     "rear glow did not render outside face", opened, tight, wide)
         # Front glow is independent of the accepted rear glow. Its near-edge
-        # band may change, but the central face and authored border must not.
+        # band and border may change, but the central face must not.
         for opened in (False, True):
             assert dock.setProperty("open", opened)
             for rear in (False, True):
@@ -89,7 +89,8 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                         assert rgb(front, x, y) == rgb(baseline, x, y), (
                             "front glow washed center", opened, rear, x, y)
                 for x, y in ((60, 80), (179, 80), (120, 50), (120, 109)):
-                    assert rgb(front, x, y) == rgb(baseline, x, y), "border recolored"
+                    assert rgb(front, x, y) != rgb(baseline, x, y), (
+                        "overglow did not blend over border", opened, rear, x, y)
                 assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
                            for x in range(61, 65)), "no visible inward edge glow"
                 # Reject a solid colored inner outline at full open energy.

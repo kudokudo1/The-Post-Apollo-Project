@@ -23,7 +23,7 @@ for needle, message in (
     ("property color openGlowColor: Colors.magenta", "canonical magenta open glow"),
     ("property real contentGlowOpenOpacity: 1.0", "Git content glow energy"),
     ("property real softGlowOpenOpacity: 0.86", "Git tight halo energy"),
-    ("property real wideGlowOpenOpacity: 0.22", "Git external wide halo energy"),
+    ("property real wideGlowOpenOpacity: 0.22", "Git original wide glow energy"),
     ("property real softGlowSpread: 3", "Git tight halo spread"),
     ("property real wideGlowSpread: 10", "Git wide halo spread"),
     ("signal leftClicked(var mouseEvent)", "left-click contract"),
@@ -420,8 +420,9 @@ for path in ("modules/Clock.qml", "modules/Volumebar.qml"):
     require(source, "0.75", "instrument idle content energy")
     require(source, "0.95", "instrument hover content energy")
 
-# Operator repair: both broad dock halos must stay behind the face.
-for spread, depth in (("softGlowSpread", -1), ("wideGlowSpread", -2)):
+# Restore the pre-border dock compositing order (3042a17a5).
+# Do not conflate historical dock glow with the new optional border effect.
+for spread, depth in (("softGlowSpread", -1), ("wideGlowSpread", 1)):
     assert f"spread: dockButton.{spread}\n        z: {depth}" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 

@@ -62,7 +62,7 @@ painter=QPainter(image);renderer.render(painter);painter.end()
 assert image.pixelColor(160,100)==QColor("#FFFFFF")
 assert image.pixelColor(160,85)==QColor("#FF9900")
 assert image.pixelColor(30,30)==QColor("#101018")
-for bad in (vector.replace(b'M160 76',b'M160'),vector.replace(b'M160 76',b'M160 76 A 5 5 0 0 0 20 20'),vector.replace(b'fill="#FF9900"',b'fill="url(https://example.com/x)"'),vector.replace(b'<circle',b'<circle onclick="alert(1)"',1),vector.replace(b'<circle',b'<image href="file:///etc/passwd"',1),vector.replace(b'<g ',b'<g transform="scale(2)" ',1),b'<!DOCTYPE svg>'+vector):
+for bad in (vector.replace(b'M160 76',b'M160'),vector.replace(b'M160 76',b'M160 76 A 5 5 0 2 0 20 20'),vector.replace(b'fill="#FF9900"',b'fill="url(https://example.com/x)"'),vector.replace(b'<circle',b'<circle onclick="alert(1)"',1),vector.replace(b'<circle',b'<image href="file:///etc/passwd"',1),vector.replace(b'<g ',b'<g transform="scale(2)" ',1),b'<!DOCTYPE svg>'+vector):
     try:media.validate("svg",bad)
     except media.MediaRejected:pass
     else:raise AssertionError("invalid SVG admitted")
@@ -73,3 +73,24 @@ for color,pixel,alpha in ((0,b"\x80",255),(4,b"\x80\x40",64)):
     assert not image.isNull() and image.pixelColor(0,0).alpha()==alpha
     assert abs(image.pixelColor(0,0).red()-128)<=2
 print("R2d expanded vector native pixels, forbidden SVG features and grayscale PNG PASS")
+
+# R2d.3: bounded arc flags/radii and native scale rendering.
+arc=b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path d="M20 50 A30 30 0 0 1 80 50 L80 60 L20 60 Z" fill="#00D8D8"/><rect x="10" y="35" width="10" height="10" transform="scale(2)" fill="#FF00AA"/></svg>'
+media.validate("svg",arc)
+renderer=QSvgRenderer(QByteArray(arc));assert renderer.isValid()
+image=QImage(100,100,QImage.Format.Format_ARGB32);image.fill(0)
+painter=QPainter(image);renderer.render(painter);painter.end()
+assert image.pixelColor(50,35)==QColor("#00D8D8")
+assert image.pixelColor(30,80)==QColor("#FF00AA")
+assert image.pixelColor(50,80).alpha()==0
+for bad in (arc.replace(b"A30 30 0 0 1",b"A30 30 0 2 1"),
+            arc.replace(b"A30 30",b"A-30 30"),
+            arc.replace(b"A30 30",b"A4097 30"),
+            arc.replace(b"0 0 1 80 50",b"0 0 1 80"),
+            arc.replace(b"scale(2)",b"scale(0)"),
+            arc.replace(b"scale(2)",b"scale(8.1)"),
+            arc.replace(b'<rect x="10"',b'<g transform="scale(2)"><rect x="10"').replace(b'</svg>',b'</g></svg>')):
+    try:media.validate("svg",bad)
+    except media.MediaRejected:pass
+    else:raise AssertionError("invalid arc or scale admitted")
+print("R2d.3 native elliptical arc and scaling pixels, malformed flags and compounded scale rejection PASS")

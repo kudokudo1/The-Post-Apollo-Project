@@ -125,7 +125,7 @@ for path, cube, close, compact_w, compact_h in (
 tomograph = (ROOT / "widgets/TomographW.qml").read_text(encoding="utf-8")
 chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
 assert "managed: true" in tomograph and "managedBodyItem: tomographBody" in tomograph
-assert "onCloseRequested: root.menuOpen = false" in tomograph
+assert "onManagedCloseRequested: root.menuOpen = false" in tomograph
 assert tomograph.count("PanelWindow {") == 1
 assert "CrossCloseButton {" not in tomograph and "ResizeCubeButton {" not in tomograph
 assert chrome.count("CrossCloseButton {") == 1 and chrome.count("ResizeCubeButton {") == 1

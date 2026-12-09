@@ -32,6 +32,7 @@ PanelWindow {
     property var todoStorage: null
     property var notesStorage: null
     property var notesAttachmentBusy: null
+    property var placeStorage: null
     // The mapped window survives menu close; history is independent of delegates.
     property var activityBank: null
     property int historyCount: 0
@@ -116,6 +117,7 @@ PanelWindow {
         recordActivity("todoStorage", root.todoStorage);
         recordActivity("notesStorage", root.notesStorage);
         recordActivity("notesAttachmentBusy", root.notesAttachmentBusy);
+        recordActivity("placeStorage", root.placeStorage);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -137,6 +139,7 @@ PanelWindow {
     onTodoStorageChanged: recordActivity("todoStorage", root.todoStorage)
     onNotesStorageChanged: recordActivity("notesStorage", root.notesStorage)
     onNotesAttachmentBusyChanged: recordActivity("notesAttachmentBusy", root.notesAttachmentBusy)
+    onPlaceStorageChanged: recordActivity("placeStorage", root.placeStorage)
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -460,7 +463,7 @@ PanelWindow {
                                     + "\nDEFINED // SOURCE VERIFIED"
                                     + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
                                     + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy)
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage)
                             }
                         }
                     }

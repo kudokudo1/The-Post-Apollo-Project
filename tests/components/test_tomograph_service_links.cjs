@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,9);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,10);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,1);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -54,5 +54,20 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
     assert.equal(C.evidenceLinks("apollo-hub-store").activity,"");
-    assert.equal(H.filters().length,10);
+    assert.equal(H.filters().length,11);
+});
+
+test("place storage is observed without location or sound activation",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {storageObservation};")();
+    const b=H.create();
+    assert.equal(H.append(b,"placeStorage","private address",1),false);
+    assert.equal(H.append(b,"placeStorage","saving",2),true);
+    assert.equal(H.timeline(b,"PLACE").marks.length,1);
+    assert.equal(O.storageObservation("place-registry",null,null,null,"ready").health,"UNKNOWN");
+    assert.equal(O.storageObservation("place-registry",null,null,null,"error").health,"OWNER REPORTS STORAGE ERROR");
+    assert.equal(C.evidenceLinks("sound-library-service").activity,"");
+    const w=read("widgets/TomographW.qml"),s=read("shell.qml");
+    assert.match(s,/placeStorage: PlaceRegistry.storageState/);
+    assert.doesNotMatch(w,/SoundLibraryService|homePlace|effectivePlace/);
 });

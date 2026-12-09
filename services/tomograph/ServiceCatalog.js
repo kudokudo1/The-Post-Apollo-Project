@@ -238,7 +238,7 @@ function evidenceLinks(id) {
     const activity = {
         "hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
         "cpuplus-diagnostics":"DIAG", "kill-store":"KILL",
-        "memory-operation":"MEMORY", "notifications-service":"NOTIFY", "alarm-service":"ALARM", "apollo-hub-todo-store":"TODO", "apollo-hub-notes-store":"NOTES"
+        "memory-operation":"MEMORY", "notifications-service":"NOTIFY", "alarm-service":"ALARM", "apollo-hub-todo-store":"TODO", "apollo-hub-notes-store":"NOTES", "place-registry":"PLACE"
     };
     return {
         activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",

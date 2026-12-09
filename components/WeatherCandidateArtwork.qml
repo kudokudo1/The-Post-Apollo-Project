@@ -12,6 +12,20 @@ Item {
     readonly property string candidate: CandidatePolicy.select(conditionState, reading, cycle, legacyMode)
     readonly property bool available: candidate !== "" && image.status === Image.Ready
     visible: available
+    // White halo is a separate vector plane behind the original drawing.
+    // The original foreground masks/occlusion and semantic inks stay intact.
+    Image {
+        id: starGlow
+        anchors.fill: parent
+        source: artwork.candidate !== ""
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/white-stars.svg")
+            : ""
+        fillMode: Image.PreserveAspectFit
+        sourceSize.width: image.sourceSize.width
+        sourceSize.height: image.sourceSize.height
+        asynchronous: true
+        visible: artwork.available && status === Image.Ready
+    }
     Image {
         id: image
         anchors.fill: parent

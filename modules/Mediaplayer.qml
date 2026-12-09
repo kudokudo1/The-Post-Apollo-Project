@@ -197,14 +197,15 @@ Item {
     readonly property bool mpdOnline: playbackState !== "offline"
     readonly property bool mpdPlaying: playbackState === "playing"
 
-    // Both the note image and the shared Media glow accent follow the CAVA
-    // playback palette: MPD playing = cool cyan; idle = warm orange.
+    // The rear and bright note illumination follow the CAVA
+    // playback palette: MPD playing = cool cyan; idle = warm orange. Front artwork is blue.
     // The canonical open-state highlight remains magenta.
     readonly property color accentColor: mpdPlaying ? Colors.cyan : Colors.orange
     // Appearance-only open priority: opening the deck magenta-energizes all
     // stars, clef, CAVA cores, individual halos and CAVA ambient light.
     // Keep accentColor tied to playback for normal/closed presentation.
     readonly property color artworkAccentColor: open ? Colors.magenta : accentColor
+    readonly property color frontAccentColor: open ? Colors.magenta : (mpdPlaying ? Colors.blue : Colors.orange)
 
     // Share one vertical palette among all 20 bars and both existing halos.
     // Qt Quick GradientStop positions run top (0) to bottom (1).
@@ -249,7 +250,7 @@ Item {
     hoverForegroundColor: Colors.white
     pressedForegroundColor: Colors.white
 
-    // The static stars/clef cluster follows the same accent as CAVA.
+    // The existing content glow defaults follow the bright illumination palette.
     // The DockButton's canonical open-magenta priority still applies.
     normalContentGlowColor: accentColor
     hoverContentGlowColor: accentColor
@@ -265,10 +266,10 @@ Item {
 
     // The front perimeter follows the exact clef palette independently of
     // the rear/wide dock shadows. Preserve the canonical magenta open state.
-    normalBorderGlowColor: artworkAccentColor
-    hoverBorderGlowColor: artworkAccentColor
-    pressedBorderGlowColor: artworkAccentColor
-    openBorderGlowColor: artworkAccentColor
+    normalBorderGlowColor: frontAccentColor
+    hoverBorderGlowColor: frontAccentColor
+    pressedBorderGlowColor: frontAccentColor
+    openBorderGlowColor: frontAccentColor
 
     // Do not texture-sample the entire mark or the animated CAVA spectrum.
     // Each static glyph has its own source-attached glow below the artwork.
@@ -291,7 +292,7 @@ Item {
         radius: height / 2
         blur: mediaDock.contentGlowRadius + 4
         spread: 0
-        color: mediaDock.artworkAccentColor
+        color: mediaDock.frontAccentColor
         opacity: mediaDock.softGlowOpacity
         z: 0
     }
@@ -325,7 +326,7 @@ Item {
         radius: height / 2
         blur: mediaDock.contentGlowRadius + 4
         spread: 0
-        color: mediaDock.artworkAccentColor
+        color: mediaDock.frontAccentColor
         opacity: mediaDock.softGlowOpacity
         z: 0
     }
@@ -345,7 +346,7 @@ Item {
         samples: mediaDock.contentGlowSamples + 6
         requestedVisible: true
         opacity: Math.min(1.0, mediaDock.contentGlowOpacity + 0.18)
-        color: mediaDock.artworkAccentColor
+        color: mediaDock.frontAccentColor
         transparentBorder: true
         z: 0
     }
@@ -381,7 +382,7 @@ Item {
         samples: mediaDock.contentGlowSamples + 6
         requestedVisible: true
         opacity: Math.min(1.0, mediaDock.contentGlowOpacity + 0.18)
-        color: mediaDock.artworkAccentColor
+        color: mediaDock.frontAccentColor
         transparentBorder: true
         z: 0
     }
@@ -401,7 +402,7 @@ Item {
 
         // Musical-symbol font fallback is not reliable on the operator's Qt
         // runtime (including the previous plain-text attempt). Bundle a
-        // two static PNG color variants from our SVG source. Follow the same
+        // static image color variants from our SVG source. Follow the same
         // MPD playing state as CAVA's accent, without a runtime tint shader.
         // Keep the whole mark's magenta glow separate from the animated bars.
         Row {
@@ -434,7 +435,7 @@ Item {
                 source: mediaDock.open
                     ? Qt.resolvedUrl("../assets/media/treble-clef.png")
                     : mediaDock.mpdPlaying
-                      ? Qt.resolvedUrl("../assets/media/treble-clef-cyan.png")
+                      ? Qt.resolvedUrl("../assets/media/treble-clef-blue.svg")
                       : Qt.resolvedUrl("../assets/media/treble-clef-orange.png")
                 sourceSize: Qt.size(45, 102)
                 fillMode: Image.PreserveAspectFit

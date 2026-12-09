@@ -6,6 +6,7 @@ import "../services/prism/SoulOrigins.js" as Origins
 Item {
     id: reader
     objectName: "prismSoulReader"
+    signal knowledgeRequested()
     property string subjectId: "orange"
     readonly property var entry: Origins.subject(subjectId)
     property bool expanded: true
@@ -160,6 +161,15 @@ Item {
                             Keys.onReturnPressed: reader.selectChapter(modelData.id)
                             Keys.onSpacePressed: reader.selectChapter(modelData.id)
                         }
+                    }
+                    ActionButton {
+                        width: chapters.width
+                        height: 36
+                        label: "DOCUMENTS"
+                        visible: reader.subjectId === "artifact"
+                        accentColor: Colors.orange
+                        acceptedButtons: Qt.LeftButton
+                        onLeftClicked: reader.knowledgeRequested()
                     }
                     ActionButton {
                         width: chapters.width

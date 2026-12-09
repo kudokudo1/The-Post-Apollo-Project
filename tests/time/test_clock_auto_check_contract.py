@@ -151,7 +151,9 @@ class ClockAutoReferenceContracts(unittest.TestCase):
         self.assertIn("Math.floor(", DIAL)
         self.assertIn("numericReferenceValues.indexOf(numericValue) < 0", DIAL)
         self.assertIn("property color activeDetentColor: Colors.orange", DIAL)
-        self.assertIn("color: detentTick.active ? dialRoot.activeDetentColor : dialRoot.labelColor", DIAL)
+        # The shared lamp wrapper preserves semantic colors and dims when off.
+        self.assertIn("color: dialRoot.lampColor(detentTick.active ? dialRoot.activeDetentColor : dialRoot.labelColor)", DIAL)
+        self.assertIn("function lampColor(litColor) { return powered ? litColor : Qt.darker(litColor, 3.0); }", DIAL)
         # The ratchet retains the special 1H endpoint, then 6H multiples.
         stops = [1] + list(range(6, 169, 6))
         self.assertEqual(stops[:4], [1, 6, 12, 18])

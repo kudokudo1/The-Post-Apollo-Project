@@ -98,14 +98,27 @@ test("Projector inherits Trash's actual 165-pixel vertical reserve",()=>{
     }
 });
 
-test("Full Projector uses standard window controls but claims no invented dictionary",()=>{
+test("Full Projector uses standard controls and source-backed help navigation",()=>{
     assert.match(panel,/WindowPanelFrame\s*\{/);
     assert.match(panel,/ResizeCubeButton\s*\{/);
     assert.match(panel,/CloseButton\s*\{/);
     assert.match(panel,/borderWidth: 1/);
     assert.match(panel,/PrismHelpContent\s*\{/);
     const help=fs.readFileSync(path.join(base,"widgets/PrismHelpContent.qml"),"utf8");
-    assert.match(help,/NO DEFINITIONS YET/);
+    assert.match(help,/import "\.\.\/services\/prism\/PrismAtlas\.js" as PrismAtlas/);
+    assert.match(help,/readonly property var selectedGuide: PrismAtlas\.guideFor\(guideKey\)/);
+    assert.match(help,/if \(!PrismAtlas\.guideFor\(key\) \|\| key === guideKey\) return;/);
+    assert.match(help,/text: help\.selectedGuide \? help\.selectedGuide\.detail : ""/);
+    const atlas=vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(base,"services/prism/PrismAtlas.js"),"utf8").replace(/^\s*\.pragma library\s*/,""),atlas);
+    assert.equal(atlas.guideFor("__unknown__"),null);
+    assert.equal(atlas.guideFor("constructor"),null);
+    const entries=atlas.guideEntries();
+    assert.ok(entries.length>0);
+    for(const entry of entries) {
+        assert.ok(entry && entry.key && entry.title && entry.path && entry.purpose && entry.detail);
+        for(const key of entry.related) assert.ok(atlas.guideFor(key),"missing related guide "+key);
+    }
     assert.doesNotMatch(help,/\b(?:PanelWindow|Process|FileView|Popup|Timer)\s*\{/);
     assert.doesNotMatch(panel,/\b(?:Process|FileView|Popup|Timer)\s*\{/);
     assert.doesNotMatch(dock,/(?:save|remove|delete|trash|burn)\s*\(/);

@@ -10,6 +10,7 @@ DockButton {
     borderEnabled: true
     normalBorderColor: Colors.white
     normalBorderGlowColor: Colors.orange
+    borderGlowEnabled: true
 
     property bool menuOpen: false
     signal toggleRequested()

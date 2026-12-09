@@ -83,9 +83,7 @@ Rectangle {
     property color pressedBorderColor: Colors.magenta
     property color openBorderColor: Colors.magenta
 
-    // Independent border-effect gate. Keep the visible line while isolating
-    // the new sampled-border effect from the established dock halo planes.
-    // Default off until native pixel verification establishes a clean renderer.
+    // Independent optional front perimeter glow; never a filled-face wash.
     property bool borderGlowEnabled: false
 
     // The glow sampled from the border line. Idle may differ from the line
@@ -95,7 +93,8 @@ Rectangle {
     property color pressedBorderGlowColor: pressedBorderColor
     property color openBorderGlowColor: openBorderColor
 
-    // ActionButton perimeter numbers (normal face).
+    // ActionButton perimeter strengths, independent of rear chassis energy.
+    property real borderGlowSpread: 4
     property real borderGlowIdleOpacity: 0.22
     property real borderGlowHoverOpacity: 0.56
     property real borderGlowPressedOpacity: 0.60
@@ -317,28 +316,46 @@ Rectangle {
         }
     }
 
-    // Border glow: only the perimeter line is sampled, behind the opaque face,
-    // so the glow stays aligned with the border (icon grammar §8.0).
+    // Bounded transparent outline strokes, above the face and artwork plane.
+    // The center remains transparent even at full intensity; no texture
+    // capture, full-face tint, timer, or shader source lifetime is involved.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
-        z: -1
+        z: 3
         active: dockButton.borderEnabled && dockButton.borderGlowEnabled
             && dockButton.visible && dockButton.borderWidth > 0
             && dockButton.borderGlowOpacity > 0
+            && dockButton.borderGlowSpread > 0
         visible: active
-        sourceComponent: Rectangle {
-            color: "transparent"
-            border.width: dockButton.borderWidth
-            border.color: dockButton.activeBorderColor
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: dockButton.activeBorderGlowColor
-                shadowOpacity: dockButton.borderGlowOpacity
-                shadowBlur: 0.5
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 0
+        sourceComponent: Item {
+            readonly property real reach: Math.max(0, Math.min(12,
+                dockButton.borderGlowSpread,
+                (Math.min(width, height) - dockButton.borderWidth - 2) / 2))
+            Repeater {
+                model: 6
+                delegate: Rectangle {
+                    required property int index
+                    readonly property real fraction: (6 - index) / 6
+                    readonly property real extension: parent.reach * fraction
+                    anchors.fill: parent
+                    anchors.margins: -extension
+                    color: "transparent"
+                    radius: dockButton.radius + extension
+                    border.width: dockButton.borderWidth + 2 * extension
+                    border.color: dockButton.activeBorderGlowColor
+                    opacity: Math.min(1, dockButton.borderGlowOpacity)
+                        * [0.035, 0.055, 0.08, 0.12, 0.18, 0.28][index]
+                    antialiasing: true
+                }
+            }
+            // Keep the authored border line crisp and its own semantic color.
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                radius: dockButton.radius
+                border.width: dockButton.borderWidth
+                border.color: dockButton.activeBorderColor
             }
         }
     }

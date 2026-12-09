@@ -62,6 +62,33 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                 assert any(rgb(image, x, y) != rgb(baseline, x, y)
                            for x in range(44, 60) for y in range(65, 95)), (
                     "rear glow did not render outside face", opened, tight, wide)
+        # Front glow is independent of the accepted rear glow. Its near-edge
+        # band may change, but the central face and authored border must not.
+        for opened in (False, True):
+            assert dock.setProperty("open", opened)
+            for rear in (False, True):
+                assert dock.setProperty("softGlowEnabled", rear)
+                assert dock.setProperty("wideGlowEnabled", rear)
+                assert dock.setProperty("borderGlowEnabled", False)
+                baseline = capture()
+                assert dock.setProperty("borderGlowEnabled", True)
+                front = capture()
+                for x in range(67, 173):
+                    for y in range(57, 103):
+                        assert rgb(front, x, y) == rgb(baseline, x, y), (
+                            "front glow washed center", opened, rear, x, y)
+                for x, y in ((60, 80), (179, 80), (120, 50), (120, 109)):
+                    assert rgb(front, x, y) == rgb(baseline, x, y), "border recolored"
+                assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
+                           for x in range(61, 65)), "no visible inward edge glow"
+                assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
+                           for x in range(55, 60)), "no visible outward edge glow"
+                assert dock.setProperty("borderEnabled", False)
+                no_border = capture()
+                assert dock.setProperty("borderGlowEnabled", False)
+                no_glow = capture()
+                assert no_border == no_glow, "glow without a border"
+                assert dock.setProperty("borderEnabled", True)
     finally:
         window.close()
         window.deleteLater()

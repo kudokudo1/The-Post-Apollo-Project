@@ -8,17 +8,17 @@ Item {
     property var model: ({first:0,last:0,marks:[]})
     property double selectedSequence: 0
     signal eventRequested(double sequence)
-    readonly property var lanes: ["VOICE","KILL","TELEMETRY","DIAG","MEMORY"]
-    readonly property var laneColors: [Colors.magenta,Colors.cyan,Colors.cyan,Colors.orange,Colors.yellow]
+    readonly property var lanes: History.filters().slice(1)
+    readonly property var laneColors: [Colors.magenta,Colors.cyan,Colors.cyan,Colors.orange,Colors.yellow,Colors.cyan,Colors.white]
     readonly property real labelWidth: Math.min(80,width*0.30)
     readonly property real railWidth: Math.max(0,width-labelWidth-4)
-    readonly property real laneHeight: Math.max(0,(height-38)/5)
+    readonly property real laneHeight: Math.max(0,(height-38)/root.lanes.length)
     Canvas {
         id: rail
         x: root.labelWidth
         y: 16
         width: root.railWidth
-        height: root.laneHeight*5
+        height: root.laneHeight*root.lanes.length
         onAvailableChanged: if(available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -32,7 +32,7 @@ Item {
             c.reset(); c.clearRect(0,0,width,height);
             if(width<=0 || root.laneHeight<=0)return;
             const lh=root.laneHeight;
-            for(let i=0;i<5;i++){
+            for(let i=0;i<root.lanes.length;i++){
                 c.fillStyle="#120c19";c.fillRect(0,i*lh+1,width,Math.max(0,lh-2));
                 c.strokeStyle="#39283f";c.lineWidth=1;
                 c.strokeRect(0.5,i*lh+1.5,Math.max(0,width-1),Math.max(0,lh-3));
@@ -52,8 +52,8 @@ Item {
                 const markWidth=Math.max(1,Math.min(3,width/span));
                 if(mark.initial){
                     c.strokeStyle=c.fillStyle;
-                    c.strokeRect(x-markWidth/2,y+4,markWidth,Math.max(1,lh-8));
-                }else c.fillRect(x-markWidth/2,y+4,markWidth,Math.max(1,lh-8));
+                    c.strokeRect(x-markWidth/2,y+Math.min(4,lh*0.2),markWidth,Math.max(1,lh*0.6));
+                }else c.fillRect(x-markWidth/2,y+Math.min(4,lh*0.2),markWidth,Math.max(1,lh*0.6));
             }
             if(root.selectedSequence>=m.first && root.selectedSequence<=m.last){
                 const x=(root.selectedSequence-m.first+0.5)/span*width;

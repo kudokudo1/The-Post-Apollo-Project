@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,5);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,7);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,1);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -21,4 +21,19 @@ test("shortcuts navigate only, resource read remains manual",()=>{
     assert.match(w,/selectHistoryFilter\(link\)/);
     assert.match(w,/RESOURCE ACCOUNTING \/\/ /);
     assert.doesNotMatch(w,/resourceReader\(\)/);
+});
+
+test("new owner channels have bounded payloads and explicit lanes",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {extraObservation};")();
+    const b=H.create();
+    assert.equal(H.append(b,"notificationStorage","private message",1),false);
+    assert.equal(H.append(b,"alarmStorage","private name",2),false);
+    assert.equal(H.append(b,"notificationActive",true,3),true);
+    assert.equal(H.append(b,"alarmRinging",true,4),true);
+    assert.equal(H.timeline(b,"NOTIFY").marks[0].lane,"NOTIFY");
+    assert.equal(H.timeline(b,"ALARM").marks[0].lane,"ALARM");
+    assert.equal(O.extraObservation("alarm-service",null,null,null,true,false,"ready").health,"UNKNOWN");
+    assert.equal(O.extraObservation("notifications-service",true,true,"save-error").health,"OWNER REPORTS STORAGE ERROR");
+    assert.equal(O.extraObservation("alarm-service",null,null,null,true,false,"arbitrary"),null);
 });

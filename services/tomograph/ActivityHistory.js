@@ -4,8 +4,10 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "notificationStorage") return ["loading","saving","clearing","parse-error","ready","new","load-error","saved","save-error"].includes(value);
+    if (id === "alarmStorage") return ["loading","ready","empty","saving","error"].includes(value);
     if (id === "voiceState") return ["IDLE","STARTING","SPEAKING","STOPPING","FAILED"].includes(value);
-    return ["voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting"].includes(id) && typeof value === "boolean";
+    return ["voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","alarmEnabled","alarmRinging"].includes(id) && typeof value === "boolean";
 }
 function append(bank, id, value, atMs) {
     if (!valid(id,value) || !Number.isSafeInteger(atMs) || atMs < 0 || bank.last[id] === value) return false;
@@ -63,9 +65,11 @@ function serviceFor(id) {
     if (id==="snapshotLoading" || id==="miniLoading") return "TELEMETRY";
     if (["diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy"].includes(id)) return "DIAG";
     if (id==="memoryBusy" || id==="memoryWaiting") return "MEMORY";
+    if (["notificationActive","notificationHistoryEnabled","notificationStorage"].includes(id)) return "NOTIFY";
+    if (["alarmEnabled","alarmRinging","alarmStorage"].includes(id)) return "ALARM";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }

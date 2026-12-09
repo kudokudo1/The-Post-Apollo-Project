@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,13);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,15);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,1);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -54,7 +54,7 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
     assert.equal(C.evidenceLinks("apollo-hub-store").activity,"HUB");
-    assert.equal(H.filters().length,14);
+    assert.equal(H.filters().length,16);
 });
 
 test("place storage is observed without location or sound activation",()=>{
@@ -66,7 +66,7 @@ test("place storage is observed without location or sound activation",()=>{
     assert.equal(H.timeline(b,"PLACE").marks.length,1);
     assert.equal(O.storageObservation("place-registry",null,null,null,"ready").health,"UNKNOWN");
     assert.equal(O.storageObservation("place-registry",null,null,null,"error").health,"OWNER REPORTS STORAGE ERROR");
-    assert.equal(C.evidenceLinks("sound-library-service").activity,"");
+    assert.equal(C.evidenceLinks("sound-library-service").activity,"SOUND");
     const w=read("widgets/TomographW.qml"),s=read("shell.qml");
     assert.match(s,/placeStorage: PlaceRegistry.storageState/);
     assert.doesNotMatch(w,/SoundLibraryService|homePlace|effectivePlace/);
@@ -86,7 +86,7 @@ test("registry counts are numeric membership evidence, not execution",()=>{
     assert.equal(O.registryObservation("spatial-widget-registry",0).health,"UNKNOWN");
     assert.equal(O.registryObservation("favorites-service",null,1,2,3,4).instance,"BACKING STORE CONNECTED");
     assert.equal(O.registryObservation("favorites-service",null,1,2,3,null),null);
-    assert.equal(C.evidenceLinks("connections-registry").activity,"");
+    assert.equal(C.evidenceLinks("connections-registry").activity,"CONNECT");
 });
 
 test("Hub validation is consumer evidence, not disk readiness",()=>{
@@ -103,4 +103,29 @@ test("Hub validation is consumer evidence, not disk readiness",()=>{
     assert.equal(O.hubLayoutObservation("apollo-hub-store","ready"),null);
     assert.match(read("shell.qml"),/hubLayoutIssue: apolloHubWindow \? apolloHubWindow.layoutStorageIssue : null/);
     assert.doesNotMatch(read("widgets/TomographW.qml"),/layoutJson|SoundLibraryService|ConnectionsRegistry\.summary/);
+});
+
+test("passive owner channels reject malformed payloads and preserve unknown health",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {passiveOwnerObservation};")();
+    const b=H.create();
+    for(const id of ["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"]){
+        for(const v of [null,-1,1.5,"secret",{},true]) assert.equal(H.append(b,id,v,1),false);
+        assert.equal(H.append(b,id,0,2),true);
+    }
+    for(const id of ["soundBusy","soundLoaded"]){
+        for(const v of [null,0,"private name",{}]) assert.equal(H.append(b,id,v,1),false);
+        assert.equal(H.append(b,id,false,2),true);
+    }
+    assert.equal(H.timeline(b,"CONNECT").marks.length,3);
+    assert.equal(H.timeline(b,"SOUND").marks.length,2);
+    assert.equal(O.passiveOwnerObservation("connections-registry",0,0,0).health,"UNKNOWN");
+    assert.equal(O.passiveOwnerObservation("connections-registry",0,0,null),null);
+    assert.equal(O.passiveOwnerObservation("sound-library-service",null,null,null,false,false).health,"UNKNOWN");
+    assert.equal(O.passiveOwnerObservation("sound-library-service",null,null,null,null,false),null);
+    const report=read("services/tomograph/OwnerReports.qml");
+    assert.doesNotMatch(report,/Process\s*\{|Timer\s*\{|FileView\s*\{|ConnectionsRegistry|SoundLibraryService|Quickshell.Io/);
+    assert.doesNotMatch(read("shell.qml"),/ConnectionsRegistry\.summary|SoundLibraryService\.(busy|loaded)/);
+    assert.match(read("services/connections/ConnectionsRegistry.qml"),/onSummaryChanged: publishTomographSummary/);
+    assert.match(read("services/sounds/SoundLibraryService.qml"),/onBusyChanged: publishTomographState/);
 });

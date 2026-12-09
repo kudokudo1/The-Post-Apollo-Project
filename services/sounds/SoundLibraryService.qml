@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.tomograph as TomographReports
 
 // Shared Sound Library V1. Only explicit user actions run the bounded host.
 // Alarms store stable IDs, not arbitrary user file paths.
@@ -139,5 +140,13 @@ Scope {
             }
         }
     }
-    Component.onCompleted: refresh()
+    function publishTomographState() {
+        TomographReports.OwnerReports.publishSound(busy, loaded);
+    }
+    onBusyChanged: publishTomographState()
+    onLoadedChanged: publishTomographState()
+    Component.onCompleted: {
+        publishTomographState();
+        refresh();
+    }
 }

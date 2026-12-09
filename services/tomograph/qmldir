@@ -1,0 +1,3 @@
+module qs.services.tomograph
+
+singleton OwnerReports 1.0 OwnerReports.qml

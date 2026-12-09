@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.services.tomograph as TomographReports
 import qs.services.social
 import qs.services.notifications
 import qs.services.hub
@@ -45,6 +46,12 @@ Scope {
             ApolloHubTodoStore.encryptedDraftHostWriteAuthorized
     })
     readonly property var summary: ConnectionPolicy.counters(rows)
+
+    function publishTomographSummary() {
+        TomographReports.OwnerReports.publishConnections(summary.publicSources, summary.keyRequired, summary.unverifiedAccounts);
+    }
+    onSummaryChanged: publishTomographSummary()
+    Component.onCompleted: publishTomographSummary()
 
     function entry(id) {
         return ConnectionPolicy.find(rows, id);

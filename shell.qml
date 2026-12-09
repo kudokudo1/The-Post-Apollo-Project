@@ -29,6 +29,7 @@ import "services/favorites/FavoritesSystemSelectionPolicy.js" as SystemFavoriteS
 import "services/favorites/FavoritesSystemWatchSelectionPolicy.js" as SystemWatchSelection
 import "services/favorites/FavoritesThermalSelectionPolicy.js" as ThermalFavoriteSelection
 import qs.services.notifications
+import qs.services.tomograph as TomographReports
 
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -1805,6 +1806,11 @@ PanelWindow {
         favoriteMonitorMemberships: KillBackend.KillStore.favoriteStore.favoriteMonitorBoxKeys.length
         favoriteTaskMemberships: KillBackend.KillStore.favoriteStore.favoriteTaskMetricKeys.length
         hubLayoutIssue: apolloHubWindow ? apolloHubWindow.layoutStorageIssue : null
+        connectionsPublicSources: TomographReports.OwnerReports.connectionsPublicSources
+        connectionsKeyRequired: TomographReports.OwnerReports.connectionsKeyRequired
+        connectionsUnverifiedAccounts: TomographReports.OwnerReports.connectionsUnverifiedAccounts
+        soundBusy: TomographReports.OwnerReports.soundBusy
+        soundLoaded: TomographReports.OwnerReports.soundLoaded
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

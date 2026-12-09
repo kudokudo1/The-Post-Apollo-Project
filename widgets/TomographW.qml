@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "FinanceChassisPolicy.js" as ChassisPolicy
 import "../services/tomograph/ServiceCatalog.js" as Catalog
 import "../services/tomograph/RuntimeObservation.js" as Observation
 import "../services/tomograph/ActivityHistory.js" as History
@@ -10,6 +11,15 @@ PanelWindow {
     id: root
     objectName: "tomographWindow"
     property bool menuOpen: false
+    // Resize the existing surface, without recreating its service or view state.
+    property string chassisLevel: "compact"
+    function resizeChassis(delta) {
+        if (delta !== 0) chassisLevel = ChassisPolicy.step(chassisLevel, delta);
+    }
+    readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 420
+    readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
+    readonly property int targetWidth: chassisLevel === "compact" ? 420 : chassisLevel === "expanded" ? 800 : viewportWidth
+    readonly property int targetHeight: chassisLevel === "compact" ? 360 : chassisLevel === "expanded" ? 720 : viewportHeight
     function toggle() { menuOpen = !menuOpen }
     readonly property var catalogRows: Catalog.entries()
     property string voiceState: ""
@@ -171,8 +181,8 @@ PanelWindow {
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }
     margins { bottom: 73; left: 15 }
-    implicitWidth: Math.max(1, Math.min(420, screen ? screen.width - 30 : 420))
-    implicitHeight: Math.max(1, Math.min(360, screen ? screen.height - 165 : 360))
+    implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 30 : 420))
+    implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 165 : 360))
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -200,14 +210,26 @@ PanelWindow {
                 height: 34
                 spacing: 7
                 GohuText {
-                    width: Math.max(0, parent.width - 41)
+                    width: Math.max(0, parent.width - tomographResizeCube.width - tomographCloseButton.width - 2 * parent.spacing)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: "TOMOGRAPH //"
                     color: root.frameColor
                     font.pixelSize: 16
                 }
+                ResizeCubeButton {
+                    id: tomographResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: root.chassisLevel !== "compact"
+                    readonly property bool canGrow: root.chassisLevel !== "fullscreen"
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if ((delta > 0 && canGrow) || (delta < 0 && canShrink))
+                            root.resizeChassis(delta);
+                    }
+                }
                 CrossCloseButton {
+                    id: tomographCloseButton
                     Accessible.name: "Close Tomograph"
                     onCloseRequested: root.menuOpen = false
                 }

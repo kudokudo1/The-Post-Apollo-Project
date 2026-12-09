@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../widgets/FinanceChassisPolicy.js" as ChassisPolicy
 import "../services/speech" as Speech
 
 // Cherry is a new utility next to Power, not a replacement for Forest's tree.
@@ -9,11 +10,20 @@ PanelWindow {
     id: root
     objectName: "hyperVoiceWindow"
     property bool menuOpen: false
+    // Resize the existing surface, without recreating its service or view state.
+    property string chassisLevel: "compact"
+    function resizeChassis(delta) {
+        if (delta !== 0) chassisLevel = ChassisPolicy.step(chassisLevel, delta);
+    }
+    readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 635
+    readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 530
+    readonly property int targetWidth: chassisLevel === "compact" ? 562 : chassisLevel === "expanded" ? 1000 : viewportWidth
+    readonly property int targetHeight: chassisLevel === "compact" ? 440 : chassisLevel === "expanded" ? 800 : viewportHeight
 
     anchors { bottom: true; right: true }
     margins { bottom: 10; right: 73 }
-    implicitWidth: Math.min(562, screen ? screen.width - 73 : 562)
-    implicitHeight: Math.min(440, screen ? screen.height - 90 : 440)
+    implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 73 : 562))
+    implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 90 : 440))
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -95,12 +105,23 @@ PanelWindow {
                 height: 34
                 spacing: 8
                 GohuText {
-                    width: Math.max(0, parent.width - cherryCloseButton.width - parent.spacing)
+                    width: Math.max(0, parent.width - cherryResizeCube.width - cherryCloseButton.width - 2 * parent.spacing)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: "CHERRY // HYPER VOICE"
                     color: Colors.magenta
                     font.pixelSize: 16
+                }
+                ResizeCubeButton {
+                    id: cherryResizeCube
+                    managementEnabled: true
+                    readonly property bool canShrink: root.chassisLevel !== "compact"
+                    readonly property bool canGrow: root.chassisLevel !== "fullscreen"
+                    available: canShrink || canGrow
+                    onResizeStepRequested: (delta) => {
+                        if ((delta > 0 && canGrow) || (delta < 0 && canShrink))
+                            root.resizeChassis(delta);
+                    }
                 }
                 CrossCloseButton {
                     id: cherryCloseButton

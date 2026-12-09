@@ -35,9 +35,21 @@ function sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archi
         return row(waiting ? "WAITING FOR AUTH AGENT" : memory ? "OPERATION BUSY" : "IDLE");
     return null;
 }
-function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting) {
+function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage) {
     const row = id === "hyper-voice" ? voiceObservation(state, busy)
-        : sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting);
+        : sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting)
+          || extraObservation(id, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage);
     return row ? "INSTANCE // " + row.instance + "\nACTIVITY // " + row.activity + "\nHEALTH // " + row.health
         : "INSTANCE / ACTIVITY / HEALTH // UNKNOWN";
+}
+
+// Storage states are owner reports, not an inference of whole-service health.
+function extraObservation(id, active, historyEnabled, notificationStorage, armed, ringing, alarmStorage) {
+    if(id==="notifications-service" && typeof active==="boolean" && typeof historyEnabled==="boolean"
+        && ["loading","saving","clearing","parse-error","ready","new","load-error","saved","save-error"].includes(notificationStorage))
+        return {instance:"OWNER CONNECTED",activity:(active?"ACTIVE NOTIFICATIONS PRESENT":"NO ACTIVE NOTIFICATIONS")+" / HISTORY "+(historyEnabled?"ENABLED":"DISABLED")+" / STORE "+notificationStorage.toUpperCase(),health:["parse-error","load-error","save-error"].includes(notificationStorage)?"OWNER REPORTS STORAGE ERROR":"UNKNOWN"};
+    if(id==="alarm-service" && typeof armed==="boolean" && typeof ringing==="boolean"
+        && ["loading","ready","empty","saving","error"].includes(alarmStorage))
+        return {instance:"OWNER CONNECTED",activity:(ringing?"RINGING":armed?"ARMED":"DISARMED")+" / STORE "+alarmStorage.toUpperCase(),health:alarmStorage==="error"?"OWNER REPORTS STORAGE ERROR":"UNKNOWN"};
+    return null;
 }

@@ -23,6 +23,12 @@ PanelWindow {
     property var workflowBusy: null
     property var memoryBusy: null
     property var memoryWaiting: null
+    property var notificationActive: null
+    property var notificationHistoryEnabled: null
+    property var notificationStorage: null
+    property var alarmEnabled: null
+    property var alarmRinging: null
+    property var alarmStorage: null
     // The mapped window survives menu close; history is independent of delegates.
     property var activityBank: null
     property int historyCount: 0
@@ -98,6 +104,12 @@ PanelWindow {
         recordActivity("workflowBusy", root.workflowBusy);
         recordActivity("memoryBusy", root.memoryBusy);
         recordActivity("memoryWaiting", root.memoryWaiting);
+        recordActivity("notificationActive", root.notificationActive);
+        recordActivity("notificationHistoryEnabled", root.notificationHistoryEnabled);
+        recordActivity("notificationStorage", root.notificationStorage);
+        recordActivity("alarmEnabled", root.alarmEnabled);
+        recordActivity("alarmRinging", root.alarmRinging);
+        recordActivity("alarmStorage", root.alarmStorage);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -110,6 +122,12 @@ PanelWindow {
     onWorkflowBusyChanged: recordActivity("workflowBusy", root.workflowBusy)
     onMemoryBusyChanged: recordActivity("memoryBusy", root.memoryBusy)
     onMemoryWaitingChanged: recordActivity("memoryWaiting", root.memoryWaiting)
+    onNotificationActiveChanged: recordActivity("notificationActive", root.notificationActive)
+    onNotificationHistoryEnabledChanged: recordActivity("notificationHistoryEnabled", root.notificationHistoryEnabled)
+    onNotificationStorageChanged: recordActivity("notificationStorage", root.notificationStorage)
+    onAlarmEnabledChanged: recordActivity("alarmEnabled", root.alarmEnabled)
+    onAlarmRingingChanged: recordActivity("alarmRinging", root.alarmRinging)
+    onAlarmStorageChanged: recordActivity("alarmStorage", root.alarmStorage)
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -433,7 +451,7 @@ PanelWindow {
                                     + "\nDEFINED // SOURCE VERIFIED"
                                     + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
                                     + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting)
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage)
                             }
                         }
                     }

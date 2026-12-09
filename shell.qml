@@ -1789,6 +1789,12 @@ PanelWindow {
         screen: shellRoot.screen
         frameColor: tomographDock.tomographBorderColor
         resourceReader: function() { return KillBackend.KillStore.miniHistoryResourceUsage(); }
+        notificationActive: NotificationsService.activeNotifications.count > 0
+        notificationHistoryEnabled: NotificationsService.historyEnabled
+        notificationStorage: NotificationsService.historyStatus
+        alarmEnabled: AlarmService.enabled
+        alarmRinging: AlarmService.ringing
+        alarmStorage: AlarmService.storageState
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

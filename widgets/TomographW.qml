@@ -11,6 +11,8 @@ PanelWindow {
     id: root
     objectName: "tomographWindow"
     property bool menuOpen: false
+    property bool tesseractOpen: false
+    onMenuOpenChanged: if (!menuOpen) tesseractOpen = false
     // Resize the existing surface, without recreating its service or view state.
     property string chassisLevel: "compact"
     function resizeChassis(delta) {
@@ -206,6 +208,7 @@ PanelWindow {
             anchors.margins: 12
             spacing: 10
             Row {
+                id: headerRow
                 width: parent.width
                 height: 34
                 spacing: 7
@@ -220,6 +223,10 @@ PanelWindow {
                 ResizeCubeButton {
                     id: tomographResizeCube
                     managementEnabled: true
+                    selected: root.tesseractOpen
+                    Accessible.name: "Tomograph Tesseract"
+                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
+                    onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen
                     readonly property bool canShrink: root.chassisLevel !== "compact"
                     readonly property bool canGrow: root.chassisLevel !== "fullscreen"
                     available: canShrink || canGrow
@@ -513,5 +520,26 @@ PanelWindow {
                 }
             }
         }
+        // Shared management surface, scoped to this widget's size authority.
+        TesseractMenu {
+            id: tomographTesseractMenu
+            open: root.tesseractOpen
+            contextActive: root.menuOpen
+            widgetName: "TOMOGRAPH"
+            hostWidth: panel.width
+            hostHeight: panel.height
+            compactTop: headerRow.y + headerRow.height + 18
+            expandedTop: 6
+            currentSize: root.chassisLevel
+            sizeOptions: ChassisPolicy.levels.map(level => ({
+                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+            }))
+            onSizeRequested: function(level) {
+                if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)
+                    root.chassisLevel = level;
+            }
+            onCloseRequested: root.tesseractOpen = false
+        }
+
     }
 }

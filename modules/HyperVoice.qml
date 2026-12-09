@@ -10,6 +10,8 @@ PanelWindow {
     id: root
     objectName: "hyperVoiceWindow"
     property bool menuOpen: false
+    property bool tesseractOpen: false
+    onMenuOpenChanged: if (!menuOpen) tesseractOpen = false
     // Resize the existing surface, without recreating its service or view state.
     property string chassisLevel: "compact"
     function resizeChassis(delta) {
@@ -101,6 +103,7 @@ PanelWindow {
             spacing: 8
 
             Row {
+                id: headerRow
                 width: parent.width
                 height: 34
                 spacing: 8
@@ -115,6 +118,10 @@ PanelWindow {
                 ResizeCubeButton {
                     id: cherryResizeCube
                     managementEnabled: true
+                    selected: root.tesseractOpen
+                    Accessible.name: "Cherry Tesseract"
+                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
+                    onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen
                     readonly property bool canShrink: root.chassisLevel !== "compact"
                     readonly property bool canGrow: root.chassisLevel !== "fullscreen"
                     available: canShrink || canGrow
@@ -174,7 +181,11 @@ PanelWindow {
                         font.family: "GohuFont 11 Nerd Font Mono"
                         font.pixelSize: 14
                         Accessible.name: "Text to read aloud"
-                        Keys.onEscapePressed: root.menuOpen = false
+                        Keys.onEscapePressed: {
+                            if (root.tesseractOpen) {
+                                if (!cherryTesseractMenu.closeDescendant()) root.tesseractOpen = false;
+                            } else root.menuOpen = false;
+                        }
                     }
 
                     GohuText {
@@ -247,6 +258,27 @@ PanelWindow {
                 elide: Text.ElideRight
             }
         }
+        // Shared management surface, scoped to this widget's size authority.
+        TesseractMenu {
+            id: cherryTesseractMenu
+            open: root.tesseractOpen
+            contextActive: root.menuOpen
+            widgetName: "CHERRY"
+            hostWidth: panel.width
+            hostHeight: panel.height
+            compactTop: headerRow.y + headerRow.height + 18
+            expandedTop: 6
+            currentSize: root.chassisLevel
+            sizeOptions: ChassisPolicy.levels.map(level => ({
+                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+            }))
+            onSizeRequested: function(level) {
+                if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)
+                    root.chassisLevel = level;
+            }
+            onCloseRequested: root.tesseractOpen = false
+        }
+
     }
 
     // Closing the panel only hides it; STOP owns cancellation. No implicit

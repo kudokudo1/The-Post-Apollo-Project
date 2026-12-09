@@ -97,3 +97,13 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/if \(!descendantOpen\) root.submitSpatial\("size", \{level: level\}\)/);
     assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
 });
+
+test("Tomograph and Cherry mount the shared owner-bound Tesseract menu",()=>{
+    for (const [path,id,name] of [["widgets/TomographW.qml","tomograph","TOMOGRAPH"],["modules/HyperVoice.qml","cherry","CHERRY"]]) {
+        const s=file(path);
+        assert.ok(s.includes("id: "+id+"TesseractMenu"));
+        assert.ok(s.includes('widgetName: "'+name+'"'));
+        for (const contract of ["selected: root.tesseractOpen","onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen","onMenuOpenChanged: if (!menuOpen) tesseractOpen = false","contextActive: root.menuOpen","hostWidth: panel.width","hostHeight: panel.height","currentSize: root.chassisLevel","sizeOptions: ChassisPolicy.levels.map","if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)","onCloseRequested: root.tesseractOpen = false"]) assert.ok(s.includes(contract),path+": "+contract);
+        assert.equal((s.match(/TesseractMenu\s*\{/g)||[]).length,1);
+    }
+});

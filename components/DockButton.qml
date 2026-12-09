@@ -95,10 +95,10 @@ Rectangle {
 
     // ActionButton perimeter strengths, independent of rear chassis energy.
     property real borderGlowSpread: 4
-    property real borderGlowIdleOpacity: 0.40
-    property real borderGlowHoverOpacity: 0.50
-    property real borderGlowPressedOpacity: 0.60
-    property real borderGlowOpenOpacity: 0.86
+    property real borderGlowIdleOpacity: 0.70
+    property real borderGlowHoverOpacity: 0.80
+    property real borderGlowPressedOpacity: 0.90
+    property real borderGlowOpenOpacity: 1.00
 
     // Attach to one meaningful cluster, not an indiscriminate module-wide wash.
     // Distinct semantic clusters may own separate SafeDropShadows.

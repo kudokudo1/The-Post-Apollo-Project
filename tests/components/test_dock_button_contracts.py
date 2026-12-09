@@ -479,7 +479,12 @@ front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split('Recta
 assert 'z: 3' in front
 assert 'property real borderGlowSpread: 4' in COMPONENT
 assert 'color: "transparent"' in front
-assert 'border.color: dockButton.activeBorderGlowColor' in front
+assert 'SafeDropShadow {' in front
+assert 'safeSource: borderGlowSource' in front
+assert 'color: dockButton.activeBorderGlowColor' in front
+assert 'opacity: dockButton.borderGlowOpacity' in front
+assert 'transparentBorder: true' in front
+assert 'Repeater {' not in front
 assert 'border.color: dockButton.activeBorderColor' in front
 assert 'layer.effect' not in front and 'ShaderEffect' not in front
 for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml", "Colors.orange")):
@@ -488,7 +493,7 @@ for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml
     assert "normalBorderGlowColor: " + tint in source
 
 # Overglow uses the same state energy as the standard tight rear glow,
-# independently tunable, with a full-strength innermost falloff stroke.
+# independently tunable, applied directly to the sampled shadow.
 for state, opacity in (("Idle", "0.40"), ("Hover", "0.50"), ("Pressed", "0.60"), ("Open", "0.86")):
     assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
-assert "[0.07, 0.12, 0.20, 0.34, 0.56, 1.0][index]" in COMPONENT
+assert "samples: 2 * Math.ceil(radius) + 1" in front

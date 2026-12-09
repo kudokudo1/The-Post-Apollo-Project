@@ -65,23 +65,42 @@ function moveBlock(source,start,end,direction) {
     if(source.replace(/\r\n/g,"").includes("\r") ||
        (eol==="\r\n" && source.replace(/\r\n/g,"").includes("\n"))) return null;
     const lines=source.split(eol),blocks=[];
-    let offset=0,block=null;
+    let offset=0,block=null,fenced=null;
     const attachment=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))(?: "pa-layout:(25|50|75|100):(left|center|right)")?\)$/;
     for(const line of lines) {
-        // Complex containers, fenced/indented code, tables, headings,
-        // definitions and HTML are not supported by this first mover.
-        // No claim of a general Markdown parser.
-        if(!attachment.test(line) && (/^\s*(?:[<>#|]|\x60{3,}|~{3,}|[-+*]\s|\d+[.)]\s|\[.*\]:|[-=_*]{3,}\s*$)/.test(line) ||
-           /^\s+\S/.test(line) || /[|<>]/.test(line) || /(?: {2,}|\\)$/.test(line))) return null;
-        if(!line.trim()) {
+        const fence=/^(\x60{3,}|~{3,})(.*)$/.exec(line);
+        if(fenced) {
+            block.end=offset+line.length;block.lines++;
+            if(fence && fence[1][0]===fenced[0] && fence[1].length>=fenced.length && !fence[2].trim()) fenced=null;
+        } else if(fence) {
+            if(block || (fence[1][0]==="\x60" && fence[2].includes("\x60"))) return null;
+            block={start:offset,end:offset+line.length,lines:1,kind:"fence"};
+            fenced=fence[1];
+        } else if(!line.trim()) {
             if(block) {blocks.push(block);block=null;}
         } else {
+            // Closed top-level fences are opaque. Other structures must be
+            // separated by blank lines; reject nested/ambiguous containers.
+            if(block && block.kind==="fence") return null;
+            if(/^\s*(?:[<>]|\[.*\]:)/.test(line) || /^\s+\S/.test(line) || /[<>]/.test(line)) return null;
             if(!block) block={start:offset,end:offset+line.length,lines:0};
             block.end=offset+line.length;block.lines++;
         }
         offset+=line.length+eol.length;
     }
+    if(fenced) return null;
     if(block) blocks.push(block);
+    for(const item of blocks) {
+        if(item.kind==="fence") continue;
+        const raw=source.slice(item.start,item.end), rows=raw.split(eol);
+        if(attachment.test(raw)) continue;
+        if(/!\[|asset:/.test(raw)) return null;
+        const heading=/^#{1,6} \S/.test(raw) && rows.length===1;
+        const list=rows.every(r=>/^(?:[-+*]|\d+[.)]) +\S/.test(r));
+        const table=rows.length>=2 && rows.every(r=>/^\|.*\|$/.test(r)) && /^\|(?: *:?-{3,}:? *\|)+$/.test(rows[1]);
+        const prose=rows.every(r=>! /^(?:[#|]|[-+*]\s|\d+[.)]\s|[-=_*]{3,}\s*$)/.test(r) && !/[|]/.test(r) && !/(?: {2,}|\\)$/.test(r));
+        if(!heading && !list && !table && !prose) return null;
+    }
     const imageEnd=end-(eol==="\r\n" && source[end-1]==="\r"?1:0);
     const i=blocks.findIndex(x=>x.start===start && x.end===imageEnd && x.lines===1);
     const j=i+(direction==="up"?-1:1);
@@ -91,7 +110,13 @@ function moveBlock(source,start,end,direction) {
     // Do not turn a previously inert reference into an active image.
     // Adjacent block may be another standalone image, or plain prose only.
     const neighbor=blocks[j],neighborText=source.slice(neighbor.start,neighbor.end);
-    if(!attachment.test(neighborText) && /!\[|\]\(|asset:/.test(neighborText)) return null;
+    if(neighbor.kind!=="fence" && !attachment.test(neighborText) && /!\[|asset:/.test(neighborText)) return null;
     if(first===second) return null;
     return {from:left.start,to:right.end,replacement:second+source.slice(left.end,right.start)+first};
+}
+
+function resizePreset(initial,delta,available,alignment) {
+    if(![25,50,75,100].includes(initial) || !Number.isFinite(delta) || !Number.isFinite(available) || available<=0 || !["left","center","right"].includes(alignment)) return null;
+    const factor=alignment==="right"?-1:alignment==="center"?2:1;
+    return Math.max(25,Math.min(100,Math.round((initial+factor*delta*100/available)/25)*25));
 }

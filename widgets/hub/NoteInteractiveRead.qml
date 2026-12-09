@@ -175,6 +175,38 @@ Flickable {
                 fillMode: Image.PreserveAspectFit
                 cache: false
                 asynchronous: true
+                Rectangle {
+                    id: resizeGrip
+                    objectName: "notesImageResizeGrip"
+                    visible: root.imageEditingEnabled && root.sectionWritable && image.visible
+                    width: 18; height: 18
+                    anchors.bottom: parent.bottom
+                    x: attachmentCard.row.alignment==="right" ? 0 : parent.width-width
+                    color: root.accentColor
+                    border.color: root.backgroundColor
+                    Text { anchors.centerIn: parent; text: "↔"; color: root.backgroundColor }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.SizeHorCursor
+                        preventStealing: true
+                        property real origin: 0
+                        property string snapshot: ""
+                        property int initial: 0
+                        property int next: 0
+                        property string alignment: ""
+                        onPressed: function(mouse) {
+                            origin=mapToItem(root,mouse.x,mouse.y).x;
+                            snapshot=root.sourceBody;initial=attachmentCard.row.widthPercent;next=initial;alignment=attachmentCard.row.alignment;
+                        }
+                        onPositionChanged: function(mouse) {
+                            if(pressed) next=Draft.resizePreset(initial,mapToItem(root,mouse.x,mouse.y).x-origin,imageArea.width,alignment);
+                        }
+                        onReleased: {
+                            if(root.sectionWritable && root.imageEditingEnabled && snapshot===root.sourceBody && next!==initial && next!==null)
+                                root.attachmentEditRequested(snapshot,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"layout",next+":"+alignment);
+                        }
+                    }
+                }
             }
             }
             Column {
@@ -227,6 +259,29 @@ Flickable {
                             text: "MOVE "+modelData.toUpperCase()
                             enabled: editControls.enabled && Draft.edit(root.sourceBody,attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",modelData,65536)!==null
                             onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",modelData)
+                        }
+                    }
+                }
+                Rectangle {
+                    objectName: "notesImageDragGrip"
+                    width: parent.width; height: 26
+                    color: root.backgroundColor
+                    border.color: root.accentColor
+                    Text { anchors.centerIn: parent; text: "↕ DRAG TO MOVE ONE BLOCK"; color: root.accentColor; font.pixelSize: 10 }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.SizeVerCursor
+                        preventStealing: true
+                        enabled: root.sectionWritable && (Draft.edit(root.sourceBody,attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move","up",65536)!==null || Draft.edit(root.sourceBody,attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move","down",65536)!==null)
+                        property real origin: 0
+                        property string snapshot: ""
+                        onPressed: function(mouse) { origin=mapToItem(root,mouse.x,mouse.y).y;snapshot=root.sourceBody; }
+                        onReleased: function(mouse) {
+                            const delta=mapToItem(root,mouse.x,mouse.y).y-origin;
+                            if(Math.abs(delta)<24 || snapshot!==root.sourceBody || !root.sectionWritable || !root.imageEditingEnabled) return;
+                            const direction=delta<0?"up":"down";
+                            if(Draft.edit(root.sourceBody,snapshot,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",direction,65536)!==null)
+                                root.attachmentEditRequested(snapshot,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",direction);
                         }
                     }
                 }

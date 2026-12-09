@@ -157,7 +157,7 @@ item.setProperty("sourceBody",first)
 QTest.qWait(100)
 assert not control("notesImageMoveup").property("enabled")
 assert control("notesImageMovedown").property("enabled")
-item.setProperty("sourceBody","# Heading\n\n"+first)
+item.setProperty("sourceBody","    indented\n\n"+first)
 QTest.qWait(100)
 assert not control("notesImageMoveup").property("enabled")
 assert not control("notesImageMovedown").property("enabled")
@@ -189,3 +189,30 @@ QTest.qWait(100)
 assert not item.property("sectionOpen")
 assert len(text_edits)==1
 print("R2e.4 native visual text apply/cancel, exact request and stale context reset PASS")
+
+# Direct pointer gestures: one request on release; no source mutation.
+from PySide6.QtCore import QPoint
+item.setProperty("textEditingEnabled",False)
+gesture_source="# Heading\n\n"+layout_source+"\n\nAfter"
+item.setProperty("sourceBody",gesture_source)
+item.setProperty("contentY",0)
+view.resize(600,1100)
+QTest.qWait(150)
+assert control("notesImageMoveup").property("enabled")
+def drag(name,dx,dy):
+    obj=control(name)
+    assert obj.property("visible")
+    p=obj.mapToScene(obj.boundingRect().center()).toPoint()
+    QTest.mousePress(view,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,p)
+    QTest.mouseMove(view,p+QPoint(dx,dy),50)
+    QTest.mouseRelease(view,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,p+QPoint(dx,dy))
+    QTest.qWait(50)
+edits.clear()
+drag("notesImageDragGrip",0,-40)
+assert len(edits)==1 and edits[-1][-2:]==("move","up"),edits
+assert item.property("sourceBody")==gesture_source
+edits.clear()
+drag("notesImageResizeGrip",-150,0)
+assert len(edits)==1 and edits[-1][-2:]==("layout","75:right"),edits
+assert item.property("sourceBody")==gesture_source
+print("R2e placement native drag and resize release-only requests PASS")

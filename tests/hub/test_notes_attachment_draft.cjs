@@ -77,7 +77,7 @@ assert.equal(down,"First paragraph\ncontinues here.\n\nSecond paragraph\n\n"+lai
 assert.equal(apply(down,move(down,down.indexOf(laidLine),"down")),"First paragraph\ncontinues here.\n\nSecond paragraph\n\n"+line+"\n\n"+laidLine+"\n");
 const crMove=("Before\n\n"+laidLine+"\n\nAfter\n").replace(/\n/g,"\r\n");
 assert.equal(apply(crMove,move(crMove,crMove.indexOf(laidLine),"up")),(laidLine+"\n\nBefore\n\nAfter\n").replace(/\n/g,"\r\n"));
-for(const invalid of ["# Heading","\x60\x60\x60\ncode\n\x60\x60\x60","- [ ] Task","| A | B |\n|---|---|","    indented","<div>","[link]: https://example.com","Text\n---"]){
+for(const invalid of ["~~~\nunclosed","- list\n  continuation","| A | B |\n| malformed |","    indented","<div>","[link]: https://example.com","Text\n---"]){
     const s=invalid+"\n\n"+laidLine;
     assert.equal(move(s,s.indexOf(laidLine),"up"),null,invalid);
 }
@@ -100,3 +100,18 @@ assert.equal(presentation.textEdit(visual,visual,0,visual.length,"Replace all",[
 assert.equal(presentation.textEdit("","",0,0,"New note",[],65536).replacement,"New note");
 assert.equal(presentation.textEdit("abc","abc",0,3,"123456",[],5),null);
 console.log("R2e.4 visual text exact-range, protected image identity, stale and unsafe replacement refusal PASS");
+
+for(const block of ["# Heading","- [ ] Task\n- [x] Done","| A | B |\n|---|---|\n| 1 | 2 |","~~~js\nlet x=1;\n\n"+line+"\n~~~"]){
+    const s=block+"\n\n"+laidLine+"\n\nAfter";
+    const moved=apply(s,move(s,s.indexOf(laidLine),"up"));
+    assert.equal(moved,laidLine+"\n\n"+block+"\n\nAfter");
+    assert.equal(apply(moved,move(moved,0,"down")),s);
+}
+assert.equal(ctx.resizePreset(50,100,400,"left"),75);
+assert.equal(ctx.resizePreset(50,-100,400,"right"),75);
+assert.equal(ctx.resizePreset(50,50,400,"center"),75);
+assert.equal(ctx.resizePreset(50,999,400,"left"),100);
+assert.equal(ctx.resizePreset(50,-999,400,"left"),25);
+assert.equal(ctx.resizePreset(50,10,0,"left"),null);
+assert.equal(ctx.resizePreset(50,NaN,400,"left"),null);
+console.log("R2e placement structured block round-trip and bounded resize gesture PASS");

@@ -7,7 +7,13 @@ import "../services/prism/PrismAtlas.js" as PrismAtlas
 Item {
     id: help
     property string page: "syntagma"
+    property bool soulLibraryOpen: false
+    onPageChanged: soulLibraryOpen = false
     function closeDescendant() {
+        if (page === "soul" && soulLibraryOpen) {
+            soulLibraryOpen = false;
+            return true;
+        }
         return page === "soul" && soulReader.closeDescendant();
     }
     property color structuralColor: Colors.white
@@ -53,42 +59,26 @@ Item {
         atlas.contentY = 0;
     }
 
-    Column {
+    PrismKnowledgeReader {
+        anchors.fill: parent
+        anchors.margins: 14
+        rules: true
         visible: help.page === "syntagma"
-        anchors.centerIn: parent
-        width: Math.max(0, parent.width - 28)
-        spacing: 12
-        GohuText {
-            width: parent.width
-            text: "SYNTAGMA // VISUAL LANGUAGE"
-            font.pixelSize: 13
-            color: help.structuralColor
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-        }
-        GohuText {
-            width: parent.width
-            text: "NO DEFINITIONS YET"
-            font.pixelSize: 12
-            color: Colors.orange
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-        }
-        GohuText {
-            width: parent.width
-            text: "POST APOLLO // CONTEXTUAL HELP"
-            font.pixelSize: 11
-            color: help.structuralColor
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-        }
     }
 
     PrismSoulReader {
         id: soulReader
         anchors.fill: parent
         anchors.margins: 14
-        visible: help.page === "soul"
+        visible: help.page === "soul" && !help.soulLibraryOpen
+        onKnowledgeRequested: help.soulLibraryOpen = true
+    }
+
+    PrismKnowledgeReader {
+        anchors.fill: parent
+        anchors.margins: 14
+        visible: help.page === "soul" && help.soulLibraryOpen
+        onBackRequested: help.soulLibraryOpen = false
     }
 
     Flickable {

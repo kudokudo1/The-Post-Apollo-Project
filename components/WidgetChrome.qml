@@ -6,6 +6,7 @@ Item {
     id: root
     objectName: "managedWidgetChrome"
     property Component bodyComponent
+    property Item externalBody
     property color borderColor: Colors.cyan
     property string prismExplanation: ""
     property bool prismOpen: false
@@ -163,7 +164,7 @@ Item {
             y: divider.y + divider.height + root.bodyGap
             width: header.width
             height: Math.max(0, root.height - y - root.inset)
-            Loader { anchors.fill: parent; sourceComponent: root.bodyComponent }
+            Loader { anchors.fill: parent; active: !root.externalBody; sourceComponent: root.bodyComponent }
         },
         SoulPopup {
             id: information

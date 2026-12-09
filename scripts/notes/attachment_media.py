@@ -264,7 +264,7 @@ def normalize_selected_png(raw):
     except MediaRejected:
         pass
     if type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES or not raw.startswith(b"\x89PNG\r\n\x1a\n"): reject()
-    pos=8; seen=set(); idat=False; closed=False; ended=False
+    pos=8; seen=set(); idat=False; closed=False; ended=False; variant=False
     allowed={b"IHDR",b"PLTE",b"tRNS",b"IDAT",b"IEND",b"sRGB",b"gAMA",b"cHRM",b"pHYs",b"sBIT",b"tIME"}
     while pos<len(raw):
         if pos+12>len(raw): reject()
@@ -277,7 +277,9 @@ def normalize_selected_png(raw):
             w,h,depth,color,comp,filt,inter=struct.unpack(">IIBBBBB",chunk)
             depths={0:(1,2,4,8,16),2:(8,16),3:(1,2,4,8),4:(8,16),6:(8,16)}
             if not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS and depth in depths.get(color,()) and comp==filt==0 and inter in (0,1)): reject()
+            variant=depth!=8 or color==3 or inter!=0
         elif b"IHDR" not in seen: reject()
+        if kind==b"tRNS": variant=True
         if kind==b"IDAT":
             if closed: reject()
             idat=True
@@ -290,5 +292,5 @@ def normalize_selected_png(raw):
             elif kind!=b"IHDR" and idat and kind!=b"tIME": reject()
         seen.add(kind)
         pos+=12+n
-    if not ended: reject()
+    if not ended or not variant: reject()
     return normalize_raster("png",raw)

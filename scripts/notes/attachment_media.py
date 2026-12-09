@@ -6,7 +6,7 @@ MAX_BYTES = 2 * 1024 * 1024
 class MediaRejected(ValueError):
     pass
 
-MAX_DIM=1024  # SVG profile remains unchanged
+MAX_DIM=1024  # SVG intrinsic dimension cap
 MAX_PNG_DIM=4096
 MAX_PNG_PIXELS=8_388_608
 def reject():
@@ -24,8 +24,8 @@ def png(raw):
         pos+=12+n
         if kind==b"IHDR" and dims is None and pos==33 and n==13:
             w,h,depth,color,comp,filt,inter=struct.unpack(">IIBBBBB",chunk)
-            if not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS and depth==8 and color in (2,6) and comp==filt==inter==0): reject()
-            dims=(w,h,3 if color==2 else 4)
+            if not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS and depth==8 and color in (0,2,4,6) and comp==filt==inter==0): reject()
+            dims=(w,h,{0:1,2:3,4:2,6:4}[color])
         elif kind==b"IDAT" and dims and not ended and not closed_data: data.append(chunk)
         elif kind in (b"sRGB",b"gAMA",b"cHRM",b"pHYs",b"sBIT",b"tIME") and dims and not ended:
             # Bounded standard metadata; no compressed profiles, text,
@@ -52,24 +52,83 @@ def png(raw):
     if len(pixels)!=size or not d.eof or d.unused_data or d.unconsumed_tail or any(pixels[i]>4 for i in range(0,size,stride)): reject()
 
 def svg(raw):
-    # No declarations, entities, CSS, URLs, transforms, or arbitrary namespaces.
+    # Static vector subset, no resource loading, CSS, scripting, animation,
+    # references, filters or embedded images. Preserve admitted bytes.
     if b"<!" in raw or b"<?" in raw: reject()
     try: root=ET.fromstring(raw.decode("utf-8","strict"))
     except (ValueError,ET.ParseError): reject()
     ns="{http://www.w3.org/2000/svg}"
-    def number(s):
-        if not re.fullmatch(r"[0-9]{1,4}",s): reject()
-        n=int(s)
-        if n>MAX_DIM: reject()
-        return n
-    if root.tag!=ns+"svg" or set(root.attrib)!={"width","height"}: reject()
-    if not number(root.attrib["width"]) or not number(root.attrib["height"]): reject()
-    if len(root)>128 or (root.text or "").strip(): reject()
-    for el in root:
-        if el.tag!=ns+"rect" or set(el.attrib)!={"x","y","width","height","fill"} or len(el) or (el.text or "").strip() or (el.tail or "").strip(): reject()
-        for k in ("x","y","width","height"): number(el.attrib[k])
-        if not re.fullmatch(r"#[0-9a-fA-F]{6}",el.attrib["fill"]): reject()
-
+    scalar=r"[+-]?(?:[0-9]{1,6}(?:\.[0-9]{0,6})?|\.[0-9]{1,6})"
+    num=re.compile(scalar)
+    def number(s,lo=-16384,hi=16384):
+        if not num.fullmatch(s): reject()
+        v=float(s)
+        if not lo<=v<=hi: reject()
+        return v
+    def numbers(s,limit):
+        if not re.fullmatch(r"[\d\s,.+\-]+",s): reject()
+        values=re.split(r"[\s,]+",s.strip())
+        if not 1<=len(values)<=limit: reject()
+        return [number(v) for v in values]
+    def color(s):
+        if s not in ("none","black","white","transparent") and not re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?",s): reject()
+    common={"fill","stroke","stroke-width","opacity","fill-opacity","stroke-opacity","stroke-linecap","stroke-linejoin","fill-rule"}
+    shapes={"g":set(),"rect":{"x","y","width","height","rx","ry"},
+            "circle":{"cx","cy","r"},"ellipse":{"cx","cy","rx","ry"},
+            "line":{"x1","x2","y1","y2"},"polyline":{"points"},"polygon":{"points"},"path":{"d"}}
+    if root.tag!=ns+"svg" or not set(root.attrib)<=common|{"width","height","viewBox"}: reject()
+    if not {"width","height"}<=set(root.attrib): reject()
+    for key in ("width","height"):
+        if number(root.attrib[key],0,MAX_DIM)<=0: reject()
+    if "viewBox" in root.attrib:
+        v=numbers(root.attrib["viewBox"],4)
+        if len(v)!=4 or min(v[2:])<=0: reject()
+    count=0
+    geometry_budget=0
+    stack=[(root,0)]
+    while stack:
+        el,depth=stack.pop()
+        count+=1
+        if count>512 or depth>12 or (el.text or "").strip() or (el.tail or "").strip(): reject()
+        if el is not root:
+            if not el.tag.startswith(ns): reject()
+            tag=el.tag[len(ns):]
+            if tag not in shapes or not set(el.attrib)<=common|shapes[tag]: reject()
+            if tag!="g" and len(el): reject()
+            for k,v in el.attrib.items():
+                if k in common: continue
+                if k=="d":
+                    # Bounded path grammar, deliberately excludes arcs.
+                    tokens=re.findall(scalar+r"|[MmLlHhVvCcSsQqTtZz]",v)
+                    if len(v)>16384 or not 1<=len(tokens)<=2048 or not tokens[0] in ("M","m"): reject()
+                    if re.sub(scalar+r"|[MmLlHhVvCcSsQqTtZz]|[\s,]","",v): reject()
+                    geometry_budget+=len(tokens)
+                    arity={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"Z":0}
+                    i=0
+                    while i<len(tokens):
+                        command=tokens[i].upper()
+                        if command not in arity: reject()
+                        i+=1
+                        begin=i
+                        while i<len(tokens) and num.fullmatch(tokens[i]):
+                            number(tokens[i]);i+=1
+                        n=i-begin
+                        size=arity[command]
+                        if (size and (n<size or n%size)) or (not size and n): reject()
+                elif k=="points":
+                    points=numbers(v,1024)
+                    if len(points)<(6 if tag=="polygon" else 4) or len(points)%2: reject()
+                    geometry_budget+=len(points)
+                else: number(v,0 if k in ("width","height","r","rx","ry") else -16384)
+        for k,v in el.attrib.items():
+            if k in ("fill","stroke"): color(v)
+            elif k in ("opacity","fill-opacity","stroke-opacity"): number(v,0,1)
+            elif k=="stroke-width": number(v,0,128)
+            elif k=="stroke-linecap" and v not in ("butt","round","square"): reject()
+            elif k=="stroke-linejoin" and v not in ("miter","round","bevel"): reject()
+            elif k=="fill-rule" and v not in ("nonzero","evenodd"): reject()
+        if geometry_budget>16384: reject()
+        stack.extend((child,depth+1) for child in el)
 
 def validate(kind,raw):
     if type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES: reject()

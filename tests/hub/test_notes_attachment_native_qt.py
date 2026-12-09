@@ -45,3 +45,31 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-r1d1-",dir="/tmp") as d:
     assert doc.loadResource(QTextDocument.ResourceType.ImageResource,QUrl("file:///etc/passwd")) is None
     assert not (root/a.authority.SOURCE).exists()
 print("R1d3 native Qt document pixels, text coexistence and denied resource fallback PASS")
+
+# R2d: actual authority admission, exact custody and native rendering.
+media=a.authority.attachment_media
+vector=b'''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+<rect x="1" y="1" width="318" height="198" rx="12" fill="#101018" stroke="#00D8D8" stroke-width="2"/>
+<g fill="none" stroke="#00D8D8" stroke-width="2"><path d="M20 44V20H44 M276 20H300V44 M20 156V180H44 M276 180H300V156"/><circle cx="160" cy="100" r="72" opacity=".4"/><circle cx="160" cy="100" r="58"/><ellipse cx="160" cy="100" rx="92" ry="26" opacity=".5"/></g>
+<g stroke="#FF00AA" stroke-width="5" fill="none" stroke-linejoin="round"><polygon points="160,46 207,73 207,127 160,154 113,127 113,73"/><path d="M113 73L160 100L207 73 M160 100V154"/></g>
+<path d="M160 76L184 100L160 124L136 100Z" fill="#FF9900"/><circle cx="160" cy="100" r="9" fill="#FFFFFF"/>
+</svg>'''
+media.validate("svg",vector)
+renderer=QSvgRenderer(QByteArray(vector))
+assert renderer.isValid()
+image=QImage(320,200,QImage.Format.Format_ARGB32);image.fill(0)
+painter=QPainter(image);renderer.render(painter);painter.end()
+assert image.pixelColor(160,100)==QColor("#FFFFFF")
+assert image.pixelColor(160,85)==QColor("#FF9900")
+assert image.pixelColor(30,30)==QColor("#101018")
+for bad in (vector.replace(b'M160 76',b'M160'),vector.replace(b'M160 76',b'M160 76 A 5 5 0 0 0 20 20'),vector.replace(b'fill="#FF9900"',b'fill="url(https://example.com/x)"'),vector.replace(b'<circle',b'<circle onclick="alert(1)"',1),vector.replace(b'<circle',b'<image href="file:///etc/passwd"',1),vector.replace(b'<g ',b'<g transform="scale(2)" ',1),b'<!DOCTYPE svg>'+vector):
+    try:media.validate("svg",bad)
+    except media.MediaRejected:pass
+    else:raise AssertionError("invalid SVG admitted")
+for color,pixel,alpha in ((0,b"\x80",255),(4,b"\x80\x40",64)):
+    raw=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,color,0,0,0))+chunk(b"IDAT",zlib.compress(b"\0"+pixel))+chunk(b"IEND",b"")
+    media.validate("png",raw)
+    image=QImage.fromData(raw,"PNG")
+    assert not image.isNull() and image.pixelColor(0,0).alpha()==alpha
+    assert abs(image.pixelColor(0,0).red()-128)<=2
+print("R2d expanded vector native pixels, forbidden SVG features and grayscale PNG PASS")

@@ -232,7 +232,7 @@ def inspect_strict_attachment_candidate(root,expected):
                 **strict_preflight_locked(root,raw)}
 
 ACTIVATION_BACKUP="apollo-hub-notes-attachment-preactivation-v1.json"
-MAX_ACTIVATION_BACKUP=16*1024*1024
+MAX_ACTIVATION_BACKUP=32*1024*1024
 
 def activation_snapshot_locked(root,raw,marker):
     """Bounded, exact byte snapshot under the existing writer lock."""
@@ -384,7 +384,7 @@ def candidate_transport(root,req):
         kind,raw=selected_attachment(value)
         return import_attachment_candidate(root,expected,kind,raw)
     if op=="attachment_import":
-        if type(value) is not dict or set(value)!={"kind","base64"} or type(value["base64"]) is not str or len(value["base64"])>350000:
+        if type(value) is not dict or set(value)!={"kind","base64"} or type(value["base64"]) is not str or len(value["base64"])>4*((attachment_storage.MAX_BYTES+2)//3):
             raise Rejected("INVALID_ATTACHMENT_FRAME")
         try: raw=base64.b64decode(value["base64"],validate=True)
         except (ValueError,TypeError): raise Rejected("INVALID_ATTACHMENT_FRAME") from None

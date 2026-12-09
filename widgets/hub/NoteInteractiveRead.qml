@@ -19,7 +19,7 @@ Flickable {
     function imageSource(ref) {
         if (!attachmentPresentationEnabled || !/^asset:[0-9a-f]{64}\.(png|svg)$/.test(ref)) return "";
         const r=attachmentReceipts[ref];
-        if (!r || r.ref!==ref || !Number.isInteger(r.bytes) || r.bytes<1 || r.bytes>262144 || typeof r.base64!=="string" || r.base64.length!==4*Math.ceil(r.bytes/3) || !/^[A-Za-z0-9+/]+={0,2}$/.test(r.base64) || (r.base64.endsWith("==")?2:r.base64.endsWith("=")?1:0)!==(3-r.bytes%3)%3) return "";
+        if (!r || r.ref!==ref || !Number.isInteger(r.bytes) || r.bytes<1 || r.bytes>2097152 || typeof r.base64!=="string" || r.base64.length!==4*Math.ceil(r.bytes/3) || !/^[A-Za-z0-9+/]+={0,2}$/.test(r.base64) || (r.base64.endsWith("==")?2:r.base64.endsWith("=")?1:0)!==(3-r.bytes%3)%3) return "";
         return "data:"+(ref.endsWith(".png")?"image/png":"image/svg+xml")+";base64,"+r.base64;
     }
     readonly property var attachmentSegments: attachmentPresentationEnabled ? Attachments.segments(sourceBody, Checklist.project(sourceBody)) : null

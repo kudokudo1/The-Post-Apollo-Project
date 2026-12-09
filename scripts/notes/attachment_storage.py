@@ -10,9 +10,9 @@ import secrets
 import stat
 from contextlib import contextmanager
 
-MAX_BYTES=256*1024
+MAX_BYTES=2*1024*1024
 MAX_ASSETS=64
-MAX_TOTAL=4*1024*1024
+MAX_TOTAL=16*1024*1024
 REF=re.compile(r"asset:([0-9a-f]{64})\.(png|svg)")
 NAME=re.compile(r"[0-9a-f]{64}\.(png|svg)")
 STAGE=re.compile(r"\.stage-[0-9a-f]{32}")

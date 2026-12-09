@@ -260,3 +260,33 @@ with tempfile.TemporaryDirectory() as d:
     assert gate.resolve_attachment_candidate(root,imported["ref"])==image
     assert gate.load(root)["sourceHash"]==h
     print("R2a production media: standard PNG metadata admitted; malformed, compressed profile and animation rejected; original bytes preserved PASS")
+
+# R2b: high-entropy 1920x1080-ish screenshot dimensions, bounded encoded
+# bytes, exact durable retrieval and hard pixel/file limits.
+import random
+def make_rgb_png(w,h,pixels):
+    return (b"\x89PNG\r\n\x1a\n"+
+            png_chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+
+            png_chunk(b"IDAT",zlib.compress(pixels))+png_chunk(b"IEND",b""))
+with tempfile.TemporaryDirectory() as d:
+    root=Path(d);h,ref,doc=setup(root)
+    receipt=gate.prepare_attachment_backup_candidate(root,h)
+    gate.activate_from_backup_candidate(root,h,receipt["backupHash"])
+    # 1920x1080 with noise in the first 250 rows and solid remainder.
+    rng=random.Random(17)
+    raw=b"".join(b"\0"+(rng.randbytes(1920*3) if row<250 else bytes(1920*3)) for row in range(1080))
+    image=make_rgb_png(1920,1080,raw)
+    assert 262144<len(image)<=2097152
+    selected=root/"desktop.png";selected.write_bytes(image)
+    imported=gate.production_attachment_dispatch(root,{"op":"attachment_select","expected":h,"source":selected.as_uri()})
+    response=gate.production_attachment_dispatch(root,{"op":"attachment_resolve","expected":None,"source":imported["ref"]})
+    assert response["bytes"]==len(image)
+    assert base64.b64decode(response["base64"])==image
+    doc["notes"][0]["body"]="![Screenshot]("+imported["ref"]+")"
+    saved=gate.save(root,h,json.dumps(doc))
+    assert gate.load(root,include_policy=True)["sourceHash"]==saved["sourceHash"]
+    for invalid in (make_rgb_png(4097,1,b"\0"),make_rgb_png(4096,4096,b"\0"),image+b"x"*(2097153-len(image))):
+        try: gate.attachment_media.validate("png",invalid)
+        except gate.attachment_media.MediaRejected: pass
+        else: raise AssertionError("image limit bypass")
+    print("R2b larger image custody: 1920x1080, over 256 KiB, exact resolve and save; dimension/pixel/byte caps PASS")

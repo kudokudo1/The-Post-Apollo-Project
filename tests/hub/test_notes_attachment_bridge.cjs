@@ -44,3 +44,11 @@ start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null}),"
 start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null,attachmentPolicy:"unknown"}),"RESULT_NOT_CONFIRMED");
 start("load",null,null);assert.equal(finish({sourceHash:"ABSENT",source:null,attachmentPolicy:"strict"}),"");
 console.log("R1d7 load policy: missing and unknown policy rejected, legacy and strict confirmed PASS");
+
+const largeBytes=2097152;
+const largeBase64=Buffer.alloc(largeBytes).toString("base64");
+start("attachment_resolve",null,ref);assert.equal(finish({ref,bytes:largeBytes,base64:largeBase64}),"");
+start("attachment_resolve",null,ref);assert.equal(finish({ref,bytes:largeBytes+1,base64:Buffer.alloc(largeBytes+1).toString("base64")}),"RESULT_NOT_CONFIRMED");
+start("attachment_select","ABSENT","file:///tmp/test.png");assert.equal(finish({ref,bytes:largeBytes,sourceHash:"ABSENT"}),"");
+start("attachment_preflight","ABSENT",null);assert.equal(finish({...info,references:65}),"RESULT_NOT_CONFIRMED");
+console.log("R2b bridge: 2 MiB receipts accepted, oversized and excessive references rejected PASS");

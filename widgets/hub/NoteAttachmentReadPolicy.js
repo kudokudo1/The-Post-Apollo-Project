@@ -13,7 +13,7 @@ function references(segments) {
 }
 function receiptMatches(ref,receipt) {
     return receipt && receipt.ref===ref && Number.isInteger(receipt.bytes) &&
-        receipt.bytes>0 && receipt.bytes<=262144 && typeof receipt.base64==="string" &&
+        receipt.bytes>0 && receipt.bytes<=2097152 && typeof receipt.base64==="string" &&
         receipt.base64.length===4*Math.ceil(receipt.bytes/3) &&
         /^[A-Za-z0-9+/]+={0,2}$/.test(receipt.base64) &&
         (receipt.base64.endsWith("==")?2:receipt.base64.endsWith("=")?1:0)===(3-receipt.bytes%3)%3;

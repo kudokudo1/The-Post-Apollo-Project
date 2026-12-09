@@ -161,7 +161,7 @@ Item {
         }
     }
     function imageFailureMessage(error) {
-        if (error==="MEDIA_REJECTED") return "UNSUPPORTED IMAGE // PNG RGB/RGBA, MAX 1024 PX / 256 KiB; SIMPLE SVG";
+        if (error==="MEDIA_REJECTED") return "UNSUPPORTED IMAGE // PNG RGB/RGBA, MAX 4096 PX / 8 MP / 2 MiB; SIMPLE SVG";
         if (error==="ATTACHMENT_NOT_ACTIVATED") return "IMAGE PROTECTION NOT ACTIVE // RELOAD";
         if (error==="SOURCE_CHANGED") return "NOTEBOOK CHANGED // RELOAD";
         if (error==="MISSING_ASSET") return "IMAGE FILE NOT FOUND";

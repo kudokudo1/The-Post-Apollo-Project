@@ -18,6 +18,12 @@ Item {
     property bool reloadAvailable: true
     property bool geometryReady: true
     property bool dimensionLocked: false
+    property bool positionSupported: false
+    property bool positionAvailable: false
+    property bool positionCustom: false
+    property string positionReadout: ""
+    signal positionRequested(real horizontal, real vertical)
+    signal positionResetRequested()
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
         { id: "expanded", label: "EXPANDED" },
@@ -193,6 +199,18 @@ Item {
             expandedTop: root.inset
             currentSize: root.currentSize
             sizeOptions: root.sizeOptions
+            positionSupported: root.positionSupported
+            positionAvailable: root.positionAvailable
+            positionCustom: root.positionCustom
+            positionReadout: root.positionReadout
+            onPositionRequested: (horizontal, vertical) => {
+                if (ownerControlsActive && root.positionSupported && root.positionAvailable)
+                    root.positionRequested(horizontal, vertical);
+            }
+            onPositionResetRequested: {
+                if (ownerControlsActive && root.positionSupported && root.positionCustom)
+                    root.positionResetRequested();
+            }
             ownerGeometryReady: root.geometryReady
             dimensionLocked: root.dimensionLocked
             onSizeRequested: level => root.requestSize(level)

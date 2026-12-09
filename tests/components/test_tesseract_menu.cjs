@@ -124,3 +124,17 @@ test("DW1 extends canonical frame and lazily composes shared controls",()=>{
     assert.doesNotMatch(s,/\b(?:PanelWindow|Process|FileView|Timer|WidgetGeometryStore)\s*\{/);
     assert.doesNotMatch(file("components/qmldir"),/DefaultWidgetFrame/);
 });
+
+test("DW2 uses canonical bounded position policy and owner-only requests",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/import "\.\.\/widgets\/WidgetPositionPolicy\.js" as PositionPolicy/);
+    assert.match(f,/property bool positionSupported: false/);
+    assert.match(f,/PositionPolicy\.preset\(geometryArea, geometryFootprint, horizontal, vertical\)/);
+    assert.match(f,/PositionPolicy\.leftBottomMargins\(geometryOutput, geometryArea, geometryFootprint, target\)/);
+    assert.match(f,/if \(!managed \|\| !visible \|\| !positionAvailable\) return false/);
+    assert.match(f,/positionRequested\(geometryOutputName, target\.x, target\.y\)/);
+    assert.match(s,/positionAvailable: root.positionAvailable/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionAvailable\)/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionCustom\)/);
+    assert.doesNotMatch(f,/\b(?:PanelWindow|Process|FileView|WidgetGeometryStore)\s*\{/);
+});

@@ -739,9 +739,13 @@ assert.match(owner,/if \(!targetCompatibility\(targetId,plan\).ok\) return false
 assert.match(workshop,/saveTargetId!==selectedTargetId/);
 assert.match(owner,/if\(p && p.targetId\)/);
 assert.match(ui,/id: pinnedExecutionHost/);
-assert.match(parent,/memoryDiagnosticInfo\.hovered/);
+// InformationButton uses the persistent open state, not pointer hover.
+assert.match(parent,/readonly property bool diagnosticInfoOpen:\s*memoryDiagnosticInfo\.informationOpen/);
 assert.match(parent,/objectName: "cpuplusMemoryDiagnosticsInfoPopup"/);
-assert.match(read("widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml"),/resourceInfoButton\.hovered/);
+assert.match(parent,/visible:\s*root\.diagnosticInfoOpen && root\.visible && root\.diagnosticSubject!=="ALL"/);
+const resourceInfoPane = read("widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml");
+assert.match(resourceInfoPane,/readonly property bool informationOpen:\s*resourceInfoButton\.informationOpen/);
+assert.match(resourceInfoPane,/visible:\s*root\.informationOpen && root\.visible/);
 
 /* K7a: exclusive stable KILL measurement buckets, legacy reports still valid. */
 {

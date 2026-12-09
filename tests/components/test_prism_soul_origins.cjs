@@ -172,3 +172,19 @@ test("Projector Prism subnavigation reserves space as a sibling above the body",
     assert.match(prism.slice(body), /anchors\.top: root\.helpPage === "prism" \? prismSubModes\.bottom : prismMainModes\.bottom\s+anchors\.topMargin: 8/);
     assert.doesNotMatch(prism.slice(body), /id: prismSubModes/);
 });
+
+test("local knowledge is explicitly opened and separated from creator commentary", () => {
+    const help = read("widgets/PrismHelpContent.qml");
+    const reader = read("widgets/PrismSoulReader.qml");
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(help, /rules: true\s+visible: help\.page === "syntagma"/);
+    assert.match(help, /onKnowledgeRequested: help\.soulLibraryOpen = true/);
+    assert.match(help, /onBackRequested: help\.soulLibraryOpen = false/);
+    assert.match(reader, /label: "DOCUMENTS"\s+visible: reader\.subjectId === "artifact"/);
+    assert.match(library, /Quickshell\.shellPath\("services\/knowledge\/snapshot\.py"\)/);
+    assert.match(library, /start\("read", \["--snapshot", snapshotPath, doc\.id\]\)/);
+    assert.match(library, /textFormat: Text\.PlainText/);
+    assert.match(library, /if \(!busy \|\| !streamDone \|\| !exitDone\) return/);
+    assert.match(library, /if \(!visible \|\| discarded\)/);
+    assert.doesNotMatch(library, /Component\.onCompleted|XMLHttpRequest|start\("build"/);
+});

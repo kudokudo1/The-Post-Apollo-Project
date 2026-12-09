@@ -2,11 +2,13 @@
 import os, stat, struct, zlib, re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-MAX_BYTES = 256 * 1024
+MAX_BYTES = 2 * 1024 * 1024
 class MediaRejected(ValueError):
     pass
 
-MAX_DIM=1024
+MAX_DIM=1024  # SVG profile remains unchanged
+MAX_PNG_DIM=4096
+MAX_PNG_PIXELS=8_388_608
 def reject():
     raise MediaRejected("MEDIA_REJECTED")
 
@@ -22,7 +24,7 @@ def png(raw):
         pos+=12+n
         if kind==b"IHDR" and dims is None and pos==33 and n==13:
             w,h,depth,color,comp,filt,inter=struct.unpack(">IIBBBBB",chunk)
-            if not (0<w<=MAX_DIM and 0<h<=MAX_DIM and depth==8 and color in (2,6) and comp==filt==inter==0): reject()
+            if not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS and depth==8 and color in (2,6) and comp==filt==inter==0): reject()
             dims=(w,h,3 if color==2 else 4)
         elif kind==b"IDAT" and dims and not ended and not closed_data: data.append(chunk)
         elif kind in (b"sRGB",b"gAMA",b"cHRM",b"pHYs",b"sBIT",b"tIME") and dims and not ended:

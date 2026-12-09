@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 144 128" width="144" height="128">
+<title>Independent semantic ink halo</title>
+<!-- Recovered condition geometry, without background stars or dark chassis ink. Vector offset falloff, no filters. -->
+<defs><g id="semantic-ink">
+<g transform="translate(72 58)">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<path d="M-49.23452874555951 -29.64 H21.681179982749747" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M-42.92319046496414 -15.384 H43.06796270555351" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M-57 -1.1279999999999992 H42.67265308725182" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M-26.66235866168281 13.128000000000004 H57" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M-19.81228300149087 27.384 H25.526561855664475" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M-30.33624521715101 41.64 H39.212767620780504" fill="none" stroke="#ffe45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></g>
+</g></defs>
+<use xlink:href="#semantic-ink" transform="translate(3.6 0)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(2.546 2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(0 3.6)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-2.546 2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-3.6 0)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-2.546 -2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(0 -3.6)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(2.546 -2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(1.6 0)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(1.131 1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(0 1.6)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.131 1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.6 0)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.131 -1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(0 -1.6)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(1.131 -1.131)" opacity=".075"/>
+</svg>

@@ -69,7 +69,7 @@ Item {
 
     DockButton {
     id: mediaDock
-    // Semantic border // middle CAVA stop: orange idle, blue playing
+    // Semantic border // orange idle, magenta playing
     borderEnabled: true
     normalBorderColor: Colors.white
     anchors.fill: parent
@@ -198,18 +198,18 @@ Item {
     readonly property bool mpdPlaying: playbackState === "playing"
 
     // The rear and bright note illumination follow the CAVA
-    // playback palette: MPD playing = cool cyan; idle = warm orange. Front perimeter is blue; playing note is magenta.
+    // playback palette: MPD playing = cool cyan; idle = warm orange. Front perimeter and playing note are magenta.
     // The canonical open-state highlight remains magenta.
     readonly property color accentColor: mpdPlaying ? Colors.cyan : Colors.orange
     // Appearance-only open priority: opening the deck magenta-energizes all
     // stars, clef, CAVA cores, individual halos and CAVA ambient light.
     // Keep accentColor tied to playback for normal/closed presentation.
     readonly property color artworkAccentColor: open ? Colors.magenta : accentColor
-    readonly property color frontAccentColor: open ? Colors.magenta : (mpdPlaying ? Colors.blue : Colors.orange)
+    readonly property color frontAccentColor: open || mpdPlaying ? Colors.magenta : Colors.orange
 
     // Share one vertical palette among all 20 bars and both existing halos.
     // Qt Quick GradientStop positions run top (0) to bottom (1).
-    // MPD playing reveals cyan→blue→magenta from bottom to top; when not
+    // MPD playing reveals cyan→magenta from bottom to top; when not
     // playing, yellow→orange→red rises instead. Opening the Hi-Fi deck still
     // forces uniform magenta at every stop.
     readonly property Gradient cavaVerticalGradient: Gradient {
@@ -222,7 +222,7 @@ Item {
         GradientStop {
             position: 0.5
             color: mediaDock.open ? Colors.magenta
-                : (mediaDock.mpdPlaying ? Colors.blue : Colors.orange)
+                : (mediaDock.mpdPlaying ? Colors.magenta : Colors.orange)
         }
         GradientStop {
             position: 1.0

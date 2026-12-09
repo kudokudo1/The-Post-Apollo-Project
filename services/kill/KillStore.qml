@@ -650,6 +650,16 @@ Scope {
     }
 
     // Independent selected-task states, not the shared mini maps.
+    // Count each existing sampler once. The detail-only sampler has its
+    // own state; primary rows are not counted again through root.rows.
+    function telemetryResourceUsage() {
+        return {ownerId:"kill-store", resourceId:"process-telemetry",
+                status:"observed", usage:{
+                    primary:sampler.telemetryResourceUsage(),
+                    cpuDetail:cpuDetailSampler.telemetryResourceUsage()
+                }};
+    }
+
     function detailHistoryResourceUsage() {
         const donor = histories.detailHistoryResourceUsage();
         const cpu = cpuHistories.detailHistoryResourceUsage();

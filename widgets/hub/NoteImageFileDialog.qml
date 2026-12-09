@@ -12,7 +12,7 @@ Item {
         id: picker
         title: "INSERT IMAGE // LOCAL FILE"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Images (*.png *.svg)"]
+        nameFilters: ["Images (*.png *.svg *.jpg *.jpeg *.webp *.PNG *.SVG *.JPG *.JPEG *.WEBP)"]
         onAccepted: root.selected(selectedFile.toString())
         onRejected: root.cancelled()
     }

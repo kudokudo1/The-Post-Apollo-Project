@@ -56,6 +56,7 @@ WeatherCandidateArtwork 1.0 WeatherCandidateArtwork.qml
 SurfaceFrame 1.0 SurfaceFrame.qml
 SectionFrame 1.0 SectionFrame.qml
 WindowPanelFrame 1.0 WindowPanelFrame.qml
+internal WidgetChrome WidgetChrome.qml
 RelationshipFocusBroker 1.0 RelationshipFocusBroker.qml
 KeyboardOwnershipCoordinator 1.0 KeyboardOwnershipCoordinator.qml
 WidgetContentKeyboardNavigator 1.0 WidgetContentKeyboardNavigator.qml

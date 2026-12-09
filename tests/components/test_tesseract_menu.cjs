@@ -107,3 +107,20 @@ test("Tomograph and Cherry mount the shared owner-bound Tesseract menu",()=>{
         assert.equal((s.match(/TesseractMenu\s*\{/g)||[]).length,1);
     }
 });
+
+test("DW1 extends canonical frame and lazily composes shared controls",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/default property alias contentData: surface.contentData/);
+    assert.match(f,/property bool managed: false/);
+    assert.match(f,/active: panelFrame.managed/);
+    assert.match(f,/parent: surface.contentItem/);
+    assert.match(f,/bodyComponent: panelFrame.managedBody/);
+    for (const name of ["SoulButton","SoulPopup","PrismButton","ReloadButton","ResizeCubeButton","CrossCloseButton","TesseractMenu"]) assert.match(s,new RegExp("\\b"+name+"\\s*\\{"));
+    assert.match(s,/prismContextExplanation: root.prismExplanation/);
+    assert.match(s,/onOpenChanged: if \(open\) prismHelpOpen = true/);
+    assert.match(s,/visible: root.reloadSupported/);
+    assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
+    assert.match(s,/currentSize: root.currentSize/);
+    assert.doesNotMatch(s,/\b(?:PanelWindow|Process|FileView|Timer|WidgetGeometryStore)\s*\{/);
+    assert.doesNotMatch(file("components/qmldir"),/DefaultWidgetFrame/);
+});

@@ -479,9 +479,11 @@ front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split('Recta
 assert 'z: 3' in front
 assert 'property real borderGlowSpread: 4' in COMPONENT
 assert 'color: "transparent"' in front
-assert 'SafeDropShadow {' in front
-assert 'safeSource: borderGlowSource' in front
-assert 'color: dockButton.activeBorderGlowColor' in front
+assert 'GaussianBlur {' in front
+assert 'SafeDropShadow {' not in front
+assert 'source: sourceAttached ? borderGlowSource : null' in front
+assert 'borderGlowSource.Window.window !== null' in front
+assert 'border.color: dockButton.activeBorderGlowColor' in front
 assert 'opacity: dockButton.borderGlowOpacity' in front
 assert 'transparentBorder: true' in front
 assert 'Repeater {' not in front
@@ -500,8 +502,8 @@ assert "samples: 2 * Math.ceil(radius) + 1" in front
 
 # The thicker glow sample is hidden; the authored visible line is unchanged.
 assert 'property int borderGlowSourceWidth: 3' in COMPONENT
-sample = front.split('id: borderGlowSource', 1)[1].split('SafeDropShadow {', 1)[0]
+sample = front.split('id: borderGlowSource', 1)[1].split('GaussianBlur {', 1)[0]
 assert 'visible: false' in sample
 assert 'color: "transparent"' in sample
 assert 'border.width: Math.max(dockButton.borderWidth, dockButton.borderGlowSourceWidth)' in sample
-assert 'border.width: dockButton.borderWidth' in front.split('SafeDropShadow {', 1)[1]
+assert 'border.width: dockButton.borderWidth' in front.split('GaussianBlur {', 1)[1]

@@ -1795,6 +1795,9 @@ PanelWindow {
         alarmEnabled: AlarmService.enabled
         alarmRinging: AlarmService.ringing
         alarmStorage: AlarmService.storageState
+        todoStorage: ApolloHubTodoStore.storageState
+        notesStorage: ApolloHubNotesStore.storageState
+        notesAttachmentBusy: ApolloHubNotesStore.attachmentBusy
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

@@ -19,7 +19,7 @@ const segments=ctx.segments(body);
 assert.equal(segments.filter(x=>x.kind==="task").length,3);
 assert.ok(segments.filter(x=>x.kind==="text").map(x=>x.text).join("").includes("- [ ] Example"));
 const editor=read("widgets/hub/ApolloHubNotesMini.qml");
-const method=editor.slice(editor.indexOf("function toggleReadChecklist("),editor.indexOf("function saveDraft("));
+const method=editor.slice(editor.indexOf("function toggleReadChecklist("),editor.indexOf("function editReadAttachment("));
 for(const x of ["!fullNotebookMode","!visible","!editorOpen","!previewMode","!writable","!bodyValid","moveOpen","metadataOpen","linksOpen","ChecklistPolicy.toggle(bodyInput.text, expected, offset, checked)","bodyInput.text = next","discardArmed = false","deleteArmed = false"]) assert.ok(method.includes(x),x);
 assert.ok(!/notesStore\.|saveDraft\(|createNote\(|saveNote\(/.test(method));
 assert.ok(editor.includes("notesMini.fullNotebookMode ? interactiveReadComponent : legacyReadComponent"));

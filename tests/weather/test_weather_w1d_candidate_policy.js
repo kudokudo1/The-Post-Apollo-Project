@@ -87,3 +87,21 @@ test("explicit provider descriptions resolve overlapping normalized codes", () =
     }
     assert.equal(select("CLOUDS / FOG",{condition:"Haze"}),"");
 });
+
+test("explicit airborne observations pass through classifier to existing artwork", () => {
+    const dock = {};
+    vm.runInNewContext(fs.readFileSync("services/weather/WeatherDockPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),dock);
+    const fresh = {ready:true,weatherTimeMs:1000000,nowMs:1000000,uvIndex:0,windMph:0};
+    for (const [condition,id] of [["Smoke","smoke"],["Dense smoke","smoke-dense"],["Blowing dust","dust"],["Blowing sand","sand"],["Soot","soot"],["Volcanic ash","volcanic-ash"]]) {
+        const reading = {...fresh,condition};
+        const state = dock.classify(reading);
+        assert.equal(state.label,"AIRBORNE PARTICULATES");
+        assert.equal(policy.select(state,reading,day,"weather"),id);
+        assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/"+id+".svg"));
+        for (const override of [{uvIndex:9},{aqiReady:true,aqiTimeMs:1000000,aqi:170},{ready:false}]) {
+            const input = {...reading,...override};
+            assert.equal(policy.select(dock.classify(input),input,day,"weather"),"");
+        }
+    }
+    assert.equal(dock.classify({...fresh,condition:"Unknown",aqiReady:true,aqiTimeMs:1000000,aqi:100}).label,"UNKNOWN CONDITION");
+});

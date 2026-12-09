@@ -1788,6 +1788,7 @@ PanelWindow {
         }
         screen: shellRoot.screen
         frameColor: tomographDock.tomographBorderColor
+        resourceReader: function() { return KillBackend.KillStore.miniHistoryResourceUsage(); }
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

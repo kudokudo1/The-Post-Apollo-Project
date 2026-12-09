@@ -31,6 +31,8 @@ PanelWindow {
     property bool selectionExpired: false
     readonly property double oldestSequence: historyCount ? historySequence-historyCount+1 : 0
     property bool historyView: false
+    property bool resourcesView: false
+    property var resourceReader: null
     property bool timelineView: false
     function selectHistorySequence(sequence) {
         const event=History.eventAt(activityBank,sequence);
@@ -151,17 +153,30 @@ PanelWindow {
                 height: 30
                 spacing: 6
                 ActionButton {
-                    width: (parent.width-6)/2; height: 30
+                    width: (parent.width-12)/3; height: 30
                     label: "SERVICES"
-                    selected: !root.historyView
-                    onLeftClicked: root.historyView = false
+                    selected: !root.historyView && !root.resourcesView
+                    onLeftClicked: { root.historyView=false; root.resourcesView=false; }
                 }
                 ActionButton {
-                    width: (parent.width-6)/2; height: 30
+                    width: (parent.width-12)/3; height: 30
                     label: "ACTIVITY"
                     selected: root.historyView
-                    onLeftClicked: root.historyView = true
+                    onLeftClicked: { root.resourcesView=false; root.historyView=true; }
                 }
+                ActionButton {
+                    width: (parent.width-12)/3; height: 30
+                    label: "RESOURCES"
+                    selected: root.resourcesView
+                    onLeftClicked: { root.historyView=false; root.resourcesView=true; }
+                }
+            }
+            Loader {
+                width: parent.width
+                height: Math.max(0,parent.height-y)
+                active: root.menuOpen && root.resourcesView
+                visible: active
+                sourceComponent: TomographResourcePane { reader: root.resourceReader }
             }
             Loader {
                 width: parent.width
@@ -304,13 +319,13 @@ PanelWindow {
             }
             GohuText {
                 width: parent.width
-                visible: !root.historyView
+                visible: !root.historyView && !root.resourcesView
                 text: root.filteredRows.length + "/" + root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
                 color: Colors.cyan
                 font.pixelSize: 12
             }
             Flickable {
-                visible: !root.historyView
+                visible: !root.historyView && !root.resourcesView
                 width: parent.width
                 height: 30
                 clip: true
@@ -322,7 +337,7 @@ PanelWindow {
                     id: domainButtons
                     spacing: 5
                     Repeater {
-                        model: root.menuOpen && !root.historyView ? root.catalogDomains : []
+                        model: root.menuOpen && !root.historyView && !root.resourcesView ? root.catalogDomains : []
                         delegate: ActionButton {
                             required property string modelData
                             width: Math.max(48, modelData.length * 8 + 16)
@@ -338,7 +353,7 @@ PanelWindow {
             }
             NeonScrollPaneV2 {
                 id: catalogPane
-                visible: !root.historyView
+                visible: !root.historyView && !root.resourcesView
                 width: parent.width
                 height: Math.max(0, parent.height - y)
                 contentExtent: catalogContent.implicitHeight
@@ -347,7 +362,7 @@ PanelWindow {
                     width: Math.max(0, parent.width - 24)
                     spacing: 6
                     Repeater {
-                        model: root.menuOpen && !root.historyView ? root.filteredRows : []
+                        model: root.menuOpen && !root.historyView && !root.resourcesView ? root.filteredRows : []
                         delegate: Column {
                             required property var modelData
                             width: catalogContent.width

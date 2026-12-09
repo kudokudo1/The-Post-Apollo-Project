@@ -94,6 +94,14 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                     assert rgb(front, x, y) == rgb(baseline, x, y), "border recolored"
                 assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
                            for x in range(61, 65)), "no visible inward edge glow"
+                # Reject a fully opaque copy of the 3px source inside the
+                # authored 1px border at full open energy.
+                tint = dock.property("activeBorderGlowColor").getRgb()[:3]
+                for x in (61, 62, 177, 178):
+                    assert rgb(front, x, 80) != tint, (
+                        "unblurred source reproduced inside border", opened, rear, x)
+                print("inner edge RGB profile", opened, rear,
+                      [rgb(front, x, 80) for x in range(60, 67)])
                 assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
                            for x in range(55, 60)), "no visible outward edge glow"
                 assert dock.setProperty("borderEnabled", False)

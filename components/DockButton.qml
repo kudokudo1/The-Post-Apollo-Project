@@ -318,7 +318,8 @@ Rectangle {
     }
 
     // Sample only the transparent border outline, never the filled face.
-    // Keep source and effect together for SafeDropShadow's lifetime guard.
+    // GaussianBlur outputs the blurred sample alone, unlike DropShadow.
+    // Disconnect the source when its window disappears, as in SafeDropShadow.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
@@ -341,18 +342,18 @@ Rectangle {
                 border.color: dockButton.activeBorderGlowColor
             }
 
-            SafeDropShadow {
+            GaussianBlur {
+                objectName: "dockBorderBlurOnly"
                 anchors.fill: borderGlowSource
-                safeSource: borderGlowSource
-                horizontalOffset: 0
-                verticalOffset: 0
+                readonly property bool sourceAttached: borderGlowSource.Window.window !== null
+                source: sourceAttached ? borderGlowSource : null
+                visible: sourceAttached
                 radius: Math.max(0, Math.min(12, dockButton.borderGlowSpread,
                     (Math.min(width, height) - dockButton.borderWidth - 2) / 2))
                 samples: 2 * Math.ceil(radius) + 1
-                color: dockButton.activeBorderGlowColor
                 opacity: dockButton.borderGlowOpacity
                 transparentBorder: true
-                requestedVisible: true
+                cached: false
             }
 
             // Restore the authored line above the sampled effect.

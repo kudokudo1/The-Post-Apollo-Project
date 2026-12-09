@@ -216,3 +216,34 @@ drag("notesImageResizeGrip",-150,0)
 assert len(edits)==1 and edits[-1][-2:]==("layout","75:right"),edits
 assert item.property("sourceBody")==gesture_source
 print("R2e placement native drag and resize release-only requests PASS")
+
+# Final display qualification: 32 occurrences of a large, highly compressed
+# image must retain only preview-sized pixels, not original-sized textures.
+large=QImage(4096,2048,QImage.Format.Format_RGB32)
+large.fill(QColor("#2878c8"))
+large_buffer=QBuffer();large_buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+assert large.save(large_buffer,"PNG")
+raw=bytes(large_buffer.data())
+assert len(raw)<2097152
+large_ref="asset:"+hashlib.sha256(raw).hexdigest()+".png"
+item.setProperty("imageEditingEnabled",False)
+item.setProperty("textEditingEnabled",False)
+item.setProperty("sourceBody","\n\n".join(["![Large]("+large_ref+")"]*32))
+item.setProperty("attachmentReceipts",{large_ref:{"ref":large_ref,"bytes":len(raw),"base64":base64.b64encode(raw).decode()}})
+for _ in range(160):
+    QTest.qWait(50)
+    previews=[x for x in walk(item) if x.objectName()=="notesReadAttachmentImage"]
+    if len(previews)==32 and all(x.property("visible") for x in previews):break
+assert len(previews)==32 and all(x.property("visible") for x in previews)
+for image in previews:
+    size=image.property("sourceSize")
+    assert 0<size.width()<=640 and 0<size.height()<=640,size
+    # Retain the 2:1 source ratio, not a stretched square preview.
+    assert abs(image.height()-min(320,image.width()/2))<1
+item.setProperty("attachmentReceipts",{})
+QTest.qWait(100)
+assert not any(x.property("visible") for x in previews)
+item.setProperty("sourceBody","")
+QTest.qWait(100)
+assert not [x for x in walk(item) if x.objectName()=="notesReadAttachmentImage"]
+print("R2 final: 32 large-image preview occurrences, aspect ratio and detached source release PASS")

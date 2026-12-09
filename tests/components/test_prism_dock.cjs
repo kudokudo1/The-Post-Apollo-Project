@@ -32,7 +32,12 @@ test("Projector dock binds its open state to one real widget, not a cosmetic pre
 
 test("Trash, Tomograph and Projector retain eight-pixel gaps and masked dock input",()=>{
     assert.match(trash,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 10/);
-    assert.match(trash,/id: trashButton\s+x: 15\s+y: trashArea.height - 60\s+width: 50\s+height: 50/);
+    // Check geometry inside the actual button, independent of property order.
+    const trashFace=trash.split("id: trashButton")[1].split("onLeftClicked: trashLauncher.toggle()")[0];
+    for(const expected of [/^\s*x: 15\s*$/m,/^\s*y: trashArea\.height - 60\s*$/m,/^\s*width: 50\s*$/m,/^\s*height: 50\s*$/m])
+        assert.match(trashFace,expected);
+    assert.match(trash,/DockButton\s*\{\s*id: trashButton/);
+    assert.match(trash,/item: trashButton/);
     assert.match(tomograph,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 73/);
     assert.match(tomograph,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
     assert.match(tomograph,/mask: Region\s*\{\s*item: tomographButton/);

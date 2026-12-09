@@ -173,6 +173,9 @@ Flickable {
                 source: root.imageSource(attachmentCard.row.ref)
                 visible: status===Image.Ready
                 fillMode: Image.PreserveAspectFit
+                // Bound retained display pixels independently of the original asset.
+                // A fixed request avoids decode churn when the user changes layout.
+                sourceSize: Qt.size(640,640)
                 cache: false
                 asynchronous: true
                 Rectangle {

@@ -53,7 +53,7 @@ assert count()==1
 obj.complete(a,True);drain()
 assert count()==2 and receipts()==1
 # Changing only duplicate occurrence counts must not re-request.
-obj.setRefs([a,b,a]);drain()
+obj.setRefs([b,a,a]);drain()
 assert count()==2 and receipts()==1
 # New document while a read is pending; old completion must not populate it.
 obj.setRefs([c]);drain()

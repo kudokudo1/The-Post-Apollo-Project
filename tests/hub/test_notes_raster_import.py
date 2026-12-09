@@ -206,3 +206,53 @@ with tempfile.TemporaryDirectory() as d:
     assert sorted(p.name for p in (root/"assets").iterdir())==inventory
     assert call(root,"load")["data"]["sourceHash"]=="ABSENT"
 print("R2f expanded static raster and SVG production imports, native pixels, source preservation and refusal guards PASS")
+
+
+# Final combined draft-to-disk qualification: use the actual JS editing
+# policies and released CLI, then restart/read and check the asset bytes.
+with tempfile.TemporaryDirectory() as d:
+    base=Path(d);root=base/"notes"
+    assert call(root,"load")["ok"]
+    backup=call(root,"attachment_backup","ABSENT")["data"]
+    assert call(root,"attachment_activate","ABSENT",backup["backupHash"])["ok"]
+    path=base/"diagram.svg";path.write_bytes(vector)
+    result=call(root,"attachment_select","ABSENT",path.as_uri())
+    assert result["ok"],result
+    ref=result["data"]["ref"]
+    js=r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const draft=vm.createContext({}),presentation=vm.createContext({});
+for(const [ctx,path] of [[draft,'NoteAttachmentDraftPolicy.js'],[presentation,'NoteAttachmentPresentationPolicy.js']])
+    vm.runInContext(fs.readFileSync('widgets/hub/'+path,'utf8').replace('.pragma library',''),ctx);
+const ref=process.argv[1];
+let body='First paragraph';
+const ins=draft.insert(body,body,ref,'Diagram',65536);
+body+=ins.text;
+body+='\nSecond paragraph';
+function change(action,label){
+    const row=presentation.segments(body,[]).find(r=>r.kind==='attachment');
+    const e=draft.edit(body,body,row.start,row.end,row.ref,action,label,65536);
+    assert.ok(e,action);
+    body=body.slice(0,e.from)+e.replacement+body.slice(e.to);
+}
+change('caption','New caption');
+change('layout','50:right');
+change('move','down');
+const row=presentation.segments(body,[]).find(r=>r.kind==='text');
+const e=presentation.textEdit(body,body,row.start,row.end,'Updated paragraph\n\nSecond paragraph\n\n',[],65536);
+assert.ok(e);
+body=body.slice(0,e.from)+e.replacement+body.slice(e.to);
+process.stdout.write(body);
+"""
+    body=subprocess.check_output(["node","-e",js,ref],cwd=ROOT,text=True)
+    assert body=="Updated paragraph\n\nSecond paragraph\n\n![New caption]("+ref+' "pa-layout:50:right")' or body=="Updated paragraph\n\nSecond paragraph\n\n![New caption]("+ref+' "pa-layout:50:right")\n'
+    fixtures=json.loads(subprocess.check_output(["node",str(ROOT/"tests/hub/notes_record_storage_oracle.cjs")]))
+    doc=fixtures[-1]
+    doc["notes"][0]["body"]=body
+    source=json.dumps(doc,ensure_ascii=False)+"\n"
+    saved=call(root,"save","ABSENT",source)
+    assert saved["ok"],saved
+    loaded=call(root,"load")["data"]
+    assert json.loads(loaded["source"])["notes"][0]["body"]==body
+    assert base64.b64decode(call(root,"attachment_resolve",None,ref)["data"]["base64"])==vector
+print("R2 final combined editing policy, explicit durable save, fresh-process reload and original asset preservation PASS")

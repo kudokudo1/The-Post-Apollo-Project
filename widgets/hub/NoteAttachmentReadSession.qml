@@ -45,7 +45,7 @@ Item {
         Qt.callLater(function(){if(current===epoch) pump();});
     }
     // Checklist toggles do not change the set of image references.
-    readonly property string referenceKey: JSON.stringify(Policy.references(segments))
+    readonly property string referenceKey: JSON.stringify(Policy.references(segments).sort())
     onReferenceKeyChanged: if(initialized) reset()
     onEnabledForReadChanged: if(initialized) reset()
     onStoreChanged: if(initialized) {retired=true;receipts=({});planned=[];}

@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as d:
         paint_svg.replace(b'offset="100%"',b'offset="110%"'),
         paint_svg.replace(b'<stop offset="0%"',b'<stop offset="90%"').replace(b'offset="100%"',b'offset="10%"'),
         paint_svg.replace(b'translate(60,50)',b'scale(100)'),
-        paint_svg.replace(b'translate(60,50)',b'translate(60,50) rotate(2)'),
+        paint_svg.replace(b'translate(60,50)',b'translate(60,50) rotate(2) rotate(3)'),
         paint_svg.replace(b'<rect x="0" y="0" width="20"',b'<rect transform="rotate(2)" x="0" y="0" width="20"'),
         paint_svg.replace(b'<defs>',b'<defs><script/>'),
     ):
@@ -122,3 +122,18 @@ with tempfile.TemporaryDirectory() as d:
     assert base64.b64decode(call(root,"attachment_resolve",None,ref)["data"]["base64"])==paint_svg
     assert call(root,"load")["data"]["sourceHash"]=="ABSENT"
 print("R2d.2 local gradient/rigid transform production custody, native Qt pixels, external and nested reference rejection PASS")
+
+# R2d.4: combined transforms preserve native rendering and refuse repeated scale.
+combined=paint_svg.replace(b'translate(60,50)',b'translate(60,50) rotate(90) scale(2)')
+gate.attachment_media.validate("svg",combined)
+renderer=QSvgRenderer(QByteArray(combined));assert renderer.isValid()
+canvas=QImage(160,100,QImage.Format.Format_ARGB32);canvas.fill(0)
+painter=QPainter(canvas);renderer.render(painter);painter.end()
+assert canvas.pixelColor(40,70)==QColor("#00D8D8")
+assert canvas.pixelColor(70,60)==QColor("#101018")
+for transform in (b'scale(2) scale(2)',b'translate(60,50) rotate(361)',b'translate(60,50) scale(9)',b'matrix(1 0 0 1 0 0)',b'translate(60,50) scale(2) garbage',b'translate(60,50) scale(2),'):
+    bad=paint_svg.replace(b'translate(60,50)',transform)
+    try:gate.attachment_media.validate("svg",bad)
+    except gate.attachment_media.MediaRejected:pass
+    else:raise AssertionError("invalid transform admitted: "+repr(transform))
+print("R2d.4 combined transform native pixels and cumulative-scale guard PASS")

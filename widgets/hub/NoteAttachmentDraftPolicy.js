@@ -45,9 +45,53 @@ function edit(source,expected,start,end,ref,action,label,limit) {
     } else if(action==="layout") {
         if(typeof label!=="string" || !/^(25|50|75|100):(left|center|right)$/.test(label)) return null;
         replacement="!["+m[1]+"]("+ref+(label==="100:center"?"":' "pa-layout:'+label+'"')+")"+(line.endsWith("\r")?"\r":"");
+    } else if(action==="move") {
+        return moveBlock(source,start,end,label);
     } else if(action==="remove") {
         if(end<source.length) end++;
     } else return null;
     if(source.length-(end-start)+replacement.length>limit) return null;
     return {from:start,to:end,replacement:replacement};
+}
+
+// First movement contract: swap a standalone image with a neighboring
+// blank-line-delimited block. Refuse ambiguous Markdown rather than split it.
+// Preserve exact block bytes and the separator, including CRLF.
+function moveBlock(source,start,end,direction) {
+    if(direction!=="up" && direction!=="down") return null;
+    if(source.length>65536) return null;
+    // Only uniform LF or CRLF documents; no bare CR.
+    const eol=source.includes("\r\n")?"\r\n":"\n";
+    if(source.replace(/\r\n/g,"").includes("\r") ||
+       (eol==="\r\n" && source.replace(/\r\n/g,"").includes("\n"))) return null;
+    const lines=source.split(eol),blocks=[];
+    let offset=0,block=null;
+    const attachment=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))(?: "pa-layout:(25|50|75|100):(left|center|right)")?\)$/;
+    for(const line of lines) {
+        // Complex containers, fenced/indented code, tables, headings,
+        // definitions and HTML are not supported by this first mover.
+        // No claim of a general Markdown parser.
+        if(!attachment.test(line) && (/^\s*(?:[<>#|]|\x60{3,}|~{3,}|[-+*]\s|\d+[.)]\s|\[.*\]:|[-=_*]{3,}\s*$)/.test(line) ||
+           /^\s+\S/.test(line) || /[|<>]/.test(line) || /(?: {2,}|\\)$/.test(line))) return null;
+        if(!line.trim()) {
+            if(block) {blocks.push(block);block=null;}
+        } else {
+            if(!block) block={start:offset,end:offset+line.length,lines:0};
+            block.end=offset+line.length;block.lines++;
+        }
+        offset+=line.length+eol.length;
+    }
+    if(block) blocks.push(block);
+    const imageEnd=end-(eol==="\r\n" && source[end-1]==="\r"?1:0);
+    const i=blocks.findIndex(x=>x.start===start && x.end===imageEnd && x.lines===1);
+    const j=i+(direction==="up"?-1:1);
+    if(i<0 || j<0 || j>=blocks.length) return null;
+    const left=blocks[Math.min(i,j)],right=blocks[Math.max(i,j)];
+    const first=source.slice(left.start,left.end),second=source.slice(right.start,right.end);
+    // Do not turn a previously inert reference into an active image.
+    // Adjacent block may be another standalone image, or plain prose only.
+    const neighbor=blocks[j],neighborText=source.slice(neighbor.start,neighbor.end);
+    if(!attachment.test(neighborText) && /!\[|\]\(|asset:/.test(neighborText)) return null;
+    if(first===second) return null;
+    return {from:left.start,to:right.end,replacement:second+source.slice(left.end,right.start)+first};
 }

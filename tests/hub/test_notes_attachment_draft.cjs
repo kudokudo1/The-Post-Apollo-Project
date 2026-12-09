@@ -64,3 +64,24 @@ assert.equal(rows[1].widthPercent,50);assert.equal(rows[1].alignment,"right");
 assert.equal(rows[1].start,start);assert.equal(rows[1].end,le);
 assert.equal(presentation.segments(laid.replace("50:right","500:right"),[]).filter(r=>r.kind==="attachment").length,1);
 console.log("R2e.2 per-occurrence layout projection, caption preservation, reset and invalid metadata rejection PASS");
+
+const movement="First paragraph\ncontinues here.\n\n"+laidLine+"\n\nSecond paragraph\n\n"+line+"\n";
+const move=(s,at,dir)=>ctx.edit(s,s,at,at+s.slice(at).split("\n")[0].length,ref,"move",dir,65536);
+const at=movement.indexOf(laidLine);
+const up=apply(movement,move(movement,at,"up"));
+assert.equal(up,laidLine+"\n\nFirst paragraph\ncontinues here.\n\nSecond paragraph\n\n"+line+"\n");
+assert.equal(move(up,0,"up"),null);
+assert.equal(apply(up,move(up,0,"down")),movement);
+const down=apply(movement,move(movement,at,"down"));
+assert.equal(down,"First paragraph\ncontinues here.\n\nSecond paragraph\n\n"+laidLine+"\n\n"+line+"\n");
+assert.equal(apply(down,move(down,down.indexOf(laidLine),"down")),"First paragraph\ncontinues here.\n\nSecond paragraph\n\n"+line+"\n\n"+laidLine+"\n");
+const crMove=("Before\n\n"+laidLine+"\n\nAfter\n").replace(/\n/g,"\r\n");
+assert.equal(apply(crMove,move(crMove,crMove.indexOf(laidLine),"up")),(laidLine+"\n\nBefore\n\nAfter\n").replace(/\n/g,"\r\n"));
+for(const invalid of ["# Heading","\x60\x60\x60\ncode\n\x60\x60\x60","- [ ] Task","| A | B |\n|---|---|","    indented","<div>","[link]: https://example.com","Text\n---"]){
+    const s=invalid+"\n\n"+laidLine;
+    assert.equal(move(s,s.indexOf(laidLine),"up"),null,invalid);
+}
+const adjacent="Text\n"+laidLine+"\n\nAfter";
+assert.equal(move(adjacent,adjacent.indexOf(laidLine),"up"),null);
+assert.equal(ctx.edit(movement,movement+"!",at,at+laidLine.length,ref,"move","up",65536),null);
+console.log("R2e.3 bounded block movement, CRLF, duplicate identity, boundary and complex Markdown refusal PASS");

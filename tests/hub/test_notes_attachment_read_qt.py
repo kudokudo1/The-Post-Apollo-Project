@@ -140,3 +140,25 @@ image=control("notesReadAttachmentImage")
 assert abs(image.width()-image.parentItem().width()/4)<1
 assert abs(image.x())<1
 print("R2e.2 native proportional image geometry and layout edit requests PASS")
+
+# R2e.3: actual native move controls and boundary eligibility.
+move_source="Before paragraph\n\n"+layout_source.replace("50:right","25:left")+"\n\nAfter paragraph"
+item.setProperty("sourceBody",move_source)
+view.resize(500,900)
+QTest.qWait(150)
+edits.clear()
+click("notesImageMoveup")
+assert edits==[(move_source,move_source.index("!["),move_source.index("\n\nAfter"),ref,"move","up")],edits
+assert item.property("sourceBody")==move_source
+click("notesImageMovedown")
+assert edits[-1][-2:]==("move","down")
+first=layout_source.replace("50:right","25:left")+"\n\nBefore paragraph\n\nAfter paragraph"
+item.setProperty("sourceBody",first)
+QTest.qWait(100)
+assert not control("notesImageMoveup").property("enabled")
+assert control("notesImageMovedown").property("enabled")
+item.setProperty("sourceBody","# Heading\n\n"+first)
+QTest.qWait(100)
+assert not control("notesImageMoveup").property("enabled")
+assert not control("notesImageMovedown").property("enabled")
+print("R2e.3 native movement controls, exact draft request and disabled unsafe boundaries PASS")

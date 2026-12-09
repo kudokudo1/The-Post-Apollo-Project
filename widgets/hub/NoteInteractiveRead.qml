@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "NoteChecklistPolicy.js" as Checklist
 import "NoteAttachmentPresentationPolicy.js" as Attachments
+import "NoteAttachmentDraftPolicy.js" as Draft
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 
 // Presentation only. The parent owns the single draft and all save operations.
@@ -151,6 +152,19 @@ Flickable {
                             highlighted: attachmentCard.row.alignment===modelData
                             enabled: editControls.enabled && !highlighted
                             onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"layout",attachmentCard.row.widthPercent+":"+modelData)
+                        }
+                    }
+                }
+                Row {
+                    spacing: 4
+                    Repeater {
+                        model: ["up","down"]
+                        delegate: Button {
+                            required property string modelData
+                            objectName: "notesImageMove"+modelData
+                            text: "MOVE "+modelData.toUpperCase()
+                            enabled: editControls.enabled && Draft.edit(root.sourceBody,attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",modelData,65536)!==null
+                            onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"move",modelData)
                         }
                     }
                 }

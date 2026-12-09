@@ -7,6 +7,7 @@ on:
       - 'components/WeatherCandidateArtwork.qml'
       - 'services/weather/WeatherCandidatePolicy.js'
       - 'services/weather/WeatherThermalArtworkPolicy.js'
+      - 'widgets/weather/WeatherThermalArtwork.qml'
       - 'tests/weather/test_weather_w1d_thermal_geometry.js'
       - 'tests/weather/test_weather_w1d_candidate_policy.js'
       - 'BUILD/assets/weather/w1-candidates/**'

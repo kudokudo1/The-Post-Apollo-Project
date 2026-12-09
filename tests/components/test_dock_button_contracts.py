@@ -547,3 +547,12 @@ perimeter = tomograph.split("DockPerimeterGlow {", 1)[1].split("\n    }", 1)[0]
 assert "glowColor: Colors.magenta" in perimeter
 assert "z: 3" in perimeter
 assert "lineThickness: tomographButton.activeBorderWidth" in perimeter
+
+# Media perimeter follows the note's existing playback/open palette.
+media = (ROOT / "modules/Mediaplayer.qml").read_text(encoding="utf-8")
+assert "readonly property color accentColor: mpdPlaying ? Colors.cyan : Colors.orange" in media
+assert "readonly property color artworkAccentColor: open ? Colors.magenta : accentColor" in media
+for state in ("normal", "hover", "pressed", "open"):
+    assert f"{state}BorderGlowColor: artworkAccentColor" in media
+assert "normalBorderColor: Colors.white" in media
+assert "color: mediaDock.open ? mediaDock.openGlowColor : mediaDock.accentColor" in media

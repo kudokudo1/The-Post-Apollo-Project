@@ -71,6 +71,21 @@ class ArtworkCandidates(unittest.TestCase):
                         self.assertEqual(outline.tag, NS + "path")
                         self.assertIn("Q", outline.get("d", ""))
                         self.assertTrue(outline.get("d", "").endswith("Z"))
+                if "explicit-cloud-occlusion" in e["requirements"]:
+                    self.assertNotIn(NS + "mask", tags)
+                    self.assertTrue(all("mask" not in el.attrib for el in elements))
+                    rear = {el.get("id"): el for el in elements
+                            if el.get("id", "").startswith("rear-")}
+                    count = {"cloud-2": 1, "cloud-3": 2}[e["id"]]
+                    self.assertEqual(set(rear), {f"rear-{i}-{kind}" for i in range(count)
+                                                 for kind in ("fill", "outline")})
+                    for name, el in rear.items():
+                        self.assertEqual(el.tag, NS + "path")
+                        self.assertRegex(el.get("d", ""), r"^M[-0-9. LMZ]+Z$")
+                        self.assertNotIn("stroke", el.attrib)
+                        self.assertEqual(el.get("fill-rule"), "nonzero")
+                        self.assertEqual(el.get("fill"), "#100b19" if name.endswith("-fill") else "#ffe45c")
+                        self.assertEqual(el.get("opacity"), ".75" if name.endswith("-fill") else None)
                 for el in elements:
                     self.assertTrue(el.tag.startswith(NS))
                     self.assertNotIn(el.tag, {NS + "script", NS + "foreignObject", NS + "image"})

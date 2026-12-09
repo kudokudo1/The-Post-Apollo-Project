@@ -32,7 +32,8 @@ function extract(name) {
 }
 const names=[
     "nowIso","cloneValue","nextOperationId","entryIndex","beginOperation",
-    "completedRecoveryClass","completeOperation","failOperation","load",
+    "completedRecoveryClass","completeOperation","failOperation",
+    "migrationWrite","migrateLegacyStorage","load",
     "markUndoResult","blockStorage","requireWriteAck","markMutationProfile","persist"
 ];
 const funcs=names.map(extract).join("\n");
@@ -52,6 +53,18 @@ function create(disk, requested=true, limit=48) {
         deltaRecords:[],encodedDeltaRecords:[],maxDeltaRecords:limit,
         lastPersistSerializationMs:0,lastPersistWriteMs:0,lastPersistReusedCount:0,
         lastMutationProfile:{},
+        Quickshell:{dataDir:"/synthetic/data"},
+        journalPath:"/synthetic/data/git-operation-journal.json",
+        deltaPath:"/synthetic/data/git-operation-journal-delta.json",
+        migrationState:"",
+        // #3404 read-only repository-root sources. No setText on purpose:
+        // a write to the old location would throw.
+        legacyJournalFile:{text(){return disk.legacyMain||"";}},
+        legacyDeltaFile:{text(){return disk.legacyDelta||"";}},
+        journalVerifyFile:{path:"",text(){
+            return disk.corruptVerify ? "CORRUPT" : (this.path===context.journalPath ? disk.main||"" : "");}},
+        deltaVerifyFile:{path:"",text(){
+            return disk.corruptVerify ? "CORRUPT" : (this.path===context.deltaPath ? disk.delta||"" : "");}},
         operationStarted(id,record){events.push(["start",id,record.status]);},
         operationFinished(id,ok,record){events.push(["finish",id,ok,record.status]);},
         journalFile:{
@@ -271,5 +284,69 @@ for(const storage of [
     assert.equal(invalid.scope.storageReady,false);
     assert.match(invalid.scope.storageError,/JOURNAL STORAGE BLOCKED/);
     assert.equal(invalid.call("beginOperation","CONTROL/FETCH",snapshot(),meta()),"");
+}
+// #3404 migration from the repository root into Quickshell.dataDir.
+{
+    // Legacy journal + delta are copied, verified and then loaded.
+    const legacyMain=JSON.stringify({schemaVersion:1,checkpointGeneration:84,
+        entries:[{id:"op-1",repository:"/synthetic/repo",kind:"CHANGES/STASH",status:"COMPLETED"}]});
+    const legacyDelta=JSON.stringify({deltaVersion:1,baseGeneration:84,records:[]});
+    const disk={legacyMain,legacyDelta};
+    const m=create(disk,false);
+    assert.equal(m.scope.migrationState,"MIGRATED");
+    assert.equal(m.scope.storageReady,true);
+    assert.equal(disk.main,legacyMain);
+    assert.equal(disk.delta,legacyDelta);
+    assert.equal(disk.legacyMain,legacyMain,"old journal is kept");
+    assert.equal(disk.legacyDelta,legacyDelta,"old delta is kept");
+    assert.equal(m.scope.entries.length,1);
+    assert.equal(m.scope.entries[0].id,"op-1");
+    assert.equal(m.scope.checkpointGeneration,84);
+
+    // Second start: the new checkpoint exists, so nothing is copied again
+    // and newer state in the new location wins over the stale backup.
+    const fetchId=m.call("beginOperation","CONTROL/FETCH",snapshot(),meta());
+    assert(fetchId);
+    const again=create(disk,false);
+    assert.equal(again.scope.migrationState,"CURRENT");
+    assert.notEqual(disk.main,legacyMain,"backup must not be copied over newer state");
+    assert.equal(again.scope.entries.length,2);
+    assert(again.scope.entries.some(r=>r.id===fetchId));
+
+    // A legacy delta alone still gets a checkpoint, which marks completion.
+    const deltaOnly={legacyDelta:JSON.stringify({deltaVersion:1,baseGeneration:0,
+        records:[{id:"op-2",repository:"/synthetic/repo",kind:"CONTROL/FETCH",status:"COMPLETED"}]})};
+    const d=create(deltaOnly,false);
+    assert.equal(d.scope.migrationState,"MIGRATED");
+    assert.equal(d.scope.storageReady,true);
+    assert.equal(JSON.parse(deltaOnly.main).entries.length,0);
+    assert.equal(d.scope.entries.length,1);
+    assert.equal(create(deltaOnly,false).scope.migrationState,"CURRENT");
+
+    // Crash after the delta copy, before the checkpoint: the next start
+    // repeats the whole migration from the untouched backup.
+    const crash={legacyMain,legacyDelta,failBaseWrite:true};
+    const c=create(crash,false);
+    assert.equal(c.scope.storageReady,false);
+    assert.match(c.scope.storageError,/CHECKPOINT WRITE FAILED/);
+    assert.equal(crash.main,undefined);
+    const retry=create(crash,false);
+    assert.equal(retry.scope.migrationState,"MIGRATED");
+    assert.equal(retry.scope.storageReady,true);
+    assert.equal(crash.main,legacyMain);
+
+    // Failed read-back fails closed: no operation is admitted.
+    const bad={legacyMain,corruptVerify:true};
+    const b=create(bad,false);
+    assert.equal(b.scope.storageReady,false);
+    assert.match(b.scope.storageError,/MIGRATION VERIFY FAILED/);
+    assert.equal(b.call("beginOperation","CONTROL/FETCH",snapshot(),meta()),"");
+
+    // No legacy files: plain fresh start, nothing written.
+    const fresh={};
+    const f=create(fresh,false);
+    assert.equal(f.scope.migrationState,"NONE");
+    assert.equal(fresh.main,undefined);
+    assert.equal(fresh.delta,undefined);
 }
 console.log("Git journal service extracted-JS replay and crash windows: PASS");

@@ -164,10 +164,11 @@ test('settlement waits for exit and both streams in every arrival order',()=>{
 test('actual completion handlers do not publish failed or malformed acquisitions',()=>{
   const start=source.indexOf('    function newAcquisitionSettlement(');
   const end=source.indexOf('    // Expiry revokes publication',start);
-  const code=source.slice(start,end);
-  const make=new Function('let snapshotSettlement=null,miniSettlement=null,snapshotStreamsPending=0,miniStreamsPending=0,snapshotLoading=true,miniProbeLoading=true,snapshotError="",miniProbeError="",historyMode="legacy",miniHistoryTicket=null;'+
+  const demand=source.slice(source.indexOf('    function miniDemandCurrent('),source.indexOf('    // Tickets are issued at launch'));
+  const code=demand+source.slice(start,end);
+  const make=new Function('let miniCollectionAllowed=true,miniDemandEpoch=0,miniLaunchDemandEpoch=0;let snapshotSettlement=null,miniSettlement=null,snapshotStreamsPending=0,miniStreamsPending=0,snapshotLoading=true,miniProbeLoading=true,snapshotError="",miniProbeError="",historyMode="legacy",miniHistoryTicket=null;'+
     'let snapshots=0,minis=0;const finishSnapshotAcquisition=()=>{snapshots++};const beginCompletionProbe=()=>null,endCompletionProbe=()=>{},miniProbeReady=()=>{minis++},parseMiniProbe=x=>x;'+code+
-    'return {start(){snapshotSettlement=newAcquisitionSettlement();miniSettlement=newAcquisitionSettlement();snapshotLoading=miniProbeLoading=true;},acceptSnapshotEvent,acceptMiniEvent,state:()=>({snapshots,minis,snapshotLoading,miniProbeLoading,snapshotError,miniProbeError})};');
+    'return {start(){snapshotSettlement=newAcquisitionSettlement();miniSettlement=newAcquisitionSettlement();miniLaunchDemandEpoch=miniDemandEpoch;snapshotLoading=miniProbeLoading=true;},revoke(){miniDemandEpoch++;miniCollectionAllowed=false;},resume(){miniDemandEpoch++;miniCollectionAllowed=true;},acceptSnapshotEvent,acceptMiniEvent,state:()=>({snapshots,minis,snapshotLoading,miniProbeLoading,snapshotError,miniProbeError})};');
   const api=make();
   api.start();api.acceptSnapshotEvent('stdout','partial',0);api.acceptSnapshotEvent('stderr','',0);
   assert.equal(api.state().snapshots,0);assert.equal(api.state().snapshotLoading,true);
@@ -181,6 +182,10 @@ test('actual completion handlers do not publish failed or malformed acquisitions
   assert.equal(api.state().minis,1);assert.equal(api.state().miniProbeLoading,false);
   api.acceptSnapshotEvent('exit',0,0);api.acceptSnapshotEvent('stderr','',0);api.acceptSnapshotEvent('stdout','complete',0);
   assert.equal(api.state().snapshots,1);assert.equal(api.state().snapshotLoading,false);
+  api.start();api.revoke();api.resume();api.acceptMiniEvent('stdout','[]',0);api.acceptMiniEvent('stderr','',0);api.acceptMiniEvent('exit',0,0);
+  assert.equal(api.state().minis,1);assert.equal(api.state().miniProbeLoading,false);
+  api.start();api.acceptMiniEvent('stdout','[]',0);api.acceptMiniEvent('stderr','',0);api.acceptMiniEvent('exit',0,0);
+  assert.equal(api.state().minis,2);
 });
 
 test('expired acquisitions cannot publish even after a successful drain',()=>{

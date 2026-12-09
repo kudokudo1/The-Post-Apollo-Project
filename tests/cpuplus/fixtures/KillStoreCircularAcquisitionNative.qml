@@ -92,6 +92,11 @@ ShellRoot {
                 if (!root.check(root.liveTarget() && root.exclusive()
                         && store.graphState.taskMiniHistoryRevision===root.baseline+2,
                         "census does not double-write during mini demand")) return;
+                // This disposable witness manually acquires with normal
+                // polling disabled. Do not override production admission.
+                if (!root.check(!sampler.miniCollectionAllowed,
+                        "manual fixture starts disarmed")) return;
+                sampler.miniCollectionAllowed = true;
                 sampler.refreshMiniProbe(store.miniRequestForRows(store.rows));
                 root.phase = 4;
             } else if (root.phase === 4 && root.settled("mini")) {
@@ -118,6 +123,13 @@ ShellRoot {
                         && graph.miniHunterHistoryForMetric(row,"io").length>=1
                         && store.graphState.taskMiniHistoryRevision===root.baseline+4,
                         "real Favorite, Hunter, peer and observed IO reads")) return;
+                sampler.miniCollectionAllowed = Qt.binding(function() {
+                    return store.collectionEnabled && store.miniProbeNeeded;
+                });
+                if (!root.check(!sampler.miniCollectionAllowed
+                        && sampler.telemetryResourceUsage().miniCpuEntries===0
+                        && sampler.telemetryResourceUsage().miniIoEntries===0,
+                        "manual fixture restored admission and released caches")) return;
                 store.cpuVisible = false;
                 store.circularMiniCandidateEnabled = false;
                 if (!root.check(graph.miniHistoryBank===null && !peer.circularMiniEnabled,

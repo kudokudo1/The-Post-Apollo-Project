@@ -39,6 +39,16 @@ Item {
     property bool tesseractOpen: false
     readonly property int sizeIndex: sizeOptions.findIndex(option => option.id === currentSize)
     readonly property Item bodyItem: body
+    // DW4: owner-acknowledged preferences and storage status only.
+    property bool lifecycleSupported: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool persistenceSupported: false
+    property bool persistenceAvailable: false
+    property bool persistenceDeferred: false
+    property string persistenceReadout: ""
+    signal lifecycleRequested(bool keep, bool reopen)
+    signal geometrySaveRequested(bool replaceOtherOutput)
     signal closeRequested()
     signal reloadRequested()
     signal sizeRequested(string level)
@@ -213,6 +223,22 @@ Item {
             onPositionResetRequested: {
                 if (ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked)
                     root.positionResetRequested();
+            }
+            lifecycleSupported: root.lifecycleSupported
+            keepOpen: root.keepOpen
+            startupReopen: root.startupReopen
+            persistenceSupported: root.persistenceSupported
+            persistenceAvailable: root.persistenceAvailable
+            persistenceDeferred: root.persistenceDeferred
+            persistenceReadout: root.persistenceReadout
+            onLifecycleRequested: (keep, reopen) => {
+                if (ownerControlsActive && root.lifecycleSupported)
+                    root.lifecycleRequested(keep, reopen);
+            }
+            onGeometrySaveRequested: replaceOtherOutput => {
+                if (ownerControlsActive && root.persistenceSupported && root.persistenceAvailable
+                        && replaceOtherOutput === root.persistenceDeferred)
+                    root.geometrySaveRequested(replaceOtherOutput);
             }
             ownerGeometryReady: root.geometryReady
             dimensionLocked: root.dimensionLocked

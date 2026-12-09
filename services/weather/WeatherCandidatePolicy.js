@@ -37,6 +37,7 @@ function select(state, reading, cycle, mode) {
         return "wind";
     if (label === "CLOUDS / FOG") {
         if (code === 143 || desc === "mist") return "mist";
+        if (code === 260 || desc === "freezing fog") return "fog";
         if (code === 248 || desc === "fog") return "fog";
         if (code === 122 || code === 119 || desc === "overcast" || desc === "cloudy") {
             const cover = measured(reading.cloudCover, 100);
@@ -52,7 +53,9 @@ function select(state, reading, cycle, mode) {
         if ([263,266,293,296,353].indexOf(code) >= 0) return "rain-light";
         if ([299,302].indexOf(code) >= 0) return "rain-moderate";
         if ([305,308,359].indexOf(code) >= 0) return "rain-heavy";
+        if (code === 356) return "rain-moderate";
     }
+    if (label === "SNOW / SLEET" && (code === 230 || desc === "blizzard")) return "blizzard";
     if (label === "SNOW / SLEET" && [182,317,320,362,365].indexOf(code) >= 0) return "sleet";
     if (label === "SNOW / SLEET" && !/sleet|freez|ice|blizzard/.test(desc)) {
         if ([323,326,368].indexOf(code) >= 0) return "snow-light";

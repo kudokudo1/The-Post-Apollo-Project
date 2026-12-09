@@ -35,6 +35,15 @@ function select(state, reading, cycle, mode) {
     const desc = String(reading.condition || "").trim().toLowerCase();
     if (label.indexOf("HIGH WIND //") === 0)
         return "wind";
+    if (label === "AIRBORNE PARTICULATES") {
+        if (desc === "dense smoke" || desc === "heavy smoke") return "smoke-dense";
+        if (desc === "smoke") return "smoke";
+        if (desc === "dust" || desc === "blowing dust") return "dust";
+        if (desc === "sand" || desc === "blowing sand") return "sand";
+        if (desc === "soot") return "soot";
+        if (desc === "volcanic ash") return "volcanic-ash";
+        return "";
+    }
     if (label === "CLOUDS / FOG") {
         // The fallback provider reuses primary-provider condition codes.
         // Explicit condition text resolves known normalization collisions.

@@ -39,11 +39,11 @@ function segments(source) {
     const out = []
     let start = 0
     for (const task of tasks) {
-        if (task.start > start) out.push({kind:"text",text:source.slice(start,task.start)})
+        if (task.start > start) out.push({kind:"text",start:start,end:task.start,text:source.slice(start,task.start)})
         out.push({kind:"task",task:task})
         start = task.end+1
     }
-    if (start < source.length) out.push({kind:"text",text:source.slice(start)})
+    if (start < source.length) out.push({kind:"text",start:start,end:source.length,text:source.slice(start)})
     return out
 }
 function toggle(current,expected,offset,checked) {

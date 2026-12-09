@@ -25,3 +25,7 @@ Tomograph adopts the canonical managed header, contextual Soul/Prism, size contr
 ## Compatibility hotfix
 
 Managed action signals on WindowPanelFrame use the `managed` prefix (e.g. `managedCloseRequested`, `managedSizeRequested`). WidgetChrome's internal signals and legacy subclass signals remain unchanged. TimeResyncPopup already declares closeRequested; the unprefixed DW1 signal caused a fatal inherited duplicate on native desktop loading. Tomograph uses the prefixed handlers. No changes to TimeSettings or resync authority.
+
+## DW5b // Cherry header pilot
+
+Cherry now uses the canonical managed header and existing contextual Soul/Prism/Tesseract/Close controls. The existing editor remains in the same lexical scope and is visually reparented into the managed body host. Escape dismisses contextual menus before closing. Existing mapped window, dock anchors, mask, compact dimensions, speech service instance, READ and STOP are unchanged. Position/lock capability remains unsupported because the dock and panel share the same mapped window; do not move the dock or advertise unavailable movement. Independent panel movement and persistence enrollment remain subsequent bounded work. Native startup and interactions must be checked before acceptance.

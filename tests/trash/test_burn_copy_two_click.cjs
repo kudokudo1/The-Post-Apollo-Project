@@ -173,41 +173,56 @@ test("one visual modal and one Burn workspace hold result until DONE",()=>{
     assert.match(qml,/selected: trashLauncher\.burnUiStage === "clicked"/);
     assert.match(qml,/selectedBorderColor: Colors\.magenta/);
     assert.match(qml,/onLeftClicked: trashLauncher\.advanceResearchBurn\(\)/);
-    assert.match(qml,/visible: researchBurnFace\.loading/);
-    assert.match(qml,/id: researchBurnLabelClip/);
+    assert.match(qml,/EnergyProgressBurnSequence\s*\{\s*id: researchBurnFace/);
+    assert.match(qml,/visible: !researchBurnFace\.receiptReady/);
+    assert.match(qml,/visible: researchBurnFace\.receiptReady/);
 });
 
-test("orange fill persists after loading and black label covers full width",()=>{
+test("shared burn sequence preserves arm progress and gates verified receipt",()=>{
     const face=qml.slice(qml.indexOf("id: researchBurnFace"),
                          qml.indexOf("id: cancelManagedResearchBurn"));
-    const guard=/readonly property bool loading:\s*trashLauncher\.researchBurnClickArmed\s*&& trashLauncher\.burnUiStage === ""/;
-    assert.match(face,guard);
-    // Read the actual QML visibility expression. Its evaluation, not the
-    // animation-complete flag, decides when the overlay is shown.
-    const expr=face.match(guard)[0].split("loading:")[1].trim();
-    for (const sample of [
-        {armed:false,stage:"",finished:false,visible:false},
-        {armed:true,stage:"",finished:false,visible:true},
-        {armed:true,stage:"",finished:true,visible:true},
-        {armed:true,stage:"clicked",finished:true,visible:false},
-        {armed:true,stage:"working",finished:true,visible:false}
-    ]) {
-        const visible=vm.runInNewContext(expr,{
-            trashLauncher:{
-                researchBurnClickArmed:sample.armed,
-                researchBurnLoadComplete:sample.finished,
-                burnUiStage:sample.stage
-            }
-        });
-        assert.equal(visible,sample.visible,JSON.stringify(sample));
-    }
-    assert.match(face,/visible: researchBurnFace\.loading/g);
-    assert.equal((face.match(/visible: researchBurnFace\.loading/g)||[]).length,2);
-    assert.match(face,/\* trashLauncher\.researchBurnLoadProgress/);
-    assert.match(face,/height: Math\.max\(0, parent\.height - 4\)/);
-    assert.match(face,/color: Colors\.black\s+text: researchBurnFace\.displayedLabel/);
+    for(const binding of [
+        "armed: trashLauncher.researchBurnClickArmed",
+        "armReady: trashLauncher.researchBurnLoadComplete",
+        "armProgress: trashLauncher.researchBurnLoadProgress",
+        "operationStage: trashLauncher.burnUiStage",
+        "verified: trashLauncher.burnReceiptVerified"
+    ]) assert.ok(face.includes(binding),binding);
     assert.match(face,/: "CLICK AGAIN \/\/ BURN"/);
-    assert.match(face,/horizontalAlignment: Text\.AlignHCenter/);
+    const sequence=fs.readFileSync(path.resolve(__dirname,"../../components/EnergyProgressBurnSequence.qml"),"utf8");
+    // Evaluate the actual readonly QML expressions with synthetic owner inputs.
+    function expression(name) {
+        const match=sequence.match(new RegExp("readonly property (?:bool|string) "+name+":\\s*([\\s\\S]*?)(?=\\n    (?:readonly property|property|//))"));
+        assert.ok(match,"missing "+name);
+        return match[1].trim();
+    }
+    function state(armed,operationStage,verified,travel,phase,repair,finishFrom,active,reducedMotion=false) {
+        const ctx={armed,operationStage,verified,travel,reducedMotion,burnFace:{phase,fireState:{repair,active},finishFrom}};
+        for(const name of ["terminal","verifiedResult","operationVisible","ashVisible","burnPhase","receiptReady"])
+            ctx[name]=vm.runInNewContext(expression(name),ctx);
+        return ctx;
+    }
+    assert.equal(state(false,"",false,0,"idle",0,0,false).ashVisible,false);
+    assert.equal(state(true,"",false,0,"idle",0,0,false).ashVisible,true);
+    assert.equal(state(true,"clicked",false,0,"idle",0,0,false).receiptReady,false);
+    const working=state(true,"working",false,.9,"running",0,0,true);
+    assert.equal(working.ashVisible,false);
+    assert.equal(working.burnPhase,"running");
+    assert.equal(working.receiptReady,false);
+    assert.equal(state(true,"result",true,.5,"running",0,0,true).burnPhase,"running");
+    assert.equal(state(true,"result",true,.9,"success",.5,0,true).receiptReady,false);
+    assert.equal(state(true,"result",true,.9,"success",1,0,false).receiptReady,true);
+    assert.equal(state(true,"result",false,.9,"success",1,0,false).receiptReady,false);
+    assert.equal(state(true,"result",false,.9,"failure",0,1,true).burnPhase,"failure");
+    assert.equal(state(true,"error",false,.9,"failure",0,1,true).receiptReady,false);
+    assert.equal(state(true,"error",false,.9,"failure",0,1,false).receiptReady,true);
+    assert.equal(state(true,"result",true,0,"success",1,0,false,true).burnPhase,"success");
+    assert.match(sequence,/progress: sequence\.armProgress/);
+    assert.match(sequence,/phase: sequence\.ashVisible \? \(sequence\.armReady \? "ready" : "running"\) : "idle"/);
+    assert.match(sequence,/visible: sequence\.ashVisible/);
+    assert.match(sequence,/visible: sequence\.operationVisible/);
+    assert.doesNotMatch(sequence,/\b(?:Process|FileView|MouseArea|ActionButton|TapHandler)\s*\{/);
+    assert.doesNotMatch(sequence,/\b(?:confirmBurn|confirmResearchBurn|advanceResearchBurn)\s*\(/);
 });
 
 test("single Burn menu filters both sources and requires scope for bulk",()=>{

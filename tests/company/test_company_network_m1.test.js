@@ -230,8 +230,12 @@ test("coverage UI is interactive, reference-only and contains no company data wr
     assert.match(widget,/CompanyChassisPolicy\.frame/);
     assert.match(widget,/CompanyCoveragePane/);
     assert.match(widget,/coverageLoaded = true/);
-    assert.match(widget,/id: expandChassisButton/);
-    assert.match(widget,/id: collapseChassisButton/);
+    // Tesseract's shared resize control must retain both owner-routed steps.
+    assert.match(widget,/ResizeCubeButton\s*\{\s*id: companyResizeButton/);
+    const resize = widget.split("id: companyResizeButton")[1].split("id: feedStatus")[0];
+    assert.match(resize,/onResizeStepRequested: function\(delta\)\s*\{\s*if \(delta > 0\) root\.expandChassis\(\);\s*else if \(delta < 0\) root\.collapseChassis\(\);/);
+    assert.match(widget,/function expandChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, 1\)\}\);/);
+    assert.match(widget,/function collapseChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, -1\)\}\);/);
     assert.match(widget,/Colors\.magenta/);
     assert.doesNotMatch(widget,/Process\s*\{|FileView\s*\{/);
 });

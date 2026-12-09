@@ -225,11 +225,21 @@ ShellRoot {
             ageSeconds:5, ioRate:1048576, ioRateObserved:true};
         const b = Object.assign({}, a, {startTicks:98766,cpuInstant:25});
         store.circularMiniCandidateEnabled = true;
+        if (store.miniHistoryResourceUsage().status!=="not-initialized") return false;
         store.cpuVisible = true;
         store.telemetry.snapshotReady([a]);
         store.telemetry.miniHistoryTicket = store.telemetry.issueHistoryTicket("mini");
         store.telemetry.miniProbeReady([a]);
         const before = g.circularProcessHistory(a,"cpu");
+        const account = store.miniHistoryResourceUsage();
+        const recipient = other.miniHistoryResourceUsage();
+        if (account.status!=="observed" || account.usage.processRecords!==1
+                || account.usage.occupiedSlots<=0 || account.usage.heapBytes!==null
+                || JSON.stringify(account)!==JSON.stringify(recipient)
+                || other.miniHistoryBank!==null) {
+            console.error("KILL_STORE_NATIVE_FAIL accounting");
+            return false;
+        }
         store.telemetry.miniHistoryTicket = store.telemetry.issueHistoryTicket("mini");
         store.telemetry.miniProbeReady([Object.assign({},a,{cpuInstant:15})]);
         const revision = first.graphState.taskMiniHistoryRevision;
@@ -256,7 +266,8 @@ ShellRoot {
             && g.miniHunterHistoryForMetric(b,"io").join(",")==="1";
         store.cpuVisible = false;
         store.circularMiniCandidateEnabled = false;
-        return valid && g.miniHistoryBank===null;
+        return valid && g.miniHistoryBank===null
+            && store.miniHistoryResourceUsage().status==="legacy-unaccounted";
     }
 
     function verifyStore() {
@@ -292,7 +303,15 @@ ShellRoot {
         const killCensusReplacesMini=first.store.snapshotInterval===600 && !first.store.miniProbeNeeded;
         first.store.donorKillVisible=false;
         first.store.donorFavoritesVisible=true;
+        // During preload the census is 700 ms, so Favorites does not need mini.
+        const preloadFavoritesReplaceMini=first.store.snapshotInterval===700
+            && !first.store.miniProbeNeeded;
+        const savedPreload=first.graphState.taskMiniPreloadSnapshots;
+        first.graphState.taskMiniPreloadSnapshots=first.graphState.taskMiniPreloadTarget;
         const coarseFavoritesKeepMini=first.store.snapshotInterval>1200 && first.store.miniProbeNeeded;
+        first.graphState.taskMiniPreloadSnapshots=savedPreload;
+        console.log("KILL_STORE_CADENCE", "preload", preloadFavoritesReplaceMini,
+                    "coarse", coarseFavoritesKeepMini);
         first.store.donorFavoritesVisible=false;
         first.store.legacyMiniDemand=true;
         const idleGraphDemand = !first.store.graphVisible
@@ -309,7 +328,7 @@ ShellRoot {
         const combiCadence=first.store.snapshotInterval===1800 && first.store.miniProbeNeeded;
         first.store.donorFavoritesVisible=false;
         first.store.donorCombiVisible=false;
-        if (!verifyActionGateway() || !verifyControlCustody() || !verifyReportCustody() || !verifyIndependentDetail() || !verifySession() || !cpuCadence || !censusReplacesMini || !killCensusReplacesMini || !coarseFavoritesKeepMini || !resourceCadence || !combiCadence
+        if (!verifyActionGateway() || !verifyControlCustody() || !verifyReportCustody() || !verifyIndependentDetail() || !verifySession() || !cpuCadence || !censusReplacesMini || !killCensusReplacesMini || !preloadFavoritesReplaceMini || !coarseFavoritesKeepMini || !resourceCadence || !combiCadence
                 || !cpuGraphDemand || !idleGraphDemand || !donorGraphDemand || !censusDidNotAppend
                 || first.store.collectionEnabled || first.store !== second.store
                 || first.store.telemetry !== second.store.telemetry

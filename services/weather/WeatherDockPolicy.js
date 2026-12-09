@@ -94,6 +94,9 @@ function classify(reading) {
                             305, 308, 311, 314, 353, 356, 359]) ||
         /rain|drizzle|shower/.test(desc))
         return state("blue", "☂︎", "RAIN");
+    // Only explicit observations establish airborne material; AQI alone does not.
+    if (/^(smoke|dense smoke|heavy smoke|dust|blowing dust|sand|blowing sand|soot|volcanic ash)$/.test(desc.trim()))
+        return state("yellow", "☁︎", "AIRBORNE PARTICULATES");
     if (code === 116 || /partly sunny|partly cloudy/.test(desc))
         return state("orange", "🌤︎", "PARTLY SUNNY");
     if (includesCode(code, [119, 122, 143, 248, 260]) ||

@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,10);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,12);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,1);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -54,7 +54,7 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
     assert.equal(C.evidenceLinks("apollo-hub-store").activity,"");
-    assert.equal(H.filters().length,11);
+    assert.equal(H.filters().length,13);
 });
 
 test("place storage is observed without location or sound activation",()=>{
@@ -70,4 +70,21 @@ test("place storage is observed without location or sound activation",()=>{
     const w=read("widgets/TomographW.qml"),s=read("shell.qml");
     assert.match(s,/placeStorage: PlaceRegistry.storageState/);
     assert.doesNotMatch(w,/SoundLibraryService|homePlace|effectivePlace/);
+});
+
+test("registry counts are numeric membership evidence, not execution",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {registryObservation};")();
+    const b=H.create();
+    assert.equal(H.append(b,"spatialRegistrations",0,1),true);
+    assert.equal(H.append(b,"favoriteMemberships",["private key"],2),false);
+    assert.equal(H.append(b,"favoriteMemberships",-1,2),false);
+    assert.equal(H.append(b,"favoriteMemberships",1.5,2),false);
+    assert.equal(H.append(b,"favoriteMemberships",2,2),true);
+    assert.equal(H.timeline(b,"SPATIAL").marks.length,1);
+    assert.equal(H.timeline(b,"FAVORITES").marks.length,1);
+    assert.equal(O.registryObservation("spatial-widget-registry",0).health,"UNKNOWN");
+    assert.equal(O.registryObservation("favorites-service",null,1,2,3,4).instance,"BACKING STORE CONNECTED");
+    assert.equal(O.registryObservation("favorites-service",null,1,2,3,null),null);
+    assert.equal(C.evidenceLinks("connections-registry").activity,"");
 });

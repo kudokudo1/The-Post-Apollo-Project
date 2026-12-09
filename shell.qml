@@ -1799,6 +1799,11 @@ PanelWindow {
         notesStorage: ApolloHubNotesStore.storageState
         notesAttachmentBusy: ApolloHubNotesStore.attachmentBusy
         placeStorage: PlaceRegistry.storageState
+        spatialRegistrations: sharedWidgetRegistry.entries.length
+        favoriteMemberships: KillBackend.KillStore.favoriteStore.favoriteKeys.length
+        favoriteDetailMemberships: KillBackend.KillStore.favoriteStore.favoriteDetailActionKeys.length
+        favoriteMonitorMemberships: KillBackend.KillStore.favoriteStore.favoriteMonitorBoxKeys.length
+        favoriteTaskMemberships: KillBackend.KillStore.favoriteStore.favoriteTaskMetricKeys.length
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

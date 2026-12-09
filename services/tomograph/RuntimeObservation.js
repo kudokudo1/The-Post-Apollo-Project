@@ -35,11 +35,12 @@ function sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archi
         return row(waiting ? "WAITING FOR AUTH AGENT" : memory ? "OPERATION BUSY" : "IDLE");
     return null;
 }
-function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage) {
+function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships) {
     const row = id === "hyper-voice" ? voiceObservation(state, busy)
         : sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting)
           || extraObservation(id, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage)
-          || storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, placeStorage);
+          || storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, placeStorage)
+          || registryObservation(id, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships);
     return row ? "INSTANCE // " + row.instance + "\nACTIVITY // " + row.activity + "\nHEALTH // " + row.health
         : "INSTANCE / ACTIVITY / HEALTH // UNKNOWN";
 }
@@ -63,4 +64,14 @@ function storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, 
     return {instance:"OWNER CONNECTED",activity:"STORE "+state.toUpperCase()+
         (id==="apollo-hub-notes-store"?(notesAttachmentBusy?" / ATTACHMENT BUSY":" / NO ATTACHMENT BUSY FLAG"):""),
         health:state==="error"?"OWNER REPORTS STORAGE ERROR":state==="unsupported"?"OWNER REPORTS UNSUPPORTED FORMAT":"UNKNOWN"};
+}
+
+// Membership counts describe registered data, not execution or service health.
+function registryObservation(id, registrations, favorites, detail, monitor, task) {
+    const count = n => Number.isSafeInteger(n) && n>=0;
+    if(id==="spatial-widget-registry" && count(registrations))
+        return {instance:"SHELL REGISTRY CONNECTED",activity:"REGISTERED ENTRIES "+registrations,health:"UNKNOWN"};
+    if(id==="favorites-service" && [favorites,detail,monitor,task].every(count))
+        return {instance:"BACKING STORE CONNECTED",activity:"MEMBERSHIPS // GENERAL "+favorites+" / DETAIL "+detail+" / MONITOR "+monitor+" / TASK "+task,health:"UNKNOWN"};
+    return null;
 }

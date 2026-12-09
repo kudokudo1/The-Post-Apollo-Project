@@ -167,3 +167,7 @@ Promotion requires:
 - Keep partly-sunny UV, horizon elevation/phase and thermal liquid levels as preview-only until live parameter binding is verified. Parked lightning/lunar weather and unfinished flood concepts excluded.
 
 Known unresolved differences: FL19 lower join/fill approximation accepted for now; SR03 reconstructed full sky/clip; wind/tornado font parity; sleet perimeter, hail glow, dense fog dash support, pollen layering, particle overlay and thermal liquid/glow comparison. Native render evidence and operator acceptance remain outstanding.
+
+### C3 operator clarification — 2026-12-09
+
+Visible rear-cloud outlines through translucent foreground clouds are intentional. Operator explicitly prefers the unmasked overlapping composition; retain full original cloud silhouettes, 75% dark body opacity, yellow outlines, positions and layer ordering. Supersedes C3 rear-cloud masking/occlusion guidance for layered cloud candidates. Do not remove overlap as a compatibility or cosmetic repair. Partly sunny sunlight transmission and rainbow composition retain their existing design; change only demonstrated rendering defects. HUR09 remains deferred in #3399. Native visual acceptance and runtime promotion remain separate gates.

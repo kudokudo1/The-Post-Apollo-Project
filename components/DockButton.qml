@@ -58,6 +58,7 @@ Rectangle {
     property real softGlowPressedOpacity: 0.60
     property real softGlowOpenOpacity: 0.86
     property real softGlowSpread: 3
+    property real softGlowBlur: 10
 
     // Original wide halo values, now on the rear chassis plane.
     property real wideGlowIdleOpacity: 0.07
@@ -317,7 +318,7 @@ Rectangle {
     }
 
     // Native geometry shadows on the four perimeter edges, never the
-    // entire filled face. Keep the original crisp line above this effect.
+    // entire filled face. Composite the light above the authored border.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
@@ -352,19 +353,13 @@ Rectangle {
                     opacity: dockButton.borderGlowOpacity
                 }
             }
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                radius: dockButton.radius
-                border.width: dockButton.borderWidth
-                border.color: dockButton.activeBorderColor
-            }
         }
     }
 
     RectangularShadow {
         anchors.fill: parent
 
+        blur: dockButton.softGlowBlur
         spread: dockButton.softGlowSpread
         z: -2
 

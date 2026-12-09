@@ -9,6 +9,14 @@ DockButton {
     normalBorderColor: Colors.white
     normalBorderGlowColor: Colors.yellow
     borderGlowEnabled: true
+    // SwayPX-inspired pilot: brighter halo without widening the border.
+    borderWidth: 1
+    softGlowBlur: 20
+    softGlowSpread: 0
+    softGlowIdleOpacity: 1.0
+    softGlowHoverOpacity: 1.0
+    softGlowPressedOpacity: 1.0
+    softGlowOpenOpacity: 1.0
 
     implicitWidth: Math.max(118, gitMark.implicitWidth + 18)
     implicitHeight: 50

@@ -4,6 +4,10 @@ import "../components"
 
 DockButton {
     id: appmenuRoot
+    // Semantic border // apps: white border, cyan glow
+    borderEnabled: true
+    normalBorderColor: Colors.white
+    normalBorderGlowColor: Colors.cyan
 
     implicitWidth: 65
     implicitHeight: 50

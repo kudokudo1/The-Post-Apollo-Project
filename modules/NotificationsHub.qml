@@ -6,6 +6,9 @@ import qs.services.notifications
 
 DockButton {
     id: dock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.cyan
 
     signal toggleRequested
 

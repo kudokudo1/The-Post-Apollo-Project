@@ -9,6 +9,9 @@ import qs.services.notifications
 
 DockButton {
     id: volumebarDock
+    // Semantic border // follows the live % text color
+    borderEnabled: true
+    normalBorderColor: !root.ready ? Colors.blue : root.muted ? Colors.yellow : root.vol <= 15 ? Colors.cyan : root.volumeColor
 
     property int contentEdgePadding: 2
 

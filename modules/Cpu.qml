@@ -4,6 +4,9 @@ import "../components"
 
 DockButton {
     id: cpuDock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.cyan
 
     property var cpuPlusWindow
     readonly property bool menuOpen:

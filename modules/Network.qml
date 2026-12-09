@@ -11,6 +11,9 @@ import "NetworkReadPolicy.js" as NetworkReadPolicy
 
 DockButton {
     id: networkDock
+    // Semantic border // follows the live Wi-Fi tier color
+    borderEnabled: true
+    normalBorderColor: root.networkGlowColor
 
     // Background diagnostic only: no extra commands or polling when enabled.
     readonly property bool bgLagProbeEnabled:

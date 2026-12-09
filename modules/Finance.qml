@@ -6,6 +6,9 @@ import "../components"
 // The shared DockButton owns pointer, hover, pressed, and glow behavior.
 DockButton {
     id: financeDock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.omnitrix
 
     implicitHeight: 50
     implicitWidth: Math.max(80, Math.ceil(financeMark.implicitWidth) + 24)

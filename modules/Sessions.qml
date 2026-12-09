@@ -4,6 +4,9 @@ import "../components"
 
 DockButton {
     id: sessionsDock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.omnitrix
 
     property var messagingWindow
     readonly property bool menuOpen:

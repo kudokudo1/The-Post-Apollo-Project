@@ -69,6 +69,9 @@ Item {
 
     DockButton {
     id: mediaDock
+    // Semantic border // middle CAVA stop: orange idle, blue playing
+    borderEnabled: true
+    normalBorderColor: mediaDock.mpdPlaying ? Colors.blue : Colors.orange
     anchors.fill: parent
     open: mediaRoot.deckOpen
 

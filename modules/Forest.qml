@@ -7,6 +7,9 @@ import "../components"
 // Shared DockButton owns the selected yellow fill, click, and outer halo.
 DockButton {
     id: dock
+    // Semantic border // TEST: orange
+    borderEnabled: true
+    normalBorderColor: Colors.orange
 
     property bool menuOpen: false
     signal toggleRequested()

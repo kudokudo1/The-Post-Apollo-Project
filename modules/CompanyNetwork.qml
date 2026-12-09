@@ -6,6 +6,9 @@ import "../components"
 // Closed perimeter/artwork halo is blue; open fill is yellow and ALL artwork/glow magenta.
 DockButton {
     id: companyDock
+    // Semantic border // yellow over the blue glow
+    borderEnabled: true
+    normalBorderColor: Colors.yellow
 
     property bool menuOpen: false
     signal toggleRequested()

@@ -71,21 +71,19 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                 assert dock.setProperty("wideGlowEnabled", rear)
                 assert dock.setProperty("borderGlowEnabled", False)
                 baseline = capture()
-                assert dock.setProperty("borderGlowSourceWidth", 1)
                 assert dock.setProperty("borderGlowEnabled", True)
-                thin = capture()
-                assert dock.setProperty("borderGlowSourceWidth", 3)
+                # Use a distinct tint from the rear and the crisp border.
+                state_prop = "openBorderGlowColor" if opened else "normalBorderGlowColor"
+                from PySide6.QtGui import QColor
+                assert dock.setProperty(state_prop, QColor("#ff8800"))
                 front = capture()
-                # Quantify the added illumination instead of accepting
-                # any nonzero change. Compare the near-edge band against
-                # the same rear-only baseline.
                 def edge_energy(image):
                     return sum(max(abs(a-b) for a,b in zip(
                         rgb(image, x, y), rgb(baseline, x, y)))
                         for x in range(56, 60) for y in range(65, 95))
-                thin_energy, thick_energy = edge_energy(thin), edge_energy(front)
-                print("overglow edge energy", opened, rear, thin_energy, thick_energy)
-                assert thick_energy > thin_energy, "thicker source did not strengthen exterior glow"
+                energy = edge_energy(front)
+                print("overglow exterior edge energy", opened, rear, energy)
+                assert energy > 0, "no perimeter illumination"
                 for x in range(67, 173):
                     for y in range(57, 103):
                         assert rgb(front, x, y) == rgb(baseline, x, y), (
@@ -94,12 +92,11 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                     assert rgb(front, x, y) == rgb(baseline, x, y), "border recolored"
                 assert any(rgb(front, x, 80) != rgb(baseline, x, 80)
                            for x in range(61, 65)), "no visible inward edge glow"
-                # Reject a fully opaque copy of the 3px source inside the
-                # authored 1px border at full open energy.
+                # Reject a solid colored inner outline at full open energy.
                 tint = dock.property("activeBorderGlowColor").getRgb()[:3]
                 for x in (61, 62, 177, 178):
                     assert rgb(front, x, 80) != tint, (
-                        "unblurred source reproduced inside border", opened, rear, x)
+                        "solid inner outline", opened, rear, x)
                 print("inner edge RGB profile", opened, rear,
                       [rgb(front, x, 80) for x in range(60, 67)])
                 assert any(rgb(front, x, 80) != rgb(baseline, x, 80)

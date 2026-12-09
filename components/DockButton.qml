@@ -95,7 +95,6 @@ Rectangle {
 
     // ActionButton perimeter strengths, independent of rear chassis energy.
     property real borderGlowSpread: 4
-    property int borderGlowSourceWidth: 3
     property real borderGlowIdleOpacity: 0.70
     property real borderGlowHoverOpacity: 0.80
     property real borderGlowPressedOpacity: 0.90
@@ -317,9 +316,8 @@ Rectangle {
         }
     }
 
-    // Sample only the transparent border outline, never the filled face.
-    // GaussianBlur outputs the blurred sample alone, unlike DropShadow.
-    // Disconnect the source when its window disappears, as in SafeDropShadow.
+    // Native geometry shadows on the four perimeter edges, never the
+    // entire filled face. Keep the original crisp line above this effect.
     Loader {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
@@ -330,33 +328,30 @@ Rectangle {
             && dockButton.borderGlowSpread > 0
         visible: active
         sourceComponent: Item {
-            Rectangle {
-                id: borderGlowSource
-                anchors.fill: parent
-                // Offscreen sampling only. Never draw the thicker source
-                // as a second crisp border on the visible button.
-                visible: false
-                color: "transparent"
-                radius: dockButton.radius
-                border.width: Math.max(dockButton.borderWidth, dockButton.borderGlowSourceWidth)
-                border.color: dockButton.activeBorderGlowColor
-            }
+            id: frontGlow
+            readonly property real lineWidth: Math.min(dockButton.borderWidth,
+                width / 2, height / 2)
+            readonly property real reach: Math.max(0, Math.min(12,
+                dockButton.borderGlowSpread,
+                (Math.min(width, height) - lineWidth - 2) / 2))
 
-            GaussianBlur {
-                objectName: "dockBorderBlurOnly"
-                anchors.fill: borderGlowSource
-                readonly property bool sourceAttached: borderGlowSource.Window.window !== null
-                source: sourceAttached ? borderGlowSource : null
-                visible: sourceAttached
-                radius: Math.max(0, Math.min(12, dockButton.borderGlowSpread,
-                    (Math.min(width, height) - dockButton.borderWidth - 2) / 2))
-                samples: 2 * Math.ceil(radius) + 1
-                opacity: dockButton.borderGlowOpacity
-                transparentBorder: true
-                cached: false
+            Repeater {
+                model: 4
+                delegate: RectangularShadow {
+                    required property int index
+                    readonly property bool horizontal: index < 2
+                    x: horizontal ? 0 : (index === 2 ? 0 : frontGlow.width - width)
+                    y: horizontal ? (index === 0 ? 0 : frontGlow.height - height) : frontGlow.lineWidth
+                    width: horizontal ? frontGlow.width : frontGlow.lineWidth
+                    height: horizontal ? frontGlow.lineWidth
+                        : Math.max(0, frontGlow.height - 2 * frontGlow.lineWidth)
+                    blur: frontGlow.reach
+                    spread: 0
+                    radius: 0
+                    color: dockButton.activeBorderGlowColor
+                    opacity: dockButton.borderGlowOpacity
+                }
             }
-
-            // Restore the authored line above the sampled effect.
             Rectangle {
                 anchors.fill: parent
                 color: "transparent"

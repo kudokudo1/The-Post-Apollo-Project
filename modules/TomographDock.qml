@@ -48,7 +48,20 @@ PanelWindow {
         width: 50
         height: 50
         selected: tomographDock.menuOpen
+        idleBorderColor: Colors.white
         Accessible.description: "Open the Post Apollo Tomograph menu"
         onLeftClicked: tomographDock.toggleRequested()
+    }
+
+    // Dock-only effect; the reusable TomographButton remains untouched.
+    DockPerimeterGlow {
+        anchors.fill: tomographButton
+        z: 3
+        requested: tomographButton.visible
+        lineThickness: tomographButton.activeBorderWidth
+        perimeterRadius: tomographButton.radius
+        glowColor: tomographButton.softGlowColor
+        glowOpacity: tomographDock.menuOpen ? 1.0 : tomographButton.pressed
+            ? 0.90 : tomographButton.hovered ? 0.80 : 0.70
     }
 }

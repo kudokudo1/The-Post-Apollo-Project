@@ -8,7 +8,7 @@ DockButton {
     id: financeDock
     // Semantic border // default: existing identity
     borderEnabled: true
-    normalBorderColor: Colors.omnitrix
+    normalBorderColor: Colors.white
 
     implicitHeight: 50
     implicitWidth: Math.max(80, Math.ceil(financeMark.implicitWidth) + 24)

@@ -9,7 +9,7 @@ import "../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 DockButton {
     id: weatherDock
     borderEnabled: true
-    normalBorderColor: weatherColor
+    normalBorderColor: Colors.white
 
     property var weatherStationWindow: null
     property var weatherService: null

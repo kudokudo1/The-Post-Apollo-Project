@@ -8,7 +8,7 @@ DockButton {
     id: dock
     // Semantic border // default: existing identity
     borderEnabled: true
-    normalBorderColor: Colors.cyan
+    normalBorderColor: Colors.white
 
     signal toggleRequested
 

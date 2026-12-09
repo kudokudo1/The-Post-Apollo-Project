@@ -4,10 +4,9 @@ import "../components"
 
 DockButton {
     id: dock
-    // Semantic border // white border, yellow glow
+    // Semantic border // white border, matching chassis glow
     borderEnabled: true
     normalBorderColor: Colors.white
-    normalBorderGlowColor: Colors.yellow
     borderGlowEnabled: true
     // SwayPX-inspired pilot: brighter halo without widening the border.
     borderWidth: 1

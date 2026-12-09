@@ -427,11 +427,12 @@ assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 
 # Isolation pass: disabling the sampled border effect must not remove the
 # actual border, content glow, or established external chassis halos.
-assert "property bool borderGlowEnabled: false" in COMPONENT
+assert "property bool borderGlowEnabled: true" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 assert "border.color: activeBorderColor" in COMPONENT
-assert "active: dockButton.borderEnabled && dockButton.borderGlowEnabled" in COMPONENT
-assert "&& dockButton.visible && dockButton.borderWidth > 0" in COMPONENT
+assert "requested: dockButton.borderEnabled && dockButton.borderGlowEnabled" in COMPONENT
+assert "&& dockButton.visible" in COMPONENT
+assert "lineThickness: dockButton.borderWidth" in COMPONENT
 assert "requestedVisible: dockButton.contentGlowEnabled" in COMPONENT
 assert "visible: dockButton.softGlowEnabled" in COMPONENT
 assert "visible: dockButton.wideGlowEnabled" in COMPONENT
@@ -447,15 +448,15 @@ assert "border.width: dockButton.border.width" in face
 assert "border.color: dockButton.border.color" in face
 assert COMPONENT.index("id: rearGlowFace") < COMPONENT.index("id: contentLayer")
 assert COMPONENT.count("&& dockButton.color.a === 1") == 3
-assert "property bool borderGlowEnabled: false" in COMPONENT
+assert "property bool borderGlowEnabled: true" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 
 # Operator-approved missing module borders. Workspace is a composite dock,
 # not a DockButton; its outer border must not change workspace-number cells.
 for path, ident, accent in (
-    ("modules/Weather.qml", "weatherDock", "weatherColor"),
-    ("modules/Power.qml", "powerButton", "Colors.cyan"),
-    ("modules/Trash.qml", "trashButton", "Colors.green"),
+    ("modules/Weather.qml", "weatherDock", "Colors.white"),
+    ("modules/Power.qml", "powerButton", "Colors.white"),
+    ("modules/Trash.qml", "trashButton", "Colors.white"),
 ):
     source = (ROOT / path).read_text(encoding="utf-8")
     block = source.split("id: " + ident + "\n", 1)[1].split("\n\n", 1)[0]
@@ -465,7 +466,7 @@ for path, ident, accent in (
 workspace = (ROOT / "modules/Workspaces.qml").read_text(encoding="utf-8")
 outer = workspace.split("id: workspacesDock", 1)[1].split("RectangularShadow {", 1)[0]
 assert "border.width: 1" in outer
-assert "border.color: Colors.cyan" in outer
+assert "border.color: Colors.white" in outer
 
 # Workspace has an independent composite chassis; keep its original strengths
 # and artwork, but both geometry shadows belong underneath its outer face.
@@ -474,27 +475,40 @@ for ident, depth in (("workspacesDockSoftGlow", -2), ("workspacesDockWideGlow", 
     assert f"z: {depth}" in block
 assert workspace.index("id: rearGlowFace") < workspace.index("id: workspacesRow")
 
-# Front geometry shadows use the perimeter only, not a filled face.
-front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split(
+# Shared geometry-only perimeter renderer used by standard and composite docks.
+front = (ROOT / "components/DockPerimeterGlow.qml").read_text(encoding="utf-8")
+assert "DockPerimeterGlow 1.0 DockPerimeterGlow.qml" in QMLDIR
+binding = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split(
     'spread: dockButton.softGlowSpread', 1)[0]
-assert 'z: 3' in front
+assert 'z: 3' in binding
 assert 'property real borderGlowSpread: 4' in COMPONENT
 assert 'delegate: RectangularShadow {' in front
 assert 'model: 4' in front
 assert 'blur: frontGlow.reach' in front
 assert 'spread: 0' in front
-assert 'color: dockButton.activeBorderGlowColor' in front
-assert 'opacity: dockButton.borderGlowOpacity' in front
+assert 'color: perimeterGlow.glowColor' in front
+assert 'opacity: perimeterGlow.glowOpacity' in front
+assert 'glowColor: dockButton.activeBorderGlowColor' in binding
+assert 'glowOpacity: dockButton.borderGlowOpacity' in binding
 assert 'Rectangle {' not in front
 assert 'border.width: borderEnabled ? borderWidth : 0' in COMPONENT
 assert 'border.color: activeBorderColor' in COMPONENT
-assert 'delegate: RectangularShadow {' in front
 assert 'GaussianBlur {' not in front and 'SafeDropShadow {' not in front
 assert 'property int borderGlowSourceWidth' not in COMPONENT
-for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml", "Colors.orange")):
+for state, tint in (("normal", "normalDockGlowColor"), ("hover", "hoverDockGlowColor"),
+                    ("pressed", "pressedDockGlowColor"), ("open", "openGlowColor")):
+    assert f"property color {state}BorderGlowColor: {tint}" in COMPONENT
+for path in ("modules/Applauncher.qml", "modules/Tasks.qml", "modules/Screenshot.qml"):
     source = (ROOT / path).read_text(encoding="utf-8")
-    assert "borderGlowEnabled: true" in source
-    assert "normalBorderGlowColor: " + tint in source
+    assert "normalBorderColor: Colors.white" in source
+    assert "normalBorderGlowColor: Colors.blue" in source
+for path in ("modules/Git.qml", "modules/ApolloHub.qml"):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    assert "normalBorderGlowColor:" not in source
+for path in ("modules/Workspaces.qml", "modules/Tray.qml", "modules/TomographDock.qml"):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    assert "DockPerimeterGlow {" in source, path
+assert "DockPerimeterGlow {" not in (ROOT / "modules/ProjectorDock.qml").read_text(encoding="utf-8")
 for state, opacity in (("Idle", "0.70"), ("Hover", "0.80"), ("Pressed", "0.90"), ("Open", "1.00")):
     assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
 
@@ -509,7 +523,7 @@ for path in ("modules/Git.qml", "modules/ApolloHub.qml"):
         assert needle in source, (path, needle)
 
 # Rounded modules follow their own corner geometry; square modules remain unchanged.
-assert 'dockButton.radius, width / 2, height / 2' in front
+assert 'perimeterGlow.perimeterRadius, width / 2, height / 2' in front
 assert 'frontGlow.width - 2 * frontGlow.cornerRadius' in front
 assert 'model: frontGlow.arcRadius > 0 ? 12 : 0' in front
 assert 'rotation: angle * 180 / Math.PI + 90' in front

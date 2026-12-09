@@ -9,7 +9,7 @@ DockButton {
     id: dock
     // Semantic border // TEST: orange
     borderEnabled: true
-    normalBorderColor: Colors.orange
+    normalBorderColor: Colors.white
 
     property bool menuOpen: false
     signal toggleRequested()

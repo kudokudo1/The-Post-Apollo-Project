@@ -43,6 +43,7 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
     try:
         for opened in (False, True):
             assert dock.setProperty("open", opened)
+            assert dock.property("activeBorderGlowColor") == dock.property("dockGlowColor")
             assert dock.setProperty("softGlowEnabled", False)
             assert dock.setProperty("wideGlowEnabled", False)
             baseline = capture()

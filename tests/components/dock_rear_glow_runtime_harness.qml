@@ -16,6 +16,7 @@ Window {
         interactive: false
         contentGlowEnabled: false
         borderEnabled: true
+        borderGlowEnabled: false
         normalBorderColor: "#00ffff"
         normalDockGlowColor: "#00ffff"
         softGlowEnabled: false

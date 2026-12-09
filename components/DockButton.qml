@@ -85,14 +85,14 @@ Rectangle {
     property color openBorderColor: Colors.magenta
 
     // Independent optional front perimeter glow; never a filled-face wash.
-    property bool borderGlowEnabled: false
+    property bool borderGlowEnabled: true
 
-    // The glow sampled from the border line. Idle may differ from the line
-    // itself (e.g. white border with cyan glow); active states follow the line.
-    property color normalBorderGlowColor: normalBorderColor
-    property color hoverBorderGlowColor: hoverBorderColor
-    property color pressedBorderGlowColor: pressedBorderColor
-    property color openBorderGlowColor: openBorderColor
+    // Independent border illumination defaults to the rear halo's tint.
+    // Modules may override the idle tint without changing their artwork.
+    property color normalBorderGlowColor: normalDockGlowColor
+    property color hoverBorderGlowColor: hoverDockGlowColor
+    property color pressedBorderGlowColor: pressedDockGlowColor
+    property color openBorderGlowColor: openGlowColor
 
     // ActionButton perimeter strengths, independent of rear chassis energy.
     property real borderGlowSpread: 4
@@ -187,10 +187,10 @@ Rectangle {
                                                ? hoverBorderColor
                                                : normalBorderColor
 
-    readonly property color activeBorderGlowColor: pressed
-                                                   ? pressedBorderGlowColor
-                                                   : open
+    readonly property color activeBorderGlowColor: open
                                                    ? openBorderGlowColor
+                                                   : pressed
+                                                   ? pressedBorderGlowColor
                                                    : hovered
                                                    ? hoverBorderGlowColor
                                                    : normalBorderGlowColor
@@ -317,77 +317,18 @@ Rectangle {
         }
     }
 
-    // Native geometry shadows on the four perimeter edges, never the
-    // entire filled face. Composite the light above the authored border.
-    Loader {
+    // Front light follows the authored perimeter above the border.
+    DockPerimeterGlow {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
         z: 3
-        active: dockButton.borderEnabled && dockButton.borderGlowEnabled
-            && dockButton.visible && dockButton.borderWidth > 0
-            && dockButton.borderGlowOpacity > 0
-            && dockButton.borderGlowSpread > 0
-        visible: active
-        sourceComponent: Item {
-            id: frontGlow
-            readonly property real lineWidth: Math.min(dockButton.borderWidth,
-                width / 2, height / 2)
-            readonly property real reach: Math.max(0, Math.min(12,
-                dockButton.borderGlowSpread,
-                (Math.min(width, height) - lineWidth - 2) / 2))
-
-            readonly property real cornerRadius: Math.max(0, Math.min(
-                dockButton.radius, width / 2, height / 2))
-            readonly property real arcRadius: Math.max(0, cornerRadius - lineWidth / 2)
-
-            Repeater {
-                model: 4
-                delegate: RectangularShadow {
-                    required property int index
-                    readonly property bool horizontal: index < 2
-                    x: horizontal ? frontGlow.cornerRadius
-                        : (index === 2 ? 0 : frontGlow.width - width)
-                    y: horizontal ? (index === 0 ? 0 : frontGlow.height - height)
-                        : Math.max(frontGlow.lineWidth, frontGlow.cornerRadius)
-                    width: horizontal ? Math.max(0, frontGlow.width - 2 * frontGlow.cornerRadius)
-                        : frontGlow.lineWidth
-                    height: horizontal ? frontGlow.lineWidth
-                        : Math.max(0, frontGlow.height - 2 * Math.max(frontGlow.lineWidth, frontGlow.cornerRadius))
-                    blur: frontGlow.reach
-                    spread: 0
-                    radius: 0
-                    color: dockButton.activeBorderGlowColor
-                    opacity: dockButton.borderGlowOpacity
-                }
-            }
-
-            // Three short chords per quarter-circle preserve the rounded
-            // perimeter without returning to a sampled texture or face wash.
-            // Square modules allocate no additional corner effects.
-            Repeater {
-                model: frontGlow.arcRadius > 0 ? 12 : 0
-                delegate: RectangularShadow {
-                    required property int index
-                    readonly property int corner: Math.floor(index / 3)
-                    readonly property real angle: (corner * 90 + (index % 3 + 0.5) * 30) * Math.PI / 180
-                    readonly property real cx: corner === 0 || corner === 3
-                        ? frontGlow.width - frontGlow.cornerRadius : frontGlow.cornerRadius
-                    readonly property real cy: corner < 2
-                        ? frontGlow.height - frontGlow.cornerRadius : frontGlow.cornerRadius
-                    readonly property real chordRadius: frontGlow.arcRadius * Math.cos(Math.PI / 12)
-                    width: 2 * frontGlow.arcRadius * Math.sin(Math.PI / 12)
-                    height: frontGlow.lineWidth
-                    x: cx + chordRadius * Math.cos(angle) - width / 2
-                    y: cy + chordRadius * Math.sin(angle) - height / 2
-                    rotation: angle * 180 / Math.PI + 90
-                    blur: frontGlow.reach
-                    spread: 0
-                    radius: 0
-                    color: dockButton.activeBorderGlowColor
-                    opacity: dockButton.borderGlowOpacity
-                }
-            }
-        }
+        requested: dockButton.borderEnabled && dockButton.borderGlowEnabled
+            && dockButton.visible
+        lineThickness: dockButton.borderWidth
+        perimeterRadius: dockButton.radius
+        blurReach: dockButton.borderGlowSpread
+        glowColor: dockButton.activeBorderGlowColor
+        glowOpacity: dockButton.borderGlowOpacity
     }
 
     RectangularShadow {

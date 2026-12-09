@@ -96,7 +96,7 @@ PanelWindow {
         DockButton {
             id: powerButton
             borderEnabled: true
-            normalBorderColor: Colors.cyan
+            normalBorderColor: Colors.white
 
             radius: width / 100
             width: 50

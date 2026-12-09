@@ -71,7 +71,7 @@ Item {
     id: mediaDock
     // Semantic border // middle CAVA stop: orange idle, blue playing
     borderEnabled: true
-    normalBorderColor: mediaDock.mpdPlaying ? Colors.blue : Colors.orange
+    normalBorderColor: Colors.white
     anchors.fill: parent
     open: mediaRoot.deckOpen
 

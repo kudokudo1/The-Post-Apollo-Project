@@ -83,20 +83,72 @@ def svg(raw):
     if "viewBox" in root.attrib:
         v=numbers(root.attrib["viewBox"],4)
         if len(v)!=4 or min(v[2:])<=0: reject()
+    # Only local, unique gradient definitions directly under root/defs.
+    # No inheritance, arbitrary IDs, hrefs, nested definitions or external paint.
+    ids=set()
+    defs=[el for el in root if el.tag==ns+"defs"]
+    if len(defs)>1: reject()
+    def gradient_number(s,lo=0,hi=1):
+        if s.endswith("%"): return number(s[:-1],lo*100,hi*100)/100
+        return number(s,lo,hi)
+    if defs:
+        definition=defs[0]
+        if definition.attrib or (definition.text or "").strip() or (definition.tail or "").strip() or len(definition)>32: reject()
+        for gradient in definition:
+            tag=gradient.tag
+            coords={"x1","y1","x2","y2"} if tag==ns+"linearGradient" else {"cx","cy","r","fx","fy"} if tag==ns+"radialGradient" else None
+            if coords is None or not set(gradient.attrib)<=coords|{"id","gradientUnits"}: reject()
+            gid=gradient.get("id","")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}",gid) or gid in ids: reject()
+            ids.add(gid)
+            units=gradient.get("gradientUnits","objectBoundingBox")
+            if units not in ("objectBoundingBox","userSpaceOnUse"): reject()
+            for k in coords & set(gradient.attrib):
+                v=gradient.attrib[k]
+                if units=="userSpaceOnUse" and not v.endswith("%"): number(v,0 if k=="r" else -16384)
+                else: gradient_number(v,0 if k=="r" else -4,4)
+            if (gradient.text or "").strip() or (gradient.tail or "").strip() or not 2<=len(gradient)<=32: reject()
+            last=-1
+            for stop in gradient:
+                if stop.tag!=ns+"stop" or len(stop) or (stop.text or "").strip() or (stop.tail or "").strip() or not {"offset","stop-color"}<=set(stop.attrib)<= {"offset","stop-color","stop-opacity"}: reject()
+                offset=gradient_number(stop.attrib["offset"])
+                if offset<last: reject()
+                last=offset
+                color(stop.attrib["stop-color"])
+                if "stop-opacity" in stop.attrib: number(stop.attrib["stop-opacity"],0,1)
+    def paint(v):
+        match=re.fullmatch(r"url\(#([A-Za-z_][A-Za-z0-9_-]{0,63})\)",v)
+        if match:
+            if match[1] not in ids: reject()
+        else: color(v)
+    def transform(v):
+        # One bounded rotation or translation per element; no nested
+        # transforms. Avoid compounded scale and arbitrary affine matrices.
+        match=re.fullmatch(r"(translate|rotate)\(([^()]*)\)",v)
+        if not match: reject()
+        values=numbers(match[2],3)
+        if match[1]=="translate":
+            if len(values) not in (1,2): reject()
+        elif len(values) not in (1,3) or abs(values[0])>360: reject()
     count=0
     geometry_budget=0
-    stack=[(root,0)]
+    stack=[(root,0,False)]
     while stack:
-        el,depth=stack.pop()
+        el,depth,ancestor_transform=stack.pop()
+        if defs and el is defs[0]: continue
+        transformed="transform" in el.attrib
+        if transformed:
+            if ancestor_transform: reject()
+            transform(el.attrib["transform"])
         count+=1
         if count>512 or depth>12 or (el.text or "").strip() or (el.tail or "").strip(): reject()
         if el is not root:
             if not el.tag.startswith(ns): reject()
             tag=el.tag[len(ns):]
-            if tag not in shapes or not set(el.attrib)<=common|shapes[tag]: reject()
+            if tag not in shapes or not set(el.attrib)<=common|shapes[tag]|{"transform"}: reject()
             if tag!="g" and len(el): reject()
             for k,v in el.attrib.items():
-                if k in common: continue
+                if k in common or k=="transform": continue
                 if k=="d":
                     # Bounded path grammar, deliberately excludes arcs.
                     tokens=re.findall(scalar+r"|[MmLlHhVvCcSsQqTtZz]",v)
@@ -121,14 +173,14 @@ def svg(raw):
                     geometry_budget+=len(points)
                 else: number(v,0 if k in ("width","height","r","rx","ry") else -16384)
         for k,v in el.attrib.items():
-            if k in ("fill","stroke"): color(v)
+            if k in ("fill","stroke"): paint(v)
             elif k in ("opacity","fill-opacity","stroke-opacity"): number(v,0,1)
             elif k=="stroke-width": number(v,0,128)
             elif k=="stroke-linecap" and v not in ("butt","round","square"): reject()
             elif k=="stroke-linejoin" and v not in ("miter","round","bevel"): reject()
             elif k=="fill-rule" and v not in ("nonzero","evenodd"): reject()
         if geometry_budget>16384: reject()
-        stack.extend((child,depth+1) for child in el)
+        stack.extend((child,depth+1,ancestor_transform or transformed) for child in el)
 
 def validate(kind,raw):
     if type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES: reject()

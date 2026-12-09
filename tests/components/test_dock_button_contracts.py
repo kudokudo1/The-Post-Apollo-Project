@@ -553,6 +553,8 @@ media = (ROOT / "modules/Mediaplayer.qml").read_text(encoding="utf-8")
 assert "readonly property color accentColor: mpdPlaying ? Colors.cyan : Colors.orange" in media
 assert "readonly property color artworkAccentColor: open ? Colors.magenta : accentColor" in media
 for state in ("normal", "hover", "pressed", "open"):
-    assert f"{state}BorderGlowColor: artworkAccentColor" in media
+    assert f"{state}BorderGlowColor: frontAccentColor" in media
 assert "normalBorderColor: Colors.white" in media
 assert "color: mediaDock.open ? mediaDock.openGlowColor : mediaDock.accentColor" in media
+
+assert "readonly property color frontAccentColor: open ? Colors.magenta : (mpdPlaying ? Colors.blue : Colors.orange)" in media

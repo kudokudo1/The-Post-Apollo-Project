@@ -71,8 +71,21 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                 assert dock.setProperty("wideGlowEnabled", rear)
                 assert dock.setProperty("borderGlowEnabled", False)
                 baseline = capture()
+                assert dock.setProperty("borderGlowSourceWidth", 1)
                 assert dock.setProperty("borderGlowEnabled", True)
+                thin = capture()
+                assert dock.setProperty("borderGlowSourceWidth", 3)
                 front = capture()
+                # Quantify the added illumination instead of accepting
+                # any nonzero change. Compare the near-edge band against
+                # the same rear-only baseline.
+                def edge_energy(image):
+                    return sum(max(abs(a-b) for a,b in zip(
+                        rgb(image, x, y), rgb(baseline, x, y)))
+                        for x in range(56, 60) for y in range(65, 95))
+                thin_energy, thick_energy = edge_energy(thin), edge_energy(front)
+                print("overglow edge energy", opened, rear, thin_energy, thick_energy)
+                assert thick_energy > thin_energy, "thicker source did not strengthen exterior glow"
                 for x in range(67, 173):
                     for y in range(57, 103):
                         assert rgb(front, x, y) == rgb(baseline, x, y), (

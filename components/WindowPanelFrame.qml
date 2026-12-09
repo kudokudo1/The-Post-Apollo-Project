@@ -64,6 +64,29 @@ Item {
         positionRequested(geometryOutputName, target.x, target.y);
         return true;
     }
+    // DW4: owner-acknowledged preferences and storage status only.
+    property bool lifecycleSupported: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool persistenceSupported: false
+    property bool persistenceAvailable: false
+    property bool persistenceDeferred: false
+    property string persistenceReadout: ""
+    signal lifecycleRequested(bool keep, bool reopen)
+    signal geometrySaveRequested(bool replaceOtherOutput)
+    function requestLifecycle(keep, reopen) {
+        if (!managed || !visible || !geometryReady || !lifecycleSupported
+                || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
+        lifecycleRequested(keep, reopen);
+        return true;
+    }
+    function requestGeometrySave(replaceOtherOutput) {
+        if (!managed || !visible || !geometryReady || !persistenceSupported
+                || !persistenceAvailable || typeof replaceOtherOutput !== "boolean"
+                || replaceOtherOutput !== persistenceDeferred) return false;
+        geometrySaveRequested(replaceOtherOutput);
+        return true;
+    }
     signal closeRequested()
     signal reloadRequested()
     signal sizeRequested(string level)
@@ -101,6 +124,15 @@ Item {
                             && panelFrame.positionSupported && panelFrame.positionCustom && !panelFrame.positionLocked)
                         panelFrame.positionResetRequested();
                 }
+                lifecycleSupported: panelFrame.lifecycleSupported
+                keepOpen: panelFrame.keepOpen
+                startupReopen: panelFrame.startupReopen
+                persistenceSupported: panelFrame.persistenceSupported
+                persistenceAvailable: panelFrame.persistenceAvailable
+                persistenceDeferred: panelFrame.persistenceDeferred
+                persistenceReadout: panelFrame.persistenceReadout
+                onLifecycleRequested: (keep, reopen) => panelFrame.requestLifecycle(keep, reopen)
+                onGeometrySaveRequested: replaceOtherOutput => panelFrame.requestGeometrySave(replaceOtherOutput)
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 
 Item {
     id: panelFrame
@@ -27,6 +28,32 @@ Item {
         { id: "expanded", label: "EXPANDED" },
         { id: "fullscreen", label: "FULL" }
     ]
+    // DW2: the owning window supplies output-local bounds and its complete
+    // footprint. This chassis calculates intent, never moves a window.
+    property bool positionSupported: false
+    property string geometryOutputName: ""
+    property var geometryOutput: null
+    property var geometryArea: null
+    property var geometryFootprint: null
+    property bool positionCustom: false
+    property string positionReadout: ""
+    readonly property bool positionAvailable: positionSupported && geometryReady
+        && geometryOutputName.length > 0
+        && presetTarget(0, 0).ok
+    function presetTarget(horizontal, vertical) {
+        const target = PositionPolicy.preset(geometryArea, geometryFootprint, horizontal, vertical);
+        if (!target.ok) return target;
+        return PositionPolicy.leftBottomMargins(geometryOutput, geometryArea, geometryFootprint, target);
+    }
+    signal positionRequested(string output, real x, real y)
+    signal positionResetRequested()
+    function requestPreset(horizontal, vertical) {
+        if (!managed || !visible || !positionAvailable) return false;
+        const target = presetTarget(horizontal, vertical);
+        if (!target.ok) return false;
+        positionRequested(geometryOutputName, target.x, target.y);
+        return true;
+    }
     signal closeRequested()
     signal reloadRequested()
     signal sizeRequested(string level)
@@ -51,6 +78,16 @@ Item {
                 reloadAvailable: panelFrame.reloadAvailable
                 geometryReady: panelFrame.geometryReady
                 dimensionLocked: panelFrame.dimensionLocked
+                positionSupported: panelFrame.positionSupported
+                positionAvailable: panelFrame.positionAvailable
+                positionCustom: panelFrame.positionCustom
+                positionReadout: panelFrame.positionReadout
+                onPositionRequested: (horizontal, vertical) => panelFrame.requestPreset(horizontal, vertical)
+                onPositionResetRequested: {
+                    if (panelFrame.managed && panelFrame.visible && panelFrame.geometryReady
+                            && panelFrame.positionSupported && panelFrame.positionCustom)
+                        panelFrame.positionResetRequested();
+                }
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody

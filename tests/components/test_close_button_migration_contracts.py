@@ -105,3 +105,20 @@ for path, name in (("widgets/TomographW.qml", "Tomograph"), ("modules/HyperVoice
     assert not re.search(r"(?m)^\s*(?:label\w*|\w*Color|destructive|redActionFace)\s*:", block)
     assert not re.search(r'(?m)^\s*CloseButton\s*\{', source)
 assert 'label: "×"' not in (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")
+
+# Tesseract resizes the same corner-anchored surface; the exit stays separate.
+for path, cube, close, compact_w, compact_h in (
+    ("widgets/TomographW.qml", "tomographResizeCube", "tomographCloseButton", 420, 360),
+    ("modules/HyperVoice.qml", "cherryResizeCube", "cherryCloseButton", 562, 440),
+):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    assert source.count("ResizeCubeButton {") == 1
+    assert source.index("id: " + cube) < source.index("id: " + close)
+    assert "managementEnabled: true" in source
+    assert 'property string chassisLevel: "compact"' in source
+    assert "ChassisPolicy.step(chassisLevel, delta)" in source
+    assert '(delta > 0 && canGrow) || (delta < 0 && canShrink)' in source
+    assert f'chassisLevel === "compact" ? {compact_w}' in source
+    assert f'chassisLevel === "compact" ? {compact_h}' in source
+    assert cube + ".width - " + close + ".width - 2 * parent.spacing" in source
+    assert source.count("PanelWindow {") == 1

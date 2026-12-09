@@ -59,7 +59,7 @@ Rectangle {
     property real softGlowOpenOpacity: 0.86
     property real softGlowSpread: 3
 
-    // Wi-Fi-derived front wash numerical standard.
+    // Wide external halo; never composite a rectangle over the artwork.
     property real wideGlowIdleOpacity: 0.07
     property real wideGlowHoverOpacity: 0.09
     property real wideGlowPressedOpacity: 0.12
@@ -214,8 +214,7 @@ Rectangle {
     signal wheel(var wheelEvent)
 
     // Keep artwork and its content glow on the same local stacking plane.
-    // This matches the original Git button: the root-level wide wash (z: 1)
-    // is intentionally painted over both the mark and its neon content glow.
+    // Both chassis halos stay behind the button face; artwork has its own glow.
     Item {
         id: contentLayer
 
@@ -336,7 +335,7 @@ Rectangle {
         anchors.fill: parent
 
         spread: dockButton.wideGlowSpread
-        z: 1
+        z: -2
 
         visible: dockButton.wideGlowEnabled
         opacity: dockButton.wideGlowOpacity

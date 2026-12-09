@@ -23,9 +23,9 @@ for needle, message in (
     ("property color openGlowColor: Colors.magenta", "canonical magenta open glow"),
     ("property real contentGlowOpenOpacity: 1.0", "Git content glow energy"),
     ("property real softGlowOpenOpacity: 0.86", "Git tight halo energy"),
-    ("property real wideGlowOpenOpacity: 0.22", "Git front wash energy"),
+    ("property real wideGlowOpenOpacity: 0.22", "Git external wide halo energy"),
     ("property real softGlowSpread: 3", "Git tight halo spread"),
-    ("property real wideGlowSpread: 10", "Git wide wash spread"),
+    ("property real wideGlowSpread: 10", "Git wide halo spread"),
     ("signal leftClicked(var mouseEvent)", "left-click contract"),
     ("signal rightClicked(var mouseEvent)", "right-click contract"),
     ("signal wheel(var wheelEvent)", "wheel forwarding contract"),
@@ -70,7 +70,7 @@ assert "signal rightClicked" not in GIT, "Git must inherit DockButton right-clic
 assert "onRightClicked:" not in GIT, "Git must not recursively re-emit the inherited right-click signal"
 require(TEMPLATE, "DockButton {", "future button template must use reusable component")
 require(TEMPLATE, "contentGlowSource: templateText", "template must demonstrate exact content glow targeting")
-require(COMPONENT, "z: 0\n\n        Item {\n            id: contentHost", "content layer must stay below the root-level front wash")
+require(COMPONENT, "z: 0\n\n        Item {\n            id: contentHost", "content layer retains its own stacking plane")
 
 for forbidden in ("RectangularShadow {", "DropShadow {", "MouseArea {"):
     assert forbidden not in GIT, f"Git should not duplicate DockButton internals: {forbidden}"
@@ -419,3 +419,8 @@ for path in ("modules/Clock.qml", "modules/Volumebar.qml"):
     require(source, "contentGlowEnabled: false", "instrument per-cluster glow retained")
     require(source, "0.75", "instrument idle content energy")
     require(source, "0.95", "instrument hover content energy")
+
+# Operator repair: both broad dock halos must stay behind the face.
+for spread, depth in (("softGlowSpread", -1), ("wideGlowSpread", -2)):
+    assert f"spread: dockButton.{spread}\n        z: {depth}" in COMPONENT
+assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT

@@ -245,3 +245,8 @@ for token in (
     assert token in CLOSE, token
 
 print("Git/Hospital header red X: PASS // universal persistent-glow CloseButton")
+
+# Git opt-in to the existing outline-only renderer, independent of semantic colors.
+assert "washSafePerimeter: true" in pilot
+for ident in ("gitHeaderReloadButton", "gitCloseButton", "gitDiagnosticsButton"):
+    assert f"id: {ident}\n                        washSafePerimeter: true" in GIT

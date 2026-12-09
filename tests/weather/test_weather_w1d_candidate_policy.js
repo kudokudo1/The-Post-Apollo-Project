@@ -105,3 +105,19 @@ test("explicit airborne observations pass through classifier to existing artwork
     }
     assert.equal(dock.classify({...fresh,condition:"Unknown",aqiReady:true,aqiTimeMs:1000000,aqi:100}).label,"UNKNOWN CONDITION");
 });
+
+test("shared white halo matches all selectable condition artwork star coordinates", () => {
+    const dir = "BUILD/assets/weather/w1-candidates/";
+    const halo = fs.readFileSync(dir+"glow/white-stars.svg","utf8");
+    const centers = [...halo.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="[^"]+" opacity="([^"]+)"/g)].map(m=>m.slice(1,4).join(","));
+    assert.equal(centers.length,19);
+    for (const id of ["rain-light","rain-moderate","rain-heavy","cloud-1","cloud-2","cloud-3","sun-uv-low","sun-uv-moderate","sun-uv-high","sun-uv-very-high","sun-uv-extreme","moon-new","moon-waxing-crescent","moon-first-quarter","moon-waxing-gibbous","moon-full","moon-waning-gibbous","moon-last-quarter","moon-waning-crescent","snow-light","snow-moderate","snow-heavy","freezing-rain","sleet","hail","wind","mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","sand","soot","dust","volcanic-ash","smoke","smoke-dense","blizzard","partly-sunny-1-uv-moderate-preview","live/partly-sunny-1-uv-low","live/partly-sunny-1-uv-high","live/partly-sunny-1-uv-very-high","live/partly-sunny-1-uv-extreme","partly-sunny-2-uv-moderate-preview","live/partly-sunny-2-uv-low","live/partly-sunny-2-uv-high","live/partly-sunny-2-uv-very-high","live/partly-sunny-2-uv-extreme","partly-sunny-3-uv-moderate-preview","live/partly-sunny-3-uv-low","live/partly-sunny-3-uv-high","live/partly-sunny-3-uv-very-high","live/partly-sunny-3-uv-extreme"]) {
+        const svg = fs.readFileSync(dir+id+".svg","utf8");
+        const stars = [...svg.matchAll(/<g transform="translate\(([-\d.]+) ([-\d.]+)\)" fill="#ffffff" opacity="(1|0\.35)">/g)].map(m=>m.slice(1,4).join(","));
+        assert.deepEqual(stars,centers,id);
+    }
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.ok(renderer.indexOf("id: starGlow") < renderer.indexOf("id: image"));
+    assert.match(renderer,/glow\/white-stars\.svg/);
+    assert.match(renderer,/visible: artwork\.available && status === Image\.Ready/);
+});

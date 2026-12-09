@@ -558,56 +558,56 @@ PanelWindow {
     Shortcut {
         sequence: "Shift+S"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("STATUS")
     }
 
     Shortcut {
         sequence: "Shift+D"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("DIFF")
     }
 
     Shortcut {
         sequence: "Shift+F"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("LOG")
     }
 
     Shortcut {
         sequence: "Shift+R"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("REFRESH")
     }
 
     Shortcut {
         sequence: "Shift+G"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("LAZYGIT")
     }
 
     Shortcut {
         sequence: "Shift+X"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("PULL")
     }
 
     Shortcut {
         sequence: "Shift+U"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("UP")
     }
 
     Shortcut {
         sequence: "Shift+P"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("PUSH")
     }
 

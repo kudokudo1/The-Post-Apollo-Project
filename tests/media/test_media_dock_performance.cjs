@@ -155,7 +155,8 @@ test("open state magenta-energizes every Media icon and CAVA visual without affe
     // Static glyph glows and the ambient wash retain their single-color
     // accent binding. The 20 bar cores and both halos reuse one vertical
     // gradient that turns solid magenta while the Hi-Fi menu is open.
-    assert.equal((source.match(/color:\s*mediaDock\.artworkAccentColor/g) || []).length, 7);
+    assert.equal((source.match(/color:\s*mediaDock\.artworkAccentColor/g) || []).length, 3);
+    assert.equal((source.match(/color:\s*mediaDock\.frontAccentColor/g) || []).length, 4);
     assert.equal((source.match(/gradient:\s*mediaDock\.cavaVerticalGradient/g) || []).length, 3);
     assert.match(source, /readonly property Gradient cavaVerticalGradient:\s*Gradient\s*\{/);
     assert.doesNotMatch(source, /^\s*color:\s*mediaDock\.accentColor\s*$/m);
@@ -236,7 +237,7 @@ test("magenta front wash and CAVA-colored static music mark stay independent", (
         "original decorative text remains, while the treble clef is vector art");
     assert.equal((mark.match(/Image \{/g) || []).length, 1);
     assert.match(mark, /id:\s*trebleClef\s*width:\s*15\s*height:\s*34/);
-    assert.match(mark, /source:\s*mediaDock\.open\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef\.png"\)\s*:\s*mediaDock\.mpdPlaying\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-cyan\.png"\)\s*:\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-orange\.png"\)/);
+    assert.match(mark, /source:\s*mediaDock\.open\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef\.png"\)\s*:\s*mediaDock\.mpdPlaying\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-blue\.svg"\)\s*:\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-orange\.png"\)/);
     assert.match(mark, /sourceSize:\s*Qt\.size\(45,\s*102\)/);
     assert.match(mark, /onStatusChanged:[\s\S]*?Image\.Error/);
     assert.match(mark, /textFormat:\s*Text\.PlainText[\s\S]*?text:\s*"‧₊˚"/);
@@ -297,7 +298,7 @@ test("note PNG, rear halo and static music glows follow the same swapped playbac
     );
     assert.ok(pngSource, "music note must retain the open/playing/idle image selection");
     assert.match(pngSource[1], /treble-clef\.png$/);
-    assert.match(pngSource[2], /treble-clef-cyan\.png$/);
+    assert.match(pngSource[2], /treble-clef-blue\.svg$/);
     assert.match(pngSource[3], /treble-clef-orange\.png$/);
 
     const rear = source.match(/RectangularShadow \{\s*id:\s*mediaRearHalo([\s\S]*?)\n    \}/)?.[1];
@@ -314,7 +315,7 @@ test("note PNG, rear halo and static music glows follow the same swapped playbac
         assert.ok(start > 0, id + " must remain present");
         const next = source.indexOf("\n    }", start);
         assert.ok(next > start, id + " must have a bounded visual section");
-        assert.match(source.slice(start, next), /color:\s*mediaDock\.artworkAccentColor/,
+        assert.match(source.slice(start, next), id.startsWith("treble") || id === "cavaAmbientWash" ? /color:\s*mediaDock\.artworkAccentColor/ : /color:\s*mediaDock\.frontAccentColor/,
             id + " must inherit the swapped color and open-magenta priority");
     }
     assert.match(source, /normalDockGlowColor:\s*Colors\.magenta/,
@@ -384,7 +385,7 @@ test("stars and treble clef each have a matching local accent aura", () => {
         assert.match(body, /radius:\s*height\s*\/\s*2/);
         assert.match(body, /blur:\s*mediaDock\.contentGlowRadius\s*\+\s*4/);
         assert.match(body, /spread:\s*0/);
-        assert.match(body, /color:\s*mediaDock\.artworkAccentColor/);
+        assert.match(body, glyphId === "trebleClef" ? /color:\s*mediaDock\.artworkAccentColor/ : /color:\s*mediaDock\.frontAccentColor/);
         assert.match(body, /opacity:\s*mediaDock\.softGlowOpacity/);
         assert.match(body, /z:\s*0/);
         assert.doesNotMatch(body, /safeSource|cavaBar|levels|frame|Repeater|ShaderEffect|Behavior on/,
@@ -440,7 +441,7 @@ test("magenta front wash, three independent static art glows, per-bar CAVA halos
         assert.match(body, /radius:\s*mediaDock\.contentGlowRadius\s*\+\s*4/);
         assert.match(body, /samples:\s*mediaDock\.contentGlowSamples\s*\+\s*6/);
         assert.match(body, /opacity:\s*Math\.min\(1\.0,\s*mediaDock\.contentGlowOpacity\s*\+\s*0\.18\)/);
-        assert.match(body, /color:\s*mediaDock\.artworkAccentColor/);
+        assert.match(body, sourceId === "trebleClef" ? /color:\s*mediaDock\.artworkAccentColor/ : /color:\s*mediaDock\.frontAccentColor/);
         assert.match(body, /transparentBorder:\s*true/);
         assert.match(body, /z:\s*0/);
         assert.doesNotMatch(body, /cavaBar|levels|frame|Repeater|ShaderEffect/,
@@ -562,7 +563,7 @@ test("open CAVA background wash matches static icon aura strength and stays mage
         ));
         assert.ok(match, id + " must remain independently lit");
         assert.match(match[1], /opacity:\s*mediaDock\.softGlowOpacity/);
-        assert.match(match[1], /color:\s*mediaDock\.artworkAccentColor/);
+        assert.match(match[1], id === "trebleClefAura" ? /color:\s*mediaDock\.artworkAccentColor/ : /color:\s*mediaDock\.frontAccentColor/);
     }
     assert.equal((source.match(/RectangularShadow \{/g) || []).length, 5);
     assert.equal((source.match(/SafeDropShadow \{/g) || []).length, 3);
@@ -862,4 +863,14 @@ test("universal timing stays dormant until selected; reports only valid applied 
     context.mediaRoot.diagnosticTimingActive=false;
     receive(frame);
     assert.equal(readings.length,1);
+});
+
+test("blue playing art and cyan note illumination remain independent", () => {
+    const blue = fs.readFileSync(path.join(root, "assets/media/treble-clef-blue.svg"), "utf8");
+    assert.equal(blue, trebleSvg.replace('fill="#C74EC7"', 'fill="#5B5FD4"'));
+    const expression = source.match(/readonly property color frontAccentColor:\s*([^\n]+)/)[1];
+    const colors = {magenta:"#C74EC7",blue:"#5B5FD4",orange:"#ED981A"};
+    for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.blue],[true,false,colors.magenta],[true,true,colors.magenta]]) {
+        assert.equal(vm.runInNewContext(expression,{open,mpdPlaying,Colors:colors}),expected);
+    }
 });

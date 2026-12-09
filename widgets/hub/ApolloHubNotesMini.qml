@@ -111,7 +111,7 @@ Item {
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
     readonly property bool typing:
-        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus || linkSearchInput.activeFocus
+        (readLoader.item && readLoader.item.imageTextFocus === true) || titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus || linkSearchInput.activeFocus
     onTypingChanged: textFocusChanged(typing)
 
     readonly property bool titleValid:
@@ -1326,6 +1326,7 @@ Item {
 
         // Render only on explicit READ while visible; preserve detached source.
         Loader {
+            id: readLoader
             anchors.fill: bodyFrame
             anchors.margins: 5
             active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen

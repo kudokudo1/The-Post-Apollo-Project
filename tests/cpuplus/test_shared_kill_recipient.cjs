@@ -1109,7 +1109,7 @@ test("K7c: independent selected detail channels share one mini publication", () 
     assert.match(store,/id: selectedDetail[\s\S]*?collectionAllowed: root\.collectionEnabled/);
     assert.match(store,/id: cpuDetailSampler\s*detailOnly: true\s*onDetailProbeReady: function\(sample\) \{ cpuSelectedDetail\.accept\(sample\); \}/);
     assert.match(telemetry,/function refreshSnapshot\(\)\s*\{\s*if \(detailOnly \|\| snapshotLoading\)/);
-    assert.match(telemetry,/function refreshMiniProbe\(request\)\s*\{\s*if \(detailOnly \|\| miniProbeLoading\)/);
+    assert.match(telemetry,/function refreshMiniProbe\(request\)\s*\{\s*if \(detailOnly \|\| !miniCollectionAllowed \|\| miniProbeLoading\)/);
     assert.match(session,/requestedKey: !collectionAllowed \? "" : cpuActive/);
     assert.equal((store.match(/id: taskManagerRefreshTimer/g)||[]).length,1);
     assert.equal((store.match(/id: taskMiniDisplayTimer/g)||[]).length,1);

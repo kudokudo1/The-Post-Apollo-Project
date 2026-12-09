@@ -7,6 +7,8 @@ import "PrismArtwork.js" as Artwork
 Item {
     id: halo
     property bool divider: false
+    // Dock-only tighter edge profile; all existing menu callers retain the original.
+    property bool compact: false
     property real strength: 1.0
     property int padding: 12
     readonly property var palette: [
@@ -30,6 +32,7 @@ Item {
             function onStrengthChanged() { raster.requestPaint() }
             function onPaletteChanged() { raster.requestPaint() }
             function onDividerChanged() { raster.requestPaint() }
+            function onCompactChanged() { raster.requestPaint() }
         }
         onPaint: {
             const c=getContext("2d")
@@ -50,8 +53,9 @@ Item {
             c.strokeStyle=g
             // Smooth falloff using bounded vector strokes, with a thin
             // tinted core. No additional white outline, image or animation.
-            const widths=[21,17,13,9,5,3,1]
-            const alphas=[0.018,0.025,0.04,0.065,0.12,0.22,0.42]
+            const widths=halo.compact ? [9,7,5,3,1] : [21,17,13,9,5,3,1]
+            const alphas=halo.compact ? [0.065,0.10,0.16,0.25,0.48]
+                                      : [0.018,0.025,0.04,0.065,0.12,0.22,0.42]
             for(let i=0;i<widths.length;i++) {
                 c.globalAlpha=Math.min(1,alphas[i]*halo.strength)
                 c.lineWidth=widths[i]

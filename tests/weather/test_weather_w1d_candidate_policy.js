@@ -1,0 +1,48 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const policy = {};
+vm.runInNewContext(fs.readFileSync("services/weather/WeatherCandidatePolicy.js", "utf8").replace(/^\.pragma library\s*/m, ""), policy);
+const day = {solar:"day"}, night = {solar:"night",moonPhase:"full"};
+const select = (label, reading, cycle=day, mode="weather") => policy.select({label}, reading, cycle, mode);
+test("cloud coverage selects all three compositions and absent coverage uses condition fallback", () => {
+    for (const [cover, expected] of [[0,"cloud-1"],[34,"cloud-1"],[35,"cloud-2"],[69,"cloud-2"],[70,"cloud-3"],[100,"cloud-3"]])
+        assert.equal(select("CLOUDS / FOG",{weatherCode:119,cloudCover:cover}),expected);
+    assert.equal(select("CLOUDS / FOG",{weatherCode:122,cloudCover:-1}),"cloud-3");
+    assert.equal(select("CLOUDS / FOG",{weatherCode:119,cloudCover:null}),"cloud-2");
+});
+test("sun UV bands and missing readings", () => {
+    for (const [uv, suffix] of [[0,"low"],[2,"low"],[3,"moderate"],[5,"moderate"],[6,"high"],[7,"high"],[8,"very-high"],[10,"very-high"],[11,"extreme"],[20,"extreme"]])
+        assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"sun-uv-"+suffix);
+    for (const uv of [null,undefined,"",-1,NaN,21])
+        assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"");
+});
+test("eight clear-night phases and legacy composite fallback", () => {
+    for (const moonPhase of ["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])
+        assert.equal(select("SUNNY / CLEAR",{}, {solar:"night",moonPhase},"night-weather"),"moon-"+moonPhase);
+    assert.equal(select("SUNNY / CLEAR",{}, {solar:"night",moonPhase:"unknown"},"night-weather"),"");
+    assert.equal(select("RAIN",{weatherCode:296},night,"night-weather"),"");
+});
+test("partly sunny moderate-UV artwork uses actual cloud coverage", () => {
+    for (const [cover,n] of [[20,1],[50,2],[80,3]])
+        assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:cover},day,"sun-cloud"),"partly-sunny-"+n+"-uv-moderate-preview");
+    assert.equal(select("PARTLY SUNNY",{uvIndex:1,cloudCover:50},day,"sun-cloud"),"");
+    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"");
+});
+test("warnings, unknown conditions and twilight never become ordinary artwork", () => {
+    for (const label of ["VERY HIGH UV 9","UNHEALTHY AIR // AQI 170","WEATHER UNAVAILABLE","UNKNOWN CONDITION","THUNDERSTORM","WAITING"])
+        assert.equal(select(label,{weatherCode:119,cloudCover:50,uvIndex:9}),"");
+    assert.equal(select("SUNNY / CLEAR",{uvIndex:4},{solar:"dawn"},"sun"),"");
+});
+test("all nine slots retain their legacy icon until candidate availability", () => {
+    for (const path of ["StationWeatherInstrumentTerminal.qml","StationWeatherOverviewCompactInstrument.qml","StationSky.qml"]) {
+        const source = fs.readFileSync("widgets/weather/"+path,"utf8");
+        assert.equal((source.match(/WeatherCandidateArtwork\s*\{/g)||[]).length,3,path);
+        assert.ok((source.match(/visible:\s*!\w+\.available/g)||[]).length>=6,path);
+    }
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.match(renderer,/image\.status === Image\.Ready/);
+    assert.match(fs.readFileSync("components/qmldir","utf8"),/^WeatherCandidateArtwork 1\.0 WeatherCandidateArtwork\.qml$/m);
+});

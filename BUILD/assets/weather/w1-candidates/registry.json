@@ -77,7 +77,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "explicit-cloud-occlusion",
+        "transparent-cloud-overlap",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -92,7 +92,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "explicit-cloud-occlusion",
+        "transparent-cloud-overlap",
         "independent-star-and-semantic-glow"
       ]
     },

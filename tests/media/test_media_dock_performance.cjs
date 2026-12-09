@@ -865,12 +865,25 @@ test("universal timing stays dormant until selected; reports only valid applied 
     assert.equal(readings.length,1);
 });
 
-test("magenta perimeter and cyan note illumination remain independent", () => {
+test("magenta artwork and cyan perimeter/note illumination remain independent", () => {
     const blue = fs.readFileSync(path.join(root, "assets/media/treble-clef-blue.svg"), "utf8");
     assert.equal(blue, trebleSvg.replace('fill="#C74EC7"', 'fill="#5B5FD4"'));
     const expression = source.match(/readonly property color frontAccentColor:\s*([^\n]+)/)[1];
     const colors = {magenta:"#C74EC7",orange:"#ED981A"};
     for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.magenta],[true,false,colors.magenta],[true,true,colors.magenta]]) {
         assert.equal(vm.runInNewContext(expression,{open,mpdPlaying,Colors:colors}),expected);
+    }
+});
+
+test("perimeter shares the existing note illumination palette", () => {
+    for (const state of ["normal", "hover", "pressed", "open"]) {
+        assert.ok(source.includes(state + "BorderGlowColor: artworkAccentColor"));
+    }
+    for (const id of ["trebleClefAura", "trebleClefGlow"]) {
+        const start = source.indexOf("id: " + id);
+        assert.ok(start >= 0);
+        const end = source.indexOf("\n    }", start);
+        assert.ok(end > start);
+        assert.match(source.slice(start, end), /color:\s*mediaDock\.artworkAccentColor/);
     }
 });

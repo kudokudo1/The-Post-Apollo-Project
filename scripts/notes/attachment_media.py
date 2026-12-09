@@ -76,3 +76,42 @@ def validate(kind,raw):
     if kind=="png": png(raw)
     elif kind=="svg": svg(raw)
     else: reject()
+
+
+def normalize_raster(kind,raw):
+    """Decode a selected JPEG/WebP into the existing inert PNG storage format.
+    Optional system Pillow; no downloads, no automatic installation.
+    Keep the source file untouched and discard metadata from the stored copy.
+    """
+    if kind not in ("jpg","jpeg","webp") or type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES:
+        reject()
+    try:
+        from PIL import Image
+    except ImportError:
+        raise MediaRejected("IMAGE_DECODER_UNAVAILABLE") from None
+    import io,warnings
+    expected="WEBP" if kind=="webp" else "JPEG"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(raw),formats=[expected]) as image:
+                w,h=image.size
+                if image.format!=expected or not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS):
+                    reject()
+                if getattr(image,"n_frames",1)!=1 or getattr(image,"is_animated",False):
+                    reject()
+                image.load()
+                mode="RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB"
+                # A fresh pixel-only image prevents metadata propagation.
+                pixels=Image.frombytes(mode,image.size,image.convert(mode).tobytes())
+                output=io.BytesIO()
+                pixels.save(output,format="PNG",compress_level=6)
+                result=output.getvalue()
+        if len(result)>MAX_BYTES:
+            raise MediaRejected("NORMALIZED_IMAGE_TOO_LARGE")
+        validate("png",result)
+        return result
+    except MediaRejected:
+        raise
+    except (OSError,ValueError,OverflowError,SyntaxError,Image.DecompressionBombError,Image.DecompressionBombWarning):
+        reject()

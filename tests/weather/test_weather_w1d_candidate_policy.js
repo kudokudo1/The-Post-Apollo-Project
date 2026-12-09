@@ -67,3 +67,23 @@ test("explicit atmospheric and precipitation codes select existing candidates", 
         assert.equal(select(label,reading,night,"night-weather"),"");
     }
 });
+
+test("explicit provider descriptions resolve overlapping normalized codes", () => {
+    for (const [label, code, condition, expected] of [
+        ["SNOW / SLEET",230,"Heavy snow","snow-heavy"],
+        ["SNOW / SLEET",230,"Blizzard","blizzard"],
+        ["CLOUDS / FOG",143,"Fog","fog"],
+        ["CLOUDS / FOG",143,"Mist","mist"],
+        ["CLOUDS / FOG",248,"Dense fog","fog-dense"],
+        ["CLOUDS / FOG",null,"Light haze","haze-light"],
+        ["CLOUDS / FOG",null,"Moderate haze","haze-moderate"],
+        ["CLOUDS / FOG",null,"Dense haze","haze-dense"]
+    ]) {
+        const reading = {weatherCode:code,condition};
+        assert.equal(select(label,reading),expected);
+        assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/"+expected+".svg"));
+        assert.equal(select("UNHEALTHY AIR // AQI 170",reading),"");
+        assert.equal(select(label,reading,night,"night-weather"),"");
+    }
+    assert.equal(select("CLOUDS / FOG",{condition:"Haze"}),"");
+});

@@ -184,7 +184,17 @@ test("local knowledge is explicitly opened and separated from creator commentary
     assert.match(library, /Quickshell\.shellPath\("services\/knowledge\/snapshot\.py"\)/);
     assert.match(library, /start\("read", \["--snapshot", snapshotPath, doc\.id\]\)/);
     assert.match(library, /textFormat: Text\.PlainText/);
-    assert.match(library, /if \(!busy \|\| !streamDone \|\| !exitDone\) return/);
+    assert.match(library, /if \(!busy \|\| !streamDone \|\| !exitDone \|\| !errorDone\) return/);
     assert.match(library, /if \(!visible \|\| discarded\)/);
     assert.doesNotMatch(library, /Component\.onCompleted|XMLHttpRequest|start\("build"/);
+});
+
+test("knowledge diagnostics reuse Soul and retain bounded error details", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library, /SoulButton\s*\{[\s\S]*?id: diagnosticSoul/);
+    assert.match(library, /diagnosticsOpen: diagnosticSoul\.informationOpen/);
+    assert.match(library, /text: library\.diagnosticsOpen \? library\.diagnosticText\(\) : library\.body/);
+    assert.match(library, /library\.errorOutput = String\(text \|\| ""\)\.slice\(0, 4096\)/);
+    assert.match(library, /receivedBytes = byteCount\(output\)/);
+    assert.match(library, /resolvedPath = snapshotPath/);
 });

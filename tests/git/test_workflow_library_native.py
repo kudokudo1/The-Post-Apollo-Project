@@ -15,7 +15,9 @@ with tempfile.TemporaryDirectory(prefix="git-workflow-library-") as tmp:
     scene.mkdir()
     shutil.copytree(ROOT / "components", scene / "components")
     for file in ("widgets/WorkflowLibraryView.qml", "services/github/WorkflowSearchPolicy.js",
-                 "services/github/WorkflowLibraryStore.qml"):
+                 "services/github/WorkflowLibraryStore.qml",
+                 "assets/prism/soul-kudo-compact.svg",
+                 "assets/prism/soul-kudo-compact-active.svg"):
         destination = scene / file
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / file, destination)

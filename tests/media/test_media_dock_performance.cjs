@@ -654,7 +654,7 @@ test("20 CAVA bars use warm idle, cool playing, and solid magenta when open", ()
     });
     for (const [open, playing, expected] of [
         [false, false, ["red", "orange", "yellow"]],
-        [false, true, ["magenta", "magenta", "cyan"]],
+        [false, true, ["magenta", "blue", "cyan"]],
         [true, false, ["magenta", "magenta", "magenta"]],
         [true, true, ["magenta", "magenta", "magenta"]]
     ]) {
@@ -689,8 +689,8 @@ test("small waves reveal only the bottom colors while tall waves reach upper sto
     const visibleTop = level => (28 - heightFor(level)) / 28;
     assert.ok(visibleTop(0) > 0.9, "silence exposes only the cyan/yellow end");
     assert.ok(visibleTop(1) > 0.8, "short bars remain predominantly cyan/yellow");
-    assert.ok(visibleTop(3) > 0.5, "modest bars stay below the middle magenta/orange stop");
-    assert.ok(visibleTop(4) < 0.5, "rising bars begin to reveal magenta/orange");
+    assert.ok(visibleTop(3) > 0.5, "modest bars stay below the middle blue/orange stop");
+    assert.ok(visibleTop(4) < 0.5, "rising bars begin to reveal blue/orange");
     assert.ok(visibleTop(7) < 0.1, "tall peaks can reach magenta/red at the top");
     assert.match(bar, /id:\s*cavaBar[\s\S]*?clip:\s*true\s*Rectangle/,
         "core mask must grow without rescaling its inner gradient");

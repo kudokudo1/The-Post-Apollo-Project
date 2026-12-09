@@ -158,7 +158,7 @@ PanelWindow {
                             color: Colors.white
                             font.pixelSize: 11
                             text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
-                                + "\\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
+                                + "\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
                                 : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
                         }
                     }
@@ -184,7 +184,7 @@ PanelWindow {
                     id: domainButtons
                     spacing: 5
                     Repeater {
-                        model: root.menuOpen ? root.catalogDomains : []
+                        model: root.menuOpen && !root.historyView ? root.catalogDomains : []
                         delegate: ActionButton {
                             required property string modelData
                             width: Math.max(48, modelData.length * 8 + 16)
@@ -209,7 +209,7 @@ PanelWindow {
                     width: Math.max(0, parent.width - 24)
                     spacing: 6
                     Repeater {
-                        model: root.menuOpen ? root.filteredRows : []
+                        model: root.menuOpen && !root.historyView ? root.filteredRows : []
                         delegate: Column {
                             required property var modelData
                             width: catalogContent.width

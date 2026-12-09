@@ -33,7 +33,7 @@ class TomographCatalog(unittest.TestCase):
         self.assertIn("Observation.describe(modelData.id, root.voiceState, root.voiceBusy,", source)
         self.assertIn("INSTANCE / ACTIVITY / HEALTH // UNKNOWN",
                       (ROOT / "services/tomograph/RuntimeObservation.js").read_text())
-        self.assertIn("root.menuOpen ? root.filteredRows : []", source)
+        self.assertIn("root.menuOpen && !root.historyView ? root.filteredRows : []", source)
         for forbidden in ("Process {", "Timer {", "Quickshell.Io", "HyperVoiceService {"):
             self.assertNotIn(forbidden, source)
 

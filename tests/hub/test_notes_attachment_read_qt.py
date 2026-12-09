@@ -110,3 +110,33 @@ item.setProperty("imageEditingEnabled",False)
 QTest.qWait(50)
 assert not control("notesImageRemove").property("visible")
 print("R2e.1 native caption focus, exact edit requests, two-click removal, permission reset and read-only projection PASS")
+
+# R2e.2: actual geometry and edit requests for saved layout metadata.
+ref="asset:"+hashlib.sha256(svg).hexdigest()+".svg"
+layout_source='![Diagram]('+ref+' "pa-layout:50:right")'
+item.setProperty("sourceBody",layout_source)
+item.setProperty("attachmentReceipts",{ref:{"ref":ref,"bytes":len(svg),"base64":base64.b64encode(svg).decode()}})
+item.setProperty("imageEditingEnabled",True)
+item.setProperty("writable",True)
+for _ in range(40):
+    QTest.qWait(50)
+    image=control("notesReadAttachmentImage")
+    if image.property("visible"):break
+assert image.property("visible")
+assert abs(image.width()-image.parentItem().width()/2)<1
+assert abs(image.x()-image.parentItem().width()/2)<1
+assert abs(image.height()-image.width())<1
+assert control("notesImageWidth50").property("highlighted")
+assert control("notesImageAlignright").property("highlighted")
+edits.clear()
+click("notesImageWidth25")
+assert edits==[(layout_source,0,len(layout_source),ref,"layout","25:right")],edits
+click("notesImageAlignleft")
+assert edits[-1]==(layout_source,0,len(layout_source),ref,"layout","50:left")
+assert item.property("sourceBody")==layout_source
+item.setProperty("sourceBody",layout_source.replace("50:right","25:left"))
+QTest.qWait(100)
+image=control("notesReadAttachmentImage")
+assert abs(image.width()-image.parentItem().width()/4)<1
+assert abs(image.x())<1
+print("R2e.2 native proportional image geometry and layout edit requests PASS")

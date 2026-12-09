@@ -124,3 +124,20 @@ test("shared white halo matches all selectable condition artwork star coordinate
     assert.match(renderer,/white-stars\.svg/);
     assert.match(renderer,/visible: artwork\.available && status === Image\.Ready/);
 });
+
+test("semantic halo derivatives match all selectable condition assets", () => {
+    const {semanticHalo} = require("./semantic_halo_generator.js");
+    const dir = "BUILD/assets/weather/w1-candidates/";
+    for (const id of ["rain-light","rain-moderate","rain-heavy","cloud-1","cloud-2","cloud-3","sun-uv-low","sun-uv-moderate","sun-uv-high","sun-uv-very-high","sun-uv-extreme","moon-new","moon-waxing-crescent","moon-first-quarter","moon-waxing-gibbous","moon-full","moon-waning-gibbous","moon-last-quarter","moon-waning-crescent","snow-light","snow-moderate","snow-heavy","freezing-rain","sleet","hail","wind","mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","sand","soot","dust","volcanic-ash","smoke","smoke-dense","blizzard","partly-sunny-1-uv-moderate-preview","live/partly-sunny-1-uv-low","live/partly-sunny-1-uv-high","live/partly-sunny-1-uv-very-high","live/partly-sunny-1-uv-extreme","partly-sunny-2-uv-moderate-preview","live/partly-sunny-2-uv-low","live/partly-sunny-2-uv-high","live/partly-sunny-2-uv-very-high","live/partly-sunny-2-uv-extreme","partly-sunny-3-uv-moderate-preview","live/partly-sunny-3-uv-low","live/partly-sunny-3-uv-high","live/partly-sunny-3-uv-very-high","live/partly-sunny-3-uv-extreme"]) {
+        const source = fs.readFileSync(dir+id+".svg","utf8");
+        const halo = fs.readFileSync(dir+"glow/semantic/"+id+".svg","utf8");
+        assert.equal(halo,semanticHalo(source),id);
+        assert.equal((halo.match(/<use xlink:href="#semantic-ink"/g)||[]).length,16,id);
+        assert.doesNotMatch(halo,/fill="#100b19"/,id);
+        assert.doesNotMatch(halo,/<g transform="translate\([^"]+\)" fill="#ffffff" opacity="/,id);
+    }
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.ok(renderer.indexOf("id: starGlow") < renderer.indexOf("id: semanticGlow"));
+    assert.ok(renderer.indexOf("id: semanticGlow") < renderer.indexOf("id: image"));
+    assert.match(renderer,/glow\/semantic\//);
+});

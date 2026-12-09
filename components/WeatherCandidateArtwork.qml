@@ -27,6 +27,19 @@ Item {
         asynchronous: true
         visible: artwork.available && status === Image.Ready
     }
+    // Original-color halo: no tinting of either the stars or the condition.
+    Image {
+        id: semanticGlow
+        anchors.fill: parent
+        source: artwork.candidate !== ""
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/semantic/" + artwork.candidate + ".svg")
+            : ""
+        fillMode: Image.PreserveAspectFit
+        sourceSize.width: image.sourceSize.width
+        sourceSize.height: image.sourceSize.height
+        asynchronous: true
+        visible: artwork.available && status === Image.Ready
+    }
     Image {
         id: image
         anchors.fill: parent

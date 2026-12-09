@@ -6,7 +6,7 @@ MAX_BYTES = 2 * 1024 * 1024
 class MediaRejected(ValueError):
     pass
 
-MAX_DIM=1024  # SVG profile remains unchanged
+MAX_DIM=1024  # SVG intrinsic dimension cap
 MAX_PNG_DIM=4096
 MAX_PNG_PIXELS=8_388_608
 def reject():
@@ -84,6 +84,7 @@ def svg(raw):
         v=numbers(root.attrib["viewBox"],4)
         if len(v)!=4 or min(v[2:])<=0: reject()
     count=0
+    geometry_budget=0
     stack=[(root,0)]
     while stack:
         el,depth=stack.pop()
@@ -101,11 +102,23 @@ def svg(raw):
                     tokens=re.findall(scalar+r"|[MmLlHhVvCcSsQqTtZz]",v)
                     if len(v)>16384 or not 1<=len(tokens)<=2048 or not tokens[0] in ("M","m"): reject()
                     if re.sub(scalar+r"|[MmLlHhVvCcSsQqTtZz]|[\s,]","",v): reject()
-                    for token in tokens:
-                        if num.fullmatch(token): number(token)
+                    geometry_budget+=len(tokens)
+                    arity={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"Z":0}
+                    i=0
+                    while i<len(tokens):
+                        command=tokens[i].upper()
+                        if command not in arity: reject()
+                        i+=1
+                        begin=i
+                        while i<len(tokens) and num.fullmatch(tokens[i]):
+                            number(tokens[i]);i+=1
+                        n=i-begin
+                        size=arity[command]
+                        if (size and (n<size or n%size)) or (not size and n): reject()
                 elif k=="points":
                     points=numbers(v,1024)
-                    if len(points)<4 or len(points)%2: reject()
+                    if len(points)<(6 if tag=="polygon" else 4) or len(points)%2: reject()
+                    geometry_budget+=len(points)
                 else: number(v,0 if k in ("width","height","r","rx","ry") else -16384)
         for k,v in el.attrib.items():
             if k in ("fill","stroke"): color(v)
@@ -114,6 +127,7 @@ def svg(raw):
             elif k=="stroke-linecap" and v not in ("butt","round","square"): reject()
             elif k=="stroke-linejoin" and v not in ("miter","round","bevel"): reject()
             elif k=="fill-rule" and v not in ("nonzero","evenodd"): reject()
+        if geometry_budget>16384: reject()
         stack.extend((child,depth+1) for child in el)
 
 def validate(kind,raw):

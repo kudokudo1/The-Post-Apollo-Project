@@ -136,6 +136,8 @@ test("Projector dock reuses Prism spectral perimeter in independent front and re
     assert.equal((dock.match(/PrismBorderGlow\s*\{/g)||[]).length,2);
     for(const plane of [rear,front]) assert.match(plane,/anchors.fill: projectorButton/);
     assert.match(rear,/z: -2/);
+    assert.match(rear,/rearDock: true/);
+    assert.doesNotMatch(front,/rearDock: true/);
     assert.match(front,/z: 3/);
     assert.match(front,/compact: true/);
     assert.match(front,/menuOpen \? 1\.0/);
@@ -144,6 +146,9 @@ test("Projector dock reuses Prism spectral perimeter in independent front and re
     for(const flag of ["softGlowEnabled","wideGlowEnabled","perimeterGlowEnabled"])
         assert.ok(dock.includes(flag+": false"));
     assert.match(spectrum,/property bool compact: false/);
+    assert.match(spectrum,/property bool rearDock: false/);
+    assert.match(spectrum,/halo\.rearDock \? \[19,15,11,7,3,1\]/);
+    assert.match(spectrum,/halo\.rearDock \? \[0\.12,0\.22,0\.36,0\.55,0\.78,0\.95\]/);
     assert.match(spectrum,/Artwork\.prismGeometry\(\)/);
     assert.match(spectrum,/g\.addColorStop\(recipe\.spectrumStops\[i\],halo\.palette\[recipe\.spectrumIndices\[i\]\]\)/);
     assert.match(spectrum,/halo\.compact \? \[9,7,5,3,1\] : \[21,17,13,9,5,3,1\]/);

@@ -9,6 +9,8 @@ Item {
     property bool divider: false
     // Dock-only tighter edge profile; all existing menu callers retain the original.
     property bool compact: false
+    // Rear dock profile: stronger exterior falloff within the 10px gutter.
+    property bool rearDock: false
     property real strength: 1.0
     property int padding: 12
     readonly property var palette: [
@@ -33,6 +35,7 @@ Item {
             function onPaletteChanged() { raster.requestPaint() }
             function onDividerChanged() { raster.requestPaint() }
             function onCompactChanged() { raster.requestPaint() }
+            function onRearDockChanged() { raster.requestPaint() }
         }
         onPaint: {
             const c=getContext("2d")
@@ -53,8 +56,10 @@ Item {
             c.strokeStyle=g
             // Smooth falloff using bounded vector strokes, with a thin
             // tinted core. No additional white outline, image or animation.
-            const widths=halo.compact ? [9,7,5,3,1] : [21,17,13,9,5,3,1]
-            const alphas=halo.compact ? [0.065,0.10,0.16,0.25,0.48]
+            const widths=halo.rearDock ? [19,15,11,7,3,1]
+                : halo.compact ? [9,7,5,3,1] : [21,17,13,9,5,3,1]
+            const alphas=halo.rearDock ? [0.12,0.22,0.36,0.55,0.78,0.95]
+                : halo.compact ? [0.065,0.10,0.16,0.25,0.48]
                                       : [0.018,0.025,0.04,0.065,0.12,0.22,0.42]
             for(let i=0;i<widths.length;i++) {
                 c.globalAlpha=Math.min(1,alphas[i]*halo.strength)

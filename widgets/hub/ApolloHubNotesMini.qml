@@ -4,6 +4,7 @@ import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 import "NoteChecklistPolicy.js" as ChecklistPolicy
 import "NoteMarkdownToolbarPolicy.js" as ToolbarPolicy
 import "NoteAttachmentDraftPolicy.js" as AttachmentDraft
+import "NoteAttachmentPresentationPolicy.js" as AttachmentPresentation
 
 // B8 quick-notes presentation. The injected singleton owns ALL durable
 // storage and revision checks. No autosave, polling, hidden writes or AI.
@@ -123,8 +124,9 @@ Item {
         && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(bodyInput.text)
     readonly property bool draftDirty:
         titleInput.text !== openedTitle || bodyInput.text !== openedBody
+    readonly property bool visualSectionOpen: readLoader.item !== null && readLoader.item.sectionOpen === true
     readonly property bool canSave:
-        writable && editorOpen && !metadataOpen && !linksOpen && titleValid && bodyValid
+        !visualSectionOpen && writable && editorOpen && !metadataOpen && !linksOpen && titleValid && bodyValid
         && (openedId === "" || draftDirty)
     readonly property string statusLine: {
         if (fileBusy) return "NOTES // " + feedback;
@@ -144,7 +146,7 @@ Item {
     }
 
     function chooseImage() {
-        if (!imageImportReady || !fullNotebookMode || !visible || !editorOpen || previewMode || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
+        if (!imageImportReady || !fullNotebookMode || !visible || !editorOpen || visualSectionOpen || imageRequest || !writable || !bodyValid || moveOpen || metadataOpen || linksOpen) return;
         imageContextHidden=false;
         imageRequest={store:notesStore,id:openedId,revision:openedRevision,body:bodyInput.text,title:titleInput.text,folder:draftFolderId,submitted:false};
         feedback="SELECT IMAGE";
@@ -202,6 +204,7 @@ Item {
 
     // File transfer is separate from notebook persistence. No implicit SAVE.
     function chooseFile(action) {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!fullNotebookMode || !visible || fileBusy || pendingAction !== "") return;
         if (action === "import" && (!writable || editorOpen || folderEdit !== "")) return;
         if (action === "export" && (!editorOpen || !bodyValid)) return;
@@ -371,6 +374,7 @@ Item {
     }
 
     function exitEditor() {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!editorOpen || pendingAction !== "" || fileBusy || (asyncNotebook && notesStore.busy))
             return;
         if (linksOpen) { linksOpen = false; linkSearchInput.focus = false; return; }
@@ -386,6 +390,7 @@ Item {
     }
 
     function beginMetadata() {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!writable || !editorOpen || openedId === "" || draftDirty || moveOpen) return;
         draftFavorite = openedFavorite;
         tagInput.text = openedTags.join(", ");
@@ -415,6 +420,7 @@ Item {
     }
 
     function beginLinks() {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!writable || !editorOpen || openedId === "" || draftDirty || metadataOpen || moveOpen) return;
         deleteArmed = false;
         discardArmed = false;
@@ -498,6 +504,16 @@ Item {
         feedback="IMAGE DRAFT UPDATED // SAVE TO KEEP";
     }
 
+    function editVisualText(expected,start,end,replacement) {
+        if (!fullNotebookMode || !visible || !editorOpen || !previewMode || !writable || !bodyValid || visualSectionOpen || moveOpen || metadataOpen || linksOpen) return;
+        const edit=AttachmentPresentation.textEdit(bodyInput.text,expected,start,end,replacement,ChecklistPolicy.project(bodyInput.text),notesStore.maxBodyLength);
+        if (!edit) {feedback="TEXT EDIT REFUSED // CHECK DRAFT";return;}
+        if (edit.to>edit.from) bodyInput.remove(edit.from,edit.to);
+        if (edit.replacement.length) bodyInput.insert(edit.from,edit.replacement);
+        discardArmed=false;deleteArmed=false;
+        feedback="TEXT DRAFT UPDATED // SAVE TO KEEP";
+    }
+
     function saveDraft() {
         if (!canSave)
             return;
@@ -522,6 +538,7 @@ Item {
     }
 
     function deleteNote() {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!writable || openedId === "" || metadataOpen || linksOpen)
             return;
         if (!deleteArmed) {
@@ -610,6 +627,7 @@ Item {
     }
 
     function reloadNotes() {
+        if (visualSectionOpen) {feedback="APPLY OR CANCEL TEXT FIRST";return;}
         if (!notesStore || storeState === "saving" || pendingAction !== "" || fileBusy || (asyncNotebook && notesStore.busy))
             return;
         // Reload is explicit recovery; it must NOT clear a draft/revision.
@@ -1168,7 +1186,7 @@ Item {
             ActionButton {
                 width: 65; height: parent.height
                 label: notesMini.previewMode ? "SOURCE" : "READ"
-                available: notesMini.pendingAction === "" && !notesMini.fileBusy
+                available: !notesMini.visualSectionOpen && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: {
                     bodyInput.focus = false;
                     notesMini.previewMode = !notesMini.previewMode;
@@ -1214,13 +1232,13 @@ Item {
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
-                available: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
+                available: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.openedFavorite ? "★ TAGS" : "☆ TAGS"
-                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
+                available: !notesMini.visualSectionOpen && notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
                 onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
             }
             ActionButton {
@@ -1242,7 +1260,7 @@ Item {
         }
         Flow {
             id: formatBar
-            visible: notesMini.fullNotebookMode && !notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
+            visible: notesMini.fullNotebookMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
             anchors.top: moveBar.bottom
             anchors.topMargin: visible ? 3 : 0
             anchors.left: parent.left
@@ -1253,6 +1271,7 @@ Item {
                 model: [{label:"BOLD",action:"bold"},{label:"ITALIC",action:"italic"},{label:"H2",action:"heading"},{label:"CODE",action:"code"},{label:"LIST",action:"bullet"},{label:"TASK",action:"task"}]
                 delegate: ActionButton {
                     required property var modelData
+                    visible: !notesMini.previewMode
                     width: 51; height: 24
                     label: modelData.label
                     labelPixelSize: 10
@@ -1263,15 +1282,17 @@ Item {
             ActionButton {
                 visible: notesMini.imageImportReady
                 width: 96; height: 24; label: "INSERT IMAGE"; labelPixelSize: 10
-                available: notesMini.writable && notesMini.bodyValid
+                available: notesMini.writable && notesMini.bodyValid && !notesMini.visualSectionOpen && !notesMini.imageRequest
                 onLeftClicked: notesMini.chooseImage()
             }
             ActionButton {
+                visible: !notesMini.previewMode
                 width: 51; height: 24; label: "UNDO"; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canUndo
                 onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
             ActionButton {
+                visible: !notesMini.previewMode
                 width: 51; height: 24; label: "REDO"; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canRedo
                 onLeftClicked: { bodyInput.redo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
@@ -1339,6 +1360,8 @@ Item {
                 attachmentPresentationEnabled: notesMini.imageImportReady
                 attachmentReceipts: readSession.receipts
                 imageEditingEnabled: notesMini.fullNotebookMode && notesMini.imageImportReady
+                textEditingEnabled: notesMini.fullNotebookMode
+                onTextEditRequested: function(expected,start,end,replacement) { notesMini.editVisualText(expected,start,end,replacement); }
                 onAttachmentEditRequested: function(expected,start,end,ref,action,label) { notesMini.editReadAttachment(expected,start,end,ref,action,label); }
                 NoteAttachmentReadSession {
                     id: readSession

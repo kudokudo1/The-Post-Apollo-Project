@@ -162,3 +162,30 @@ QTest.qWait(100)
 assert not control("notesImageMoveup").property("enabled")
 assert not control("notesImageMovedown").property("enabled")
 print("R2e.3 native movement controls, exact draft request and disabled unsafe boundaries PASS")
+
+# Visual editor: a single text section followed by a protected image.
+visual_source="Before paragraph\n\n"+layout_source
+item.setProperty("sourceBody",visual_source)
+item.setProperty("textEditingEnabled",True)
+QTest.qWait(100)
+text_edits=[]
+item.textEditRequested.connect(lambda *args:text_edits.append(args))
+click("notesTextSectionEdit")
+assert item.property("sectionOpen")
+assert item.property("imageTextFocus")
+assert not control("notesImageRemove").property("enabled")
+control("notesTextSectionInput").setProperty("text","Changed paragraph\n\n")
+click("notesTextSectionApply")
+assert text_edits==[(visual_source,0,visual_source.index("!["),"Changed paragraph\n\n")],text_edits
+assert not item.property("sectionOpen")
+assert item.property("sourceBody")==visual_source
+click("notesTextSectionEdit")
+control("notesTextSectionInput").setProperty("text","Discard this")
+click("notesTextSectionCancel")
+assert len(text_edits)==1 and not item.property("sectionOpen")
+click("notesTextSectionEdit")
+item.setProperty("sourceBody","External change\n\n"+layout_source)
+QTest.qWait(100)
+assert not item.property("sectionOpen")
+assert len(text_edits)==1
+print("R2e.4 native visual text apply/cancel, exact request and stale context reset PASS")

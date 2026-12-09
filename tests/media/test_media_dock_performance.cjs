@@ -865,12 +865,12 @@ test("universal timing stays dormant until selected; reports only valid applied 
     assert.equal(readings.length,1);
 });
 
-test("blue perimeter and cyan note illumination remain independent", () => {
+test("magenta perimeter and cyan note illumination remain independent", () => {
     const blue = fs.readFileSync(path.join(root, "assets/media/treble-clef-blue.svg"), "utf8");
     assert.equal(blue, trebleSvg.replace('fill="#C74EC7"', 'fill="#5B5FD4"'));
     const expression = source.match(/readonly property color frontAccentColor:\s*([^\n]+)/)[1];
-    const colors = {magenta:"#C74EC7",blue:"#5B5FD4",orange:"#ED981A"};
-    for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.blue],[true,false,colors.magenta],[true,true,colors.magenta]]) {
+    const colors = {magenta:"#C74EC7",orange:"#ED981A"};
+    for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.magenta],[true,false,colors.magenta],[true,true,colors.magenta]]) {
         assert.equal(vm.runInNewContext(expression,{open,mpdPlaying,Colors:colors}),expected);
     }
 });

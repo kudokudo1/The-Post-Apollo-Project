@@ -492,8 +492,8 @@ for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml
     assert "borderGlowEnabled: true" in source
     assert "normalBorderGlowColor: " + tint in source
 
-# Overglow uses the same state energy as the standard tight rear glow,
-# independently tunable, applied directly to the sampled shadow.
-for state, opacity in (("Idle", "0.40"), ("Hover", "0.50"), ("Pressed", "0.60"), ("Open", "0.86")):
+# Overglow has independently elevated state energy, applied directly
+# to the sampled shadow. Open reaches full opacity.
+for state, opacity in (("Idle", "0.70"), ("Hover", "0.80"), ("Pressed", "0.90"), ("Open", "1.00")):
     assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
 assert "samples: 2 * Math.ceil(radius) + 1" in front

@@ -207,7 +207,10 @@ PanelWindow {
                     color: root.frameColor
                     font.pixelSize: 16
                 }
-                CloseButton { onCloseRequested: root.menuOpen = false }
+                CrossCloseButton {
+                    Accessible.name: "Close Tomograph"
+                    onCloseRequested: root.menuOpen = false
+                }
             }
             Rectangle { width: parent.width; height: 1; color: root.frameColor }
             Row {

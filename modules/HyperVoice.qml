@@ -95,22 +95,17 @@ PanelWindow {
                 height: 34
                 spacing: 8
                 GohuText {
-                    width: parent.width - 44
+                    width: Math.max(0, parent.width - cherryCloseButton.width - parent.spacing)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: "CHERRY // HYPER VOICE"
                     color: Colors.magenta
                     font.pixelSize: 16
                 }
-                ActionButton {
-                    width: 36
-                    height: 32
-                    label: "×"
-                    labelPixelSize: 17
-                    accentColor: Colors.magenta
-                    acceptedButtons: Qt.LeftButton
+                CrossCloseButton {
+                    id: cherryCloseButton
                     Accessible.name: "Close Cherry"
-                    onLeftClicked: root.menuOpen = false
+                    onCloseRequested: root.menuOpen = false
                 }
             }
 

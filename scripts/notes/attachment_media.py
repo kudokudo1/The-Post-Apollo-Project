@@ -122,16 +122,31 @@ def svg(raw):
             if match[1] not in ids: reject()
         else: color(v)
     def transform(v):
-        # One bounded rotation, translation or scale per element; no nested
-        # transforms. Avoid compounded scale and arbitrary affine matrices.
-        match=re.fullmatch(r"(translate|rotate|scale)\(([^()]*)\)",v)
-        if not match: reject()
-        values=numbers(match[2],3)
-        if match[1]=="translate":
-            if len(values) not in (1,2): reject()
-        elif match[1]=="scale":
-            if len(values) not in (1,2) or any(not 0.125<=abs(v)<=8 for v in values): reject()
-        elif len(values) not in (1,3) or abs(values[0])>360: reject()
+        # At most one of each operation, no compounded ancestor transforms.
+        # A scale has operator norm <=8; rotation preserves lengths.
+        # Bound translation and pivot displacement independently.
+        if len(v)>256: reject()
+        pattern=r"(translate|rotate|scale)\(([^()]*)\)"
+        matches=list(re.finditer(pattern,v))
+        if not 1<=len(matches)<=3: reject()
+        if re.sub(pattern,"",v).strip(" \t\r\n,"): reject()
+        seen=set()
+        end=0
+        for match in matches:
+            gap=v[end:match.start()]
+            if end and not re.fullmatch(r"\s*(?:,\s*)?|\s+",gap): reject()
+            if not end and gap.strip(): reject()
+            end=match.end()
+            op=match[1]
+            if op in seen: reject()
+            seen.add(op)
+            values=numbers(match[2],3)
+            if op=="translate":
+                if len(values) not in (1,2): reject()
+            elif op=="scale":
+                if len(values) not in (1,2) or any(not 0.125<=abs(x)<=8 for x in values): reject()
+            elif len(values) not in (1,3) or abs(values[0])>360: reject()
+        if v[end:].strip(): reject()
     count=0
     geometry_budget=0
     stack=[(root,0,False)]

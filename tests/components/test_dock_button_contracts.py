@@ -420,9 +420,8 @@ for path in ("modules/Clock.qml", "modules/Volumebar.qml"):
     require(source, "0.75", "instrument idle content energy")
     require(source, "0.95", "instrument hover content energy")
 
-# Restore the pre-border dock compositing order (3042a17a5).
-# Do not conflate historical dock glow with the new optional border effect.
-for spread, depth in (("softGlowSpread", -1), ("wideGlowSpread", 1)):
+# Restore historical glow strengths on the rear plane, not the old front wash.
+for spread, depth in (("softGlowSpread", -2), ("wideGlowSpread", -3)):
     assert f"spread: dockButton.{spread}\n        z: {depth}" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 
@@ -437,11 +436,17 @@ assert "requestedVisible: dockButton.contentGlowEnabled" in COMPONENT
 assert "visible: dockButton.softGlowEnabled" in COMPONENT
 assert "visible: dockButton.wideGlowEnabled" in COMPONENT
 
-# Operator requested removal of the two whole-rectangle dock effects,
-# not a change to their stacking order or to the sampled artwork glow.
+# Operator authorized restoring rear chassis illumination separately from
+# the optional over-border effect. The face must cover the shadow siblings.
 assert "property bool contentGlowEnabled: true" in COMPONENT
-assert "property bool softGlowEnabled: false" in COMPONENT
-assert "property bool wideGlowEnabled: false" in COMPONENT
+assert "property bool softGlowEnabled: true" in COMPONENT
+assert "property bool wideGlowEnabled: true" in COMPONENT
+face = COMPONENT.split("id: rearGlowFace", 1)[1].split("id: contentLayer", 1)[0]
+assert "z: 0" in face and "color: dockButton.color" in face
+assert "border.width: dockButton.border.width" in face
+assert "border.color: dockButton.border.color" in face
+assert COMPONENT.index("id: rearGlowFace") < COMPONENT.index("id: contentLayer")
+assert COMPONENT.count("&& dockButton.color.a === 1") == 3
 assert "property bool borderGlowEnabled: false" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
 
@@ -461,3 +466,10 @@ workspace = (ROOT / "modules/Workspaces.qml").read_text(encoding="utf-8")
 outer = workspace.split("id: workspacesDock", 1)[1].split("RectangularShadow {", 1)[0]
 assert "border.width: 1" in outer
 assert "border.color: Colors.cyan" in outer
+
+# Workspace has an independent composite chassis; keep its original strengths
+# and artwork, but both geometry shadows belong underneath its outer face.
+for ident, depth in (("workspacesDockSoftGlow", -2), ("workspacesDockWideGlow", -3)):
+    block = workspace.split("id: " + ident, 1)[1].split("\n    }", 1)[0]
+    assert f"z: {depth}" in block
+assert workspace.index("id: rearGlowFace") < workspace.index("id: workspacesRow")

@@ -32,7 +32,7 @@ Rectangle {
         anchors.fill: parent
 
         spread: 3
-        z: -1
+        z: -2
 
         opacity: workspacesDockMouse.pressed || workspacesDock.workspacesButtonPressed ? 0.6 : workspacesDockMouse.containsMouse || workspacesDock.workspacesButtonHovered ? 0.5 : 0.4
 
@@ -45,11 +45,22 @@ Rectangle {
         anchors.fill: parent
 
         spread: 10
-        z: 1
+        z: -3
 
         opacity: workspacesDockMouse.pressed || workspacesDock.workspacesButtonPressed ? 0.12 : workspacesDockMouse.containsMouse || workspacesDock.workspacesButtonHovered ? 0.09 : 0.07
 
         color: workspacesDockMouse.pressed || workspacesDock.workspacesButtonPressed ? Colors.cyan : workspacesDockMouse.containsMouse || workspacesDock.workspacesButtonHovered ? Colors.orange : Colors.cyan
+    }
+
+    // Separate opaque face, above the rear shadows and below workspace cells.
+    Rectangle {
+        id: rearGlowFace
+        anchors.fill: parent
+        z: 0
+        color: workspacesDock.color
+        radius: workspacesDock.radius
+        border.width: workspacesDock.border.width
+        border.color: workspacesDock.border.color
     }
 
     MouseArea {

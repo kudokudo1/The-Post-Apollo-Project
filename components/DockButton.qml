@@ -59,7 +59,7 @@ Rectangle {
     property real softGlowOpenOpacity: 0.86
     property real softGlowSpread: 3
 
-    // Original Wi-Fi-derived front wash numerical standard.
+    // Original wide halo values, now on the rear chassis plane.
     property real wideGlowIdleOpacity: 0.07
     property real wideGlowHoverOpacity: 0.09
     property real wideGlowPressedOpacity: 0.12
@@ -67,10 +67,9 @@ Rectangle {
     property real wideGlowSpread: 10
 
     property bool contentGlowEnabled: true
-    // The rectangular face is not an artwork light source. Keep the old
-    // recipes available only for an explicitly requested chassis effect.
-    property bool softGlowEnabled: false
-    property bool wideGlowEnabled: false
+    // Independent rear chassis glows. The opaque face is drawn above both.
+    property bool softGlowEnabled: true
+    property bool wideGlowEnabled: true
 
     // Semantic module border (opt-in). The border is its own layer: its color
     // need not match the artwork, fill or dock glow (Syntagma icon grammar
@@ -220,8 +219,24 @@ Rectangle {
     signal hoverExited()
     signal wheel(var wheelEvent)
 
+    // Explicit sibling face above both rear shadows. Retain the root's
+    // Rectangle API for callers and keep the existing artwork plane above it.
+    // Only cover an opaque face; do not introduce a new fill on translucent
+    // specialty callers, for which rear illumination is deliberately gated.
+    Rectangle {
+        id: rearGlowFace
+        objectName: "dockRearGlowFace"
+        anchors.fill: parent
+        z: 0
+        visible: (dockButton.softGlowEnabled || dockButton.wideGlowEnabled)
+            && dockButton.color.a === 1
+        color: dockButton.color
+        radius: dockButton.radius
+        border.width: dockButton.border.width
+        border.color: dockButton.border.color
+    }
+
     // Keep artwork and its content glow on the same local stacking plane.
-    // Original Git compositing: the wide wash sits above the content plane.
     Item {
         id: contentLayer
 
@@ -332,9 +347,10 @@ Rectangle {
         anchors.fill: parent
 
         spread: dockButton.softGlowSpread
-        z: -1
+        z: -2
 
-        visible: dockButton.softGlowEnabled
+        visible: dockButton.softGlowEnabled && dockButton.color.a === 1
+            && dockButton.softGlowOpacity > 0
         opacity: dockButton.softGlowOpacity
         color: dockButton.dockGlowColor
     }
@@ -343,9 +359,10 @@ Rectangle {
         anchors.fill: parent
 
         spread: dockButton.wideGlowSpread
-        z: 1
+        z: -3
 
-        visible: dockButton.wideGlowEnabled
+        visible: dockButton.wideGlowEnabled && dockButton.color.a === 1
+            && dockButton.wideGlowOpacity > 0
         opacity: dockButton.wideGlowOpacity
         color: dockButton.dockGlowColor
     }

@@ -52,3 +52,18 @@ test("all nine slots retain their legacy icon until candidate availability", () 
     assert.match(renderer,/image\.status === Image\.Ready/);
     assert.match(fs.readFileSync("components/qmldir","utf8"),/^WeatherCandidateArtwork 1\.0 WeatherCandidateArtwork\.qml$/m);
 });
+
+test("explicit atmospheric and precipitation codes select existing candidates", () => {
+    for (const [label, code, condition, expected] of [
+        ["SNOW / SLEET",230,"Blizzard","blizzard"],
+        ["CLOUDS / FOG",260,"Freezing fog","fog"],
+        ["RAIN",356,"Moderate or heavy rain shower","rain-moderate"]
+    ]) {
+        const reading = {weatherCode:code,condition};
+        assert.equal(select(label,reading),expected);
+        assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/"+expected+".svg"));
+        assert.equal(select("VERY HIGH UV 9",reading),"");
+        assert.equal(select("WEATHER UNAVAILABLE",reading),"");
+        assert.equal(select(label,reading,night,"night-weather"),"");
+    }
+});

@@ -85,7 +85,7 @@ assert.deepEqual(click(2, {hasMenu:true,menu:{},discord:true}),
 const colorStart = "readonly property color accentColor:";
 assert.equal(source.split(colorStart).length - 1, 1);
 const expression = source.split(colorStart,2)[1].split("\n\n",1)[0];
-const Colors = {cyan:"#00ffff",magenta:"#ff00ff",orange:"#ff9900"};
+const Colors = {cyan:"#00ffff",magenta:"#ff00ff",orange:"#ff9900",white:"#ffffff"};
 function accent(pressed, hovered, menuOpen) {
     return vm.runInNewContext("(" + expression + ")", {
         trayButtonPressed:pressed, trayButtonHovered:hovered,
@@ -167,7 +167,24 @@ assert.match(source,/trayMenuOpen \? 0\.18/);
 assert.match(source,/onOpened: trayDock\.openMenuAnchor = trayNativeMenu/);
 assert.match(source,/onClosed:\s*\{\s*if \(trayDock\.openMenuAnchor === trayNativeMenu\)/);
 assert.match(source,/Component\.onDestruction:\s*\{\s*if \(trayDock\.openMenuAnchor === trayNativeMenu\)/);
-assert.match(source,/border\.color:\s*accentColor/);
+// Evaluate the actual outer border independently from the halo accent.
+const borderMatch = source.match(/^    border\.color:\s*([^\n]+)$/m);
+assert.ok(borderMatch, "outer tray border binding");
+function outerBorder(pressed, hovered, menuOpen) {
+    return vm.runInNewContext("(" + borderMatch[1] + ")", {
+        trayButtonPressed:pressed, trayButtonHovered:hovered,
+        trayMenuOpen:menuOpen, Colors
+    });
+}
+assert.equal(outerBorder(false,false,false),Colors.white,"idle border white");
+assert.equal(outerBorder(false,true,false),Colors.orange,"hover border orange");
+assert.equal(outerBorder(true,false,false),Colors.orange,"pressed border orange");
+assert.equal(outerBorder(false,false,true),Colors.magenta,"open border magenta");
+assert.equal(outerBorder(true,true,true),Colors.magenta,"open border precedence");
+const perimeter = source.split("DockPerimeterGlow {",2)[1].split("\n    }",1)[0];
+assert.match(perimeter,/glowColor:\s*trayDock\.accentColor/);
+assert.match(perimeter,/lineThickness:\s*trayDock\.border\.width/);
+assert.match(perimeter,/z:\s*3/);
 assert.equal((source.match(/color: trayDock\.accentColor/g)||[]).length,4);
 assert.match(source,/HoverHandler\s*\{\s*id:\s*trayHoverHandler\s*blocking:\s*false/);
 assert.match(source,/readonly property bool trayButtonHovered:\s*trayHoverHandler\.hovered/);

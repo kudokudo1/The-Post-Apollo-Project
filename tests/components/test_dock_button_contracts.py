@@ -486,3 +486,9 @@ for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml
     source = (ROOT / path).read_text(encoding="utf-8")
     assert "borderGlowEnabled: true" in source
     assert "normalBorderGlowColor: " + tint in source
+
+# Overglow uses the same state energy as the standard tight rear glow,
+# independently tunable, with a full-strength innermost falloff stroke.
+for state, opacity in (("Idle", "0.40"), ("Hover", "0.50"), ("Pressed", "0.60"), ("Open", "0.86")):
+    assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
+assert "[0.07, 0.12, 0.20, 0.34, 0.56, 1.0][index]" in COMPONENT

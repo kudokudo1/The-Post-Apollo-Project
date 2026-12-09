@@ -3,6 +3,10 @@ name: Weather Station W17 compact OVERVIEW mirrors full WEATHER instruments
 on:
   pull_request:
     paths:
+      - 'components/qmldir'
+      - 'components/WeatherCandidateArtwork.qml'
+      - 'services/weather/WeatherCandidatePolicy.js'
+      - 'BUILD/assets/weather/w1-candidates/**'
       - 'widgets/weather/StationWeatherSubjectPane.qml'
       - 'widgets/weather/StationWeatherCombinedPane.qml'
       - 'widgets/weather/StationWeatherInstrumentTerminal.qml'
@@ -109,6 +113,8 @@ jobs:
           cp -a "$root/widgets/weather" "$work/config/widgets/weather"
           cp -a "$root/widgets/tasks" "$work/config/widgets/tasks"
           cp -a "$root/services" "$work/config/services"
+          mkdir -p "$work/config/BUILD/assets/weather"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W9FixedWeatherTerminalNative.qml" "$work/config/shell.qml"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \
@@ -137,6 +143,8 @@ jobs:
           cp -a "$root/widgets/weather" "$work/config/widgets/weather"
           cp -a "$root/widgets/tasks" "$work/config/widgets/tasks"
           cp -a "$root/services" "$work/config/services"
+          mkdir -p "$work/config/BUILD/assets/weather"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W15FixedWeatherOverviewNative.qml" "$work/config/shell.qml"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \
@@ -164,6 +172,8 @@ jobs:
           cp -a "$root/widgets/weather" "$work/config/widgets/weather"
           cp -a "$root/widgets/tasks" "$work/config/widgets/tasks"
           cp -a "$root/services" "$work/config/services"
+          mkdir -p "$work/config/BUILD/assets/weather"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W21MagickOverviewNative.qml" "$work/config/shell.qml"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \
@@ -191,6 +201,8 @@ jobs:
           cp -a "$root/widgets/weather" "$work/config/widgets/weather"
           cp -a "$root/widgets/tasks" "$work/config/widgets/tasks"
           cp -a "$root/services" "$work/config/services"
+          mkdir -p "$work/config/BUILD/assets/weather"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W23HomeOverviewNative.qml" "$work/config/shell.qml"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \

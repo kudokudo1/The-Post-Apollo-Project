@@ -43,3 +43,24 @@ assert.match(fn,/AttachmentDraft\.edit\(bodyInput\.text,expected,start,end,ref,a
 assert.match(fn,/bodyInput\.remove\(edit\.from,edit\.to\)/);
 assert.doesNotMatch(fn,/saveDraft\(|saveNote\(|createNote\(|deleteAttachment\(/);
 console.log("R2e.1 attachment draft caption/removal, duplicate occurrence, stale body, fenced context and explicit-save guards PASS");
+
+const layout=ctx.edit(doc,doc,start,end,ref,"layout","50:right",65536);
+const laid=apply(doc,layout);
+const laidLine='![Image]('+ref+' "pa-layout:50:right")';
+assert.equal(laid,"Before\n"+line+"\nBetween\n"+laidLine+"\nAfter");
+const le=start+laidLine.length;
+assert.equal(apply(laid,ctx.edit(laid,laid,start,le,ref,"caption","New",65536)),laid.replace(laidLine,'![New]('+ref+' "pa-layout:50:right")'));
+assert.equal(apply(laid,ctx.edit(laid,laid,start,le,ref,"layout","100:center",65536)),doc);
+assert.equal(apply(laid,ctx.edit(laid,laid,start,le,ref,"remove","",65536)),"Before\n"+line+"\nBetween\nAfter");
+for(const bad of ["0:left","101:right","50:middle","50:right\n","50:right\"","50:RIGHT"])
+    assert.equal(ctx.edit(doc,doc,start,end,ref,"layout",bad,65536),null,bad);
+assert.equal(ctx.edit(doc,doc,start,end,ref,"layout","50:right",doc.length),null);
+const presentation=vm.createContext({});
+vm.runInContext(fs.readFileSync("widgets/hub/NoteAttachmentPresentationPolicy.js","utf8").replace(".pragma library",""),presentation);
+const rows=presentation.segments(laid,[]).filter(r=>r.kind==="attachment");
+assert.equal(rows.length,2);
+assert.equal(rows[0].widthPercent,100);assert.equal(rows[0].alignment,"center");
+assert.equal(rows[1].widthPercent,50);assert.equal(rows[1].alignment,"right");
+assert.equal(rows[1].start,start);assert.equal(rows[1].end,le);
+assert.equal(presentation.segments(laid.replace("50:right","500:right"),[]).filter(r=>r.kind==="attachment").length,1);
+console.log("R2e.2 per-occurrence layout projection, caption preservation, reset and invalid metadata rejection PASS");

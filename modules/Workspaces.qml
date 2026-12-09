@@ -17,6 +17,8 @@ Rectangle {
     implicitHeight: workspacesRow.implicitHeight + 8
 
     color: Colors.black
+    border.width: 1
+    border.color: Colors.cyan
 
     property color inactiveColor: Colors.cyan
     property color activeColor: Colors.orange

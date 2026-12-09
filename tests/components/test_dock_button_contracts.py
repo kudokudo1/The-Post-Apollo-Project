@@ -444,3 +444,20 @@ assert "property bool softGlowEnabled: false" in COMPONENT
 assert "property bool wideGlowEnabled: false" in COMPONENT
 assert "property bool borderGlowEnabled: false" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
+
+# Operator-approved missing module borders. Workspace is a composite dock,
+# not a DockButton; its outer border must not change workspace-number cells.
+for path, ident, accent in (
+    ("modules/Weather.qml", "weatherDock", "weatherColor"),
+    ("modules/Power.qml", "powerButton", "Colors.cyan"),
+    ("modules/Trash.qml", "trashButton", "Colors.green"),
+):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    block = source.split("id: " + ident + "\n", 1)[1].split("\n\n", 1)[0]
+    assert "borderEnabled: true" in block, path
+    assert "normalBorderColor: " + accent in block, path
+    assert "borderGlowEnabled: true" not in block, path
+workspace = (ROOT / "modules/Workspaces.qml").read_text(encoding="utf-8")
+outer = workspace.split("id: workspacesDock", 1)[1].split("RectangularShadow {", 1)[0]
+assert "border.width: 1" in outer
+assert "border.color: Colors.cyan" in outer

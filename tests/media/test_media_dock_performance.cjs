@@ -237,7 +237,7 @@ test("magenta front wash and CAVA-colored static music mark stay independent", (
         "original decorative text remains, while the treble clef is vector art");
     assert.equal((mark.match(/Image \{/g) || []).length, 1);
     assert.match(mark, /id:\s*trebleClef\s*width:\s*15\s*height:\s*34/);
-    assert.match(mark, /source:\s*mediaDock\.open\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef\.png"\)\s*:\s*mediaDock\.mpdPlaying\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-blue\.svg"\)\s*:\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-orange\.png"\)/);
+    assert.match(mark, /source:\s*mediaDock\.open\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef\.png"\)\s*:\s*mediaDock\.mpdPlaying\s*\?\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef\.png"\)\s*:\s*Qt\.resolvedUrl\("\.\.\/assets\/media\/treble-clef-orange\.png"\)/);
     assert.match(mark, /sourceSize:\s*Qt\.size\(45,\s*102\)/);
     assert.match(mark, /onStatusChanged:[\s\S]*?Image\.Error/);
     assert.match(mark, /textFormat:\s*Text\.PlainText[\s\S]*?text:\s*"‧₊˚"/);
@@ -298,7 +298,7 @@ test("note PNG, rear halo and static music glows follow the same swapped playbac
     );
     assert.ok(pngSource, "music note must retain the open/playing/idle image selection");
     assert.match(pngSource[1], /treble-clef\.png$/);
-    assert.match(pngSource[2], /treble-clef-blue\.svg$/);
+    assert.match(pngSource[2], /treble-clef\.png$/);
     assert.match(pngSource[3], /treble-clef-orange\.png$/);
 
     const rear = source.match(/RectangularShadow \{\s*id:\s*mediaRearHalo([\s\S]*?)\n    \}/)?.[1];
@@ -865,7 +865,7 @@ test("universal timing stays dormant until selected; reports only valid applied 
     assert.equal(readings.length,1);
 });
 
-test("blue playing art and cyan note illumination remain independent", () => {
+test("blue perimeter and cyan note illumination remain independent", () => {
     const blue = fs.readFileSync(path.join(root, "assets/media/treble-clef-blue.svg"), "utf8");
     assert.equal(blue, trebleSvg.replace('fill="#C74EC7"', 'fill="#5B5FD4"'));
     const expression = source.match(/readonly property color frontAccentColor:\s*([^\n]+)/)[1];

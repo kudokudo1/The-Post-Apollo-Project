@@ -198,7 +198,7 @@ Item {
     readonly property bool mpdPlaying: playbackState === "playing"
 
     // The rear and bright note illumination follow the CAVA
-    // playback palette: MPD playing = cool cyan; idle = warm orange. Front artwork is blue.
+    // playback palette: MPD playing = cool cyan; idle = warm orange. Front perimeter is blue; playing note is magenta.
     // The canonical open-state highlight remains magenta.
     readonly property color accentColor: mpdPlaying ? Colors.cyan : Colors.orange
     // Appearance-only open priority: opening the deck magenta-energizes all
@@ -435,7 +435,7 @@ Item {
                 source: mediaDock.open
                     ? Qt.resolvedUrl("../assets/media/treble-clef.png")
                     : mediaDock.mpdPlaying
-                      ? Qt.resolvedUrl("../assets/media/treble-clef-blue.svg")
+                      ? Qt.resolvedUrl("../assets/media/treble-clef.png")
                       : Qt.resolvedUrl("../assets/media/treble-clef-orange.png")
                 sourceSize: Qt.size(45, 102)
                 fillMode: Image.PreserveAspectFit

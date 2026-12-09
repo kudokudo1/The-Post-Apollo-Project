@@ -27,7 +27,8 @@ require(
     "root.pullRequestControlRequested(",
     "PULLS OPEN must request the internal control surface",
 )
-require(WORK, 'label: "WEB"', "external GitHub navigation must remain available")
+require(WORK, 'label: root.isPulls ? "GITHUB ↗" : "WEB"', "external GitHub navigation must remain available")
+require(WORK, "enabledAction: !!sourceRow.itemUrl", "external navigation requires URL")
 require(
     WORK,
     "Qt.openUrlExternally(sourceRow.itemUrl)",

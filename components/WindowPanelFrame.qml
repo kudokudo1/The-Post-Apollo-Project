@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 
 Item {
     id: panelFrame
@@ -13,6 +14,10 @@ Item {
     // callers keep their original layout and incur no chrome instances.
     property bool managed: false
     property Component managedBody
+    // Existing owner-scoped bodies may be visually reparented into the chrome
+    // without recreating their IDs or moving their lexical scope.
+    property Item managedBodyItem
+    readonly property Item managedBodyHost: managedChrome.item ? managedChrome.item.bodyItem : null
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
     property string soulExplanation: ""
@@ -21,12 +26,71 @@ Item {
     property bool reloadAvailable: true
     property bool geometryReady: true
     property bool dimensionLocked: false
+    property bool positionLocked: false
+    property bool lockSupported: false
+    signal locksRequested(bool lockPosition, bool lockDimensions)
+    function requestLocks(lockPosition, lockDimensions) {
+        if (!managed || !visible || !geometryReady || !lockSupported
+                || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean"
+                || (lockPosition && !positionLocked && !positionAvailable)) return false;
+        locksRequested(lockPosition, lockDimensions);
+        return true;
+    }
     property string currentSize: "compact"
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
         { id: "expanded", label: "EXPANDED" },
         { id: "fullscreen", label: "FULL" }
     ]
+    // DW2: the owning window supplies output-local bounds and its complete
+    // footprint. This chassis calculates intent, never moves a window.
+    property bool positionSupported: false
+    property string geometryOutputName: ""
+    property var geometryOutput: null
+    property var geometryArea: null
+    property var geometryFootprint: null
+    property bool positionCustom: false
+    property string positionReadout: ""
+    readonly property bool positionAvailable: positionSupported && geometryReady
+        && geometryOutputName.length > 0
+        && presetTarget(0, 0).ok
+    function presetTarget(horizontal, vertical) {
+        const target = PositionPolicy.preset(geometryArea, geometryFootprint, horizontal, vertical);
+        if (!target.ok) return target;
+        return PositionPolicy.leftBottomMargins(geometryOutput, geometryArea, geometryFootprint, target);
+    }
+    signal positionRequested(string output, real x, real y)
+    signal positionResetRequested()
+    function requestPreset(horizontal, vertical) {
+        if (!managed || !visible || !positionAvailable || positionLocked) return false;
+        const target = presetTarget(horizontal, vertical);
+        if (!target.ok) return false;
+        positionRequested(geometryOutputName, target.x, target.y);
+        return true;
+    }
+    // DW4: owner-acknowledged preferences and storage status only.
+    property bool lifecycleSupported: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool persistenceSupported: false
+    property bool persistenceAvailable: false
+    property bool persistenceDeferred: false
+    property string persistenceReadout: ""
+    signal lifecycleRequested(bool keep, bool reopen)
+    signal geometrySaveRequested(bool replaceOtherOutput)
+    function requestLifecycle(keep, reopen) {
+        if (!managed || !visible || !geometryReady || !lifecycleSupported
+                || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
+        lifecycleRequested(keep, reopen);
+        return true;
+    }
+    function requestGeometrySave(replaceOtherOutput) {
+        if (!managed || !visible || !geometryReady || !persistenceSupported
+                || !persistenceAvailable || typeof replaceOtherOutput !== "boolean"
+                || replaceOtherOutput !== persistenceDeferred) return false;
+        geometrySaveRequested(replaceOtherOutput);
+        return true;
+    }
     signal closeRequested()
     signal reloadRequested()
     signal sizeRequested(string level)
@@ -51,9 +115,32 @@ Item {
                 reloadAvailable: panelFrame.reloadAvailable
                 geometryReady: panelFrame.geometryReady
                 dimensionLocked: panelFrame.dimensionLocked
+                positionLocked: panelFrame.positionLocked
+                lockSupported: panelFrame.lockSupported
+                onLocksRequested: (lockPosition, lockDimensions) => panelFrame.requestLocks(lockPosition, lockDimensions)
+                positionSupported: panelFrame.positionSupported
+                positionAvailable: panelFrame.positionAvailable
+                positionCustom: panelFrame.positionCustom
+                positionReadout: panelFrame.positionReadout
+                onPositionRequested: (horizontal, vertical) => panelFrame.requestPreset(horizontal, vertical)
+                onPositionResetRequested: {
+                    if (panelFrame.managed && panelFrame.visible && panelFrame.geometryReady
+                            && panelFrame.positionSupported && panelFrame.positionCustom && !panelFrame.positionLocked)
+                        panelFrame.positionResetRequested();
+                }
+                lifecycleSupported: panelFrame.lifecycleSupported
+                keepOpen: panelFrame.keepOpen
+                startupReopen: panelFrame.startupReopen
+                persistenceSupported: panelFrame.persistenceSupported
+                persistenceAvailable: panelFrame.persistenceAvailable
+                persistenceDeferred: panelFrame.persistenceDeferred
+                persistenceReadout: panelFrame.persistenceReadout
+                onLifecycleRequested: (keep, reopen) => panelFrame.requestLifecycle(keep, reopen)
+                onGeometrySaveRequested: replaceOtherOutput => panelFrame.requestGeometrySave(replaceOtherOutput)
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody
+                externalBody: panelFrame.managedBodyItem
                 onCloseRequested: panelFrame.closeRequested()
                 onReloadRequested: panelFrame.reloadRequested()
                 onSizeRequested: level => panelFrame.sizeRequested(level)

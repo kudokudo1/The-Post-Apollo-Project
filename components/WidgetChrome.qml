@@ -6,6 +6,7 @@ Item {
     id: root
     objectName: "managedWidgetChrome"
     property Component bodyComponent
+    property Item externalBody
     property color borderColor: Colors.cyan
     property string prismExplanation: ""
     property bool prismOpen: false
@@ -18,6 +19,15 @@ Item {
     property bool reloadAvailable: true
     property bool geometryReady: true
     property bool dimensionLocked: false
+    property bool positionLocked: false
+    property bool lockSupported: false
+    signal locksRequested(bool lockPosition, bool lockDimensions)
+    property bool positionSupported: false
+    property bool positionAvailable: false
+    property bool positionCustom: false
+    property string positionReadout: ""
+    signal positionRequested(real horizontal, real vertical)
+    signal positionResetRequested()
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
         { id: "expanded", label: "EXPANDED" },
@@ -30,6 +40,16 @@ Item {
     property bool tesseractOpen: false
     readonly property int sizeIndex: sizeOptions.findIndex(option => option.id === currentSize)
     readonly property Item bodyItem: body
+    // DW4: owner-acknowledged preferences and storage status only.
+    property bool lifecycleSupported: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool persistenceSupported: false
+    property bool persistenceAvailable: false
+    property bool persistenceDeferred: false
+    property string persistenceReadout: ""
+    signal lifecycleRequested(bool keep, bool reopen)
+    signal geometrySaveRequested(bool replaceOtherOutput)
     signal closeRequested()
     signal reloadRequested()
     signal sizeRequested(string level)
@@ -144,7 +164,7 @@ Item {
             y: divider.y + divider.height + root.bodyGap
             width: header.width
             height: Math.max(0, root.height - y - root.inset)
-            Loader { anchors.fill: parent; sourceComponent: root.bodyComponent }
+            Loader { anchors.fill: parent; active: !root.externalBody; sourceComponent: root.bodyComponent }
         },
         SoulPopup {
             id: information
@@ -193,8 +213,42 @@ Item {
             expandedTop: root.inset
             currentSize: root.currentSize
             sizeOptions: root.sizeOptions
+            positionSupported: root.positionSupported
+            positionAvailable: root.positionAvailable
+            positionCustom: root.positionCustom
+            positionReadout: root.positionReadout
+            onPositionRequested: (horizontal, vertical) => {
+                if (ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked)
+                    root.positionRequested(horizontal, vertical);
+            }
+            onPositionResetRequested: {
+                if (ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked)
+                    root.positionResetRequested();
+            }
+            lifecycleSupported: root.lifecycleSupported
+            keepOpen: root.keepOpen
+            startupReopen: root.startupReopen
+            persistenceSupported: root.persistenceSupported
+            persistenceAvailable: root.persistenceAvailable
+            persistenceDeferred: root.persistenceDeferred
+            persistenceReadout: root.persistenceReadout
+            onLifecycleRequested: (keep, reopen) => {
+                if (ownerControlsActive && root.lifecycleSupported)
+                    root.lifecycleRequested(keep, reopen);
+            }
+            onGeometrySaveRequested: replaceOtherOutput => {
+                if (ownerControlsActive && root.persistenceSupported && root.persistenceAvailable
+                        && replaceOtherOutput === root.persistenceDeferred)
+                    root.geometrySaveRequested(replaceOtherOutput);
+            }
             ownerGeometryReady: root.geometryReady
             dimensionLocked: root.dimensionLocked
+            positionLocked: root.positionLocked
+            lockSupported: root.lockSupported
+            onLocksRequested: (lockPosition, lockDimensions) => {
+                if (ownerControlsActive && root.lockSupported)
+                    root.locksRequested(lockPosition, lockDimensions);
+            }
             onSizeRequested: level => root.requestSize(level)
             onCloseRequested: root.tesseractOpen = false
         }

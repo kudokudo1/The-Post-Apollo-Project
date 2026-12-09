@@ -98,8 +98,8 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
 });
 
-test("Tomograph and Cherry mount the shared owner-bound Tesseract menu",()=>{
-    for (const [path,id,name] of [["widgets/TomographW.qml","tomograph","TOMOGRAPH"],["modules/HyperVoice.qml","cherry","CHERRY"]]) {
+test("Cherry mounts the shared owner-bound Tesseract menu",()=>{
+    for (const [path,id,name] of [["modules/HyperVoice.qml","cherry","CHERRY"]]) {
         const s=file(path);
         assert.ok(s.includes("id: "+id+"TesseractMenu"));
         assert.ok(s.includes('widgetName: "'+name+'"'));
@@ -123,4 +123,68 @@ test("DW1 extends canonical frame and lazily composes shared controls",()=>{
     assert.match(s,/currentSize: root.currentSize/);
     assert.doesNotMatch(s,/\b(?:PanelWindow|Process|FileView|Timer|WidgetGeometryStore)\s*\{/);
     assert.doesNotMatch(file("components/qmldir"),/DefaultWidgetFrame/);
+});
+
+test("DW2 uses canonical bounded position policy and owner-only requests",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/import "\.\.\/widgets\/WidgetPositionPolicy\.js" as PositionPolicy/);
+    assert.match(f,/property bool positionSupported: false/);
+    assert.match(f,/PositionPolicy\.preset\(geometryArea, geometryFootprint, horizontal, vertical\)/);
+    assert.match(f,/PositionPolicy\.leftBottomMargins\(geometryOutput, geometryArea, geometryFootprint, target\)/);
+    assert.match(f,/if \(!managed \|\| !visible \|\| !positionAvailable \|\| positionLocked\) return false/);
+    assert.match(f,/positionRequested\(geometryOutputName, target\.x, target\.y\)/);
+    assert.match(s,/positionAvailable: root.positionAvailable/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked\)/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked\)/);
+    assert.doesNotMatch(f,/\b(?:PanelWindow|Process|FileView|WidgetGeometryStore)\s*\{/);
+});
+
+test("DW3 lock requests are owner-bound and independently gate geometry",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/property bool lockSupported: false/);
+    assert.match(f,/property bool positionLocked: false/);
+    assert.match(f,/lockPosition && !positionLocked && !positionAvailable/);
+    assert.match(f,/locksRequested\(lockPosition, lockDimensions\)/);
+    assert.match(f,/panelFrame.positionCustom && !panelFrame.positionLocked/);
+    assert.match(s,/positionLocked: root.positionLocked/);
+    assert.match(s,/dimensionLocked: root.dimensionLocked/);
+    assert.match(s,/lockSupported: root.lockSupported/);
+    assert.match(s,/if \(ownerControlsActive && root.lockSupported\)/);
+    assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
+    assert.doesNotMatch(f,/\b(?:positionLocked|dimensionLocked)\s*=(?!=)/);
+});
+
+test("DW4 uses acknowledged lifecycle and persistence state with explicit owner requests",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    for (const source of [f,s]) {
+        for (const p of ["lifecycleSupported","keepOpen","startupReopen","persistenceSupported","persistenceAvailable","persistenceDeferred"])
+            assert.match(source,new RegExp("property bool "+p+": false"));
+        assert.doesNotMatch(source,/\b(?:keepOpen|startupReopen)\s*=(?!=)/);
+        assert.doesNotMatch(source,/\b(?:FileView|WidgetGeometryStore|Timer|Process|PanelWindow)\s*\{/);
+    }
+    assert.match(f,/!managed \|\| !visible \|\| !geometryReady \|\| !lifecycleSupported/);
+    assert.match(f,/!persistenceAvailable \|\| typeof replaceOtherOutput !== "boolean"/);
+    assert.match(f,/replaceOtherOutput !== persistenceDeferred/);
+    assert.match(f,/geometrySaveRequested\(replaceOtherOutput\)/);
+    assert.match(s,/if \(ownerControlsActive && root.lifecycleSupported\)/);
+    assert.match(s,/replaceOtherOutput === root.persistenceDeferred/);
+    for (const p of ["keepOpen","startupReopen","persistenceReadout","persistenceDeferred"])
+        assert.match(s,new RegExp(p+": root\\."+p));
+});
+
+test("DW5a Tomograph uses canonical managed chrome without duplicating window or body",()=>{
+    const t=file("widgets/TomographW.qml"), f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    assert.match(t,/managed: true/);
+    assert.match(t,/managedBodyItem: tomographBody/);
+    assert.match(t,/parent: panel.managedBodyHost/);
+    assert.match(f,/externalBody: panelFrame.managedBodyItem/);
+    assert.match(c,/active: !root.externalBody/);
+    assert.match(t,/onSizeRequested: level => root.requestChassisLevel\(level\)/);
+    assert.match(t,/positionLocked: root.positionLocked/);
+    assert.match(t,/dimensionLocked: root.dimensionLocked/);
+    assert.match(t,/if \(!menuOpen \|\| dimensionLocked/);
+    assert.match(t,/screen.name !== output/);
+    assert.match(t,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
+    assert.doesNotMatch(t,/\b(?:TesseractMenu|CrossCloseButton|ResizeCubeButton)\s*\{/);
+    assert.equal((t.match(/PanelWindow\s*\{/g)||[]).length,1);
 });

@@ -6,7 +6,6 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
-    "widgets/TomographW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "modules/HyperVoice.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/FinanceW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CameraW.qml": ("CrossCloseButton {", "onCloseRequested: camera.menuOpen = false"),
@@ -97,7 +96,7 @@ for record in remaining:
 print("CloseButton cross-widget migration contracts: PASS")
 
 # These two header exits inherit the shared glyph and red recipe without overrides.
-for path, name in (("widgets/TomographW.qml", "Tomograph"), ("modules/HyperVoice.qml", "Cherry")):
+for path, name in (("modules/HyperVoice.qml", "Cherry"),):
     source = (ROOT / path).read_text(encoding="utf-8")
     block = re.search(r"(?<!\w)CrossCloseButton\s*\{([^}]+)\}", source).group(1)
     assert f'Accessible.name: "Close {name}"' in block
@@ -108,7 +107,6 @@ assert 'label: "×"' not in (ROOT / "modules/HyperVoice.qml").read_text(encoding
 
 # Tesseract resizes the same corner-anchored surface; the exit stays separate.
 for path, cube, close, compact_w, compact_h in (
-    ("widgets/TomographW.qml", "tomographResizeCube", "tomographCloseButton", 420, 360),
     ("modules/HyperVoice.qml", "cherryResizeCube", "cherryCloseButton", 562, 440),
 ):
     source = (ROOT / path).read_text(encoding="utf-8")
@@ -122,3 +120,14 @@ for path, cube, close, compact_w, compact_h in (
     assert f'chassisLevel === "compact" ? {compact_h}' in source
     assert cube + ".width - " + close + ".width - 2 * parent.spacing" in source
     assert source.count("PanelWindow {") == 1
+
+# DW5a uses the canonical frame's single shared header instead of duplicating controls.
+tomograph = (ROOT / "widgets/TomographW.qml").read_text(encoding="utf-8")
+chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+assert "managed: true" in tomograph and "managedBodyItem: tomographBody" in tomograph
+assert "onCloseRequested: root.menuOpen = false" in tomograph
+assert tomograph.count("PanelWindow {") == 1
+assert "CrossCloseButton {" not in tomograph and "ResizeCubeButton {" not in tomograph
+assert chrome.count("CrossCloseButton {") == 1 and chrome.count("ResizeCubeButton {") == 1
+assert 'chassisLevel === "compact" ? 420' in tomograph
+assert 'chassisLevel === "compact" ? 360' in tomograph

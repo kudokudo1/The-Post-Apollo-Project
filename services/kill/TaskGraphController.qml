@@ -125,8 +125,12 @@ QtObject {
         return circularMiniEnabled && miniHistoryBank
             ? MiniBank.readFavorite(miniHistoryBank, identity) : [];
     }
+    // Standalone consumers retain eager behavior. KillStore supplies
+    // presentation demand; hidden explicit reads use the current rows.
+    property bool miniLookupDemand: true
     readonly property var miniTaskLookup: sharedMiniController
-        ? sharedMiniController.miniTaskLookup : buildMiniTaskLookup(taskRows)
+        ? sharedMiniController.miniTaskLookup
+        : miniLookupDemand ? buildMiniTaskLookup(taskRows) : null
 
     signal prepareCpuMemAppend()
     signal prepareCombiAppend()
@@ -462,6 +466,30 @@ QtObject {
         return { byPid: byPid, byIdentity: byIdentity };
     }
 
+    // Hidden reads preserve exact first-PID and highest-CPU identity
+    // semantics without retaining a second index or mutating QML bindings.
+    function currentMiniTaskByPid(pid) {
+        if (sharedMiniController) return sharedMiniController.currentMiniTaskByPid(pid);
+        if (miniTaskLookup) return miniTaskLookup.byPid[String(pid)];
+        if (!(pid > 1)) return undefined;
+        for (const candidate of taskRows)
+            if (Number(candidate && candidate.pid || 0) === pid) return candidate;
+        return undefined;
+    }
+
+    function currentMiniTaskByIdentity(identity) {
+        if (sharedMiniController) return sharedMiniController.currentMiniTaskByIdentity(identity);
+        if (miniTaskLookup) return miniTaskLookup.byIdentity[identity];
+        let best;
+        for (const candidate of taskRows) {
+            if (persistentIdentity(candidate) !== identity
+                    || Number(candidate && candidate.pid || 0) <= 0) continue;
+            if (!best || Number(candidate.cpu || 0) > Number(best.cpu || 0))
+                best = candidate;
+        }
+        return best;
+    }
+
     function liveTaskForMiniGraph(entry) {
         const source = sourceItem(entry) || entry;
         if (!source || !source._taskRecord)
@@ -469,7 +497,7 @@ QtObject {
 
         const sourcePid = Number(source.pid || 0);
         if (sourcePid > 1) {
-            const exact = miniTaskLookup.byPid[String(sourcePid)];
+            const exact = currentMiniTaskByPid(sourcePid);
             if (exact !== undefined && (!circularMiniEnabled
                     || (Number(source.startTicks || 0) > 0
                         && Number(source.startTicks) === Number(exact.startTicks)
@@ -482,7 +510,7 @@ QtObject {
 
         const identity = identityForEntry(entry);
         if (identity) {
-            const best = miniTaskLookup.byIdentity[identity];
+            const best = currentMiniTaskByIdentity(identity);
             if (best)
                 return best;
         }
@@ -709,7 +737,7 @@ QtObject {
             // Only an explicitly wrapped task Favorite may use persistent
             // aggregate history. A retained old birth or a changed comm
             // cannot masquerade as the currently bound Favorite.
-            const live = miniTaskLookup.byPid[String(source.pid || 0)];
+            const live = currentMiniTaskByPid(Number(source.pid || 0));
             const same = live && Number(source.startTicks || 0) > 0
                 && Number(live.startTicks) === Number(source.startTicks)
                 && persistentIdentity(live) === identity;

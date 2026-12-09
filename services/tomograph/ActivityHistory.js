@@ -4,6 +4,7 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id==="hubLayoutIssue") return ["","INVALID_JSON","INVALID_LAYOUT","UNSUPPORTED_VERSION"].includes(value);
     if (["spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return Number.isSafeInteger(value) && value>=0;
     if (id === "todoStorage" || id === "notesStorage" || id === "placeStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
     if (id === "notificationStorage") return ["loading","saving","clearing","parse-error","ready","new","load-error","saved","save-error"].includes(value);
@@ -74,9 +75,10 @@ function serviceFor(id) {
     if (id==="placeStorage") return "PLACE";
     if (id==="spatialRegistrations") return "SPATIAL";
     if (["favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return "FAVORITES";
+    if (id==="hubLayoutIssue") return "HUB";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }

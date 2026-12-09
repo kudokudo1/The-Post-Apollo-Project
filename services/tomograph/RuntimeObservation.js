@@ -35,12 +35,13 @@ function sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archi
         return row(waiting ? "WAITING FOR AUTH AGENT" : memory ? "OPERATION BUSY" : "IDLE");
     return null;
 }
-function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships) {
+function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships, hubLayoutIssue) {
     const row = id === "hyper-voice" ? voiceObservation(state, busy)
         : sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting)
           || extraObservation(id, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage)
           || storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, placeStorage)
-          || registryObservation(id, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships);
+          || registryObservation(id, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships)
+          || hubLayoutObservation(id, hubLayoutIssue);
     return row ? "INSTANCE // " + row.instance + "\nACTIVITY // " + row.activity + "\nHEALTH // " + row.health
         : "INSTANCE / ACTIVITY / HEALTH // UNKNOWN";
 }
@@ -74,4 +75,10 @@ function registryObservation(id, registrations, favorites, detail, monitor, task
     if(id==="favorites-service" && [favorites,detail,monitor,task].every(count))
         return {instance:"BACKING STORE CONNECTED",activity:"MEMBERSHIPS // GENERAL "+favorites+" / DETAIL "+detail+" / MONITOR "+monitor+" / TASK "+task,health:"UNKNOWN"};
     return null;
+}
+
+// Existing Hub consumer validation, not FileView readiness or durability.
+function hubLayoutObservation(id, issue) {
+    if(id!=="apollo-hub-store" || !["","INVALID_JSON","INVALID_LAYOUT","UNSUPPORTED_VERSION"].includes(issue))return null;
+    return {instance:"HUB CONSUMER CONNECTED",activity:issue ? "LAYOUT READ ONLY / "+issue : "NO LAYOUT VALIDATION ISSUE REPORTED",health:issue?"CONSUMER REPORTS LAYOUT REJECTION":"UNKNOWN"};
 }

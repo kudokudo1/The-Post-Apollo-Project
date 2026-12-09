@@ -1804,6 +1804,7 @@ PanelWindow {
         favoriteDetailMemberships: KillBackend.KillStore.favoriteStore.favoriteDetailActionKeys.length
         favoriteMonitorMemberships: KillBackend.KillStore.favoriteStore.favoriteMonitorBoxKeys.length
         favoriteTaskMemberships: KillBackend.KillStore.favoriteStore.favoriteTaskMetricKeys.length
+        hubLayoutIssue: apolloHubWindow ? apolloHubWindow.layoutStorageIssue : null
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

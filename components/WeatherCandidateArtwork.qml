@@ -11,6 +11,7 @@ Item {
     property string legacyMode: "weather"
     readonly property string candidate: CandidatePolicy.select(conditionState, reading, cycle, legacyMode)
     readonly property bool available: candidate !== "" && image.status === Image.Ready
+    readonly property bool attenuatedStars: ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"].indexOf(candidate) !== -1
     visible: available
     // White halo is a separate vector plane behind the original drawing.
     // The original foreground masks/occlusion and semantic inks stay intact.
@@ -18,7 +19,7 @@ Item {
         id: starGlow
         anchors.fill: parent
         source: artwork.candidate !== ""
-            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/white-stars.svg")
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/" + (artwork.attenuatedStars ? artwork.candidate + "-stars.svg" : "white-stars.svg"))
             : ""
         fillMode: Image.PreserveAspectFit
         sourceSize.width: image.sourceSize.width

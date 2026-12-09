@@ -10,12 +10,13 @@ PanelWindow {
     id: root
     objectName: "hyperVoiceWindow"
     property bool menuOpen: false
-    property bool tesseractOpen: false
-    onMenuOpenChanged: if (!menuOpen) tesseractOpen = false
-    // Resize the existing surface, without recreating its service or view state.
+    // The dock and speech service stay in their existing mapped window.
     property string chassisLevel: "compact"
-    function resizeChassis(delta) {
-        if (delta !== 0) chassisLevel = ChassisPolicy.step(chassisLevel, delta);
+    property bool dimensionLocked: false
+    function requestChassisLevel(level) {
+        if (!menuOpen || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
+        chassisLevel = level;
+        return true;
     }
     readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 635
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 530
@@ -97,51 +98,24 @@ PanelWindow {
         glowColor: Colors.magenta
         clipContent: true
 
+        managed: true
+        widgetName: "CHERRY"
+        widgetHeading: "CHERRY // HYPER VOICE"
+        soulExplanation: "Local text-to-speech reader. READ starts speech; STOP cancels it. Closing the panel does not stop speech."
+        prismExplanation: "Magenta identifies Cherry. Orange READ starts the requested speech; red STOP cancels it. Close only hides the panel."
+        currentSize: root.chassisLevel
+        sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
+        dimensionLocked: root.dimensionLocked
+        // Dock and panel share one surface; do not advertise movement or
+        // position locking until an independently bounded panel is enrolled.
+        onManagedSizeRequested: level => root.requestChassisLevel(level)
+        onManagedCloseRequested: root.menuOpen = false
+        managedBodyItem: cherryBody
         Column {
+            id: cherryBody
+            parent: panel.managedBodyHost
             anchors.fill: parent
-            anchors.margins: 12
             spacing: 8
-
-            Row {
-                id: headerRow
-                width: parent.width
-                height: 34
-                spacing: 8
-                GohuText {
-                    width: Math.max(0, parent.width - cherryResizeCube.width - cherryCloseButton.width - 2 * parent.spacing)
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    text: "CHERRY // HYPER VOICE"
-                    color: Colors.magenta
-                    font.pixelSize: 16
-                }
-                ResizeCubeButton {
-                    id: cherryResizeCube
-                    managementEnabled: true
-                    selected: root.tesseractOpen
-                    Accessible.name: "Cherry Tesseract"
-                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
-                    onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen
-                    readonly property bool canShrink: root.chassisLevel !== "compact"
-                    readonly property bool canGrow: root.chassisLevel !== "fullscreen"
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if ((delta > 0 && canGrow) || (delta < 0 && canShrink))
-                            root.resizeChassis(delta);
-                    }
-                }
-                CrossCloseButton {
-                    id: cherryCloseButton
-                    Accessible.name: "Close Cherry"
-                    onCloseRequested: root.menuOpen = false
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Colors.magenta
-            }
 
             GohuText {
                 width: parent.width
@@ -182,9 +156,7 @@ PanelWindow {
                         font.pixelSize: 14
                         Accessible.name: "Text to read aloud"
                         Keys.onEscapePressed: {
-                            if (root.tesseractOpen) {
-                                if (!cherryTesseractMenu.closeDescendant()) root.tesseractOpen = false;
-                            } else root.menuOpen = false;
+                            if (!panel.dismissMenus()) root.menuOpen = false;
                         }
                     }
 
@@ -258,27 +230,6 @@ PanelWindow {
                 elide: Text.ElideRight
             }
         }
-        // Shared management surface, scoped to this widget's size authority.
-        TesseractMenu {
-            id: cherryTesseractMenu
-            open: root.tesseractOpen
-            contextActive: root.menuOpen
-            widgetName: "CHERRY"
-            hostWidth: panel.width
-            hostHeight: panel.height
-            compactTop: headerRow.y + headerRow.height + 18
-            expandedTop: 6
-            currentSize: root.chassisLevel
-            sizeOptions: ChassisPolicy.levels.map(level => ({
-                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
-            }))
-            onSizeRequested: function(level) {
-                if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)
-                    root.chassisLevel = level;
-            }
-            onCloseRequested: root.tesseractOpen = false
-        }
-
     }
 
     // Closing the panel only hides it; STOP owns cancellation. No implicit

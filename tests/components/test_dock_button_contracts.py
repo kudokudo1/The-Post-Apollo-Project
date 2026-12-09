@@ -497,3 +497,13 @@ for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml
     assert "normalBorderGlowColor: " + tint in source
 for state, opacity in (("Idle", "0.70"), ("Hover", "0.80"), ("Pressed", "0.90"), ("Open", "1.00")):
     assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
+
+# SwayPX-inspired rear halo is explicitly local to the two pilot docks.
+assert "property real softGlowBlur: 10" in COMPONENT
+assert "blur: dockButton.softGlowBlur" in COMPONENT
+for path in ("modules/Git.qml", "modules/ApolloHub.qml"):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    for needle in ("borderWidth: 1", "softGlowBlur: 20", "softGlowSpread: 0",
+                   "softGlowIdleOpacity: 1.0", "softGlowHoverOpacity: 1.0",
+                   "softGlowPressedOpacity: 1.0", "softGlowOpenOpacity: 1.0"):
+        assert needle in source, (path, needle)

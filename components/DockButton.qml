@@ -58,6 +58,7 @@ Rectangle {
     property real softGlowPressedOpacity: 0.60
     property real softGlowOpenOpacity: 0.86
     property real softGlowSpread: 3
+    property real softGlowBlur: 10
 
     // Original wide halo values, now on the rear chassis plane.
     property real wideGlowIdleOpacity: 0.07
@@ -358,6 +359,7 @@ Rectangle {
     RectangularShadow {
         anchors.fill: parent
 
+        blur: dockButton.softGlowBlur
         spread: dockButton.softGlowSpread
         z: -2
 

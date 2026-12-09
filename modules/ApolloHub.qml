@@ -11,6 +11,14 @@ DockButton {
     normalBorderColor: Colors.white
     normalBorderGlowColor: Colors.orange
     borderGlowEnabled: true
+    // SwayPX-inspired pilot: brighter halo without widening the border.
+    borderWidth: 1
+    softGlowBlur: 20
+    softGlowSpread: 0
+    softGlowIdleOpacity: 1.0
+    softGlowHoverOpacity: 1.0
+    softGlowPressedOpacity: 1.0
+    softGlowOpenOpacity: 1.0
 
     property bool menuOpen: false
     signal toggleRequested()

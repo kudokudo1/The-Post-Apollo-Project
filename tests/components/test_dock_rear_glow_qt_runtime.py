@@ -62,6 +62,24 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                 assert any(rgb(image, x, y) != rgb(baseline, x, y)
                            for x in range(44, 60) for y in range(65, 95)), (
                     "rear glow did not render outside face", opened, tight, wide)
+        # Compare the brighter pilot rear recipe with the historical recipe
+        # while the front effect is disabled. No face or border wash allowed.
+        assert dock.setProperty("open", False)
+        assert dock.setProperty("borderGlowEnabled", False)
+        assert dock.setProperty("softGlowEnabled", True)
+        assert dock.setProperty("wideGlowEnabled", True)
+        historical = capture()
+        assert dock.setProperty("softGlowBlur", 20)
+        assert dock.setProperty("softGlowSpread", 0)
+        assert dock.setProperty("softGlowIdleOpacity", 1.0)
+        pilot = capture()
+        for x, y in ((60, 80), (179, 80), (120, 50), (120, 109), (120, 80)):
+            assert rgb(pilot, x, y) == rgb(historical, x, y), "pilot rear changed face/border"
+        assert any(rgb(pilot, x, 80) != rgb(historical, x, 80)
+                   for x in range(44, 60)), "pilot rear did not change exterior"
+        assert dock.setProperty("softGlowBlur", 10)
+        assert dock.setProperty("softGlowSpread", 3)
+        assert dock.setProperty("softGlowIdleOpacity", 0.40)
         # Front glow is independent of the accepted rear glow. Its near-edge
         # band and border may change, but the central face must not.
         for opened in (False, True):

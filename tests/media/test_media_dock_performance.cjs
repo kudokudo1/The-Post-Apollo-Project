@@ -654,7 +654,7 @@ test("20 CAVA bars use warm idle, cool playing, and solid magenta when open", ()
     });
     for (const [open, playing, expected] of [
         [false, false, ["red", "orange", "yellow"]],
-        [false, true, ["magenta", "blue", "cyan"]],
+        [false, true, ["magenta", "magenta", "cyan"]],
         [true, false, ["magenta", "magenta", "magenta"]],
         [true, true, ["magenta", "magenta", "magenta"]]
     ]) {
@@ -689,8 +689,8 @@ test("small waves reveal only the bottom colors while tall waves reach upper sto
     const visibleTop = level => (28 - heightFor(level)) / 28;
     assert.ok(visibleTop(0) > 0.9, "silence exposes only the cyan/yellow end");
     assert.ok(visibleTop(1) > 0.8, "short bars remain predominantly cyan/yellow");
-    assert.ok(visibleTop(3) > 0.5, "modest bars stay below the middle blue/orange stop");
-    assert.ok(visibleTop(4) < 0.5, "rising bars begin to reveal blue/orange");
+    assert.ok(visibleTop(3) > 0.5, "modest bars stay below the middle magenta/orange stop");
+    assert.ok(visibleTop(4) < 0.5, "rising bars begin to reveal magenta/orange");
     assert.ok(visibleTop(7) < 0.1, "tall peaks can reach magenta/red at the top");
     assert.match(bar, /id:\s*cavaBar[\s\S]*?clip:\s*true\s*Rectangle/,
         "core mask must grow without rescaling its inner gradient");
@@ -865,12 +865,12 @@ test("universal timing stays dormant until selected; reports only valid applied 
     assert.equal(readings.length,1);
 });
 
-test("blue perimeter and cyan note illumination remain independent", () => {
+test("magenta perimeter and cyan note illumination remain independent", () => {
     const blue = fs.readFileSync(path.join(root, "assets/media/treble-clef-blue.svg"), "utf8");
     assert.equal(blue, trebleSvg.replace('fill="#C74EC7"', 'fill="#5B5FD4"'));
     const expression = source.match(/readonly property color frontAccentColor:\s*([^\n]+)/)[1];
-    const colors = {magenta:"#C74EC7",blue:"#5B5FD4",orange:"#ED981A"};
-    for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.blue],[true,false,colors.magenta],[true,true,colors.magenta]]) {
+    const colors = {magenta:"#C74EC7",orange:"#ED981A"};
+    for (const [open,mpdPlaying,expected] of [[false,false,colors.orange],[false,true,colors.magenta],[true,false,colors.magenta],[true,true,colors.magenta]]) {
         assert.equal(vm.runInNewContext(expression,{open,mpdPlaying,Colors:colors}),expected);
     }
 });

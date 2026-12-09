@@ -126,6 +126,28 @@ with tempfile.TemporaryDirectory(prefix="dock-qt-test-") as temp:
                 no_glow = capture()
                 assert no_border == no_glow, "glow without a border"
                 assert dock.setProperty("borderEnabled", True)
+        # Compare the outside diagonal of square versus rounded geometry
+        # at the same opacity and tint, with each glow plane isolated.
+        assert dock.setProperty("open", False)
+        assert dock.setProperty("normalBorderGlowColor", QColor("#ff8800"))
+        for rear_on, front_on in ((True, False), (False, True)):
+            profiles = []
+            for corner_radius in (0, 7):
+                assert dock.setProperty("radius", corner_radius)
+                assert dock.setProperty("softGlowEnabled", False)
+                assert dock.setProperty("wideGlowEnabled", False)
+                assert dock.setProperty("borderGlowEnabled", False)
+                base = capture()
+                assert dock.setProperty("softGlowEnabled", rear_on)
+                assert dock.setProperty("wideGlowEnabled", rear_on)
+                assert dock.setProperty("borderGlowEnabled", front_on)
+                glow = capture()
+                assert rgb(glow, 120, 80) == rgb(base, 120, 80)
+                profiles.append(sum(max(abs(a-b) for a,b in zip(
+                    rgb(glow, x, y), rgb(base, x, y)))
+                    for x in range(57, 60) for y in range(47, 50)))
+            print("corner energy square/rounded", rear_on, front_on, profiles)
+            assert profiles[1] < profiles[0], "rounded glow retains square corner protrusion"
     finally:
         window.close()
         window.deleteLater()

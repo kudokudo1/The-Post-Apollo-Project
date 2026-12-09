@@ -3448,7 +3448,10 @@ PanelWindow {
         softGlowKeyboardSelectedOpacity: 0.55
         softGlowPressedOpacity: 0.60
 
-        // Preserve Git's existing two-layered edge-glow identity.
+        // Use the existing outline-only renderer; the broad recipe is not
+        // appropriate for a bordered Git action. Keep the legacy values
+        // as configuration, but never activate its full-rectangle layers.
+        washSafePerimeter: true
         wideGlowEnabled: true
         wideGlowSpread: 10
         idleWideGlowColor: semanticAccent
@@ -4438,6 +4441,7 @@ PanelWindow {
 
                     SharedComponents.DiagnosticsDockButton {
                         id: gitDiagnosticsButton
+                        washSafePerimeter: true
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.activePage === "git"
                         available: root.menuOpen && visible
@@ -4450,6 +4454,7 @@ PanelWindow {
                     // change Git state and keep their own explicit actions.
                     SharedComponents.ReloadButton {
                         id: gitHeaderReloadButton
+                        washSafePerimeter: true
                         anchors.verticalCenter: parent.verticalCenter
                         semanticColor: Colors.yellow
                         hoverSurfaceColor: Colors.orange
@@ -4467,6 +4472,7 @@ PanelWindow {
                     // Unified Finance-style close visuals; root.close() remains owned here.
                     SharedComponents.CrossCloseButton {
                         id: gitCloseButton
+                        washSafePerimeter: true
                         anchors.verticalCenter: parent.verticalCenter
                         Accessible.name: "Close Git/GitHub window"
                         onCloseRequested: root.close()

@@ -234,3 +234,37 @@ function readCombi(bank, row) {
         result[keys[i]] = count ? values[i].slice(-count) : [];
     return result;
 }
+
+// P3a: demand-only structural accounting, not JS heap or process RSS.
+// Count retained backing slots even after a logical gap clears a series.
+// No snapshots of sample values, timers, or retained accounting history.
+function resourceUsage(bank) {
+    const result = {ownerId:"kill-store", resourceId:"mini-history-bank",
+        processRecords:0, discontinuousRecords:0, favoriteRecords:0,
+        numericBuffers:0, observationBuffers:0, allocatedSlots:0,
+        occupiedSlots:0, retainedObservationObjects:0, heapBytes:null};
+    function count(series, observation) {
+        if (!series) return;
+        result.allocatedSlots += series.slots.length;
+        result.occupiedSlots += series.size;
+        if (observation) {
+            result.observationBuffers++;
+            for (let i=0;i<series.slots.length;i++)
+                if (series.slots[i] !== undefined) result.retainedObservationObjects++;
+        } else result.numericBuffers++;
+    }
+    for (const key in bank.processes) {
+        const record = bank.processes[key];
+        result.processRecords++;
+        if (record.discontinuous) result.discontinuousRecords++;
+        for (const metric of metrics) count(record[metric], false);
+        count(record.miniCpu, false);
+        if (record.observations)
+            for (const metric of observationMetrics) count(record.observations[metric], true);
+    }
+    for (const key in bank.favorites) {
+        result.favoriteRecords++;
+        count(bank.favorites[key], false);
+    }
+    return result;
+}

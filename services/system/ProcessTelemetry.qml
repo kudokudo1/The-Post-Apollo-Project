@@ -237,6 +237,37 @@ Scope {
     property var miniCpuSamples: ({})
     property var miniIoSamples: ({})
 
+    // Explicit inspection only: count owned logical records and settled
+    // stream strings, not Qt collector buffers or engine heap allocation.
+    function telemetryResourceUsage() {
+        function entries(map) {
+            if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+            let count = 0;
+            for (const key in map)
+                if (Object.prototype.hasOwnProperty.call(map, key)) count++;
+            return count;
+        }
+        function stream(state) {
+            if (!state) return {present:false, stdoutUnits:0, stderrUnits:0};
+            return {present:true,
+                stdoutUnits:typeof state.stdout === "string" ? state.stdout.length : null,
+                stderrUnits:typeof state.stderr === "string" ? state.stderr.length : null};
+        }
+        return {
+            rowCount:Array.isArray(rows) ? rows.length : null,
+            snapshotCpuEntries:entries(snapshotCpuSamples),
+            snapshotIoEntries:entries(snapshotIoSamples),
+            miniCpuEntries:entries(miniCpuSamples),
+            miniIoEntries:entries(miniIoSamples),
+            detailBaselinePresent:detailSourceBaseline !== null,
+            detailRequestFields:entries(detailProbeRequest),
+            snapshot:stream(snapshotSettlement),
+            mini:stream(miniSettlement),
+            detail:stream(detailSettlement),
+            heapBytes:null, collectorBufferBytes:null
+        };
+    }
+
     signal snapshotReady(var rows)
     signal miniProbeReady(var rows)
     signal detailProbeReady(var sample)

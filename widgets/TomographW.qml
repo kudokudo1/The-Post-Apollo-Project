@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "FinanceChassisPolicy.js" as ChassisPolicy
+import "WidgetPositionPolicy.js" as PositionPolicy
 import "../services/tomograph/ServiceCatalog.js" as Catalog
 import "../services/tomograph/RuntimeObservation.js" as Observation
 import "../services/tomograph/ActivityHistory.js" as History
@@ -11,12 +12,39 @@ PanelWindow {
     id: root
     objectName: "tomographWindow"
     property bool menuOpen: false
-    property bool tesseractOpen: false
-    onMenuOpenChanged: if (!menuOpen) tesseractOpen = false
-    // Resize the existing surface, without recreating its service or view state.
+    // The window owns actual geometry. Managed chrome only emits requests.
     property string chassisLevel: "compact"
-    function resizeChassis(delta) {
-        if (delta !== 0) chassisLevel = ChassisPolicy.step(chassisLevel, delta);
+    property var requestedPosition: null
+    property bool positionLocked: false
+    property bool dimensionLocked: false
+    readonly property var positionOutput: screen ? ({x: 0, y: 0, width: viewportWidth, height: viewportHeight}) : null
+    readonly property var positionArea: screen ? ({x: 15, y: 92, width: viewportWidth - 30, height: viewportHeight - 165}) : null
+    readonly property var positionFootprint: ({width: implicitWidth, height: implicitHeight})
+    readonly property var resolvedPosition: requestedPosition && screen && requestedPosition.output === screen.name
+        ? PositionPolicy.leftBottomMargins(positionOutput, positionArea, positionFootprint, requestedPosition) : null
+    readonly property bool manualPositionActive: !!resolvedPosition && resolvedPosition.ok
+    readonly property int effectiveLeft: manualPositionActive ? resolvedPosition.left : 15
+    readonly property int effectiveBottom: manualPositionActive ? resolvedPosition.bottom : 73
+    function requestChassisLevel(level) {
+        if (!menuOpen || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
+        chassisLevel = level;
+        return true;
+    }
+    function requestPosition(output, x, y) {
+        if (!menuOpen || positionLocked || !screen || screen.name !== output) return false;
+        const target = PositionPolicy.leftBottomMargins(positionOutput, positionArea, positionFootprint, {x:x, y:y});
+        if (!target.ok) return false;
+        requestedPosition = {output: output, x: Math.round(target.x), y: Math.round(target.y)};
+        return true;
+    }
+    function requestLocks(lockPosition, lockDimensions) {
+        if (!menuOpen || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
+        if (lockPosition && !positionLocked) {
+            if (!screen || !requestPosition(screen.name, effectiveLeft, viewportHeight - effectiveBottom - implicitHeight)) return false;
+        }
+        positionLocked = lockPosition;
+        dimensionLocked = lockDimensions;
+        return true;
     }
     readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 420
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
@@ -197,7 +225,7 @@ PanelWindow {
     }
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }
-    margins { bottom: 73; left: 15 }
+    margins { bottom: root.effectiveBottom; left: root.effectiveLeft }
     implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 30 : 420))
     implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 165 : 360))
     color: "transparent"
@@ -218,45 +246,34 @@ PanelWindow {
         borderColor: root.frameColor
         borderWidth: 1
         clipContent: true
+        managed: true
+        widgetName: "TOMOGRAPH"
+        soulExplanation: "Read-only source inventory, activity history and resource evidence. Closing the window does not stop monitored services."
+        prismExplanation: "Cyan identifies the observation chassis; state colors describe individual evidence, not control authority."
+        currentSize: root.chassisLevel
+        sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
+        positionSupported: true
+        geometryOutputName: root.screen ? root.screen.name : ""
+        geometryOutput: root.positionOutput
+        geometryArea: root.positionArea
+        geometryFootprint: root.positionFootprint
+        positionCustom: root.requestedPosition !== null
+        positionReadout: root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT"
+        lockSupported: true
+        positionLocked: root.positionLocked
+        dimensionLocked: root.dimensionLocked
+        // Persistence and startup respawn await explicit store enrollment.
+        onSizeRequested: level => root.requestChassisLevel(level)
+        onPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
+        onPositionResetRequested: if (root.menuOpen && !root.positionLocked) root.requestedPosition = null
+        onLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
+        onCloseRequested: root.menuOpen = false
+        managedBodyItem: tomographBody
         Column {
+            id: tomographBody
+            parent: panel.managedBodyHost
             anchors.fill: parent
-            anchors.margins: 12
             spacing: 10
-            Row {
-                id: headerRow
-                width: parent.width
-                height: 34
-                spacing: 7
-                GohuText {
-                    width: Math.max(0, parent.width - tomographResizeCube.width - tomographCloseButton.width - 2 * parent.spacing)
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    text: "TOMOGRAPH //"
-                    color: root.frameColor
-                    font.pixelSize: 16
-                }
-                ResizeCubeButton {
-                    id: tomographResizeCube
-                    managementEnabled: true
-                    selected: root.tesseractOpen
-                    Accessible.name: "Tomograph Tesseract"
-                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
-                    onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen
-                    readonly property bool canShrink: root.chassisLevel !== "compact"
-                    readonly property bool canGrow: root.chassisLevel !== "fullscreen"
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if ((delta > 0 && canGrow) || (delta < 0 && canShrink))
-                            root.resizeChassis(delta);
-                    }
-                }
-                CrossCloseButton {
-                    id: tomographCloseButton
-                    Accessible.name: "Close Tomograph"
-                    onCloseRequested: root.menuOpen = false
-                }
-            }
-            Rectangle { width: parent.width; height: 1; color: root.frameColor }
             Row {
                 width: parent.width
                 height: 30
@@ -535,26 +552,5 @@ PanelWindow {
                 }
             }
         }
-        // Shared management surface, scoped to this widget's size authority.
-        TesseractMenu {
-            id: tomographTesseractMenu
-            open: root.tesseractOpen
-            contextActive: root.menuOpen
-            widgetName: "TOMOGRAPH"
-            hostWidth: panel.width
-            hostHeight: panel.height
-            compactTop: headerRow.y + headerRow.height + 18
-            expandedTop: 6
-            currentSize: root.chassisLevel
-            sizeOptions: ChassisPolicy.levels.map(level => ({
-                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
-            }))
-            onSizeRequested: function(level) {
-                if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)
-                    root.chassisLevel = level;
-            }
-            onCloseRequested: root.tesseractOpen = false
-        }
-
     }
 }

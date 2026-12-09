@@ -40,3 +40,18 @@ function groupEvent(bank, group) {
     }
     return newest ? {sequence:newest.sequence,id:newest.id,value:newest.value,atMs:newest.atMs,initial:newest.initial} : null;
 }
+
+// Constant-time lookup by stable sequence, never by shifting list index.
+function eventAt(bank, sequence) {
+    if (!bank || !Number.isSafeInteger(sequence) || sequence < 1
+            || sequence > bank.sequence || sequence <= bank.sequence-bank.size) return null;
+    const row=bank.slots[(sequence-1)%bank.slots.length];
+    if (!row || row.sequence!==sequence) return null;
+    return {sequence:row.sequence,id:row.id,value:row.value,atMs:row.atMs,initial:row.initial};
+}
+function stepEvent(bank, sequence, direction) {
+    if (!bank || !bank.size || (direction!==-1 && direction!==1)) return null;
+    if (sequence===0) return eventAt(bank, direction<0 ? bank.sequence : bank.sequence-bank.size+1);
+    if (!eventAt(bank,sequence)) return null;
+    return eventAt(bank,sequence+direction);
+}

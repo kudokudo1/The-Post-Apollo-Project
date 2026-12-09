@@ -17,3 +17,25 @@ test("dial is demand-loaded and reuses existing chassis",()=>{
     assert.match(w,/active: root.menuOpen && root.historyView/);
     assert.doesNotMatch(d,/Timer\s*\{|Process\s*\{/);
 });
+
+test("stable event lookup and chronological stepping across physical wrap",()=>{
+    const b=p.create();
+    assert.equal(p.stepEvent(b,0,1),null);
+    for(let i=0;i<260;i++)p.append(b,"snapshotLoading",i%2===0,i);
+    assert.equal(p.eventAt(b,4),null);
+    assert.equal(p.eventAt(b,5).sequence,5);
+    assert.equal(p.eventAt(b,261),null);
+    assert.equal(p.stepEvent(b,256,1).sequence,257);
+    assert.equal(p.stepEvent(b,257,-1).sequence,256);
+    assert.equal(p.stepEvent(b,5,-1),null);
+    assert.equal(p.stepEvent(b,260,1),null);
+    assert.equal(p.stepEvent(b,0,-1).sequence,260);
+    assert.equal(p.stepEvent(b,0,1).sequence,5);
+    assert.equal(p.stepEvent(b,4,1),null);
+    assert.equal(p.stepEvent(b,10,2),null);
+    const copy=p.eventAt(b,10);copy.value="mutated";
+    assert.notEqual(p.eventAt(b,10).value,"mutated");
+    p.append(b,"snapshotLoading",true,260);
+    assert.equal(p.eventAt(b,5),null);
+    assert.equal(p.eventAt(b,6).sequence,6);
+});

@@ -28,17 +28,30 @@ PanelWindow {
     property int historyCount: 0
     property double historySequence: 0
     property var selectedEvent: null
+    property bool selectionExpired: false
+    readonly property double oldestSequence: historyCount ? historySequence-historyCount+1 : 0
     property bool historyView: false
     function recordActivity(id, value) {
         if (activityBank && History.append(activityBank, id, value, Date.now())) {
             historyCount = activityBank.size;
             historySequence = activityBank.sequence;
-            if (selectedEvent && selectedEvent.sequence <= historySequence - 256)
+            if (selectedEvent && selectedEvent.sequence < oldestSequence) {
                 selectedEvent = null;
+                selectionExpired = true;
+            }
         }
     }
     function selectHistoryGroup(group) {
         selectedEvent = activityBank ? History.groupEvent(activityBank, group) : null;
+        selectionExpired = false;
+    }
+    function stepHistory(direction) {
+        const event = History.stepEvent(activityBank, selectedEvent ? selectedEvent.sequence : 0, direction);
+        if (event) { selectedEvent = event; selectionExpired = false; }
+    }
+    function selectLatest() {
+        selectedEvent = History.eventAt(activityBank, historySequence);
+        selectionExpired = false;
     }
     Component.onCompleted: {
         activityBank = History.create();
@@ -144,12 +157,47 @@ PanelWindow {
                         spacing: 4
                         TomographActivityDial {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.max(0,Math.min(parent.width,parent.height-58))
+                            width: Math.max(0,Math.min(parent.width,parent.height-90))
                             height: width
                             count: root.historyCount
                             sequence: root.historySequence
                             selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
                             onSlotGroupRequested: function(group) { root.selectHistoryGroup(group) }
+                        }
+                        Row {
+                            width: parent.width
+                            height: 28
+                            spacing: 4
+                            ActionButton {
+                                width: 44; height: 28
+                                label: "<"
+                                accentColor: Colors.yellow
+                                enabled: root.historyCount > 0 && (!root.selectedEvent || root.selectedEvent.sequence > root.oldestSequence)
+                                onLeftClicked: root.stepHistory(-1)
+                            }
+                            GohuText {
+                                width: Math.max(0,parent.width-44-44-74-12)
+                                height: 28
+                                text: root.selectedEvent ? "#" + root.selectedEvent.sequence : "--"
+                                color: Colors.yellow
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.pixelSize: 12
+                            }
+                            ActionButton {
+                                width: 44; height: 28
+                                label: ">"
+                                accentColor: Colors.yellow
+                                enabled: root.historyCount > 0 && (!root.selectedEvent || root.selectedEvent.sequence < root.historySequence)
+                                onLeftClicked: root.stepHistory(1)
+                            }
+                            ActionButton {
+                                width: 74; height: 28
+                                label: "LATEST"
+                                accentColor: Colors.cyan
+                                enabled: root.historyCount > 0
+                                onLeftClicked: root.selectLatest()
+                            }
                         }
                         GohuText {
                             width: parent.width
@@ -159,7 +207,7 @@ PanelWindow {
                             font.pixelSize: 11
                             text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
                                 + "\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
-                                : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
+                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
                         }
                     }
                 }

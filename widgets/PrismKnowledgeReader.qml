@@ -20,6 +20,35 @@ Item {
     property bool exitDone: false
     property int exitCode: -1
     property string output: ""
+    property string errorOutput: ""
+    property string lastOperation: "NONE"
+    property string integrity: "NOT CHECKED"
+    property int receivedBytes: 0
+    property bool errorDone: false
+    property string resolvedPath: snapshotPath
+    property string lastResult: "NOT REQUESTED"
+    readonly property bool diagnosticsOpen: diagnosticSoul.informationOpen
+    function byteCount(value) {
+        let count = 0;
+        for (let i = 0; i < value.length; ++i) {
+            const c = value.charCodeAt(i);
+            if (c < 128) count++;
+            else if (c < 2048) count += 2;
+            else if (c >= 0xd800 && c <= 0xdbff && i + 1 < value.length && value.charCodeAt(i+1) >= 0xdc00 && value.charCodeAt(i+1) <= 0xdfff) { count += 4; ++i; }
+            else count += 3;
+        }
+        return count;
+    }
+    function diagnosticText() {
+        return "DOCUMENT RETRIEVAL // READ ONLY\n\nLOCAL SNAPSHOT\n" + resolvedPath
+            + "\n\nDOCUMENT\n" + (selectedId || "NONE") + "\n\nSOURCE REVISION\n" + (revision || "NONE")
+            + "\n\nOPERATION // " + lastOperation + "\nRESULT // " + lastResult
+            + "\nEXIT CODE // " + (exitDone ? exitCode : "NOT RECEIVED")
+            + "\nSTDOUT COMPLETE // " + (streamDone ? "YES" : "NO")
+            + "\nSTDERR COMPLETE // " + (errorDone ? "YES" : "NO")
+            + "\nRECEIVED UTF-8 BYTES // " + receivedBytes + "\nINTEGRITY // " + integrity
+            + "\n\nERROR DETAILS\n" + (errorOutput || "NONE REPORTED");
+    }
     readonly property bool busy: operation !== ""
     readonly property var documents: catalog.filter(function(doc) {
         return rules ? doc.classification === "shared-rules-source"
@@ -33,6 +62,13 @@ Item {
         exitDone = false;
         exitCode = -1;
         output = "";
+        errorOutput = "";
+        errorDone = false;
+        receivedBytes = 0;
+        lastOperation = op.toUpperCase();
+        lastResult = "RUNNING";
+        resolvedPath = snapshotPath;
+        integrity = "NOT CHECKED";
         status = "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
         deadline.restart();
         worker.exec({command: ["/usr/bin/python3", "-I", "-B",
@@ -47,12 +83,14 @@ Item {
         start("read", ["--snapshot", snapshotPath, doc.id]);
     }
     function settle() {
-        if (!busy || !streamDone || !exitDone) return;
+        if (!busy || !streamDone || !exitDone || !errorDone) return;
         deadline.stop();
         const op = operation;
         operation = "";
-        if (!visible || discarded) { output = ""; return; }
+        receivedBytes = byteCount(output);
+        if (!visible || discarded) { output = ""; lastResult = "DISCARDED"; return; }
         if (exitCode !== 0) {
+            lastResult = "FAILED";
             status = op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
             output = "";
@@ -67,9 +105,12 @@ Item {
                         && typeof d.revision === "string" && d.kind === "document";
                 });
                 status = "SELECT A DOCUMENT";
-            } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; }
+                lastResult = "INDEX READY";
+            } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; }
         } else {
             body = output;
+            integrity = "VERIFIED BY SNAPSHOT READER";
+            lastResult = "DOCUMENT READY";
             status = "PINNED SOURCE // READ ONLY";
         }
         output = "";
@@ -102,7 +143,13 @@ Item {
                 library.settle();
             }
         }
-        stderr: StdioCollector {}
+        stderr: StdioCollector {
+            onStreamFinished: {
+                library.errorOutput = String(text || "").slice(0, 4096);
+                library.errorDone = true;
+                library.settle();
+            }
+        }
         onExited: function(code, exitStatus) {
             library.exitCode = Number(code);
             library.exitDone = true;
@@ -120,7 +167,7 @@ Item {
             height: 32
             spacing: 6
             GohuText {
-                width: Math.max(0, parent.width - refresh.width - (back.visible ? back.width + parent.spacing : 0) - parent.spacing)
+                width: Math.max(0, parent.width - refresh.width - diagnosticSoul.width - (back.visible ? back.width + parent.spacing : 0) - 2 * parent.spacing)
                 height: parent.height
                 text: library.rules ? "SYNTAGMA // DOCUMENTS" : "SOUL // DOCUMENTS"
                 color: Colors.cyan
@@ -136,6 +183,15 @@ Item {
                 label: "BACK"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: library.backRequested()
+            }
+            SoulButton {
+                id: diagnosticSoul
+                objectName: "prismKnowledgeSoulDiagnostics"
+                width: 28
+                height: 28
+                anchors.verticalCenter: parent.verticalCenter
+                contextId: library.selectedId
+                Accessible.name: "Soul // Document retrieval diagnostics"
             }
             ActionButton {
                 id: refresh
@@ -229,12 +285,16 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             contentExtent: prose.implicitHeight
+            Connections {
+                target: library
+                function onDiagnosticsOpenChanged() { reading.flickable.contentY = 0; }
+            }
             contentGutter: 20
             GohuText {
                 id: prose
                 width: Math.max(0, reading.width - reading.contentGutter)
                 textFormat: Text.PlainText
-                text: library.body
+                text: library.diagnosticsOpen ? library.diagnosticText() : library.body
                 color: Colors.white
                 font.pixelSize: 13
                 wrapMode: Text.Wrap

@@ -270,7 +270,40 @@ ShellRoot {
             && store.miniHistoryResourceUsage().status==="legacy-unaccounted";
     }
 
+    // Two independent selected-detail states; shared mini storage excluded.
+    function verifyDetailAccounting() {
+        const store=first.store;
+        const a=store.graphState, c=store.cpuGraphState;
+        if (store.collectionEnabled || a===c) return false;
+        const empty=store.detailHistoryResourceUsage();
+        if (empty.status!=="observed" || empty.usage.appControl.arrays!==12
+                || empty.usage.cpuPlus.arrays!==12
+                || empty.usage.appControl.samples!==0
+                || empty.usage.cpuPlus.samples!==0) return false;
+        a.taskHistoryPid=4321;
+        a.taskCpuHistory=[1,2,3];
+        a.taskMemHistory=[4];
+        c.taskHistoryPid=4322;
+        c.taskExtraDetailHistories=({rss:[1,2],threads:[],io:[],age:[],swap:[]});
+        const usage=store.detailHistoryResourceUsage();
+        const valid=usage.status==="observed"
+            && usage.usage.appControl.samples===4 && usage.usage.cpuPlus.samples===2
+            && usage.usage.appControl.selectionRetained && usage.usage.cpuPlus.selectionRetained
+            && usage.usage.appControl.allocatedSlots===null
+            && usage.usage.cpuPlus.heapBytes===null;
+        a.resetDetailHistories();
+        c.resetDetailHistories();
+        const after=store.detailHistoryResourceUsage();
+        return valid && after.usage.appControl.samples===0 && after.usage.cpuPlus.samples===0
+            && !after.usage.appControl.selectionRetained && !after.usage.cpuPlus.selectionRetained;
+    }
+
     function verifyStore() {
+        if (!verifyDetailAccounting()) {
+            console.error("KILL_STORE_NATIVE_FAIL detail accounting");
+            Qt.quit();
+            return;
+        }
         // This fixture exercises the dedicated mini path deliberately.
         first.store.legacyMiniDemand = true;
         // This fixture retains the legacy contract and then exercises the

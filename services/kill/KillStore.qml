@@ -649,6 +649,15 @@ Scope {
         return graph.miniHistoryResourceUsage();
     }
 
+    // Independent selected-task states, not the shared mini maps.
+    function detailHistoryResourceUsage() {
+        const donor = histories.detailHistoryResourceUsage();
+        const cpu = cpuHistories.detailHistoryResourceUsage();
+        return {ownerId:"kill-store", resourceId:"selected-detail-histories",
+                status:donor && cpu ? "observed" : "unavailable",
+                usage:donor && cpu ? {appControl:donor, cpuPlus:cpu} : null};
+    }
+
     ProcessPresentationState {
         id: histories
         taskMiniHistoryKeepImmutable: root.graphVisible

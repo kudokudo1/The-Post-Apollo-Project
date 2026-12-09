@@ -52,6 +52,29 @@ QtObject {
     property int taskMiniPreloadSnapshots: 0
     readonly property int taskMiniPreloadTarget: taskMiniHistoryLimit
 
+    // Explicit structural read of this state's selected histories only.
+    // Array lengths are observable; engine backing capacity/heap bytes are not.
+    function detailHistoryResourceUsage() {
+        let arrays = 0;
+        let samples = 0;
+        let overLimit = 0;
+        function count(series) {
+            if (!Array.isArray(series)) return false;
+            arrays++;
+            samples += series.length;
+            if (series.length > taskHistoryLimit) overLimit++;
+            return true;
+        }
+        if (!count(taskCpuHistory) || !count(taskMemHistory)) return null;
+        for (const key of ["cpu", "mem", "io", "age", "combined"])
+            if (!taskHunterDetailHistories || !count(taskHunterDetailHistories[key])) return null;
+        for (const key of ["rss", "threads", "io", "age", "swap"])
+            if (!taskExtraDetailHistories || !count(taskExtraDetailHistories[key])) return null;
+        return {arrays:arrays, samples:samples, limitPerSeries:taskHistoryLimit,
+                overLimitSeries:overLimit, selectionRetained:taskHistoryPid>0,
+                allocatedSlots:null, heapBytes:null};
+    }
+
     function resetDetailHistories() {
         taskHistoryPid = 0;
         taskCpuHistory = [];

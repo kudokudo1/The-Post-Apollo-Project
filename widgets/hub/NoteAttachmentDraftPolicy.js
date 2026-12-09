@@ -27,7 +27,7 @@ function edit(source,expected,start,end,ref,action,label,limit) {
        start<0 || end<=start || end>source.length || !Number.isInteger(limit) || limit<1 || limit>1048576 ||
        source.length>limit || (start>0 && source[start-1]!=="\n") || (end<source.length && source[end]!=="\n")) return null;
     const line=source.slice(start,end);
-    const m=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))\)\r?$/.exec(line);
+    const m=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))(?: "pa-layout:(25|50|75|100):(left|center|right)")?\)\r?$/.exec(line);
     if(!m || m[2]!==ref) return null;
     // Reject references inside fences or ambiguous raw HTML contexts.
     let fence=null;
@@ -41,7 +41,10 @@ function edit(source,expected,start,end,ref,action,label,limit) {
     let replacement="";
     if(action==="caption") {
         if(typeof label!=="string" || /[\[\]\\\r\n\x00-\x1f\x7f]/.test(label) || label.length>120) return null;
-        replacement="!["+label.trim()+"]("+ref+")"+(line.endsWith("\r")?"\r":"");
+        replacement="!["+label.trim()+"]("+ref+(m[3]?' "pa-layout:'+m[3]+":"+m[4]+'"':"")+")"+(line.endsWith("\r")?"\r":"");
+    } else if(action==="layout") {
+        if(typeof label!=="string" || !/^(25|50|75|100):(left|center|right)$/.test(label)) return null;
+        replacement="!["+m[1]+"]("+ref+(label==="100:center"?"":' "pa-layout:'+label+'"')+")"+(line.endsWith("\r")?"\r":"");
     } else if(action==="remove") {
         if(end<source.length) end++;
     } else return null;

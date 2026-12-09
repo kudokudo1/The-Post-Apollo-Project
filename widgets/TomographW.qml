@@ -25,8 +25,20 @@ PanelWindow {
     property var memoryWaiting: null
     // The mapped window survives menu close; history is independent of delegates.
     property var activityBank: null
+    property int historyCount: 0
+    property double historySequence: 0
+    property var selectedEvent: null
+    property bool historyView: false
     function recordActivity(id, value) {
-        if (activityBank) History.append(activityBank, id, value, Date.now());
+        if (activityBank && History.append(activityBank, id, value, Date.now())) {
+            historyCount = activityBank.size;
+            historySequence = activityBank.sequence;
+            if (selectedEvent && selectedEvent.sequence <= historySequence - 256)
+                selectedEvent = null;
+        }
+    }
+    function selectHistoryGroup(group) {
+        selectedEvent = activityBank ? History.groupEvent(activityBank, group) : null;
     }
     Component.onCompleted: {
         activityBank = History.create();
@@ -105,19 +117,62 @@ PanelWindow {
                 CloseButton { onCloseRequested: root.menuOpen = false }
             }
             Rectangle { width: parent.width; height: 1; color: root.frameColor }
-            GohuText {
+            Row {
                 width: parent.width
-                text: "SYSTEM ANATOMY"
-                color: Colors.white
-                font.pixelSize: 14
+                height: 30
+                spacing: 6
+                ActionButton {
+                    width: (parent.width-6)/2; height: 30
+                    label: "SERVICES"
+                    selected: !root.historyView
+                    onLeftClicked: root.historyView = false
+                }
+                ActionButton {
+                    width: (parent.width-6)/2; height: 30
+                    label: "ACTIVITY"
+                    selected: root.historyView
+                    onLeftClicked: root.historyView = true
+                }
+            }
+            Loader {
+                width: parent.width
+                height: Math.max(0,parent.height-y)
+                active: root.menuOpen && root.historyView
+                visible: active
+                sourceComponent: Component {
+                    Column {
+                        spacing: 4
+                        TomographActivityDial {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.max(0,Math.min(parent.width,parent.height-58))
+                            height: width
+                            count: root.historyCount
+                            sequence: root.historySequence
+                            selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
+                            onSlotGroupRequested: function(group) { root.selectHistoryGroup(group) }
+                        }
+                        GohuText {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            color: Colors.white
+                            font.pixelSize: 11
+                            text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
+                                + "\\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
+                                : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
+                        }
+                    }
+                }
             }
             GohuText {
                 width: parent.width
+                visible: !root.historyView
                 text: root.filteredRows.length + "/" + root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
                 color: Colors.cyan
                 font.pixelSize: 12
             }
             Flickable {
+                visible: !root.historyView
                 width: parent.width
                 height: 30
                 clip: true
@@ -145,6 +200,7 @@ PanelWindow {
             }
             NeonScrollPaneV2 {
                 id: catalogPane
+                visible: !root.historyView
                 width: parent.width
                 height: Math.max(0, parent.height - y)
                 contentExtent: catalogContent.implicitHeight

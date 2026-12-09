@@ -102,3 +102,33 @@ function filteredStep(bank, sequence, direction, filter) {
     }
     return null;
 }
+
+// Ordered event marks, not time-scaled intervals or measured CPU occupancy.
+// Keep the full retained sequence domain even when a service filter is active.
+function timeline(bank, filter) {
+    const marks=[];
+    const first=bank && bank.size ? bank.sequence-bank.size+1 : 0;
+    const last=first ? bank.sequence : 0;
+    if(first) for(let n=first;n<=last;n++) {
+        const row=bank.slots[(n-1)%bank.slots.length];
+        if(row && row.sequence===n && matches(row,filter))
+            marks.push({sequence:n,lane:serviceFor(row.id),initial:row.initial});
+    }
+    return {first,last,marks};
+}
+// Pick the nearest mark on the clicked lane, never invent an observation.
+function timelinePick(model,lane,fraction,tolerance) {
+    if(!model || !filters().slice(1).includes(lane) || !Number.isFinite(fraction)
+            || fraction<0 || fraction>1 || !Number.isFinite(tolerance) || tolerance<0) return 0;
+    let best=0,distance=Infinity;
+    const span=model.last-model.first+1;
+    if(span<=0)return 0;
+    for(const mark of model.marks) {
+        if(mark.lane!==lane)continue;
+        const d=Math.abs((mark.sequence-model.first+0.5)/span-fraction);
+        if(d<=tolerance && (d<distance || (d===distance && mark.sequence>best))) {
+            best=mark.sequence;distance=d;
+        }
+    }
+    return best;
+}

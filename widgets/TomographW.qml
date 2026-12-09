@@ -31,6 +31,14 @@ PanelWindow {
     property bool selectionExpired: false
     readonly property double oldestSequence: historyCount ? historySequence-historyCount+1 : 0
     property bool historyView: false
+    property bool timelineView: false
+    function selectHistorySequence(sequence) {
+        const event=History.eventAt(activityBank,sequence);
+        if(event && History.matches(event,historyFilter)) {
+            selectedEvent=event;
+            selectionExpired=false;
+        }
+    }
     property string historyFilter: "ALL"
     readonly property var historyFilters: History.filters()
     function selectHistoryFilter(filter) {
@@ -195,17 +203,56 @@ PanelWindow {
                                 }
                             }
                         }
-                        TomographActivityDial {
+                        Row {
+                            width: parent.width
+                            height: 26
+                            spacing: 4
+                            ActionButton {
+                                width: (parent.width-4)/2; height: 26
+                                label: "DIAL"
+                                selected: !root.timelineView
+                                accentColor: Colors.cyan
+                                acceptedButtons: Qt.LeftButton
+                                onLeftClicked: root.timelineView=false
+                            }
+                            ActionButton {
+                                width: (parent.width-4)/2; height: 26
+                                label: "TIMELINE"
+                                selected: root.timelineView
+                                accentColor: Colors.cyan
+                                acceptedButtons: Qt.LeftButton
+                                onLeftClicked: root.timelineView=true
+                            }
+                        }
+                        Loader {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.max(0,Math.min(parent.width,parent.height-120))
+                            active: !root.timelineView
+                            visible: active
+                            width: Math.max(0,Math.min(parent.width,parent.height-150))
                             height: width
-                            count: root.historyCount
-                            matchingCount: activityPage.summary.count
-                            matchingGroups: activityPage.summary.groups
-                            filterLabel: root.historyFilter
-                            sequence: root.historySequence
-                            selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
-                            onSlotGroupRequested: function(group) { root.selectHistoryGroup(group) }
+                            sourceComponent: TomographActivityDial {
+                                count: root.historyCount
+                                matchingCount: activityPage.summary.count
+                                matchingGroups: activityPage.summary.groups
+                                filterLabel: root.historyFilter
+                                sequence: root.historySequence
+                                selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
+                                onSlotGroupRequested: function(group) { root.selectHistoryGroup(group) }
+                            }
+                        }
+                        Loader {
+                            active: root.timelineView
+                            visible: active
+                            width: parent.width
+                            height: Math.max(0,parent.height-150)
+                            sourceComponent: TomographActivityTimeline {
+                                model: {
+                                    const revision=root.historySequence;
+                                    return History.timeline(root.activityBank,root.historyFilter);
+                                }
+                                selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
+                                onEventRequested: function(sequence) { root.selectHistorySequence(sequence) }
+                            }
                         }
                         Row {
                             width: parent.width
@@ -250,7 +297,7 @@ PanelWindow {
                             font.pixelSize: 11
                             text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
                                 + "\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
-                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : activityPage.summary.count===0 ? "NO MATCHING EVENTS" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
+                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : activityPage.summary.count===0 ? "NO MATCHING EVENTS" : root.timelineView ? "SELECT AN EVENT MARK" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
                         }
                     }
                 }

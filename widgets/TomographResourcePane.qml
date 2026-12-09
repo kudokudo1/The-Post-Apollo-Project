@@ -5,19 +5,51 @@ import "../services/tomograph/ResourceAccounting.js" as Accounting
 Item {
     id: root
     property var reader: null
+    property var selfReader: null
+    property bool selfView: false
+    property var selfSnapshot: ({status:"not-read",usage:null})
+    property string selfReadTime: ""
+    readonly property var selfUsage: selfSnapshot.usage
     property var snapshot: ({status:"not-read",usage:null})
     property string readTime: ""
     readonly property var usage: snapshot.usage
     function refresh() {
-        snapshot=Accounting.read(reader);
-        readTime=new Date().toLocaleTimeString();
+        if(selfView) {
+            try {
+                selfSnapshot=typeof selfReader==="function" ? selfReader() : {status:"unavailable",usage:null};
+            } catch(error) { selfSnapshot={status:"unavailable",usage:null}; }
+            selfReadTime=new Date().toLocaleTimeString();
+        } else {
+            snapshot=Accounting.read(reader);
+            readTime=new Date().toLocaleTimeString();
+        }
     }
     Column {
         anchors.fill: parent
         spacing: 4
+        Row {
+            width: parent.width
+            height: 26
+            spacing: 4
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "KILL STORE"
+                selected: !root.selfView
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.selfView=false
+            }
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "SELF"
+                selected: root.selfView
+                accentColor: Colors.magenta
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.selfView=true
+            }
+        }
         GohuText {
             width: parent.width
-            text: "KILL STORE // MINI HISTORY BANK"
+            text: root.selfView ? "TOMOGRAPH // ACTIVITY BANK" : "KILL STORE // MINI HISTORY BANK"
             color: Colors.orange
             font.pixelSize: 12
         }
@@ -35,7 +67,7 @@ Item {
             GohuText {
                 width: Math.max(0,parent.width-141)
                 height: 26
-                text: root.snapshot.status.toUpperCase() + (root.readTime ? " // "+root.readTime : "")
+                text: root.selfView ? root.selfSnapshot.status.toUpperCase() + (root.selfReadTime ? " // "+root.selfReadTime : "") : root.snapshot.status.toUpperCase() + (root.readTime ? " // "+root.readTime : "")
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap
@@ -43,6 +75,7 @@ Item {
             }
         }
         NeonScrollPaneV2 {
+            visible: !root.selfView
             width: parent.width
             height: Math.max(0,parent.height-y)
             contentExtent: contents.implicitHeight
@@ -130,6 +163,90 @@ Item {
                 GohuText {
                     width: parent.width
                     text: "MANUAL SNAPSHOT // STRUCTURAL COUNTS, NOT RAM OR CPU USAGE"
+                    color: Colors.white
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+        NeonScrollPaneV2 {
+            visible: root.selfView
+            width: parent.width
+            height: Math.max(0,parent.height-y)
+            contentExtent: selfContents.implicitHeight
+            Column {
+                id: selfContents
+                width: Math.max(0,parent.width-24)
+                spacing: 5
+                Row {
+                    width: parent.width
+                    height: 106
+                    spacing: 8
+                    AutomotiveDial {
+                        width: Math.min(106,parent.width*0.40)
+                        height: width
+                        faceDiameter: Math.max(0,width-20)
+                        powered: !!root.selfUsage && root.selfUsage.allocatedSlots>0
+                        fraction: powered ? root.selfUsage.occupiedSlots/root.selfUsage.allocatedSlots : 0
+                        accentColor: Colors.magenta
+                        structuralColor: Colors.cyan
+                        armStyle: "industrial"
+                        scaleStyle: "none"
+                        showValue: false
+                        showSetValue: false
+                        showGlow: false
+                    }
+                    Column {
+                        width: Math.max(0,parent.width-Math.min(106,parent.width*0.40)-8)
+                        spacing: 4
+                        GohuText {
+                            width: parent.width
+                            text: "ACTIVITY BANK OCCUPANCY"
+                            color: Colors.magenta
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        GohuText {
+                            width: parent.width
+                            text: root.selfUsage ? root.selfUsage.occupiedSlots+" / "+root.selfUsage.allocatedSlots : "-- / --"
+                            color: Colors.magenta
+                            font.pixelSize: 16
+                        }
+                    }
+                }
+                Repeater {
+                    model: [
+                        ["TOTAL RECORDED","totalRecorded",Colors.cyan],
+                        ["OVERWRITTEN EVENTS","overwrittenEvents",Colors.orange],
+                        ["OBSERVED CHANNELS","observedChannels",Colors.magenta]
+                    ]
+                    delegate: Row {
+                        required property var modelData
+                        width: selfContents.width
+                        GohuText {
+                            width: parent.width*0.65
+                            text: modelData[0]
+                            color: modelData[2]
+                            font.pixelSize: 11
+                        }
+                        GohuText {
+                            width: parent.width*0.35
+                            text: root.selfUsage ? String(root.selfUsage[modelData[1]]) : "--"
+                            color: modelData[2]
+                            font.pixelSize: 12
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                }
+                GohuText {
+                    width: parent.width
+                    text: "HEAP BYTES // UNKNOWN"
+                    color: Colors.white
+                    font.pixelSize: 12
+                }
+                GohuText {
+                    width: parent.width
+                    text: "SESSION-LOCAL BANK ONLY // NOT TOTAL WIDGET MEMORY"
                     color: Colors.white
                     font.pixelSize: 10
                     wrapMode: Text.Wrap

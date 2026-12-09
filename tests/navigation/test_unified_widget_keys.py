@@ -54,6 +54,28 @@ def test_git_main_and_visible_lower_mode_keys_are_window_local():
         assert guarded in src
 
 
+def test_git_shift_letter_hotkeys_yield_to_text_editors():
+    # Issue #3394: the Shift-letter family (incl. PUSH/PULL) must not fire
+    # while a nested editor owns input. Deliberately not standardModeKeys:
+    # Shift+R must still refresh inside issue/PR control.
+    src = read("widgets/GitW.qml")
+    hotkeys = {"S": "STATUS", "D": "DIFF", "F": "LOG", "R": "REFRESH",
+               "G": "LAZYGIT", "X": "PULL", "U": "UP", "P": "PUSH"}
+    for key, action in hotkeys.items():
+        match = re.search(
+            r'Shortcut \{\s*sequence: "Shift\+' + key + r'"\s*'
+            r'context: Qt\.ApplicationShortcut\s*'
+            r'enabled: ([^\n]+)\s*'
+            r'onActivated: root\.invokeGitHotkey\("' + action + r'"\)', src)
+        assert match, key
+        assert match.group(1).strip() == (
+            "root.menuOpen && root.keyboardActive && !root.activeTextEditor"), key
+    # The reload path shares invokeGitHotkey and stays unguarded.
+    assert 'onReloadRequested: root.invokeGitHotkey("REFRESH")' in src
+    body = src.split("function invokeGitHotkey(actionName) {", 1)[1][:200]
+    assert "activeTextEditor" not in body
+
+
 def test_nested_git_top_sub_modes_match_their_pointer_paths():
     for path, keys in (
         ("widgets/GitChangesView.qml",

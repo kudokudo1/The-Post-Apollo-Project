@@ -20,7 +20,8 @@ for needle, label in (
     ("signal issueCreateRequested()", "issue create signal"),
     ('label: "NEW ISSUE"', "visible create entry point"),
     ("root.issueControlRequested(", "issue OPEN internal navigation"),
-    ('label: "WEB"', "explicit external navigation"),
+    ('label: root.isPulls ? "GITHUB ↗" : "WEB"', "issue and PR external navigation labels"),
+    ("enabledAction: !!sourceRow.itemUrl\n                            onTriggered: {\n                                root.armedProjectRemoveUrl = \"\";\n                                Qt.openUrlExternally(sourceRow.itemUrl);", "explicit URL-gated external navigation"),
 ):
     require(WORK, needle, label)
 

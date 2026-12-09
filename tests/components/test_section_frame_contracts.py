@@ -161,7 +161,7 @@ for text_value, needle, message in (
     (GITHUB_PROJECTS, "fillColor: Colors.dark\n                borderWidth: 1\n                borderColor: Colors.cyan\n                inset: 10", "projects primary shell"),
     (GITHUB_PR, "height: 52\n            fillColor: Colors.black\n            borderWidth: 1\n            borderColor: Colors.magenta\n            inset: 7", "pull request header shell"),
     (GITHUB_PR, "visible: root.isOpen\n                    height: visible ? 78 : 0\n                    fillColor: Colors.black\n                    borderWidth: 1\n                    borderColor: Colors.red\n                    inset: 8", "pull request merge shell collapses when closed"),
-    (GITHUB_PR, "? Colors.orange\n                    : Colors.blue\n                inset: 8", "pull request preview shell"),
+    (GITHUB_PR, "borderColor: root.currentQueuePreview.action ? Colors.orange : Colors.blue\n                        inset: 8", "pull request preview shell"),
 ):
     require(text_value, needle, message)
 

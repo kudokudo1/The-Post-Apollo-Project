@@ -473,3 +473,16 @@ for ident, depth in (("workspacesDockSoftGlow", -2), ("workspacesDockWideGlow", 
     block = workspace.split("id: " + ident, 1)[1].split("\n    }", 1)[0]
     assert f"z: {depth}" in block
 assert workspace.index("id: rearGlowFace") < workspace.index("id: workspacesRow")
+
+# Independent front perimeter glow: no filled source and no rear-plane changes.
+front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split('RectangularShadow {', 1)[0]
+assert 'z: 3' in front
+assert 'property real borderGlowSpread: 4' in COMPONENT
+assert 'color: "transparent"' in front
+assert 'border.color: dockButton.activeBorderGlowColor' in front
+assert 'border.color: dockButton.activeBorderColor' in front
+assert 'layer.effect' not in front and 'ShaderEffect' not in front
+for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml", "Colors.orange")):
+    source = (ROOT / path).read_text(encoding="utf-8")
+    assert "borderGlowEnabled: true" in source
+    assert "normalBorderGlowColor: " + tint in source

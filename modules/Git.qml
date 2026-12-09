@@ -8,6 +8,7 @@ DockButton {
     borderEnabled: true
     normalBorderColor: Colors.white
     normalBorderGlowColor: Colors.yellow
+    borderGlowEnabled: true
 
     implicitWidth: Math.max(118, gitMark.implicitWidth + 18)
     implicitHeight: 50

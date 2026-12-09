@@ -474,36 +474,25 @@ for ident, depth in (("workspacesDockSoftGlow", -2), ("workspacesDockWideGlow", 
     assert f"z: {depth}" in block
 assert workspace.index("id: rearGlowFace") < workspace.index("id: workspacesRow")
 
-# Independent front perimeter glow: no filled source and no rear-plane changes.
-front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split('RectangularShadow {', 1)[0]
+# Front geometry shadows use the perimeter only, not a filled face.
+front = COMPONENT.split('objectName: "dockButtonBorderGlow"', 1)[1].split(
+    'spread: dockButton.softGlowSpread', 1)[0]
 assert 'z: 3' in front
 assert 'property real borderGlowSpread: 4' in COMPONENT
-assert 'color: "transparent"' in front
-assert 'GaussianBlur {' in front
-assert 'SafeDropShadow {' not in front
-assert 'source: sourceAttached ? borderGlowSource : null' in front
-assert 'borderGlowSource.Window.window !== null' in front
-assert 'border.color: dockButton.activeBorderGlowColor' in front
+assert 'delegate: RectangularShadow {' in front
+assert 'model: 4' in front
+assert 'blur: frontGlow.reach' in front
+assert 'spread: 0' in front
+assert 'color: dockButton.activeBorderGlowColor' in front
 assert 'opacity: dockButton.borderGlowOpacity' in front
-assert 'transparentBorder: true' in front
-assert 'Repeater {' not in front
+assert 'color: "transparent"' in front
+assert 'border.width: dockButton.borderWidth' in front
 assert 'border.color: dockButton.activeBorderColor' in front
-assert 'layer.effect' not in front and 'ShaderEffect' not in front
+assert 'GaussianBlur {' not in front and 'SafeDropShadow {' not in front
+assert 'property int borderGlowSourceWidth' not in COMPONENT
 for path, tint in (("modules/Git.qml", "Colors.yellow"), ("modules/ApolloHub.qml", "Colors.orange")):
     source = (ROOT / path).read_text(encoding="utf-8")
     assert "borderGlowEnabled: true" in source
     assert "normalBorderGlowColor: " + tint in source
-
-# Overglow has independently elevated state energy, applied directly
-# to the sampled shadow. Open reaches full opacity.
 for state, opacity in (("Idle", "0.70"), ("Hover", "0.80"), ("Pressed", "0.90"), ("Open", "1.00")):
     assert f"property real borderGlow{state}Opacity: {opacity}" in COMPONENT
-assert "samples: 2 * Math.ceil(radius) + 1" in front
-
-# The thicker glow sample is hidden; the authored visible line is unchanged.
-assert 'property int borderGlowSourceWidth: 3' in COMPONENT
-sample = front.split('id: borderGlowSource', 1)[1].split('GaussianBlur {', 1)[0]
-assert 'visible: false' in sample
-assert 'color: "transparent"' in sample
-assert 'border.width: Math.max(dockButton.borderWidth, dockButton.borderGlowSourceWidth)' in sample
-assert 'border.width: dockButton.borderWidth' in front.split('GaussianBlur {', 1)[1]

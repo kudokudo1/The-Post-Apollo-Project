@@ -10,6 +10,8 @@ Flickable {
     property string sourceBody: ""
     property bool writable: false
     property bool imageEditingEnabled: false
+    readonly property bool imageTextFocus: activeFocusItemForCaption !== null
+    property var activeFocusItemForCaption: null
     signal attachmentEditRequested(string expected, int start, int end, string ref, string action, string label)
     property color textColor: "white"
     property color accentColor: "#ff00ff"
@@ -82,6 +84,7 @@ Flickable {
             property bool removeArmed: false
             property string expectedBody: root.sourceBody
             onExpectedBodyChanged: removeArmed=false
+            onRowChanged: removeArmed=false
             color: root.backgroundColor
             border.color: root.accentColor
             Column {
@@ -111,7 +114,10 @@ Flickable {
             }
             Column {
                 id: editControls
-                visible: root.imageEditingEnabled && root.writable
+                visible: root.imageEditingEnabled
+                enabled: root.writable
+                onEnabledChanged: if (!enabled) attachmentCard.removeArmed=false
+                onVisibleChanged: if (!visible) attachmentCard.removeArmed=false
                 anchors.top: imageArea.bottom
                 anchors.topMargin: 4
                 x: 5; width: Math.max(0,parent.width-10)
@@ -125,19 +131,24 @@ Flickable {
                     placeholderText: "Image caption"
                     selectByMouse: true
                     onTextEdited: attachmentCard.removeArmed=false
+                    onActiveFocusChanged: {
+                        if (activeFocus) root.activeFocusItemForCaption=captionInput;
+                        else if (root.activeFocusItemForCaption===captionInput) root.activeFocusItemForCaption=null;
+                    }
+                    Component.onDestruction: if (root.activeFocusItemForCaption===captionInput) root.activeFocusItemForCaption=null
                 }
                 Row {
                     spacing: 4
                     Button {
                         objectName: "notesImageCaptionApply"
                         text: "CAPTION"
-                        enabled: editControls.visible && captionInput.text.trim()!==attachmentCard.row.label
+                        enabled: editControls.visible && editControls.enabled && captionInput.text.trim()!==attachmentCard.row.label
                         onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"caption",captionInput.text)
                     }
                     Button {
                         objectName: "notesImageRemove"
                         text: attachmentCard.removeArmed ? "CONFIRM REMOVE" : "REMOVE"
-                        enabled: editControls.visible
+                        enabled: editControls.visible && editControls.enabled
                         onClicked: {
                             if (!attachmentCard.removeArmed) { attachmentCard.removeArmed=true; return; }
                             attachmentCard.removeArmed=false;

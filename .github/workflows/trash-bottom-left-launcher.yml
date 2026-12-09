@@ -6,6 +6,8 @@ on:
       - shell.qml
       - modules/Trash.qml
       - components/TrashLifecycleActionDeck.qml
+      - components/EnergyProgressBurnSequence.qml
+      - components/EnergyProgressFace.qml
       - components/qmldir
       - widgets/CameraW.qml
       - widgets/CameraCleanupView.qml
@@ -19,6 +21,8 @@ on:
       - shell.qml
       - modules/Trash.qml
       - components/TrashLifecycleActionDeck.qml
+      - components/EnergyProgressBurnSequence.qml
+      - components/EnergyProgressFace.qml
       - components/qmldir
       - widgets/CameraW.qml
       - widgets/CameraCleanupView.qml

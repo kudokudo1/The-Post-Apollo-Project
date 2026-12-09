@@ -5,6 +5,8 @@ on:
     paths:
       - 'modules/PrismDock.qml'
       - 'modules/ProjectorDock.qml'
+      - 'modules/Trash.qml'
+      - 'modules/TomographDock.qml'
       - 'widgets/PrismW.qml'
       - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'
@@ -41,6 +43,8 @@ on:
     paths:
       - 'modules/PrismDock.qml'
       - 'modules/ProjectorDock.qml'
+      - 'modules/Trash.qml'
+      - 'modules/TomographDock.qml'
       - 'widgets/PrismW.qml'
       - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'

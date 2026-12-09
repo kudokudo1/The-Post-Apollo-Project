@@ -126,7 +126,7 @@ test("bulk arming requires explicit filter and never mixes backends",()=>{
  assert.equal(vm.runInContext("armResearchBurnAll()",ctx),false);
  assert.equal(ctx.calls.length,0);
 });
-test("unified Burn screen and opaque filling button remain intact",()=>{
+test("unified Burn screen uses the shared arm and burn presentation",()=>{
  assert.match(qml,/id: researchBurnReview/);
  assert.match(qml,/id: burnSourceFilters/);
  assert.match(qml,/id: researchBurnList/);
@@ -134,11 +134,24 @@ test("unified Burn screen and opaque filling button remain intact",()=>{
  assert.match(qml,/id: burnAllManagedCopiesButton/);
  assert.equal((qml.match(/id: managedResearchBurnConfirm/g)||[]).length,1);
  assert.doesNotMatch(qml,/id: burnAllConfirmMenu/);
- assert.match(qml,/id: researchBurnLoadFill/);
- assert.match(qml,/height: Math\.max\(0, parent\.height - 4\)/);
- assert.match(qml,/id: researchBurnLabelWhite/);
- assert.match(qml,/id: researchBurnLabelClip/);
- assert.match(qml,/color: Colors\.black\s+text: researchBurnFace\.displayedLabel/);
+ // The single-file and bulk routes share the same confirmation face.
+ assert.equal((qml.match(/EnergyProgressBurnSequence\s*\{\s*id: researchBurnFace/g)||[]).length,1);
+ const face=qml.split("id: researchBurnFace")[1].split("id: cancelManagedResearchBurn")[0];
+ for(const binding of [
+  "armed: trashLauncher.researchBurnClickArmed",
+  "armReady: trashLauncher.researchBurnLoadComplete",
+  "armProgress: trashLauncher.researchBurnLoadProgress",
+  "operationStage: trashLauncher.burnUiStage",
+  "verified: trashLauncher.burnReceiptVerified"
+ ]) assert.ok(face.includes(binding),binding);
+ assert.match(qml,/visible: !researchBurnFace\.receiptReady/);
+ assert.match(qml,/visible: researchBurnFace\.receiptReady/);
+ const sequence=fs.readFileSync(path.resolve(__dirname,"../../components/EnergyProgressBurnSequence.qml"),"utf8");
+ assert.match(sequence,/fireMode: "ash-trail"/);
+ assert.match(sequence,/progress: sequence\.armProgress/);
+ assert.match(sequence,/fireMode: "burn-away"/);
+ assert.match(sequence,/caption: sequence\.verifiedResult \? "VERIFIED \/\/ FINISHING"/);
+ assert.doesNotMatch(sequence,/\b(?:confirmBurn|confirmResearchBurn|advanceResearchBurn)\s*\(/);
  assert.match(qml,/idleFillColor: Colors\.black/);
  assert.match(qml,/selectedBorderColor: Colors\.magenta/);
 });

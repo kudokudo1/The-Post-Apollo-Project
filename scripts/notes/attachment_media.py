@@ -12,7 +12,7 @@ def reject():
 
 def png(raw):
     if not raw.startswith(b"\x89PNG\r\n\x1a\n"): reject()
-    pos=8; data=[]; dims=None; ended=False
+    pos=8; data=[]; dims=None; ended=False; closed_data=False; metadata=set()
     while pos<len(raw):
         if pos+12>len(raw): reject()
         n,kind=struct.unpack(">I4s",raw[pos:pos+8])
@@ -24,7 +24,21 @@ def png(raw):
             w,h,depth,color,comp,filt,inter=struct.unpack(">IIBBBBB",chunk)
             if not (0<w<=MAX_DIM and 0<h<=MAX_DIM and depth==8 and color in (2,6) and comp==filt==inter==0): reject()
             dims=(w,h,3 if color==2 else 4)
-        elif kind==b"IDAT" and dims and not ended: data.append(chunk)
+        elif kind==b"IDAT" and dims and not ended and not closed_data: data.append(chunk)
+        elif kind in (b"sRGB",b"gAMA",b"cHRM",b"pHYs",b"sBIT",b"tIME") and dims and not ended:
+            # Bounded standard metadata; no compressed profiles, text,
+            # animation, or unknown chunk types.
+            if kind in metadata: reject()
+            metadata.add(kind)
+            if data:
+                if kind!=b"tIME": reject()
+                closed_data=True
+            if kind==b"sRGB" and (n!=1 or chunk[0]>3): reject()
+            if kind==b"gAMA" and (n!=4 or int.from_bytes(chunk,"big")==0): reject()
+            if kind==b"cHRM" and n!=32: reject()
+            if kind==b"pHYs" and (n!=9 or chunk[8]>1): reject()
+            if kind==b"sBIT" and (n!=dims[2] or any(v<1 or v>8 for v in chunk)): reject()
+            if kind==b"tIME" and (n!=7 or not 1<=chunk[2]<=12 or not 1<=chunk[3]<=31 or chunk[4]>23 or chunk[5]>59 or chunk[6]>60): reject()
         elif kind==b"IEND" and dims and data and n==0 and pos==len(raw): ended=True
         else: reject()
     if not ended: reject()

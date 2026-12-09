@@ -6,7 +6,6 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
-    "modules/HyperVoice.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/FinanceW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CameraW.qml": ("CrossCloseButton {", "onCloseRequested: camera.menuOpen = false"),
     "widgets/CompanyNetworkW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
@@ -95,32 +94,6 @@ for record in remaining:
 
 print("CloseButton cross-widget migration contracts: PASS")
 
-# These two header exits inherit the shared glyph and red recipe without overrides.
-for path, name in (("modules/HyperVoice.qml", "Cherry"),):
-    source = (ROOT / path).read_text(encoding="utf-8")
-    block = re.search(r"(?<!\w)CrossCloseButton\s*\{([^}]+)\}", source).group(1)
-    assert f'Accessible.name: "Close {name}"' in block
-    assert "onCloseRequested: root.menuOpen = false" in block
-    assert not re.search(r"(?m)^\s*(?:label\w*|\w*Color|destructive|redActionFace)\s*:", block)
-    assert not re.search(r'(?m)^\s*CloseButton\s*\{', source)
-assert 'label: "×"' not in (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")
-
-# Tesseract resizes the same corner-anchored surface; the exit stays separate.
-for path, cube, close, compact_w, compact_h in (
-    ("modules/HyperVoice.qml", "cherryResizeCube", "cherryCloseButton", 562, 440),
-):
-    source = (ROOT / path).read_text(encoding="utf-8")
-    assert source.count("ResizeCubeButton {") == 1
-    assert source.index("id: " + cube) < source.index("id: " + close)
-    assert "managementEnabled: true" in source
-    assert 'property string chassisLevel: "compact"' in source
-    assert "ChassisPolicy.step(chassisLevel, delta)" in source
-    assert '(delta > 0 && canGrow) || (delta < 0 && canShrink)' in source
-    assert f'chassisLevel === "compact" ? {compact_w}' in source
-    assert f'chassisLevel === "compact" ? {compact_h}' in source
-    assert cube + ".width - " + close + ".width - 2 * parent.spacing" in source
-    assert source.count("PanelWindow {") == 1
-
 # DW5a uses the canonical frame's single shared header instead of duplicating controls.
 tomograph = (ROOT / "widgets/TomographW.qml").read_text(encoding="utf-8")
 chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
@@ -131,3 +104,13 @@ assert "CrossCloseButton {" not in tomograph and "ResizeCubeButton {" not in tom
 assert chrome.count("CrossCloseButton {") == 1 and chrome.count("ResizeCubeButton {") == 1
 assert 'chassisLevel === "compact" ? 420' in tomograph
 assert 'chassisLevel === "compact" ? 360' in tomograph
+
+# DW5b: Cherry inherits the same close and resize controls and preserves its dock.
+cherry = (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")
+assert "managed: true" in cherry and "managedBodyItem: cherryBody" in cherry
+assert "onManagedCloseRequested: root.menuOpen = false" in cherry
+assert cherry.count("PanelWindow {") == 1
+assert "CrossCloseButton {" not in cherry and "ResizeCubeButton {" not in cherry
+assert 'chassisLevel === "compact" ? 562' in cherry
+assert 'chassisLevel === "compact" ? 440' in cherry
+assert 'label: "×"' not in cherry

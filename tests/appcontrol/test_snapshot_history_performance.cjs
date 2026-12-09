@@ -307,14 +307,15 @@ test('mini graph lookup preserves old scan results and rebuilds on snapshot repl
     const start = graph.indexOf('    function sourceItem(entry) {');
     const end = graph.indexOf('    // Hidden state', start);
     assert.ok(start >= 0 && end > start);
-    const create = new Function('rows', 'count', graph.slice(start, end) + `
+    const create = new Function('rows', 'count', 'demand', graph.slice(start, end) + `
         const circularMiniEnabled = false;
         const originalIdentity = persistentIdentity;
         persistentIdentity = function(entry) {
             count.calls++;
             return originalIdentity(entry);
         };
-        const miniTaskLookup = buildMiniTaskLookup(rows);
+        const sharedMiniController = null, taskRows = rows;
+        const miniTaskLookup = demand === false ? null : buildMiniTaskLookup(rows);
         return { resolve: liveTaskForMiniGraph, identity: originalIdentity,
                  entryIdentity: identityForEntry, source: sourceItem };
     `);
@@ -374,7 +375,14 @@ test('mini graph lookup preserves old scan results and rebuilds on snapshot repl
     const stale = favorite(first, 'brave');
     assert.equal(updated.resolve(stale), replacement[0]);
     assert.equal(indexed.resolve(stale), first);
-    assert.match(graph, /readonly property var miniTaskLookup: sharedMiniController\s*\? sharedMiniController\.miniTaskLookup : buildMiniTaskLookup\(taskRows\)/);
+    const hiddenCount = {calls:0};
+    const hidden = create(rows, hiddenCount, false);
+    assert.equal(hiddenCount.calls,0,'hidden index construction skipped');
+    for (const entry of entries)
+        assert.equal(hidden.resolve(entry),oldScan(entry,rows,hidden));
+    const hiddenReplacement = create(replacement,{calls:0},false);
+    assert.equal(hiddenReplacement.resolve(stale),replacement[0]);
+    assert.match(graph, /readonly property var miniTaskLookup: sharedMiniController\s*\? sharedMiniController\.miniTaskLookup\s*:\s*miniLookupDemand \? buildMiniTaskLookup\(taskRows\) : null/);
     const store=fs.readFileSync(path.join(root, 'services/kill/KillStore.qml'), 'utf8');
     assert.match(store, /readonly property var rows:\s*sampler\.rows/);
     assert.match(store, /TaskGraphController\s*\{\s*id: graph[\s\S]*?taskRows:\s*root\.rows\s*\}/);

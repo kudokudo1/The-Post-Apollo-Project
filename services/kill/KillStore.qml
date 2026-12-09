@@ -682,6 +682,7 @@ Scope {
 
     TaskGraphController {
         id: graph
+        miniLookupDemand: root.graphVisible
         circularMiniEnabled: root.circularMiniCandidateEnabled
         presentationState: histories
         telemetry: sampler

@@ -114,7 +114,7 @@ test('explicit Favorite wrapper preserves identity across reuse, ordinary reader
   const readers=source.indexOf('    function miniCpuHistoryByIdentity('),end=source.indexOf('    function miniHunterHistoryForEntry(',readers);
   const readApi=new Function('rows','bank','api',
     'const circularMiniEnabled=true;'+source.slice(from,until)+
-    'const miniTaskLookup=buildMiniTaskLookup(rows);'+
+    'const sharedMiniController=null,taskRows=rows;const miniTaskLookup=buildMiniTaskLookup(rows);'+
     'const circularProcessHistory=(r,m)=>api.readProcess(bank,r,m);'+
     'const circularFavoriteHistory=id=>api.readFavorite(bank,id);'+source.slice(readers,end)+
     'return {miniCpuHistory,liveTaskForMiniGraph};');

@@ -298,7 +298,47 @@ ShellRoot {
             && !after.usage.appControl.selectionRetained && !after.usage.cpuPlus.selectionRetained;
     }
 
+    function verifyTelemetryAccounting() {
+        const store=first.store;
+        const primary=store.telemetry, detail=store.cpuDetailTelemetry;
+        if (store.collectionEnabled || primary===detail) return false;
+        const initial=store.telemetryResourceUsage();
+        if (initial.status!=="observed" || initial.usage.primary.rowCount!==0
+                || initial.usage.cpuDetail.rowCount!==0
+                || initial.usage.primary.snapshot.present
+                || initial.usage.primary.heapBytes!==null) return false;
+        // Synthetic counters and completed stream text only; no process launch.
+        primary.snapshotCpuSamples=({"pid:4321:10":{ticks:20}});
+        primary.snapshotIoSamples=({"pid:4321:10":{read:30,write:40}});
+        primary.miniCpuSamples=({"pid:4321:10":{ticks:20}});
+        primary.snapshotSettlement=primary.newAcquisitionSettlement();
+        primary.recordAcquisitionEvent(primary.snapshotSettlement,"stdout","abc",0);
+        detail.detailProbeRequest=({pid:4322,startTicks:20});
+        const observed=store.telemetryResourceUsage();
+        const valid=observed.usage.primary.snapshotCpuEntries===1
+            && observed.usage.primary.snapshotIoEntries===1
+            && observed.usage.primary.miniCpuEntries===1
+            && observed.usage.primary.snapshot.stdoutUnits===3
+            && observed.usage.cpuDetail.snapshotCpuEntries===0
+            && observed.usage.cpuDetail.detailRequestFields===2
+            && observed.usage.primary.collectorBufferBytes===null;
+        primary.snapshotCpuSamples=({});
+        primary.snapshotIoSamples=({});
+        primary.miniCpuSamples=({});
+        primary.snapshotSettlement=null;
+        detail.detailProbeRequest=({});
+        const after=store.telemetryResourceUsage();
+        return valid && after.usage.primary.snapshotCpuEntries===0
+            && !after.usage.primary.snapshot.present
+            && after.usage.cpuDetail.detailRequestFields===0;
+    }
+
     function verifyStore() {
+        if (!verifyTelemetryAccounting()) {
+            console.error("KILL_STORE_NATIVE_FAIL telemetry accounting");
+            Qt.quit();
+            return;
+        }
         if (!verifyDetailAccounting()) {
             console.error("KILL_STORE_NATIVE_FAIL detail accounting");
             Qt.quit();

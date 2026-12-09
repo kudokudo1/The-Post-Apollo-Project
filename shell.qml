@@ -1798,6 +1798,7 @@ PanelWindow {
         todoStorage: ApolloHubTodoStore.storageState
         notesStorage: ApolloHubNotesStore.storageState
         notesAttachmentBusy: ApolloHubNotesStore.attachmentBusy
+        placeStorage: PlaceRegistry.storageState
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
         killEnabled: KillBackend.KillStore.collectionEnabled

@@ -200,8 +200,8 @@ Rectangle {
                         color: terminal.sky
                                ? terminal.sky.iconColor(terminal.sky.conditionState.color)
                                : Colors.orange
-                        visible: !terminal.currentReady || !terminal.sky
-                                 || terminal.sky.currentCelestialMode==="weather"
+                        visible: !w1Artwork0.available && (!terminal.currentReady || !terminal.sky
+                                 || terminal.sky.currentCelestialMode==="weather")
                     }
                     WeatherCelestialGlyph {
                         id: originalCelestialGlyph
@@ -219,8 +219,16 @@ Rectangle {
                         ink: terminal.sky
                              ? terminal.sky.iconColor(terminal.sky.conditionState.color)
                              : Colors.orange
-                        visible: terminal.currentReady && terminal.sky
-                                 && terminal.sky.currentCelestialMode!=="weather"
+                        visible: !w1Artwork0.available && (terminal.currentReady && terminal.sky
+                                 && terminal.sky.currentCelestialMode!=="weather")
+                    }
+                    WeatherCandidateArtwork {
+                        id: w1Artwork0
+                        anchors.fill: parent
+                        conditionState: terminal.currentReady && terminal.sky ? terminal.sky.conditionState : null
+                        reading: terminal.sky ? terminal.sky.weatherService : null
+                        cycle: terminal.sky ? terminal.sky.skyCycle : null
+                        legacyMode: terminal.sky ? terminal.sky.currentCelestialMode : "weather"
                     }
                 }
                 SafeDropShadow {
@@ -502,7 +510,7 @@ Rectangle {
                                             text: hour.forecastState.icon
                                             font.pixelSize: Math.max(40,hourGlyph.width+7)
                                             color: terminal.ink(hour.entry)
-                                            visible: hour.art==="weather"
+                                            visible: !w1Artwork1.available && (hour.art==="weather")
                                         }
                                         WeatherCelestialGlyph {
                                             anchors.centerIn: parent
@@ -515,7 +523,15 @@ Rectangle {
                                             solar: hour.cycle.solar
                                             moonPhase: hour.cycle.moonPhase
                                             ink: terminal.ink(hour.entry)
-                                            visible: hour.art!=="weather"
+                                            visible: !w1Artwork1.available && (hour.art!=="weather")
+                                        }
+                                        WeatherCandidateArtwork {
+                                            id: w1Artwork1
+                                            anchors.fill: parent
+                                            conditionState: hour.forecastState
+                                            reading: hour.entry
+                                            cycle: hour.cycle
+                                            legacyMode: hour.art
                                         }
                                     }
                                     GohuText {
@@ -644,7 +660,7 @@ Rectangle {
                                 text: day.dayState.icon
                                 font.pixelSize: Math.max(34,dayGlyph.width+5)
                                 color: terminal.ink(day.entry)
-                                visible: day.art==="weather"
+                                visible: !w1Artwork2.available && (day.art==="weather")
                             }
                             WeatherCelestialGlyph {
                                 anchors.centerIn: parent
@@ -656,7 +672,15 @@ Rectangle {
                                 solar: day.cycle.solar
                                 moonPhase: day.cycle.moonPhase
                                 ink: terminal.ink(day.entry)
-                                visible: day.art!=="weather"
+                                visible: !w1Artwork2.available && (day.art!=="weather")
+                            }
+                            WeatherCandidateArtwork {
+                                id: w1Artwork2
+                                anchors.fill: parent
+                                conditionState: day.dayState
+                                reading: day.entry
+                                cycle: day.cycle
+                                legacyMode: day.art
                             }
                         }
                         Column {

@@ -205,7 +205,7 @@ Rectangle {
                         text: panel.iconText(panel.currentState)
                         font.pixelSize: Math.min(156,currentIcon.width * 1.34)
                         color: panel.ink(panel.currentState.color)
-                        visible: panel.currentArt==="weather"
+                        visible: !w1Artwork0.available && (panel.currentArt==="weather")
                     }
                     WeatherCelestialGlyph {
                         anchors.centerIn: parent
@@ -217,7 +217,15 @@ Rectangle {
                         moonPhase: panel.observationCycle.moonPhase
                         weatherKind: WeatherCyclePolicy.nightKind(panel.currentState)
                         ink: panel.ink(panel.currentState.color)
-                        visible: panel.currentArt!=="weather"
+                        visible: !w1Artwork0.available && (panel.currentArt!=="weather")
+                    }
+                    WeatherCandidateArtwork {
+                        id: w1Artwork0
+                        anchors.fill: parent
+                        conditionState: panel.currentReady ? panel.currentState : null
+                        reading: panel.weatherService
+                        cycle: panel.observationCycle
+                        legacyMode: panel.currentArt
                     }
                 }
                 GohuText {
@@ -419,7 +427,7 @@ Rectangle {
                                 text: panel.iconText(hour.state)
                                 font.pixelSize: Math.min(54,hourIcon.width + 5)
                                 color: panel.ink(hour.state.color)
-                                visible: hour.art==="weather"
+                                visible: !w1Artwork1.available && (hour.art==="weather")
                             }
                             WeatherCelestialGlyph {
                                 anchors.centerIn: parent
@@ -430,7 +438,15 @@ Rectangle {
                                 moonPhase: hour.cycle.moonPhase
                                 weatherKind: WeatherCyclePolicy.nightKind(hour.state)
                                 ink: panel.ink(hour.state.color)
-                                visible: hour.art!=="weather"
+                                visible: !w1Artwork1.available && (hour.art!=="weather")
+                            }
+                            WeatherCandidateArtwork {
+                                id: w1Artwork1
+                                anchors.fill: parent
+                                conditionState: hour.state
+                                reading: hour.entry
+                                cycle: hour.cycle
+                                legacyMode: hour.art
                             }
                         }
                         GohuText {
@@ -537,7 +553,7 @@ Rectangle {
                             text: panel.iconText(day.state)
                             font.pixelSize: Math.min(40,22 + panel.expansion * 0.11)
                             color: panel.ink(day.state.color)
-                            visible: day.art==="weather"
+                            visible: !w1Artwork2.available && (day.art==="weather")
                         }
                         WeatherCelestialGlyph {
                             anchors.fill: parent
@@ -546,7 +562,15 @@ Rectangle {
                             moonPhase: day.cycle.moonPhase
                             weatherKind: WeatherCyclePolicy.nightKind(day.state)
                             ink: panel.ink(day.state.color)
-                            visible: day.art!=="weather"
+                            visible: !w1Artwork2.available && (day.art!=="weather")
+                        }
+                        WeatherCandidateArtwork {
+                            id: w1Artwork2
+                            anchors.fill: parent
+                            conditionState: day.state
+                            reading: day.entry
+                            cycle: day.cycle
+                            legacyMode: day.art
                         }
                     }
                     Column {

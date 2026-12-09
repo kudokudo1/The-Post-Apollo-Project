@@ -65,6 +65,7 @@ PanelWindow {
         objectName: "projectorDockSpectralRear"
         anchors.fill: projectorButton
         z: -2
+        rearDock: true
         opacity: projectorDock.menuOpen ? 0.86 : projectorButton.pressed
             ? 0.60 : projectorButton.hovered ? 0.50 : 0.40
     }

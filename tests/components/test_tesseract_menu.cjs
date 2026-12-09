@@ -107,3 +107,18 @@ test("Tomograph and Cherry mount the shared owner-bound Tesseract menu",()=>{
         assert.equal((s.match(/TesseractMenu\s*\{/g)||[]).length,1);
     }
 });
+
+test("DW1 default widget composes existing presentation without acquiring window or service authority",()=>{
+    const s=file("components/DefaultWidgetFrame.qml");
+    for (const name of ["WindowPanelFrame","SoulButton","SoulPopup","ReloadButton","ResizeCubeButton","CrossCloseButton","TesseractMenu"]) assert.match(s,new RegExp("\\b"+name+"\\s*\\{"));
+    assert.match(s,/default property alias widgetContent: body.data/);
+    assert.match(s,/contentData: \[/);
+    assert.match(s,/property bool reloadSupported: false/);
+    assert.match(s,/visible: root.reloadSupported/);
+    assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
+    assert.match(s,/sizeRequested\(level\)/);
+    assert.match(s,/currentSize: root.currentSize/);
+    assert.match(s,/onContextActiveChanged: if \(!contextActive\)/);
+    assert.doesNotMatch(s,/\b(?:PanelWindow|Process|FileView|Timer|WidgetGeometryStore)\s*\{/);
+    assert.match(file("components/qmldir"),/DefaultWidgetFrame 1.0 DefaultWidgetFrame.qml/);
+});

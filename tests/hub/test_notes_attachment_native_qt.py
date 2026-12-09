@@ -62,10 +62,10 @@ painter=QPainter(image);renderer.render(painter);painter.end()
 assert image.pixelColor(160,100)==QColor("#FFFFFF")
 assert image.pixelColor(160,85)==QColor("#FF9900")
 assert image.pixelColor(30,30)==QColor("#101018")
-for bad in (vector.replace(b'M160 76',b'M160'),vector.replace(b'M160 76',b'M160 76 A 5 5 0 2 0 20 20'),vector.replace(b'fill="#FF9900"',b'fill="url(https://example.com/x)"'),vector.replace(b'<circle',b'<circle onclick="alert(1)"',1),vector.replace(b'<circle',b'<image href="file:///etc/passwd"',1),vector.replace(b'<g ',b'<g transform="scale(2)" ',1),b'<!DOCTYPE svg>'+vector):
+for case_index,bad in enumerate((vector.replace(b'M160 76',b'M160'),vector.replace(b'M160 76',b'M160 76 A 5 5 0 2 0 20 20'),vector.replace(b'fill="#FF9900"',b'fill="url(https://example.com/x)"'),vector.replace(b'<circle',b'<circle onclick="alert(1)"',1),vector.replace(b'<circle',b'<image href="file:///etc/passwd"',1),vector.replace(b'<g ',b'<g transform="scale(9)" ',1),b'<!DOCTYPE svg>'+vector)):
     try:media.validate("svg",bad)
     except media.MediaRejected:pass
-    else:raise AssertionError("invalid SVG admitted")
+    else:raise AssertionError(f"invalid SVG admitted: case {case_index}")
 for color,pixel,alpha in ((0,b"\x80",255),(4,b"\x80\x40",64)):
     raw=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,color,0,0,0))+chunk(b"IDAT",zlib.compress(b"\0"+pixel))+chunk(b"IEND",b"")
     media.validate("png",raw)

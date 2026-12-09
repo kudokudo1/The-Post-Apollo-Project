@@ -44,7 +44,23 @@ for needle in (
     assert needle in policy, "Missing Notes model contract: "+needle
 
 assert "singleton ApolloHubNotesStore 1.0 ApolloHubNotesStore.qml" in qmdir
-assert "ApolloHubNotesStore" not in shell
+# TM6b (#3415) explicitly observes two scalar properties from the
+# existing singleton. Permit those exact bindings, not arbitrary access.
+notes_observation_bindings = {
+    "notesStorage: ApolloHubNotesStore.storageState",
+    "notesAttachmentBusy: ApolloHubNotesStore.attachmentBusy",
+}
+notes_shell_lines = [line.strip() for line in shell.splitlines() if "ApolloHubNotesStore" in line]
+assert len(notes_shell_lines)==len(notes_observation_bindings)
+assert set(notes_shell_lines)==notes_observation_bindings
+tomograph_shell = shell.split("    TomographW {",1)[1].split("    // Projector remains",1)[0]
+assert all(binding in tomograph_shell for binding in notes_observation_bindings)
+tomograph=(ROOT/"widgets/TomographW.qml").read_text()
+assert "property var notesStorage: null" in tomograph
+assert "property var notesAttachmentBusy: null" in tomograph
+assert "ApolloHubNotesStore" not in tomograph
+# The observer has no document access and introduces no second writer.
+# Singleton initialization timing is a separate runtime qualification.
 assert "ApolloHubNotesStore" not in todo
 assert "apollo-hub-notes-v1.json" not in todo
 assert 'apollo-hub-todo-v1.json' not in store

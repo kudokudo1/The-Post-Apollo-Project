@@ -1680,6 +1680,8 @@ PanelWindow {
 
         DockButton {
             id: trashButton
+            borderEnabled: true
+            normalBorderColor: Colors.green
             x: 15
             y: trashArea.height - 60
             width: 50

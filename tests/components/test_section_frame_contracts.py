@@ -189,7 +189,7 @@ for text_value, needle, message in (
     (GIT_HISTORY, "root.queryHasFilters()\n                                ? Colors.green\n                                : Colors.cyan\n                            inset: 6", "history query summary shell"),
     (GIT_HISTORY, "width: parent.width - 478\n                    height: parent.height\n                    fillColor: Colors.black\n                    borderWidth: 1\n                    borderColor: Colors.cyan\n                    inset: 8", "history recovery shell"),
     (GIT_HISTORY, "width: 360\n                    height: parent.height\n                    fillColor: Colors.dark\n                    borderWidth: 1\n                    borderColor: Colors.orange\n                    inset: 8", "history compare shell"),
-    (GITHUB_WORK_ITEMS, "height: 54\n            fillColor: Colors.dark\n            borderWidth: 1\n            borderColor: Colors.cyan\n            inset: 8", "work items header shell"),
+    (GITHUB_WORK_ITEMS, "height: root.isPulls && !root.showProjectControls ? 30 : 54\n            fillColor: Colors.dark\n            borderWidth: 1\n            borderColor: Colors.cyan\n            inset: 8", "work items header shell"),
     (GIT_REBASE, "rebaseService.lastError\n                ? Colors.red\n                : rebaseService.armed\n                ? Colors.orange\n                : Colors.cyan\n            inset: 7", "interactive rebase status shell"),
     (GIT_REBASE, "width: parent.width - Math.floor(parent.width * 0.57) - 8\n                height: parent.height\n                fillColor: Colors.black\n                borderWidth: 1\n                borderColor: Colors.magenta\n                inset: 8", "interactive rebase control shell"),
 ):

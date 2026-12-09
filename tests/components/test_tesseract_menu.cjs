@@ -98,8 +98,8 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
 });
 
-test("Tomograph and Cherry mount the shared owner-bound Tesseract menu",()=>{
-    for (const [path,id,name] of [["widgets/TomographW.qml","tomograph","TOMOGRAPH"],["modules/HyperVoice.qml","cherry","CHERRY"]]) {
+test("Cherry mounts the shared owner-bound Tesseract menu",()=>{
+    for (const [path,id,name] of [["modules/HyperVoice.qml","cherry","CHERRY"]]) {
         const s=file(path);
         assert.ok(s.includes("id: "+id+"TesseractMenu"));
         assert.ok(s.includes('widgetName: "'+name+'"'));
@@ -170,4 +170,21 @@ test("DW4 uses acknowledged lifecycle and persistence state with explicit owner 
     assert.match(s,/replaceOtherOutput === root.persistenceDeferred/);
     for (const p of ["keepOpen","startupReopen","persistenceReadout","persistenceDeferred"])
         assert.match(s,new RegExp(p+": root\\."+p));
+});
+
+test("DW5a Tomograph uses canonical managed chrome without duplicating window or body",()=>{
+    const t=file("widgets/TomographW.qml"), f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    assert.match(t,/managed: true/);
+    assert.match(t,/managedBodyItem: tomographBody/);
+    assert.match(t,/parent: panel.managedBodyHost/);
+    assert.match(f,/externalBody: panelFrame.managedBodyItem/);
+    assert.match(c,/active: !root.externalBody/);
+    assert.match(t,/onSizeRequested: level => root.requestChassisLevel\(level\)/);
+    assert.match(t,/positionLocked: root.positionLocked/);
+    assert.match(t,/dimensionLocked: root.dimensionLocked/);
+    assert.match(t,/if \(!menuOpen \|\| dimensionLocked/);
+    assert.match(t,/screen.name !== output/);
+    assert.match(t,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
+    assert.doesNotMatch(t,/\b(?:TesseractMenu|CrossCloseButton|ResizeCubeButton)\s*\{/);
+    assert.equal((t.match(/PanelWindow\s*\{/g)||[]).length,1);
 });

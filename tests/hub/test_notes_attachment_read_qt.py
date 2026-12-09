@@ -247,3 +247,24 @@ item.setProperty("sourceBody","")
 QTest.qWait(100)
 assert not [x for x in walk(item) if x.objectName()=="notesReadAttachmentImage"]
 print("R2 final: 32 large-image preview occurrences, aspect ratio and detached source release PASS")
+
+# Check portrait and all admitted rectangular SVG dimension forms.
+for kind,raw,w,h in [
+    ("png",raw,4096,2048),
+    ("svg",b'<svg xmlns="http://www.w3.org/2000/svg" width="100px" height="200px"><rect width="100" height="200" fill="#00D8D8"/></svg>',100,200),
+    ("svg",b'<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200"><rect width="800" height="200" fill="#00D8D8"/></svg>',800,200),
+]:
+    ref="asset:"+hashlib.sha256(raw).hexdigest()+"."+kind
+    item.setProperty("sourceBody","![Ratio]("+ref+")")
+    item.setProperty("attachmentReceipts",{ref:{"ref":ref,"bytes":len(raw),"base64":base64.b64encode(raw).decode()}})
+    for _ in range(80):
+        QTest.qWait(50)
+        preview=control("notesReadAttachmentImage")
+        if preview.property("visible"):break
+    assert preview.property("visible"),kind
+    size=preview.property("sourceSize")
+    scale=min(1,640/max(w,h))
+    assert (size.width(),size.height())==(round(w*scale),round(h*scale)),size
+    assert abs(preview.height()-min(320,preview.width()*h/w))<1
+    assert abs(preview.property("paintedWidth")/preview.property("paintedHeight")-w/h)<0.02
+print("R2 final: bounded rectangular PNG and SVG preview dimensions and painted aspect ratio PASS")

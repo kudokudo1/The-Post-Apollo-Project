@@ -176,3 +176,34 @@ test('actual normalizer excludes estimated CPU and unbracketed census RSS',()=>{
   o=normalize({...row,cpuCoreQuality:'estimated'},true).observations;
   assert.equal(o['cpu.process.core'],null);assert.equal(o['memory.process.rss'],null);
 });
+
+test('admission precedes normalization; stale, duplicate and ambiguous samples do no normalization work',()=>{
+  const bank=bankApi.create(4);
+  let calls=0;
+  const normalize=row=>{calls++;return sample(row,row.raw);};
+  const raw=(row,n)=>({...row,raw:n});
+  assert.equal(bankApi.appendBatch(bank,[a,b],[raw(a,1),raw(b,2),raw(reused,99),null],[],1,normalize),true);
+  assert.equal(calls,2);
+  assert.deepEqual(bankApi.readProcess(bank,a,'cpu'),[1]);
+  assert.equal(bankApi.appendBatch(bank,[a,b],[raw(a,99)],[],1,normalize),false);
+  assert.equal(calls,2);
+  assert.equal(bankApi.appendBatch(bank,[a,b],[raw(a,3),raw(a,4),raw(b,5)],[],2,normalize),true);
+  assert.equal(calls,3);
+  assert.deepEqual(bankApi.readProcess(bank,a,'cpu'),[]);
+  assert.deepEqual(bankApi.readProcess(bank,b,'cpu'),[2,5]);
+  assert.equal(bankApi.appendBatch(bank,[a,reused],[raw(a,6),raw(reused,7)],[],3,normalize),true);
+  assert.equal(calls,3);
+});
+test('streamed normalization preserves eager path state over churn and wrap',()=>{
+  const eager=bankApi.create(48),lazy=bankApi.create(48);
+  for(let n=1;n<=200;n++){
+    const live=n%7===0?[reused,b]:[a,b];
+    const raw=live.map((row,i)=>({...row,raw:n+i}));
+    if(n%11===0)raw.push({...raw[0]});
+    const normalize=row=>sample(row,row.raw);
+    const selected=n%7===0?[a]:[];
+    assert.equal(bankApi.appendBatch(eager,live,raw.map(normalize),selected,n),true);
+    assert.equal(bankApi.appendBatch(lazy,live,raw,selected,n,normalize),true);
+    assert.deepEqual(lazy,eager);
+  }
+});

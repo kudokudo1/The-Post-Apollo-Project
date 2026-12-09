@@ -264,12 +264,12 @@ Item {
     hoverDockGlowColor: Colors.magenta
     pressedDockGlowColor: Colors.magenta
 
-    // The front perimeter follows the exact clef palette independently of
-    // the rear/wide dock shadows. Preserve the canonical magenta open state.
-    normalBorderGlowColor: frontAccentColor
-    hoverBorderGlowColor: frontAccentColor
-    pressedBorderGlowColor: frontAccentColor
-    openBorderGlowColor: frontAccentColor
+    // The front perimeter follows the bright clef illumination, not its ink.
+    // Preserve orange idle and the canonical magenta open state.
+    normalBorderGlowColor: artworkAccentColor
+    hoverBorderGlowColor: artworkAccentColor
+    pressedBorderGlowColor: artworkAccentColor
+    openBorderGlowColor: artworkAccentColor
 
     // Do not texture-sample the entire mark or the animated CAVA spectrum.
     // Each static glyph has its own source-attached glow below the artwork.

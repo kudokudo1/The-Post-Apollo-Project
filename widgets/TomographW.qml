@@ -31,6 +31,14 @@ PanelWindow {
     property bool selectionExpired: false
     readonly property double oldestSequence: historyCount ? historySequence-historyCount+1 : 0
     property bool historyView: false
+    property string historyFilter: "ALL"
+    readonly property var historyFilters: History.filters()
+    function selectHistoryFilter(filter) {
+        if (historyFilters.indexOf(filter)<0 || historyFilter===filter) return;
+        historyFilter=filter;
+        if (selectedEvent && !History.matches(selectedEvent,filter)) selectedEvent=null;
+        selectionExpired=false;
+    }
     function recordActivity(id, value) {
         if (activityBank && History.append(activityBank, id, value, Date.now())) {
             historyCount = activityBank.size;
@@ -42,15 +50,15 @@ PanelWindow {
         }
     }
     function selectHistoryGroup(group) {
-        selectedEvent = activityBank ? History.groupEvent(activityBank, group) : null;
+        selectedEvent = activityBank ? History.filteredGroup(activityBank, group, historyFilter) : null;
         selectionExpired = false;
     }
     function stepHistory(direction) {
-        const event = History.stepEvent(activityBank, selectedEvent ? selectedEvent.sequence : 0, direction);
+        const event = History.filteredStep(activityBank, selectedEvent ? selectedEvent.sequence : 0, direction, historyFilter);
         if (event) { selectedEvent = event; selectionExpired = false; }
     }
     function selectLatest() {
-        selectedEvent = History.eventAt(activityBank, historySequence);
+        selectedEvent = History.filteredStep(activityBank, 0, -1, historyFilter);
         selectionExpired = false;
     }
     Component.onCompleted: {
@@ -154,12 +162,47 @@ PanelWindow {
                 visible: active
                 sourceComponent: Component {
                     Column {
+                        id: activityPage
                         spacing: 4
+                        // Sequence is the explicit invalidation signal for the mutable ring.
+                        readonly property var summary: {
+                            const revision = root.historySequence;
+                            return History.filterSummary(root.activityBank, root.historyFilter);
+                        }
+                        Flickable {
+                            width: parent.width
+                            height: 26
+                            clip: true
+                            flickableDirection: Flickable.HorizontalFlick
+                            boundsBehavior: Flickable.StopAtBounds
+                            contentWidth: historyFilterButtons.implicitWidth
+                            contentHeight: height
+                            Row {
+                                id: historyFilterButtons
+                                spacing: 4
+                                Repeater {
+                                    model: root.historyFilters
+                                    delegate: ActionButton {
+                                        required property string modelData
+                                        width: Math.max(44,modelData.length*7+12)
+                                        height: 26
+                                        label: modelData
+                                        accentColor: Colors.cyan
+                                        selected: root.historyFilter===modelData
+                                        acceptedButtons: Qt.LeftButton
+                                        onLeftClicked: root.selectHistoryFilter(modelData)
+                                    }
+                                }
+                            }
+                        }
                         TomographActivityDial {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.max(0,Math.min(parent.width,parent.height-90))
+                            width: Math.max(0,Math.min(parent.width,parent.height-120))
                             height: width
                             count: root.historyCount
+                            matchingCount: activityPage.summary.count
+                            matchingGroups: activityPage.summary.groups
+                            filterLabel: root.historyFilter
                             sequence: root.historySequence
                             selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
                             onSlotGroupRequested: function(group) { root.selectHistoryGroup(group) }
@@ -172,7 +215,7 @@ PanelWindow {
                                 width: 44; height: 28
                                 label: "<"
                                 accentColor: Colors.yellow
-                                enabled: root.historyCount > 0 && (!root.selectedEvent || root.selectedEvent.sequence > root.oldestSequence)
+                                enabled: activityPage.summary.count > 0 && (!root.selectedEvent || root.selectedEvent.sequence > activityPage.summary.first)
                                 onLeftClicked: root.stepHistory(-1)
                             }
                             GohuText {
@@ -188,14 +231,14 @@ PanelWindow {
                                 width: 44; height: 28
                                 label: ">"
                                 accentColor: Colors.yellow
-                                enabled: root.historyCount > 0 && (!root.selectedEvent || root.selectedEvent.sequence < root.historySequence)
+                                enabled: activityPage.summary.count > 0 && (!root.selectedEvent || root.selectedEvent.sequence < activityPage.summary.last)
                                 onLeftClicked: root.stepHistory(1)
                             }
                             ActionButton {
                                 width: 74; height: 28
                                 label: "LATEST"
                                 accentColor: Colors.cyan
-                                enabled: root.historyCount > 0
+                                enabled: activityPage.summary.count > 0
                                 onLeftClicked: root.selectLatest()
                             }
                         }
@@ -207,7 +250,7 @@ PanelWindow {
                             font.pixelSize: 11
                             text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
                                 + "\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
-                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
+                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : activityPage.summary.count===0 ? "NO MATCHING EVENTS" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
                         }
                     }
                 }

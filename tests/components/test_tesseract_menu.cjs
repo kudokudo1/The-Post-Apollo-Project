@@ -153,3 +153,21 @@ test("DW3 lock requests are owner-bound and independently gate geometry",()=>{
     assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
     assert.doesNotMatch(f,/\b(?:positionLocked|dimensionLocked)\s*=(?!=)/);
 });
+
+test("DW4 uses acknowledged lifecycle and persistence state with explicit owner requests",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    for (const source of [f,s]) {
+        for (const p of ["lifecycleSupported","keepOpen","startupReopen","persistenceSupported","persistenceAvailable","persistenceDeferred"])
+            assert.match(source,new RegExp("property bool "+p+": false"));
+        assert.doesNotMatch(source,/\b(?:keepOpen|startupReopen)\s*=(?!=)/);
+        assert.doesNotMatch(source,/\b(?:FileView|WidgetGeometryStore|Timer|Process|PanelWindow)\s*\{/);
+    }
+    assert.match(f,/!managed \|\| !visible \|\| !geometryReady \|\| !lifecycleSupported/);
+    assert.match(f,/!persistenceAvailable \|\| typeof replaceOtherOutput !== "boolean"/);
+    assert.match(f,/replaceOtherOutput !== persistenceDeferred/);
+    assert.match(f,/geometrySaveRequested\(replaceOtherOutput\)/);
+    assert.match(s,/if \(ownerControlsActive && root.lifecycleSupported\)/);
+    assert.match(s,/replaceOtherOutput === root.persistenceDeferred/);
+    for (const p of ["keepOpen","startupReopen","persistenceReadout","persistenceDeferred"])
+        assert.match(s,new RegExp(p+": root\\."+p));
+});

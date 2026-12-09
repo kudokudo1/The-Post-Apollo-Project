@@ -98,16 +98,6 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
 });
 
-test("Cherry mounts the shared owner-bound Tesseract menu",()=>{
-    for (const [path,id,name] of [["modules/HyperVoice.qml","cherry","CHERRY"]]) {
-        const s=file(path);
-        assert.ok(s.includes("id: "+id+"TesseractMenu"));
-        assert.ok(s.includes('widgetName: "'+name+'"'));
-        for (const contract of ["selected: root.tesseractOpen","onMenuRequested: if (root.menuOpen) root.tesseractOpen = !root.tesseractOpen","onMenuOpenChanged: if (!menuOpen) tesseractOpen = false","contextActive: root.menuOpen","hostWidth: panel.width","hostHeight: panel.height","currentSize: root.chassisLevel","sizeOptions: ChassisPolicy.levels.map","if (ownerControlsActive && ChassisPolicy.levels.indexOf(level) >= 0)","onCloseRequested: root.tesseractOpen = false"]) assert.ok(s.includes(contract),path+": "+contract);
-        assert.equal((s.match(/TesseractMenu\s*\{/g)||[]).length,1);
-    }
-});
-
 test("DW1 extends canonical frame and lazily composes shared controls",()=>{
     const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
     assert.match(f,/default property alias contentData: surface.contentData/);
@@ -199,4 +189,23 @@ test("managed chassis signals cannot shadow legacy TimeResyncPopup close signal"
         assert.match(f,new RegExp("\\bsignal "+managed+"\\("));
     }
     assert.match(f,/onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
+});
+
+test("DW5b Cherry inherits managed chrome while preserving the fixed dock and speech lifecycle",()=>{
+    const c=file("modules/HyperVoice.qml");
+    assert.match(c,/managed: true/);
+    assert.match(c,/managedBodyItem: cherryBody/);
+    assert.match(c,/parent: panel.managedBodyHost/);
+    assert.match(c,/onManagedSizeRequested: level => root.requestChassisLevel\(level\)/);
+    assert.match(c,/onManagedCloseRequested: root.menuOpen = false/);
+    assert.match(c,/if \(!panel.dismissMenus\(\)\) root.menuOpen = false/);
+    assert.match(c,/anchors \{ bottom: true; right: true \}/);
+    assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
+    assert.match(c,/Region \{ item: cherryButton \}/);
+    assert.match(c,/onLeftClicked: speech.speak\(editor.text\)/);
+    assert.match(c,/onLeftClicked: speech.stop\(\)/);
+    assert.equal((c.match(/Speech\.HyperVoiceService\s*\{/g)||[]).length,1);
+    assert.equal((c.match(/PanelWindow\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(c,/\b(?:CrossCloseButton|ResizeCubeButton|TesseractMenu)\s*\{/);
+    assert.doesNotMatch(c,/(?:positionSupported|lockSupported|persistenceSupported|lifecycleSupported): true/);
 });

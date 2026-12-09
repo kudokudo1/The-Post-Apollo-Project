@@ -241,8 +241,24 @@ test("Weather RADIO opts into shared Hi-Fi client scope without new playback own
     assert.match(radio, /lastLoadRequestedId !== ""/);
     assert.match(radio, /stationRadio\.canTransport/);
     assert.doesNotMatch(radio, /StationDiscoveryService|Qt\.openUrlExternally|--autoplay|mpc |systemctl/);
-    assert.match(weather, /id: radioViewComponent[\s\S]*?StationRadio\s*\{/);
-    assert.doesNotMatch(weather, /domain:\s*"radio"/);
-    assert.match(weather, /id: mapViewComponent[\s\S]*?domain:\s*"map"/);
-    assert.match(weather, /id: newsViewComponent[\s\S]*?domain:\s*"news"/);
+    // The subject navigator now owns mounting. Check both INDEX and the
+    // workspace route, the actual RADIO/NEWS components, and EARTH's map.
+    const navigator = fs.readFileSync(path.join(base, "widgets/weather/StationSubjectNavigator.qml"), "utf8");
+    const workspace = fs.readFileSync(path.join(base, "widgets/weather/StationWorkspaceSurface.qml"), "utf8");
+    const media = fs.readFileSync(path.join(base, "widgets/weather/StationMediaSubjectPane.qml"), "utf8");
+    const earth = fs.readFileSync(path.join(base, "widgets/weather/StationEarthSubjectPane.qml"), "utf8");
+    assert.match(weather, /StationSubjectNavigator\s*\{\s*id: subjectNavigator/);
+    assert.match(navigator, /StationMediaSubjectPane\s*\{\s*id: mediaLivePane[\s\S]*?visible: browser\.visible && browser\.indexOpen\s*&& browser\.liveMediaKind !== ""/);
+    assert.match(navigator, /StationWorkspaceSurface\s*\{[\s\S]*?subjectWorkspaceActive: !browser\.indexOpen/);
+    assert.match(workspace, /StationMediaSubjectPane\s*\{\s*id: mediaWorkspacePane[\s\S]*?visible: surface\.activeFamily === "media"\s*&& surface\.subjectWorkspaceActive/);
+    assert.match(media, /active: mediaPane\.visible && mediaPane\.kind !== ""/);
+    assert.match(media, /mediaPane\.kind === "radio"\s*\? radioComponent/);
+    assert.match(media, /id: radioComponent\s*StationRadio\s*\{\s*stationOpen: mediaPane\.visible && mediaPane\.providerActivationAllowed/);
+    assert.match(media, /StationRadio\s*\{\s*id: overviewRadio[\s\S]*?stationOpen: mediaPane\.visible && mediaPane\.providerActivationAllowed/);
+    assert.match(media, /id: newsComponent\s*StationNewsHub\s*\{/);
+    assert.match(earth, /id: earthMapComponent\s*StationDiscovery\s*\{[\s\S]*?domain:\s*"map"/);
+    for (const source of [weather, navigator, workspace, media, earth]) {
+        assert.doesNotMatch(source, /domain:\s*"radio"/);
+        assert.doesNotMatch(source, /MediaServices\.HeadlessMediaController\s*\{/);
+    }
 });

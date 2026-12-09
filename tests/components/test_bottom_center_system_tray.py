@@ -141,7 +141,12 @@ assert "visible: trayItems.count === 0" in tray
 assert 'text: "TRAY"' in tray and 'text: "NO ICONS"' in tray
 assert tray.count("GohuText {") >= 2
 assert "border.width: 1" in tray
-assert "border.color: accentColor" in tray
+assert "border.color: trayMenuOpen ? Colors.magenta : trayButtonPressed || trayButtonHovered ? Colors.orange : Colors.white" in tray
+perimeter = tray.split("DockPerimeterGlow {", 1)[1].split("\n    }", 1)[0]
+assert "anchors.fill: parent" in perimeter
+assert "lineThickness: trayDock.border.width" in perimeter
+assert "glowColor: trayDock.accentColor" in perimeter
+assert "z: 3" in perimeter
 # The outer tray tracks native menu visibility. Individual cards track
 # truly desktop-visible Sway windows, not tray registration alone.
 assert "readonly property bool trayMenuOpen:" in tray

@@ -263,11 +263,11 @@ PanelWindow {
         positionLocked: root.positionLocked
         dimensionLocked: root.dimensionLocked
         // Persistence and startup respawn await explicit store enrollment.
-        onSizeRequested: level => root.requestChassisLevel(level)
-        onPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
-        onPositionResetRequested: if (root.menuOpen && !root.positionLocked) root.requestedPosition = null
-        onLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
-        onCloseRequested: root.menuOpen = false
+        onManagedSizeRequested: level => root.requestChassisLevel(level)
+        onManagedPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
+        onManagedPositionResetRequested: if (root.menuOpen && !root.positionLocked) root.requestedPosition = null
+        onManagedLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
+        onManagedCloseRequested: root.menuOpen = false
         managedBodyItem: tomographBody
         Column {
             id: tomographBody

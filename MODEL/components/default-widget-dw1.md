@@ -21,3 +21,7 @@ Reuse TesseractMenu's existing KEEP OPEN, STARTUP RESPAWN, SAVE GEOMETRY and REP
 ## DW5a // Tomograph pilot
 
 Tomograph adopts the canonical managed header, contextual Soul/Prism, size controls, bounded nine-position presets, dock reset and independent session locks. Preserve existing bottom/left reserve (15px sides, 92px top, 73px bottom), compact dimensions, service observations, history and body IDs. Existing owner-scoped body is reparented into the chrome body host; no second body or service. Persistence, keep-open and startup respawn are not enrolled yet. Cherry remains untouched: its dock shares the window, so movement requires separate safe window/dock geometry analysis. Native verification required before acceptance.
+
+## Compatibility hotfix
+
+Managed action signals on WindowPanelFrame use the `managed` prefix (e.g. `managedCloseRequested`, `managedSizeRequested`). WidgetChrome's internal signals and legacy subclass signals remain unchanged. TimeResyncPopup already declares closeRequested; the unprefixed DW1 signal caused a fatal inherited duplicate on native desktop loading. Tomograph uses the prefixed handlers. No changes to TimeSettings or resync authority.

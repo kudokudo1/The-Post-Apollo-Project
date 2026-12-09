@@ -14,7 +14,7 @@ test("P42 planes share one coordinate system and contain no baked halo", () => {
         assert.doesNotMatch(source, /(?:#[0-9A-Fa-f]{6}|href=)/);
         assert.ok(source.includes("</svg>"));
     }
-    assert.deepEqual(Array.from(artwork.matchAll(/name: "([^"]+)"/g), m => m[1]), names);
+    assert.deepEqual(Array.from(artwork.matchAll(/name: "([^"]+)"/g), m => m[1]), names.filter(name => name !== "occlusion"));
     assert.match(artwork, /sourceSize: Qt.size\(root.rasterExtent, root.rasterExtent\)/);
     assert.match(artwork, /Math.min\(256, Math.ceil\(extent \* 2\)\)/);
 });
@@ -43,7 +43,7 @@ test("operator-final geometry and mechanical occlusion are retained", () => {
     }
 });
 test("three independent native glow sources follow the shared palette", () => {
-    for (const [property, color] of [["structureColor","white"],["filmColor","magenta"],["opticsColor","cyan"],["emblemColor","orange"],["cavityColor","black"]])
+    for (const [property, color] of [["structureColor","white"],["filmColor","magenta"],["opticsColor","cyan"],["emblemColor","orange"]])
         assert.ok(artwork.includes("property color "+property+": Colors."+color));
     assert.equal((artwork.match(/beam: true/g)||[]).length, 3);
     assert.match(artwork, /layer.enabled: isBeam && root.beamGlowEnabled/);
@@ -60,4 +60,12 @@ test("three independent native glow sources follow the shared palette", () => {
     const qmldir = read("components/qmldir");
     assert.match(qmldir, /^ProjectorArtwork 1.0 ProjectorArtwork.qml$/m);
     assert.match(qmldir, /^ProjectorButton 1.0 ProjectorButton.qml$/m);
+});
+
+test("P42 cavity subtracts rear alpha instead of painting black", () => {
+    assert.doesNotMatch(artwork, /cavityColor|name: "occlusion"|Colors\.black/);
+    assert.match(artwork, /id: cavityMask[\s\S]*?projector-p42-occlusion\.svg[\s\S]*?visible: false/);
+    assert.match(artwork, /layer\.effect: OpacityMask\s*\{\s*maskSource: cavityMask\s*invert: true/);
+    assert.match(artwork, /model: root\.planes\.slice\(0, 3\)/);
+    assert.match(artwork, /model: root\.planes\.slice\(3\)/);
 });

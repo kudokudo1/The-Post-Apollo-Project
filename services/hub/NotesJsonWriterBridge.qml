@@ -49,11 +49,11 @@ Scope {
         if (op==="attachment_preflight")
             return data.sourceHash===requestExpected && hash.test(data.sourceHash) &&
                 ["legacy","strict"].includes(data.attachmentPolicy) &&
-                bounded(data.notes,100) && bounded(data.references,64000) &&
-                bounded(data.assets,64) && bounded(data.assetBytes,4194304);
+                bounded(data.notes,100) && bounded(data.references,64) &&
+                bounded(data.assets,64) && bounded(data.assetBytes,16777216);
         if (op==="attachment_backup")
             return data.sourceHash===requestExpected && hash.test(data.sourceHash) &&
-                digest(data.backupHash) && bounded(data.backupBytes,16777216) && data.backupBytes>0;
+                digest(data.backupHash) && bounded(data.backupBytes,33554432) && data.backupBytes>0;
         if (op==="attachment_activate")
             return data.sourceHash===requestExpected && hash.test(data.sourceHash) &&
                 data.attachmentPolicy==="strict" && digest(data.backupHash) && data.backupHash===requestRef;
@@ -64,10 +64,10 @@ Scope {
         if (op==="attachment_import" || op==="attachment_select")
             return typeof data.ref==="string" && ref.test(data.ref) &&
                 data.sourceHash===requestExpected && Number.isInteger(data.bytes) &&
-                data.bytes>0 && data.bytes<=262144;
+                data.bytes>0 && data.bytes<=2097152;
         if (op==="attachment_resolve")
             return typeof data.ref==="string" && data.ref===requestRef && ref.test(data.ref) &&
-                Number.isInteger(data.bytes) && data.bytes>0 && data.bytes<=262144 &&
+                Number.isInteger(data.bytes) && data.bytes>0 && data.bytes<=2097152 &&
                 typeof data.base64==="string" && data.base64.length===4*Math.ceil(data.bytes/3) &&
                 /^[A-Za-z0-9+/]+={0,2}$/.test(data.base64) &&
                 (data.base64.endsWith("==")?2:data.base64.endsWith("=")?1:0)===(3-data.bytes%3)%3;

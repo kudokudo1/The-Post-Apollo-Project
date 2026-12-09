@@ -4,9 +4,62 @@ import QtQuick.Effects
 Item {
     id: panelFrame
 
-    // Visual chassis only. Window placement, focus, masks, keyboard policy,
+    // Canonical visual chassis. Managed chrome is opt-in for legacy compatibility.
+    // Window placement, focus, masks, keyboard policy,
     // interaction and Sway behavior stay owned by the caller.
     default property alias contentData: surface.contentData
+
+    // New managed callers supply a body Component; existing contentData
+    // callers keep their original layout and incur no chrome instances.
+    property bool managed: false
+    property Component managedBody
+    property string widgetName: ""
+    property string widgetHeading: widgetName + " //"
+    property string soulExplanation: ""
+    property string prismExplanation: ""
+    property bool reloadSupported: false
+    property bool reloadAvailable: true
+    property bool geometryReady: true
+    property bool dimensionLocked: false
+    property string currentSize: "compact"
+    property var sizeOptions: [
+        { id: "compact", label: "COMPACT" },
+        { id: "expanded", label: "EXPANDED" },
+        { id: "fullscreen", label: "FULL" }
+    ]
+    signal closeRequested()
+    signal reloadRequested()
+    signal sizeRequested(string level)
+    function dismissMenus() {
+        return managedChrome.item ? managedChrome.item.dismissMenus() : false;
+    }
+
+    // Explicit property, not the legacy default content slot.
+    property Loader managedChrome: Loader {
+        parent: surface.contentItem
+        anchors.fill: parent
+        active: panelFrame.managed
+        sourceComponent: Component {
+            WidgetChrome {
+                widgetName: panelFrame.widgetName
+                heading: panelFrame.widgetHeading
+                borderColor: panelFrame.borderColor
+                soulExplanation: panelFrame.soulExplanation
+                prismExplanation: panelFrame.prismExplanation
+                contextActive: panelFrame.visible
+                reloadSupported: panelFrame.reloadSupported
+                reloadAvailable: panelFrame.reloadAvailable
+                geometryReady: panelFrame.geometryReady
+                dimensionLocked: panelFrame.dimensionLocked
+                currentSize: panelFrame.currentSize
+                sizeOptions: panelFrame.sizeOptions
+                bodyComponent: panelFrame.managedBody
+                onCloseRequested: panelFrame.closeRequested()
+                onReloadRequested: panelFrame.reloadRequested()
+                onSizeRequested: level => panelFrame.sizeRequested(level)
+            }
+        }
+    }
 
     property alias fillColor: surface.fillColor
     property alias fillOpacity: surface.fillOpacity

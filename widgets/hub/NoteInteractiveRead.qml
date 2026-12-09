@@ -103,8 +103,10 @@ Flickable {
             Image {
                 id: image
                 objectName: "notesReadAttachmentImage"
-                width: parent.width
+                width: parent.width * attachmentCard.row.widthPercent / 100
+                x: attachmentCard.row.alignment==="left" ? 0 : attachmentCard.row.alignment==="right" ? parent.width-width : (parent.width-width)/2
                 height: status===Image.Ready ? Math.min(320,width*sourceSize.height/Math.max(1,sourceSize.width)) : 0
+                horizontalAlignment: attachmentCard.row.alignment==="left" ? Image.AlignLeft : attachmentCard.row.alignment==="right" ? Image.AlignRight : Image.AlignHCenter
                 source: root.imageSource(attachmentCard.row.ref)
                 visible: status===Image.Ready
                 fillMode: Image.PreserveAspectFit
@@ -122,6 +124,36 @@ Flickable {
                 anchors.topMargin: 4
                 x: 5; width: Math.max(0,parent.width-10)
                 spacing: 4
+                Flow {
+                    width: parent.width
+                    spacing: 4
+                    Repeater {
+                        model: [25,50,75,100]
+                        delegate: Button {
+                            required property int modelData
+                            objectName: "notesImageWidth"+modelData
+                            text: modelData+"%"
+                            highlighted: attachmentCard.row.widthPercent===modelData
+                            enabled: editControls.enabled && !highlighted
+                            onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"layout",modelData+":"+attachmentCard.row.alignment)
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 4
+                    Repeater {
+                        model: ["left","center","right"]
+                        delegate: Button {
+                            required property string modelData
+                            objectName: "notesImageAlign"+modelData
+                            text: modelData.toUpperCase()
+                            highlighted: attachmentCard.row.alignment===modelData
+                            enabled: editControls.enabled && !highlighted
+                            onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"layout",attachmentCard.row.widthPercent+":"+modelData)
+                        }
+                    }
+                }
                 TextField {
                     id: captionInput
                     objectName: "notesImageCaptionInput"

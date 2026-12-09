@@ -12,10 +12,10 @@ function segments(source, tasks) {
             if(f && f[1][0]===fence[0] && f[1].length>=fence.length && !f[2].trim()) fence=null
         } else if(f) fence=f[1]
         else {
-            const m=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))\)\r?$/.exec(line)
+            const m=/^!\[([^\[\]\r\n]{0,120})\]\((asset:[0-9a-f]{64}\.(?:png|svg))(?: "pa-layout:(25|50|75|100):(left|center|right)")?\)\r?$/.exec(line)
             if(m) {
                 if(++count>32) return null
-                rows.push({kind:"attachment",start:offset,end:offset+line.length,label:m[1],ref:m[2]})
+                rows.push({kind:"attachment",start:offset,end:offset+line.length,label:m[1],ref:m[2],widthPercent:m[3]?Number(m[3]):100,alignment:m[4]||"center"})
             }
         }
         offset+=line.length+1

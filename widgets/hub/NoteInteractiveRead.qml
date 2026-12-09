@@ -11,7 +11,17 @@ Flickable {
     property string sourceBody: ""
     property bool writable: false
     property bool imageEditingEnabled: false
-    readonly property bool imageTextFocus: activeFocusItemForCaption !== null
+    property bool textEditingEnabled: false
+    property bool sectionOpen: false
+    property int sectionStart: -1
+    property string sectionExpected: ""
+    readonly property bool imageTextFocus: activeFocusItemForCaption !== null || sectionOpen
+    signal textEditRequested(string expected, int start, int end, string replacement)
+    function closeSection() { sectionOpen=false; sectionStart=-1; sectionExpected=""; }
+    onSourceBodyChanged: closeSection()
+    onTextEditingEnabledChanged: if (!textEditingEnabled) closeSection()
+    readonly property bool sectionWritable: writable && !sectionOpen
+    readonly property var visualSections: Attachments.segments(sourceBody, Checklist.project(sourceBody))
     property var activeFocusItemForCaption: null
     signal attachmentEditRequested(string expected, int start, int end, string ref, string action, string label)
     property color textColor: "white"
@@ -50,7 +60,7 @@ Flickable {
             wrapMode: Text.Wrap
         }
         Repeater {
-            model: root.attachmentSegments !== null || root.taskCount > 0 ? root.segments : [{kind:"text",text:root.sourceBody}]
+            model: root.attachmentSegments !== null && root.attachmentSegments.length || root.taskCount > 0 ? root.segments : [{kind:"text",start:0,end:root.sourceBody.length,text:root.sourceBody}]
             delegate: Loader {
                 required property var modelData
                 width: content.width
@@ -62,16 +72,68 @@ Flickable {
     }
     Component {
         id: textComponent
-        TextEdit {
+        Column {
+            id: textSection
+            property var row: parent.segment
+            property bool editing: root.sectionOpen && root.sectionStart===row.start
             width: parent.width
-            height: contentHeight
-            readOnly: true
-            selectByMouse: true
-            wrapMode: TextEdit.Wrap
-            textFormat: TextEdit.RichText
-            color: root.textColor
-            font.pixelSize: 14
-            text: parent.segment.text.length<=65536 ? NotesPolicy.markdownPreview(parent.segment.text) : NotesPolicy.boundedMarkdownPreview(parent.segment.text)
+            spacing: 4
+            TextEdit {
+                width: parent.width
+                height: contentHeight
+                visible: !textSection.editing
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.Wrap
+                textFormat: TextEdit.RichText
+                color: root.textColor
+                font.pixelSize: 14
+                text: textSection.row.text.length<=65536 ? NotesPolicy.markdownPreview(textSection.row.text) : NotesPolicy.boundedMarkdownPreview(textSection.row.text)
+            }
+            Button {
+                objectName: "notesTextSectionEdit"
+                text: "EDIT TEXT"
+                visible: root.textEditingEnabled && !textSection.editing && root.visualSections!==null && Number.isInteger(textSection.row.start)
+                enabled: root.sectionWritable
+                onClicked: {
+                    sectionInput.text=textSection.row.text;
+                    root.sectionExpected=root.sourceBody;
+                    root.sectionStart=textSection.row.start;
+                    root.sectionOpen=true;
+                    sectionInput.forceActiveFocus();
+                }
+            }
+            TextArea {
+                id: sectionInput
+                objectName: "notesTextSectionInput"
+                visible: textSection.editing
+                width: parent.width
+                height: visible ? Math.max(80, Math.min(240, contentHeight+16)) : 0
+                enabled: root.writable
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                selectByMouse: true
+                placeholderText: "Markdown text"
+            }
+            Row {
+                visible: textSection.editing
+                spacing: 4
+                Button {
+                    objectName: "notesTextSectionApply"
+                    text: "APPLY TEXT"
+                    enabled: root.writable && Attachments.textEdit(root.sourceBody,root.sectionExpected,textSection.row.start,textSection.row.end,sectionInput.text,Checklist.project(root.sourceBody),65536)!==null
+                    onClicked: {
+                        const expected=root.sectionExpected, from=textSection.row.start, to=textSection.row.end, replacement=sectionInput.text;
+                        root.closeSection();
+                        root.textEditRequested(expected,from,to,replacement);
+                    }
+                }
+                Button {
+                    objectName: "notesTextSectionCancel"
+                    text: "CANCEL"
+                    onClicked: root.closeSection()
+                }
+            }
         }
     }
     Component {
@@ -118,7 +180,7 @@ Flickable {
             Column {
                 id: editControls
                 visible: root.imageEditingEnabled
-                enabled: root.writable
+                enabled: root.sectionWritable
                 onEnabledChanged: if (!enabled) attachmentCard.removeArmed=false
                 onVisibleChanged: if (!visible) attachmentCard.removeArmed=false
                 anchors.top: imageArea.bottom
@@ -213,7 +275,7 @@ Flickable {
             property var row: parent.segment.task
             // Declarative model state is the authority; click is only a request.
             checked: row.checked
-            enabled: root.writable
+            enabled: root.sectionWritable
             width: parent.width
             padding: 2
             leftPadding: 2 + row.indent * 8

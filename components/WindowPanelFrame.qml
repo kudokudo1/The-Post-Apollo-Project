@@ -14,6 +14,10 @@ Item {
     // callers keep their original layout and incur no chrome instances.
     property bool managed: false
     property Component managedBody
+    // Existing owner-scoped bodies may be visually reparented into the chrome
+    // without recreating their IDs or moving their lexical scope.
+    property Item managedBodyItem
+    readonly property Item managedBodyHost: managedChrome.item ? managedChrome.item.bodyItem : null
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
     property string soulExplanation: ""
@@ -136,6 +140,7 @@ Item {
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody
+                externalBody: panelFrame.managedBodyItem
                 onCloseRequested: panelFrame.closeRequested()
                 onReloadRequested: panelFrame.reloadRequested()
                 onSizeRequested: level => panelFrame.sizeRequested(level)

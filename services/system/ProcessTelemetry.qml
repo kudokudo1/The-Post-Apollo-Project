@@ -77,6 +77,22 @@ Scope {
     property int processCount: 0
 
     property bool miniProbeLoading: false
+    // Standalone callers retain their existing admission by default.
+    // KillStore explicitly supplies actual acquisition demand.
+    property bool miniCollectionAllowed: true
+    property double miniDemandEpoch: 0
+    property double miniLaunchDemandEpoch: -1
+    onMiniCollectionAllowedChanged: {
+        miniDemandEpoch += 1;
+        if (!miniCollectionAllowed) {
+            miniCpuSamples = ({});
+            miniIoSamples = ({});
+        }
+    }
+
+    function miniDemandCurrent() {
+        return miniCollectionAllowed && miniLaunchDemandEpoch === miniDemandEpoch;
+    }
 
     // Tickets are issued at launch, not at stdout completion. The two
     // existing collectors share a sequence, and demand changes fence
@@ -160,6 +176,7 @@ Scope {
                     : state.stderr.trim() || "Mini acquisition failed";
                 return;
             }
+            if (!miniDemandCurrent()) return;
             if (historyMode.startsWith("ring:")
                     && !historyTicketCurrent(miniHistoryTicket, "mini")) return;
             let payload;
@@ -617,7 +634,7 @@ Scope {
     }
 
     function refreshMiniProbe(request) {
-        if (detailOnly || miniProbeLoading)
+        if (detailOnly || !miniCollectionAllowed || miniProbeLoading)
             return;
 
         const items = Array.isArray(request) ? request : [];
@@ -626,6 +643,7 @@ Scope {
 
         if (miniStreamsPending || miniProbeProcess.running) return;
         miniHistoryTicket = issueHistoryTicket("mini");
+        miniLaunchDemandEpoch = miniDemandEpoch;
         miniSettlement = newAcquisitionSettlement();
         miniProbeError = "";
         miniStreamsPending = 2;

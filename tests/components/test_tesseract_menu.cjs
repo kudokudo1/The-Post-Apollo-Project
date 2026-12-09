@@ -124,3 +124,32 @@ test("DW1 extends canonical frame and lazily composes shared controls",()=>{
     assert.doesNotMatch(s,/\b(?:PanelWindow|Process|FileView|Timer|WidgetGeometryStore)\s*\{/);
     assert.doesNotMatch(file("components/qmldir"),/DefaultWidgetFrame/);
 });
+
+test("DW2 uses canonical bounded position policy and owner-only requests",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/import "\.\.\/widgets\/WidgetPositionPolicy\.js" as PositionPolicy/);
+    assert.match(f,/property bool positionSupported: false/);
+    assert.match(f,/PositionPolicy\.preset\(geometryArea, geometryFootprint, horizontal, vertical\)/);
+    assert.match(f,/PositionPolicy\.leftBottomMargins\(geometryOutput, geometryArea, geometryFootprint, target\)/);
+    assert.match(f,/if \(!managed \|\| !visible \|\| !positionAvailable \|\| positionLocked\) return false/);
+    assert.match(f,/positionRequested\(geometryOutputName, target\.x, target\.y\)/);
+    assert.match(s,/positionAvailable: root.positionAvailable/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked\)/);
+    assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked\)/);
+    assert.doesNotMatch(f,/\b(?:PanelWindow|Process|FileView|WidgetGeometryStore)\s*\{/);
+});
+
+test("DW3 lock requests are owner-bound and independently gate geometry",()=>{
+    const f=file("components/WindowPanelFrame.qml"), s=file("components/WidgetChrome.qml");
+    assert.match(f,/property bool lockSupported: false/);
+    assert.match(f,/property bool positionLocked: false/);
+    assert.match(f,/lockPosition && !positionLocked && !positionAvailable/);
+    assert.match(f,/locksRequested\(lockPosition, lockDimensions\)/);
+    assert.match(f,/panelFrame.positionCustom && !panelFrame.positionLocked/);
+    assert.match(s,/positionLocked: root.positionLocked/);
+    assert.match(s,/dimensionLocked: root.dimensionLocked/);
+    assert.match(s,/lockSupported: root.lockSupported/);
+    assert.match(s,/if \(ownerControlsActive && root.lockSupported\)/);
+    assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
+    assert.doesNotMatch(f,/\b(?:positionLocked|dimensionLocked)\s*=(?!=)/);
+});

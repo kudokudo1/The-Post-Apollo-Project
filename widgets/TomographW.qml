@@ -176,7 +176,10 @@ PanelWindow {
                 height: Math.max(0,parent.height-y)
                 active: root.menuOpen && root.resourcesView
                 visible: active
-                sourceComponent: TomographResourcePane { reader: root.resourceReader }
+                sourceComponent: TomographResourcePane {
+                    reader: root.resourceReader
+                    selfReader: function() { return History.resourceUsage(root.activityBank); }
+                }
             }
             Loader {
                 width: parent.width

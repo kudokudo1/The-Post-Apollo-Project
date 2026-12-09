@@ -132,3 +132,16 @@ function timelinePick(model,lane,fraction,tolerance) {
     }
     return best;
 }
+
+// Constant-time structural read. No event copies, no heap-byte estimate.
+function resourceUsage(bank) {
+    if (!bank) return {status:"not-initialized",usage:null};
+    return {status:"observed",usage:{
+        allocatedSlots:bank.slots.length,
+        occupiedSlots:bank.size,
+        totalRecorded:bank.sequence,
+        overwrittenEvents:bank.sequence-bank.size,
+        observedChannels:Object.keys(bank.last).length,
+        heapBytes:null
+    }};
+}

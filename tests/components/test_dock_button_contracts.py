@@ -507,3 +507,12 @@ for path in ("modules/Git.qml", "modules/ApolloHub.qml"):
                    "softGlowIdleOpacity: 1.0", "softGlowHoverOpacity: 1.0",
                    "softGlowPressedOpacity: 1.0", "softGlowOpenOpacity: 1.0"):
         assert needle in source, (path, needle)
+
+# Rounded modules follow their own corner geometry; square modules remain unchanged.
+assert 'dockButton.radius, width / 2, height / 2' in front
+assert 'frontGlow.width - 2 * frontGlow.cornerRadius' in front
+assert 'model: frontGlow.arcRadius > 0 ? 12 : 0' in front
+assert 'rotation: angle * 180 / Math.PI + 90' in front
+rear = COMPONENT.split('blur: dockButton.softGlowBlur', 1)[1]
+assert 'radius: dockButton.radius\n        spread: dockButton.wideGlowSpread' in rear
+assert 'radius: dockButton.radius\n        blur: dockButton.softGlowBlur' in COMPONENT

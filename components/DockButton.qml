@@ -95,6 +95,7 @@ Rectangle {
 
     // ActionButton perimeter strengths, independent of rear chassis energy.
     property real borderGlowSpread: 4
+    property int borderGlowSourceWidth: 3
     property real borderGlowIdleOpacity: 0.70
     property real borderGlowHoverOpacity: 0.80
     property real borderGlowPressedOpacity: 0.90
@@ -331,10 +332,13 @@ Rectangle {
             Rectangle {
                 id: borderGlowSource
                 anchors.fill: parent
+                // Offscreen sampling only. Never draw the thicker source
+                // as a second crisp border on the visible button.
+                visible: false
                 color: "transparent"
                 radius: dockButton.radius
-                border.width: dockButton.borderWidth
-                border.color: dockButton.activeBorderColor
+                border.width: Math.max(dockButton.borderWidth, dockButton.borderGlowSourceWidth)
+                border.color: dockButton.activeBorderGlowColor
             }
 
             SafeDropShadow {

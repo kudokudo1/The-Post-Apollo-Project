@@ -3,6 +3,7 @@ import QtQuick.Controls
 import "NoteChecklistPolicy.js" as Checklist
 import "NoteAttachmentPresentationPolicy.js" as Attachments
 import "NoteAttachmentDraftPolicy.js" as Draft
+import "NoteAttachmentReadPolicy.js" as ReadPolicy
 import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 
 // Presentation only. The parent owns the single draft and all save operations.
@@ -168,14 +169,15 @@ Flickable {
                 objectName: "notesReadAttachmentImage"
                 width: parent.width * attachmentCard.row.widthPercent / 100
                 x: attachmentCard.row.alignment==="left" ? 0 : attachmentCard.row.alignment==="right" ? parent.width-width : (parent.width-width)/2
-                height: status===Image.Ready ? Math.min(320,width*sourceSize.height/Math.max(1,sourceSize.width)) : 0
+                readonly property var previewGeometry: ReadPolicy.previewGeometry(attachmentCard.row.ref,root.attachmentReceipts[attachmentCard.row.ref])
+                height: status===Image.Ready && previewGeometry ? Math.min(320,width*previewGeometry.ratio) : 0
                 horizontalAlignment: attachmentCard.row.alignment==="left" ? Image.AlignLeft : attachmentCard.row.alignment==="right" ? Image.AlignRight : Image.AlignHCenter
-                source: root.imageSource(attachmentCard.row.ref)
+                source: previewGeometry ? root.imageSource(attachmentCard.row.ref) : ""
                 visible: status===Image.Ready
                 fillMode: Image.PreserveAspectFit
                 // Bound retained display pixels independently of the original asset.
                 // A fixed request avoids decode churn when the user changes layout.
-                sourceSize: Qt.size(640,640)
+                sourceSize: previewGeometry ? Qt.size(previewGeometry.width,previewGeometry.height) : Qt.size(0,0)
                 cache: false
                 asynchronous: true
                 Rectangle {

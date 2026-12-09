@@ -39,3 +39,20 @@ test("stable event lookup and chronological stepping across physical wrap",()=>{
     assert.equal(p.eventAt(b,5),null);
     assert.equal(p.eventAt(b,6).sequence,6);
 });
+
+test("service filter retains physical positions and chronological navigation",()=>{
+    const b=p.create();
+    for(let i=0;i<260;i++)p.append(b,i%2?"voiceBusy":"snapshotLoading",Math.floor(i/2)%2===0,i);
+    const all=p.filterSummary(b,"ALL"), voice=p.filterSummary(b,"VOICE");
+    assert.equal(all.count,256);
+    assert.equal(voice.count,128);
+    assert.equal(voice.groups[0],2);
+    assert.equal(voice.first,6);
+    assert.equal(voice.last,260);
+    assert.equal(p.filteredGroup(b,0,"VOICE").sequence,260);
+    assert.equal(p.filteredGroup(b,0,"TELEMETRY").sequence,259);
+    assert.equal(p.filteredStep(b,256,1,"VOICE").sequence,258);
+    assert.equal(p.filteredStep(b,258,-1,"VOICE").sequence,256);
+    assert.equal(p.filteredStep(b,0,-1,"MEMORY"),null);
+    assert.equal(p.filterSummary(b,"INVALID").count,0);
+});

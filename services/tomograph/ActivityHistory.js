@@ -55,3 +55,50 @@ function stepEvent(bank, sequence, direction) {
     if (!eventAt(bank,sequence)) return null;
     return eventAt(bank,sequence+direction);
 }
+
+// Fixed service mapping; filtering never moves or removes physical slots.
+function serviceFor(id) {
+    if (id==="voiceState" || id==="voiceBusy") return "VOICE";
+    if (id==="killEnabled") return "KILL";
+    if (id==="snapshotLoading" || id==="miniLoading") return "TELEMETRY";
+    if (["diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy"].includes(id)) return "DIAG";
+    if (id==="memoryBusy" || id==="memoryWaiting") return "MEMORY";
+    return "";
+}
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY"]; }
+function matches(row, filter) {
+    return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
+}
+// Read only while the activity face is mounted. One bounded scan, no row copies.
+function filterSummary(bank, filter) {
+    const groups=new Array(64).fill(0);
+    let count=0, first=0, last=0;
+    if (bank) for(let i=0;i<bank.slots.length;i++) {
+        const row=bank.slots[i];
+        if (!matches(row,filter)) continue;
+        groups[Math.floor(i/4)]++;
+        count++;
+        if (!first || row.sequence<first) first=row.sequence;
+        if (row.sequence>last) last=row.sequence;
+    }
+    return {groups,count,first,last};
+}
+function filteredGroup(bank, group, filter) {
+    if (!bank || !Number.isInteger(group) || group<0 || group>=64) return null;
+    let newest=0;
+    for(let i=group*4;i<group*4+4;i++) {
+        const row=bank.slots[i];
+        if(matches(row,filter) && row.sequence>newest) newest=row.sequence;
+    }
+    return eventAt(bank,newest);
+}
+function filteredStep(bank, sequence, direction, filter) {
+    if (!bank || !bank.size || !filters().includes(filter) || (direction!==-1 && direction!==1)) return null;
+    const first=bank.sequence-bank.size+1, last=bank.sequence;
+    if(sequence!==0 && !eventAt(bank,sequence)) return null;
+    for(let n=sequence===0?(direction<0?last:first):sequence+direction;n>=first&&n<=last;n+=direction) {
+        const row=bank.slots[(n-1)%bank.slots.length];
+        if(row && row.sequence===n && matches(row,filter)) return eventAt(bank,n);
+    }
+    return null;
+}

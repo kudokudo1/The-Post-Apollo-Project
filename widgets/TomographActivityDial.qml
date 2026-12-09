@@ -6,6 +6,9 @@ import "../components"
 Item {
     id: root
     property int count: 0
+    property int matchingCount: count
+    property var matchingGroups: null
+    property string filterLabel: "ALL"
     property double sequence: 0
     property double selectedSequence: 0
     signal slotGroupRequested(int group)
@@ -27,6 +30,7 @@ Item {
         onVisibleChanged: if (visible) requestPaint()
         Connections {
             target: root
+            function onMatchingGroupsChanged() { if (face.visible) face.requestPaint() }
             function onCountChanged() { if (face.visible) face.requestPaint() }
             function onSequenceChanged() { if (face.visible) face.requestPaint() }
             function onSelectedSequenceChanged() { if (face.visible) face.requestPaint() }
@@ -52,8 +56,13 @@ Item {
                 const occupied=Math.max(0,Math.min(4,root.count-i*4));
                 c.fillStyle="#39283f"; c.fillRect(-3.3,-88,6.6,17);
                 if(occupied){
-                    c.fillStyle=Colors.cyan;
+                    c.fillStyle=root.filterLabel==="ALL"?Colors.cyan:"#425456";
                     c.fillRect(-3.3,-71-17*occupied/4,6.6,17*occupied/4);
+                    const matching=root.matchingGroups ? root.matchingGroups[i] : occupied;
+                    if(matching){
+                        c.fillStyle=Colors.cyan;
+                        c.fillRect(-3.3,-71-17*matching/4,6.6,17*matching/4);
+                    }
                 }
                 if(root.selectedSequence>0 && Math.floor(((root.selectedSequence-1)%256)/4)===i){
                     c.strokeStyle=Colors.yellow;c.lineWidth=1.5;c.strokeRect(-4,-89,8,19);
@@ -84,14 +93,14 @@ Item {
         GohuText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: "ACTIVITY"
+            text: root.filterLabel==="ALL" ? "ACTIVITY" : root.filterLabel
             color: Colors.magenta
             font.pixelSize: Math.max(8,root.diameter*0.055)
         }
         GohuText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: String(root.count).padStart(3,"0")
+            text: String(root.matchingCount).padStart(3,"0")
             color: Colors.cyan
             font.pixelSize: Math.max(14,root.diameter*0.22)
         }
@@ -99,7 +108,7 @@ Item {
         GohuText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: "/ 256"
+            text: root.filterLabel==="ALL" ? "/ 256" : "/ " + root.count + " STORED"
             color: Colors.white
             font.pixelSize: Math.max(9,root.diameter*0.07)
         }

@@ -883,7 +883,7 @@ Rectangle {
                         SafeDropShadow {
                             anchors.fill: conditionIconGlyph
                             safeSource: conditionIconGlyph
-                            requestedVisible: sky.currentCelestialMode === "weather"
+                            requestedVisible: !skyCurrentArtwork.available && sky.currentCelestialMode === "weather"
                             radius: 12
                             samples: 25
                             horizontalOffset: 0
@@ -899,7 +899,7 @@ Rectangle {
                             text: sky.conditionState.icon
                             font.pixelSize: 104
                             color: sky.iconColor(sky.conditionState.color)
-                            visible: sky.currentCelestialMode === "weather"
+                            visible: !skyCurrentArtwork.available && sky.currentCelestialMode === "weather"
                         }
 
                         WeatherCelestialGlyph {
@@ -912,7 +912,18 @@ Rectangle {
                             solar: sky.skyCycle.solar
                             moonPhase: sky.skyCycle.moonPhase
                             ink: sky.iconColor(sky.conditionState.color)
-                            visible: sky.currentCelestialMode !== "weather"
+                            visible: !skyCurrentArtwork.available && sky.currentCelestialMode !== "weather"
+                        }
+                        WeatherCandidateArtwork {
+                            id: skyCurrentArtwork
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: 0
+                            width: 86
+                            height: 86
+                            conditionState: sky.weatherReady ? sky.conditionState : null
+                            reading: sky.weatherService
+                            cycle: sky.skyCycle
+                            legacyMode: sky.currentCelestialMode
                         }
 
                         SafeDropShadow {
@@ -3244,7 +3255,7 @@ Rectangle {
                             SafeDropShadow {
                                 anchors.fill: hourlyIconGlyph
                                 safeSource: hourlyIconGlyph
-                                requestedVisible: parent.forecastArt === "weather"
+                                requestedVisible: !skyHourArtwork.available && parent.forecastArt === "weather"
                                 radius: 12
                                 samples: 25
                                 horizontalOffset: 0
@@ -3261,7 +3272,7 @@ Rectangle {
                                 text: parent.forecastState.icon
                                 font.pixelSize: 80
                                 color: sky.iconColor(parent.forecastState.color)
-                                visible: parent.forecastArt === "weather"
+                                visible: !skyHourArtwork.available && parent.forecastArt === "weather"
                             }
 
                             WeatherCelestialGlyph {
@@ -3275,7 +3286,18 @@ Rectangle {
                                 solar: parent.forecastCycle.solar
                                 moonPhase: parent.forecastCycle.moonPhase
                                 ink: sky.iconColor(parent.forecastState.color)
-                                visible: parent.forecastArt !== "weather"
+                                visible: !skyHourArtwork.available && parent.forecastArt !== "weather"
+                            }
+                            WeatherCandidateArtwork {
+                                id: skyHourArtwork
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -8
+                                width: 70
+                                height: 70
+                                conditionState: parent.forecastState
+                                reading: modelData
+                                cycle: parent.forecastCycle
+                                legacyMode: parent.forecastArt
                             }
 
                             SafeDropShadow {
@@ -3555,7 +3577,7 @@ Rectangle {
                             SafeDropShadow {
                                 anchors.fill: dailyIconGlyph
                                 safeSource: dailyIconGlyph
-                                requestedVisible: parent.forecastArt === "weather"
+                                requestedVisible: !skyDayArtwork.available && parent.forecastArt === "weather"
                                 radius: 12
                                 samples: 25
                                 horizontalOffset: 0
@@ -3571,7 +3593,7 @@ Rectangle {
                                 text: parent.forecastState.icon
                                 font.pixelSize: 100
                                 color: sky.iconColor(parent.forecastState.color)
-                                visible: parent.forecastArt === "weather"
+                                visible: !skyDayArtwork.available && parent.forecastArt === "weather"
                             }
 
                             WeatherCelestialGlyph {
@@ -3583,7 +3605,18 @@ Rectangle {
                                 solar: parent.forecastCycle.solar
                                 moonPhase: parent.forecastCycle.moonPhase
                                 ink: sky.iconColor(parent.forecastState.color)
-                                visible: parent.forecastArt !== "weather"
+                                visible: !skyDayArtwork.available && parent.forecastArt !== "weather"
+                            }
+                            WeatherCandidateArtwork {
+                                id: skyDayArtwork
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: 0
+                                width: 94
+                                height: 94
+                                conditionState: parent.forecastState
+                                reading: modelData
+                                cycle: parent.forecastCycle
+                                legacyMode: parent.forecastArt
                             }
 
                             SafeDropShadow {

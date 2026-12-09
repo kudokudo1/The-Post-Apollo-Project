@@ -1,27 +1,57 @@
 .pragma library
 
-// Explicit, limited widget preview allowlist. Registry remains candidate-only.
-// Never replace warnings, unknown conditions, twilight or night compositions
-// with an inferred daytime symbol. No guessed UV, cloud or precipitation levels.
+// Presentation-only selector. Preserve classifier warning precedence and
+// unknown measurements; no new requests or astronomy calculations.
+function measured(value, max) {
+    if (value === undefined || value === null || String(value).trim() === "") return -1;
+    const n = Number(value);
+    return isFinite(n) && n >= 0 && n <= max ? n : -1;
+}
+function moon(phase) {
+    return ["new","waxing-crescent","first-quarter","waxing-gibbous","full",
+            "waning-gibbous","last-quarter","waning-crescent"].indexOf(phase) >= 0
+        ? "moon-" + phase : "";
+}
 function select(state, reading, cycle, mode) {
-    if (!state || !reading || !cycle || cycle.solar !== "day" || mode !== "weather")
-        return "";
+    if (!state || !reading || !cycle) return "";
     const label = String(state.label || "");
+    if (mode === "night-weather" && cycle.solar === "night" && label === "SUNNY / CLEAR")
+        return moon(cycle.moonPhase);
+    if (cycle.solar !== "day") return "";
+    const uv = measured(reading.uvIndex, 20);
+    if (mode === "sun" && label === "SUNNY / CLEAR" && uv >= 0)
+        return "sun-uv-" + (uv < 3 ? "low" : uv < 6 ? "moderate" :
+            uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme");
+    if (mode === "sun-cloud" && label === "PARTLY SUNNY" && uv >= 3 && uv < 6) {
+        const cover = measured(reading.cloudCover, 100);
+        if (cover < 0) return "";
+        return "partly-sunny-" + (cover < 35 ? "1" : cover < 70 ? "2" : "3")
+            + "-uv-moderate-preview";
+    }
+    if (mode !== "weather") return "";
     const code = Number(reading.weatherCode);
     const desc = String(reading.condition || "").toLowerCase();
     if (label.indexOf("HIGH WIND //") === 0)
         return "wind";
     if (label === "CLOUDS / FOG") {
-        if (code === 122 || desc === "overcast") return "cloud-3";
-        if (code === 119 || desc === "cloudy") return "cloud-2";
+        if (code === 143 || desc === "mist") return "mist";
+        if (code === 248 || desc === "fog") return "fog";
+        if (code === 122 || code === 119 || desc === "overcast" || desc === "cloudy") {
+            const cover = measured(reading.cloudCover, 100);
+            if (cover >= 0) return cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
+            return code === 122 || desc === "overcast" ? "cloud-3" : "cloud-2";
+        }
         return "";
     }
+    if (label === "HAIL / ICE PELLETS") return "hail";
     if (label === "RAIN") {
+        if ([185,281,284,311,314].indexOf(code) >= 0) return "freezing-rain";
         if (/freez|ice|sleet|snow/.test(desc)) return "";
         if ([263,266,293,296,353].indexOf(code) >= 0) return "rain-light";
         if ([299,302].indexOf(code) >= 0) return "rain-moderate";
         if ([305,308,359].indexOf(code) >= 0) return "rain-heavy";
     }
+    if (label === "SNOW / SLEET" && [182,317,320,362,365].indexOf(code) >= 0) return "sleet";
     if (label === "SNOW / SLEET" && !/sleet|freez|ice|blizzard/.test(desc)) {
         if ([323,326,368].indexOf(code) >= 0) return "snow-light";
         if ([329,332].indexOf(code) >= 0) return "snow-moderate";

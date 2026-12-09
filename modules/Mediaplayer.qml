@@ -209,7 +209,7 @@ Item {
 
     // Share one vertical palette among all 20 bars and both existing halos.
     // Qt Quick GradientStop positions run top (0) to bottom (1).
-    // MPD playing reveals cyan→magenta from bottom to top; when not
+    // MPD playing reveals cyan→blue→magenta from bottom to top; when not
     // playing, yellow→orange→red rises instead. Opening the Hi-Fi deck still
     // forces uniform magenta at every stop.
     readonly property Gradient cavaVerticalGradient: Gradient {
@@ -222,7 +222,7 @@ Item {
         GradientStop {
             position: 0.5
             color: mediaDock.open ? Colors.magenta
-                : (mediaDock.mpdPlaying ? Colors.magenta : Colors.orange)
+                : (mediaDock.mpdPlaying ? Colors.blue : Colors.orange)
         }
         GradientStop {
             position: 1.0

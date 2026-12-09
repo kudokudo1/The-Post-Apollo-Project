@@ -67,8 +67,10 @@ Rectangle {
     property real wideGlowSpread: 10
 
     property bool contentGlowEnabled: true
-    property bool softGlowEnabled: true
-    property bool wideGlowEnabled: true
+    // The rectangular face is not an artwork light source. Keep the old
+    // recipes available only for an explicitly requested chassis effect.
+    property bool softGlowEnabled: false
+    property bool wideGlowEnabled: false
 
     // Semantic module border (opt-in). The border is its own layer: its color
     // need not match the artwork, fill or dock glow (Syntagma icon grammar

@@ -436,3 +436,11 @@ assert "&& dockButton.visible && dockButton.borderWidth > 0" in COMPONENT
 assert "requestedVisible: dockButton.contentGlowEnabled" in COMPONENT
 assert "visible: dockButton.softGlowEnabled" in COMPONENT
 assert "visible: dockButton.wideGlowEnabled" in COMPONENT
+
+# Operator requested removal of the two whole-rectangle dock effects,
+# not a change to their stacking order or to the sampled artwork glow.
+assert "property bool contentGlowEnabled: true" in COMPONENT
+assert "property bool softGlowEnabled: false" in COMPONENT
+assert "property bool wideGlowEnabled: false" in COMPONENT
+assert "property bool borderGlowEnabled: false" in COMPONENT
+assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT

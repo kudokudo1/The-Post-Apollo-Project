@@ -39,6 +39,11 @@ PanelWindow {
     property var favoriteMonitorMemberships: null
     property var favoriteTaskMemberships: null
     property var hubLayoutIssue: null
+    property var connectionsPublicSources: null
+    property var connectionsKeyRequired: null
+    property var connectionsUnverifiedAccounts: null
+    property var soundBusy: null
+    property var soundLoaded: null
     // The mapped window survives menu close; history is independent of delegates.
     property var activityBank: null
     property int historyCount: 0
@@ -130,6 +135,11 @@ PanelWindow {
         recordActivity("favoriteMonitorMemberships", root.favoriteMonitorMemberships);
         recordActivity("favoriteTaskMemberships", root.favoriteTaskMemberships);
         recordActivity("hubLayoutIssue", root.hubLayoutIssue);
+        recordActivity("connectionsPublicSources", root.connectionsPublicSources);
+        recordActivity("connectionsKeyRequired", root.connectionsKeyRequired);
+        recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts);
+        recordActivity("soundBusy", root.soundBusy);
+        recordActivity("soundLoaded", root.soundLoaded);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -158,6 +168,11 @@ PanelWindow {
     onFavoriteMonitorMembershipsChanged: recordActivity("favoriteMonitorMemberships", root.favoriteMonitorMemberships)
     onFavoriteTaskMembershipsChanged: recordActivity("favoriteTaskMemberships", root.favoriteTaskMemberships)
     onHubLayoutIssueChanged: recordActivity("hubLayoutIssue", root.hubLayoutIssue)
+    onConnectionsPublicSourcesChanged: recordActivity("connectionsPublicSources", root.connectionsPublicSources)
+    onConnectionsKeyRequiredChanged: recordActivity("connectionsKeyRequired", root.connectionsKeyRequired)
+    onConnectionsUnverifiedAccountsChanged: recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts)
+    onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
+    onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -481,7 +496,7 @@ PanelWindow {
                                     + "\nDEFINED // SOURCE VERIFIED"
                                     + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
                                     + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue)
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded)
                             }
                         }
                     }

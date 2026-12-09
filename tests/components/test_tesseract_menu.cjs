@@ -132,7 +132,7 @@ test("DW2 uses canonical bounded position policy and owner-only requests",()=>{
     assert.match(f,/PositionPolicy\.preset\(geometryArea, geometryFootprint, horizontal, vertical\)/);
     assert.match(f,/PositionPolicy\.leftBottomMargins\(geometryOutput, geometryArea, geometryFootprint, target\)/);
     assert.match(f,/if \(!managed \|\| !visible \|\| !positionAvailable \|\| positionLocked\) return false/);
-    assert.match(f,/positionRequested\(geometryOutputName, target\.x, target\.y\)/);
+    assert.match(f,/managedPositionRequested\(geometryOutputName, target\.x, target\.y\)/);
     assert.match(s,/positionAvailable: root.positionAvailable/);
     assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked\)/);
     assert.match(s,/if \(ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked\)/);
@@ -144,7 +144,7 @@ test("DW3 lock requests are owner-bound and independently gate geometry",()=>{
     assert.match(f,/property bool lockSupported: false/);
     assert.match(f,/property bool positionLocked: false/);
     assert.match(f,/lockPosition && !positionLocked && !positionAvailable/);
-    assert.match(f,/locksRequested\(lockPosition, lockDimensions\)/);
+    assert.match(f,/managedLocksRequested\(lockPosition, lockDimensions\)/);
     assert.match(f,/panelFrame.positionCustom && !panelFrame.positionLocked/);
     assert.match(s,/positionLocked: root.positionLocked/);
     assert.match(s,/dimensionLocked: root.dimensionLocked/);
@@ -165,7 +165,7 @@ test("DW4 uses acknowledged lifecycle and persistence state with explicit owner 
     assert.match(f,/!managed \|\| !visible \|\| !geometryReady \|\| !lifecycleSupported/);
     assert.match(f,/!persistenceAvailable \|\| typeof replaceOtherOutput !== "boolean"/);
     assert.match(f,/replaceOtherOutput !== persistenceDeferred/);
-    assert.match(f,/geometrySaveRequested\(replaceOtherOutput\)/);
+    assert.match(f,/managedGeometrySaveRequested\(replaceOtherOutput\)/);
     assert.match(s,/if \(ownerControlsActive && root.lifecycleSupported\)/);
     assert.match(s,/replaceOtherOutput === root.persistenceDeferred/);
     for (const p of ["keepOpen","startupReopen","persistenceReadout","persistenceDeferred"])
@@ -179,7 +179,7 @@ test("DW5a Tomograph uses canonical managed chrome without duplicating window or
     assert.match(t,/parent: panel.managedBodyHost/);
     assert.match(f,/externalBody: panelFrame.managedBodyItem/);
     assert.match(c,/active: !root.externalBody/);
-    assert.match(t,/onSizeRequested: level => root.requestChassisLevel\(level\)/);
+    assert.match(t,/onManagedSizeRequested: level => root.requestChassisLevel\(level\)/);
     assert.match(t,/positionLocked: root.positionLocked/);
     assert.match(t,/dimensionLocked: root.dimensionLocked/);
     assert.match(t,/if \(!menuOpen \|\| dimensionLocked/);
@@ -187,4 +187,16 @@ test("DW5a Tomograph uses canonical managed chrome without duplicating window or
     assert.match(t,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
     assert.doesNotMatch(t,/\b(?:TesseractMenu|CrossCloseButton|ResizeCubeButton)\s*\{/);
     assert.equal((t.match(/PanelWindow\s*\{/g)||[]).length,1);
+});
+
+test("managed chassis signals cannot shadow legacy TimeResyncPopup close signal",()=>{
+    const f=file("components/WindowPanelFrame.qml"), t=file("widgets/TimeResyncPopup.qml");
+    assert.match(t,/WindowPanelFrame\s*\{/);
+    assert.match(t,/signal closeRequested\(\)/);
+    for (const name of ["closeRequested","reloadRequested","sizeRequested","locksRequested","positionRequested","positionResetRequested","lifecycleRequested","geometrySaveRequested"]) {
+        const managed="managed"+name[0].toUpperCase()+name.slice(1);
+        assert.doesNotMatch(f,new RegExp("\\bsignal "+name+"\\("));
+        assert.match(f,new RegExp("\\bsignal "+managed+"\\("));
+    }
+    assert.match(f,/onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
 });

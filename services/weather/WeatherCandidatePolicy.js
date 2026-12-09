@@ -22,11 +22,13 @@ function select(state, reading, cycle, mode) {
     if (mode === "sun" && label === "SUNNY / CLEAR" && uv >= 0)
         return "sun-uv-" + (uv < 3 ? "low" : uv < 6 ? "moderate" :
             uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme");
-    if (mode === "sun-cloud" && label === "PARTLY SUNNY" && uv >= 3 && uv < 6) {
+    if (mode === "sun-cloud" && label === "PARTLY SUNNY" && uv >= 0) {
         const cover = measured(reading.cloudCover, 100);
         if (cover < 0) return "";
-        return "partly-sunny-" + (cover < 35 ? "1" : cover < 70 ? "2" : "3")
-            + "-uv-moderate-preview";
+        const n = cover < 35 ? "1" : cover < 70 ? "2" : "3";
+        const band = uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme";
+        return band === "moderate" ? "partly-sunny-" + n + "-uv-moderate-preview"
+            : "live/partly-sunny-" + n + "-uv-" + band;
     }
     if (mode !== "weather") return "";
     const code = Number(reading.weatherCode);

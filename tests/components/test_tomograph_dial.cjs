@@ -56,3 +56,19 @@ test("service filter retains physical positions and chronological navigation",()
     assert.equal(p.filteredStep(b,0,-1,"MEMORY"),null);
     assert.equal(p.filterSummary(b,"INVALID").count,0);
 });
+
+test("timeline preserves chronological domain, wrap and filter",()=>{
+    const b=p.create();
+    assert.equal(p.timeline(b,"ALL").marks.length,0);
+    for(let i=0;i<260;i++)p.append(b,i%2?"voiceBusy":"snapshotLoading",Math.floor(i/2)%2===0,i);
+    const all=p.timeline(b,"ALL"),v=p.timeline(b,"VOICE");
+    assert.equal(all.first,5);assert.equal(all.last,260);
+    assert.equal(all.marks.length,256);
+    assert.equal(v.first,5);assert.equal(v.last,260);
+    assert.equal(v.marks.length,128);
+    assert.equal(v.marks[0].sequence,6);
+    assert.equal(p.timelinePick(v,"VOICE",1.5/256,0.001),6);
+    assert.equal(p.timelinePick(v,"TELEMETRY",1.5/256,0.1),0);
+    assert.equal(p.timelinePick(v,"VOICE",0,0.001),0);
+    assert.equal(p.timeline(b,"MEMORY").marks.length,0);
+});

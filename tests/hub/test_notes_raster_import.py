@@ -137,3 +137,72 @@ for transform in (b'scale(2) scale(2)',b'translate(60,50) rotate(361)',b'transla
     except gate.attachment_media.MediaRejected:pass
     else:raise AssertionError("invalid transform admitted: "+repr(transform))
 print("R2d.4 combined transform native pixels and cumulative-scale guard PASS")
+
+
+# R2f: complete practical static imports through the released CLI.
+import struct,zlib
+def encoded(image,fmt,**kw):
+    out=io.BytesIO()
+    image.save(out,format=fmt,**kw)
+    return out.getvalue()
+def chunk(kind,payload):
+    return struct.pack(">I",len(payload))+kind+payload+struct.pack(">I",zlib.crc32(kind+payload))
+palette=Image.new("P",(32,24),0)
+palette.putpalette([40,120,200,255,0,255]+[0]*762)
+palette.putpixel((1,0),1)
+indexed=encoded(palette,"PNG",bits=1,transparency=1)
+rgb=encode("PNG")
+mono=encoded(Image.new("1",(32,24),1),"PNG")
+gif=encoded(palette,"GIF",transparency=1)
+bmp=encode("BMP")
+tiff=encode("TIFF")
+animated_gif=encoded(Image.new("RGB",(8,8),"red"),"GIF",save_all=True,append_images=[Image.new("RGB",(8,8),"blue")],duration=100)
+multipage=encoded(Image.new("RGB",(8,8),"red"),"TIFF",save_all=True,append_images=[Image.new("RGB",(8,8),"blue")])
+vector=b'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24" viewBox="0 0 32 24"><rect width="32" height="24" fill="#2878c8"/></svg>'
+vectors=[vector.replace(b'width="32" height="24" viewBox',b'viewBox',1),vector.replace(b'width="32" height="24"',b'width="32px" height="24px"',1),b'<?xml version="1.0" encoding="UTF-8"?>\n'+vector]
+with tempfile.TemporaryDirectory() as d:
+    base=Path(d);root=base/"notes"
+    assert call(root,"load")["ok"]
+    backup=call(root,"attachment_backup","ABSENT")["data"]
+    assert call(root,"attachment_activate","ABSENT",backup["backupHash"])["ok"]
+    for name,raw in (("standard.png",rgb),("indexed.PNG",indexed),("mono.png",mono),("palette.GIF",gif),("bitmap.BMP",bmp),("scan.TIF",tiff),("scan.tiff",tiff)):
+        path=base/name;path.write_bytes(raw)
+        result=call(root,"attachment_select","ABSENT",path.as_uri())
+        assert result["ok"],(name,result)
+        ref=result["data"]["ref"];assert ref.endswith(".png")
+        stored=base64.b64decode(call(root,"attachment_resolve",None,ref)["data"]["base64"])
+        gate.attachment_media.validate("png",stored)
+        assert path.read_bytes()==raw
+        if name=="standard.png": assert stored==raw
+        image=QImage.fromData(stored,"PNG")
+        assert not image.isNull() and (image.width(),image.height())==(32,24)
+        if name=="mono.png": assert image.pixelColor(0,0)==QColor("white")
+        else: assert image.pixelColor(0,0)==QColor("#2878c8"),name
+        if name in ("indexed.PNG","palette.GIF"): assert image.pixelColor(1,0).alpha()==0
+    for i,raw in enumerate(vectors):
+        path=base/f"vector{i}.svg";path.write_bytes(raw)
+        result=call(root,"attachment_select","ABSENT",path.as_uri())
+        assert result["ok"],result
+        ref=result["data"]["ref"];assert ref.endswith(".svg")
+        assert base64.b64decode(call(root,"attachment_resolve",None,ref)["data"]["base64"])==raw
+        renderer=QSvgRenderer(QByteArray(raw));assert renderer.isValid()
+        canvas=QImage(32,24,QImage.Format.Format_ARGB32);canvas.fill(0)
+        painter=QPainter(canvas);renderer.render(painter);painter.end()
+        assert canvas.pixelColor(16,12)==QColor("#2878c8")
+    inventory=sorted(p.name for p in (root/"assets").iterdir())
+    bad_png=bytearray(indexed);bad_png[-1]^=1
+    for name,raw in (
+        ("animated.gif",animated_gif),("multipage.tiff",multipage),("mismatch.bmp",gif),
+        ("broken.png",bytes(bad_png)),("animation.png",indexed[:33]+chunk(b"acTL",struct.pack(">II",2,0))+indexed[33:]),
+        ("metadata.png",indexed[:33]+chunk(b"tEXt",b"k\0v")+indexed[33:]),
+        ("unsafe.svg",b'<?xml version="1.0"?><?other x?>'+vector),
+        ("huge.svg",vectors[0].replace(b'0 0 32 24',b'0 0 1025 24')),
+        ("partial.svg",vector.replace(b'height="24" ',b'',1)),
+    ):
+        path=base/name;path.write_bytes(raw)
+        result=call(root,"attachment_select","ABSENT",path.as_uri())
+        assert result.get("error")=="MEDIA_REJECTED",(name,result)
+        assert path.read_bytes()==raw
+    assert sorted(p.name for p in (root/"assets").iterdir())==inventory
+    assert call(root,"load")["data"]["sourceHash"]=="ABSENT"
+print("R2f expanded static raster and SVG production imports, native pixels, source preservation and refusal guards PASS")

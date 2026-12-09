@@ -163,8 +163,8 @@ Item {
         }
     }
     function imageFailureMessage(error) {
-        if (error==="MEDIA_REJECTED") return "UNSUPPORTED IMAGE // PNG, JPEG, WEBP OR STATIC SVG; MAX 4096 PX / 8 MP / 2 MiB";
-        if (error==="IMAGE_DECODER_UNAVAILABLE") return "JPEG/WEBP DECODER UNAVAILABLE // USE PNG OR INSTALL PILLOW";
+        if (error==="MEDIA_REJECTED") return "UNSUPPORTED IMAGE // PNG, JPEG, WEBP, GIF, BMP, TIFF OR STATIC SVG; MAX 4096 PX / 8 MP / 2 MiB";
+        if (error==="IMAGE_DECODER_UNAVAILABLE") return "RASTER DECODER UNAVAILABLE // USE PNG OR INSTALL PILLOW";
         if (error==="NORMALIZED_IMAGE_TOO_LARGE") return "CONVERTED IMAGE EXCEEDS 2 MiB // RESIZE AND RETRY";
         if (error==="ATTACHMENT_NOT_ACTIVATED") return "IMAGE PROTECTION NOT ACTIVE // RELOAD";
         if (error==="SOURCE_CHANGED") return "NOTEBOOK CHANGED // RELOAD";

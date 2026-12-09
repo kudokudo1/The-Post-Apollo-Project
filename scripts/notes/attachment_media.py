@@ -54,6 +54,8 @@ def png(raw):
 def svg(raw):
     # Static vector subset, no resource loading, CSS, scripting, animation,
     # references, filters or embedded images. Preserve admitted bytes.
+    xml=re.match(br'^<\?xml version="1\.0"(?: encoding="UTF-8")?\?>[ \t\r\n]*',raw)
+    if xml: raw=raw[xml.end():]
     if b"<!" in raw or b"<?" in raw: reject()
     try: root=ET.fromstring(raw.decode("utf-8","strict"))
     except (ValueError,ET.ParseError): reject()
@@ -77,12 +79,16 @@ def svg(raw):
             "circle":{"cx","cy","r"},"ellipse":{"cx","cy","rx","ry"},
             "line":{"x1","x2","y1","y2"},"polyline":{"points"},"polygon":{"points"},"path":{"d"}}
     if root.tag!=ns+"svg" or not set(root.attrib)<=common|{"width","height","viewBox"}: reject()
-    if not {"width","height"}<=set(root.attrib): reject()
-    for key in ("width","height"):
-        if number(root.attrib[key],0,MAX_DIM)<=0: reject()
+    dimensions={"width","height"} & set(root.attrib)
+    if dimensions and dimensions!={"width","height"}: reject()
+    for key in dimensions:
+        value=root.attrib[key]
+        if number(value[:-2] if value.endswith("px") else value,0,MAX_DIM)<=0: reject()
     if "viewBox" in root.attrib:
         v=numbers(root.attrib["viewBox"],4)
         if len(v)!=4 or min(v[2:])<=0: reject()
+        if not dimensions and max(v[2:])>MAX_DIM: reject()
+    elif not dimensions: reject()
     # Only local, unique gradient definitions directly under root/defs.
     # No inheritance, arbitrary IDs, hrefs, nested definitions or external paint.
     ids=set()
@@ -212,18 +218,19 @@ def validate(kind,raw):
 
 
 def normalize_raster(kind,raw):
-    """Decode a selected JPEG/WebP into the existing inert PNG storage format.
+    """Decode a selected static raster into the existing inert PNG storage format.
     Optional system Pillow; no downloads, no automatic installation.
     Keep the source file untouched and discard metadata from the stored copy.
     """
-    if kind not in ("jpg","jpeg","webp") or type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES:
+    formats={"jpg":"JPEG","jpeg":"JPEG","webp":"WEBP","png":"PNG","gif":"GIF","bmp":"BMP","tif":"TIFF","tiff":"TIFF"}
+    if kind not in formats or type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES:
         reject()
     try:
         from PIL import Image
     except ImportError:
         raise MediaRejected("IMAGE_DECODER_UNAVAILABLE") from None
     import io,warnings
-    expected="WEBP" if kind=="webp" else "JPEG"
+    expected=formats[kind]
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error",Image.DecompressionBombWarning)
@@ -248,3 +255,42 @@ def normalize_raster(kind,raw):
         raise
     except (OSError,ValueError,OverflowError,SyntaxError,Image.DecompressionBombError,Image.DecompressionBombWarning):
         reject()
+
+def normalize_selected_png(raw):
+    """Preserve existing admitted PNGs; normalize only bounded static variants."""
+    try:
+        validate("png",raw)
+        return raw
+    except MediaRejected:
+        pass
+    if type(raw) is not bytes or not 0<len(raw)<=MAX_BYTES or not raw.startswith(b"\x89PNG\r\n\x1a\n"): reject()
+    pos=8; seen=set(); idat=False; closed=False; ended=False; variant=False
+    allowed={b"IHDR",b"PLTE",b"tRNS",b"IDAT",b"IEND",b"sRGB",b"gAMA",b"cHRM",b"pHYs",b"sBIT",b"tIME"}
+    while pos<len(raw):
+        if pos+12>len(raw): reject()
+        n,kind=struct.unpack(">I4s",raw[pos:pos+8])
+        if n>MAX_BYTES or pos+12+n>len(raw) or kind not in allowed: reject()
+        chunk=raw[pos+8:pos+8+n]
+        if zlib.crc32(kind+chunk)!=struct.unpack(">I",raw[pos+8+n:pos+12+n])[0]: reject()
+        if kind==b"IHDR":
+            if pos!=8 or n!=13: reject()
+            w,h,depth,color,comp,filt,inter=struct.unpack(">IIBBBBB",chunk)
+            depths={0:(1,2,4,8,16),2:(8,16),3:(1,2,4,8),4:(8,16),6:(8,16)}
+            if not (0<w<=MAX_PNG_DIM and 0<h<=MAX_PNG_DIM and w*h<=MAX_PNG_PIXELS and depth in depths.get(color,()) and comp==filt==0 and inter in (0,1)): reject()
+            variant=depth!=8 or color==3 or inter!=0
+        elif b"IHDR" not in seen: reject()
+        if kind==b"tRNS": variant=True
+        if kind==b"IDAT":
+            if closed: reject()
+            idat=True
+        else:
+            if kind in seen: reject()
+            if idat: closed=True
+            if kind==b"IEND":
+                if not idat or n or pos+12!=len(raw): reject()
+                ended=True
+            elif kind!=b"IHDR" and idat and kind!=b"tIME": reject()
+        seen.add(kind)
+        pos+=12+n
+    if not ended or not variant: reject()
+    return normalize_raster("png",raw)

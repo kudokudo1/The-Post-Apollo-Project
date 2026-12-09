@@ -29,3 +29,14 @@ function snapshot(bank) {
     }
     return rows;
 }
+
+// Physical slot mapping. A group click selects its newest retained event.
+function groupEvent(bank, group) {
+    if (!Number.isInteger(group) || group < 0 || group >= 64) return null;
+    let newest = null;
+    for (let i=group*4;i<group*4+4;i++) {
+        const row=bank.slots[i];
+        if(row && (!newest || row.sequence>newest.sequence)) newest=row;
+    }
+    return newest ? {sequence:newest.sequence,id:newest.id,value:newest.value,atMs:newest.atMs,initial:newest.initial} : null;
+}

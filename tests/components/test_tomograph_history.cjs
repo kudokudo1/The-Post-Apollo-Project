@@ -27,6 +27,6 @@ test("wall clock rollback does not reorder transitions",()=>{
 test("recorder is independent of menu visibility and launches nothing",()=>{
     const w=read("widgets/TomographW.qml");
     assert.match(w,/onSnapshotLoadingChanged: recordActivity/);
-    assert.match(w,/if \(activityBank\) History.append/);
+    assert.match(w,/if \(activityBank && History.append/);
     assert.doesNotMatch(w,/Process\s*\{|Timer\s*\{|FileView\s*\{/);
 });

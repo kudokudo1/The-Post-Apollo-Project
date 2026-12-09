@@ -4,6 +4,10 @@ on:
     paths:
       - 'BUILD/assets/weather/w1-candidates/**'
       - 'tests/weather/fixtures/W1ArtworkGalleryNative.qml'
+      - 'tests/weather/fixtures/W1ThermalArtworkNative.qml'
+      - 'widgets/weather/WeatherThermalArtwork.qml'
+      - 'services/weather/WeatherThermalArtworkPolicy.js'
+      - 'services/weather/WeatherDockPolicy.js'
       - '.github/workflows/weather-w1-native-gallery.yml'
   workflow_dispatch:
 permissions:
@@ -18,7 +22,7 @@ jobs:
       - name: Install disposable Qt runtime
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 python3 python3-pil fonts-dejavu-core coreutils
+          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 qml6-module-qtquick-shapes python3 python3-pil fonts-dejavu-core coreutils
       - uses: actions/checkout@v4
       - name: Capture native candidate gallery
         shell: bash
@@ -56,11 +60,45 @@ jobs:
                   crop = im.crop((x,y+4,x+176,y+size+4))
                   assert len(crop.getcolors(maxcolors=1000000)) > 1, (size,i,"blank")
           PY
+      - name: Verify live thermal composition and capture three reading states
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(pwd)"
+          work="$(mktemp -d /tmp/weather-thermal.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/runtime" "$work/cache" "$work/config"
+          mkdir -p "$work/config/widgets/weather" "$work/config/services/weather" "$work/config/BUILD/assets/weather"
+          cp "$root/widgets/weather/WeatherThermalArtwork.qml" "$work/config/widgets/weather/"
+          cp "$root/services/weather/WeatherThermalArtworkPolicy.js" "$root/services/weather/WeatherDockPolicy.js" "$work/config/services/weather/"
+          cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/"
+          cp "$root/tests/weather/fixtures/W1ThermalArtworkNative.qml" "$work/config/shell.qml"
+          rc=0
+          timeout --signal=TERM --kill-after=3s 40s env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software quickshell --no-color -p "$work/config/shell.qml" > /tmp/weather-w1-thermal.log 2>&1 || rc=$?
+          cat /tmp/weather-w1-thermal.log
+          test "$rc" -eq 0
+          grep -F "W1_THERMAL_PASS // 7_VARIANTS_3_STATES" /tmp/weather-w1-thermal.log
+          if grep -E 'W1_THERMAL_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign|Error decoding' /tmp/weather-w1-thermal.log; then exit 1; fi
+          python3 - <<'PY'
+          from PIL import Image
+          images = [Image.open(f"/tmp/weather-w1-thermal-{i}.png").convert("RGB") for i in range(3)]
+          assert all(im.size == (1008,160) for im in images)
+          # At full scale the center of the tube at local y=10 is screen y=41.
+          # The full state must paint the red liquid there, and invalid data must not.
+          for i in range(7):
+              x = i*144+72
+              r,g,b = images[1].getpixel((x,41))
+              assert r > 200 and g < 130 and b < 150, (i,r,g,b,"full liquid missing")
+              r,g,b = images[2].getpixel((x,41))
+              assert not (r > 200 and g < 130 and b < 150), (i,r,g,b,"stale liquid remains")
+          PY
       - name: Preserve native visual evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: weather-w1-native-gallery
-          path: /tmp/weather-w1-gallery*
+          path: |
+            /tmp/weather-w1-gallery*
+            /tmp/weather-w1-thermal*
           if-no-files-found: warn
           retention-days: 14

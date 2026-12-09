@@ -1,5 +1,6 @@
 import Quickshell
 import QtQuick
+import QtQuick.Effects
 import Quickshell.Wayland
 import "../components"
 
@@ -49,8 +50,39 @@ PanelWindow {
         height: 50
         selected: tomographDock.menuOpen
         idleBorderColor: Colors.white
+        // The standalone dock uses independent native rear halos.
+        // Keep the reusable Tomograph artwork and ActionButton inputs intact.
+        softGlowEnabled: false
+        wideGlowEnabled: false
+        perimeterGlowEnabled: false
         Accessible.description: "Open the Post Apollo Tomograph menu"
         onLeftClicked: tomographDock.toggleRequested()
+    }
+
+    // Both rear halos sit behind the opaque button, not over its artwork.
+    RectangularShadow {
+        objectName: "tomographRearSoftGlow"
+        anchors.fill: tomographButton
+        z: -2
+        radius: tomographButton.radius
+        blur: 10
+        spread: 3
+        color: Colors.magenta
+        opacity: tomographDock.menuOpen ? 0.86 : tomographButton.pressed
+            ? 0.60 : tomographButton.hovered ? 0.50 : 0.40
+        visible: tomographButton.visible
+    }
+
+    RectangularShadow {
+        objectName: "tomographRearWideGlow"
+        anchors.fill: tomographButton
+        z: -3
+        radius: tomographButton.radius
+        spread: 10
+        color: Colors.magenta
+        opacity: tomographDock.menuOpen ? 0.22 : tomographButton.pressed
+            ? 0.12 : tomographButton.hovered ? 0.09 : 0.07
+        visible: tomographButton.visible
     }
 
     // Dock-only effect; the reusable TomographButton remains untouched.
@@ -60,7 +92,7 @@ PanelWindow {
         requested: tomographButton.visible
         lineThickness: tomographButton.activeBorderWidth
         perimeterRadius: tomographButton.radius
-        glowColor: tomographButton.softGlowColor
+        glowColor: Colors.cyan
         glowOpacity: tomographDock.menuOpen ? 1.0 : tomographButton.pressed
             ? 0.90 : tomographButton.hovered ? 0.80 : 0.70
     }

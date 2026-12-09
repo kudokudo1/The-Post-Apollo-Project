@@ -530,3 +530,20 @@ assert 'rotation: angle * 180 / Math.PI + 90' in front
 rear = COMPONENT.split('blur: dockButton.softGlowBlur', 1)[1]
 assert 'radius: dockButton.radius\n        spread: dockButton.wideGlowSpread' in rear
 assert 'radius: dockButton.radius\n        blur: dockButton.softGlowBlur' in COMPONENT
+
+# Tomograph's bottom-left dock has independent front and rear color planes.
+tomograph = (ROOT / "modules/TomographDock.qml").read_text(encoding="utf-8")
+button = tomograph.split("    TomographButton {", 1)[1].split("\n    }", 1)[0]
+for token in ("idleBorderColor: Colors.white", "softGlowEnabled: false",
+              "wideGlowEnabled: false", "perimeterGlowEnabled: false"):
+    assert token in button, token
+for name, depth, spread, states in (("tomographRearSoftGlow", -2, 3, ("0.86", "0.60", "0.50", "0.40")),
+                                     ("tomographRearWideGlow", -3, 10, ("0.22", "0.12", "0.09", "0.07"))):
+    plane = tomograph.split('objectName: "' + name + '"', 1)[1].split("\n    }", 1)[0]
+    for token in ("anchors.fill: tomographButton", f"z: {depth}", f"spread: {spread}",
+                  "radius: tomographButton.radius", "color: Colors.magenta", *states):
+        assert token in plane, (name, token)
+perimeter = tomograph.split("DockPerimeterGlow {", 1)[1].split("\n    }", 1)[0]
+assert "glowColor: Colors.cyan" in perimeter
+assert "z: 3" in perimeter
+assert "lineThickness: tomographButton.activeBorderWidth" in perimeter

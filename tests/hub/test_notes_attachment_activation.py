@@ -231,3 +231,32 @@ with tempfile.TemporaryDirectory() as d:
     assert dispatch("attachment_activate",h,receipt["backupHash"])["attachmentPolicy"]=="strict"
     refuse(lambda:gate.archive_activation_backup_candidate(root,h,receipt["backupHash"]),"ATTACHMENT_ALREADY_STRICT")
     print("R1d8 backup resumption: exact reuse, stale rejection, retained recovery and restart-safe archive copy PASS")
+
+# Real authority, ordinary RGB screenshot metadata, unchanged custody bytes.
+import struct,zlib
+def png_chunk(kind,data):
+    return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+header=b"\x89PNG\r\n\x1a\n"+png_chunk(b"IHDR",struct.pack(">IIBBBBB",2,1,8,2,0,0,0))
+metadata=png_chunk(b"sRGB",b"\0")+png_chunk(b"gAMA",struct.pack(">I",45455))+png_chunk(b"pHYs",struct.pack(">IIB",3780,3780,1))
+pixels=png_chunk(b"IDAT",zlib.compress(b"\0\xff\0\0\0\xff\0"))
+end=png_chunk(b"IEND",b"")
+image=header+metadata+pixels+end
+with tempfile.TemporaryDirectory() as d:
+    root=Path(d);h,ref,doc=setup(root)
+    receipt=gate.prepare_attachment_backup_candidate(root,h)
+    gate.activate_from_backup_candidate(root,h,receipt["backupHash"])
+    selected=root/"screenshot.png";selected.write_bytes(image)
+    def select():
+        return gate.production_attachment_dispatch(root,{"op":"attachment_select","expected":h,"source":selected.as_uri()})
+    imported=select()
+    assert gate.resolve_attachment_candidate(root,imported["ref"])==image
+    for invalid in (header+metadata+metadata+pixels+end,
+                    header+png_chunk(b"sRGB",b"\xff")+pixels+end,
+                    header+png_chunk(b"iCCP",b"profile\0\0bad")+pixels+end,
+                    header+png_chunk(b"acTL",b"\0"*8)+pixels+end,
+                    header+pixels+metadata+end):
+        selected.write_bytes(invalid)
+        refuse(select,"MEDIA_REJECTED")
+    assert gate.resolve_attachment_candidate(root,imported["ref"])==image
+    assert gate.load(root)["sourceHash"]==h
+    print("R2a production media: standard PNG metadata admitted; malformed, compressed profile and animation rejected; original bytes preserved PASS")

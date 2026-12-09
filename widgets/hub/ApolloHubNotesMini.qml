@@ -160,11 +160,19 @@ Item {
             feedback="IMAGE IMPORT NOT STARTED";
         }
     }
+    function imageFailureMessage(error) {
+        if (error==="MEDIA_REJECTED") return "UNSUPPORTED IMAGE // PNG RGB/RGBA, MAX 1024 PX / 256 KiB; SIMPLE SVG";
+        if (error==="ATTACHMENT_NOT_ACTIVATED") return "IMAGE PROTECTION NOT ACTIVE // RELOAD";
+        if (error==="SOURCE_CHANGED") return "NOTEBOOK CHANGED // RELOAD";
+        if (error==="MISSING_ASSET") return "IMAGE FILE NOT FOUND";
+        if (error==="RESULT_NOT_CONFIRMED") return "IMAGE IMPORT NOT CONFIRMED // CHECK BEFORE RETRY";
+        return error || "IMAGE RESULT NOT CONFIRMED";
+    }
     function finishImage(receipt,error) {
         const snapshot=imageRequest;
         if (!snapshot || !snapshot.submitted) return;
         imageRequest=null;
-        if (error || !receipt) {feedback=error || "IMAGE RESULT NOT CONFIRMED";return;}
+        if (error || !receipt) {feedback=imageFailureMessage(error);return;}
         if (imageContextHidden || !visible || !editorOpen || !writable || snapshot.store!==notesStore ||
                 snapshot.id!==openedId || snapshot.revision!==openedRevision || snapshot.title!==titleInput.text || snapshot.folder!==draftFolderId) {
             feedback="IMAGE RETAINED // DRAFT CHANGED";return;

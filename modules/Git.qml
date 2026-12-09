@@ -4,6 +4,10 @@ import "../components"
 
 DockButton {
     id: dock
+    // Semantic border // white border, yellow glow
+    borderEnabled: true
+    normalBorderColor: Colors.white
+    normalBorderGlowColor: Colors.yellow
 
     implicitWidth: Math.max(118, gitMark.implicitWidth + 18)
     implicitHeight: 50

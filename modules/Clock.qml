@@ -22,6 +22,10 @@ Item {
 
     DockButton {
         id: clockButton
+        // Semantic border // time: white on white
+        borderEnabled: true
+        normalBorderColor: Colors.white
+        normalBorderGlowColor: Colors.white
 
         property int contentLeftPadding: 2
         property int contentRightPadding: 4

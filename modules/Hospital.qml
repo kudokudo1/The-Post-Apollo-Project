@@ -4,6 +4,9 @@ import "../components"
 
 DockButton {
     id: dock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.magenta
 
     implicitHeight: 50
     implicitWidth: Math.max(72, hospitalMark.implicitWidth + 18)

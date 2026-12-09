@@ -6,6 +6,10 @@ import "../components"
 // only the Camera window's open/close action, never user picture files.
 DockButton {
     id: cameraDock
+    // Semantic border // camera: white border, cyan glow
+    borderEnabled: true
+    normalBorderColor: Colors.white
+    normalBorderGlowColor: Colors.cyan
     property bool menuOpen: false
     signal toggleRequested()
 

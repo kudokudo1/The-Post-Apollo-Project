@@ -4,6 +4,9 @@ import "../components"
 
 DockButton {
     id: calendarDock
+    // Semantic border // default: existing identity
+    borderEnabled: true
+    normalBorderColor: Colors.cyan
 
     implicitHeight: 50
     implicitWidth: 113

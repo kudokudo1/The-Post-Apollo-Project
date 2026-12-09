@@ -6,6 +6,10 @@ import "../components"
 // clicking it opens the Hub once the shell mounts the paired window.
 DockButton {
     id: dock
+    // Semantic border // TEST: white border, orange glow
+    borderEnabled: true
+    normalBorderColor: Colors.white
+    normalBorderGlowColor: Colors.orange
 
     property bool menuOpen: false
     signal toggleRequested()

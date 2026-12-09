@@ -37,6 +37,9 @@ PanelWindow {
 
     DockButton {
         id: cherryButton
+        // Semantic border // Cherry // Hyper Voice: pink (magenta token; no pink token exists)
+        borderEnabled: true
+        normalBorderColor: Colors.magenta
         objectName: "postApolloCherryButton"
         width: 50
         height: 50

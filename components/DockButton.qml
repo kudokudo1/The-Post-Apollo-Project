@@ -70,6 +70,31 @@ Rectangle {
     property bool softGlowEnabled: true
     property bool wideGlowEnabled: true
 
+    // Semantic module border (opt-in). The border is its own layer: its color
+    // need not match the artwork, fill or dock glow (Syntagma icon grammar
+    // §8.1 layer independence). State rules copy ActionButton, as on the
+    // Projector/Tomograph docks: idle = module identity, hover = orange,
+    // press = magenta, open = magenta (open/press beat hover).
+    property bool borderEnabled: false
+    property int borderWidth: 1
+    property color normalBorderColor: Colors.white
+    property color hoverBorderColor: Colors.orange
+    property color pressedBorderColor: Colors.magenta
+    property color openBorderColor: Colors.magenta
+
+    // The glow sampled from the border line. Idle may differ from the line
+    // itself (e.g. white border with cyan glow); active states follow the line.
+    property color normalBorderGlowColor: normalBorderColor
+    property color hoverBorderGlowColor: hoverBorderColor
+    property color pressedBorderGlowColor: pressedBorderColor
+    property color openBorderGlowColor: openBorderColor
+
+    // ActionButton perimeter numbers (normal face).
+    property real borderGlowIdleOpacity: 0.22
+    property real borderGlowHoverOpacity: 0.56
+    property real borderGlowPressedOpacity: 0.60
+    property real borderGlowOpenOpacity: 0.56
+
     // Attach to one meaningful cluster, not an indiscriminate module-wide wash.
     // Distinct semantic clusters may own separate SafeDropShadows.
     property Item contentGlowSource: contentHost
@@ -148,11 +173,38 @@ Rectangle {
                                              ? wideGlowHoverOpacity
                                              : wideGlowIdleOpacity
 
+    readonly property color activeBorderColor: pressed
+                                               ? pressedBorderColor
+                                               : open
+                                               ? openBorderColor
+                                               : hovered
+                                               ? hoverBorderColor
+                                               : normalBorderColor
+
+    readonly property color activeBorderGlowColor: pressed
+                                                   ? pressedBorderGlowColor
+                                                   : open
+                                                   ? openBorderGlowColor
+                                                   : hovered
+                                                   ? hoverBorderGlowColor
+                                                   : normalBorderGlowColor
+
+    readonly property real borderGlowOpacity: pressed
+                                               ? borderGlowPressedOpacity
+                                               : open
+                                               ? borderGlowOpenOpacity
+                                               : hovered
+                                               ? borderGlowHoverOpacity
+                                               : borderGlowIdleOpacity
+
     implicitWidth: 130
     implicitHeight: 50
 
     color: open ? openFillColor : closedFillColor
     clip: false
+
+    border.width: borderEnabled ? borderWidth : 0
+    border.color: activeBorderColor
 
     signal clicked(var mouseEvent)
     signal leftClicked(var mouseEvent)
@@ -241,6 +293,31 @@ Rectangle {
 
         onWheel: function(wheelEvent) {
             dockButton.wheel(wheelEvent);
+        }
+    }
+
+    // Border glow: only the perimeter line is sampled, behind the opaque face,
+    // so the glow stays aligned with the border (icon grammar §8.0).
+    Loader {
+        objectName: "dockButtonBorderGlow"
+        anchors.fill: parent
+        z: -1
+        active: dockButton.borderEnabled && dockButton.visible
+            && dockButton.borderGlowOpacity > 0
+        visible: active
+        sourceComponent: Rectangle {
+            color: "transparent"
+            border.width: dockButton.borderWidth
+            border.color: dockButton.activeBorderColor
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: dockButton.activeBorderGlowColor
+                shadowOpacity: dockButton.borderGlowOpacity
+                shadowBlur: 0.5
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 0
+            }
         }
     }
 

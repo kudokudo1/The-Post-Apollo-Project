@@ -49,6 +49,10 @@ PanelWindow {
         width: 50
         height: 50
         selected: projectorDock.menuOpen
+        // Border + glow take the Prism button's border color (PrismButton
+        // idleBorderColor: white). Hover/press/open keep the ActionButton rules.
+        idleBorderColor: Colors.white
+        idleSoftGlowColor: Colors.white
         Accessible.description: "Open the Post Apollo Projector menu"
         onLeftClicked: projectorDock.toggleRequested()
     }

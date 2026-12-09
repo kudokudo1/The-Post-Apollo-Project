@@ -122,13 +122,15 @@ def svg(raw):
             if match[1] not in ids: reject()
         else: color(v)
     def transform(v):
-        # One bounded rotation or translation per element; no nested
+        # One bounded rotation, translation or scale per element; no nested
         # transforms. Avoid compounded scale and arbitrary affine matrices.
-        match=re.fullmatch(r"(translate|rotate)\(([^()]*)\)",v)
+        match=re.fullmatch(r"(translate|rotate|scale)\(([^()]*)\)",v)
         if not match: reject()
         values=numbers(match[2],3)
         if match[1]=="translate":
             if len(values) not in (1,2): reject()
+        elif match[1]=="scale":
+            if len(values) not in (1,2) or any(not 0.125<=abs(v)<=8 for v in values): reject()
         elif len(values) not in (1,3) or abs(values[0])>360: reject()
     count=0
     geometry_budget=0
@@ -150,12 +152,12 @@ def svg(raw):
             for k,v in el.attrib.items():
                 if k in common or k=="transform": continue
                 if k=="d":
-                    # Bounded path grammar, deliberately excludes arcs.
-                    tokens=re.findall(scalar+r"|[MmLlHhVvCcSsQqTtZz]",v)
+                    # Bounded path grammar, including explicit elliptical arc flags.
+                    tokens=re.findall(scalar+r"|[MmLlHhVvCcSsQqTtAaZz]",v)
                     if len(v)>16384 or not 1<=len(tokens)<=2048 or not tokens[0] in ("M","m"): reject()
-                    if re.sub(scalar+r"|[MmLlHhVvCcSsQqTtZz]|[\s,]","",v): reject()
+                    if re.sub(scalar+r"|[MmLlHhVvCcSsQqTtAaZz]|[\s,]","",v): reject()
                     geometry_budget+=len(tokens)
-                    arity={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"Z":0}
+                    arity={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"A":7,"Z":0}
                     i=0
                     while i<len(tokens):
                         command=tokens[i].upper()
@@ -167,6 +169,11 @@ def svg(raw):
                         n=i-begin
                         size=arity[command]
                         if (size and (n<size or n%size)) or (not size and n): reject()
+                        if command=="A":
+                            for j in range(begin,i,7):
+                                if not (0<=number(tokens[j])<=4096 and 0<=number(tokens[j+1])<=4096 and abs(number(tokens[j+2]))<=360): reject()
+                                if tokens[j+3] not in ("0","1") or tokens[j+4] not in ("0","1"): reject()
+                                geometry_budget+=8
                 elif k=="points":
                     points=numbers(v,1024)
                     if len(points)<(6 if tag=="polygon" else 4) or len(points)%2: reject()

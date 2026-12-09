@@ -128,3 +128,24 @@ test("Full Projector uses standard controls and source-backed help navigation",(
     assert.doesNotMatch(panel,/\b(?:Process|FileView|Popup|Timer)\s*\{/);
     assert.doesNotMatch(dock,/(?:save|remove|delete|trash|burn)\s*\(/);
 });
+
+test("Projector dock reuses Prism spectral perimeter in independent front and rear layers",()=>{
+    const spectrum=fs.readFileSync(path.join(base,"components/PrismBorderGlow.qml"),"utf8");
+    const rear=dock.split('objectName: "projectorDockSpectralRear"')[1].split("\n    }")[0];
+    const front=dock.split('objectName: "projectorDockSpectralFront"')[1].split("\n    }")[0];
+    assert.equal((dock.match(/PrismBorderGlow\s*\{/g)||[]).length,2);
+    for(const plane of [rear,front]) assert.match(plane,/anchors.fill: projectorButton/);
+    assert.match(rear,/z: -2/);
+    assert.match(front,/z: 3/);
+    assert.match(front,/compact: true/);
+    assert.match(front,/menuOpen \? 1\.0/);
+    assert.match(rear,/menuOpen \? 0\.86/);
+    assert.match(dock,/idleBorderColor: Colors.white/);
+    for(const flag of ["softGlowEnabled","wideGlowEnabled","perimeterGlowEnabled"])
+        assert.ok(dock.includes(flag+": false"));
+    assert.match(spectrum,/property bool compact: false/);
+    assert.match(spectrum,/Artwork\.prismGeometry\(\)/);
+    assert.match(spectrum,/g\.addColorStop\(recipe\.spectrumStops\[i\],halo\.palette\[recipe\.spectrumIndices\[i\]\]\)/);
+    assert.match(spectrum,/halo\.compact \? \[9,7,5,3,1\] : \[21,17,13,9,5,3,1\]/);
+    assert.doesNotMatch(spectrum,/\bTimer\s*\{/);
+});

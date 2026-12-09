@@ -77,7 +77,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-mask",
+        "explicit-cloud-occlusion",
         "independent-star-and-semantic-glow"
       ]
     },
@@ -92,7 +92,7 @@
       "nativeRender": "pending",
       "visualParity": "pending",
       "requirements": [
-        "svg-mask",
+        "explicit-cloud-occlusion",
         "independent-star-and-semantic-glow"
       ]
     },

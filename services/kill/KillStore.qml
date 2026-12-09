@@ -810,6 +810,7 @@ Scope {
 
     ProcessTelemetry {
         id: sampler
+        miniCollectionAllowed: root.collectionEnabled && root.miniProbeNeeded
         historyMode: root.circularMiniCandidateEnabled
             ? "ring:" + (root.miniProbeNeeded ? "mini:" : "snapshot:")
                 + (root.collectionEnabled ? "enabled" : "disabled")

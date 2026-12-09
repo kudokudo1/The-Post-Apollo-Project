@@ -357,10 +357,14 @@ def selected_attachment(url):
         raise Rejected("INVALID_PATH")
     path=Path(value)
     kind=path.suffix.lower()[1:]
-    if kind not in ("png","svg"):
+    if kind not in ("png","svg","jpg","jpeg","webp"):
         raise Rejected("MEDIA_REJECTED")
     raw=read_file(path,attachment_storage.MAX_BYTES)
     if raw is None: raise Rejected("MISSING_ASSET")
+    if kind in ("jpg","jpeg","webp"):
+        with attachment_errors():
+            raw=attachment_media.normalize_raster(kind,raw)
+        kind="png"
     return kind,raw
 
 def candidate_transport(root,req):

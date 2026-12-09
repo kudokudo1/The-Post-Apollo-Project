@@ -95,10 +95,10 @@ Rectangle {
 
     // ActionButton perimeter strengths, independent of rear chassis energy.
     property real borderGlowSpread: 4
-    property real borderGlowIdleOpacity: 0.22
-    property real borderGlowHoverOpacity: 0.56
+    property real borderGlowIdleOpacity: 0.40
+    property real borderGlowHoverOpacity: 0.50
     property real borderGlowPressedOpacity: 0.60
-    property real borderGlowOpenOpacity: 0.56
+    property real borderGlowOpenOpacity: 0.86
 
     // Attach to one meaningful cluster, not an indiscriminate module-wide wash.
     // Distinct semantic clusters may own separate SafeDropShadows.
@@ -345,7 +345,7 @@ Rectangle {
                     border.width: dockButton.borderWidth + 2 * extension
                     border.color: dockButton.activeBorderGlowColor
                     opacity: Math.min(1, dockButton.borderGlowOpacity)
-                        * [0.035, 0.055, 0.08, 0.12, 0.18, 0.28][index]
+                        * [0.07, 0.12, 0.20, 0.34, 0.56, 1.0][index]
                     antialiasing: true
                 }
             }

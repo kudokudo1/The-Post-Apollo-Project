@@ -44,6 +44,15 @@ Scope {
     property int lastPersistReusedCount: 0
     // Most recent mutation phase timings. No record payloads are copied here.
     property var lastMutationProfile: ({})
+    // Journal state lives outside the repository (#3404): files in the
+    // repository root dirtied the worktree and blocked branch switches.
+    // The old repository-root files are read once for migration and are
+    // never written or deleted; they stay as a backup.
+    readonly property string journalPath:
+        Quickshell.dataDir + "/git-operation-journal.json"
+    readonly property string deltaPath:
+        Quickshell.dataDir + "/git-operation-journal-delta.json"
+    property string migrationState: ""
 
     signal operationStarted(string operationId, var record)
     signal operationFinished(string operationId, bool success, var record)
@@ -254,11 +263,61 @@ Scope {
         return true;
     }
 
+    function migrationWrite(view, verifier, path, text, label) {
+        const checkpoint = view === journalFile;
+        if (checkpoint) {
+            journalWriteStatus = 0;
+            journalWriteError = "";
+        } else {
+            deltaWriteStatus = 0;
+            deltaWriteError = "";
+        }
+        view.setText(text);
+        if (!requireWriteAck(checkpoint ? "CHECKPOINT" : "DELTA"))
+            return false;
+        // Read back from disk through a separate view before trusting it.
+        verifier.path = path;
+        if (String(verifier.text() || "") !== text)
+            return blockStorage("MIGRATION VERIFY FAILED // " + label);
+        return true;
+    }
+
+    function migrateLegacyStorage() {
+        // The new checkpoint is written last, so its presence means the
+        // migration finished. A crash before that simply repeats it.
+        if (String(journalFile.text() || "").trim()) {
+            migrationState = "CURRENT";
+            return true;
+        }
+        const legacyJournal = String(legacyJournalFile.text() || "");
+        const legacyDelta = String(legacyDeltaFile.text() || "");
+        if (!legacyJournal.trim() && !legacyDelta.trim()) {
+            migrationState = "NONE";
+            return true;
+        }
+        if (legacyDelta.trim()
+                && !migrationWrite(deltaFile, deltaVerifyFile, deltaPath,
+                                   legacyDelta, "DELTA"))
+            return false;
+        const journalText = legacyJournal.trim()
+            ? legacyJournal
+            : JSON.stringify({ schemaVersion: schemaVersion, entries: [] });
+        if (!migrationWrite(journalFile, journalVerifyFile, journalPath,
+                            journalText, "CHECKPOINT"))
+            return false;
+        migrationState = "MIGRATED";
+        console.log("GIT JOURNAL MIGRATED // repository root → "
+            + Quickshell.dataDir + " (old files kept)");
+        return true;
+    }
+
     function load() {
         // The two FileViews use blocking initial loads. Never interpret a
         // malformed sidecar as an empty record set and start new mutations.
         storageReady = false;
         storageError = "";
+        if (!migrateLegacyStorage())
+            return;
         encodedEntries = [];
         encodedDeltaRecords = [];
         const raw = String(journalFile.text() || "").trim();
@@ -476,7 +535,7 @@ Scope {
     FileView {
         id: journalFile
 
-        path: Qt.resolvedUrl("../../git-operation-journal.json")
+        path: root.journalPath
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -490,7 +549,7 @@ Scope {
 
     FileView {
         id: deltaFile
-        path: Qt.resolvedUrl("../../git-operation-journal-delta.json")
+        path: root.deltaPath
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -500,6 +559,37 @@ Scope {
             root.deltaWriteStatus = -1;
             root.deltaWriteError = String(error);
         }
+    }
+
+    // Pre-#3404 locations, read-only. Used only by migrateLegacyStorage().
+    FileView {
+        id: legacyJournalFile
+        path: Qt.resolvedUrl("../../git-operation-journal.json")
+        blockLoading: true
+        printErrors: false
+    }
+
+    FileView {
+        id: legacyDeltaFile
+        path: Qt.resolvedUrl("../../git-operation-journal-delta.json")
+        blockLoading: true
+        printErrors: false
+    }
+
+    // Read-back verifiers: the path is set only after a migration write,
+    // which forces a fresh blocking load from disk.
+    FileView {
+        id: journalVerifyFile
+        path: ""
+        blockLoading: true
+        printErrors: false
+    }
+
+    FileView {
+        id: deltaVerifyFile
+        path: ""
+        blockLoading: true
+        printErrors: false
     }
 
     Component.onCompleted: {

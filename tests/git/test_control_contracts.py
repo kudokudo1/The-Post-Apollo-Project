@@ -327,6 +327,11 @@ require(
     "git-operation-journal.json",
     "local journal state must not dirty the Quickshell repository",
 )
+require(
+    ".gitignore",
+    "git-operation-journal-delta.json",
+    "legacy journal delta must not dirty the worktree or block branch switches (#3404)",
+)
 
 # Guarded operation recovery only executes exact clean transitions with
 # explicit inverse strategies. Undo itself must also be snapshotted + journaled.

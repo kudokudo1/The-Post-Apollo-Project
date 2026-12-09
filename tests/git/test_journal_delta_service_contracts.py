@@ -22,9 +22,20 @@ assert 'JOURNAL STORAGE BLOCKED' in journal
 assert 'const record = Object.assign({}, row, {' in journal
 assert 'undoState: String(row.undoState || "NOT_IMPLEMENTED")' in journal
 
-assert 'path: Qt.resolvedUrl("../../git-operation-journal.json")' in journal
-assert 'path: Qt.resolvedUrl("../../git-operation-journal-delta.json")' in journal
-assert journal.count('blockLoading: true') == 2
+# #3404: live journal state is outside the repository; repository-root
+# files are read-only migration sources and never written.
+assert 'Quickshell.dataDir + "/git-operation-journal.json"' in journal
+assert 'Quickshell.dataDir + "/git-operation-journal-delta.json"' in journal
+assert 'path: root.journalPath' in journal and 'path: root.deltaPath' in journal
+assert journal.count('path: Qt.resolvedUrl("../../git-operation-journal.json")') == 1
+assert journal.count('path: Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
+assert 'legacyJournalFile.setText' not in journal and 'legacyDeltaFile.setText' not in journal
+migrate=section('function migrateLegacyStorage() {','\n    function load() {')
+assert migrate.index('deltaFile, deltaVerifyFile') < migrate.index('journalFile, journalVerifyFile'), \
+    'checkpoint is the migration completion marker and must be written last'
+loader=section('function load() {','\n    function markUndoResult(')
+assert loader.index('if (!migrateLegacyStorage())') < loader.index('journalFile.text()')
+assert journal.count('blockLoading: true') == 6
 assert journal.count('blockWrites: true') == 2
 assert journal.count('atomicWrites: true') == 2
 assert 'Component.onCompleted:' in journal

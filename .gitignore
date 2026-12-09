@@ -32,8 +32,10 @@ workflow-sets.json
 # Local repository profile manager state
 repository-profile-sets.json
 
-# Local Git operation journal state
+# Local Git operation journal state. Since #3404 it lives in
+# Quickshell.dataDir; these cover legacy copies left in the repository root.
 git-operation-journal.json
+git-operation-journal-delta.json
 
 # Local persistent interactive-rebase session state
 git-rebase-sessions.json

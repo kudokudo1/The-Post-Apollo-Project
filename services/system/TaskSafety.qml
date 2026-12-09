@@ -9,21 +9,39 @@ Scope {
     property var unlockedKeys: ({})
     property var actionUnlockedKeys: ({})
 
+    // Linux stores a process name (comm) in a 16-byte buffer: 15 visible
+    // characters. Telemetry reads it from `ps comm=` or /proc/<pid>/comm, so
+    // "xdg-desktop-portal" arrives as "xdg-desktop-por". Every name rule
+    // below compares in that kernel form. Both sides are cut, so a full
+    // name from another source still matches, and the xdg-desktop-portal-*
+    // backends share the portal's protection (failing toward protection).
+    readonly property int kernelCommLength: 15
+    readonly property var killAllProtectedNames: [
+        "quickshell", "sway", "systemd", "dbus-broker",
+        "pipewire", "pipewire-pulse", "wireplumber",
+        "xdg-desktop-portal", "xdg-document-portal",
+        "xdg-permission-store", "at-spi-bus-launcher",
+        "at-spi2-registryd", "gpg-agent", "ssh-agent"
+    ]
+
+    function kernelNameMatches(name, protectedName) {
+        const actual = String(name || "").trim().toLowerCase();
+        const wanted = String(protectedName || "").trim().toLowerCase();
+        return actual.length > 0 && wanted.length > 0
+               && actual.slice(0, kernelCommLength)
+                  === wanted.slice(0, kernelCommLength);
+    }
+
     function protectedFromKillAll(entry) {
         if (!entry)
             return true;
 
-        const name = String(entry.comm || entry.name || "")
-                     .trim().toLowerCase();
-        const protectedNames = [
-            "quickshell", "sway", "systemd", "dbus-broker",
-            "pipewire", "pipewire-pulse", "wireplumber",
-            "xdg-desktop-portal", "xdg-document-portal",
-            "xdg-permission-store", "at-spi-bus-launcher",
-            "at-spi2-registryd", "gpg-agent", "ssh-agent"
-        ];
-
-        return protectedNames.indexOf(name) !== -1;
+        const name = entry.comm || entry.name || "";
+        for (let i = 0; i < killAllProtectedNames.length; i++) {
+            if (kernelNameMatches(name, killAllProtectedNames[i]))
+                return true;
+        }
+        return false;
     }
 
     function dangerKey(entry) {
@@ -62,9 +80,9 @@ Scope {
             return "SESSION MESSAGE BUS • STOPPING IT CAN BREAK DESKTOP IPC";
         if (name === "systemd")
             return "USER/SESSION SERVICE MANAGER • STOPPING IT CAN DESTABILIZE THE SESSION";
-        if (name.indexOf("xdg-desktop-portal") === 0
-                || name === "xdg-document-portal"
-                || name === "xdg-permission-store")
+        if (kernelNameMatches(name, "xdg-desktop-portal")
+                || kernelNameMatches(name, "xdg-document-portal")
+                || kernelNameMatches(name, "xdg-permission-store"))
             return "DESKTOP PORTAL SERVICE • STOPPING IT CAN BREAK FILE/APP INTEGRATION";
         if (name.indexOf("at-spi") === 0)
             return "ACCESSIBILITY SESSION SERVICE • APPCONTROL TABS MAY DEPEND ON IT";

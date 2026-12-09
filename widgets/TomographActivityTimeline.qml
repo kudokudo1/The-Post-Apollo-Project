@@ -9,7 +9,7 @@ Item {
     property double selectedSequence: 0
     signal eventRequested(double sequence)
     readonly property var lanes: History.filters().slice(1)
-    readonly property var laneColors: [Colors.magenta,Colors.cyan,Colors.cyan,Colors.orange,Colors.yellow,Colors.cyan,Colors.white,Colors.yellow,Colors.magenta,Colors.cyan,Colors.cyan,Colors.yellow,Colors.magenta]
+    readonly property var laneColors: [Colors.magenta,Colors.cyan,Colors.cyan,Colors.orange,Colors.yellow,Colors.cyan,Colors.white,Colors.yellow,Colors.magenta,Colors.cyan,Colors.cyan,Colors.yellow,Colors.magenta,Colors.cyan,Colors.magenta]
     readonly property real labelWidth: Math.min(80,width*0.30)
     readonly property real railWidth: Math.max(0,width-labelWidth-4)
     readonly property real laneHeight: Math.max(0,(height-38)/root.lanes.length)

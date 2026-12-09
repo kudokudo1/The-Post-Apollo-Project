@@ -9,6 +9,10 @@ Flickable {
     id: root
     property string sourceBody: ""
     property bool writable: false
+    property bool imageEditingEnabled: false
+    readonly property bool imageTextFocus: activeFocusItemForCaption !== null
+    property var activeFocusItemForCaption: null
+    signal attachmentEditRequested(string expected, int start, int end, string ref, string action, string label)
     property color textColor: "white"
     property color accentColor: "#ff00ff"
     property color backgroundColor: "black"
@@ -76,13 +80,21 @@ Flickable {
             objectName: "notesReadAttachment"
             property var row: parent.segment
             width: parent.width
-            height: image.status===Image.Ready ? image.height+caption.height+12 : 48
+            height: imageArea.height + (editControls.visible ? editControls.height+8 : 0) + 12
+            property bool removeArmed: false
+            property string expectedBody: root.sourceBody
+            onExpectedBodyChanged: removeArmed=false
+            onRowChanged: removeArmed=false
             color: root.backgroundColor
             border.color: root.accentColor
+            Column {
+                id: imageArea
+                x: 5; y: 5
+                width: Math.max(0,parent.width-10)
+                spacing: 3
             Text {
                 id: caption
-                width: parent.width-10
-                x: 5; y: 5
+                width: parent.width
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: root.textColor
@@ -91,16 +103,59 @@ Flickable {
             Image {
                 id: image
                 objectName: "notesReadAttachmentImage"
-                anchors.top: caption.bottom
-                anchors.topMargin: 3
-                x: 5
-                width: Math.max(0,parent.width-10)
+                width: parent.width
                 height: status===Image.Ready ? Math.min(320,width*sourceSize.height/Math.max(1,sourceSize.width)) : 0
                 source: root.imageSource(attachmentCard.row.ref)
                 visible: status===Image.Ready
                 fillMode: Image.PreserveAspectFit
                 cache: false
                 asynchronous: true
+            }
+            }
+            Column {
+                id: editControls
+                visible: root.imageEditingEnabled
+                enabled: root.writable
+                onEnabledChanged: if (!enabled) attachmentCard.removeArmed=false
+                onVisibleChanged: if (!visible) attachmentCard.removeArmed=false
+                anchors.top: imageArea.bottom
+                anchors.topMargin: 4
+                x: 5; width: Math.max(0,parent.width-10)
+                spacing: 4
+                TextField {
+                    id: captionInput
+                    objectName: "notesImageCaptionInput"
+                    width: parent.width
+                    text: attachmentCard.row.label
+                    maximumLength: 120
+                    placeholderText: "Image caption"
+                    selectByMouse: true
+                    onTextEdited: attachmentCard.removeArmed=false
+                    onActiveFocusChanged: {
+                        if (activeFocus) root.activeFocusItemForCaption=captionInput;
+                        else if (root.activeFocusItemForCaption===captionInput) root.activeFocusItemForCaption=null;
+                    }
+                    Component.onDestruction: if (root.activeFocusItemForCaption===captionInput) root.activeFocusItemForCaption=null
+                }
+                Row {
+                    spacing: 4
+                    Button {
+                        objectName: "notesImageCaptionApply"
+                        text: "CAPTION"
+                        enabled: editControls.visible && editControls.enabled && captionInput.text.trim()!==attachmentCard.row.label
+                        onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"caption",captionInput.text)
+                    }
+                    Button {
+                        objectName: "notesImageRemove"
+                        text: attachmentCard.removeArmed ? "CONFIRM REMOVE" : "REMOVE"
+                        enabled: editControls.visible && editControls.enabled
+                        onClicked: {
+                            if (!attachmentCard.removeArmed) { attachmentCard.removeArmed=true; return; }
+                            attachmentCard.removeArmed=false;
+                            root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"remove","");
+                        }
+                    }
+                }
             }
         }
     }

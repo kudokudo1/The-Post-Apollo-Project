@@ -64,3 +64,49 @@ for kind,raw in (("svg",svg),("png",bytes(buf.data()))):
     QTest.qWait(100)
     assert not images[0].property("visible")
 print("R1d3f actual QML PNG/SVG image readiness and missing receipt fallback PASS")
+
+# R2e.1: exercise actual visual caption/removal controls without storage.
+view.resize(440,720)
+item.setProperty("sourceBody",token)
+item.setProperty("attachmentReceipts",{})
+item.setProperty("imageEditingEnabled",True)
+item.setProperty("writable",True)
+QTest.qWait(100)
+def control(name):
+    found=[x for x in walk(item) if x.objectName()==name]
+    assert len(found)==1,(name,len(found))
+    return found[0]
+def click(name):
+    obj=control(name)
+    assert obj.property("enabled") and obj.property("visible"),name
+    point=obj.mapToScene(obj.boundingRect().center()).toPoint()
+    QTest.mouseClick(view,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point)
+    QTest.qWait(50)
+edits=[]
+item.attachmentEditRequested.connect(lambda *args:edits.append(args))
+caption=control("notesImageCaptionInput")
+caption.forceActiveFocus()
+QTest.qWait(30)
+assert item.property("imageTextFocus")
+caption.setProperty("text","New caption")
+click("notesImageCaptionApply")
+assert edits==[(token,0,len(token), "asset:"+"a"*64+".svg","caption","New caption")],edits
+assert item.property("sourceBody")==token
+click("notesImageRemove")
+assert len(edits)==1
+assert control("notesImageRemove").property("text")=="CONFIRM REMOVE"
+item.setProperty("writable",False)
+QTest.qWait(50)
+assert not control("notesImageRemove").property("enabled")
+item.setProperty("writable",True)
+QTest.qWait(50)
+assert control("notesImageRemove").property("text")=="REMOVE"
+click("notesImageRemove")
+assert len(edits)==1
+click("notesImageRemove")
+assert edits[-1]==(token,0,len(token),"asset:"+"a"*64+".svg","remove","")
+assert len(edits)==2 and item.property("sourceBody")==token
+item.setProperty("imageEditingEnabled",False)
+QTest.qWait(50)
+assert not control("notesImageRemove").property("visible")
+print("R2e.1 native caption focus, exact edit requests, two-click removal, permission reset and read-only projection PASS")

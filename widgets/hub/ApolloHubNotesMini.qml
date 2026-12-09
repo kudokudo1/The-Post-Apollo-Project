@@ -111,7 +111,7 @@ Item {
         notesSnapshot && Array.isArray(notesSnapshot.items)
         ? notesSnapshot.items : []
     readonly property bool typing:
-        titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus || linkSearchInput.activeFocus
+        (readLoader.item && readLoader.item.imageTextFocus === true) || titleInput.activeFocus || bodyInput.activeFocus || searchInput.activeFocus || folderNameInput.activeFocus || tagInput.activeFocus || linkSearchInput.activeFocus
     onTypingChanged: textFocusChanged(typing)
 
     readonly property bool titleValid:
@@ -486,6 +486,16 @@ Item {
         discardArmed = false;
         deleteArmed = false;
         feedback = "";
+    }
+
+    function editReadAttachment(expected,start,end,ref,action,label) {
+        if (!fullNotebookMode || !visible || !editorOpen || !previewMode || !writable || !bodyValid || !imageImportReady || moveOpen || metadataOpen || linksOpen) return;
+        const edit=AttachmentDraft.edit(bodyInput.text,expected,start,end,ref,action,label,notesStore.maxBodyLength);
+        if (!edit) {feedback="IMAGE EDIT REFUSED // CHECK DRAFT";return;}
+        bodyInput.remove(edit.from,edit.to);
+        if (edit.replacement.length) bodyInput.insert(edit.from,edit.replacement);
+        discardArmed=false;deleteArmed=false;
+        feedback="IMAGE DRAFT UPDATED // SAVE TO KEEP";
     }
 
     function saveDraft() {
@@ -1316,6 +1326,7 @@ Item {
 
         // Render only on explicit READ while visible; preserve detached source.
         Loader {
+            id: readLoader
             anchors.fill: bodyFrame
             anchors.margins: 5
             active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
@@ -1327,6 +1338,8 @@ Item {
                 id: readView
                 attachmentPresentationEnabled: notesMini.imageImportReady
                 attachmentReceipts: readSession.receipts
+                imageEditingEnabled: notesMini.fullNotebookMode && notesMini.imageImportReady
+                onAttachmentEditRequested: function(expected,start,end,ref,action,label) { notesMini.editReadAttachment(expected,start,end,ref,action,label); }
                 NoteAttachmentReadSession {
                     id: readSession
                     store: notesMini.notesStore

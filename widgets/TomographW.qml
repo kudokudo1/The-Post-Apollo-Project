@@ -33,6 +33,20 @@ PanelWindow {
     property bool historyView: false
     property bool resourcesView: false
     property var resourceReader: null
+    property bool resourceStartSelf: false
+    function openServiceActivity(id) {
+        const link=Catalog.evidenceLinks(id).activity;
+        if (!link) return;
+        selectHistoryFilter(link);
+        resourcesView=false;
+        historyView=true;
+    }
+    function openServiceResources(id) {
+        if (Catalog.evidenceLinks(id).resource!=="mini-history-bank") return;
+        resourceStartSelf=false;
+        historyView=false;
+        resourcesView=true;
+    }
     property bool timelineView: false
     function selectHistorySequence(sequence) {
         const event=History.eventAt(activityBank,sequence);
@@ -178,6 +192,7 @@ PanelWindow {
                 visible: active
                 sourceComponent: TomographResourcePane {
                     reader: root.resourceReader
+                    selfView: root.resourceStartSelf
                     selfReader: function() { return History.resourceUsage(root.activityBank); }
                 }
             }
@@ -368,6 +383,7 @@ PanelWindow {
                         model: root.menuOpen && !root.historyView && !root.resourcesView ? root.filteredRows : []
                         delegate: Column {
                             required property var modelData
+                            readonly property var evidence: Catalog.evidenceLinks(modelData.id)
                             width: catalogContent.width
                             spacing: 4
                             ActionButton {
@@ -379,6 +395,28 @@ PanelWindow {
                                 acceptedButtons: Qt.LeftButton
                                 onLeftClicked: root.selectedServiceId =
                                     selected ? "" : modelData.id
+                            }
+                            Row {
+                                width: parent.width
+                                height: 28
+                                spacing: 4
+                                visible: root.selectedServiceId === modelData.id && (!!evidence.activity || !!evidence.resource)
+                                ActionButton {
+                                    visible: !!evidence.activity
+                                    width: (parent.width-4)/2; height: 28
+                                    label: "ACTIVITY"
+                                    accentColor: Colors.cyan
+                                    acceptedButtons: Qt.LeftButton
+                                    onLeftClicked: root.openServiceActivity(modelData.id)
+                                }
+                                ActionButton {
+                                    visible: !!evidence.resource
+                                    width: (parent.width-4)/2; height: 28
+                                    label: "RESOURCES"
+                                    accentColor: Colors.magenta
+                                    acceptedButtons: Qt.LeftButton
+                                    onLeftClicked: root.openServiceResources(modelData.id)
+                                }
                             }
                             GohuText {
                                 width: parent.width
@@ -393,6 +431,8 @@ PanelWindow {
                                     + "\nOWNER // " + modelData.owner
                                     + "\n" + modelData.detail + "\nRELATIONSHIPS // " + Catalog.relationshipText(modelData)
                                     + "\nDEFINED // SOURCE VERIFIED"
+                                    + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
+                                    + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
                                     + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting)
                             }
                         }

@@ -232,3 +232,16 @@ function filter(rows, domain) {
 function relationshipText(row) {
     return row.relationships.length ? row.relationships.map(link => link.label + " // " + link.source).join("\n") : "NOT YET AUDITED";
 }
+
+// Explicit navigation capabilities, not inferred from service names.
+function evidenceLinks(id) {
+    const activity = {
+        "hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
+        "cpuplus-diagnostics":"DIAG", "kill-store":"KILL",
+        "memory-operation":"MEMORY"
+    };
+    return {
+        activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",
+        resource: id==="kill-store" ? "mini-history-bank" : ""
+    };
+}

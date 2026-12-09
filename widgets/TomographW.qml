@@ -33,6 +33,11 @@ PanelWindow {
     property var notesStorage: null
     property var notesAttachmentBusy: null
     property var placeStorage: null
+    property var spatialRegistrations: null
+    property var favoriteMemberships: null
+    property var favoriteDetailMemberships: null
+    property var favoriteMonitorMemberships: null
+    property var favoriteTaskMemberships: null
     // The mapped window survives menu close; history is independent of delegates.
     property var activityBank: null
     property int historyCount: 0
@@ -118,6 +123,11 @@ PanelWindow {
         recordActivity("notesStorage", root.notesStorage);
         recordActivity("notesAttachmentBusy", root.notesAttachmentBusy);
         recordActivity("placeStorage", root.placeStorage);
+        recordActivity("spatialRegistrations", root.spatialRegistrations);
+        recordActivity("favoriteMemberships", root.favoriteMemberships);
+        recordActivity("favoriteDetailMemberships", root.favoriteDetailMemberships);
+        recordActivity("favoriteMonitorMemberships", root.favoriteMonitorMemberships);
+        recordActivity("favoriteTaskMemberships", root.favoriteTaskMemberships);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -140,6 +150,11 @@ PanelWindow {
     onNotesStorageChanged: recordActivity("notesStorage", root.notesStorage)
     onNotesAttachmentBusyChanged: recordActivity("notesAttachmentBusy", root.notesAttachmentBusy)
     onPlaceStorageChanged: recordActivity("placeStorage", root.placeStorage)
+    onSpatialRegistrationsChanged: recordActivity("spatialRegistrations", root.spatialRegistrations)
+    onFavoriteMembershipsChanged: recordActivity("favoriteMemberships", root.favoriteMemberships)
+    onFavoriteDetailMembershipsChanged: recordActivity("favoriteDetailMemberships", root.favoriteDetailMemberships)
+    onFavoriteMonitorMembershipsChanged: recordActivity("favoriteMonitorMemberships", root.favoriteMonitorMemberships)
+    onFavoriteTaskMembershipsChanged: recordActivity("favoriteTaskMemberships", root.favoriteTaskMemberships)
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)
@@ -463,7 +478,7 @@ PanelWindow {
                                     + "\nDEFINED // SOURCE VERIFIED"
                                     + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
                                     + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage)
+                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships)
                             }
                         }
                     }

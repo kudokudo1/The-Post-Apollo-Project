@@ -156,10 +156,14 @@ assert "clickTest" not in tray
 assert "trayButton.modelData.activate();" in tray
 assert "if (mouse.button === Qt.LeftButton)" in tray
 assert "if (mouse.button === Qt.RightButton)" in tray
-# Tray border, both chassis shadows, icon glow and bottom accent now share
-# one stateful color; no independently colored icon halo can contradict it.
+# The idle line is white; the front and rear glow planes retain their
+# shared stateful accent. Active border transitions remain unchanged.
 assert 'readonly property color accentColor:' in tray
-assert 'border.color: accentColor' in tray
+assert 'border.color: trayMenuOpen ? Colors.magenta : trayButtonPressed || trayButtonHovered ? Colors.orange : Colors.white' in tray
+perimeter = tray.split("DockPerimeterGlow {", 1)[1].split("\n    }", 1)[0]
+assert "glowColor: trayDock.accentColor" in perimeter
+assert "lineThickness: trayDock.border.width" in perimeter
+assert "z: 3" in perimeter
 assert tray.count('color: trayDock.accentColor') == 4
 assert 'color: trayButtonMouse.pressed ? Colors.cyan' not in tray
 assert "trayDock.trayButtonPressed = false;" in tray

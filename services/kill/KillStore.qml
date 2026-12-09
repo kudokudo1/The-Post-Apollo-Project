@@ -643,6 +643,12 @@ Scope {
     readonly property var cpuGraphController: cpuGraph
     readonly property var cpuDetailTelemetry: cpuDetailSampler
 
+    // Read the authoritative mini history owner on explicit diagnostic demand.
+    // Selected-task detail histories and legacy maps are outside this scope.
+    function miniHistoryResourceUsage() {
+        return graph.miniHistoryResourceUsage();
+    }
+
     ProcessPresentationState {
         id: histories
         taskMiniHistoryKeepImmutable: root.graphVisible

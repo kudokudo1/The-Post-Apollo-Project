@@ -80,6 +80,21 @@ QtObject {
             selectedRows, sequence);
     }
 
+    // Explicit request only. Do not bind to a history revision or frame.
+    // The CPU++ recipient delegates to the shared owner, never counts twice.
+    function miniHistoryResourceUsage() {
+        if (sharedMiniController)
+            return sharedMiniController.miniHistoryResourceUsage();
+        if (!circularMiniEnabled)
+            return {ownerId:"kill-store", resourceId:"mini-history-bank",
+                    status:"legacy-unaccounted", usage:null};
+        if (!miniHistoryBank)
+            return {ownerId:"kill-store", resourceId:"mini-history-bank",
+                    status:"not-initialized", usage:null};
+        return {ownerId:"kill-store", resourceId:"mini-history-bank",
+                status:"observed", usage:MiniBank.resourceUsage(miniHistoryBank)};
+    }
+
     function circularProcessHistory(entry, metric) {
         if (sharedMiniController)
             return sharedMiniController.circularProcessHistory(entry, metric);

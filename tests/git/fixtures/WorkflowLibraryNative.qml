@@ -60,17 +60,25 @@ ShellRoot {
         }
         return null;
     }
-    function haloOnly(button) {
+    function perimeterOnly(button) {
         const perimeter = find(button,"actionButtonNormalPerimeter");
         const soft = find(button,"actionButtonBroadSoftGlow");
         const wide = find(button,"actionButtonBroadWideGlow");
-        return button.contentGlowEnabled && button.contentGlowSource === button.labelItem
-            && button.effectiveContentGlowOpacity > 0
-            && button.washSafePerimeter && button.perimeterGlowEnabled
+        return button.washSafePerimeter && button.perimeterGlowEnabled
             && !button.wideGlowEnabled
             && perimeter && perimeter.active && perimeter.item
             && perimeter.item.color.a === 0 && perimeter.z === -1
             && soft && !soft.visible && wide && !wide.visible;
+    }
+    function haloOnly(button) {
+        return button.contentGlowEnabled && button.contentGlowSource === button.labelItem
+            && button.effectiveContentGlowOpacity > 0 && perimeterOnly(button);
+    }
+    function soulHaloOnly(button) {
+        const artwork = find(button,"soulArtwork");
+        return artwork && artwork.status === Image.Ready
+            && button.artworkGlowActive && button.contentGlowSource === null
+            && button.effectiveContentGlowOpacity > 0 && perimeterOnly(button);
     }
     function require(ok, message) {
         if (!ok) {
@@ -94,12 +102,14 @@ ShellRoot {
                 const queueRun=root.find(view,"gitWorkflowRunQueue");
                 const queueClear=root.find(view,"gitWorkflowQueueClear");
                 if (!root.require(info && clear && refresh && queueRun && queueClear,"shared action controls present")) return;
-                if (!root.require(info.width===24 && info.height===22 && info.label==="i"
+                if (!root.require(info.width===28 && info.height===28 && info.label==="i"
+                    && !info.showLabel && info.soulName==="Kudo//Kudo2"
+                    && info.creatorHandle==="kudokudo1"
                     && Qt.colorEqual(info.idleForegroundColor,Colors.white)
                     && Qt.colorEqual(info.hoverForegroundColor,Colors.orange)
                     && Qt.colorEqual(info.hoverContentGlowColor,Colors.orange)
                     && Qt.colorEqual(info.hoverFillColor,Colors.yellow)
-                    && info.contentGlowEnabled,"compact info recipe")) return;
+                    && info.contentGlowEnabled,"compact Soul info recipe")) return;
                 if (!root.require(Qt.colorEqual(clear.accentColor,Colors.red)
                     && Qt.colorEqual(queueClear.idleForegroundColor,Colors.white)
                     && Qt.colorEqual(clear.hoverForegroundColor,Colors.red)
@@ -115,7 +125,7 @@ ShellRoot {
                     && Qt.colorEqual(refresh.hoverForegroundColor,Colors.orange)
                     && Qt.colorEqual(refresh.hoverSoftGlowColor,Colors.orange)
                     && Qt.colorEqual(queueRun.hoverFillColor,Colors.yellow),"semantic action faces")) return;
-                if (!root.require(haloOnly(info) && haloOnly(clear) && haloOnly(refresh),"header glyph and perimeter halos; no wash")) return;
+                if (!root.require(soulHaloOnly(info) && haloOnly(clear) && haloOnly(refresh),"header glyph and perimeter halos; no wash")) return;
                 info.activateFromGitKeyboard();
                 if (!root.require(view.workflowHelpOpen && info.selected && Qt.colorEqual(info.fillColor,Colors.yellow),"info opens selected")) return;
                 info.activateFromGitKeyboard();

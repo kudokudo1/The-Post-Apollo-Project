@@ -193,7 +193,14 @@ test("knowledge diagnostics reuse Soul and retain bounded error details", () => 
     const library = read("widgets/PrismKnowledgeReader.qml");
     assert.match(library, /SoulButton\s*\{[\s\S]*?id: diagnosticSoul/);
     assert.match(library, /diagnosticsOpen: diagnosticSoul\.informationOpen/);
-    assert.match(library, /text: library\.diagnosticsOpen \? library\.diagnosticText\(\) : library\.body/);
+    assert.match(library, /SoulPopup\s*\{[\s\S]*?id: diagnostics/);
+    assert.match(library, /text: library\.body/);
+    assert.match(library, /onCloseRequested: diagnosticSoul\.dismissInformation\(\)/);
+    assert.doesNotMatch(library, /text: library\.diagnosticsOpen \? library\.diagnosticText\(\) : library\.body/);
+    assert.match(library, /Quickshell\.env\("XDG_DATA_HOME"\)/);
+    assert.match(library, /homeDirectory \+ "\/\.local\/share"/);
+    assert.match(library, /dataHome \+ "\/quickshell\/knowledge-snapshot"/);
+    assert.doesNotMatch(library, /Quickshell\.dataDir/);
     assert.match(library, /library\.errorOutput = String\(text \|\| ""\)\.slice\(0, 4096\)/);
     assert.match(library, /receivedBytes = byteCount\(output\)/);
     assert.match(library, /resolvedPath = snapshotPath/);

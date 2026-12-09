@@ -14,6 +14,8 @@ python3 services/knowledge/snapshot.py build --source-root /path/to/checkouts --
 python3 services/knowledge/snapshot.py read --snapshot /path/to/new-snapshot Meta-Apollo-Logos-Syntagma/AGENTS.md
 ```
 
+For the desktop reader, use the shared destination `${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/knowledge-snapshot` under an existing trusted parent. The reader uses an absolute XDG_DATA_HOME, or HOME/.local/share when XDG_DATA_HOME is unset or not absolute. It does not use the per-configuration Quickshell.dataDir. An already prepared snapshot at the shared destination needs no migration.
+
 The build verifies each Git blob ID and preserves exact bytes and relative paths, stages all files, and publishes a new directory without replacing an existing one. Read checks the selected document's integrity. A different revision requires a reviewed manifest and a new destination. A pinned snapshot may be stale; it is not proof of current remote state. All operations assume a trusted local user and directories; this is not a hostile same-UID security boundary or a durable crash-recovery protocol. SVGs are stored as bytes only; no rendering or remote loading is enabled.
 
 ## Scope and remaining work

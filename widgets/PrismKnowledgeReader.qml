@@ -9,7 +9,12 @@ Item {
     signal backRequested()
     property bool rules: false
     property bool discarded: false
-    property string snapshotPath: Quickshell.dataDir + "/knowledge-snapshot"
+    // Shared pinned projection, independent of the current shell configuration ID.
+    readonly property string xdgDataHome: String(Quickshell.env("XDG_DATA_HOME") || "")
+    readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
+    readonly property string dataHome: xdgDataHome.startsWith("/") ? xdgDataHome
+        : homeDirectory.startsWith("/") ? homeDirectory + "/.local/share" : ""
+    readonly property string snapshotPath: dataHome ? dataHome + "/quickshell/knowledge-snapshot" : ""
     property var catalog: []
     property string selectedId: ""
     property string revision: ""
@@ -56,6 +61,14 @@ Item {
     })
     function start(op, args) {
         if (!visible || busy || worker.running) return;
+        if (op === "read" && !snapshotPath) {
+            lastOperation = "READ"; lastResult = "FAILED";
+            integrity = "NOT CHECKED"; receivedBytes = 0;
+            exitDone = false; streamDone = false; errorDone = false;
+            errorOutput = "No absolute XDG_DATA_HOME or HOME is available.";
+            status = "LOCAL STORAGE PATH UNAVAILABLE";
+            return;
+        }
         discarded = false;
         operation = op;
         streamDone = false;
@@ -285,20 +298,48 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             contentExtent: prose.implicitHeight
-            Connections {
-                target: library
-                function onDiagnosticsOpenChanged() { reading.flickable.contentY = 0; }
-            }
             contentGutter: 20
             GohuText {
                 id: prose
                 width: Math.max(0, reading.width - reading.contentGutter)
                 textFormat: Text.PlainText
-                text: library.diagnosticsOpen ? library.diagnosticText() : library.body
+                text: library.body
                 color: Colors.white
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
             }
         }
     }
+    // Standard Soul chassis, sibling of the reader; never replace its text or scroll state.
+    SoulPopup {
+        id: diagnostics
+        objectName: "prismKnowledgeSoulPopup"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        open: library.diagnosticsOpen
+        contextActive: library.visible
+        title: "SOUL // DOCUMENT RETRIEVAL"
+        prismContextLabel: "LOCAL KNOWLEDGE"
+        prismContextExplanation: "The index lists pinned sources. An explicit document read verifies the selected Git blob and returns its UTF-8 text. No network or source editing occurs."
+        compactTop: header.height + 6
+        expandedTop: compactTop
+        fullTop: compactTop
+        maximumHeight: Math.max(0, library.height - fullTop)
+        naturalHeight: minimumReadableHeight + 2 * inset + diagnosticProse.implicitHeight
+        onCloseRequested: diagnosticSoul.dismissInformation()
+        NeonScrollPaneV2 {
+            width: parent.width
+            height: Math.max(0, diagnostics.height - diagnostics.minimumReadableHeight)
+            contentExtent: diagnosticProse.implicitHeight
+            contentGutter: 20
+            SoulPopupText {
+                id: diagnosticProse
+                width: Math.max(0, parent.width - 20)
+                text: library.diagnosticsOpen ? library.diagnosticText() : ""
+                color: Colors.white
+                wrapMode: Text.WrapAnywhere
+            }
+        }
+    }
+
 }

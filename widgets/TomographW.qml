@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "../services/tomograph/ServiceCatalog.js" as Catalog
 import "../services/tomograph/RuntimeObservation.js" as Observation
+import "../services/tomograph/ActivityHistory.js" as History
 
 PanelWindow {
     id: root
@@ -22,6 +23,36 @@ PanelWindow {
     property var workflowBusy: null
     property var memoryBusy: null
     property var memoryWaiting: null
+    // The mapped window survives menu close; history is independent of delegates.
+    property var activityBank: null
+    function recordActivity(id, value) {
+        if (activityBank) History.append(activityBank, id, value, Date.now());
+    }
+    Component.onCompleted: {
+        activityBank = History.create();
+        recordActivity("voiceState", root.voiceState);
+        recordActivity("voiceBusy", root.voiceBusy);
+        recordActivity("killEnabled", root.killEnabled);
+        recordActivity("snapshotLoading", root.snapshotLoading);
+        recordActivity("miniLoading", root.miniLoading);
+        recordActivity("diagnosticBusy", root.diagnosticBusy);
+        recordActivity("diagnosticFaulted", root.diagnosticFaulted);
+        recordActivity("archiveBusy", root.archiveBusy);
+        recordActivity("workflowBusy", root.workflowBusy);
+        recordActivity("memoryBusy", root.memoryBusy);
+        recordActivity("memoryWaiting", root.memoryWaiting);
+    }
+    onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
+    onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
+    onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
+    onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
+    onMiniLoadingChanged: recordActivity("miniLoading", root.miniLoading)
+    onDiagnosticBusyChanged: recordActivity("diagnosticBusy", root.diagnosticBusy)
+    onDiagnosticFaultedChanged: recordActivity("diagnosticFaulted", root.diagnosticFaulted)
+    onArchiveBusyChanged: recordActivity("archiveBusy", root.archiveBusy)
+    onWorkflowBusyChanged: recordActivity("workflowBusy", root.workflowBusy)
+    onMemoryBusyChanged: recordActivity("memoryBusy", root.memoryBusy)
+    onMemoryWaitingChanged: recordActivity("memoryWaiting", root.memoryWaiting)
     property string selectedServiceId: ""
     property string selectedDomain: "ALL"
     readonly property var catalogDomains: Catalog.domains(catalogRows)

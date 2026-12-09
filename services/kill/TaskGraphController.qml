@@ -74,10 +74,8 @@ QtObject {
         if (!circularMiniEnabled || sharedMiniController) return false;
         if (!miniHistoryBank)
             miniHistoryBank = MiniBank.create(presentationState.taskMiniHistoryLimit);
-        const normalized = rows.filter(row => !!row)
-            .map(row => normalizedMiniSample(row, census));
-        return MiniBank.appendBatch(miniHistoryBank, liveRows, normalized,
-            selectedRows, sequence);
+        return MiniBank.appendBatch(miniHistoryBank, liveRows, rows,
+            selectedRows, sequence, row => normalizedMiniSample(row, census));
     }
 
     // Explicit request only. Do not bind to a history revision or frame.

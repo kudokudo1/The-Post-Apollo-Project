@@ -107,7 +107,7 @@ function write(bank, record, metric, value) {
     Ring.append(record[metric], value);
 }
 
-function appendBatch(bank, liveRows, samples, selectedRows, sequence) {
+function appendBatch(bank, liveRows, samples, selectedRows, sequence, normalize) {
     // Producer sequence belongs to the authoritative acquisition lifecycle.
     // An old or duplicate delivery cannot roll back live membership or traces.
     if (!Number.isSafeInteger(sequence) || sequence < 0
@@ -144,7 +144,11 @@ function appendBatch(bank, liveRows, samples, selectedRows, sequence) {
     for (const key of Object.keys(live)) {
         const row = live[key];
         if (ambiguous[row.pid]) continue;
-        const sample = duplicate[key] ? null : accepted[key];
+        // Admit raw identity first. Normalize only the unique live sample
+        // immediately before writing; never retain a full normalized batch.
+        const admitted = duplicate[key] ? null : accepted[key];
+        const sample = admitted && typeof normalize === "function"
+            ? normalize(admitted) : admitted;
         const id = identity(row);
         // A process absent from this batch cannot extend a continuous trace.
         const record = bank.processes[key] || (bank.processes[key] = Object.create(null));

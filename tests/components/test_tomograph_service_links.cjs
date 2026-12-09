@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,12);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,13);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,1);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -53,8 +53,8 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-todo-store","ready").health,"UNKNOWN");
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
-    assert.equal(C.evidenceLinks("apollo-hub-store").activity,"");
-    assert.equal(H.filters().length,13);
+    assert.equal(C.evidenceLinks("apollo-hub-store").activity,"HUB");
+    assert.equal(H.filters().length,14);
 });
 
 test("place storage is observed without location or sound activation",()=>{
@@ -87,4 +87,20 @@ test("registry counts are numeric membership evidence, not execution",()=>{
     assert.equal(O.registryObservation("favorites-service",null,1,2,3,4).instance,"BACKING STORE CONNECTED");
     assert.equal(O.registryObservation("favorites-service",null,1,2,3,null),null);
     assert.equal(C.evidenceLinks("connections-registry").activity,"");
+});
+
+test("Hub validation is consumer evidence, not disk readiness",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {hubLayoutObservation};")();
+    const b=H.create();
+    assert.equal(H.append(b,"hubLayoutIssue",null,1),false);
+    assert.equal(H.append(b,"hubLayoutIssue",'{"private":"layout"}',1),false);
+    assert.equal(H.append(b,"hubLayoutIssue","",1),true);
+    assert.equal(H.append(b,"hubLayoutIssue","INVALID_JSON",2),true);
+    assert.equal(H.timeline(b,"HUB").marks.length,2);
+    assert.equal(O.hubLayoutObservation("apollo-hub-store","").health,"UNKNOWN");
+    assert.equal(O.hubLayoutObservation("apollo-hub-store","UNSUPPORTED_VERSION").health,"CONSUMER REPORTS LAYOUT REJECTION");
+    assert.equal(O.hubLayoutObservation("apollo-hub-store","ready"),null);
+    assert.match(read("shell.qml"),/hubLayoutIssue: apolloHubWindow \? apolloHubWindow.layoutStorageIssue : null/);
+    assert.doesNotMatch(read("widgets/TomographW.qml"),/layoutJson|SoundLibraryService|ConnectionsRegistry\.summary/);
 });

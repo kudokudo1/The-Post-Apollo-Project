@@ -1,0 +1,244 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../components"
+
+// Read-only local documents. No automatic snapshot creation or network access.
+Item {
+    id: library
+    signal backRequested()
+    property bool rules: false
+    property bool discarded: false
+    property string snapshotPath: Quickshell.dataDir + "/knowledge-snapshot"
+    property var catalog: []
+    property string selectedId: ""
+    property string revision: ""
+    property string body: ""
+    property string status: "OPEN DOCUMENT LIBRARY"
+    property string operation: ""
+    property bool streamDone: false
+    property bool exitDone: false
+    property int exitCode: -1
+    property string output: ""
+    readonly property bool busy: operation !== ""
+    readonly property var documents: catalog.filter(function(doc) {
+        return rules ? doc.classification === "shared-rules-source"
+                     : doc.classification !== "shared-rules-source";
+    })
+    function start(op, args) {
+        if (!visible || busy || worker.running) return;
+        discarded = false;
+        operation = op;
+        streamDone = false;
+        exitDone = false;
+        exitCode = -1;
+        output = "";
+        status = "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
+        deadline.restart();
+        worker.exec({command: ["/usr/bin/python3", "-I", "-B",
+            Quickshell.shellPath("services/knowledge/snapshot.py"), op].concat(args)});
+    }
+    function openDocument(doc) {
+        if (busy || !doc || !documents.some(function(d) { return d.id === doc.id; })) return;
+        selectedId = doc.id;
+        revision = doc.revision;
+        body = "";
+        reading.flickable.contentY = 0;
+        start("read", ["--snapshot", snapshotPath, doc.id]);
+    }
+    function settle() {
+        if (!busy || !streamDone || !exitDone) return;
+        deadline.stop();
+        const op = operation;
+        operation = "";
+        if (!visible || discarded) { output = ""; return; }
+        if (exitCode !== 0) {
+            status = op === "list" ? "INDEX UNAVAILABLE // RETRY"
+                : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
+            output = "";
+            return;
+        }
+        if (op === "list") {
+            try {
+                const parsed = JSON.parse(output);
+                if (!Array.isArray(parsed) || parsed.length > 1000) throw Error("catalog");
+                catalog = parsed.filter(function(d) {
+                    return d && typeof d.id === "string" && typeof d.path === "string"
+                        && typeof d.revision === "string" && d.kind === "document";
+                });
+                status = "SELECT A DOCUMENT";
+            } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; }
+        } else {
+            body = output;
+            status = "PINNED SOURCE // READ ONLY";
+        }
+        output = "";
+    }
+    onVisibleChanged: {
+        if (!visible) {
+            body = "";
+            selectedId = "";
+            revision = "";
+            status = "SELECT A DOCUMENT";
+            if (busy) { discarded = true; worker.running = false; }
+        }
+    }
+    Timer {
+        id: deadline
+        interval: 10000
+        repeat: false
+        onTriggered: if (library.busy) {
+            library.discarded = true;
+            library.status = "LOCAL READ TIMED OUT // RETRY";
+            worker.running = false;
+        }
+    }
+    Process {
+        id: worker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                library.output = String(text || "");
+                library.streamDone = true;
+                library.settle();
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: function(code, exitStatus) {
+            library.exitCode = Number(code);
+            library.exitDone = true;
+            library.settle();
+        }
+    }
+    Column {
+        id: header
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        spacing: 6
+        Row {
+            width: parent.width
+            height: 32
+            spacing: 6
+            GohuText {
+                width: Math.max(0, parent.width - refresh.width - (back.visible ? back.width + parent.spacing : 0) - parent.spacing)
+                height: parent.height
+                text: library.rules ? "SYNTAGMA // DOCUMENTS" : "SOUL // DOCUMENTS"
+                color: Colors.cyan
+                font.pixelSize: 13
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            ActionButton {
+                id: back
+                visible: !library.rules
+                width: 48
+                height: 32
+                label: "BACK"
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.backRequested()
+            }
+            ActionButton {
+                id: refresh
+                width: 82
+                height: 32
+                label: "INDEX"
+                enabled: !library.busy
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.start("list", [])
+            }
+        }
+        GohuText {
+            width: parent.width
+            text: library.status
+            color: Colors.orange
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
+        }
+        Rectangle { width: parent.width; height: 1; color: Colors.cyan }
+    }
+    NeonScrollPaneV2 {
+        id: navigation
+        anchors.top: header.bottom
+        anchors.topMargin: 6
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        width: Math.min(150, Math.floor(parent.width * 0.38))
+        contentExtent: choices.implicitHeight
+        contentGutter: 16
+        Column {
+            id: choices
+            width: Math.max(0, navigation.width - navigation.contentGutter)
+            spacing: 6
+            Repeater {
+                model: library.documents
+                delegate: ActionButton {
+                    required property var modelData
+                    width: choices.width
+                    height: 40
+                    label: modelData.path.replace(/\.md$/, "").split("/").pop()
+                    labelPixelSize: 10
+                    labelFontSizeMode: Text.HorizontalFit
+                    labelMinimumPixelSize: 8
+                    selected: library.selectedId === modelData.id
+                    enabled: !library.busy
+                    acceptedButtons: Qt.LeftButton
+                    Accessible.name: modelData.id
+                    onLeftClicked: library.openDocument(modelData)
+                }
+            }
+        }
+    }
+    SectionFrame {
+        anchors.top: navigation.top
+        anchors.bottom: parent.bottom
+        anchors.left: navigation.right
+        anchors.leftMargin: 6
+        anchors.right: parent.right
+        fillColor: Colors.dark
+        borderColor: Colors.cyan
+        radius: 0
+        inset: 8
+        clipContent: true
+        Column {
+            id: source
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: 4
+            GohuText {
+                width: parent.width
+                text: library.selectedId || "LOCAL KNOWLEDGE"
+                color: Colors.cyan
+                font.pixelSize: 11
+                wrapMode: Text.WrapAnywhere
+            }
+            GohuText {
+                width: parent.width
+                text: library.revision ? "REVISION // " + library.revision.slice(0, 12) : "Select INDEX to load the document catalog."
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+            Rectangle { width: parent.width; height: 1; color: Colors.cyan }
+        }
+        NeonScrollPaneV2 {
+            id: reading
+            anchors.top: source.bottom
+            anchors.topMargin: 6
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            contentExtent: prose.implicitHeight
+            contentGutter: 20
+            GohuText {
+                id: prose
+                width: Math.max(0, reading.width - reading.contentGutter)
+                textFormat: Text.PlainText
+                text: library.body
+                color: Colors.white
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+}

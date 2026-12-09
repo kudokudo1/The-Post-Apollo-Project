@@ -181,7 +181,7 @@ test("Projector owns global navigation and retains Prism references under its Pr
     const help=file("widgets/PrismHelpContent.qml");
     assert.match(help,/help\.page === "syntagma"/);
     assert.match(help,/help\.page === "atlas"/);
-    assert.match(help,/NO DEFINITIONS YET/);
+    assert.match(help,/PrismKnowledgeReader\s*\{[\s\S]*?rules: true[\s\S]*?visible: help\.page === "syntagma"/);
     assert.match(help,/help\.atlasZones\.slice\(0, 3\)/);
     assert.match(help,/help\.atlasZones\.slice\(3, 6\)/);
     assert.doesNotMatch(help,/\b(?:Process|FileView|PanelWindow|MouseArea|Timer)\s*\{/);

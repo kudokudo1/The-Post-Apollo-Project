@@ -28,12 +28,12 @@ Item {
     property bool dimensionLocked: false
     property bool positionLocked: false
     property bool lockSupported: false
-    signal locksRequested(bool lockPosition, bool lockDimensions)
+    signal managedLocksRequested(bool lockPosition, bool lockDimensions)
     function requestLocks(lockPosition, lockDimensions) {
         if (!managed || !visible || !geometryReady || !lockSupported
                 || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean"
                 || (lockPosition && !positionLocked && !positionAvailable)) return false;
-        locksRequested(lockPosition, lockDimensions);
+        managedLocksRequested(lockPosition, lockDimensions);
         return true;
     }
     property string currentSize: "compact"
@@ -59,13 +59,13 @@ Item {
         if (!target.ok) return target;
         return PositionPolicy.leftBottomMargins(geometryOutput, geometryArea, geometryFootprint, target);
     }
-    signal positionRequested(string output, real x, real y)
-    signal positionResetRequested()
+    signal managedPositionRequested(string output, real x, real y)
+    signal managedPositionResetRequested()
     function requestPreset(horizontal, vertical) {
         if (!managed || !visible || !positionAvailable || positionLocked) return false;
         const target = presetTarget(horizontal, vertical);
         if (!target.ok) return false;
-        positionRequested(geometryOutputName, target.x, target.y);
+        managedPositionRequested(geometryOutputName, target.x, target.y);
         return true;
     }
     // DW4: owner-acknowledged preferences and storage status only.
@@ -76,24 +76,24 @@ Item {
     property bool persistenceAvailable: false
     property bool persistenceDeferred: false
     property string persistenceReadout: ""
-    signal lifecycleRequested(bool keep, bool reopen)
-    signal geometrySaveRequested(bool replaceOtherOutput)
+    signal managedLifecycleRequested(bool keep, bool reopen)
+    signal managedGeometrySaveRequested(bool replaceOtherOutput)
     function requestLifecycle(keep, reopen) {
         if (!managed || !visible || !geometryReady || !lifecycleSupported
                 || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
-        lifecycleRequested(keep, reopen);
+        managedLifecycleRequested(keep, reopen);
         return true;
     }
     function requestGeometrySave(replaceOtherOutput) {
         if (!managed || !visible || !geometryReady || !persistenceSupported
                 || !persistenceAvailable || typeof replaceOtherOutput !== "boolean"
                 || replaceOtherOutput !== persistenceDeferred) return false;
-        geometrySaveRequested(replaceOtherOutput);
+        managedGeometrySaveRequested(replaceOtherOutput);
         return true;
     }
-    signal closeRequested()
-    signal reloadRequested()
-    signal sizeRequested(string level)
+    signal managedCloseRequested()
+    signal managedReloadRequested()
+    signal managedSizeRequested(string level)
     function dismissMenus() {
         return managedChrome.item ? managedChrome.item.dismissMenus() : false;
     }
@@ -126,7 +126,7 @@ Item {
                 onPositionResetRequested: {
                     if (panelFrame.managed && panelFrame.visible && panelFrame.geometryReady
                             && panelFrame.positionSupported && panelFrame.positionCustom && !panelFrame.positionLocked)
-                        panelFrame.positionResetRequested();
+                        panelFrame.managedPositionResetRequested();
                 }
                 lifecycleSupported: panelFrame.lifecycleSupported
                 keepOpen: panelFrame.keepOpen
@@ -141,9 +141,9 @@ Item {
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody
                 externalBody: panelFrame.managedBodyItem
-                onCloseRequested: panelFrame.closeRequested()
-                onReloadRequested: panelFrame.reloadRequested()
-                onSizeRequested: level => panelFrame.sizeRequested(level)
+                onCloseRequested: panelFrame.managedCloseRequested()
+                onReloadRequested: panelFrame.managedReloadRequested()
+                onSizeRequested: level => panelFrame.managedSizeRequested(level)
             }
         }
     }

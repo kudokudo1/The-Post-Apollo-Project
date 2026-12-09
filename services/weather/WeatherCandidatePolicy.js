@@ -32,13 +32,20 @@ function select(state, reading, cycle, mode) {
     }
     if (mode !== "weather") return "";
     const code = Number(reading.weatherCode);
-    const desc = String(reading.condition || "").toLowerCase();
+    const desc = String(reading.condition || "").trim().toLowerCase();
     if (label.indexOf("HIGH WIND //") === 0)
         return "wind";
     if (label === "CLOUDS / FOG") {
-        if (code === 143 || desc === "mist") return "mist";
-        if (code === 260 || desc === "freezing fog") return "fog";
-        if (code === 248 || desc === "fog") return "fog";
+        // The fallback provider reuses primary-provider condition codes.
+        // Explicit condition text resolves known normalization collisions.
+        if (desc === "dense fog") return "fog-dense";
+        if (desc === "fog" || desc === "freezing fog") return "fog";
+        if (desc === "mist") return "mist";
+        if (desc === "light haze") return "haze-light";
+        if (desc === "moderate haze") return "haze-moderate";
+        if (desc === "dense haze" || desc === "heavy haze") return "haze-dense";
+        if (code === 143) return "mist";
+        if (code === 248 || code === 260) return "fog";
         if (code === 122 || code === 119 || desc === "overcast" || desc === "cloudy") {
             const cover = measured(reading.cloudCover, 100);
             if (cover >= 0) return cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
@@ -55,7 +62,9 @@ function select(state, reading, cycle, mode) {
         if ([305,308,359].indexOf(code) >= 0) return "rain-heavy";
         if (code === 356) return "rain-moderate";
     }
-    if (label === "SNOW / SLEET" && (code === 230 || desc === "blizzard")) return "blizzard";
+    if (label === "SNOW / SLEET" && desc === "heavy snow") return "snow-heavy";
+    if (label === "SNOW / SLEET" && desc === "blizzard") return "blizzard";
+    if (label === "SNOW / SLEET" && code === 230 && !desc) return "blizzard";
     if (label === "SNOW / SLEET" && [182,317,320,362,365].indexOf(code) >= 0) return "sleet";
     if (label === "SNOW / SLEET" && !/sleet|freez|ice|blizzard/.test(desc)) {
         if ([323,326,368].indexOf(code) >= 0) return "snow-light";

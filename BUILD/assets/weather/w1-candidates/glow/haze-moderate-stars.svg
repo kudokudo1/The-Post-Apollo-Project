@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128" width="144" height="128">
+<title>Independent white star halo</title>
+<!-- Fixed vector falloff, centered on the existing nineteen stars. No colored weather geometry. -->
+<defs><radialGradient id="white-halo">
+<stop offset="0" stop-color="#ffffff" stop-opacity=".35"/>
+<stop offset=".35" stop-color="#ffffff" stop-opacity=".22"/>
+<stop offset=".7" stop-color="#ffffff" stop-opacity=".07"/>
+<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient></defs>
+<g transform="translate(72 58)">
+<circle cx="-41" cy="-30" r="7.5" opacity="0.8528140781145042" fill="url(#white-halo)"/>
+<circle cx="-28.5" cy="-40" r="4.2" opacity="0.9258579923417384" fill="url(#white-halo)"/>
+<circle cx="-6.5" cy="-48.5" r="5.8" opacity="0.9635931193055526" fill="url(#white-halo)"/>
+<circle cx="26.5" cy="-42" r="7.125" opacity="0.9366137105855298" fill="url(#white-halo)"/>
+<circle cx="51" cy="-16" r="4.4" opacity="0.707808079582408" fill="url(#white-halo)"/>
+<circle cx="53" cy="21.5" r="10.2" opacity="0.6209701621942796" fill="url(#white-halo)"/>
+<circle cx="-54" cy="9" r="4.2" opacity="0.5514669913637122" fill="url(#white-halo)"/>
+<circle cx="-50.5" cy="34" r="6.5" opacity="0.7518221709198485" fill="url(#white-halo)"/>
+<circle cx="48" cy="47.5" r="7.25" opacity="0.8820491525174834" fill="url(#white-halo)"/>
+<circle cx="-30" cy="23.5" r="5.3" opacity="0.6396763393846234" fill="url(#white-halo)"/>
+<circle cx="34" cy="31" r="4" opacity="0.7188063715837225" fill="url(#white-halo)"/>
+<circle cx="-17" cy="47" r="4.2" opacity="0.8781092521882914" fill="url(#white-halo)"/>
+<circle cx="17" cy="59" r="6.1" opacity="0.9505035651381044" fill="url(#white-halo)"/>
+<circle cx="9" cy="16.5" r="4.1" opacity="0.5819612576086138" fill="url(#white-halo)"/>
+<circle cx="-56" cy="-17.5" r="5" opacity="0.7243181226170128" fill="url(#white-halo)"/>
+<circle cx="39" cy="-28.5" r="5.3" opacity="0.8391500291339136" fill="url(#white-halo)"/>
+<circle cx="-7.5" cy="33" r="3.85" opacity="0.2592971550183015" fill="url(#white-halo)"/>
+<circle cx="-54" cy="-39" r="3.85" opacity="0.32200352751695893" fill="url(#white-halo)"/>
+<circle cx="48.5" cy="-41.5" r="3.85" opacity="0.3269141153502887" fill="url(#white-halo)"/>
+</g>
+</svg>

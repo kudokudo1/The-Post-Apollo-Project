@@ -82,6 +82,11 @@ Rectangle {
     property color pressedBorderColor: Colors.magenta
     property color openBorderColor: Colors.magenta
 
+    // Independent border-effect gate. Keep the visible line while isolating
+    // the new sampled-border effect from the established dock halo planes.
+    // Default off until native pixel verification establishes a clean renderer.
+    property bool borderGlowEnabled: false
+
     // The glow sampled from the border line. Idle may differ from the line
     // itself (e.g. white border with cyan glow); active states follow the line.
     property color normalBorderGlowColor: normalBorderColor
@@ -301,7 +306,8 @@ Rectangle {
         objectName: "dockButtonBorderGlow"
         anchors.fill: parent
         z: -1
-        active: dockButton.borderEnabled && dockButton.visible
+        active: dockButton.borderEnabled && dockButton.borderGlowEnabled
+            && dockButton.visible && dockButton.borderWidth > 0
             && dockButton.borderGlowOpacity > 0
         visible: active
         sourceComponent: Rectangle {

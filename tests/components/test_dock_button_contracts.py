@@ -424,3 +424,14 @@ for path in ("modules/Clock.qml", "modules/Volumebar.qml"):
 for spread, depth in (("softGlowSpread", -1), ("wideGlowSpread", -2)):
     assert f"spread: dockButton.{spread}\n        z: {depth}" in COMPONENT
 assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
+
+# Isolation pass: disabling the sampled border effect must not remove the
+# actual border, content glow, or established external chassis halos.
+assert "property bool borderGlowEnabled: false" in COMPONENT
+assert "border.width: borderEnabled ? borderWidth : 0" in COMPONENT
+assert "border.color: activeBorderColor" in COMPONENT
+assert "active: dockButton.borderEnabled && dockButton.borderGlowEnabled" in COMPONENT
+assert "&& dockButton.visible && dockButton.borderWidth > 0" in COMPONENT
+assert "requestedVisible: dockButton.contentGlowEnabled" in COMPONENT
+assert "visible: dockButton.softGlowEnabled" in COMPONENT
+assert "visible: dockButton.wideGlowEnabled" in COMPONENT

@@ -6,7 +6,9 @@ import "../components"
 // Read-only local documents. No automatic snapshot creation or network access.
 Item {
     id: library
+    signal backRequested()
     property bool rules: false
+    property bool discarded: false
     property string snapshotPath: Quickshell.dataDir + "/knowledge-snapshot"
     property var catalog: []
     property string selectedId: ""
@@ -25,6 +27,7 @@ Item {
     })
     function start(op, args) {
         if (!visible || busy || worker.running) return;
+        discarded = false;
         operation = op;
         streamDone = false;
         exitDone = false;
@@ -48,7 +51,7 @@ Item {
         deadline.stop();
         const op = operation;
         operation = "";
-        if (!visible) { output = ""; return; }
+        if (!visible || discarded) { output = ""; return; }
         if (exitCode !== 0) {
             status = op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
@@ -77,14 +80,18 @@ Item {
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
-            if (busy) worker.running = false;
+            if (busy) { discarded = true; worker.running = false; }
         }
     }
     Timer {
         id: deadline
         interval: 10000
         repeat: false
-        onTriggered: if (library.busy) { worker.running = false; }
+        onTriggered: if (library.busy) {
+            library.discarded = true;
+            library.status = "LOCAL READ TIMED OUT // RETRY";
+            worker.running = false;
+        }
     }
     Process {
         id: worker
@@ -113,13 +120,22 @@ Item {
             height: 32
             spacing: 6
             GohuText {
-                width: Math.max(0, parent.width - refresh.width - parent.spacing)
+                width: Math.max(0, parent.width - refresh.width - (back.visible ? back.width + parent.spacing : 0) - parent.spacing)
                 height: parent.height
                 text: library.rules ? "SYNTAGMA // DOCUMENTS" : "SOUL // DOCUMENTS"
                 color: Colors.cyan
                 font.pixelSize: 13
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
+            }
+            ActionButton {
+                id: back
+                visible: !library.rules
+                width: 48
+                height: 32
+                label: "BACK"
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.backRequested()
             }
             ActionButton {
                 id: refresh

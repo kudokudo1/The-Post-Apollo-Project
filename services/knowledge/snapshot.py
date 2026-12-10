@@ -102,6 +102,41 @@ def read_document(manifest, snapshot, key):
         raise ValueError("Snapshot integrity mismatch")
     return raw.decode("utf-8", errors="strict")
 
+def search_documents(manifest, snapshot, scope, query):
+    """Explicit literal line search; verify every scoped document before returning results."""
+    if scope not in ("rules", "soul") or not isinstance(query, str):
+        raise ValueError("Invalid search scope or query")
+    query = query.strip()
+    if not 1 <= len(query) <= 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
+        raise ValueError("Invalid search query")
+    records = [(k, v, r) for k, v, r in entries(manifest)
+               if r["kind"] == "document"
+               and (r["classification"] == "shared-rules-source") == (scope == "rules")]
+    if len(records) > 64:
+        raise ValueError("Search collection exceeds bound")
+    results, truncated = [], False
+    needle = query.casefold()
+    for key, revision, record in records:
+        body = read_document(manifest, snapshot, key)
+        for line, value in enumerate(body.split("\n"), 1):
+            folded = value.casefold()
+            if needle not in folded:
+                continue
+            if len(results) >= 100:
+                truncated = True
+                continue
+            # A bounded excerpt from the matching line, never an entire document.
+            # Unicode casefold can expand characters; line identity, not match offset,
+            # is the navigation witness.
+            pos = next((m.start() for m in re.finditer(re.escape(query), value, re.IGNORECASE)), 0)
+            start = max(0, pos - 40)
+            excerpt = value[start:start + 160].strip()
+            results.append({"id": key, "revision": revision, "line": line,
+                            "excerpt": ("…" if start else "") + excerpt
+                            + ("…" if start + 160 < len(value) else "")})
+    return {"kind": "knowledge-search-v1", "scope": scope, "query": query,
+            "results": results, "truncated": truncated, "verifiedDocuments": len(records)}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -112,12 +147,18 @@ def main():
     read = sub.add_parser("read")
     read.add_argument("--snapshot", required=True, type=Path)
     read.add_argument("document")
+    search = sub.add_parser("search")
+    search.add_argument("--snapshot", required=True, type=Path)
+    search.add_argument("--scope", required=True, choices=("rules", "soul"))
+    search.add_argument("--query", required=True)
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if args.operation == "build":
         print(json.dumps({"files": build(manifest, args.source_root, args.destination)}))
     elif args.operation == "list":
         print(json.dumps([{"id": k, "revision": v, **r} for k, v, r in entries(manifest) if r["kind"] == "document"], ensure_ascii=False))
+    elif args.operation == "search":
+        print(json.dumps(search_documents(manifest, args.snapshot, args.scope, args.query), ensure_ascii=False))
     else:
         import sys
         sys.stdout.buffer.write(read_document(manifest, args.snapshot, args.document).encode("utf-8"))

@@ -65,6 +65,32 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot.read_document(self.manifest, self.destination, self.key)
 
+    def test_literal_scoped_search_and_tamper(self):
+        snapshot.build(self.manifest, self.root, self.destination)
+        found = snapshot.search_documents(self.manifest, self.destination, "rules", "PRESERVE")
+        self.assertEqual(found["verifiedDocuments"], 1)
+        self.assertEqual(found["results"][0]["line"], 3)
+        self.assertEqual(found["results"][0]["id"], self.key)
+        self.assertEqual(found["results"][0]["revision"], self.manifest["collections"][0]["revision"])
+        self.assertEqual(snapshot.search_documents(self.manifest, self.destination, "soul", "Preserve")["results"], [])
+        self.assertEqual(snapshot.search_documents(self.manifest, self.destination, "rules", ".*")["results"], [])
+        for query in ("", "x" * 121, "x\ny"):
+            with self.assertRaises(ValueError):
+                snapshot.search_documents(self.manifest, self.destination, "rules", query)
+        (self.destination / self.key).write_text("changed")
+        with self.assertRaises(ValueError):
+            snapshot.search_documents(self.manifest, self.destination, "rules", "absent")
+
+    def test_search_limit_and_full_verification(self):
+        snapshot.build(self.manifest, self.root, self.destination)
+        raw = ("match\n" * 101).encode()
+        (self.destination / self.key).write_bytes(raw)
+        self.record["blob"] = snapshot.blob_id(raw)
+        result = snapshot.search_documents(self.manifest, self.destination, "rules", "match")
+        self.assertEqual(len(result["results"]), 100)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["results"][-1]["line"], 100)
+
     def test_traversal_refused_before_write(self):
         self.record["path"] = "../AGENTS.md"
         with self.assertRaises(ValueError):

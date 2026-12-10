@@ -290,3 +290,15 @@ test("knowledge outline preserves hierarchy, duplicate identity and exact source
     assert.match(library, /library\.readingEpoch !== epoch/);
     assert.match(library, /rawSource = true/);
 });
+
+
+test("knowledge search is explicit, scoped and reopens verified source", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library, /start\("search", \["--snapshot", snapshotPath, "--scope", rules \? "rules" : "soul", "--query=" \+ query\]\)/);
+    assert.match(library, /reply\.verifiedDocuments !== documents\.length/);
+    assert.match(library, /reply\.results\.length > 100/);
+    assert.match(library, /openDocument\(doc, row\.line\)/);
+    assert.match(library, /jumpToOffset\(offset, true\)/);
+    assert.match(library, /onAccepted: library\.submitSearch\(\)/);
+    assert.doesNotMatch(library, /onTextChanged:\s*library\.submitSearch/);
+});

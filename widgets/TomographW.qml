@@ -173,6 +173,7 @@ PanelWindow {
     property bool historyView: false
     property bool resourcesView: false
     property var resourceReader: null
+    property var telemetryResourceReader: null
     property bool resourceStartSelf: false
     function chooseSubject(id) {
         if (id !== "" && id !== "tomograph-self" && !Catalog.find(id)) return;
@@ -464,10 +465,16 @@ PanelWindow {
                             selfReader: function() { return History.resourceUsage(root.activityBank); }
                         }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: root.menuOpen && root.resourcesView && root.selectedServiceId === "process-telemetry"
+                        visible: active
+                        sourceComponent: TomographTelemetryResourcePane { reader: root.telemetryResourceReader }
+                    }
                     GohuText {
                         width: parent.width
-                        visible: root.resourcesView && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self"
-                        text: root.selectedServiceId === "" ? "Select Kill Store or Tomograph for structural accounting." : "RESOURCE ACCOUNTING // NOT CONNECTED"
+                        visible: root.resourcesView && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
+                        text: root.selectedServiceId === "" ? "Select Kill Store, Process Telemetry or Tomograph for structural accounting." : "RESOURCE ACCOUNTING // NOT CONNECTED"
                         color: Colors.yellow
                         wrapMode: Text.Wrap
                     }

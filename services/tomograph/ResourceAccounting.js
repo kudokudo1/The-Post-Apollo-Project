@@ -21,3 +21,33 @@ function read(reader) {
     if(typeof reader!=="function")return {status:"unavailable",usage:null};
     try{return normalize(reader());}catch(error){return {status:"unavailable",usage:null};}
 }
+
+ // Allowlisted structural counts only; no process identities or stream contents.
+function normalizeTelemetry(result) {
+    const unavailable={status:"unavailable",usage:null};
+    if(!result || result.ownerId!=="kill-store" || result.resourceId!=="process-telemetry" || result.status!=="observed" || !result.usage)return unavailable;
+    const out={};
+    const count=v=>v===null || (Number.isSafeInteger(v)&&v>=0);
+    for(const id of ["primary","cpuDetail"]) {
+        const u=result.usage[id];
+        if(!u)return unavailable;
+        const row={};
+        for(const k of ["rowCount","snapshotCpuEntries","snapshotIoEntries","miniCpuEntries","miniIoEntries","detailRequestFields"]) {
+            if(!count(u[k]))return unavailable;
+            row[k]=u[k];
+        }
+        if(typeof u.detailBaselinePresent!=="boolean")return unavailable;
+        row.detailBaselinePresent=u.detailBaselinePresent;
+        for(const k of ["snapshot","mini","detail"]) {
+            const t=u[k];
+            if(!t || typeof t.present!=="boolean" || !count(t.stdoutUnits) || !count(t.stderrUnits))return unavailable;
+            row[k]={present:t.present,stdoutUnits:t.stdoutUnits,stderrUnits:t.stderrUnits};
+        }
+        out[id]=row;
+    }
+    return {status:"observed",usage:out};
+}
+function readTelemetry(reader) {
+    try{return typeof reader==="function"?normalizeTelemetry(reader()):{status:"unavailable",usage:null};}
+    catch(error){return {status:"unavailable",usage:null};}
+}

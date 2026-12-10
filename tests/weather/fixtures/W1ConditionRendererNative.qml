@@ -12,7 +12,7 @@ ShellRoot {
     readonly property var sizes: [20,42,86,144]
     readonly property var cases: [
         {label:"CLOUDS / FOG", reading:{weatherCode:119,cloudCover:50}, solar:"day", phase:"unknown", mode:"weather", expected:"cloud-2"},
-        {label:"RAIN", reading:{weatherCode:296}, solar:"night", phase:"full", mode:"night-weather", expected:"rain-light", lunar:"moon-full"},
+        {label:"RAIN", reading:{weatherCode:176,condition:"Patchy rain nearby"}, solar:"night", phase:"full", mode:"night-weather", expected:"rain-light", lunar:"moon-full"},
         {label:"SUNNY / CLEAR", reading:{}, solar:"night", phase:"waxing-crescent", mode:"night-weather", expected:"moon-waxing-crescent"},
         {label:"CLOUDS / FOG", reading:{condition:"Dense fog"}, solar:"night", phase:"new", mode:"night-weather", expected:"fog-dense", lunar:"moon-new"},
         {label:"PARTLY SUNNY", reading:{uvIndex:4,cloudCover:80}, solar:"day", phase:"unknown", mode:"sun-cloud", expected:"partly-sunny-3-uv-moderate-preview"},

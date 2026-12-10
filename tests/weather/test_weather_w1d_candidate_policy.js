@@ -247,3 +247,18 @@ test("daily representative cloud coverage reaches the artwork selector", () => {
     assert.equal(select("PARTLY SUNNY",daily,day,"sun-cloud"),"partly-sunny-3-uv-moderate-preview");
     assert.equal(data.parseDailyForecast({weather:[{}]})[0].cloudCover,-1);
 });
+
+test("every rain code recognized by the dock has a recovered daytime and nighttime foreground", () => {
+    const dock = {};
+    vm.runInNewContext(fs.readFileSync("services/weather/WeatherDockPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),dock);
+    const fresh = {ready:true,weatherTimeMs:1000000,nowMs:1000000,uvIndex:0,windMph:0};
+    for (const code of [176,185,263,266,281,284,293,296,299,302,305,308,311,314,353,356,359]) {
+        const reading = {...fresh,weatherCode:String(code),condition:code===176?"Patchy rain nearby":""};
+        const state = dock.classify(reading);
+        assert.equal(state.label,"RAIN",String(code));
+        const id = policy.select(state,reading,day,"weather");
+        assert.ok(id,String(code));
+        assert.equal(policy.nightForeground(state,reading,night,"night-weather"),id);
+        assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/night/"+id+".svg"));
+    }
+});

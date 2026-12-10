@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
+import "../../components"
 import "NoteChecklistPolicy.js" as Checklist
 import "NoteAttachmentPresentationPolicy.js" as Attachments
 import "NoteAttachmentDraftPolicy.js" as Draft
@@ -9,6 +11,38 @@ import "../../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 // Presentation only. The parent owns the single draft and all save operations.
 Flickable {
     id: root
+    component ReadGlowButton: Button {
+        id: control
+        contentItem: Item {
+            implicitWidth: actionLabel.implicitWidth
+            implicitHeight: actionLabel.implicitHeight
+            Text {
+                id: actionLabel
+                anchors.fill: parent
+                text: control.text
+                font: control.font
+                color: control.down ? Colors.black : control.hovered ? Colors.orange : Colors.cyan
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            TextHashGlow {
+                safeSource: control.visible && control.enabled ? actionLabel : null
+                foregroundColor: actionLabel.color
+            }
+        }
+        background: Rectangle {
+            color: control.down ? Colors.magenta : control.hovered ? Colors.yellow : Colors.black
+            border.color: control.highlighted ? Colors.magenta : Colors.cyan
+            opacity: control.enabled ? 1 : 0.45
+            implicitWidth: 32
+            implicitHeight: 24
+            HaloGlow {
+                color: parent.border.color
+                baseOpacity: 0.5
+                glowEnabled: control.enabled && control.visible
+            }
+        }
+    }
     property string sourceBody: ""
     property bool writable: false
     property bool imageEditingEnabled: false
@@ -53,6 +87,16 @@ Flickable {
         width: root.width
         spacing: 3
         Text {
+            id: checklistSummary
+            layer.enabled: checklistSummary.visible && checklistSummary.width > 0 && checklistSummary.height > 0 && checklistSummary.width <= 1024 && checklistSummary.height <= 128
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: checklistSummary.color === Colors.magenta ? Colors.magenta : checklistSummary.color === Colors.white ? Colors.cyan : checklistSummary.color
+                shadowOpacity: 0.84
+                shadowBlur: 0.5
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 0
+            }
             visible: root.taskCount > 0
             width: parent.width
             text: root.completedCount + " / " + root.taskCount + " CHECKLIST ITEMS // SAVE TO KEEP"
@@ -80,6 +124,16 @@ Flickable {
             width: parent.width
             spacing: 4
             TextEdit {
+                id: sectionText
+                layer.enabled: sectionText.visible && sectionText.width > 0 && sectionText.height > 0 && sectionText.width <= 1024 && sectionText.height <= 512
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: sectionText.color === Colors.magenta ? Colors.magenta : sectionText.color === Colors.white ? Colors.cyan : sectionText.color
+                    shadowOpacity: 0.84
+                    shadowBlur: 0.5
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                }
                 width: parent.width
                 height: contentHeight
                 visible: !textSection.editing
@@ -91,7 +145,7 @@ Flickable {
                 font.pixelSize: 14
                 text: textSection.row.text.length<=65536 ? NotesPolicy.markdownPreview(textSection.row.text) : NotesPolicy.boundedMarkdownPreview(textSection.row.text)
             }
-            Button {
+            ReadGlowButton {
                 objectName: "notesTextSectionEdit"
                 text: "EDIT TEXT"
                 visible: root.textEditingEnabled && !textSection.editing && root.visualSections!==null && Number.isInteger(textSection.row.start)
@@ -106,6 +160,15 @@ Flickable {
             }
             TextArea {
                 id: sectionInput
+                layer.enabled: sectionInput.visible && sectionInput.width > 0 && sectionInput.height > 0 && sectionInput.width <= 1024 && sectionInput.height <= 512
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: sectionInput.color === Colors.magenta ? Colors.magenta : sectionInput.color === Colors.white ? Colors.cyan : sectionInput.color
+                    shadowOpacity: 0.84
+                    shadowBlur: 0.5
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                }
                 objectName: "notesTextSectionInput"
                 visible: textSection.editing
                 width: parent.width
@@ -119,7 +182,7 @@ Flickable {
             Row {
                 visible: textSection.editing
                 spacing: 4
-                Button {
+                ReadGlowButton {
                     objectName: "notesTextSectionApply"
                     text: "APPLY TEXT"
                     enabled: root.writable && Attachments.textEdit(root.sourceBody,root.sectionExpected,textSection.row.start,textSection.row.end,sectionInput.text,Checklist.project(root.sourceBody),65536)!==null
@@ -129,7 +192,7 @@ Flickable {
                         root.textEditRequested(expected,from,to,replacement);
                     }
                 }
-                Button {
+                ReadGlowButton {
                     objectName: "notesTextSectionCancel"
                     text: "CANCEL"
                     onClicked: root.closeSection()
@@ -158,6 +221,15 @@ Flickable {
                 spacing: 3
             Text {
                 id: caption
+                layer.enabled: caption.visible && caption.width > 0 && caption.height > 0 && caption.width <= 1024 && caption.height <= 128
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: caption.color === Colors.magenta ? Colors.magenta : caption.color === Colors.white ? Colors.cyan : caption.color
+                    shadowOpacity: 0.84
+                    shadowBlur: 0.5
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                }
                 width: parent.width
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -229,7 +301,7 @@ Flickable {
                     spacing: 4
                     Repeater {
                         model: [25,50,75,100]
-                        delegate: Button {
+                        delegate: ReadGlowButton {
                             required property int modelData
                             objectName: "notesImageWidth"+modelData
                             text: modelData+"%"
@@ -244,7 +316,7 @@ Flickable {
                     spacing: 4
                     Repeater {
                         model: ["left","center","right"]
-                        delegate: Button {
+                        delegate: ReadGlowButton {
                             required property string modelData
                             objectName: "notesImageAlign"+modelData
                             text: modelData.toUpperCase()
@@ -258,7 +330,7 @@ Flickable {
                     spacing: 4
                     Repeater {
                         model: ["up","down"]
-                        delegate: Button {
+                        delegate: ReadGlowButton {
                             required property string modelData
                             objectName: "notesImageMove"+modelData
                             text: "MOVE "+modelData.toUpperCase()
@@ -307,13 +379,13 @@ Flickable {
                 }
                 Row {
                     spacing: 4
-                    Button {
+                    ReadGlowButton {
                         objectName: "notesImageCaptionApply"
                         text: "CAPTION"
                         enabled: editControls.visible && editControls.enabled && captionInput.text.trim()!==attachmentCard.row.label
                         onClicked: root.attachmentEditRequested(attachmentCard.expectedBody,attachmentCard.row.start,attachmentCard.row.end,attachmentCard.row.ref,"caption",captionInput.text)
                     }
-                    Button {
+                    ReadGlowButton {
                         objectName: "notesImageRemove"
                         text: attachmentCard.removeArmed ? "CONFIRM REMOVE" : "REMOVE"
                         enabled: editControls.visible && editControls.enabled
@@ -358,6 +430,16 @@ Flickable {
                 }
             }
             contentItem: Text {
+                id: checklistLabel
+                layer.enabled: checklistLabel.visible && checklistLabel.width > 0 && checklistLabel.height > 0 && checklistLabel.width <= 1024 && checklistLabel.height <= 128
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: checklistLabel.color === Colors.magenta ? Colors.magenta : checklistLabel.color === Colors.white ? Colors.cyan : checklistLabel.color
+                    shadowOpacity: 0.84
+                    shadowBlur: 0.5
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                }
                 text: NotesPolicy.previewInline(taskControl.row.label)
                 textFormat: Text.RichText
                 color: root.textColor

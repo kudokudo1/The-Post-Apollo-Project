@@ -75,5 +75,5 @@ test("WEATHER overview grows text within a bounded three-row reading budget",()=
  assert.match(card,/textBudget:/);
  assert.match(card,/lineHeight:/);
  assert.match(card,/visible: !card.servicesCompact && !card.weatherResponsive/);
- assert.match(card,/font.pixelSize: Math.min\(Math.floor\(10\*card.weatherScale\)/);
+ assert.match(card,/font.pixelSize: Math.min\(Math.floor\(8\*card.weatherScale\)/);
 });

@@ -114,6 +114,8 @@ function parseDailyForecast(data) {
             minTempF: finiteNumber(day.mintempF, -999),
             avgTempF: finiteNumber(day.avgtempF, -999),
             condition: description(representative),
+            // Same representative forecast sample as the daily condition, not an invented daily average.
+            cloudCover: finiteNumber(representative ? representative.cloudcover : null, -1),
             weatherCode: textValue(
                 representative ? representative.weatherCode : "",
                 ""

@@ -1123,18 +1123,18 @@ Scope {
         accountSettlement("detail",state);
         const completionStartedMs=Date.now();
         try {
-        let sample = null;
-        const trace = beginCompletionProbe("detail-stdout", state.stdout.length);
-        try {
-            if (acquisitionSucceeded(state))
-                sample = parseDetailProbe(state.stdout);
-        } finally {
-            detailProbeLoading = false;
-            detailSettlement = null;
-            endCompletionProbe("detail-stdout", trace);
-        }
-        if (sample) detailProbeReady(sample);
-        else detailProbeRetryRequested();
+            let sample = null;
+            const trace = beginCompletionProbe("detail-stdout", state.stdout.length);
+            try {
+                if (acquisitionSucceeded(state))
+                    sample = parseDetailProbe(state.stdout);
+            } finally {
+                detailProbeLoading = false;
+                detailSettlement = null;
+                endCompletionProbe("detail-stdout", trace);
+            }
+            if (sample) detailProbeReady(sample);
+            else detailProbeRetryRequested();
         } finally {
             accountCompletion("detail",completionStartedMs);
         }

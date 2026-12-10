@@ -289,40 +289,49 @@ Item {
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         anchors.bottom: parent.bottom
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         spacing: 4
         model: planner.calendar.agenda
         delegate: Item {
+            id: agendaListGlowSlot
             required property var modelData
             width: agendaList.width
-            height: 42
-            TaskGlowText {
-                anchors.left: parent.left
-                anchors.right: openButton.left
-                anchors.rightMargin: 5
-                anchors.top: parent.top
-                text: modelData.title
-                elide: Text.ElideRight
-                font.pixelSize: 11
-                color: modelData.done ? Colors.cyan : Colors.white
-            }
-            TaskGlowText {
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                text: (modelData.done ? "DONE" : "OPEN")+" // "+modelData.priority.toUpperCase()
-                font.pixelSize: 9
-                color: Colors.cyan
-            }
-            ActionButton {
-                id: openButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 47; height: 26
-                label: "OPEN"; labelPixelSize: 10
-                accentColor: Colors.green
-                onLeftClicked: planner.openTaskRequested(modelData.id)
+            height: agendaListGlowSlotContent.height
+            Item {
+                readonly property var modelData: agendaListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, agendaList.width - 24)
+                height: 42
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.right: openButton.left
+                    anchors.rightMargin: 5
+                    anchors.top: parent.top
+                    text: modelData.title
+                    elide: Text.ElideRight
+                    font.pixelSize: 11
+                    color: modelData.done ? Colors.cyan : Colors.white
+                }
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    text: (modelData.done ? "DONE" : "OPEN")+" // "+modelData.priority.toUpperCase()
+                    font.pixelSize: 9
+                    color: Colors.cyan
+                }
+                ActionButton {
+                    id: openButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 47; height: 26
+                    label: "OPEN"; labelPixelSize: 10
+                    accentColor: Colors.green
+                    onLeftClicked: planner.openTaskRequested(modelData.id)
+                }
             }
         }
     }

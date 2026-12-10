@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../tasks"
 import "../../services/hub/TaskSaveTicketContractM12o.js" as TicketContract
 import "TaskHubTicketPresenterM12p.js" as TicketPresenter
 
@@ -304,7 +305,7 @@ Item {
             }
         }
 
-        GohuText {
+        TaskGlowText {
             id: countRow
             anchors.left: parent.left
             anchors.right: controlStack.left
@@ -377,7 +378,7 @@ Item {
                     safeSource: entryInput.visible && entryInput.text.length > 0 ? entryInput : null
                     foregroundColor: entryInput.color
                 }
-                GohuText {
+                TaskGlowText {
                     anchors {
                         left: parent.left
                         leftMargin: 6
@@ -451,7 +452,7 @@ Item {
                     available: todoMini.writable
                     onLeftClicked: todoMini.toggleDone(todoEntry.modelData)
                 }
-                GohuText {
+                TaskGlowText {
                     // Leave the freed 26px with the title rather than empty
                     // space inside the edit and delete action buttons.
                     width: Math.max(24, actions.width - 23 - 32 - 26
@@ -571,7 +572,7 @@ Item {
         railColor: Colors.cyan
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: todoList
         visible: todoMini.entries.length === 0
         width: parent.width

@@ -31,7 +31,7 @@ Item {
             anchors.fill: parent
         }
         TextHashGlow {
-            safeSource: glyph
+            safeSource: glowText.visible && glyph.text.length > 0 ? glyph : null
             foregroundColor: glyph.color
             requestedVisible: glowText.visible && glyph.text.length > 0
         }
@@ -937,7 +937,7 @@ Item {
                 onAccepted: notesMini.runAsyncSearch()
             }
             TextHashGlow {
-                safeSource: searchInput
+                safeSource: searchInput.visible && searchInput.text.length > 0 ? searchInput : null
                 foregroundColor: searchInput.color
                 requestedVisible: notesMini.visible && searchInput.visible && searchInput.text.length > 0
             }
@@ -1022,19 +1022,26 @@ Item {
                 width: parent.width
                 height: visible ? 28 : 0
                 spacing: 3
-                TextInput {
-                    id: folderNameInput
+                Item {
                     width: Math.max(20,parent.width-104)
                     height: parent.height
-                    color: Colors.white
-                    font.family: "GohuFont 11 Nerd Font Mono"
-                    font.pixelSize: 12
-                    maximumLength: 80
-                    selectByMouse: true
-                    clip: true
-                    enabled: notesMini.writable
-                    onAccepted: notesMini.saveFolder()
-                    Keys.onEscapePressed: function(event) { notesMini.cancelFolderEdit(); event.accepted=true; }
+                    TextInput {
+                        id: folderNameInput
+                        anchors.fill: parent
+                        color: Colors.white
+                        font.family: "GohuFont 11 Nerd Font Mono"
+                        font.pixelSize: 12
+                        maximumLength: 80
+                        selectByMouse: true
+                        clip: true
+                        enabled: notesMini.writable
+                        onAccepted: notesMini.saveFolder()
+                        Keys.onEscapePressed: function(event) { notesMini.cancelFolderEdit(); event.accepted=true; }
+                    }
+                    TextHashGlow {
+                        safeSource: folderNameInput.visible && folderNameInput.text.length > 0 ? folderNameInput : null
+                        foregroundColor: folderNameInput.color
+                    }
                 }
                 NotesGlowAction {
                     width: 48; height: parent.height
@@ -1243,7 +1250,7 @@ Item {
                     }
                 }
                 TextHashGlow {
-                    safeSource: titleInput
+                    safeSource: titleInput.visible && titleInput.text.length > 0 ? titleInput : null
                     foregroundColor: titleInput.color
                     requestedVisible: notesMini.visible && titleInput.visible && titleInput.text.length > 0
                 }
@@ -1463,6 +1470,12 @@ Item {
                         event.accepted = true;
                     }
                 }
+                TextHashGlow {
+                    // Bound the actual source attachment, not just effect opacity.
+                    safeSource: bodyInput.visible && bodyInput.width <= 1024 && bodyInput.height <= 512
+                                && bodyInput.text.length > 0 ? bodyInput : null
+                    foregroundColor: bodyInput.color
+                }
             }
         }
 
@@ -1518,6 +1531,12 @@ Item {
                         font.pixelSize: 14
                         text: bodyInput.text.length<=65536 ? NotesPolicy.markdownPreview(bodyInput.text) : NotesPolicy.boundedMarkdownPreview(bodyInput.text)
                     }
+                    TextHashGlow {
+                        // Bound the actual source attachment, not just effect opacity.
+                        safeSource: renderedText.visible && renderedText.width <= 1024 && renderedText.height <= 512
+                                    && renderedText.text.length > 0 ? renderedText : null
+                        foregroundColor: renderedText.color
+                    }
                 }
         }
 
@@ -1565,7 +1584,7 @@ Item {
                     Keys.onEscapePressed: function(event) { notesMini.closeMetadata(); event.accepted=true; }
                 }
                 TextHashGlow {
-                    safeSource: tagInput
+                    safeSource: tagInput.visible && tagInput.text.length > 0 ? tagInput : null
                     foregroundColor: tagInput.color
                     requestedVisible: notesMini.visible && tagInput.visible && tagInput.text.length > 0
                 }
@@ -1629,7 +1648,7 @@ Item {
                         Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
                     }
                     TextHashGlow {
-                        safeSource: linkSearchInput
+                        safeSource: linkSearchInput.visible && linkSearchInput.text.length > 0 ? linkSearchInput : null
                         foregroundColor: linkSearchInput.color
                         requestedVisible: notesMini.visible && linkSearchInput.visible && linkSearchInput.text.length > 0
                     }

@@ -163,7 +163,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 5
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "NEW TASK // CREATED UNDATED FIRST"
             color: Colors.magenta
@@ -207,7 +207,7 @@ Item {
                 onLeftClicked: schedule.createTask()
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: schedule.feedback || "PICK TASK // CHOOSE DATE // SAVE"
             font.pixelSize: 9
@@ -225,7 +225,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 5
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 10
             color: Colors.white
@@ -234,7 +234,7 @@ Item {
                 ? "TASK // " + schedule.originalTask.title
                 : "SELECT AN EXISTING OR NEW TASK"
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 10
             color: Colors.magenta
@@ -306,7 +306,7 @@ Item {
                 onLeftClicked: schedule.undatedOnly = !schedule.undatedOnly
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 9
             color: Colors.cyan
@@ -331,7 +331,7 @@ Item {
             required property var modelData
             width: taskList.width
             height: 42
-            GohuText {
+            TaskGlowText {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: pickButton.left
@@ -342,7 +342,7 @@ Item {
                 font.pixelSize: 10
                 elide: Text.ElideRight
             }
-            GohuText {
+            TaskGlowText {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 text: candidate.modelData.dueDate || "UNDATED"

@@ -29,6 +29,7 @@ function mutate(state,request,legacy) {
         if(parent!==null && !before.rows.some(r=>r.id===parent))
             return fail("UNKNOWN_PARENT");
         if(row.parentId===parent) return fail("NO_CHANGE");
+        if(parent===id) return fail("CYCLE");
         // Group conversion is a distinct decision, not a side effect of move.
         if(parent!==null && !before.rows.some(r=>r.parentId===parent))
             return fail("GROUP_CONVERSION_REVIEW");

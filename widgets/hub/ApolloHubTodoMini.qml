@@ -568,7 +568,7 @@ Item {
         // Screenshot: track is visible but Canvas star does not paint here.
         // Keep standard NeonScrollBar mechanics; draw the same star as a Shape.
         starSceneGraphRenderer: todoMini.taskScrollbarEnabled
-        handleColor: Colors.white
+        handleColor: Colors.magenta
         railColor: Colors.cyan
     }
 

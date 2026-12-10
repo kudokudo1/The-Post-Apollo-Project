@@ -209,7 +209,7 @@ Item {
                         anchors.top: parent.top
                         anchors.topMargin: 3
                         text: parent.modelData.day
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                         color: parent.modelData.remaining>0 ? Colors.white : Colors.cyan
                         opacity: parent.modelData.inMonth ? 1 : 0
                     }
@@ -250,7 +250,7 @@ Item {
                         anchors.leftMargin: 5
                         anchors.verticalCenter: parent.verticalCenter
                         text: weekRow.modelData.weekday + " // " + weekRow.modelData.date
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                         color: weekRow.modelData.selected ? Colors.white : Colors.cyan
                     }
                     TaskGlowText {
@@ -258,7 +258,7 @@ Item {
                         anchors.rightMargin: 5
                         anchors.verticalCenter: parent.verticalCenter
                         text: weekRow.modelData.remaining + " OPEN"
-                        font.pixelSize: 9
+                        font.pixelSize: 11
                         color: weekRow.modelData.remaining > 0 ? Colors.orange : Colors.cyan
                     }
                     MouseArea {

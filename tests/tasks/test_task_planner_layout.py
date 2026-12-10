@@ -12,3 +12,9 @@ assert "boundsBehavior: Flickable.StopAtBounds" in pane
 for forbidden in ("FileView {", "Process {", "ApolloHubTodoStore", "XmlHttpRequest"):
     assert forbidden not in pane
 print("PLANNER M2 layout source guards: PASS")
+
+# Operator legibility adjustment; retain existing calendar geometry.
+assert "text: parent.modelData.day\n                        font.pixelSize: 12" in pane
+assert 'text: weekRow.modelData.weekday + " // " + weekRow.modelData.date\n                        font.pixelSize: 12' in pane
+assert 'text: weekRow.modelData.remaining + " OPEN"\n                        font.pixelSize: 11' in pane
+print("Planner numeral legibility contracts: PASS")

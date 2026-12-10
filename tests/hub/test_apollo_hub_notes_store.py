@@ -244,7 +244,7 @@ assert "anchors.leftMargin: todoMini.taskGlowGutter" in todo
 assert "id: pencilColorMask" in todo
 assert "text: pencilFullMetrics.text" in todo
 assert "labelItem.color: todoEntry.awaitingDelete ? pencilAction.foregroundColor : Colors.white" in todo
-assert "handleColor: Colors.white" in todo
+assert "handleColor: Colors.magenta" in todo
 print("Notes horizontal glow clearance, subtle divider and Tasks star color contracts PASS")
 
 # Operator semantic overrides and the existing AppControl cursor recipe.

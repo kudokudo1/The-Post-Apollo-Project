@@ -226,3 +226,20 @@ for name in ("NoteInteractiveRead","NoteKnowledgeGraph","NoteAttachmentRecoveryP
     assert "shadowOpacity: 0.84" in surface
     assert "width <= 1024" in surface
 print("Notes bounded text and halo glow source contracts PASS")
+
+# Allow optical spill horizontally while retaining the vertical scroll clip.
+notes_list=editor.split("id: noteList",1)[1].split("anchors.centerIn: noteList",1)[0]
+assert "readonly property int rowGlowGutter: 12" in editor
+assert "leftMargin: -notesMini.rowGlowGutter" in notes_list
+assert "rightMargin: -notesMini.rowGlowGutter" in notes_list
+assert "clip: true" in notes_list
+assert "id: noteDelegate" in notes_list
+assert "x: notesMini.rowGlowGutter" in row
+assert "width: Math.max(0, parent.width - 2 * notesMini.rowGlowGutter)" in row
+assert "baseOpacity: 0.15" in row and "spread: 1" in row
+assert "readonly property int taskGlowGutter: taskScrollbarEnabled ? 12 : 0" in todo
+assert "rightInset: edgeInset + todoMini.taskGlowGutter" in todo
+assert "anchors.leftMargin: todoMini.taskGlowGutter" in todo
+assert "labelItem.textFormat: Text.StyledText" in todo
+assert "handleColor: Colors.white" in todo
+print("Notes horizontal glow clearance, subtle divider and Tasks star color contracts PASS")

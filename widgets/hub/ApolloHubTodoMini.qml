@@ -14,6 +14,7 @@ Item {
     // Enabled only by the standalone TASKS page; ApolloHub's mini tile
     // keeps its existing wheel-scrolling layout and no additional rail.
     property bool taskScrollbarEnabled: false
+    readonly property int taskGlowGutter: taskScrollbarEnabled ? 12 : 0
     property string editingTaskId: ""
     property string savedAddDraft: ""
     property string confirmDeleteId: ""
@@ -406,6 +407,8 @@ Item {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
+            leftMargin: -todoMini.taskGlowGutter
+            rightMargin: -todoMini.taskGlowGutter
         }
         clip: true
         spacing: 2
@@ -422,11 +425,12 @@ Item {
             Row {
                 id: actions
                 anchors.fill: parent
+                anchors.leftMargin: todoMini.taskGlowGutter
                 // Protect task action buttons from the list's right-hand star rail.
                 // No empty gutter is reserved until scrolling is needed.
-                anchors.rightMargin: todoMini.taskScrollbarEnabled
+                anchors.rightMargin: todoMini.taskGlowGutter + (todoMini.taskScrollbarEnabled
                                      && taskListRail.scrollable
-                                     ? taskListRail.reservedExtent : 0
+                                     ? taskListRail.reservedExtent : 0)
                 spacing: 5
 
                 ActionButton {
@@ -470,6 +474,11 @@ Item {
                     // against the pencil. 4px content inset leaves border air.
                     contentPadding: todoEntry.awaitingDelete ? 8 : 4
                     label: todoEntry.awaitingDelete ? "NO" : "⊹\u200A࣪✎˖"
+                    // Preserve the exact authored glyph and interaction color
+                    // of the pencil; only the decorative stars are white.
+                    labelItem.textFormat: Text.StyledText
+                    labelItem.text: todoEntry.awaitingDelete ? "NO"
+                        : '<font color="'+Colors.white+'">⊹\u200A࣪</font>✎<font color="'+Colors.white+'">˖</font>'
                     accentColor: Colors.yellow
                     available: todoMini.writable
                     onLeftClicked: {
@@ -508,12 +517,13 @@ Item {
         parent: todoMini
         flickable: todoMini.taskScrollbarEnabled ? todoList : null
         geometryMode: "viewport"
+        rightInset: edgeInset + todoMini.taskGlowGutter
         accountForContentOrigin: true
         handleStyle: "star"
         // Screenshot: track is visible but Canvas star does not paint here.
         // Keep standard NeonScrollBar mechanics; draw the same star as a Shape.
         starSceneGraphRenderer: todoMini.taskScrollbarEnabled
-        handleColor: Colors.magenta
+        handleColor: Colors.white
         railColor: Colors.cyan
     }
 

@@ -287,6 +287,9 @@ Scope {
             snapshot:stream(snapshotSettlement,snapshotProcess.running,snapshotLoading),
             mini:stream(miniSettlement,miniProbeProcess.running,miniProbeLoading),
             detail:stream(detailSettlement,detailProbeProcess.running,detailProbeLoading),
+            executionEvidence:{historyTicketsIssued:historyRequestSequence,
+                completionProbeEnabled:processCompletionProbeEnabled,
+                completionCallbacksObserved:processCompletionProbeEnabled ? processCompletionProbeSequence : null},
             heapBytes:null, collectorBufferBytes:null
         };
     }

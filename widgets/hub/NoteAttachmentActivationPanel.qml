@@ -1,9 +1,43 @@
 import QtQuick
+import QtQuick.Effects
+import "../../components"
 import QtQuick.Controls
 
 // A disposable candidate interface. Opening never starts a storage operation.
 Item {
     id: panel
+    component PanelGlowButton: Button {
+        id: control
+        contentItem: Item {
+            implicitWidth: actionLabel.implicitWidth
+            implicitHeight: actionLabel.implicitHeight
+            Text {
+                id: actionLabel
+                anchors.fill: parent
+                text: control.text
+                font: control.font
+                color: control.down ? Colors.black : control.hovered ? Colors.orange : Colors.cyan
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            TextHashGlow {
+                safeSource: control.visible && control.enabled ? actionLabel : null
+                foregroundColor: actionLabel.color
+            }
+        }
+        background: Rectangle {
+            color: control.down ? Colors.magenta : control.hovered ? Colors.yellow : Colors.black
+            border.color: Colors.cyan
+            opacity: control.enabled ? 1 : 0.45
+            implicitWidth: 32
+            implicitHeight: 24
+            HaloGlow {
+                color: parent.border.color
+                baseOpacity: 0.5
+                glowEnabled: control.enabled && control.visible
+            }
+        }
+    }
     property var store: null
     property bool contextActive: false
     property string phase: "idle"
@@ -72,15 +106,19 @@ Item {
             id: content
             width: parent.width
             spacing: 8
-            Text {width:parent.width;text:"ATTACHMENT ACTIVATION";color:"white";font.pixelSize:14}
-            Text {width:parent.width;text:panel.message;textFormat:Text.PlainText;wrapMode:Text.Wrap;color:"#55cfca";font.pixelSize:12}
-            Text {
+            Text { id: glowLabel1; layer.enabled: glowLabel1.visible && glowLabel1.width > 0 && glowLabel1.height > 0 && glowLabel1.width <= 1024 && glowLabel1.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel1.color === Colors.white ? Colors.cyan : glowLabel1.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+width:parent.width;text:"ATTACHMENT ACTIVATION";color:"white";font.pixelSize:14}
+            Text { id: glowLabel2; layer.enabled: glowLabel2.visible && glowLabel2.width > 0 && glowLabel2.height > 0 && glowLabel2.width <= 1024 && glowLabel2.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel2.color === Colors.white ? Colors.cyan : glowLabel2.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+width:parent.width;text:panel.message;textFormat:Text.PlainText;wrapMode:Text.Wrap;color:"#55cfca";font.pixelSize:12}
+            Text { id: glowLabel3; layer.enabled: glowLabel3.visible && glowLabel3.width > 0 && glowLabel3.height > 0 && glowLabel3.width <= 1024 && glowLabel3.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel3.color === Colors.white ? Colors.cyan : glowLabel3.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
                 width:parent.width
                 visible:panel.inspection!==null
                 text:panel.inspection ? panel.inspection.notes+" NOTES // "+panel.inspection.references+" UNIQUE REFERENCES // "+panel.inspection.assets+" IMAGES // "+panel.inspection.assetBytes+" BYTES" : ""
                 wrapMode:Text.Wrap;color:"#55cfca"
             }
-            Text {
+            Text { id: glowLabel4; layer.enabled: glowLabel4.visible && glowLabel4.width > 0 && glowLabel4.height > 0 && glowLabel4.width <= 1024 && glowLabel4.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel4.color === Colors.white ? Colors.cyan : glowLabel4.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
                 width:parent.width
                 visible:panel.backup!==null
                 text:panel.backup ? "PRIVATE BACKUP // "+panel.backup.backupBytes+" BYTES\nEnabling strict protection blocks incompatible older writers. Existing notes and images remain unchanged." : ""
@@ -88,10 +126,10 @@ Item {
             }
             Flow {
                 width:parent.width;spacing:5
-                Button {objectName:"inspectActivation";text:"INSPECT";enabled:panel.available;onClicked:panel.start("attachment_preflight")}
-                Button {objectName:"backupActivation";text:"BACKUP";enabled:panel.available && panel.phase==="inspected";onClicked:panel.start("attachment_backup")}
-                Button {objectName:"confirmActivation";text:"ENABLE";enabled:panel.available && panel.phase==="backed";onClicked:panel.start("attachment_activate")}
-                Button {objectName:"backActivation";text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
+                PanelGlowButton {objectName:"inspectActivation";text:"INSPECT";enabled:panel.available;onClicked:panel.start("attachment_preflight")}
+                PanelGlowButton {objectName:"backupActivation";text:"BACKUP";enabled:panel.available && panel.phase==="inspected";onClicked:panel.start("attachment_backup")}
+                PanelGlowButton {objectName:"confirmActivation";text:"ENABLE";enabled:panel.available && panel.phase==="backed";onClicked:panel.start("attachment_activate")}
+                PanelGlowButton {objectName:"backActivation";text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
             }
         }
     }

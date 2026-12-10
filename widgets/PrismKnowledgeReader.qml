@@ -37,7 +37,7 @@ Item {
     }
     function submitSearch() {
         const query = searchField.text.trim();
-        if (!searchOpen || busy || worker.running || !visible || !query || query.length > 120 || /[\\x00-\\x1f\\x7f]/.test(query)) return;
+        if (!searchOpen || busy || worker.running || !visible || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query)) return;
         rememberPosition();
         ++readingEpoch;
         body = ""; selectedId = ""; revision = ""; rawSource = false;
@@ -210,7 +210,7 @@ Item {
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
             pendingSearchLine = 0;
             lastResult = "FAILED";
-            status = op === "list" ? "INDEX UNAVAILABLE // RETRY"
+            status = op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
             output = "";
             return;

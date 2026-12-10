@@ -4297,6 +4297,8 @@ PanelWindow {
             glowVisible: false
             managed: true
             widgetName: "GIT"
+            managedWashSafePerimeter: true
+            managedCloseAccessibleName: "Close Git/GitHub window"
             widgetHeading:
                         root.activePage === "git"
                         ? root.gitView === "branches"

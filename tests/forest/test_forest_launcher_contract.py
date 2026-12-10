@@ -481,15 +481,15 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("ReloadButton {", view)
         self.assertIn("id: headerRescanButton", view)
         self.assertIn("id: headerStatusControls", view)
-        self.assertIn("anchors.right: headerStatusControls.left", view)
-        self.assertIn("anchors.right: closeButton.left", view)
+        self.assertIn("managedHeaderExtrasItem: forestHeaderExtras", view)
+        self.assertIn("parent: forestChrome.managedHeaderExtrasHost", view)
         self.assertIn("width: headerRescanButton.width + 7 + liveIndicator.width", view)
         self.assertIn("anchors.left: parent.left", view)
         self.assertIn("anchors.left: headerRescanButton.right", view)
         self.assertIn("anchors.leftMargin: 7", view)
         # The two controls occupy a single cluster with explicit left-to-right order.
         cluster = view.split("id: headerStatusControls", 1)[1].split(
-            "id: closeButton", 1)[0]
+            "id: treePane", 1)[0]
         self.assertLess(cluster.index("id: headerRescanButton"),
                         cluster.index("id: liveIndicator"))
         self.assertIn("interactive: root.menuOpen && !localInventory.scanning", view)
@@ -1284,14 +1284,17 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
 
     def test_live_status_is_between_resize_and_close(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
-        first = text.index("id: forestResizeCube")
-        middle = text.index("id: liveIndicator")
-        last = text.index("id: closeButton")
-        self.assertLess(first, middle)
-        self.assertLess(middle, last)
-        self.assertIn("anchors.right: headerStatusControls.left", text)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        self.assertIn("managedHeaderExtrasItem: forestHeaderExtras", text)
+        self.assertIn("parent: forestChrome.managedHeaderExtrasHost", text)
         self.assertIn("anchors.left: headerRescanButton.right", text)
-        self.assertIn("anchors.right: closeButton.left", text)
+        self.assertIn("onManagedCloseRequested: root.menuOpen = false", text)
+        self.assertNotIn("id: forestResizeCube", text)
+        self.assertLess(chrome.index("id: externalExtrasHost"),
+                        chrome.index("id: cube"))
+        self.assertLess(chrome.index("id: cube"), chrome.index("id: close"))
+        self.assertIn("externalExtras: panelFrame.managedHeaderExtrasItem", frame)
         self.assertIn('root.selectedModelLoadState === "LOADED" ? "LOAD"', text)
         self.assertIn("border.color: Colors.green", text)
         # Header reflects only last explicit P0 model residency observation.

@@ -90,31 +90,45 @@ assert "border.color: Colors.cyan" in window
 assert "glowColor: Colors.magenta" in window
 assert "borderColor: Colors.magenta" in window
 assert "radius: 0" in window
-assert 'color: Colors.magenta\n                    text: "APOLLO // HUB"' in window
-assert "id: headerDivider" in window
-assert "height: 2\n                color: Colors.cyan" in window
+# The common header now owns title, divider, and Close presentation.
+chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+frame = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
+assert "managed: true" in window
+assert 'widgetHeading: "APOLLO // HUB"' in window
+assert "managedHeadingColor: Colors.magenta" in window
+assert "managedDividerColor: Colors.cyan" in window
+assert "headingColor: panelFrame.managedHeadingColor" in frame
+assert "dividerColor: panelFrame.managedDividerColor" in frame
+assert "text: root.heading" in chrome
+assert "color: root.headingColor" in chrome
+assert "color: root.dividerColor" in chrome
 
-# Scroll content subtracts both header divider and fixed footer, including
-# view/edit visibility-dependent Column spacings; the footer cannot be pushed
-# below the bottom border by a full-height Flickable.
+# Managed body already excludes the header and divider. Reserve all visible
+# Column children and the fixed footer without subtracting the header twice.
+assert "managedBodyItem: hubColumn" in window
+assert "parent: hubChrome.managedBodyHost" in window
 assert "id: statusFooter" in window
 assert "- statusFooter.height" in window
-assert "- headerDivider.height" in window
-assert "(hub.editMode ? 6 : 5) * hubColumn.spacing" in window
+assert "hubColumn.height - modeStrip.height" in window
+assert "- subStrip.height - editRow.height" in window
+assert "(hub.editMode ? 4 : 3) * hubColumn.spacing" in window
 assert "verticalAlignment: Text.AlignVCenter" in window
 assert "    radius: 0\n    inset: 10" in tile
 assert window.count("ActionButton {") >= 5
 assert "SectionFrame {" in tile
 assert "MouseArea {" not in window + tile + dock
 
-# Header Close delegates to the shared Finance-size component; the Hub
-# still only hides its menu. Visual details belong to CloseButton.qml.
-close_start = window.index("id: closeButton")
-close_end = window.index("onCloseRequested: hub.menuOpen = false", close_start)
-close_button = window[window.rfind("CloseButton {", 0, close_start):close_end + 52]
-assert "CloseButton {" in close_button
-assert 'Accessible.name: "Close Apollo Hub"' in close_button
-assert "onCloseRequested: hub.menuOpen = false" in close_button
+# Close remains a hide-only owner action through the common header.
+assert 'widgetName: "Apollo Hub"' in window
+assert 'property string managedCloseAccessibleName: "Close " + widgetName' in frame
+assert "closeAccessibleName: panelFrame.managedCloseAccessibleName" in frame
+assert "onCloseRequested: panelFrame.managedCloseRequested()" in frame
+assert "onManagedCloseRequested: hub.menuOpen = false" in window
+assert "CrossCloseButton {" not in window
+close_start = chrome.index("CrossCloseButton {")
+close_button = chrome[close_start:chrome.index("\n            }", close_start)]
+assert "Accessible.name: root.closeAccessibleName" in close_button
+assert "onCloseRequested: root.closeRequested()" in close_button
 assert "onLeftClicked:" not in close_button
 shared_close = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 for token in (

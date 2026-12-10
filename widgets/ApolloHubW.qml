@@ -794,11 +794,11 @@ PanelWindow {
         managedBodyItem: hubColumn
         managedHeaderExtras: Component {
             ActionButton {
+                trackLabelGlowLocally: true
                 id: editButton
                 implicitWidth: 85
                 width: 85
                 height: 32
-                trackLabelGlowLocally: true
                 label: hub.editMode ? "VIEW" : "EDIT"
                 selected: hub.editMode
                 onLeftClicked: hub.editMode = !hub.editMode

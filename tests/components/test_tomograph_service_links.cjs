@@ -16,9 +16,9 @@ test("only audited services expose evidence shortcuts",()=>{
 });
 test("shortcuts navigate only, resource read remains manual",()=>{
     const w=read("widgets/TomographW.qml");
-    assert.match(w,/root.openServiceActivity\(modelData.id\)/);
-    assert.match(w,/root.openServiceResources\(modelData.id\)/);
-    assert.match(w,/selectHistoryFilter\(link\)/);
+    assert.match(w,/root.chooseSubject\(modelData.id\)/);
+    assert.match(w,/root.chooseMode\(modelData.label\)/);
+    assert.match(w,/selectHistoryFilter\(id ===/);
     assert.match(w,/RESOURCE ACCOUNTING \/\/ /);
     assert.doesNotMatch(w,/resourceReader\(\)/);
 });
@@ -128,4 +128,18 @@ test("passive owner channels reject malformed payloads and preserve unknown heal
     assert.doesNotMatch(read("shell.qml"),/ConnectionsRegistry\.summary|SoundLibraryService\.(busy|loaded)/);
     assert.match(read("services/connections/ConnectionsRegistry.qml"),/onSummaryChanged: publishTomographSummary/);
     assert.match(read("services/sounds/SoundLibraryService.qml"),/onBusyChanged: publishTomographState/);
+});
+
+test("stable navigation keeps the subject and mode independent",()=>{
+    const w=read("widgets/TomographW.qml");
+    const subject=w.slice(w.indexOf("function chooseSubject"),w.indexOf("function chooseMode"));
+    const mode=w.slice(w.indexOf("function chooseMode"),w.indexOf("property bool timelineView"));
+    assert.doesNotMatch(subject,/historyView\s*=|resourcesView\s*=/);
+    assert.doesNotMatch(mode,/selectedServiceId\s*=|selectHistoryFilter/);
+    assert.match(w,/id: modeRail/);
+    assert.match(w,/delegate: ModeButton/);
+    assert.match(w,/id: subjectPane/);
+    assert.match(w,/id: instrumentPane/);
+    assert.doesNotMatch(w,/Flickable.HorizontalFlick|openServiceActivity|openServiceResources/);
+    assert.match(w,/subjectLocked: true/);
 });

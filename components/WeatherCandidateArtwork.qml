@@ -35,7 +35,7 @@ Item {
     Image {
         id: nightStars
         anchors.fill: parent
-        source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/night/stars.svg") : ""
+        source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/night/" + (artwork.attenuatedStars ? artwork.candidate + "-stars.svg" : "stars.svg")) : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         visible: artwork.available && artwork.compositeNight && status === Image.Ready

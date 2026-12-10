@@ -94,5 +94,5 @@ function nightForeground(state, reading, cycle, mode) {
         return cover < 0 ? "" : cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
     }
     const foreground = select(state, reading, {solar:"day"}, "weather");
-    return /^(cloud-[123]|rain-(light|moderate|heavy))$/.test(foreground) ? foreground : "";
+    return foreground; // All ordinary non-solar candidates have night derivatives.
 }

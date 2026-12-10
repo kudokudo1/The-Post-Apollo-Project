@@ -174,3 +174,34 @@ test("night derivatives retain exact source geometry and only one star field", (
     assert.ok(renderer.indexOf("id: nightMoon") < renderer.indexOf("id: semanticGlow"));
     assert.match(renderer,/nightStars\.status === Image\.Ready/);
 });
+
+test("remaining night foregrounds preserve source geometry and attenuation", () => {
+    const dir = "BUILD/assets/weather/w1-candidates/";
+    const star = /<g transform="translate\(([-\d.]+) ([-\d.]+)\)" fill="#ffffff" opacity="([\d.]+)">(?:<g transform="scale\([^)]+\)">[\s\S]*?<\/g><\/g>|(?:<circle[^>]*\/>|<path[^>]*\/>)<\/g>)/g;
+    const attenuated = ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"];
+    for (const id of ["snow-light","snow-moderate","snow-heavy","freezing-rain","sleet","hail","wind","mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard","sand","soot","dust","volcanic-ash"]) {
+        const source = fs.readFileSync(dir+id+".svg","utf8");
+        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),source.replace(star,""),id);
+        if (attenuated.includes(id))
+            assert.deepEqual(fs.readFileSync(dir+"night/"+id+"-stars.svg","utf8").match(star),source.match(star),id);
+    }
+    for (const [label,reading,id] of [
+        ["SNOW / SLEET",{weatherCode:323},"snow-light"],
+        ["SNOW / SLEET",{weatherCode:329},"snow-moderate"],
+        ["SNOW / SLEET",{weatherCode:335},"snow-heavy"],
+        ["SNOW / SLEET",{weatherCode:230,condition:"Blizzard"},"blizzard"],
+        ["SNOW / SLEET",{weatherCode:317},"sleet"],
+        ["RAIN",{weatherCode:311},"freezing-rain"],
+        ["HAIL / ICE PELLETS",{},"hail"],
+        ["HIGH WIND // 30",{},"wind"],
+        ["CLOUDS / FOG",{condition:"Mist"},"mist"],
+        ["CLOUDS / FOG",{condition:"Fog"},"fog"],
+        ["CLOUDS / FOG",{condition:"Dense fog"},"fog-dense"],
+        ...["light","moderate","dense"].map(n=>["CLOUDS / FOG",{condition:n+" haze"},"haze-"+n]),
+        ...["smoke","dense smoke","sand","soot","dust","volcanic ash"].map((n,i)=>["AIRBORNE PARTICULATES",{condition:n},["smoke","smoke-dense","sand","soot","dust","volcanic-ash"][i]])]) {
+        assert.equal(policy.nightForeground({label},reading,night,label==="AIRBORNE PARTICULATES"?"weather":"night-weather"),id);
+        assert.equal(policy.nightForeground({label},reading,{solar:"night",moonPhase:"unknown"},"night-weather"),"");
+        assert.equal(policy.nightForeground({label:"WEATHER UNAVAILABLE"},reading,night,"night-weather"),"");
+    }
+    assert.equal(policy.nightForeground({label:"THUNDERSTORM"},{},night,"night-weather"),"");
+});

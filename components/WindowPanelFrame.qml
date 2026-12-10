@@ -20,6 +20,13 @@ Item {
     readonly property Item managedBodyHost: managedChrome.item ? managedChrome.item.bodyItem : null
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
+    // Optional owner-supplied visual fragments; no additional action authority.
+    property Component managedHeaderIdentity
+    property Component managedHeaderExtras
+    property color managedHeadingColor: borderColor
+    property color managedDividerColor: borderColor
+    property color managedReloadColor: Colors.yellow
+    property string managedReloadAccessibleName: "Reload " + widgetName
     property string soulExplanation: ""
     property string prismExplanation: ""
     property bool reloadSupported: false
@@ -107,6 +114,12 @@ Item {
             WidgetChrome {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
+                identityComponent: panelFrame.managedHeaderIdentity
+                extrasComponent: panelFrame.managedHeaderExtras
+                headingColor: panelFrame.managedHeadingColor
+                dividerColor: panelFrame.managedDividerColor
+                reloadColor: panelFrame.managedReloadColor
+                reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor
                 soulExplanation: panelFrame.soulExplanation
                 prismExplanation: panelFrame.prismExplanation

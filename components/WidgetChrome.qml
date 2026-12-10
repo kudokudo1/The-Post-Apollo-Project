@@ -13,6 +13,11 @@ Item {
     property string widgetName: ""
     property string heading: widgetName + " //"
     property color headingColor: borderColor
+    property color dividerColor: borderColor
+    property color reloadColor: Colors.yellow
+    property string reloadAccessibleName: "Reload " + widgetName
+    property Component identityComponent
+    property Component extrasComponent
     property string soulExplanation: ""
     property bool contextActive: visible
     property bool reloadSupported: false
@@ -94,10 +99,20 @@ Item {
             width: Math.max(0, root.width - 2 * root.inset)
             height: 34
             spacing: root.headerGap
+            Loader {
+                id: identitySlot
+                sourceComponent: root.identityComponent
+                active: !!root.identityComponent
+                visible: active && !!item
+                width: item ? Math.max(0, item.implicitWidth) : 0
+                height: header.height
+            }
             GohuText {
                 width: Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
-                    - (reload.visible ? reload.width : 0)
-                    - header.spacing * (reload.visible ? 5 : 4))
+                    - (reload.visible ? reload.width + header.spacing : 0)
+                    - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
+                    - (extrasSlot.visible ? extrasSlot.width + header.spacing : 0)
+                    - header.spacing * 4)
                 height: header.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -125,8 +140,18 @@ Item {
                     root.prismOpen = next;
                 }
             }
+            Loader {
+                id: extrasSlot
+                sourceComponent: root.extrasComponent
+                active: !!root.extrasComponent
+                visible: active && !!item
+                width: item ? Math.max(0, item.implicitWidth) : 0
+                height: header.height
+            }
             ReloadButton {
                 id: reload
+                semanticColor: root.reloadColor
+                Accessible.name: root.reloadAccessibleName
                 visible: root.reloadSupported
                 available: root.contextActive && root.reloadSupported && root.reloadAvailable
                 onReloadRequested: root.reloadRequested()
@@ -156,7 +181,7 @@ Item {
             y: header.y + header.height + 6
             width: header.width
             height: 1
-            color: root.borderColor
+            color: root.dividerColor
         },
         Item {
             id: body

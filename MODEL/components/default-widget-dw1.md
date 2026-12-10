@@ -37,3 +37,7 @@ Keep the fixed Cherry dock at its previous right/bottom coordinates in a 70x70 m
 ## DW5d // Pilot persistence
 
 Explicitly enroll tomograph and cherry in the existing shell-owned store. Preserve V2 document shape and legacy prism identity; map pilot fullscreen to existing stored large and back. V1 remains Prism-only. Each owner recovers once after store readiness, defers mismatched outputs, honors prior manual visibility and only respawns with saved opt-in. Keep-open blocks dock-toggle/implicit Escape, not explicit Cross Close. All writes are explicit SAVE GEOMETRY requests; replacement of another output requires explicit matching intent. No new store, timer, file or process. Source/behavior contracts cover both owner functions, coexistence and recovery; native verification required.
+
+## DW6a // Managed header extension
+
+Optional owner-supplied identity and extras Components are lazy-loaded only when present. Their implicit widths and spacing are reserved before allocating the remaining elided heading. No slot is created for legacy unmanaged callers; no new action authority. Identity and status/diagnostic fragments retain their owner bindings. Namespaced heading, divider, reload color and reload accessibility overrides allow specialist presentation without copying the common controls. Existing pilots remain opt-in with no custom slots. Company integration is the next separate migration; native checks pending.

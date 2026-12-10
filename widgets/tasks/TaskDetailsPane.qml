@@ -314,7 +314,7 @@ SectionFrame {
             ActionButton {
                 width: 60
                 height: 25
-                label: "SAVE"
+                label: "SAVE"; accentColor: Colors.green
                 available: details.selectedTask !== null && details.writable
                            && details.dirty && details.fieldsValid
                 onLeftClicked: details.saveDetails()

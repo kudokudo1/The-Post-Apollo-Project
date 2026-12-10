@@ -774,26 +774,26 @@ Item {
         anchors.fill: parent
         visible: !notesMini.editorOpen && !notesMini.recoveryOpen && !notesMini.activationOpen
 
-        Row {
+        Flow {
             id: listHeader
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: notesMini.densityLevel === 3 ? 30
-                    : notesMini.densityLevel === 2 ? 25 : 21
+            readonly property int controlHeight: notesMini.fullNotebookMode ? 30 : (notesMini.densityLevel === 3 ? 30 : notesMini.densityLevel === 2 ? 25 : 21)
+            height: implicitHeight
             spacing: 5
 
             GohuText {
-                width: Math.max(20, parent.width - newButton.width
+                width: notesMini.fullNotebookMode ? parent.width : Math.max(0, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
                                 - (importButton.visible ? importButton.width + parent.spacing : 0)
                                 - (graphButton.visible ? graphButton.width + parent.spacing : 0)
                                 - (recoveryButton.visible ? recoveryButton.width + parent.spacing : 0)
                                 - (activationButton.visible ? activationButton.width + parent.spacing : 0))
-                height: parent.height
+                height: listHeader.controlHeight
                 verticalAlignment: Text.AlignVCenter
-                font.pixelSize: 11
-                color: Colors.cyan
+                font.pixelSize: notesMini.fullNotebookMode ? 13 : 11
+                color: notesMini.storeState === "error" || notesMini.storeState === "unsupported" ? Colors.orange : Colors.white
                 elide: Text.ElideRight
                 text: notesMini.storeState === "error"
                       || notesMini.storeState === "unsupported"
@@ -806,12 +806,12 @@ Item {
 
             ActionButton {
                 id: listReloadButton
-                width: 48
-                height: parent.height
+                width: notesMini.fullNotebookMode ? 68 : 48
+                height: listHeader.controlHeight
                 softGlowEnabled: false
                 trackLabelGlowLocally: true
-                labelPixelSize: 9
-                label: "RELOAD"
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
+                label: "RELOAD"; accentColor: Colors.green
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
                            && notesMini.pendingAction === "" && !notesMini.fileBusy
@@ -821,9 +821,9 @@ Item {
             ActionButton {
                 id: activationButton
                 visible: notesMini.activationAvailable
-                width: visible ? 70 : 0
-                height: parent.height
-                labelPixelSize: 9
+                width: visible ? 92 : 0
+                height: listHeader.controlHeight
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 label: "ENABLE IMG"
                 available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
                 onLeftClicked: notesMini.openActivation()
@@ -831,19 +831,19 @@ Item {
             ActionButton {
                 id: recoveryButton
                 visible: notesMini.recoveryAvailable
-                width: visible ? 70 : 0
-                height: parent.height
-                labelPixelSize: 9
-                label: "RECOVERY"
+                width: visible ? 92 : 0
+                height: listHeader.controlHeight
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
+                label: "RECOVERY"; accentColor: Colors.green
                 available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
                 onLeftClicked: notesMini.openRecovery()
             }
             ActionButton {
                 id: graphButton
                 visible: notesMini.fullNotebookMode
-                width: visible ? 56 : 0
-                height: parent.height
-                labelPixelSize: 9
+                width: visible ? 72 : 0
+                height: listHeader.controlHeight
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 label: notesMini.graphOpen ? "LIST" : "GRAPH"
                 available: notesMini.writable && notesMini.folderEdit === ""
                 onLeftClicked: notesMini.toggleGraph()
@@ -851,9 +851,9 @@ Item {
             ActionButton {
                 id: importButton
                 visible: notesMini.fullNotebookMode && !notesMini.graphOpen
-                width: visible ? 53 : 0
-                height: parent.height
-                labelPixelSize: 9
+                width: visible ? 78 : 0
+                height: listHeader.controlHeight
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 label: "IMPORT"
                 available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.chooseFile("import")
@@ -861,12 +861,12 @@ Item {
             ActionButton {
                 id: newButton
                 visible: !notesMini.graphOpen
-                width: visible ? 43 : 0
-                height: parent.height
+                width: visible ? (notesMini.fullNotebookMode ? 58 : 43) : 0
+                height: listHeader.controlHeight
                 softGlowEnabled: false
                 trackLabelGlowLocally: true
-                labelPixelSize: 10
-                label: "NEW"
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
+                label: "NEW"; accentColor: Colors.green
                 available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.newNote()
             }
@@ -919,7 +919,7 @@ Item {
                 width: parent.width
                 height: 18
                 text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
-                color: Colors.cyan
+                color: Colors.white
                 elide: Text.ElideLeft
                 textFormat: Text.PlainText
                 font.pixelSize: 11
@@ -937,14 +937,14 @@ Item {
                 }
                 ActionButton {
                     width: 68; height: parent.height
-                    label: "+ FOLDER"
+                    label: "+ FOLDER"; accentColor: Colors.green
                     labelPixelSize: 10
                     available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly
                     onLeftClicked: notesMini.beginFolderEdit("create")
                 }
                 ActionButton {
                     width: 64; height: parent.height
-                    label: "RENAME"
+                    label: "RENAME"; accentColor: Colors.yellow
                     labelPixelSize: 10
                     available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly && notesMini.currentFolder !== null
                     onLeftClicked: notesMini.beginFolderEdit("rename")
@@ -992,7 +992,7 @@ Item {
                 }
                 ActionButton {
                     width: 48; height: parent.height
-                    label: "SAVE"
+                    label: "SAVE"; accentColor: Colors.green
                     available: notesMini.writable && NotesPolicy.validFolderName(folderNameInput.text.trim())
                     onLeftClicked: notesMini.saveFolder()
                 }
@@ -1108,8 +1108,8 @@ Item {
                                 : notesMini.densityLevel === 2 ? 15 : 12
                         font.pixelSize: notesMini.densityLevel === 3 ? 12
                                         : notesMini.densityLevel === 2 ? 10 : 9
-                        color: Colors.cyan
-                        opacity: 0.7
+                        color: Colors.white
+                        opacity: 0.85
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: ((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || "")
@@ -1188,12 +1188,12 @@ Item {
 
             ActionButton {
                 id: saveButton
-                width: 43
+                width: notesMini.fullNotebookMode ? 58 : 43
                 height: parent.height
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
-                labelPixelSize: 10
-                label: "SAVE"
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
+                label: "SAVE"; accentColor: Colors.green
                 available: notesMini.canSave
                 onLeftClicked: notesMini.saveDraft()
             }
@@ -1251,8 +1251,8 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 text: notesMini.previewMode ? (bodyInput.text.length>65536 ? "PREVIEW // FIRST 64K UNITS" : "SAFE PREVIEW") : bodyInput.text.length + " CHARS"
-                color: Colors.cyan
-                font.pixelSize: 10
+                color: Colors.white
+                font.pixelSize: 11
             }
         }
 
@@ -1268,6 +1268,7 @@ Item {
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
+                accentColor: Colors.yellow
                 available: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
@@ -1290,7 +1291,7 @@ Item {
                 textFormat: Text.PlainText
                 elide: Text.ElideLeft
                 text: NotesPolicy.folderPath(notesMini.folders,notesMini.openedId === "" ? notesMini.draftFolderId : notesMini.openedFolderId)
-                color: Colors.cyan
+                color: Colors.white
                 font.pixelSize: 11
             }
         }
@@ -1310,44 +1311,46 @@ Item {
                     visible: !notesMini.previewMode
                     width: 51; height: 24
                     label: modelData.label
+                    accentColor: Colors.yellow
                     labelPixelSize: 10
                     available: notesMini.writable && notesMini.bodyValid
                     onLeftClicked: notesMini.applyMarkdownFormat(modelData.action)
                 }
             }
             ActionButton {
-                visible: notesMini.todoStore!==null && notesMini.previewMode
-                width: 100; height: 24; label: "CREATE TASKS"; labelPixelSize: 10
+                visible: notesMini.todoStore!==null && notesMini.previewMode && ChecklistPolicy.project(bodyInput.text).length>0
+                width: 116; height: 28; label: "CREATE TASKS"; accentColor: Colors.green; labelPixelSize: 12
                 available: notesMini.taskTransferReady
                 onLeftClicked: notesMini.createTasksFromNote()
             }
             ActionButton {
                 visible: notesMini.todoStore!==null && notesMini.previewMode &&
                     (notesMini.taskTransferFeedback==="TASKS CREATED" || notesMini.taskTransferFeedback==="ALREADY IN TASKS")
-                width: 90; height: 24; label: "OPEN TASKS"; labelPixelSize: 10
+                width: 104; height: 28; label: "OPEN TASKS"; accentColor: Colors.yellow; labelPixelSize: 12
                 onLeftClicked: notesMini.openImportedTasks()
             }
             GohuText {
                 visible: notesMini.todoStore!==null && notesMini.previewMode && notesMini.taskTransferFeedback!==""
                 text: notesMini.taskTransferFeedback
-                color: Colors.cyan; font.pixelSize: 10; height: 24
+                width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight
+                color: notesMini.taskTransferFeedback==="TASKS CREATED" ? Colors.green : Colors.white; font.pixelSize: 12; height: 28
                 verticalAlignment: Text.AlignVCenter
             }
             ActionButton {
                 visible: notesMini.imageImportReady
-                width: 96; height: 24; label: "INSERT IMAGE"; labelPixelSize: 10
+                width: 96; height: 24; label: "INSERT IMAGE"; accentColor: Colors.green; labelPixelSize: 10
                 available: notesMini.writable && notesMini.bodyValid && !notesMini.visualSectionOpen && !notesMini.imageRequest
                 onLeftClicked: notesMini.chooseImage()
             }
             ActionButton {
                 visible: !notesMini.previewMode
-                width: 51; height: 24; label: "UNDO"; labelPixelSize: 10
+                width: 51; height: 24; label: "UNDO"; accentColor: Colors.yellow; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canUndo
                 onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
             ActionButton {
                 visible: !notesMini.previewMode
-                width: 51; height: 24; label: "REDO"; labelPixelSize: 10
+                width: 51; height: 24; label: "REDO"; accentColor: Colors.yellow; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canRedo
                 onLeftClicked: { bodyInput.redo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
@@ -1479,7 +1482,7 @@ Item {
             GohuText {
                 width: parent.width
                 text: "TAGS // COMMA SEPARATED"
-                color: Colors.cyan
+                color: Colors.white
                 wrapMode: Text.WordWrap
             }
             Rectangle {
@@ -1501,7 +1504,7 @@ Item {
             GohuText {
                 width: parent.width
                 text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
-                color: notesMini.draftTags === null ? Colors.orange : Colors.cyan
+                color: notesMini.draftTags === null ? Colors.orange : Colors.white
                 wrapMode: Text.WordWrap
             }
             ActionButton {
@@ -1512,7 +1515,7 @@ Item {
             }
             ActionButton {
                 width: parent.width; height: 30
-                label: "SAVE TAGS / FAVORITE"
+                label: "SAVE TAGS / FAVORITE"; accentColor: Colors.green
                 available: notesMini.writable && notesMini.metadataDirty && notesMini.draftTags !== null && !notesMini.draftDirty
                 onLeftClicked: notesMini.saveMetadata()
             }
@@ -1572,7 +1575,7 @@ Item {
                 height: visible ? 26 : 0
                 spacing: 4
                 ActionButton { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
-                ActionButton { width: 68; height: parent.height; label: "REFRESH"; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
+                ActionButton { width: 68; height: parent.height; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
                 ActionButton { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
             }
             ListView {
@@ -1653,7 +1656,7 @@ Item {
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 9
-                color: notesMini.draftDirty ? Colors.orange : Colors.cyan
+                color: notesMini.draftDirty ? Colors.yellow : Colors.white
                 elide: Text.ElideRight
                 text: notesMini.fileBusy ? notesMini.feedback
                       : notesMini.pendingAction !== "" ? "SAVING // NOT CONFIRMED"
@@ -1671,7 +1674,7 @@ Item {
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
-                label: "RELOAD"
+                label: "RELOAD"; accentColor: Colors.green
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
                            && notesMini.pendingAction === "" && !notesMini.fileBusy

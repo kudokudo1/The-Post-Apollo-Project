@@ -276,7 +276,7 @@ Item {
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
-                label: "RELOAD"
+                label: "RELOAD"; accentColor: Colors.green
                 // Explicit recovery; never discard an in-flight save.
                 available: todoMini.todoStore !== null
                            && todoMini.storeState !== "saving"
@@ -297,6 +297,7 @@ Item {
                 softGlowEnabled: false
                 labelPixelSize: 10
                 label: todoMini.editingTitle ? "SAVE" : "ADD"
+                accentColor: Colors.green
                 available: todoMini.writable && todoMini.titleValid
                 onLeftClicked: todoMini.commitText()
             }
@@ -447,7 +448,7 @@ Item {
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: 11
-                    color: todoEntry.modelData.done ? Colors.cyan : Colors.white
+                    color: Colors.white
                     opacity: todoEntry.modelData.done ? 0.6 : 1.0
                     elide: Text.ElideRight
                     text: todoEntry.awaitingDelete
@@ -469,6 +470,7 @@ Item {
                     // against the pencil. 4px content inset leaves border air.
                     contentPadding: todoEntry.awaitingDelete ? 8 : 4
                     label: todoEntry.awaitingDelete ? "NO" : "⊹\u200A࣪✎˖"
+                    accentColor: Colors.yellow
                     available: todoMini.writable
                     onLeftClicked: {
                         if (todoEntry.awaitingDelete)

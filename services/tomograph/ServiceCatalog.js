@@ -242,6 +242,6 @@ function evidenceLinks(id) {
     };
     return {
         activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",
-        resource: id==="kill-store" ? "mini-history-bank" : ""
+        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : ""
     };
 }

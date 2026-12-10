@@ -109,7 +109,7 @@ assert 'chassisLevel === "compact" ? 360' in tomograph
 cherry = (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")
 assert "managed: true" in cherry and "managedBodyItem: cherryBody" in cherry
 assert "onManagedCloseRequested: root.menuOpen = false" in cherry
-assert cherry.count("PanelWindow {") == 1
+assert cherry.count("PanelWindow {") == 2
 assert "CrossCloseButton {" not in cherry and "ResizeCubeButton {" not in cherry
 assert 'chassisLevel === "compact" ? 562' in cherry
 assert 'chassisLevel === "compact" ? 440' in cherry

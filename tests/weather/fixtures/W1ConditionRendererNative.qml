@@ -33,7 +33,7 @@ ShellRoot {
         visible: true
         width: 800
         height: 360
-        color: "#100b19"
+        color: root.page % 2 ? "#F2BE4E" : "#1B0623"
         Grid {
             anchors.fill: parent
             columns: 5
@@ -55,7 +55,8 @@ ShellRoot {
                         reading: parent.modelData.reading
                         cycle: ({solar:parent.modelData.solar,moonPhase:parent.modelData.phase})
                         legacyMode: parent.modelData.mode
-                        interiorBackgroundColor: root.page % 2 ? "#e5c44b" : "#100b19"
+                        dockArtwork: true
+                        dockOpen: root.page % 2 === 1
                     }
                     Text {
                         anchors.centerIn: icon
@@ -91,9 +92,12 @@ ShellRoot {
                 if (a.candidate !== c.expected || a.lunarCandidate !== (c.lunar || ""))
                     return root.fail("SELECTION " + i + " " + a.candidate + " " + a.lunarCandidate);
                 if (c.expected && (!a.available || !a.layersReady)) return;
-                if (i === 1 && (!a.dynamicRainInterior || Math.abs(a.rainInteriorColor.a - 0.75) > 0.01
-                        || Math.abs(a.rainInteriorColor.r - a.interiorBackgroundColor.r) > 0.01))
-                    return root.fail("DYNAMIC_INTERIOR");
+                if ([0,1,4,5].indexOf(i) >= 0) {
+                    if (!a.dockCloud || a.dockMagenta !== (root.page % 2 === 1))
+                        return root.fail("DOCK_STATE " + i);
+                    if (!a.foregroundAsset.startsWith(a.dockOpen ? "dock/open/" : "dock/"))
+                        return root.fail("DOCK_ASSET " + i);
+                }
                 if (!c.expected && a.available) return root.fail("UNEXPECTED_ART " + i);
             }
             root.capturing = true;

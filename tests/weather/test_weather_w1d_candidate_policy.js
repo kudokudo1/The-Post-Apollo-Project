@@ -166,12 +166,7 @@ test("night derivatives retain exact source geometry and only one star field", (
     for (const id of ids) {
         const source = fs.readFileSync(dir+id+".svg","utf8");
         assert.equal((source.match(star)||[]).length,19,id);
-        // W1d.10b: night light-rain interior is painted by the native background-bound shape.
-        // Every other byte, including the closed path and foreground ink, must match.
-        const expected = id === "rain-light"
-            ? source.replace(star,"").replace('fill="#100b19" opacity=".75"','fill="none"')
-            : source.replace(star,"");
-        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),expected,id);
+        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),source.replace(star,""),id);
     }
     assert.equal((fs.readFileSync(dir+"night/stars.svg","utf8").match(star)||[]).length,19);
     const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
@@ -268,12 +263,35 @@ test("every rain code recognized by the dock has a recovered daytime and nightti
     }
 });
 
-test("night rain interior uses live dock face color and preserves source silhouette", () => {
+
+test("dock-only cloud artwork transmits real face color and open ink follows magenta", () => {
+    const dir = "BUILD/assets/weather/w1-candidates/";
     const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
     const dock = fs.readFileSync("modules/Weather.qml","utf8");
-    const source = fs.readFileSync("BUILD/assets/weather/w1-candidates/night/rain-light.svg","utf8");
-    assert.match(dock,/interiorBackgroundColor: weatherDock\.color/);
-    assert.match(renderer,/Qt\.rgba\(interiorBackgroundColor\.r, interiorBackgroundColor\.g, interiorBackgroundColor\.b, 0\.75\)/);
-    assert.ok(source.includes('d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="none"'));
-    assert.ok(renderer.includes('PathSvg { path: "M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" }'));
+    assert.match(dock,/dockArtwork: true/);
+    assert.match(dock,/dockOpen: weatherDock\.open/);
+    assert.match(dock,/safeSource: dockCandidateArtwork\.available && dockCandidateArtwork\.dockCloud \? weatherReadout : weatherGlowArtwork/);
+    const tint = s => s.replace(/(fill|stroke|stop-color)="#([0-9a-fA-F]{6})"/g,(m,a,c)=>["100b19","1b0623","000000"].includes(c.toLowerCase())?m:`${a}="#C74EC7"`);
+    const glass = s => s.replace(/fill="#100b19" opacity="\.75"/g,'fill="#1B0623" opacity=".25"');
+    const ids = ["cloud-1","cloud-2","cloud-3","rain-light","rain-moderate","rain-heavy"];
+    const solar = [1,2,3].flatMap(n=>["partly-sunny-"+n+"-uv-moderate-preview",...["low","high","very-high","extreme"].map(b=>"live/partly-sunny-"+n+"-uv-"+b)]);
+    const read = p => fs.readFileSync(dir+p+".svg","utf8");
+    for (const id of [...ids,...solar]) {
+        assert.equal(read("dock/"+id),glass(read(id)),id);
+        assert.equal(read("dock/open/"+id),tint(read("dock/"+id)),id);
+        assert.equal(read("dock/open/glow/"+id),tint(read("glow/semantic/"+id)),id);
+    }
+    for (const id of ids) {
+        assert.equal(read("dock/night/"+id),glass(read("night/"+id)),id);
+        assert.equal(read("dock/open/night/"+id),tint(read("dock/night/"+id)),id);
+    }
+    for (const phase of ["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"]) {
+        const id = "moon-"+phase;
+        assert.equal(read("dock/open/night/"+id),tint(read("night/"+id)),id);
+        assert.equal(read("dock/open/glow/"+id),tint(read("glow/semantic/"+id)),id);
+    }
+    assert.equal(read("dock/open/night/stars"),tint(read("night/stars")));
+    assert.equal(read("dock/open/glow/white-stars"),tint(read("glow/white-stars")));
+    assert.match(renderer,/readonly property bool dockMagenta: dockCloud && dockOpen/);
+    assert.doesNotMatch(renderer,/interiorBackgroundColor/);
 });

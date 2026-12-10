@@ -163,8 +163,11 @@ DockButton {
 
             SafeDropShadow {
                 id: weatherArtworkGlow
-                anchors.fill: weatherGlowArtwork
-                safeSource: weatherGlowArtwork
+                x: safeSource === weatherReadout ? weatherGlowArtwork.x + weatherReadout.x : weatherGlowArtwork.x
+                y: safeSource === weatherReadout ? weatherGlowArtwork.y + weatherReadout.y : weatherGlowArtwork.y
+                width: safeSource ? safeSource.width : 0
+                height: safeSource ? safeSource.height : 0
+                safeSource: dockCandidateArtwork.available && dockCandidateArtwork.dockCloud ? weatherReadout : weatherGlowArtwork
                 requestedVisible: true
                 z: 0
                 radius: weatherDock.contentGlowRadius
@@ -222,7 +225,8 @@ DockButton {
                         reading: weatherDock.weatherService
                         cycle: weatherDock.skyCycle
                         legacyMode: weatherDock.celestialMode
-                        interiorBackgroundColor: weatherDock.color
+                        dockArtwork: true
+                        dockOpen: weatherDock.open
                     }
                 }
 

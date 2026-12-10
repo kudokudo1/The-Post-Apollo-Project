@@ -1053,3 +1053,25 @@ test('metric alerts scan identities once for multiple watches and retain notific
     assert.equal(scenario([], {}).identities, 0);
     assert.equal(scenario(['bad', 'invalid'], {}).identities, 0);
 });
+
+
+test('resource scope loaders and freeze presentation avoid hidden census subscriptions', () => {
+    for (const [prefix, section] of [['app','appActionSection'],
+            ['tab','tabControlSection'], ['window','windowActionSection']]) {
+        const loader = app.slice(app.indexOf('id: ' + prefix + 'ResourceScopeLoader'));
+        assert.ok(loader.startsWith('id: ' + prefix + 'ResourceScopeLoader'));
+        assert.ok(loader.includes('active: appControlWindow.menuOpen && ' + section + '.visible'));
+        const start = app.indexOf('id: ' + prefix + 'FreezeAction');
+        const end = app.indexOf('\n                ActionButton {', start);
+        const block = app.slice(start, end);
+        assert.ok(block.includes('readonly property bool presentationActive: appControlWindow.menuOpen'));
+        assert.ok(block.includes('&& ' + section + '.visible'));
+        assert.ok(block.includes('property bool canFreeze: presentationActive && ('));
+        assert.ok(block.includes('readonly property bool presentationFrozen: presentationActive'));
+        assert.ok(block.includes('text: ' + prefix + 'FreezeAction.presentationActive'));
+        assert.ok(block.includes('? appControlWindow.selectedResourceFreezeLabel() : ""'));
+    }
+    // Explicit action/reconciliation paths remain authoritative.
+    assert.match(app, /function selectedResourceScopeRows\(\) \{\s*return taskTreeRowsForRoots\(selectedResourceScopeRootPids\(\)\);/);
+    assert.match(app, /function reconcileSelectedResourceLimitPolicy\(\) \{\s*if \(!selectedResourceLimitAvailable\(\)\)/);
+});

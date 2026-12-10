@@ -269,3 +269,23 @@ test("TM7c preserves independent subprocess and settlement flags",()=>{
     assert.match(owner,/mini:stream\(miniSettlement,miniProbeProcess.running,miniProbeLoading\)/);
     assert.match(owner,/detail:stream\(detailSettlement,detailProbeProcess.running,detailProbeLoading\)/);
 });
+
+test("TM7d distinguishes ticket and optional completion counters",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const stream={present:false,stdoutUnits:0,stderrUnits:0};
+    const u={rowCount:0,snapshotCpuEntries:0,snapshotIoEntries:0,miniCpuEntries:0,miniIoEntries:0,detailRequestFields:0,detailBaselinePresent:false,snapshot:stream,mini:stream,detail:stream};
+    const off={historyTicketsIssued:10,completionProbeEnabled:false,completionCallbacksObserved:null};
+    const on={historyTicketsIssued:0,completionProbeEnabled:true,completionCallbacksObserved:4};
+    const input={ownerId:"kill-store",resourceId:"process-telemetry",status:"observed",usage:{primary:{...u,executionEvidence:off},cpuDetail:{...u,executionEvidence:on}}};
+    const result=context.readTelemetry(()=>input);
+    assert.equal(result.status,"observed");
+    assert.equal(result.usage.primary.executionEvidence.historyTicketsIssued,10);
+    assert.equal(result.usage.primary.executionEvidence.completionCallbacksObserved,null);
+    assert.equal(result.usage.cpuDetail.executionEvidence.completionCallbacksObserved,4);
+    assert.equal(context.readTelemetry(()=>({...input,usage:{...input.usage,primary:{...u,executionEvidence:{...off,completionCallbacksObserved:0}}}})).status,"unavailable");
+    assert.equal(context.readTelemetry(()=>({...input,usage:{primary:u,cpuDetail:u}})).usage.primary.executionEvidence,null);
+    const owner=read("services/system/ProcessTelemetry.qml");
+    assert.match(owner,/historyTicketsIssued:historyRequestSequence/);
+    assert.match(owner,/completionCallbacksObserved:processCompletionProbeEnabled \? processCompletionProbeSequence : null/);
+});

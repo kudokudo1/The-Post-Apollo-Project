@@ -1,0 +1,24 @@
+name: TASKS R3c1 versioned migration rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/Task*R3*.cjs'
+      - 'tests/tasks/test_task_*r3*.cjs'
+      - 'docs/tasks-hierarchy-migration-r3c1.md'
+      - '.github/workflows/tasks-hierarchy-r3c1.yml'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - 'services/projects/UnifiedProjectModelV2.js'
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/tasks/test_task_hierarchy_r3a.cjs tests/tasks/test_task_hierarchy_r3b.cjs tests/tasks/test_task_buckets_r3b2.cjs tests/tasks/test_task_hierarchy_lifecycle_r3b3.cjs tests/tasks/test_task_hierarchy_migration_r3c1.cjs
+      - run: node tests/tasks/test_unified_project_model_v2.cjs
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

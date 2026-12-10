@@ -72,3 +72,46 @@ test("timeline preserves chronological domain, wrap and filter",()=>{
     assert.equal(p.timelinePick(v,"VOICE",0,0.001),0);
     assert.equal(p.timeline(b,"MEMORY").marks.length,0);
 });
+
+test("time projection preserves separate channels and unknown intervals",()=>{
+    const b=p.create();
+    p.append(b,"soundBusy",false,1000);
+    p.append(b,"soundBusy",true,2000);
+    p.append(b,"soundLoaded",true,2500);
+    const m=p.timeHistory(b,"SOUND",4000,4000);
+    assert.equal(m.start,0);
+    assert.equal(m.end,4000);
+    assert.equal(m.tracks.length,2);
+    assert.equal(m.tracks[0].segments[0].from,1000);
+    assert.equal(m.tracks[0].segments[0].to,2000);
+    assert.equal(m.tracks[0].segments[1].to,4000);
+    assert.equal(m.tracks[1].segments[0].from,2500);
+    assert.equal(p.timePick(m,"soundBusy",0.5,0.01),2);
+    assert.equal(p.timePick(m,"soundLoaded",0.5,0.01),0);
+    const later=p.timeHistory(b,"SOUND",10000,1000);
+    assert.equal(later.marks.length,0);
+    assert.equal(later.tracks[0].segments[0].from,9000);
+    assert.equal(later.tracks[0].segments[0].to,10000);
+    const empty=p.timeHistory(b,"CONNECT",4000,4000);
+    assert.equal(p.timeTracks(empty)[0].segments.length,0);
+    assert.equal(p.timeTracks(empty)[0].lane,"CONNECT");
+});
+test("clock reversal prevents projecting old epoch into new history",()=>{
+    const b=p.create();
+    p.append(b,"soundBusy",true,1000);
+    p.append(b,"soundLoaded",true,3000);
+    p.append(b,"soundBusy",false,1500);
+    const m=p.timeHistory(b,"SOUND",4000,4000);
+    assert.equal(m.clockDiscontinuity,true);
+    assert.equal(m.marks.length,1);
+    assert.equal(m.marks[0].sequence,3);
+    assert.equal(m.tracks[0].segments[0].from,1500);
+});
+test("time view is demand loaded and its clock does not sample owners",()=>{
+    const w=read("widgets/TomographW.qml"),t=read("widgets/TomographActivityTimeline.qml");
+    assert.match(w,/active: root.timelineView/);
+    assert.match(w,/bank: root.activityBank/);
+    assert.match(t,/running: root.visible/);
+    assert.match(t,/History.timeHistory\(bank,filter,nowMs,windowMs\)/);
+    assert.doesNotMatch(t,/Process\s*\{|FileView\s*\{|Quickshell.Io/);
+});

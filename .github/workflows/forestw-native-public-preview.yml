@@ -58,18 +58,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Actual ForestW on fresh private headless Wayland outputs
-        id: candidate-native
         run: runuser -u forest-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true python3 -B "$GITHUB_WORKSPACE/tests/forest/test_ui1_native_host.py"
-
-      # DW6n diagnostic: do not convert a failing candidate into a pass.
-      # Only compare the pinned pre-migration tree after the candidate fails.
-      - name: Checkout pre-DW6n native comparison baseline
-        if: ${{ failure() && steps.candidate-native.outcome == 'failure' && github.event_name == 'pull_request' && github.event.pull_request.number == 3587 }}
-        uses: actions/checkout@v4
-        with:
-          ref: e7aac4adb8373b44af60ea6c16104c799566234c
-          path: forest-dw6n-baseline
-          persist-credentials: false
-      - name: Compare baseline under the identical private native stack
-        if: ${{ failure() && steps.candidate-native.outcome == 'failure' && github.event_name == 'pull_request' && github.event.pull_request.number == 3587 }}
-        run: runuser -u forest-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true python3 -B "$GITHUB_WORKSPACE/forest-dw6n-baseline/tests/forest/test_ui1_native_host.py"

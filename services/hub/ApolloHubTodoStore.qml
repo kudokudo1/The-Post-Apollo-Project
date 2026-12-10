@@ -198,6 +198,17 @@ Scope {
         return true;
     }
 
+    // Explicit local import through the same legacy writer gate.
+    function importNoteTasks(batch) {
+        if (guardedWriterEnabled || ticketProducerEnabled ||
+            (storageState !== "ready" && storageState !== "empty"))
+            return {ok:false,reason:"STORAGE_NOT_READY"};
+        const result=TodoPolicy.importNoteTasks(document,batch,Date.now());
+        if (!result.ok) return result;
+        if (!stage(result)) return {ok:false,reason:"WRITE_REFUSED"};
+        return {ok:true,added:result.added,skipped:result.skipped};
+    }
+
     function addTask(title) {
         return stage(TodoPolicy.create(document, title, Date.now()));
     }

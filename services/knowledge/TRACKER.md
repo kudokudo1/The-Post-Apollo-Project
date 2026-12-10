@@ -10,7 +10,7 @@ Updated 2026-12-10. Status is evidence-based; completed means the stated milesto
 | K3 | COMPLETE (operator native accepted) | Syntagma/Soul local reader and shared contextual diagnostics | [#3385](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3385), [#3462](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3462), [#3489](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3489). Native 6/6 below. |
 | K4a | COMPLETE (source audit) | Reconcile Notes, Projector/Prism/Soul/Atlas, Tomograph and shared components | Findings in PLAN; Forest/Trash follow-up source reviews recorded. |
 | K4b | COMPLETE (merged/CI) | Shared inert formatter; unchanged Notes limits/output, separate knowledge bound | [#3530](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3530), merge e839e992e2ec27bac8dc6a63b49ae462441c52ea; 3/3 workflows passed. No UI change. |
-| K4c | NEXT | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | Native test long document tail, inert markup, no selection/scroll regressions; preserve current Notes and Soul artwork. |
+| K4c | IMPLEMENTED (branch; verification pending) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | Shared formatter, selectable read-only text, raw source toggle; CI and native long-document/scroll/selection tests pending. |
 | K4d | PLANNED | Outline, navigation memory, bounded search and stable source references | Preserve full source, heading identity and query scope; no silent indexing. |
 | K4e | PLANNED | Verified local SVG resolution | No arbitrary files/network; validate asset safety, identity and bounds. |
 | K5 | PLANNED | Shared owner-mediated knowledge retrieval service | Audit Forest/Connections contracts; explicit request lifecycle, cancellation, stale responses, access/retention/learning separation; no always-on poll. |
@@ -47,4 +47,4 @@ Operator reported all six PASS: AGENTS displays text; Soul opens standard contex
 
 At every boundary: record IMPLEMENTATION, HOW TO USE, VERIFY, WATCH OUT FOR, CHECKLIST, NEXT, DECISIONS as applicable. Distinguish source readback, CI, native verification and operator acceptance. Recheck latest main, concurrent work, scope and canonical Syntagma instructions. Never infer Hospital registration or permission. Keep unfinished work visible.
 
-Next checkpoint: K4c implementation PR. Documentation itself does not authorize additional integration or source mutation.
+Next checkpoint: K4c CI, merge and native verification. Completion count remains 6/15. Documentation itself does not authorize additional integration or source mutation.

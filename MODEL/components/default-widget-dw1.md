@@ -45,3 +45,7 @@ Optional owner-supplied identity and extras Components are lazy-loaded only when
 ## DW6b // Company shared header
 
 Company opts into managed WindowPanelFrame while preserving city glyph cells, NO DATA badge, four mode rail, coverage Loader and native bridge. The owner routes shared size requests through its existing spatial router; positions, locks, lifecycle and persistence remain unsupported pending separate native geometry enrollment. Shared Reload retains every existing consent/edit guard and rechecks on dispatch. The existing body is reparented once without recreating map or service IDs. Escape dismisses contextual menus before closing. No extra window, writer, network or bridge activation. Source contracts updated; native viewport/focus verification required.
+
+## DW6c // Finance shared header
+
+Finance uses the canonical frame with its original five-level finance size policy. A separately optional owner-scoped extras item preserves the actual diagnostics button and feed badge IDs, without recreating their objects in a Component scope. Diagnostic popup keeps its real mapToItem anchor, modal work-area shield, and read-only rows. Shared size requests validate owner level and restore keyboard ownership; reload retains existing owner guards and read-only dispatch. Escape prioritizes diagnostics then contextual menus. Existing financial services, drafts, storage and write permissions remain unchanged. No geometry persistence, new processes or activation. Native compact header, diagnostics placement and focus checks pending.

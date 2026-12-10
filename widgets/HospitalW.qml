@@ -1076,6 +1076,37 @@ PanelWindow {
         SurgeryWidthPolicy.canStep(panelWidthLevel, 1,
             panelDisplayWidth, panelLeftMargin, glowGutter)
 
+    readonly property var managedWidthOptions: {
+        const options = [];
+        const widths = [];
+        for (let i = 0; i < 4; ++i) {
+            const width = SurgeryWidthPolicy.panelWidth(i, panelDisplayWidth,
+                panelLeftMargin, glowGutter);
+            const previous = widths.indexOf(width);
+            const option = { id: String(i), label: width + " PX" };
+            if (previous < 0) {
+                widths.push(width);
+                options.push(option);
+            } else if (i === panelWidthLevel) {
+                options[previous] = option;
+            }
+        }
+        return options;
+    }
+
+    function requestHospitalWidth(level) {
+        if (!menuOpen || !managedWidthOptions.some(option => option.id === level))
+            return false;
+        const next = Number(level);
+        if (next === panelWidthLevel
+                || SurgeryWidthPolicy.panelWidth(next, panelDisplayWidth,
+                    panelLeftMargin, glowGutter) === panelWidth)
+            return false;
+        panelWidthLevel = next;
+        keyboardOwnershipRequested();
+        return true;
+    }
+
     function stepHospitalWidth(direction) {
         const next = SurgeryWidthPolicy.step(panelWidthLevel, direction,
             panelDisplayWidth, panelLeftMargin, glowGutter);
@@ -3772,44 +3803,19 @@ PanelWindow {
             }
         }
 
-        // Fixed diagnostic/header zone. Nothing above OPERATING ROOMS scrolls.
-        Column {
-            id: fixedTop
-
-            anchors {
-                top: parent.top
-                left: parent.left
-                right: parent.right
-                topMargin: 18
-                leftMargin:
-                    root.operationsOpen ? 18 : 62
-                rightMargin: 18
-            }
-
-            spacing: 12
-
-            // ===== HEADER =======================================
-
-            Item {
-                id: hospitalHeader
-
-                // Header spans back across the floor-selector lane.
-                x: root.operationsOpen ? 0 : -44
-                width:
-                    parent.width
-                    + (root.operationsOpen ? 0 : 44)
-                height: 56
-
-                GohuText {
-                    anchors {
-                        left: parent.left
-                        top: parent.top
-                        right: hospitalHeaderActions.left
-                        rightMargin: 10
-                    }
-                    elide: Text.ElideRight
-
-                    text:
+        // Managed chrome is an opt-in presentation layer; the existing
+        // Hospital frame, floor rail and independent overlays stay in place.
+        WindowPanelFrame {
+            id: hospitalChromeFrame
+            anchors.fill: parent
+            z: 1100
+            visible: root.menuOpen
+            fillVisible: false
+            borderVisible: false
+            glowVisible: false
+            managed: true
+            widgetName: "HOSPITAL"
+            widgetHeading:
                         root.operationsSurface === "reception"
                         ? "HOSPITAL // RECEPTION"
                         : root.operationsSurface === "archive"
@@ -3821,29 +3827,332 @@ PanelWindow {
                         : root.operationsSurface === "staff"
                         ? "HOSPITAL // STAFF"
                         : "HOSPITAL // SURGERY ROOM"
-                    font.pixelSize: 20
-                    color: Colors.magenta
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.cyan
+            soulExplanation: "Hospital coordinates patients, rooms, staff, reports and reception. Header controls do not grant room or worker authority."
+            prismExplanation: "Magenta identifies the Hospital frame; cyan separates navigation; status colors report the selected surface."
+            currentSize: String(root.panelWidthLevel)
+            sizeOptions: root.managedWidthOptions
+            onManagedSizeRequested: level => root.requestHospitalWidth(level)
+            reloadSupported: true
+            reloadAvailable: root.menuOpen && root.operationsSurface !== "archive"
+            managedReloadAccessibleName: root.operationsSurface === "attention"
+                ? "Resync Hospital GitHub attention" : "Refresh visible Hospital information"
+            managedCloseAccessibleName: "Close Hospital window"
+            onManagedReloadRequested: root.refreshHospitalView()
+            onManagedCloseRequested: root.close()
+            managedHeaderExtrasItem: hospitalHeaderExtras
+        }
 
-                    layer.enabled: true
-                    layer.effect: DropShadow {
-                        radius: 8
-                        samples: 9
-                        opacity: 0.52
-                        color: Colors.magenta
-                        transparentBorder: true
+        // Preserve lexical IDs for the existing phone/intercom dropdowns.
+        Item {
+            id: hospitalHeaderExtras
+            parent: hospitalChromeFrame.managedHeaderExtrasHost
+            anchors.fill: parent
+            implicitWidth: hospitalHeaderActions.implicitWidth
+            Row {
+                id: hospitalHeaderActions
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Rectangle {
+                    id: intercomButton
+
+                    width: 40
+                    height: 34
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    color:
+                        intercomMouse.pressed
+                        ? Colors.black
+                        : root.intercomMenuOpen
+                        ? Colors.yellow
+                        : Colors.dark
+                    border.width: 1
+                    border.color:
+                        root.intercomMenuOpen
+                        ? Colors.magenta
+                        : intercomMouse.containsMouse
+                        ? Colors.orange
+                        : Colors.omnitrix
+
+                    RectangularShadow {
+                        anchors.fill: parent
+                        spread: 4
+                        z: -1
+                        opacity:
+                            root.intercomMenuOpen
+                            ? 0.54
+                            : intercomMouse.containsMouse
+                            ? 0.46
+                            : 0.28
+                        color:
+                            root.intercomMenuOpen
+                            ? Colors.magenta
+                            : intercomMouse.containsMouse
+                            ? Colors.orange
+                            : Colors.omnitrix
+                    }
+
+                    GohuText {
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: 1
+                        width: parent.width
+                        height: parent.height
+                        text: "🎙︎"
+                        font.pixelSize: 23
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color:
+                            intercomMouse.pressed
+                            ? Colors.black
+                            : root.intercomMenuOpen
+                            ? Colors.magenta
+                            : intercomMouse.containsMouse
+                            ? Colors.orange
+                            : Colors.omnitrix
+
+                        layer.enabled: !intercomMouse.pressed
+                        layer.effect: DropShadow {
+                            radius: 7
+                            samples: 9
+                            opacity: 0.52
+                            color:
+                                root.intercomMenuOpen
+                                ? Colors.magenta
+                                : intercomMouse.containsMouse
+                                ? Colors.orange
+                                : Colors.omnitrix
+                            transparentBorder: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: intercomMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: root.toggleIntercomMenu()
                     }
                 }
 
-                GohuText {
-                    anchors {
-                        left: parent.left
-                        bottom: parent.bottom
-                        right: hospitalHeaderActions.left
-                        rightMargin: 10
-                    }
-                    elide: Text.ElideRight
+                Rectangle {
+                    id: phoneButton
 
-                    text:
+                    width: 40
+                    height: 34
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    color:
+                        phoneMouse.pressed
+                        ? Colors.black
+                        : root.phoneMenuOpen
+                        ? Colors.yellow
+                        : Colors.dark
+                    border.width: 1
+                    border.color:
+                        root.phoneMenuOpen
+                        ? Colors.magenta
+                        : phoneMouse.containsMouse
+                        ? Colors.orange
+                        : Colors.green
+
+                    RectangularShadow {
+                        anchors.fill: parent
+                        spread: 4
+                        z: -1
+                        opacity:
+                            root.phoneMenuOpen
+                            ? 0.54
+                            : phoneMouse.containsMouse
+                            ? 0.46
+                            : 0.28
+                        color:
+                            root.phoneMenuOpen
+                            ? Colors.magenta
+                            : phoneMouse.containsMouse
+                            ? Colors.orange
+                            : Colors.green
+                    }
+
+                    GohuText {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        height: parent.height
+                        text: "☎︎"
+                        font.pixelSize: 25
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color:
+                            phoneMouse.pressed
+                            ? Colors.black
+                            : root.phoneMenuOpen
+                            ? Colors.magenta
+                            : phoneMouse.containsMouse
+                            ? Colors.orange
+                            : Colors.green
+
+                        layer.enabled: !phoneMouse.pressed
+                        layer.effect: DropShadow {
+                            radius: 7
+                            samples: 9
+                            opacity: 0.52
+                            color:
+                                root.phoneMenuOpen
+                                ? Colors.magenta
+                                : phoneMouse.containsMouse
+                                ? Colors.orange
+                                : Colors.green
+                            transparentBorder: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: phoneMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: root.togglePhoneMenu()
+                    }
+                }
+
+                Rectangle {
+                    width: 86
+                    height: 26
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    color: Colors.dark
+                    border.width: 1
+                    border.color: Colors.magenta
+
+                    RectangularShadow {
+                        anchors.fill: parent
+                        spread: 3
+                        z: -1
+                        opacity: 0.38
+                        color: Colors.magenta
+                    }
+
+                    GohuText {
+                        id: hospitalLocalStatusText
+
+                        anchors.centerIn: parent
+                        text:
+                            root.operationsSurface === "reception"
+                            ? "DESK OPEN"
+                            : root.operationsSurface === "archive"
+                            ? (
+                                "ARCHIVE "
+                                + String(
+                                    receptionistService.archiveCount
+                                )
+                              )
+                            : root.operationsSurface === "reports"
+                            ? (
+                                "REPORTS "
+                                + String(
+                                    reportsView.filteredEvents.length
+                                )
+                              )
+                            : root.operationsSurface === "rounds"
+                            ? (
+                                roundsService.running
+                                ? "ROUNDING"
+                                : roundsService.attentionCount > 0
+                                ? "ATTN "
+                                  + String(
+                                      roundsService.attentionCount
+                                  )
+                                : "CLEAR"
+                              )
+                            : root.operationsSurface === "staff"
+                            ? (
+                                specialistRegistryService.probing
+                                ? "CHECKING"
+                                : "READY "
+                                  + String(
+                                      specialistRegistryService
+                                          .readyCount
+                                  )
+                                  + "/"
+                                  + String(
+                                      specialistRegistryService
+                                          .specialistCount
+                                  )
+                              )
+                            : floorService.bedIsLive
+                            ? "LOCAL LIVE"
+                            : floorService.bedPath.length > 0
+                            ? "LOCAL BED"
+                            : "OFFLINE"
+                        font.pixelSize: 9
+                        color:
+                            root.operationsSurface === "reception"
+                            ? Colors.green
+                            : root.operationsSurface === "archive"
+                            ? Colors.cyan
+                            : root.operationsSurface === "reports"
+                            ? Colors.magenta
+                            : root.operationsSurface === "rounds"
+                            ? (
+                                roundsService.attentionCount > 0
+                                ? Colors.orange
+                                : Colors.cyan
+                              )
+                            : root.operationsSurface === "staff"
+                            ? (
+                                specialistRegistryService.lastError
+                                ? Colors.red
+                                : specialistRegistryService.readyCount > 0
+                                ? Colors.green
+                                : Colors.orange
+                              )
+                            : floorService.bedIsLive
+                            ? Colors.magenta
+                            : floorService.bedPath.length > 0
+                            ? Colors.cyan
+                            : Colors.red
+
+                        layer.enabled: true
+                        layer.effect: DropShadow {
+                            radius: 10
+                            samples: 11
+                            opacity:
+                                root.operationsOpen
+                                ? 0.82
+                                : floorService.bedPath.length > 0
+                                ? 0.82
+                                : 0.44
+                            color: hospitalLocalStatusText.color
+                            transparentBorder: true
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fixed diagnostic/header zone. Nothing above OPERATING ROOMS scrolls.
+        Column {
+            id: fixedTop
+
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                topMargin: hospitalChromeFrame.managedBodyHost ? hospitalChromeFrame.managedBodyHost.y : 63
+                leftMargin:
+                    root.operationsOpen ? 18 : 62
+                rightMargin: 18
+            }
+
+            spacing: 12
+
+            GohuText {
+                width: parent.width
+                text:
                         root.operationsSurface === "reception"
                         ? "FRONT DESK // COORDINATION"
                         : root.operationsSurface === "archive"
@@ -3855,373 +4164,10 @@ PanelWindow {
                         : root.operationsSurface === "staff"
                         ? "SPECIALISTS // PRESENCE"
                         : "CONTROL SURFACE // LOCAL PATIENT"
-                    font.pixelSize: 10
-                    color: Colors.cyan
-
-                    layer.enabled: true
-                    layer.effect: DropShadow {
-                        radius: 6
-                        samples: 7
-                        opacity: 0.40
-                        color: Colors.cyan
-                        transparentBorder: true
-                    }
-                }
-
-                Row {
-                    id: hospitalHeaderActions
-
-                    anchors {
-                        right: parent.right
-                        verticalCenter: parent.verticalCenter
-                    }
-
-                    spacing: 8
-
-                    // Finance-style geometry controls, rotated horizontal.
-                    // They resize this SAME PanelWindow; no new window, Room,
-                    // Provider command, or vertical extent is created.
-                    // Tesseract replaces the former down/up (or narrow/widen) pair:
-                    // left click / wheel up = grow (+1), right click / wheel down =
-                    // shrink (-1), each gated by that direction's former limit.
-                    ResizeCubeButton {
-                        id: hospitalResizeCube
-                        managementEnabled: true
-                        readonly property bool canShrink: root.canNarrowHospital
-                        readonly property bool canGrow: root.canWidenHospital
-                        available: canShrink || canGrow
-                        onResizeStepRequested: (delta) => {
-                            if (delta > 0 && canGrow) {
-                                root.stepHospitalWidth(1);
-                                root.keyboardOwnershipRequested();
-                            } else if (delta < 0 && canShrink) {
-                                root.stepHospitalWidth(-1);
-                                root.keyboardOwnershipRequested();
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        id: intercomButton
-
-                        width: 40
-                        height: 34
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        color:
-                            intercomMouse.pressed
-                            ? Colors.black
-                            : root.intercomMenuOpen
-                            ? Colors.yellow
-                            : Colors.dark
-                        border.width: 1
-                        border.color:
-                            root.intercomMenuOpen
-                            ? Colors.magenta
-                            : intercomMouse.containsMouse
-                            ? Colors.orange
-                            : Colors.omnitrix
-
-                        RectangularShadow {
-                            anchors.fill: parent
-                            spread: 4
-                            z: -1
-                            opacity:
-                                root.intercomMenuOpen
-                                ? 0.54
-                                : intercomMouse.containsMouse
-                                ? 0.46
-                                : 0.28
-                            color:
-                                root.intercomMenuOpen
-                                ? Colors.magenta
-                                : intercomMouse.containsMouse
-                                ? Colors.orange
-                                : Colors.omnitrix
-                        }
-
-                        GohuText {
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 1
-                            width: parent.width
-                            height: parent.height
-                            text: "🎙︎"
-                            font.pixelSize: 23
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            color:
-                                intercomMouse.pressed
-                                ? Colors.black
-                                : root.intercomMenuOpen
-                                ? Colors.magenta
-                                : intercomMouse.containsMouse
-                                ? Colors.orange
-                                : Colors.omnitrix
-
-                            layer.enabled: !intercomMouse.pressed
-                            layer.effect: DropShadow {
-                                radius: 7
-                                samples: 9
-                                opacity: 0.52
-                                color:
-                                    root.intercomMenuOpen
-                                    ? Colors.magenta
-                                    : intercomMouse.containsMouse
-                                    ? Colors.orange
-                                    : Colors.omnitrix
-                                transparentBorder: true
-                            }
-                        }
-
-                        MouseArea {
-                            id: intercomMouse
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-
-                            onClicked: root.toggleIntercomMenu()
-                        }
-                    }
-
-                    Rectangle {
-                        id: phoneButton
-
-                        width: 40
-                        height: 34
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        color:
-                            phoneMouse.pressed
-                            ? Colors.black
-                            : root.phoneMenuOpen
-                            ? Colors.yellow
-                            : Colors.dark
-                        border.width: 1
-                        border.color:
-                            root.phoneMenuOpen
-                            ? Colors.magenta
-                            : phoneMouse.containsMouse
-                            ? Colors.orange
-                            : Colors.green
-
-                        RectangularShadow {
-                            anchors.fill: parent
-                            spread: 4
-                            z: -1
-                            opacity:
-                                root.phoneMenuOpen
-                                ? 0.54
-                                : phoneMouse.containsMouse
-                                ? 0.46
-                                : 0.28
-                            color:
-                                root.phoneMenuOpen
-                                ? Colors.magenta
-                                : phoneMouse.containsMouse
-                                ? Colors.orange
-                                : Colors.green
-                        }
-
-                        GohuText {
-                            anchors.centerIn: parent
-                            width: parent.width
-                            height: parent.height
-                            text: "☎︎"
-                            font.pixelSize: 25
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            color:
-                                phoneMouse.pressed
-                                ? Colors.black
-                                : root.phoneMenuOpen
-                                ? Colors.magenta
-                                : phoneMouse.containsMouse
-                                ? Colors.orange
-                                : Colors.green
-
-                            layer.enabled: !phoneMouse.pressed
-                            layer.effect: DropShadow {
-                                radius: 7
-                                samples: 9
-                                opacity: 0.52
-                                color:
-                                    root.phoneMenuOpen
-                                    ? Colors.magenta
-                                    : phoneMouse.containsMouse
-                                    ? Colors.orange
-                                    : Colors.green
-                                transparentBorder: true
-                            }
-                        }
-
-                        MouseArea {
-                            id: phoneMouse
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-
-                            onClicked: root.togglePhoneMenu()
-                        }
-                    }
-
-                    Rectangle {
-                        width: 86
-                        height: 26
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        color: Colors.dark
-                        border.width: 1
-                        border.color: Colors.magenta
-
-                        RectangularShadow {
-                            anchors.fill: parent
-                            spread: 3
-                            z: -1
-                            opacity: 0.38
-                            color: Colors.magenta
-                        }
-
-                        GohuText {
-                            id: hospitalLocalStatusText
-
-                            anchors.centerIn: parent
-                            text:
-                                root.operationsSurface === "reception"
-                                ? "DESK OPEN"
-                                : root.operationsSurface === "archive"
-                                ? (
-                                    "ARCHIVE "
-                                    + String(
-                                        receptionistService.archiveCount
-                                    )
-                                  )
-                                : root.operationsSurface === "reports"
-                                ? (
-                                    "REPORTS "
-                                    + String(
-                                        reportsView.filteredEvents.length
-                                    )
-                                  )
-                                : root.operationsSurface === "rounds"
-                                ? (
-                                    roundsService.running
-                                    ? "ROUNDING"
-                                    : roundsService.attentionCount > 0
-                                    ? "ATTN "
-                                      + String(
-                                          roundsService.attentionCount
-                                      )
-                                    : "CLEAR"
-                                  )
-                                : root.operationsSurface === "staff"
-                                ? (
-                                    specialistRegistryService.probing
-                                    ? "CHECKING"
-                                    : "READY "
-                                      + String(
-                                          specialistRegistryService
-                                              .readyCount
-                                      )
-                                      + "/"
-                                      + String(
-                                          specialistRegistryService
-                                              .specialistCount
-                                      )
-                                  )
-                                : floorService.bedIsLive
-                                ? "LOCAL LIVE"
-                                : floorService.bedPath.length > 0
-                                ? "LOCAL BED"
-                                : "OFFLINE"
-                            font.pixelSize: 9
-                            color:
-                                root.operationsSurface === "reception"
-                                ? Colors.green
-                                : root.operationsSurface === "archive"
-                                ? Colors.cyan
-                                : root.operationsSurface === "reports"
-                                ? Colors.magenta
-                                : root.operationsSurface === "rounds"
-                                ? (
-                                    roundsService.attentionCount > 0
-                                    ? Colors.orange
-                                    : Colors.cyan
-                                  )
-                                : root.operationsSurface === "staff"
-                                ? (
-                                    specialistRegistryService.lastError
-                                    ? Colors.red
-                                    : specialistRegistryService.readyCount > 0
-                                    ? Colors.green
-                                    : Colors.orange
-                                  )
-                                : floorService.bedIsLive
-                                ? Colors.magenta
-                                : floorService.bedPath.length > 0
-                                ? Colors.cyan
-                                : Colors.red
-
-                            layer.enabled: true
-                            layer.effect: DropShadow {
-                                radius: 10
-                                samples: 11
-                                opacity:
-                                    root.operationsOpen
-                                    ? 0.82
-                                    : floorService.bedPath.length > 0
-                                    ? 0.82
-                                    : 0.44
-                                color: hospitalLocalStatusText.color
-                                transparentBorder: true
-                            }
-                        }
-                    }
-
-                    // Hospital mode-aware read-only refresh. Remote ATTENTION
-                    // re-reads GitHub; local views use their existing readers.
-                    ReloadButton {
-                        id: hospitalHeaderReloadButton
-                        anchors.verticalCenter: parent.verticalCenter
-                        semanticColor: Colors.yellow
-                        hoverSurfaceColor: Colors.orange
-                        available: root.menuOpen && root.operationsSurface !== "archive"
-                        Accessible.name: root.operationsSurface === "attention"
-                                         ? "Resync Hospital GitHub attention"
-                                         : "Refresh visible Hospital information"
-                        onReloadRequested: root.refreshHospitalView()
-                    }
-
-                    // Finance-style CloseButton visuals, existing root.close() authority.
-                    CrossCloseButton {
-                        id: hospitalCloseButton
-                        anchors.verticalCenter: parent.verticalCenter
-                        Accessible.name: "Close Hospital window"
-                        onCloseRequested: root.close()
-                    }
-                }
-            }
-
-            Rectangle {
-                // Header rule spans the full Hospital chassis, including
-                // the floor-selector lane.
-                x: root.operationsOpen ? 0 : -44
-                width:
-                    parent.width
-                    + (root.operationsOpen ? 0 : 44)
-                height: 2
+                font.pixelSize: 10
                 color: Colors.cyan
-
-                RectangularShadow {
-                    anchors.fill: parent
-                    spread: 3
-                    z: -1
-                    opacity: 0.34
-                    color: Colors.cyan
-                }
+                elide: Text.ElideRight
             }
-
 
             Row {
                 id: hospitalModeTabs
@@ -6789,10 +6735,8 @@ PanelWindow {
 
             x: 0
             y:
-                fixedTop.y
-                + hospitalHeader.y
-                + hospitalHeader.height
-                + 4
+                hospitalChromeFrame.managedBodyHost
+                ? hospitalChromeFrame.managedBodyHost.y : 63
             width: parent.width
             height: Math.max(0, parent.height - y)
             visible:
@@ -6831,19 +6775,10 @@ PanelWindow {
                 : "NO ROOM"
 
             x:
-                fixedTop.x
-                + hospitalHeader.x
-                + hospitalHeaderActions.x
-                + intercomButton.x
-                + intercomButton.width
-                - width
+                Math.max(0, Math.min(frame.width - width,
+                    intercomButton.mapToItem(parent, intercomButton.width, 0).x - width))
             y:
-                fixedTop.y
-                + hospitalHeader.y
-                + hospitalHeaderActions.y
-                + intercomButton.y
-                + intercomButton.height
-                + 6
+                intercomButton.mapToItem(parent, 0, intercomButton.height).y + 6
 
             onTypingChanged: function(active) {
                 root.intercomTyping = active;
@@ -6866,19 +6801,10 @@ PanelWindow {
             workingDirectory: floorService.bedPath
 
             x:
-                fixedTop.x
-                + hospitalHeader.x
-                + hospitalHeaderActions.x
-                + phoneButton.x
-                + phoneButton.width
-                - width
+                Math.max(0, Math.min(frame.width - width,
+                    phoneButton.mapToItem(parent, phoneButton.width, 0).x - width))
             y:
-                fixedTop.y
-                + hospitalHeader.y
-                + hospitalHeaderActions.y
-                + phoneButton.y
-                + phoneButton.height
-                + 6
+                phoneButton.mapToItem(parent, 0, phoneButton.height).y + 6
 
             onCallLaunched:
                 root.phoneMenuOpen = false

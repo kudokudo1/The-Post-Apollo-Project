@@ -221,7 +221,10 @@ Rectangle {
                     }
                     WeatherCandidateArtwork {
                         id: w1Artwork0
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: Math.max(1,Math.min(parent.width*1.4, nowBand.height-8,
+                            parent.width+24))
+                        height: width
                         conditionState: panel.currentReady ? panel.currentState : null
                         reading: panel.weatherService
                         cycle: panel.observationCycle
@@ -419,8 +422,10 @@ Rectangle {
                             id: hourIcon
                             objectName: "weather-w17-original-hourly-glyph"
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.min(50,(hour.height<45 ? 12 : 13)
-                                  + Math.max(0,hour.height-45)*0.55)
+                            width: Math.max(1,Math.min(hour.width-2,
+                                  hour.height-(hour.height<45 ? 7 : 8)
+                                  -hourTemperature.height-hourMeter.height-hourChance.height
+                                  -3*hourReadingStack.spacing))
                             height: width
                             GohuText {
                                 anchors.centerIn: parent
@@ -546,7 +551,8 @@ Rectangle {
                         anchors.left: parent.left
                         anchors.leftMargin: 3
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(35,20 + (dayStrip.height - 24) * 0.54)
+                        id: dayIcon
+                        width: Math.max(1,Math.min(day.height,day.width*0.32))
                         height: width
                         GohuText {
                             anchors.centerIn: parent
@@ -574,8 +580,8 @@ Rectangle {
                         }
                     }
                     Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 27 + Math.min(28,panel.expansion * 0.17)
+                        anchors.left: dayIcon.right
+                        anchors.leftMargin: 4
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 0

@@ -11,6 +11,9 @@ Item {
     property string legacyMode: "weather"
     property bool dockArtwork: false
     property bool dockOpen: false
+    // Keep SVG raster requests independent of live widget geometry. Qt scales
+    // the cached texture while resizing; a genuine asset change still reloads.
+    readonly property size artworkRasterSize: dockArtwork ? Qt.size(144,128) : Qt.size(288,256)
     readonly property bool dockCloud: dockArtwork && (/^(cloud-[123]|rain-(light|moderate|heavy))$/.test(candidate) || /^(live\/)?partly-sunny-/.test(candidate))
     readonly property bool dockMagenta: dockCloud && dockOpen
     readonly property string foregroundAsset: (dockCloud ? (dockMagenta ? "dock/open/" : "dock/") : "") + (compositeNight ? "night/" : "") + candidate + ".svg"
@@ -41,8 +44,7 @@ Item {
             ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.starAsset)
             : ""
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: image.sourceSize.width
-        sourceSize.height: image.sourceSize.height
+        sourceSize: artwork.artworkRasterSize
         asynchronous: true
         visible: artwork.available && status === Image.Ready
     }
@@ -51,6 +53,7 @@ Item {
         anchors.fill: parent
         source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.nightStarAsset) : ""
         fillMode: Image.PreserveAspectFit
+        sourceSize: artwork.artworkRasterSize
         asynchronous: true
         visible: artwork.available && artwork.compositeNight && status === Image.Ready
     }
@@ -66,6 +69,7 @@ Item {
             anchors.fill: parent
             source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.moonGlowAsset) : ""
             fillMode: Image.PreserveAspectFit
+            sourceSize: artwork.artworkRasterSize
             asynchronous: true
         }
         Image {
@@ -73,6 +77,7 @@ Item {
             anchors.fill: parent
             source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.moonAsset) : ""
             fillMode: Image.PreserveAspectFit
+            sourceSize: artwork.artworkRasterSize
             asynchronous: true
         }
     }
@@ -86,8 +91,7 @@ Item {
             ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.semanticAsset)
             : ""
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: image.sourceSize.width
-        sourceSize.height: image.sourceSize.height
+        sourceSize: artwork.artworkRasterSize
         asynchronous: true
         visible: artwork.available && status === Image.Ready
     }
@@ -100,8 +104,7 @@ Item {
             ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.foregroundAsset)
             : ""
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: Math.max(1, Math.ceil(width))
-        sourceSize.height: Math.max(1, Math.ceil(height))
+        sourceSize: artwork.artworkRasterSize
         asynchronous: true
     }
 }

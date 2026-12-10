@@ -229,6 +229,7 @@ assert.match(header, /border\.color: weatherStation\.sourceStatusColor/);
 assert.match(header, /onManagedCloseRequested: weatherStation\.close\(\)/);
 assert.match(header, /managedCloseAccessibleName: "Close Weather Station"/);
 assert.doesNotMatch(header, /CrossCloseButton \{/);
+assert.match(header, /managedHeaderExtrasItem: headerActions/);
 const managedChrome = read("components/WidgetChrome.qml");
 const managedFrame = read("components/WindowPanelFrame.qml");
 assert.match(managedChrome, /text: root\.heading/);
@@ -236,6 +237,8 @@ assert.match(managedChrome, /color: root\.headingColor/);
 assert.match(managedChrome, /color: root\.dividerColor/);
 assert.match(managedChrome, /CrossCloseButton \{/);
 assert.match(managedChrome, /onCloseRequested: root\.closeRequested\(\)/);
+assert.match(managedFrame, /headingColor: panelFrame\.managedHeadingColor/);
+assert.match(managedFrame, /dividerColor: panelFrame\.managedDividerColor/);
 assert.match(managedFrame, /onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
 
 // HOME is now a mixed-source dashboard instead of a placeholder or a

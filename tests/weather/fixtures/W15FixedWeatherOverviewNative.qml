@@ -111,7 +111,7 @@ ShellRoot {
         // support rows, recovering height for the C44 5px divider gap.
         if(snap.height<46 || autoCards.height<46)
             return "CARDS_TOO_SMALL "+snap.height+"/"+autoCards.height;
-        if(snap.height>51 || autoCards.height>51)
+        if(snap.height>132 || autoCards.height>132)
             return "OVERSIZED_EMPTY_CARDS "+snap.height+"/"+autoCards.height;
         const condensed=window.height<286;
         if(rail.height!==(condensed ? 31 : 56)
@@ -148,22 +148,22 @@ ShellRoot {
         if(Math.abs(summary.height+rail.height+snap.height
                     +autoCards.height-scroll.height)>2)
             return "OVERVIEW_HEIGHT_BUDGET_LOST";
-        if(window.height>=500 && (summary.height<330 ||
+        if(window.height>=500 && (summary.height<280 ||
            summary.compactInstrument.mainGlyph.width<80 ||
-           summary.compactInstrument.hourlyStrip.height<120))
+           summary.compactInstrument.hourlyStrip.height<80))
             return "TALL_WEATHER_INSTRUMENT_STILL_TINY";
         if(window.height>=500) {
             const instrument=summary.compactInstrument;
-            if(snap.height>51 || autoCards.height>51)
-                return "W20_LOWER_CARDS_NOT_REDUCED";
-            if(instrument.currentStrip.height<130 ||
+            if(snap.height<76 || autoCards.height<76)
+                return "W12_LOWER_CARDS_NOT_ENLARGED";
+            if(instrument.currentStrip.height<105 ||
                instrument.currentStrip.height>134)
                 return "W20_NOW_BAND_CHANGED "+instrument.currentStrip.height;
-            if(instrument.dailyStrip.height<50 ||
+            if(instrument.dailyStrip.height<42 ||
                instrument.dailyStrip.height>53)
                 return "W20_THREE_DAY_CHANGED "+instrument.dailyStrip.height;
-            if(instrument.hourlyStrip.height<120 ||
-               instrument.hourlyStrip.height<instrument.dailyStrip.height*2.3)
+            if(instrument.hourlyStrip.height<80 ||
+               instrument.hourlyStrip.height<instrument.dailyStrip.height*1.5)
                 return "W20_SIX_PERIOD_FORECAST_TOO_SMALL";
         }
         if(summary.glyph(95,"Thunderstorm")!=="⚡︎")
@@ -212,6 +212,7 @@ ShellRoot {
             for(let i=0;i<group.children.length;i++) {
                 const c=group.children[i];
                 if(!c || !c.overviewDense || !c.contentItem)continue;
+                if (!c.weatherResponsive) return "RESPONSIVE_CARD_NOT_ENABLED";
                 const contentHeight=c.contentItem.childrenRect.height;
                 if(contentHeight>c.contentItem.height+2)
                     return "DENSE_CARD_TEXT_OVERFLOW "+contentHeight
@@ -222,7 +223,7 @@ ShellRoot {
                 // W21 // Small supporting rows can use zero spare spacing;
                 // the bounds check above still rejects actual text clipping.
                 if(window.height>=500 && c.height>66
-                   && c.contentItem.spacing<1)
+                   && c.weatherScale<1.4)
                     return "TALL_CARD_TEXT_STILL_TINY";
             }
         }

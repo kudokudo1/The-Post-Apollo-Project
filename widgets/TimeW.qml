@@ -52,6 +52,20 @@ PanelWindow {
         resizeSteps[resizeLevel].height,
         Math.max(1, (screen ? screen.height : 1440)
                  - frameTopInset - glowGutter))
+    readonly property var managedSizeIds: ["compact", "expanded", "large"]
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+            return false;
+        resizeLevel = index;
+        return true;
+    }
+    function handleEscape() {
+        if (resyncPopupOpen)
+            dismissResyncPopup();
+        else if (!timewFrame.dismissMenus())
+            menuOpen = false;
+    }
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
             return;
@@ -3011,10 +3025,7 @@ PanelWindow {
             if (!timew.navigationKeysAvailable)
                 return;
             if (event.key === Qt.Key_Escape) {
-                if (timew.resyncPopupOpen)
-                    timew.dismissResyncPopup();
-                else
-                    timew.menuOpen = false;
+                timew.handleEscape();
             } else if (event.key === Qt.Key_Tab
                        || event.key === Qt.Key_Backtab) {
                 const reverse = event.key === Qt.Key_Backtab
@@ -3043,16 +3054,25 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.WindowShortcut
         enabled: timew.navigationKeysAvailable
-        onActivated: {
-            if (timew.resyncPopupOpen)
-                timew.dismissResyncPopup();
-            else
-                timew.menuOpen = false;
-        }
+        onActivated: timew.handleEscape()
     }
 
     WindowPanelFrame {
         id: timewFrame
+        managed: true
+        widgetName: "Time"
+        widgetHeading: "TIME // " + timew.headerModeName
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        managedCloseAccessibleName: "Close Clock menu"
+        soulExplanation: "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
+        prismExplanation: "White identifies Time; magenta identifies the heading and cyan divides the workspace."
+        currentSize: timew.managedSizeIds[timew.resizeLevel]
+        sizeOptions: timew.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+        onManagedSizeRequested: level => timew.requestWindowSize(level)
+        onManagedCloseRequested: timew.menuOpen = false
+        managedHeaderExtrasItem: timeHeaderExtras
+        managedBodyItem: chassis
         anchors.fill: parent
         anchors.margins: timew.glowGutter
         anchors.topMargin: timew.frameTopInset
@@ -3131,130 +3151,82 @@ PanelWindow {
             }
         }
 
+        Row {
+            id: timeHeaderExtras
+            parent: timewFrame.managedHeaderExtrasHost
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            spacing: 7
+            width: implicitWidth
+            height: 32
+            Rectangle {
+                id: stateIndicator
+                width: 99
+                height: 32
+                color: "transparent"
+                border.width: 1
+                // This header shows measured time health, not a
+                // main-mode placeholder or an assumed sync success.
+                readonly property string accuracyState:
+                    TimeSettings.clockAccuracyState(localClock.date.getTime())
+                readonly property color accuracyColor:
+                    accuracyState === "in-sync" ? Colors.white
+                    : accuracyState === "dirty" ? Colors.magenta
+                    : accuracyState === "out-of-sync"
+                      || accuracyState === "uncertain"
+                      || accuracyState === "syncing"
+                      || accuracyState === "checking" ? Colors.yellow
+                    : accuracyState === "sync-error" ? Colors.orange
+                    : Colors.cyan
+                border.color: accuracyColor
+
+                Column {
+                    anchors.centerIn: parent
+                    width: parent.width - 6
+                    spacing: 1
+                    GohuText {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: 10
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 9
+                        elide: Text.ElideRight
+                        color: stateIndicator.accuracyColor
+                        text: TimeSettings.clockAccuracyLabel(
+                                  localClock.date.getTime())
+                    }
+                    GohuText {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: 9
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 8
+                        elide: Text.ElideRight
+                        color: Colors.white
+                        opacity: 0.75
+                        text: TimeSettings.clockAccuracyDetail(
+                                  localClock.date.getTime())
+                    }
+                }
+            }
+
+            ReloadButton {
+                id: syncButton
+                // ⟳ is the TimeW resync OPTIONS trigger, not a direct
+                // system-clock mutation. Its yellow identity and
+                // yellow glow stay visible on the orange hover surface.
+                semanticColor: Colors.yellow
+                hoverSurfaceColor: Colors.orange
+                Accessible.name: "Time resync options"
+                selected: timew.resyncPopupOpen
+                onReloadRequested: timew.toggleResyncPopup()
+            }
+        }
+
         Column {
             id: chassis
+            parent: timewFrame.managedBodyHost
             anchors.fill: parent
-            anchors.margins: 14
             spacing: 8
-
-            Row {
-                id: header
-                width: parent.width
-                height: 42
-                spacing: 8
-
-                GohuText {
-                    width: Math.max(90, parent.width - stateIndicator.width
-                           - syncButton.width - closeButton.width
-                           - timeResizeCube.width
-                           - header.spacing * 4)
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 18
-                    font.weight: 700
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 12
-                    elide: Text.ElideRight
-                    color: Colors.magenta
-                    text: "TIME // " + timew.headerModeName
-                }
-
-                // Size controls belong in the top header, directly LEFT of
-                // the measured clock-status indicator (before sync/close).
-                // Tesseract replaces the former down/up (or narrow/widen) pair:
-                // left click / wheel up = grow (+1), right click / wheel down =
-                // shrink (-1), each gated by that direction's former limit.
-                ResizeCubeButton {
-                    id: timeResizeCube
-                    managementEnabled: true
-                    readonly property bool canShrink: timew.resizeLevel > 0
-                    readonly property bool canGrow: timew.resizeLevel < timew.resizeSteps.length - 1
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if (delta > 0 && canGrow) {
-                            timew.stepWindowSize(1);
-                        } else if (delta < 0 && canShrink) {
-                            timew.stepWindowSize(-1);
-                        }
-                    }
-                }
-
-                Rectangle {
-                    id: stateIndicator
-                    width: 99
-                    height: 32
-                    color: "transparent"
-                    border.width: 1
-                    // This header shows measured time health, not a
-                    // main-mode placeholder or an assumed sync success.
-                    readonly property string accuracyState:
-                        TimeSettings.clockAccuracyState(localClock.date.getTime())
-                    readonly property color accuracyColor:
-                        accuracyState === "in-sync" ? Colors.white
-                        : accuracyState === "dirty" ? Colors.magenta
-                        : accuracyState === "out-of-sync"
-                          || accuracyState === "uncertain"
-                          || accuracyState === "syncing"
-                          || accuracyState === "checking" ? Colors.yellow
-                        : accuracyState === "sync-error" ? Colors.orange
-                        : Colors.cyan
-                    border.color: accuracyColor
-
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - 6
-                        spacing: 1
-                        GohuText {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            font.pixelSize: 10
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 9
-                            elide: Text.ElideRight
-                            color: stateIndicator.accuracyColor
-                            text: TimeSettings.clockAccuracyLabel(
-                                      localClock.date.getTime())
-                        }
-                        GohuText {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            font.pixelSize: 9
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 8
-                            elide: Text.ElideRight
-                            color: Colors.white
-                            opacity: 0.75
-                            text: TimeSettings.clockAccuracyDetail(
-                                      localClock.date.getTime())
-                        }
-                    }
-                }
-
-                ReloadButton {
-                    id: syncButton
-                    // ⟳ is the TimeW resync OPTIONS trigger, not a direct
-                    // system-clock mutation. Its yellow identity and
-                    // yellow glow stay visible on the orange hover surface.
-                    semanticColor: Colors.yellow
-                    hoverSurfaceColor: Colors.orange
-                    Accessible.name: "Time resync options"
-                    selected: timew.resyncPopupOpen
-                    onReloadRequested: timew.toggleResyncPopup()
-                }
-
-                CrossCloseButton {
-                    id: closeButton
-                    Accessible.name: "Close Clock menu"
-                    onCloseRequested: timew.menuOpen = false
-                }
-            }
-
-            Rectangle {
-                id: headerDivider
-                width: parent.width
-                height: 2
-                color: Colors.cyan
-            }
 
             Row {
                 id: modeStrip
@@ -3292,9 +3264,7 @@ PanelWindow {
             Rectangle {
                 id: page
                 width: parent.width
-                height: Math.max(0, chassis.height - header.height
-                                 - headerDivider.height - modeStrip.height
-                                 - chassis.spacing * 3)
+                height: Math.max(0, chassis.height - modeStrip.height - chassis.spacing)
                 color: "transparent"
                 border.width: 1
                 border.color: Colors.cyan
@@ -7620,10 +7590,8 @@ PanelWindow {
             }
         }
 
-        // Above the mode strip, directly below the rightmost ⟳ and ×
-        // header controls. Right-align to ×, not to ⟳, so the popup stays
-        // visually attached to the full control pair instead of floating
-        // towards the middle. Outside-click detection maps the actual bounds.
+        // Right-aligned beneath the actual resync trigger in shared chrome.
+        // Outside-click detection maps the actual bounds.
         TimeResyncPopup {
             id: resyncPopup
             z: 100
@@ -7632,7 +7600,7 @@ PanelWindow {
             anchors.right: parent.right
             anchors.rightMargin: 14
 
-            y: closeButton.mapToItem(timewFrame, 0, 0).y + closeButton.height + 25
+            y: syncButton.mapToItem(timewFrame, 0, 0).y + syncButton.height + 25
 
             onCloseRequested: timew.dismissResyncPopup()
         }

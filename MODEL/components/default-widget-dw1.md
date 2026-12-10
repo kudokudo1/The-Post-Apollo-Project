@@ -77,3 +77,7 @@ The native right-anchored full-height window and translucent frame remain unchan
 ## DW6j // Apollo Hub shared header
 
 Apollo Hub retains its mapped layer window, cyan inner frame, four existing width/height stages, mode strips, live bridge, tile editors and picker overlays. Managed chrome owns the common controls; EDIT/VIEW remains an owner-specific header extra. The existing Column is reparented into the managed body and its scroll budget excludes the already reserved header. Escape dismisses contextual menus before closing while the separate picker Escape route remains unchanged. No reload or geometry persistence enrollment, service or writer changes. Native focus, picker stacking, compact and maximum geometry verification pending.
+
+## DW6k // Time shared header
+
+Time retains its three portrait targets, white frame, mode-aware magenta heading, measured accuracy indicator and owner-specific resync options control. The existing status and sync objects are mounted in an external header extras row; the popup is anchored from the actual sync trigger. Shared body hosts the same mode/page objects. Escape prioritizes the resync popup, then contextual chrome, then whole-window close. No clock, alarm, Machine, authorization, service or persistence changes. Native compact heading fit, focus and popup interaction pending.

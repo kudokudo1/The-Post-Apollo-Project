@@ -96,7 +96,7 @@ for forbidden in (
 ):
     assert forbidden not in RELOAD, f"shared button owns forbidden behavior {forbidden!r}"
 
-header = TIME.split("id: header", 1)[1].split("id: headerDivider", 1)[0]
+header = TIME.split("id: timeHeaderExtras", 1)[1].split("id: chassis", 1)[0]
 assert header.count("ReloadButton {") == 1
 assert 'id: syncButton' in header
 assert 'semanticColor: Colors.yellow' in header
@@ -108,7 +108,16 @@ assert "onLeftClicked: timew.toggleResyncPopup()" not in header
 assert "function toggleResyncPopup()" in TIME
 assert "TimeSettings.prepareResync();" in TIME
 assert "function dismissResyncPopup()" in TIME
-assert "syncButton.width" in header, "TimeW responsive header must retain width binding"
-assert "CloseButton {" in header and "onCloseRequested: timew.menuOpen = false" in header
+assert "width: implicitWidth" in header
+assert "managedHeaderExtrasItem: timeHeaderExtras" in TIME
+assert "parent: timewFrame.managedHeaderExtrasHost" in header
+frame = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
+chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+assert "externalExtras: panelFrame.managedHeaderExtrasItem" in frame
+assert "root.externalExtras.implicitWidth" in chrome
+assert "CrossCloseButton {" not in TIME
+assert "onManagedCloseRequested: timew.menuOpen = false" in TIME
+assert "CrossCloseButton {" in chrome
+assert "onCloseRequested: root.closeRequested()" in chrome
 
 print("Shared ReloadButton semantic colors, 3-plane glow and TimeW wiring: PASS")

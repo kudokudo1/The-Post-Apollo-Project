@@ -95,8 +95,12 @@ def first(source,token):
     assert at>=0,token
     return at
 
-time_header=time.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
-assert first(time_header,"id: timeResizeCube") < first(time_header,"id: stateIndicator")
+assert "managed: true" in time
+assert "managedHeaderExtrasItem: timeHeaderExtras" in time
+assert "id: stateIndicator" in time
+assert "id: syncButton" in time
+assert "id: timeResizeCube" not in time
+assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in time
 # Git now inherits canonical ordering rather than a local size row.
 assert "managed: true" in git
 assert "managedHeaderExtras: Component {" in git

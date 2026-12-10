@@ -1929,8 +1929,18 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   assert.match(shared,/contentGlowPressedOpacity: 1\.0/);
   assert.match(shared,/softGlowPressedOpacity: 1\.0/);
   assert.match(shared,/wideGlowPressedOpacity: 1\.0/);
-  assert.match(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
-  assert.match(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
+  // DW6g/h: managed chrome is now the single owner of the visual Close.
+  const chrome=read("components/WidgetChrome.qml");
+  const frame=read("components/WindowPanelFrame.qml");
+  assert.match(chrome,/CrossCloseButton \{/);
+  assert.match(chrome,/onCloseRequested: root\.closeRequested\(\)/);
+  assert.match(frame,/onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
+  for (const source of [hospital,git]) {
+    assert.match(source,/managed: true/);
+    assert.match(source,/onManagedCloseRequested: root\.close\(\)/);
+  }
+  assert.doesNotMatch(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
+  assert.doesNotMatch(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
   assert.match(cpu,/anchors\.top: cpuPlusCloseButton\.bottom/);
   assert.match(cpu,/anchors\.topMargin: 3[\s\S]*?height: 2[\s\S]*?color: Colors\.cyan/);
   assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);

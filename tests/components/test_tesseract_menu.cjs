@@ -172,7 +172,7 @@ test("DW5a Tomograph uses canonical managed chrome without duplicating window or
     assert.match(t,/onManagedSizeRequested: level => root.requestChassisLevel\(level\)/);
     assert.match(t,/positionLocked: root.positionLocked/);
     assert.match(t,/dimensionLocked: root.dimensionLocked/);
-    assert.match(t,/if \(!menuOpen \|\| dimensionLocked/);
+    assert.match(t,/if \(!menuOpen \|\| !geometryReady \|\| dimensionLocked/);
     assert.match(t,/screen.name !== output/);
     assert.match(t,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
     assert.doesNotMatch(t,/\b(?:TesseractMenu|CrossCloseButton|ResizeCubeButton)\s*\{/);
@@ -197,8 +197,8 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/managedBodyItem: cherryBody/);
     assert.match(c,/parent: panel.managedBodyHost/);
     assert.match(c,/onManagedSizeRequested: level => root.requestChassisLevel\(level\)/);
-    assert.match(c,/onManagedCloseRequested: root.menuOpen = false/);
-    assert.match(c,/if \(!panel.dismissMenus\(\)\) root.menuOpen = false/);
+    assert.match(c,/onManagedCloseRequested: root.requestClose\(true\)/);
+    assert.match(c,/if \(!panel.dismissMenus\(\)\) root.requestClose\(false\)/);
     assert.match(c,/anchors \{ bottom: true; right: true \}/);
     assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
@@ -213,5 +213,6 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
     assert.match(c,/screen.name !== output/);
     assert.match(c,/PositionPolicy.leftBottomMargins/);
-    assert.doesNotMatch(c,/(?:persistenceSupported|lifecycleSupported): true/);
+    assert.match(c,/lifecycleSupported: true/);
+    assert.match(c,/persistenceSupported: !!root.geometryStore/);
 });

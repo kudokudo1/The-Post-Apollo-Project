@@ -26,7 +26,7 @@ Column {
         {id:"settled",label:"SETTLED"}
     ]
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "SAVE REVIEW // POST-CRASH"
         color: Colors.magenta
@@ -35,7 +35,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: review.liveReview.origin
         color: Colors.orange
@@ -44,7 +44,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "Real TASKS source and journal are not inspected here. "
               + "Choose an example below to see how a recovery decision "
@@ -69,7 +69,7 @@ Column {
             width: parent.width - 18
             spacing: 7
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "LIVE // NATIVE SAVE SIGNAL"
                 font.pixelSize: 10
@@ -77,7 +77,7 @@ Column {
                 color: Colors.magenta
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.nativeSaveReport.status
                 font.pixelSize: 10
@@ -85,7 +85,7 @@ Column {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.nativeSaveReport.sourceStatus
                 font.pixelSize: 9
@@ -93,7 +93,7 @@ Column {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.nativeSaveReport.explanation
                 font.pixelSize: 9
@@ -101,7 +101,7 @@ Column {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.nativeSaveReport.proof
                 font.pixelSize: 9
@@ -111,7 +111,7 @@ Column {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "POST-CRASH SCENARIOS // EXAMPLES ONLY"
         color: Colors.magenta
@@ -158,7 +158,7 @@ Column {
             width: parent.width - 18
             spacing: 9
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.exampleReview.origin
                 color: Colors.cyan
@@ -167,7 +167,7 @@ Column {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.exampleReview.title
                 color: Colors.yellow
@@ -176,7 +176,7 @@ Column {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.exampleReview.headline
                 color: Colors.white
@@ -184,7 +184,7 @@ Column {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: review.exampleReview.explanation
                 color: Colors.cyan
@@ -194,7 +194,7 @@ Column {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: review.exampleReview.draftStatus + " // "
               + review.exampleReview.displayStatus
@@ -204,7 +204,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "NO REPLAY // NO RESTORE // NO DRAFT DELETE"
         color: Colors.orange
@@ -212,7 +212,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "These buttons change an example only. "
               + "The existing unsaved-editor indicator above remains "

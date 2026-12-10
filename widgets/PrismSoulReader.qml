@@ -8,6 +8,8 @@ Item {
     objectName: "prismSoulReader"
     signal knowledgeRequested()
     property string subjectId: "orange"
+    property string previousArtifactSubject: "orange"
+    property bool previousArtifactSelfHelp: false
     readonly property var entry: Origins.subject(subjectId)
     property bool expanded: true
     property var chapterMemory: ({})
@@ -36,6 +38,8 @@ Item {
     readonly property var currentChapter: Origins.chapter(entry, chapterId)
     readonly property bool projectorExhibitActive: expanded && !selfHelp && subjectId === "artifact"
         && currentChapter !== null && currentChapter.kind === "exhibit" && currentChapter.id === "projector"
+    readonly property bool soulExhibitActive: expanded && !selfHelp && subjectId === "artifact"
+        && currentChapter !== null && currentChapter.kind === "exhibit" && currentChapter.id === "the-soul"
     readonly property real railWidth: Math.min(112, Math.max(0, Math.floor((width - 6) * 0.34)))
 
     function resetReading() {
@@ -59,10 +63,26 @@ Item {
         const next = Origins.subject(id);
         if (tesseractOpen || sizeLevel !== 0 || id === subjectId || !next) return;
         rememberReading();
+        if (id === "artifact") {
+            previousArtifactSubject = subjectId;
+            previousArtifactSelfHelp = selfHelp;
+        }
         subjectId = id;
         selfHelp = false;
         chapterId = Origins.chapter(next, chapterMemory[id]) ? chapterMemory[id] : (next.chapters.length ? next.chapters[0].id : "");
         restoreReading();
+    }
+    function returnFromArtifact() {
+        if (subjectId !== "artifact" || tesseractOpen || sizeLevel !== 0) return;
+        selectSubject(previousArtifactSubject);
+        if (previousArtifactSelfHelp && subjectId === previousArtifactSubject) {
+            selfHelp = true;
+            restoreReading();
+        }
+    }
+    function toggleArtifact() {
+        if (subjectId === "artifact") returnFromArtifact();
+        else selectSubject("artifact");
     }
     function showSelfHelp() {
         if (!expanded || tesseractOpen || selfHelp) return;
@@ -101,7 +121,7 @@ Item {
             anchors.bottomMargin: 2
             anchors.left: parent.left
             anchors.right: parent.right
-            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.projectorExhibitActive ? "NATIVE ARTWORK EXHIBIT" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
+            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.projectorExhibitActive || reader.soulExhibitActive ? "NATIVE ARTWORK EXHIBIT" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
             color: Colors.white
             font.pixelSize: 9
             elide: Text.ElideRight
@@ -333,6 +353,13 @@ Item {
                             visible: active
                             sourceComponent: PrismProjectorExhibit { width: prose.width }
                         }
+                        Loader {
+                            objectName: "prismSoulExhibitLoader"
+                            width: prose.width
+                            active: reader.visible && reader.soulExhibitActive
+                            visible: active
+                            sourceComponent: PrismSoulExhibit { width: prose.width }
+                        }
                         Repeater {
                             model: reader.projectorExhibitActive ? [] : Origins.blocks(reader.selfHelp
                                 ? "Soul contains creator commentary and design relationships. The header Soul button switches between the excerpt and full commentary. Tesseract expands only this reading surface. Middle-click or hold the cube for dimension management."
@@ -409,8 +436,10 @@ Item {
                 height: 28
                 informationEnabled: false
                 selected: reader.subjectId === "artifact"
-                Accessible.name: "Artifact"
-                onLeftClicked: reader.selectSubject("artifact")
+                Accessible.name: reader.subjectId === "artifact" ? "Return from Artifact" : "Open Artifact"
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onLeftClicked: reader.toggleArtifact()
+                onRightClicked: reader.returnFromArtifact()
             }
         }
     }

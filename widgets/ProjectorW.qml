@@ -35,15 +35,16 @@ PanelWindow {
         { id: "overview", label: "OVERVIEW" },
         { id: "hologram", label: "HOLOGRAM" },
         { id: "light", label: "LIGHT" },
-        { id: "prism", label: "PRISM" }
+        { id: "prism", label: "PRISM" },
+        { id: "soul", label: "SOUL" }
     ]
     function selectHelpPage(page) {
-        if (page !== "overview" && page !== "hologram" && page !== "light" && page !== "prism") return;
+        if (page !== "overview" && page !== "hologram" && page !== "light" && page !== "prism" && page !== "soul") return;
         helpPage = page;
         indexOpen = false;
     }
     function selectPrismHelpPage(page) {
-        if (page !== "syntagma" && page !== "atlas" && page !== "soul") return;
+        if (page !== "syntagma" && page !== "atlas") return;
         prismHelpPage = page;
         indexOpen = false;
     }
@@ -599,7 +600,7 @@ PanelWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 1
-            visible: !root.indexOpen && root.helpPage === "prism" && root.prismHelpPage === "soul"
+            visible: !root.indexOpen && root.helpPage === "soul"
             color: Colors.cyan
             PrismBorderGlow { anchors.fill: parent; divider: true }
         }
@@ -619,12 +620,11 @@ PanelWindow {
             Repeater {
                 model: [
                     { id: "syntagma", label: "SYNTAGMA" },
-                    { id: "atlas", label: "ATLAS" },
-                    { id: "soul", label: "SOUL" }
+                    { id: "atlas", label: "ATLAS" }
                 ]
                 ModeButton {
                     required property var modelData
-                    width: Math.max(0, (prismSubModes.width - prismSubModes.spacing * 2) / 3)
+                    width: Math.max(0, (prismSubModes.width - prismSubModes.spacing) / 2)
                     height: prismSubModes.height
                     textOnly: true
                     labelText: modelData.label
@@ -647,8 +647,8 @@ PanelWindow {
             PrismHelpContent {
                 id: prismHelpContent
                 anchors.fill: parent
-                visible: root.helpPage === "prism" && !root.indexOpen
-                page: root.prismHelpPage
+                visible: (root.helpPage === "prism" || root.helpPage === "soul") && !root.indexOpen
+                page: root.helpPage === "soul" ? "soul" : root.prismHelpPage
                 structuralColor: root.projectorBorderColor
                 widgetRegistry: root.widgetRegistry
             }
@@ -656,7 +656,7 @@ PanelWindow {
             Column {
                 id: projectorLanding
                 anchors.fill: parent
-                visible: root.helpPage !== "prism"
+                visible: root.helpPage !== "prism" && root.helpPage !== "soul"
                 spacing: 12
                 GohuText {
                     width: parent.width

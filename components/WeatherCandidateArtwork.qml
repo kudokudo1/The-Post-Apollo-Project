@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import "../services/weather/WeatherCandidatePolicy.js" as CandidatePolicy
 
 // Presentation-only opt-in preview. Legacy siblings remain authoritative
@@ -10,9 +9,16 @@ Item {
     property var reading: null
     property var cycle: null
     property string legacyMode: "weather"
-    property color interiorBackgroundColor: "#100b19"
-    readonly property bool dynamicRainInterior: compositeNight && candidate === "rain-light"
-    readonly property color rainInteriorColor: Qt.rgba(interiorBackgroundColor.r, interiorBackgroundColor.g, interiorBackgroundColor.b, 0.75)
+    property bool dockArtwork: false
+    property bool dockOpen: false
+    readonly property bool dockCloud: dockArtwork && (/^(cloud-[123]|rain-(light|moderate|heavy))$/.test(candidate) || /^(live\/)?partly-sunny-/.test(candidate))
+    readonly property bool dockMagenta: dockCloud && dockOpen
+    readonly property string foregroundAsset: (dockCloud ? (dockMagenta ? "dock/open/" : "dock/") : "") + (compositeNight ? "night/" : "") + candidate + ".svg"
+    readonly property string starAsset: dockMagenta ? "dock/open/glow/white-stars.svg" : "glow/" + (attenuatedStars ? candidate + "-stars.svg" : "white-stars.svg")
+    readonly property string nightStarAsset: dockMagenta ? "dock/open/night/stars.svg" : "night/" + (attenuatedStars ? candidate + "-stars.svg" : "stars.svg")
+    readonly property string semanticAsset: (dockMagenta ? "dock/open/glow/" : "glow/semantic/") + candidate + ".svg"
+    readonly property string moonAsset: (dockMagenta ? "dock/open/night/" : "night/") + lunarCandidate + ".svg"
+    readonly property string moonGlowAsset: (dockMagenta ? "dock/open/glow/" : "glow/semantic/") + lunarCandidate + ".svg"
     readonly property string nightForeground: CandidatePolicy.nightForeground(conditionState, reading, cycle, legacyMode)
     readonly property bool compositeNight: nightForeground !== ""
     readonly property string candidate: compositeNight ? nightForeground
@@ -32,7 +38,7 @@ Item {
         id: starGlow
         anchors.fill: parent
         source: artwork.candidate !== ""
-            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/" + (artwork.attenuatedStars ? artwork.candidate + "-stars.svg" : "white-stars.svg"))
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.starAsset)
             : ""
         fillMode: Image.PreserveAspectFit
         sourceSize.width: image.sourceSize.width
@@ -43,7 +49,7 @@ Item {
     Image {
         id: nightStars
         anchors.fill: parent
-        source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/night/" + (artwork.attenuatedStars ? artwork.candidate + "-stars.svg" : "stars.svg")) : ""
+        source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.nightStarAsset) : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         visible: artwork.available && artwork.compositeNight && status === Image.Ready
@@ -58,14 +64,14 @@ Item {
         Image {
             id: nightMoonGlow
             anchors.fill: parent
-            source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/semantic/" + artwork.lunarCandidate + ".svg") : ""
+            source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.moonGlowAsset) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
         }
         Image {
             id: nightMoon
             anchors.fill: parent
-            source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/night/" + artwork.lunarCandidate + ".svg") : ""
+            source: artwork.lunarCandidate !== "" ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.moonAsset) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
         }
@@ -77,7 +83,7 @@ Item {
         scale: artwork.compositeNight ? 0.78 : 1
         transform: Translate { x: artwork.compositeNight ? artwork.width * 0.10 : 0; y: artwork.compositeNight ? artwork.height * 0.12 : 0 }
         source: artwork.candidate !== ""
-            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/glow/semantic/" + artwork.candidate + ".svg")
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.semanticAsset)
             : ""
         fillMode: Image.PreserveAspectFit
         sourceSize.width: image.sourceSize.width
@@ -85,36 +91,13 @@ Item {
         asynchronous: true
         visible: artwork.available && status === Image.Ready
     }
-    // Same 144x128 viewBox and transform as the crisp night SVG.
-    // Native shape updates its fill without rerasterizing the SVG on hover.
-    Item {
-        anchors.fill: parent
-        visible: artwork.available && artwork.dynamicRainInterior
-        scale: 0.78
-        transform: Translate { x: artwork.width * 0.10; y: artwork.height * 0.12 }
-        Item {
-            anchors.centerIn: parent
-            width: 144
-            height: 128
-            scale: Math.min(parent.width / 144, parent.height / 128)
-            Shape {
-                x: 72
-                y: 58
-                ShapePath {
-                    strokeWidth: -1
-                    fillColor: artwork.rainInteriorColor
-                    PathSvg { path: "M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" }
-                }
-            }
-        }
-    }
     Image {
         id: image
         anchors.fill: parent
         scale: artwork.compositeNight ? 0.78 : 1
         transform: Translate { x: artwork.compositeNight ? artwork.width * 0.10 : 0; y: artwork.compositeNight ? artwork.height * 0.12 : 0 }
         source: artwork.candidate !== ""
-            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + (artwork.compositeNight ? "night/" : "") + artwork.candidate + ".svg")
+            ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.foregroundAsset)
             : ""
         fillMode: Image.PreserveAspectFit
         sourceSize.width: Math.max(1, Math.ceil(width))

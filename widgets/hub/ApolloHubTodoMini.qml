@@ -470,6 +470,11 @@ Item {
                     // against the pencil. 4px content inset leaves border air.
                     contentPadding: todoEntry.awaitingDelete ? 8 : 4
                     label: todoEntry.awaitingDelete ? "NO" : "⊹\u200A࣪✎˖"
+                    // Preserve the exact authored glyph and interaction color
+                    // of the pencil; only the decorative stars are white.
+                    labelItem.textFormat: Text.StyledText
+                    labelItem.text: todoEntry.awaitingDelete ? "NO"
+                        : '<font color="'+Colors.white+'">⊹\u200A࣪</font>✎<font color="'+Colors.white+'">˖</font>'
                     accentColor: Colors.yellow
                     available: todoMini.writable
                     onLeftClicked: {
@@ -513,7 +518,7 @@ Item {
         // Screenshot: track is visible but Canvas star does not paint here.
         // Keep standard NeonScrollBar mechanics; draw the same star as a Shape.
         starSceneGraphRenderer: todoMini.taskScrollbarEnabled
-        handleColor: Colors.magenta
+        handleColor: Colors.white
         railColor: Colors.cyan
     }
 

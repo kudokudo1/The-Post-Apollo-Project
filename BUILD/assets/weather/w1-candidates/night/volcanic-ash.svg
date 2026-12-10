@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128" width="144" height="128">
+<title>AP15 volcanic ash recovered geometry candidate</title>
+<!-- Transparent chassis; unglowed source geometry. Native parity pending. -->
+<g transform="translate(72 58)">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="#100b19" opacity=".75"/><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -7 -15 M-12 -25 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 L-36 5" fill="none" stroke="#ffb746" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(-41 15) rotate(0) scale(1.25)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(-7 15) rotate(51) scale(1.6666666666666665)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(33.5 13) rotate(102) scale(1.25)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(-26.5 32) rotate(153) scale(1.6666666666666665)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(17.5 27) rotate(204) scale(1.25)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(-42.5 51.5) rotate(255) scale(1.0416666666666667)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(2.5 42) rotate(306) scale(1.4583333333333335)"/><path d="M-3 -3 L3 -1 L1 4 L-2 2Z" fill="#ffb746" transform="translate(34 45.5) rotate(357) scale(1.25)"/></g>
+</svg>

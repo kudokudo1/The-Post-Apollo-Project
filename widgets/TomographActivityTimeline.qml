@@ -15,7 +15,11 @@ Item {
     signal eventRequested(double sequence)
     readonly property var model: {
         const observedRevision = revision;
-        return History.timeHistory(bank,filter,nowMs,windowMs);
+        // Read the live clock on report arrival as well as display ticks.
+        // A newly received report must not be rejected as future-dated
+        // merely because the display clock has not ticked yet.
+        const displayTick = nowMs;
+        return History.timeHistory(bank,filter,Date.now(),windowMs);
     }
     readonly property var channelIds: History.channelIds(filter)
     Timer {
@@ -86,6 +90,35 @@ Item {
                         color: Colors.magenta
                         elide: Text.ElideRight
                     }
+                    // Keep the grid and unknown baseline in the scene graph;
+                    // the trace canvas never clears these stationary elements.
+                    Item {
+                        y: 16
+                        width: parent.width
+                        height: 46
+                        Repeater {
+                            model: 3
+                            delegate: Rectangle {
+                                required property int index
+                                y: parent.height*(index+1)/4
+                                width: parent.width
+                                height: 1
+                                color: Colors.cyan
+                                opacity: 0.13
+                            }
+                        }
+                        Repeater {
+                            model: Math.ceil(parent.width/7)
+                            delegate: Rectangle {
+                                required property int index
+                                x: index*7
+                                y: parent.height/2
+                                width: 3
+                                height: 1
+                                color: "#555555"
+                            }
+                        }
+                    }
                     Canvas {
                         id: rail
                         y: 16
@@ -94,39 +127,26 @@ Item {
                         renderTarget: Canvas.Image
                         renderStrategy: Canvas.Immediate
                         antialiasing: true
+                        // Publish one coherent frame. Identical geometry does
+                        // not invalidate the canvas (including unknown tracks).
+                        readonly property string frame: History.paintFrame(root.model, track.modelData,
+                            width,height,root.selectedSequence)
+                        onFrameChanged: if(available) requestPaint()
                         onAvailableChanged: if(available) requestPaint()
-                        onWidthChanged: requestPaint()
-                        Connections {
-                            target: root
-                            function onModelChanged() { rail.requestPaint() }
-                            function onSelectedSequenceChanged() { rail.requestPaint() }
-                        }
-                        Connections {
-                            target: track
-                            function onChannelChanged() { rail.requestPaint() }
-                        }
+                        onWidthChanged: if(available) requestPaint()
+                        onHeightChanged: if(available) requestPaint()
                         onPaint: {
                             const c=getContext("2d");
+                            if(!c)return;
+                            const snapshot=JSON.parse(frame);
                             c.reset();c.clearRect(0,0,width,height);
-                            const span=root.model.end-root.model.start;
-                            if(span<=0||width<=0)return;
-                            const x=t=>Math.max(0,Math.min(width,(t-root.model.start)/span*width));
-                            // Same grid and capsule trace painter as CPU++/AppControl.
-                            c.globalAlpha=0.13;
-                            c.fillStyle=Colors.cyan;
-                            for(let i=1;i<=3;i++)c.fillRect(0,height*i/4,width,1);
-                            c.globalAlpha=1;
-                            c.fillStyle="#555555";
-                            for(let i=0;i<width;i+=7)c.fillRect(i,height/2,3,1);
-                            const runs=History.graphRuns(track.channel,root.model.start,root.model.end,width,height);
-                            for(const run of runs){
+                            for(const run of snapshot.runs){
                                 const color=run.value===false?"#888888":run.value===true?Colors.magenta:Colors.cyan;
                                 TracePaint.drawSegments(c,run.points,color,6,2,0.20);
                             }
-                            for(const mark of root.model.marks){
-                                if(mark.id!==track.modelData)continue;
-                                c.fillStyle=mark.sequence===root.selectedSequence?Colors.yellow:Colors.white;
-                                c.fillRect(Math.min(width-1,x(mark.atMs)),2,1,16);
+                            for(const mark of snapshot.marks){
+                                c.fillStyle=mark.selected?Colors.yellow:Colors.white;
+                                c.fillRect(mark.x,2,1,16);
                             }
                         }
                         MouseArea {

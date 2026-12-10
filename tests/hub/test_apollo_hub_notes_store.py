@@ -202,3 +202,27 @@ assert "color: Colors.orange" in row
 assert row.count("notesMini.noteRowMarkup(")==2
 assert '.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")' in editor
 print("Notes row identity, punctuation escaping, dividers and editor colors PASS")
+
+# Notes-specific glow: sample the glyph, never the whole row or its hover fill.
+assert "component NotesGlowText: Item" in editor
+assert "safeSource: glowText.visible && glyph.text.length > 0 ? glyph : null" in editor
+assert "foregroundColor: glyph.color" in editor
+assert "component NotesGlowAction: ActionButton" in editor
+assert "contentGlowRadius: VisualLanguage.textHashRadius" in editor
+assert "contentGlowSamples: VisualLanguage.textHashSamples" in editor
+assert "contentGlowIdleOpacity: VisualLanguage.textHashOpacity" in editor
+assert editor.count("softGlowEnabled: false")==1
+assert "contentGlowEnabled: false" in row
+assert "HaloGlow {" in row
+assert row.count("NotesGlowText {")==2
+for source in ("bodyInput","renderedText"):
+    assert f"{source}.width <= 1024 && {source}.height <= 512" in editor
+    assert f"{source}.text.length > 0 ? {source} : null" in editor
+for name in ("NoteInteractiveRead","NoteKnowledgeGraph","NoteAttachmentRecoveryPanel","NoteAttachmentActivationPanel"):
+    surface=(ROOT/"widgets/hub"/(name+".qml")).read_text()
+    assert "layer.effect: MultiEffect" in surface
+    assert "shadowHorizontalOffset: 0" in surface
+    assert "shadowVerticalOffset: 0" in surface
+    assert "shadowOpacity: 0.84" in surface
+    assert "width <= 1024" in surface
+print("Notes bounded text and halo glow source contracts PASS")

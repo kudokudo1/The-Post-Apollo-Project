@@ -4,6 +4,8 @@ on:
     paths:
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
+      - 'widgets/PrismSoulExhibit.qml'
+      - 'services/prism/SoulSC10J.js'
       - 'services/prism/SoulOrigins.js'
       - 'components/Projector*.qml'
       - 'assets/prism/projector-p42-*.svg'
@@ -32,7 +34,7 @@ jobs:
           mkdir -m 700 "$work/home" "$work/run" "$work/data" "$work/cache" "$work/config" "$work/scene"
           cp -a components assets services "$work/scene/"
           mkdir "$work/scene/widgets"
-          cp widgets/PrismSoulReader.qml widgets/PrismProjectorExhibit.qml "$work/scene/widgets/"
+          cp widgets/PrismSoulReader.qml widgets/PrismProjectorExhibit.qml widgets/PrismSoulExhibit.qml "$work/scene/widgets/"
           cp tests/fixtures/PrismProjectorNative.qml "$work/scene/shell.qml"
           export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
           export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_LOGGING_RULES=qml.debug=true

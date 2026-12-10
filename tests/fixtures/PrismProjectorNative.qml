@@ -13,6 +13,7 @@ ShellRoot {
         color: Colors.dark
         property int stage: 0
         property int attempts: 0
+        property int pausedFrame: -1
         function find(item, name) {
             if (!item) return null;
             if (item.objectName === name) return item;
@@ -72,8 +73,47 @@ ShellRoot {
                     reader.stepSize(-1);
                     reader.selectChapter("artist-eyes");
                     lab.stage++;
+                } else if (lab.stage === 3) {
+                    if (!lab.require(!loader.active && loader.item === null, "Projector exhibit released when leaving")) return;
+                    reader.selectChapter("the-soul");
+                    lab.stage++;
+                } else if (lab.stage === 4) {
+                    const soul = lab.find(reader, "prismSoulExhibitLoader");
+                    const exhibit = soul ? soul.item : null;
+                    const sample = lab.find(exhibit, "prismSoulSC10JSample");
+                    if (!sample || sample.status === Image.Loading) return;
+                    if (!lab.require(sample.status === Image.Ready, "SC10J SVG decoded")) return;
+                    if (!lab.require(exhibit.playing && exhibit.frameIndex > 0, "SC10J animation advances")) return;
+                    const toggle = lab.find(exhibit, "prismSoulAnimationToggle");
+                    if (!lab.require(toggle !== null, "SC10J toggle exists")) return;
+                    toggle.leftClicked(null);
+                    lab.pausedFrame = exhibit.frameIndex;
+                    lab.stage++;
+                } else if (lab.stage === 5) {
+                    const exhibit = lab.find(reader, "prismSoulExhibit");
+                    if (!lab.require(exhibit && !exhibit.playing && exhibit.frameIndex === lab.pausedFrame, "SC10J stops when disabled")) return;
+                    lab.find(exhibit, "prismSoulAnimationToggle").leftClicked(null);
+                    lab.stage++;
+                } else if (lab.stage === 6) {
+                    const exhibit = lab.find(reader, "prismSoulExhibit");
+                    if (!lab.require(exhibit && exhibit.playing && exhibit.frameIndex !== lab.pausedFrame, "SC10J resumes")) return;
+                    const artifact = lab.find(reader, "prismSoulArtifact");
+                    if (!lab.require(artifact !== null, "Artifact navigation control exists")) return;
+                    artifact.rightClicked(null);
+                    if (!lab.require(reader.subjectId === "orange" && reader.chapterId === "favorites", "right-click restores prior subject and chapter")) return;
+                    lab.stage++;
+                } else if (lab.stage === 7) {
+                    const soul = lab.find(reader, "prismSoulExhibitLoader");
+                    if (!lab.require(soul && !soul.active && soul.item === null, "SC10J released when leaving")) return;
+                    const artifact = lab.find(reader, "prismSoulArtifact");
+                    artifact.leftClicked(null);
+                    if (!lab.require(reader.subjectId === "artifact" && reader.chapterId === "the-soul", "Artifact reopens remembered chapter")) return;
+                    artifact.leftClicked(null);
+                    if (!lab.require(reader.subjectId === "orange", "second left-click returns")) return;
+                    lab.stage++;
                 } else {
-                    if (!lab.require(!loader.active && loader.item === null, "exhibit released when leaving")) return;
+                    const soul = lab.find(reader, "prismSoulExhibitLoader");
+                    if (!lab.require(soul && !soul.active && soul.item === null, "SC10J released after toggle return")) return;
                     clock.stop();
                     console.log("PROJECTOR_NATIVE_PASS");
                     Qt.quit();

@@ -111,6 +111,32 @@ Scope {
 
     // Keep the launch ticket in custody until both streams and exit agree.
     // No order of exit/stdout/stderr is assumed.
+    // Fixed-size owner-local counters. No history, timer or new acquisition.
+    property var acquisitionCounts: ({
+        snapshot:{attempts:0,settled:0,successful:0,failed:0,expired:0},
+        mini:{attempts:0,settled:0,successful:0,failed:0,expired:0},
+        detail:{attempts:0,settled:0,successful:0,failed:0,expired:0}
+    })
+    function accountAttempt(kind) {
+        acquisitionCounts[kind].attempts++;
+    }
+    function accountSettlement(kind, state) {
+        const c=acquisitionCounts[kind];
+        c.settled++;
+        if (state.expired) c.expired++;
+        else if (acquisitionSucceeded(state)) c.successful++;
+        else c.failed++;
+    }
+    function acquisitionCountReport() {
+        const out={};
+        for (const kind of ["snapshot","mini","detail"]) {
+            const c=acquisitionCounts[kind];
+            out[kind]={attempts:c.attempts,settled:c.settled,
+                successful:c.successful,failed:c.failed,expired:c.expired};
+        }
+        return out;
+    }
+
     function newAcquisitionSettlement() {
         return {stdoutDone:false, stderrDone:false, exited:false,
             stdout:"", stderr:"", code:-1, status:-1, finished:false, expired:false};
@@ -151,6 +177,7 @@ Scope {
         if (!state) return;
         snapshotStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
         if (!settled) return;
+        accountSettlement("snapshot",state);
         try {
             if (!acquisitionSucceeded(state)) {
                 snapshotError = state.expired ? "Process census timed out"
@@ -170,6 +197,7 @@ Scope {
         if (!state) return;
         miniStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
         if (!settled) return;
+        accountSettlement("mini",state);
         try {
             if (!acquisitionSucceeded(state)) {
                 miniProbeError = state.expired ? "Mini acquisition timed out"
@@ -290,6 +318,7 @@ Scope {
             executionEvidence:{historyTicketsIssued:historyRequestSequence,
                 completionProbeEnabled:processCompletionProbeEnabled,
                 completionCallbacksObserved:processCompletionProbeEnabled ? processCompletionProbeSequence : null},
+            acquisitionCounts:acquisitionCountReport(),
             heapBytes:null, collectorBufferBytes:null
         };
     }
@@ -312,6 +341,7 @@ Scope {
         snapshotLoading = true;
         snapshotError = "";
 
+        accountAttempt("snapshot");
         snapshotProcess.exec([
             "/usr/bin/python3", "-c", snapshotCensusScript()
         ]);
@@ -657,6 +687,7 @@ Scope {
         miniProbeError = "";
         miniStreamsPending = 2;
         miniProbeLoading = true;
+        accountAttempt("mini");
         miniProbeProcess.exec([
             "/usr/bin/python3",
             "-c",
@@ -875,6 +906,7 @@ Scope {
         };
 
         detailSettlement = newAcquisitionSettlement();
+        accountAttempt("detail");
         detailProbeProcess.exec([
             "/usr/bin/python3", "-c", detailProbeScript(), String(pid)
         ]);
@@ -1057,6 +1089,7 @@ Scope {
     function acceptDetailEvent(event, value, status) {
         const state = detailSettlement;
         if (!recordAcquisitionEvent(state, event, value, status)) return;
+        accountSettlement("detail",state);
         let sample = null;
         const trace = beginCompletionProbe("detail-stdout", state.stdout.length);
         try {

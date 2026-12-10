@@ -389,6 +389,12 @@ PanelWindow {
     function collapseChassis() {
         chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1);
     }
+    function requestChassisLevel(level) {
+        if (!menuOpen || FinanceChassisPolicy.levels.indexOf(level) < 0 || level === chassisLevel)
+            return false;
+        chassisLevel = level;
+        return true;
+    }
     // Filename filtering and pagination run against the complete backend
     // inventory, not just the first page of 150 results.
     readonly property var filteredFiles: galleryFiles
@@ -1989,11 +1995,57 @@ PanelWindow {
         borderWidth: 1
         glowVisible: camera.menuOpen
         glowColor: Colors.magenta
+        managed: true
+        widgetName: "CAMERA"
+        widgetHeading: (camera.activeView === "zoom" ? "CAMERA // ZOOM WEB"
+                        : "CAMERA // CAPTURE + LIBRARY")
+                       + " [" + camera.chassisLevel.toUpperCase() + "]"
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Camera captures and reads local media; Zoom is a separately measured browser. Existing capture and cleanup owners retain authority."
+        prismExplanation: "Cyan frames Camera; magenta identifies the active view. Yellow marks read-only refresh."
+        currentSize: camera.chassisLevel
+        sizeOptions: FinanceChassisPolicy.levels.map(level => ({
+            id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+        }))
+        onManagedSizeRequested: level => camera.requestChassisLevel(level)
+        reloadSupported: true
+        reloadAvailable: camera.menuOpen && !camera.busy
+                         && (camera.activeView === "capture" || camera.activeView === "gallery")
+        managedReloadAccessibleName: camera.activeView === "capture"
+                     ? "Resync local Camera device status" : "Refresh local Camera gallery"
+        onManagedReloadRequested: camera.refreshVisibleCamera()
+        onManagedCloseRequested: camera.menuOpen = false
+        managedHeaderExtras: camera.activeView === "zoom" ? zoomDownloadComponent : null
+        Component {
+            id: zoomDownloadComponent
+            Item {
+                implicitWidth: 102
+                ActionButton {
+                    width: 102
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 31
+                    label: "↓ DOWNLOAD"
+                    labelPixelSize: 10
+                    accentColor: Colors.magenta
+                    onLeftClicked: {
+                        if (camera.zoomWebDocked)
+                            camera.hideZoomWeb();
+                        camera.zoomSetupVisible = !camera.zoomSetupVisible;
+                        if (!camera.zoomSetupVisible && camera.activeView === "zoom")
+                            camera.enterZoomWeb();
+                    }
+                }
+            }
+        }
+        // Keep native viewport and backing frame-local; contextual menus
+        // are raised above the existing controls and backing.
+        Component.onCompleted: managedChrome.z = 1
         Keys.onEscapePressed: function(event) {
             if (camera.activeFocusItem
                     && camera.activeFocusItem !== frame) {
                 camera.activeFocusItem.focus = false;
-            } else {
+            } else if (!frame.dismissMenus()) {
                 camera.menuOpen = false;
             }
             event.accepted = true;
@@ -2561,105 +2613,14 @@ PanelWindow {
 
         Column {
             id: cameraBodyColumn
-            readonly property bool compactZoomDeck:
-                camera.activeView === "zoom" && camera.chassisLevel === "compact"
-            anchors.fill: parent
-            // Keep full-size buttons in the compact deck, but lift the
-            // header + mode row together instead of raising Zoom underneath.
-            // Expanded/fullscreen and non-Zoom modes retain their spacing.
-            anchors.margins: camera.activeView === "zoom" ? 12 : 18
-            anchors.topMargin: compactZoomDeck ? 8
-                              : camera.activeView === "zoom" ? 12 : 18
-            spacing: compactZoomDeck ? 4
-                     : camera.activeView === "zoom" ? 8 : 12
-
-            Row {
-                id: cameraHeader
-                width: parent.width
-                height: cameraBodyColumn.compactZoomDeck ? 32 : 37
-                spacing: 8
-
-                GohuText {
-                    width: parent.width - (cameraResizeCube.width + cameraCloseButton.width
-                                             + cameraHeaderReloadButton.width
-                                             + cameraHeader.spacing * 3)
-                           - (camera.activeView === "zoom" ? 110 : 0)
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    text: (camera.activeView === "zoom" ? "CAMERA // ZOOM WEB"
-                          : "CAMERA // CAPTURE + LIBRARY")
-                          + " [" + camera.chassisLevel.toUpperCase() + "]"
-                    font.pixelSize: 18
-                    color: Colors.magenta
-                    elide: Text.ElideRight
-                }
-
-                // Keep setup available when the live Zoom browser fills its
-                // page and the former in-page download button is hidden.
-                ActionButton {
-                    width: 102
-                    height: 31
-                    visible: camera.activeView === "zoom"
-                    label: "↓ DOWNLOAD"
-                    labelPixelSize: 10
-                    accentColor: Colors.magenta
-                    onLeftClicked: {
-                        if (camera.zoomWebDocked)
-                            camera.hideZoomWeb();
-                        camera.zoomSetupVisible = !camera.zoomSetupVisible;
-                        if (!camera.zoomSetupVisible && camera.activeView === "zoom")
-                            camera.enterZoomWeb();
-                    }
-                }
-
-                // Finance-style ↓/↑ geometry controls: they resize the
-                // existing mapped Camera surface, never create another.
-                // Tesseract replaces the former down/up (or narrow/widen) pair:
-                // left click / wheel up = grow (+1), right click / wheel down =
-                // shrink (-1), each gated by that direction's former limit.
-                ResizeCubeButton {
-                    id: cameraResizeCube
-                    managementEnabled: true
-                    readonly property bool canShrink: camera.chassisLevel !== "compact"
-                    readonly property bool canGrow: camera.chassisLevel !== "fullscreen"
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if (delta > 0 && canGrow) {
-                            camera.expandChassis();
-                        } else if (delta < 0 && canShrink) {
-                            camera.collapseChassis();
-                        }
-                    }
-                }
-                // Capture checks live local device status. Gallery reads
-                // files; no screenshot, GIO move, Zoom restart or deletion.
-                ReloadButton {
-                    id: cameraHeaderReloadButton
-                    width: 33
-                    height: 32
-                    semanticColor: Colors.yellow
-                    hoverSurfaceColor: Colors.orange
-                    available: camera.menuOpen && !camera.busy
-                               && (camera.activeView === "capture"
-                                   || camera.activeView === "gallery")
-                    Accessible.name: camera.activeView === "capture"
-                                     ? "Resync local Camera device status"
-                                     : "Refresh local Camera gallery"
-                    onReloadRequested: camera.refreshVisibleCamera()
-                }
-
-                CrossCloseButton {
-                    id: cameraCloseButton
-                    Accessible.name: "Close Camera menu"
-                    onCloseRequested: camera.menuOpen = false
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 2
-                color: Colors.cyan
-            }
+            // Keep frame-local coordinates for the native browser mask.
+            // The default header supplies the body rectangle for every mode.
+            x: frame.managedBodyHost ? frame.managedBodyHost.x : 0
+            y: frame.managedBodyHost ? frame.managedBodyHost.y : 0
+            width: frame.managedBodyHost ? frame.managedBodyHost.width : 0
+            height: frame.managedBodyHost ? frame.managedBodyHost.height : 0
+            visible: !!frame.managedBodyHost
+            spacing: 10
 
             Row {
                 id: cameraModes
@@ -2708,7 +2669,7 @@ PanelWindow {
                 // Capture and Gallery keep Camera's shared content page.
                 // Cleanup now renders in Trash++; Zoom uses its native bay.
                 visible: camera.activeView !== "zoom"
-                height: frame.height - 169
+                height: Math.max(0, cameraBodyColumn.height - cameraModes.height - 2 * cameraBodyColumn.spacing - 20)
 
                 Flickable {
                     id: capturePage

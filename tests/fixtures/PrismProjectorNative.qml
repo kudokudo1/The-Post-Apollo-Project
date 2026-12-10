@@ -14,6 +14,9 @@ ShellRoot {
         property int stage: 0
         property int attempts: 0
         property int pausedFrame: -1
+        property string soulAtlasSource: ""
+        property int runningSamples: 0
+        property int lastRunningFrame: -1
         function find(item, name) {
             if (!item) return null;
             if (item.objectName === name) return item;
@@ -83,7 +86,12 @@ ShellRoot {
                     const sample = lab.find(exhibit, "prismSoulSC10JSample");
                     if (!sample || sample.status === Image.Loading) return;
                     if (!lab.require(sample.status === Image.Ready, "SC10J SVG decoded")) return;
-                    if (!lab.require(exhibit.playing && exhibit.frameIndex > 0, "SC10J animation advances")) return;
+                    if (lab.soulAtlasSource === "") lab.soulAtlasSource = String(sample.source);
+                    if (!lab.require(String(sample.source) === lab.soulAtlasSource, "SC10J image source remains stable")) return;
+                    if (!lab.require(exhibit.playbackActive, "SC10J playback active when atlas ready")) return;
+                    if (lab.lastRunningFrame === exhibit.frameIndex) return;
+                    lab.lastRunningFrame = exhibit.frameIndex;
+                    if (++lab.runningSamples < 5) return;
                     const toggle = lab.find(exhibit, "prismSoulAnimationToggle");
                     if (!lab.require(toggle !== null, "SC10J toggle exists")) return;
                     toggle.leftClicked(null);
@@ -91,12 +99,17 @@ ShellRoot {
                     lab.stage++;
                 } else if (lab.stage === 5) {
                     const exhibit = lab.find(reader, "prismSoulExhibit");
+                    const sample = lab.find(exhibit, "prismSoulSC10JSample");
                     if (!lab.require(exhibit && !exhibit.playing && exhibit.frameIndex === lab.pausedFrame, "SC10J stops when disabled")) return;
+                    if (!lab.require(sample && sample.status === Image.Ready && String(sample.source) === lab.soulAtlasSource, "paused frame remains decoded")) return;
                     lab.find(exhibit, "prismSoulAnimationToggle").leftClicked(null);
                     lab.stage++;
                 } else if (lab.stage === 6) {
                     const exhibit = lab.find(reader, "prismSoulExhibit");
-                    if (!lab.require(exhibit && exhibit.playing && exhibit.frameIndex !== lab.pausedFrame, "SC10J resumes")) return;
+                    if (!lab.require(exhibit && exhibit.playing, "SC10J resumes")) return;
+                    if (exhibit.frameIndex === lab.pausedFrame) return;
+                    const sample = lab.find(exhibit, "prismSoulSC10JSample");
+                    if (!lab.require(sample && sample.status === Image.Ready && String(sample.source) === lab.soulAtlasSource, "resumed frame remains decoded")) return;
                     const artifact = lab.find(reader, "prismSoulArtifact");
                     if (!lab.require(artifact !== null, "Artifact navigation control exists")) return;
                     artifact.rightClicked(null);

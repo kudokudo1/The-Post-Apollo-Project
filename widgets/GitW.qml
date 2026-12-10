@@ -307,6 +307,15 @@ PanelWindow {
     readonly property int panelHeight: Math.min(
         resizeSteps[resizeLevel].height,
         Math.max(1, visualBottomY - panelTopMargin - topGlowGutter))
+    readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+            return false;
+        resizeLevel = index;
+        return true;
+    }
+
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
             return;
@@ -388,7 +397,7 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.ApplicationShortcut
         enabled: root.menuOpen && root.keyboardActive
-        onActivated: { if (root.gitDiagnosticsOpen) root.gitDiagnosticsOpen=false; else root.close(); }
+        onActivated: { if (root.gitDiagnosticsOpen) root.gitDiagnosticsOpen=false; else if (!gitChromeFrame.dismissMenus()) root.close(); }
     }
 
     Shortcut {
@@ -4276,32 +4285,19 @@ PanelWindow {
         // immediate-selection mode: the actual repository/branch context and
         // branch map update while dragging, without a release-to-commit gate.
 
-        Column {
-            anchors {
-                fill: parent
-                topMargin: 18
-                bottomMargin: 18
-                leftMargin: 18
-                rightMargin: 18
-            }
-
-            spacing: 12
-
-            Item {
-                width: parent.width
-                height: 56
-
-                GohuText {
-                    anchors {
-                        left: parent.left
-                        top: parent.top
-                    }
-                    // Header actions gained a shared reload control; prevent
-                    // title ink from occupying their space at compact sizes.
-                    width: Math.max(0, parent.width - gitHeaderActions.width - 12)
-                    elide: Text.ElideRight
-
-                    text:
+        // Keep Git's double border, glow and frame-local selectors. The
+        // transparent managed frame supplies only canonical chrome and body.
+        SharedComponents.WindowPanelFrame {
+            id: gitChromeFrame
+            anchors.fill: parent
+            z: 120
+            visible: root.menuOpen
+            fillVisible: false
+            borderVisible: false
+            glowVisible: false
+            managed: true
+            widgetName: "GIT"
+            widgetHeading:
                         root.activePage === "git"
                         ? root.gitView === "branches"
                           ? "GIT // BRANCHES"
@@ -4313,28 +4309,113 @@ PanelWindow {
                           ? "GIT // REPOSITORY"
                           : "GIT // LOCAL REPOSITORY"
                         : "GITHUB // REMOTE AUTOMATION"
-                    font.pixelSize: 20
-                    color: Colors.magenta
-
-                    layer.enabled: Window.window !== null
-                    layer.effect: DropShadow {
-                        radius: 8
-                        samples: 9
-                        opacity: 0.52
-                        color: Colors.magenta
-                        transparentBorder: true
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.cyan
+            soulExplanation: "Git manages the local repository; GitHub presents remote automation and work items. Existing owner actions retain their authority."
+            prismExplanation: "Orange identifies Git's frame and live status; cyan marks its inner frame and navigation; magenta identifies the active workspace."
+            currentSize: root.managedSizeIds[root.resizeLevel]
+            sizeOptions: root.managedSizeIds.map(level => ({
+                id: level, label: level.toUpperCase()
+            }))
+            onManagedSizeRequested: level => root.requestWindowSize(level)
+            reloadSupported: true
+            reloadAvailable: root.menuOpen && !gitService.actionBusy
+                             && !(root.activePage === "git" && gitService.refreshing)
+                             && !(root.activePage === "github" && githubService.refreshing)
+            managedReloadAccessibleName: root.activePage === "github"
+                     ? "Resync visible GitHub information" : "Refresh local Git information"
+            onManagedReloadRequested: root.invokeGitHotkey("REFRESH")
+            onManagedCloseRequested: root.close()
+            managedHeaderExtras: Component {
+                Item {
+                    implicitWidth: gitStatusRow.implicitWidth
+                    Row {
+                        id: gitStatusRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                            Rectangle {
+                                width: 94
+                                height: 26
+                                anchors.verticalCenter: parent.verticalCenter
+        
+                                color: Colors.dark
+                                border.width: 1
+                                border.color: Colors.orange
+        
+                                RectangularShadow {
+                                    anchors.fill: parent
+                                    spread: 3
+                                    z: -1
+                                    opacity: {
+                                        if (root.activePage === "git")
+                                            return gitService.available ? 0.50 : 0.30;
+        
+                                        return githubService.available ? 0.50 : 0.30;
+                                    }
+                                    color: {
+                                        if (root.activePage === "git")
+                                            return (gitService.refreshing || gitService.available) ? Colors.orange : Colors.red;
+        
+                                        return githubService.available ? Colors.orange : Colors.red;
+                                    }
+                                }
+        
+                                GohuText {
+                                    id: pageStatusText
+                                    anchors.centerIn: parent
+        
+                                    text: {
+                                        if (root.activePage === "git")
+                                            return gitService.refreshing ? (gitService.refreshDiagTimedOut ? "READING // SLOW" : "READING") : gitService.available ? "LOCAL LIVE" : "OFFLINE";
+        
+                                        return githubService.refreshing ? "READING" : githubService.available ? "PX LIVE" : "OFFLINE";
+                                    }
+        
+                                    font.pixelSize: 8
+                                    color: {
+                                        if (root.activePage === "git")
+                                            return (gitService.refreshing || gitService.available) ? Colors.orange : Colors.red;
+        
+                                        return githubService.available ? Colors.orange : Colors.red;
+                                    }
+        
+                                    layer.enabled: Window.window !== null
+                                    layer.effect: DropShadow {
+                                        radius: 10
+                                        samples: 11
+                                        opacity: 0.82
+                                        color: pageStatusText.color
+                                        transparentBorder: true
+                                    }
+                                }
+                            }
+        
+                            SharedComponents.DiagnosticsDockButton {
+                                id: gitDiagnosticsButton
+                                washSafePerimeter: true
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: root.activePage === "git"
+                                available: root.menuOpen && visible
+                                diagnosticsOpen: root.gitDiagnosticsOpen
+                                onToggleRequested: root.gitDiagnosticsOpen = !root.gitDiagnosticsOpen
+                            }
                     }
                 }
+            }
+        }
 
-                GohuText {
-                    anchors {
-                        left: parent.left
-                        bottom: parent.bottom
-                    }
-                    width: Math.max(0, parent.width - gitHeaderActions.width - 12)
-                    elide: Text.ElideRight
+        // Keep content and native overlays in their existing frame plane.
+        Column {
+            id: gitBody
+            x: gitChromeFrame.managedBodyHost ? gitChromeFrame.managedBodyHost.x : 12
+            y: gitChromeFrame.managedBodyHost ? gitChromeFrame.managedBodyHost.y : 63
+            width: gitChromeFrame.managedBodyHost ? gitChromeFrame.managedBodyHost.width : 0
+            height: gitChromeFrame.managedBodyHost ? gitChromeFrame.managedBodyHost.height : 0
+            spacing: 12
 
-                    text:
+            GohuText {
+                width: parent.width
+                text:
                         root.activePage === "git"
                         ? root.gitView === "branches"
                           ? "OPERATING MAP // BRANCHES + WORKSPACES + STACKS"
@@ -4346,152 +4427,9 @@ PanelWindow {
                           ? "REMOTES // CONFIG + WORKTREES"
                           : "CONTROL SURFACE // LOCAL GIT"
                         : "PX CONTROL SURFACE // GITHUB ACTIONS"
-                    font.pixelSize: 10
-                    color: Colors.cyan
-                }
-
-                Row {
-                    id: gitHeaderActions
-                    anchors {
-                        right: parent.right
-                        verticalCenter: parent.verticalCenter
-                    }
-
-                    spacing: 8
-
-                    // Both size arrows sit immediately LEFT of Git's
-                    // LOCAL LIVE / PX LIVE status indicator.
-                    // Chassis geometry only. Keep active Git repository,
-                    // editor drafts, and GitHub run selection untouched.
-                    // Tesseract replaces the former down/up (or narrow/widen) pair:
-                    // left click / wheel up = grow (+1), right click / wheel down =
-                    // shrink (-1), each gated by that direction's former limit.
-                    SharedComponents.ResizeCubeButton {
-                        id: gitResizeCube
-                        anchors.verticalCenter: parent.verticalCenter
-                        managementEnabled: true
-                        readonly property bool canShrink: root.resizeLevel > 0
-                        readonly property bool canGrow: root.resizeLevel < root.resizeSteps.length - 1
-                        available: canShrink || canGrow
-                        onResizeStepRequested: (delta) => {
-                            if (delta > 0 && canGrow) {
-                                root.stepWindowSize(1);
-                            } else if (delta < 0 && canShrink) {
-                                root.stepWindowSize(-1);
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: 94
-                        height: 26
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        color: Colors.dark
-                        border.width: 1
-                        border.color: Colors.orange
-
-                        RectangularShadow {
-                            anchors.fill: parent
-                            spread: 3
-                            z: -1
-                            opacity: {
-                                if (root.activePage === "git")
-                                    return gitService.available ? 0.50 : 0.30;
-
-                                return githubService.available ? 0.50 : 0.30;
-                            }
-                            color: {
-                                if (root.activePage === "git")
-                                    return (gitService.refreshing || gitService.available) ? Colors.orange : Colors.red;
-
-                                return githubService.available ? Colors.orange : Colors.red;
-                            }
-                        }
-
-                        GohuText {
-                            id: pageStatusText
-                            anchors.centerIn: parent
-
-                            text: {
-                                if (root.activePage === "git")
-                                    return gitService.refreshing ? (gitService.refreshDiagTimedOut ? "READING // SLOW" : "READING") : gitService.available ? "LOCAL LIVE" : "OFFLINE";
-
-                                return githubService.refreshing ? "READING" : githubService.available ? "PX LIVE" : "OFFLINE";
-                            }
-
-                            font.pixelSize: 8
-                            color: {
-                                if (root.activePage === "git")
-                                    return (gitService.refreshing || gitService.available) ? Colors.orange : Colors.red;
-
-                                return githubService.available ? Colors.orange : Colors.red;
-                            }
-
-                            layer.enabled: Window.window !== null
-                            layer.effect: DropShadow {
-                                radius: 10
-                                samples: 11
-                                opacity: 0.82
-                                color: pageStatusText.color
-                                transparentBorder: true
-                            }
-                        }
-                    }
-
-                    SharedComponents.DiagnosticsDockButton {
-                        id: gitDiagnosticsButton
-                        washSafePerimeter: true
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: root.activePage === "git"
-                        available: root.menuOpen && visible
-                        diagnosticsOpen: root.gitDiagnosticsOpen
-                        onToggleRequested: root.gitDiagnosticsOpen = !root.gitDiagnosticsOpen
-                    }
-
-                    // Resync the current remote READ view or refresh local Git
-                    // discovery. Deliberately not FETCH/PULL/PUSH, which may
-                    // change Git state and keep their own explicit actions.
-                    SharedComponents.ReloadButton {
-                        id: gitHeaderReloadButton
-                        washSafePerimeter: true
-                        anchors.verticalCenter: parent.verticalCenter
-                        semanticColor: Colors.yellow
-                        hoverSurfaceColor: Colors.orange
-                        available: root.menuOpen && !gitService.actionBusy
-                                   && !(root.activePage === "git"
-                                        && gitService.refreshing)
-                                   && !(root.activePage === "github"
-                                        && githubService.refreshing)
-                        Accessible.name: root.activePage === "github"
-                                         ? "Resync visible GitHub information"
-                                         : "Refresh local Git information"
-                        onReloadRequested: root.invokeGitHotkey("REFRESH")
-                    }
-
-                    // Unified Finance-style close visuals; root.close() remains owned here.
-                    SharedComponents.CrossCloseButton {
-                        id: gitCloseButton
-                        washSafePerimeter: true
-                        anchors.verticalCenter: parent.verticalCenter
-                        Accessible.name: "Close Git/GitHub window"
-                        onCloseRequested: root.close()
-                    }
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 2
+                font.pixelSize: 10
                 color: Colors.cyan
-
-                RectangularShadow {
-                    anchors.fill: parent
-                    spread: 3
-                    z: -1
-                    opacity: 0.34
-                    color: Colors.cyan
-                }
+                elide: Text.ElideRight
             }
 
             Row {
@@ -4515,7 +4453,7 @@ PanelWindow {
 
             Item {
                 width: parent.width
-                height: parent.height - 130
+                height: Math.max(0, gitBody.height - 36 - 24 - 14)
 
                 Item {
                     id: gitLocalPage

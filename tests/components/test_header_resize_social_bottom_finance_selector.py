@@ -97,10 +97,12 @@ def first(source,token):
 
 time_header=time.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
 assert first(time_header,"id: timeResizeCube") < first(time_header,"id: stateIndicator")
-git_header=git.split("id: frame\n",1)[1].split("id: pageStatusText",1)[0]
-assert "id: gitResizeCube" in git_header
-# Place the LIVE badge after the size control inside one shared row.
-assert git_header.index("id: gitResizeCube") < git_header.index("width: 94")
+# Git now inherits canonical ordering rather than a local size row.
+assert "managed: true" in git
+assert "managedHeaderExtras: Component {" in git
+assert "id: pageStatusText" in git
+assert "id: gitResizeCube" not in git
+assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in git
 cpu_header=cpu.split("id: cpuPlusCloseButton",1)[1].split("id: cpuPlusInternetText",1)[0]
 assert "anchors.right: cpuPlusInternetIndicator.left" in cpu_header
 assert "id: cpuPlusResizeCube" in cpu_header

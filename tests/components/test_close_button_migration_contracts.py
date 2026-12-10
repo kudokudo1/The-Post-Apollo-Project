@@ -10,7 +10,6 @@ cases = {
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
     "widgets/TimeW.qml": ("CrossCloseButton {", "onCloseRequested: timew.menuOpen = false"),
     "widgets/ApolloHubW.qml": ("CrossCloseButton {", "onCloseRequested: hub.menuOpen = false"),
-    "widgets/GitW.qml": ("SharedComponents.CrossCloseButton {", "onCloseRequested: root.close()"),
     "widgets/HospitalW.qml": ("CrossCloseButton {", "onCloseRequested: root.close()"),
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
@@ -126,3 +125,8 @@ tasks = (ROOT / "widgets/TasksW.qml").read_text(encoding="utf-8")
 assert "managed: true" in tasks
 assert "onManagedCloseRequested: root.menuOpen = false" in tasks
 assert "CrossCloseButton {" not in tasks
+
+git = (ROOT / "widgets/GitW.qml").read_text(encoding="utf-8")
+assert "managed: true" in git
+assert "onManagedCloseRequested: root.close()" in git
+assert "SharedComponents.CrossCloseButton {" not in git

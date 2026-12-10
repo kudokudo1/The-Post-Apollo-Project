@@ -58,16 +58,24 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         for h in heights:
             assert f"{h}" in source, (path, h)
     assert "screen ? screen.width" in source, (path, "screen clamp")
-    block = control_block(source, cube_id)
-    assert "managementEnabled: true" in block, (path, cube_id)
-    assert f"canShrink: {owner}.resizeLevel > 0" in block, (path, cube_id)
-    assert f"canGrow: {owner}.resizeLevel < {owner}.resizeSteps.length - 1" in block, (path, cube_id)
-    assert "onResizeStepRequested: (delta) => {" in block, (path, cube_id)
-    grow_at = block.index("if (delta > 0 && canGrow) {")
-    shrink_at = block.index("} else if (delta < 0 && canShrink) {")
-    assert grow_at < block.index(f"{owner}.{func}(1);") < shrink_at, (path, cube_id)
-    assert shrink_at < block.index(f"{owner}.{func}(-1);"), (path, cube_id)
-    assert not any(f"{x}:" in block for x in ("label", "accentColor", "labelPixelSize"))
+    if path == "widgets/GitW.qml":
+        assert "managed: true" in source
+        assert "SharedComponents.ResizeCubeButton {" not in source
+        assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in source
+        assert "managedSizeIds.indexOf(level)" in source
+        assert "index >= resizeSteps.length" in source
+        assert "resizeLevel = index;" in source
+    else:
+        block = control_block(source, cube_id)
+        assert "managementEnabled: true" in block, (path, cube_id)
+        assert f"canShrink: {owner}.resizeLevel > 0" in block, (path, cube_id)
+        assert f"canGrow: {owner}.resizeLevel < {owner}.resizeSteps.length - 1" in block, (path, cube_id)
+        assert "onResizeStepRequested: (delta) => {" in block, (path, cube_id)
+        grow_at = block.index("if (delta > 0 && canGrow) {")
+        shrink_at = block.index("} else if (delta < 0 && canShrink) {")
+        assert grow_at < block.index(f"{owner}.{func}(1);") < shrink_at, (path, cube_id)
+        assert shrink_at < block.index(f"{owner}.{func}(-1);"), (path, cube_id)
+        assert not any(f"{x}:" in block for x in ("label", "accentColor", "labelPixelSize"))
     if path in ("widgets/TimeW.qml", "widgets/ApolloHubW.qml", "widgets/GitW.qml",
                 "widgets/notifications/NotificationsHubW.qml"):
         assert "visible: true" in source, (path, "mapped window")

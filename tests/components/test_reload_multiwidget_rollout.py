@@ -24,7 +24,7 @@ assert "onLeftClicked: reloadButton.reloadRequested()" in BUTTON
 assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
-    ("Git", GIT), ("Hospital", HOSPITAL),
+    ("Hospital", HOSPITAL),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
     assert "onReloadRequested:" in source, name
@@ -35,7 +35,7 @@ for name, source in (
 
 # Git: the existing REFRESH command is a view-sensitive read path,
 # not a new remote FETCH/PULL/PUSH. Preserve both header resizing controls.
-assert 'onReloadRequested: root.invokeGitHotkey("REFRESH")' in GIT
+assert 'onManagedReloadRequested: root.invokeGitHotkey("REFRESH")' in GIT
 refresh_case = GIT.split('if (action === "REFRESH") {', 1)[1].split(
     'if (activePage !== "git")', 1)[0]
 for needle in (
@@ -45,8 +45,10 @@ for needle in (
 ):
     assert needle in refresh_case, needle
 assert "runSyncAction(" not in refresh_case
-assert "id: gitHeaderActions" in GIT
-assert "width: Math.max(0, parent.width - gitHeaderActions.width - 12)" in GIT
+assert "managed: true" in GIT
+assert "id: gitStatusRow" in GIT
+assert "implicitWidth: gitStatusRow.implicitWidth" in GIT
+assert "SharedComponents.ReloadButton {" not in GIT
 
 # Hospital: the reload only chooses observed local/remote sources. No
 # certification, Room operation, merge, process activation or save.

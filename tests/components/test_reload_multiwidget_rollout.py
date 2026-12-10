@@ -25,7 +25,7 @@ assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
     ("Git", GIT), ("Hospital", HOSPITAL),
-    ("Trash", TRASH), ("Camera", CAMERA),
+    ("Trash", TRASH),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
     assert "onReloadRequested:" in source, name
@@ -150,7 +150,11 @@ assert 'activeView === "capture"' in camera_refresh
 assert 'run("status", ["status"]);' in camera_refresh
 assert 'camera.activeView === "gallery"' in CAMERA
 assert 'camera.activeView === "capture"' in CAMERA
-assert "cameraHeaderReloadButton.width" in CAMERA
+assert "managed: true" in CAMERA
+assert "reloadSupported: true" in CAMERA
+assert "reloadAvailable: camera.menuOpen && !camera.busy" in CAMERA
+assert "onManagedReloadRequested: camera.refreshVisibleCamera()" in CAMERA
+assert "ReloadButton {" not in CAMERA
 for forbidden in ("screenshot", "trash", "zoom-enter", "remove", "delete"):
     assert forbidden not in camera_refresh.lower(), forbidden
 

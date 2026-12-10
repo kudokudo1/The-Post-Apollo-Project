@@ -79,6 +79,13 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "managedSizeIds.indexOf(level)" in source
         assert "index >= resizeSteps.length" in source
         assert "resizeLevel = index;" in source
+    elif path == "widgets/CpuPlusW.qml":
+        assert "managed: true" in source
+        assert "ResizeCubeButton {" not in source
+        assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in source
+        assert "managedSizeIds.indexOf(level)" in source
+        assert "index >= resizeSteps.length" in source
+        assert "resizeLevel = index;" in source
     elif path == "widgets/notifications/NotificationsHubW.qml":
         assert "managed: true" in source
         assert "ResizeCubeButton {" not in source

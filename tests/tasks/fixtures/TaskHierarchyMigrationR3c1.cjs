@@ -10,7 +10,7 @@ const canonical=x=>JSON.stringify(x, null, 0);
 // Reuse the existing strict model parser's tokenizer; no independent parser.
 function migrate(raw,legacy,strict) {
     if(typeof raw!=="string"||Buffer.byteLength(raw,"utf8")>1048576)return fail("INVALID_SOURCE");
-    if(strict.hasDuplicateKeys(raw))return fail("DUPLICATE_OR_INVALID_JSON");
+    try{if(strict.hasDuplicateKeys(raw))return fail("DUPLICATE_OR_INVALID_JSON");}catch{return fail("DUPLICATE_OR_INVALID_JSON");}
     let source;
     try{source=JSON.parse(raw);}catch{return fail("INVALID_JSON");}
     if(!source||![1,2,3].includes(source.version))return fail("UNSUPPORTED_SOURCE");
@@ -60,12 +60,12 @@ function encode(envelope,legacy) {
 }
 function decode(raw,legacy,strict) {
     if(typeof raw!=="string"||Buffer.byteLength(raw,"utf8")>4194304)return fail("INVALID_SERIALIZED");
-    if(strict.hasDuplicateKeys(raw))return fail("DUPLICATE_OR_INVALID_JSON");
+    try{if(strict.hasDuplicateKeys(raw))return fail("DUPLICATE_OR_INVALID_JSON");}catch{return fail("DUPLICATE_OR_INVALID_JSON");}
     let wrapper,env;
     try{wrapper=JSON.parse(raw);}catch{return fail("INVALID_JSON");}
     if(!keys(wrapper,"digest,payload")||typeof wrapper.payload!=="string"||
         wrapper.digest!==sha(wrapper.payload))return fail("DIGEST_MISMATCH");
-    if(strict.hasDuplicateKeys(wrapper.payload))return fail("DUPLICATE_OR_INVALID_JSON");
+    try{if(strict.hasDuplicateKeys(wrapper.payload))return fail("DUPLICATE_OR_INVALID_JSON");}catch{return fail("DUPLICATE_OR_INVALID_JSON");}
     try{env=JSON.parse(wrapper.payload);}catch{return fail("INVALID_JSON");}
     const verified=encode(env,legacy);
     if(!verified.ok)return verified;

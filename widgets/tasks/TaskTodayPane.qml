@@ -47,7 +47,7 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "TODAY // " + (todayPane.todayKey || "LOCAL DATE")
             color: Colors.magenta
@@ -56,7 +56,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 10
             color: Colors.cyan
@@ -68,7 +68,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 9
             color: Colors.white
@@ -100,7 +100,7 @@ Item {
             width: dueList.width
             height: modelData.kind === "header" ? 26 : 42
 
-            GohuText {
+            TaskGlowText {
                 visible: rowItem.modelData.kind === "header"
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
@@ -119,7 +119,7 @@ Item {
                 anchors.fill: parent
                 visible: rowItem.modelData.kind === "task"
 
-                GohuText {
+                TaskGlowText {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: openButton.left
@@ -130,7 +130,7 @@ Item {
                     text: rowItem.modelData.title || ""
                     elide: Text.ElideRight
                 }
-                GohuText {
+                TaskGlowText {
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     width: parent.width - 58
@@ -156,7 +156,7 @@ Item {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: dueList
         visible: todayPane.projection.available
                  && todayPane.projection.rows.length === 0

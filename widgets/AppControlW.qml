@@ -22871,11 +22871,15 @@ PanelWindow {
                         sourceResult
                         ? appControlWindow.appDesktopActions(sourceResult).length + 4
                         : 4
-                    property bool canFreeze:
+                    readonly property bool presentationActive: appControlWindow.menuOpen
+                        && appActionSection.visible && appResourceHeaderBox.visible
+                    readonly property bool presentationFrozen: presentationActive
+                        && appControlWindow.selectedResourceScopeIsFrozen()
+                    property bool canFreeze: presentationActive && (
                         appControlWindow.selectedApplicationKillPids().length > 0
                         && appControlWindow.selectedResourceScopeRows().length > 0
                         && (appControlWindow.selectedResourceScopeIsFrozen()
-                            || !appControlWindow.selectedResourceScopeContainsProtected())
+                            || !appControlWindow.selectedResourceScopeContainsProtected()))
                     available: canFreeze
                     suppressHover: appControlWindow.keyboardActive
                     selected: appControlWindow.detailFocused
@@ -22932,13 +22936,13 @@ PanelWindow {
                         spacing: 8
                         GohuText {
                             text:
-                                appControlWindow.selectedResourceScopeIsFrozen()
+                                appFreezeAction.presentationFrozen
                                 ? "⋆˙♨⋆˚."
                                 : "₊°｡❆ ๋࣭⭑"
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize:
-                                appControlWindow.selectedResourceScopeIsFrozen() ? 17 : 28
+                                appFreezeAction.presentationFrozen ? 17 : 28
                             color: appFreezeAction.pressed ? Colors.black
                                    : appFreezeAction.hovered ? Colors.cyan
                                    : Colors.white
@@ -22949,7 +22953,8 @@ PanelWindow {
                             }
                         }
                         GohuText {
-                            text: appControlWindow.selectedResourceFreezeLabel()
+                            text: appFreezeAction.presentationActive
+                                ? appControlWindow.selectedResourceFreezeLabel() : ""
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize: 13
@@ -23137,6 +23142,8 @@ PanelWindow {
 
                 Loader {
                     id: appResourceScopeLoader
+                    active: appControlWindow.menuOpen && appActionSection.visible
+                        && appResourceHeaderBox.visible
                     visible: appResourceHeaderBox.visible
                     width: parent.width - 10
                     height: 112
@@ -23755,11 +23762,15 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     property int detailIndex: tabControlSection.controls.length
-                    property bool canFreeze:
+                    readonly property bool presentationActive: appControlWindow.menuOpen
+                        && tabControlSection.visible
+                    readonly property bool presentationFrozen: presentationActive
+                        && appControlWindow.selectedResourceScopeIsFrozen()
+                    property bool canFreeze: presentationActive && (
                         appControlWindow.selectedTabHasNativeLifecycleControl()
                         || (appControlWindow.selectedResourceScopeRows().length > 0
                             && (appControlWindow.selectedResourceScopeIsFrozen()
-                                || !appControlWindow.selectedResourceScopeContainsProtected()))
+                                || !appControlWindow.selectedResourceScopeContainsProtected())))
                     available: canFreeze
                     suppressHover: appControlWindow.keyboardActive
                     selected: appControlWindow.detailFocused
@@ -23815,19 +23826,20 @@ PanelWindow {
                         spacing: 4
                         GohuText {
                             text:
-                                appControlWindow.selectedResourceScopeIsFrozen()
+                                tabFreezeAction.presentationFrozen
                                 ? "⋆˙♨⋆˚."
                                 : "₊°｡❆ ๋࣭⭑"
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize:
-                                appControlWindow.selectedResourceScopeIsFrozen() ? 17 : 28
+                                tabFreezeAction.presentationFrozen ? 17 : 28
                             color: tabFreezeAction.pressed ? Colors.black
                                    : tabFreezeAction.hovered ? Colors.cyan
                                    : Colors.white
                         }
                         GohuText {
-                            text: appControlWindow.selectedResourceFreezeLabel()
+                            text: tabFreezeAction.presentationActive
+                                ? appControlWindow.selectedResourceFreezeLabel() : ""
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize: 13
@@ -23985,6 +23997,7 @@ PanelWindow {
 
                 Loader {
                     id: tabResourceScopeLoader
+                    active: appControlWindow.menuOpen && tabControlSection.visible
                     width: parent.width - 10
                     height: 122
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -24870,10 +24883,14 @@ PanelWindow {
                     height: 34
                     anchors.horizontalCenter: parent.horizontalCenter
 
-                    property bool canFreeze:
+                    readonly property bool presentationActive: appControlWindow.menuOpen
+                        && windowActionSection.visible
+                    readonly property bool presentationFrozen: presentationActive
+                        && appControlWindow.selectedResourceScopeIsFrozen()
+                    property bool canFreeze: presentationActive && (
                         appControlWindow.selectedResourceScopeRows().length > 0
                         && (appControlWindow.selectedResourceScopeIsFrozen()
-                            || !appControlWindow.selectedResourceScopeContainsProtected())
+                            || !appControlWindow.selectedResourceScopeContainsProtected()))
                     available: canFreeze
                     suppressHover: appControlWindow.keyboardActive
                     selected: appControlWindow.detailFocused
@@ -24929,19 +24946,20 @@ PanelWindow {
                         spacing: 8
                         GohuText {
                             text:
-                                appControlWindow.selectedResourceScopeIsFrozen()
+                                windowFreezeAction.presentationFrozen
                                 ? "⋆˙♨⋆˚."
                                 : "₊°｡❆ ๋࣭⭑"
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize:
-                                appControlWindow.selectedResourceScopeIsFrozen() ? 17 : 28
+                                windowFreezeAction.presentationFrozen ? 17 : 28
                             color: windowFreezeAction.pressed ? Colors.black
                                    : windowFreezeAction.hovered ? Colors.cyan
                                    : Colors.white
                         }
                         GohuText {
-                            text: appControlWindow.selectedResourceFreezeLabel()
+                            text: windowFreezeAction.presentationActive
+                                ? appControlWindow.selectedResourceFreezeLabel() : ""
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize: 13
@@ -25104,6 +25122,7 @@ PanelWindow {
 
                 Loader {
                     id: windowResourceScopeLoader
+                    active: appControlWindow.menuOpen && windowActionSection.visible
                     width: parent.width - 10
                     height: 122
                     anchors.horizontalCenter: parent.horizontalCenter

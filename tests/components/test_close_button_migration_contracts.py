@@ -9,7 +9,6 @@ cases = {
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
     "widgets/TimeW.qml": ("CrossCloseButton {", "onCloseRequested: timew.menuOpen = false"),
-    "widgets/ApolloHubW.qml": ("CrossCloseButton {", "onCloseRequested: hub.menuOpen = false"),
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
     "widgets/notifications/NotificationsHubW.qml": (
@@ -134,3 +133,9 @@ hospital = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 assert "managed: true" in hospital
 assert "onManagedCloseRequested: root.close()" in hospital
 assert "CrossCloseButton {" not in hospital
+
+apollo = (ROOT / "widgets/ApolloHubW.qml").read_text(encoding="utf-8")
+assert "managed: true" in apollo
+assert "onManagedCloseRequested: hub.menuOpen = false" in apollo
+assert "CrossCloseButton {" not in apollo
+assert "if (!hubChrome.dismissMenus())" in apollo

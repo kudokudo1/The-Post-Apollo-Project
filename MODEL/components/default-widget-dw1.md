@@ -73,3 +73,7 @@ Hospital retains its full-height mapped window, floor rail, action bay, room nav
 ## DW6i // Notifications Hub shared header
 
 The native right-anchored full-height window and translucent frame remain unchanged. Standard managed chrome supplies width selection, Soul, Prism and whole-hub close. Existing stored-count glyphs are header extras; search and filter strip follow the actual shared body inset. Individual card dismissal, Clear All review, history and policy ownership remain independent. No reload action invented. Native compact layout and focus pending.
+
+## DW6j // Apollo Hub shared header
+
+Apollo Hub retains its mapped layer window, cyan inner frame, four existing width/height stages, mode strips, live bridge, tile editors and picker overlays. Managed chrome owns the common controls; EDIT/VIEW remains an owner-specific header extra. The existing Column is reparented into the managed body and its scroll budget excludes the already reserved header. Escape dismisses contextual menus before closing while the separate picker Escape route remains unchanged. No reload or geometry persistence enrollment, service or writer changes. Native focus, picker stacking, compact and maximum geometry verification pending.

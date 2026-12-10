@@ -58,7 +58,14 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         for h in heights:
             assert f"{h}" in source, (path, h)
     assert "screen ? screen.width" in source, (path, "screen clamp")
-    if path == "widgets/GitW.qml":
+    if path == "widgets/ApolloHubW.qml":
+        assert "managed: true" in source
+        assert "ResizeCubeButton {" not in source
+        assert "onManagedSizeRequested: level => hub.requestWindowSize(level)" in source
+        assert "managedSizeIds.indexOf(level)" in source
+        assert "index >= resizeSteps.length" in source
+        assert "resizeLevel = index;" in source
+    elif path == "widgets/GitW.qml":
         assert "managed: true" in source
         assert "SharedComponents.ResizeCubeButton {" not in source
         assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in source

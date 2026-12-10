@@ -246,3 +246,26 @@ test("TM7b selected-detail accounting separates owners and never invents allocat
     assert.match(read("widgets/TomographResourcePane.qml"),/detailSnapshot=Accounting.readDetailHistory\(detailReader\)/);
     assert.doesNotMatch(read("widgets/TomographDetailHistoryPane.qml"),/Timer\s*\{|Process\s*\{/);
 });
+
+test("TM7c preserves independent subprocess and settlement flags",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const lifecycle={running:false,loading:true,stdoutDone:true,stderrDone:false,exited:true,expired:false};
+    const idle={present:false,stdoutUnits:0,stderrUnits:0,lifecycle:{running:false,loading:false,stdoutDone:null,stderrDone:null,exited:null,expired:null}};
+    const u={rowCount:1,snapshotCpuEntries:2,snapshotIoEntries:null,miniCpuEntries:0,miniIoEntries:0,detailRequestFields:null,detailBaselinePresent:false,snapshot:{present:true,stdoutUnits:4,stderrUnits:0,lifecycle:{...lifecycle,privatePayload:"omit"}},mini:idle,detail:{present:false,stdoutUnits:0,stderrUnits:0}};
+    const input={ownerId:"kill-store",resourceId:"process-telemetry",status:"observed",usage:{primary:u,cpuDetail:u}};
+    const result=context.readTelemetry(()=>input);
+    assert.equal(result.status,"observed");
+    assert.equal(result.usage.primary.snapshot.lifecycle.running,false);
+    assert.equal(result.usage.primary.snapshot.lifecycle.loading,true);
+    assert.equal(result.usage.primary.snapshot.lifecycle.stderrDone,false);
+    assert.equal(result.usage.primary.snapshot.lifecycle.exited,true);
+    assert.equal(result.usage.primary.snapshot.lifecycle.privatePayload,undefined);
+    assert.equal(result.usage.primary.mini.lifecycle.exited,null);
+    assert.equal(result.usage.primary.detail.lifecycle,null);
+    assert.equal(context.readTelemetry(()=>({...input,usage:{...input.usage,primary:{...u,snapshot:{...u.snapshot,lifecycle:{...lifecycle,loading:1}}}}})).status,"unavailable");
+    const owner=read("services/system/ProcessTelemetry.qml");
+    assert.match(owner,/snapshot:stream\(snapshotSettlement,snapshotProcess.running,snapshotLoading\)/);
+    assert.match(owner,/mini:stream\(miniSettlement,miniProbeProcess.running,miniProbeLoading\)/);
+    assert.match(owner,/detail:stream\(detailSettlement,detailProbeProcess.running,detailProbeLoading\)/);
+});

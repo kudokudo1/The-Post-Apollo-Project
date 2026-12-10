@@ -515,6 +515,8 @@ PanelWindow {
             // Keep its draft mounted across mode, size and window changes.
             ApolloHubNotesMini {
                 id: taskNotes
+                todoStore: ApolloHubTodoStore
+                onOpenImportedTasks: root.selectMainMode(0)
                 fullNotebookMode: true
                 anchors.fill: parent
                 visible: root.menuOpen && root.activeMode.id === "notes"

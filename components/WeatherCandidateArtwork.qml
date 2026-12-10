@@ -16,6 +16,10 @@ Item {
     readonly property string lunarCandidate: compositeNight ? CandidatePolicy.moon(cycle.moonPhase) : ""
     readonly property bool available: candidate !== "" && image.status === Image.Ready
         && (!compositeNight || (nightMoon.status === Image.Ready && nightMoonGlow.status === Image.Ready && nightStars.status === Image.Ready))
+    // Diagnostic readiness includes optional glow planes; availability still
+    // preserves the crisp source and the legacy fallback contract.
+    readonly property bool layersReady: available && starGlow.status === Image.Ready
+        && semanticGlow.status === Image.Ready
     readonly property bool attenuatedStars: ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"].indexOf(candidate) !== -1
     visible: available
     // White halo is a separate vector plane behind the original drawing.

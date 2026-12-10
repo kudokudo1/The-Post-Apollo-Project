@@ -32,19 +32,28 @@ assert "function expandChassis()" in MENU
 assert "function collapseChassis()" in MENU
 assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);" in MENU
 assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);" in MENU
-# One Tesseract replaced the down/up pair; each direction keeps its limit.
-assert "id: tasksResizeCube" in MENU
+# Shared Tesseract owns gestures and forwards only valid owner size intents.
+CHROME = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+FRAME = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
+assert "managed: true" in MENU
 assert MENU.count("ResizeButton {") == 0
-assert MENU.count("ResizeCubeButton {") == 1
-assert "managementEnabled: true" in MENU
-assert 'canShrink: root.chassisLevel !== "compact"' in MENU
-assert 'canGrow: root.chassisLevel !== "large"' in MENU
-assert "onResizeStepRequested: (delta) => {" in MENU
-assert "if (delta > 0 && canGrow)" in MENU and "if (delta < 0 && canShrink)" in MENU
-assert "root.collapseChassis();" in MENU
-assert "root.expandChassis();" in MENU
-assert "anchors.right: tasksResizeCube.left" in MENU
-assert "anchors.right: feedBadge.left" in MENU
+assert MENU.count("ResizeCubeButton {") == 0
+assert CHROME.count("ResizeCubeButton {") == 1
+assert "managementEnabled: true" in CHROME
+assert "onResizeStepRequested: delta => root.stepSize(delta)" in CHROME
+assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in CHROME
+assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in FRAME
+assert "sizeOptions: TasksChassisPolicy.levels.map" in MENU
+assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in MENU
+assert "TasksChassisPolicy.levels.indexOf(level) < 0" in MENU
+assert "level === chassisLevel" in MENU
+assert "managedHeaderExtras: Component {" in MENU
+assert "id: feedBadge" in MENU
+assert "id: notesSaveProgress" in MENU
+assert 'root.notesStoreState === "saving"' in MENU
+assert 'caption: "SAVING"' in MENU
+assert "managedBodyItem: tasksBody" in MENU
+assert "parent: tasksFrame.managedBodyHost" in MENU
 assert 'root.chassisLevel === "compact" ? 350' in MENU
 assert 'root.chassisLevel === "expanded" ? 480 : 640' in MENU
 assert "mainModeContent.height * 0.55" in MENU
@@ -66,13 +75,14 @@ assert "width: root.menuOpen ? root.frameWidth : 0" in MENU
 assert "height: root.menuOpen ? root.frameHeight : 0" in MENU
 assert "visible: root.menuOpen" in MENU
 assert "menuOpen = !menuOpen;" in MENU
-assert "CloseButton {" in MENU
-assert "onCloseRequested: root.menuOpen = false" in MENU
+assert "CloseButton {" not in MENU
+assert CHROME.count("CrossCloseButton {") == 1
+assert "onManagedCloseRequested: root.menuOpen = false" in MENU
 assert "onMenuOpenChanged: {" in MENU
 assert "tasksFrame.forceActiveFocus();" in MENU
 assert "focus: root.menuOpen" in MENU
 assert "Keys.onEscapePressed: function(event)" in MENU
-assert "root.menuOpen = false;" in MENU
+assert "if (!tasksFrame.dismissMenus()) root.menuOpen = false;" in MENU
 assert "event.accepted = true;" in MENU
 assert "Qt.WindowShortcut" not in MENU  # Preserve child text-input Escape handling.
 
@@ -82,13 +92,14 @@ assert "WindowPanelFrame {" in MENU
 assert "fillColor: Colors.black" in MENU
 assert "borderColor: Colors.cyan" in MENU
 assert "glowColor: Colors.cyan" in MENU
-assert 'text: "TASKS // " + root.activeMode.label' in MENU
-assert "color: Colors.magenta" in MENU
-assert "height: 2" in MENU
+assert 'widgetHeading: "TASKS // " + root.activeMode.label' in MENU
+assert "managedHeadingColor: Colors.magenta" in MENU
+assert "managedDividerColor: Colors.cyan" in MENU
 # The header now inherits its canonical × and non-destructive red state
 # from the universal CloseButton, not from duplicated TasksW properties.
-assert "CloseButton {" in MENU
-assert "onCloseRequested: root.menuOpen = false" in MENU
+assert "CloseButton {" not in MENU
+assert CHROME.count("CrossCloseButton {") == 1
+assert "onManagedCloseRequested: root.menuOpen = false" in MENU
 assert 'label: "×"' in CLOSE
 assert "destructive: false" in CLOSE
 assert "accentColor: Colors.red" in CLOSE

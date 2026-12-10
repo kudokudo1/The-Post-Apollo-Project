@@ -273,17 +273,18 @@ test("dock-only cloud artwork transmits real face color and open ink follows mag
     assert.match(dock,/safeSource: dockCandidateArtwork\.available && dockCandidateArtwork\.dockCloud \? weatherReadout : weatherGlowArtwork/);
     const tint = s => s.replace(/(fill|stroke|stop-color)="#([0-9a-fA-F]{6})"/g,(m,a,c)=>["100b19","1b0623","000000"].includes(c.toLowerCase())?m:`${a}="#C74EC7"`);
     const glass = s => s.replace(/fill="#100b19" opacity="\.75"/g,'fill="#1B0623" opacity=".25"');
+    const openGlass = s => tint(s).replace(/fill="#1B0623" opacity="\.25"/g,'fill="#C74EC7" opacity=".25"');
     const ids = ["cloud-1","cloud-2","cloud-3","rain-light","rain-moderate","rain-heavy"];
     const solar = [1,2,3].flatMap(n=>["partly-sunny-"+n+"-uv-moderate-preview",...["low","high","very-high","extreme"].map(b=>"live/partly-sunny-"+n+"-uv-"+b)]);
     const read = p => fs.readFileSync(dir+p+".svg","utf8");
     for (const id of [...ids,...solar]) {
         assert.equal(read("dock/"+id),glass(read(id)),id);
-        assert.equal(read("dock/open/"+id),tint(read("dock/"+id)),id);
+        assert.equal(read("dock/open/"+id),openGlass(read("dock/"+id)),id);
         assert.equal(read("dock/open/glow/"+id),tint(read("glow/semantic/"+id)),id);
     }
     for (const id of ids) {
         assert.equal(read("dock/night/"+id),glass(read("night/"+id)),id);
-        assert.equal(read("dock/open/night/"+id),tint(read("dock/night/"+id)),id);
+        assert.equal(read("dock/open/night/"+id),openGlass(read("dock/night/"+id)),id);
     }
     for (const phase of ["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"]) {
         const id = "moon-"+phase;

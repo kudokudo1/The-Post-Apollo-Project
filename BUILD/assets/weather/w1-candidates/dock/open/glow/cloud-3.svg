@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 144 128" width="144" height="128">
+<title>Independent semantic ink halo</title>
+<!-- Recovered condition geometry, without background stars or dark chassis ink. Vector offset falloff, no filters. -->
+<defs><g id="semantic-ink">
+<g transform="translate(72 58)">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<g><g transform="translate(-22 -13) scale(0.65)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="none" opacity=".75"/></g></g><g><g transform="translate(23 -3) scale(0.72)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="none" opacity=".75"/></g></g><g><g transform="translate(-3 25) scale(1.05)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="none" opacity=".75"/></g></g><g><g transform="translate(-22 -13) scale(0.65)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -7 -15 M-12 -25 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 L-36 5" fill="none" stroke="#C74EC7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><g transform="translate(23 -3) scale(0.72)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -7 -15 M-12 -25 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 L-36 5" fill="none" stroke="#C74EC7" stroke-width="3.611111111111111" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><g transform="translate(-3 25) scale(1.05)"><path d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -7 -15 M-12 -25 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 L-36 5" fill="none" stroke="#C74EC7" stroke-width="2.4761904761904763" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>
+</g></defs>
+<use xlink:href="#semantic-ink" transform="translate(3.6 0)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(2.546 2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(0 3.6)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-2.546 2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-3.6 0)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(-2.546 -2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(0 -3.6)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(2.546 -2.546)" opacity=".035"/>
+<use xlink:href="#semantic-ink" transform="translate(1.6 0)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(1.131 1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(0 1.6)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.131 1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.6 0)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(-1.131 -1.131)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(0 -1.6)" opacity=".075"/>
+<use xlink:href="#semantic-ink" transform="translate(1.131 -1.131)" opacity=".075"/>
+</svg>

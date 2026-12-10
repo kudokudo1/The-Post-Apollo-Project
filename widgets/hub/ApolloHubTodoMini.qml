@@ -277,7 +277,7 @@ Item {
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
-                label: "RELOAD"; accentColor: Colors.green
+                label: "RELOAD"; accentColor: Colors.yellow
                 // Explicit recovery; never discard an in-flight save.
                 available: todoMini.todoStore !== null
                            && todoMini.storeState !== "saving"
@@ -350,8 +350,10 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     font.family: "GohuFont 11 Nerd Font Mono"
                     font.pixelSize: 12
-                    color: Colors.white
-                    selectionColor: Colors.magenta
+                    color: Colors.magenta
+                    cursorVisible: activeFocus
+                    cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
+                    selectionColor: Colors.yellow
                     selectedTextColor: Colors.black
                     clip: true
                     selectByMouse: true
@@ -369,6 +371,11 @@ Item {
                             entryInput.focus = false;
                         todoMini.entryEscapeReleased();
                     }
+                }
+                AnimatedTextCursor { input: entryInput }
+                TextHashGlow {
+                    safeSource: entryInput.visible && entryInput.text.length > 0 ? entryInput : null
+                    foregroundColor: entryInput.color
                 }
                 GohuText {
                     anchors {

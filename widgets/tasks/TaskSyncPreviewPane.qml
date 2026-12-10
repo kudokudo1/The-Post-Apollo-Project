@@ -18,7 +18,7 @@ Item {
         anchors.right: parent.right
         spacing: 7
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "GITHUB // MAPPING PREVIEW"
             color: Colors.magenta
@@ -27,7 +27,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "LOCAL ONLY // NO REMOTE ACTIONS"
             color: Colors.orange
@@ -35,7 +35,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             wrapMode: Text.WordWrap
             color: Colors.white
@@ -47,7 +47,7 @@ Item {
                     + String(syncPreview.plan.state).toUpperCase()
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             color: Colors.cyan
             font.pixelSize: 10
@@ -55,7 +55,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             color: Colors.cyan
             font.pixelSize: 10
@@ -69,7 +69,7 @@ Item {
             color: Colors.cyan
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "FIELD REQUIREMENTS"
             color: Colors.magenta
@@ -83,7 +83,7 @@ Item {
                 required property var modelData
                 width: statusHeader.width
                 spacing: 2
-                GohuText {
+                TaskGlowText {
                     width: parent.width
                     font.pixelSize: 10
                     color: Colors.white
@@ -91,7 +91,7 @@ Item {
                           + modelData.remoteCandidate
                     elide: Text.ElideRight
                 }
-                GohuText {
+                TaskGlowText {
                     width: parent.width
                     font.pixelSize: 9
                     color: Colors.orange
@@ -107,7 +107,7 @@ Item {
             color: Colors.cyan
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             wrapMode: Text.WordWrap
             color: Colors.cyan
@@ -117,7 +117,7 @@ Item {
                   + "must be verified before linking."
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "LOCAL INVENTORY // NO UPLOAD"
             color: Colors.magenta
@@ -125,7 +125,7 @@ Item {
             font.bold: true
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             color: Colors.white
             font.pixelSize: 9
@@ -157,7 +157,7 @@ Item {
             readonly property bool isProject:
                 String(modelData.linkage).indexOf("REMOTE_PROJECT") >= 0
 
-            GohuText {
+            TaskGlowText {
                 anchors.top: parent.top
                 width: parent.width
                 text: (parent.isProject ? "PROJECT // " : "TASK // ")
@@ -166,7 +166,7 @@ Item {
                 color: parent.isProject ? Colors.magenta : Colors.white
                 elide: Text.ElideRight
             }
-            GohuText {
+            TaskGlowText {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 text: "NOT LINKED // " + (parent.isProject
@@ -178,7 +178,7 @@ Item {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: localInventory
         visible: syncPreview.plan.available
                  && syncPreview.plan.projectRows.length === 0

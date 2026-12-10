@@ -302,6 +302,7 @@ Item {
             width: agendaList.width
             height: agendaListGlowSlotContent.height
             Item {
+                id: agendaListGlowSlotContent
                 readonly property var modelData: agendaListGlowSlot.modelData
                 x: 12
                 width: Math.max(0, agendaList.width - 24)

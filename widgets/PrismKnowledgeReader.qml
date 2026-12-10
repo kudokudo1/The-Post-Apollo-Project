@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../components"
+import "../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 
 // Read-only local documents. No automatic snapshot creation or network access.
 Item {
@@ -19,6 +20,17 @@ Item {
     property string selectedId: ""
     property string revision: ""
     property string body: ""
+    property bool rawSource: false
+    // Format only the selected verified document, never the entire catalog.
+    readonly property var formattedBody: visible && !rawSource && integrity === "VERIFIED BY SNAPSHOT READER"
+        ? NotesPolicy.knowledgeMarkdownPreview(body) : null
+    readonly property bool formattedView: !rawSource && formattedBody !== null
+    function toggleSource() {
+        if (busy || integrity !== "VERIFIED BY SNAPSHOT READER") return;
+        reading.flickable.cancelFlick();
+        rawSource = !rawSource;
+        reading.flickable.contentY = 0;
+    }
     property string status: "OPEN DOCUMENT LIBRARY"
     property string operation: ""
     property bool streamDone: false
@@ -92,6 +104,7 @@ Item {
         selectedId = doc.id;
         revision = doc.revision;
         body = "";
+        rawSource = false;
         reading.flickable.contentY = 0;
         start("read", ["--snapshot", snapshotPath, doc.id]);
     }
@@ -131,6 +144,7 @@ Item {
     onVisibleChanged: {
         if (!visible) {
             body = "";
+            rawSource = false;
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
@@ -288,6 +302,30 @@ Item {
                 font.pixelSize: 10
                 wrapMode: Text.Wrap
             }
+            Row {
+                width: parent.width
+                height: 26
+                spacing: 4
+                visible: library.integrity === "VERIFIED BY SNAPSHOT READER" && library.selectedId !== ""
+                ActionButton {
+                    width: Math.min(100, parent.width)
+                    height: parent.height
+                    label: library.rawSource ? "FORMATTED" : "RAW SOURCE"
+                    accentColor: Colors.cyan
+                    enabled: !library.busy
+                    acceptedButtons: Qt.LeftButton
+                    onLeftClicked: library.toggleSource()
+                }
+                GohuText {
+                    width: Math.max(0, parent.width - Math.min(100, parent.width) - 4)
+                    height: parent.height
+                    text: library.formattedView ? "FORMATTED" : library.rawSource ? "RAW SOURCE" : "RAW FALLBACK"
+                    color: Colors.white
+                    font.pixelSize: 10
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+            }
             Rectangle { width: parent.width; height: 1; color: Colors.cyan }
         }
         NeonScrollPaneV2 {
@@ -297,16 +335,21 @@ Item {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            contentExtent: prose.implicitHeight
+            contentExtent: prose.contentHeight
             contentGutter: 20
-            GohuText {
+            TextEdit {
                 id: prose
+                objectName: "prismKnowledgeDocumentText"
                 width: Math.max(0, reading.width - reading.contentGutter)
-                textFormat: Text.PlainText
-                text: library.body
+                height: contentHeight
+                readOnly: true
+                selectByMouse: true
+                textFormat: library.formattedView ? TextEdit.RichText : TextEdit.PlainText
+                text: library.formattedView ? library.formattedBody : library.body
                 color: Colors.white
+                font.family: "GohuFont 11 Nerd Font Mono"
                 font.pixelSize: 13
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
             }
         }
     }

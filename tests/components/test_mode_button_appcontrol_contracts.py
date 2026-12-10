@@ -36,3 +36,18 @@ for n in ("signal pointerExited()", "signal wheel(var wheelEvent)",
           "onExited: modeButton.pointerExited()", "onWheel: function(wheelEvent)"):
     assert n in mode, n
 print("AppControl Main Mode: PASS")
+
+# DW6o: shared outer header leaves the three original body panes and their
+# local mode/search/action contracts intact. Confirmation remains higher.
+assert "id: appControlChrome" in source
+assert "managed: true" in source
+assert "implicitHeight: 674 + managedHeaderHeight" in source
+assert source.count("anchors.topMargin: 12 + appControlWindow.managedHeaderHeight") == 3
+assert "anchors.top: detailPane.top" in source
+assert "anchors.top: resultsPane.top" in source
+assert 'sizeOptions: [{ id: "fixed", label: "STANDARD" }]' in source
+assert "if (!appControlWindow.destructiveConfirmOpen)" in source
+assert "appControlChrome.dismissMenus()" in source
+assert "z: 1003" in source
+confirmation = (r / "widgets/appcontrol/DestructiveConfirmOverlay.qml").read_text()
+assert "z: 9000" in confirmation

@@ -1,0 +1,32 @@
+name: TASKS R3c2d authority and parity rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/Task*R3c2*.py'
+      - 'tests/tasks/fixtures/hierarchy_r3c2d_oracle.cjs'
+      - 'tests/tasks/test_task_*r3c2*.py'
+      - 'tests/tasks/fixtures/TaskBucketsR3b2.cjs'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - 'services/projects/ExperimentalTaskSqlite*.py'
+      - '.github/workflows/tasks-hierarchy-r3c2d.yml'
+      - 'docs/tasks-hierarchy-authority-r3c2d.md'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_hierarchy_authority_r3c2d.py
+      - run: python3 tests/tasks/test_task_lifecycle_sqlite_r3c2c.py
+      - run: python3 tests/tasks/test_task_hierarchy_transactions_r3c2b.py
+      - run: python3 tests/tasks/test_task_hierarchy_sqlite_r3c2.py
+      - run: python3 tests/tasks/test_task_sqlite_records_v2.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

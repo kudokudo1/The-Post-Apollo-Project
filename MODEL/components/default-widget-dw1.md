@@ -101,3 +101,7 @@ Native run 48642214783 confirms the invalid Tesseract anchor is gone and joined 
 ## DW6o // App Control shared header
 
 App Control previously had no global title band and one fixed 834x674 window. Add a 56px shared header above the unchanged three-pane workspace (834x730 total) with one existing geometry option, no invented resize stages or refresh action. Preserve selector/search/detail layouts and destructive confirmation priority. Native header fit, focus and smaller output geometry pending. Forest DW6n merged with native failure: pinned original passed the dormant phases while candidate stalled; keep regression open for separate repair.
+
+## DW6p // Messaging native header (bounded)
+
+The Social FloatingWindow is a compositor-owned shared viewport. Native Sessions/Telegram receive the managed header and a 56px local body inset within the existing rectangle, only when no companion sheet or external provider owns geometry. Discord/browser/desktop provider masks, PHONE stage coordinates, settings/publisher layouts, shared geometry leader/follower protocol and send authority remain unchanged. No resize stage or reload is invented; Sway owns size. External and companion migration remains explicitly deferred pending owner coordination and native actor geometry acceptance.

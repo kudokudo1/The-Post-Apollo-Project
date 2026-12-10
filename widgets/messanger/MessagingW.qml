@@ -1798,6 +1798,37 @@ PanelWindow {
         // Preserve that visual balance instead of adding a second outer aura.
         glowVisible: false
 
+        // DW6p: only the native chat workspace currently owns the full
+        // input surface. External docking and PHONE keep their original
+        // compositor-aligned geometry, and companion sheets stay unchanged.
+        readonly property bool nativeChromeActive: messagingWindow.menuOpen
+            && messagingWindow.nativeChatSelected && !messagingWindow.externalSelected
+            && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
+        readonly property int nativeHeaderHeight: nativeChromeActive ? 56 : 0
+        managed: true
+        managedChrome.visible: nativeChromeActive
+        managedChrome.z: 20
+        widgetName: "Messaging"
+        widgetHeading: "SOCIAL // " + (messagingWindow.activeAppIndex === 2 ? "TELEGRAM" : "SESSIONS")
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        managedCloseAccessibleName: "Close Social"
+        soulExplanation: "The native workspace displays existing conversations. Provider access and message sending remain controlled by the existing adapters."
+        prismExplanation: "The shared header belongs to the native conversation surface. External windows retain compositor-owned geometry."
+        currentSize: "sway"
+        sizeOptions: [{ id: "sway", label: "SWAY MANAGED" }]
+        onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: messagingContent.nativeHeaderHeight
+            visible: messagingContent.nativeChromeActive
+            color: Colors.black
+            z: 10
+        }
+
         // ========================================================
         // KEYBOARD CONTROLLER
         // ========================================================
@@ -1833,6 +1864,12 @@ PanelWindow {
                 if (appSelector.publisherOpen) {
                     if (event.key === Qt.Key_Escape)
                         appSelector.publisherOpen = false;
+                    event.accepted = true;
+                    return;
+                }
+
+                if (event.key === Qt.Key_Escape && messagingContent.nativeChromeActive
+                        && messagingContent.dismissMenus()) {
                     event.accepted = true;
                     return;
                 }
@@ -2024,11 +2061,12 @@ PanelWindow {
                        : ""
 
             width: messagingWindow.appSelectorWidth
-            height: parent.height
+            height: Math.max(0, parent.height - messagingContent.nativeHeaderHeight)
 
             anchors {
                 left: parent.left
                 top: parent.top
+                topMargin: messagingContent.nativeHeaderHeight
                 bottom: parent.bottom
             }
 
@@ -2138,10 +2176,10 @@ PanelWindow {
             id: contactList
 
             x: messagingWindow.appSelectorWidth
-            y: 0
+            y: messagingContent.nativeHeaderHeight
 
             width: messagingWindow.contactListWidth
-            height: messagingContent.height
+            height: Math.max(0, messagingContent.height - y)
 
             // Discord keeps the normal contact panel instantiated underneath
             // Vesktop; discordMode only empties its inner contents.
@@ -2195,9 +2233,9 @@ PanelWindow {
             keyIdentityId: messagingWindow.telegramAppKeyEditorIdentityId
             onCloseKeyEditorRequested: messagingWindow.closeTelegramAppKeyEditor()
             x: messagingWindow.appSelectorWidth + messagingWindow.contactListWidth
-            y: 0
+            y: messagingContent.nativeHeaderHeight
             width: Math.max(1, messagingContent.width - x)
-            height: messagingContent.height
+            height: Math.max(0, messagingContent.height - y)
             visible: messagingWindow.menuOpen && !appSelector.settingsOpen
                      && !appSelector.phoneOpen && !appSelector.publisherOpen
                      && messagingWindow.activeAppIndex === 2
@@ -2248,11 +2286,11 @@ PanelWindow {
 
             x: messagingWindow.appSelectorWidth + messagingWindow.contactListWidth
 
-            y: 0
+            y: messagingContent.nativeHeaderHeight
 
             width: Math.max(1, messagingContent.width - x)
 
-            height: messagingContent.height
+            height: Math.max(0, messagingContent.height - y)
 
             // Discord keeps the normal chat panel instantiated underneath
             // Vesktop; discordMode only empties its inner contents.
@@ -2330,7 +2368,8 @@ PanelWindow {
             // ----------------------------------------------------
 
             onComposerEscapeRequested: {
-                messagingWindow.returnToContacts();
+                if (!messagingContent.nativeChromeActive || !messagingContent.dismissMenus())
+                    messagingWindow.returnToContacts();
             }
         }
     }

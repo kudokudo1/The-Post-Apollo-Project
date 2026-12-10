@@ -20,7 +20,6 @@ CONTROLS = (
     ("widgets/ApolloHubW.qml", "hubResizeCube", "hub.resizeLevel > 0", "hub.resizeLevel < hub.resizeSteps.length - 1", "hub.stepWindowSize(-1);", "hub.stepWindowSize(1);"),
     ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
     ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
-    ("widgets/GitW.qml", "gitResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowSize(-1);", "root.stepWindowSize(1);"),
     ("widgets/TimeW.qml", "timeResizeCube", "timew.resizeLevel > 0", "timew.resizeLevel < timew.resizeSteps.length - 1", "timew.stepWindowSize(-1);", "timew.stepWindowSize(1);"),
     ("widgets/notifications/NotificationsHubW.qml", "notificationResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowWidth(-1);", "root.stepWindowWidth(1);"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
@@ -168,6 +167,12 @@ assert "ResizeCubeButton {" not in trash
 assert "sizeOptions: trashLauncher.chassisSizes.map" in trash
 assert "onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)" in trash
 assert "chassisSizes.indexOf(level) < 0" in trash
+
+git = (ROOT / "widgets/GitW.qml").read_text(encoding="utf-8")
+assert "managed: true" in git
+assert "SharedComponents.ResizeCubeButton {" not in git
+assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in git
+assert "managedSizeIds.indexOf(level)" in git
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

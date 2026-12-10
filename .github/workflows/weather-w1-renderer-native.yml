@@ -1,0 +1,61 @@
+name: Weather W1 actual condition renderer
+on:
+  pull_request:
+    paths:
+      - 'components/WeatherCandidateArtwork.qml'
+      - 'services/weather/WeatherCandidatePolicy.js'
+      - 'BUILD/assets/weather/w1-candidates/**'
+      - 'tests/weather/fixtures/W1ConditionRendererNative.qml'
+      - '.github/workflows/weather-w1-renderer-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-renderer:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:unstable
+    timeout-minutes: 10
+    steps:
+      - name: Install disposable Qt runtime
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 python3 python3-pil coreutils
+      - uses: actions/checkout@v4
+      - name: Render actual condition component
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d /tmp/weather-renderer.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/runtime" "$work/cache" "$work/config"
+          mkdir -p "$work/config/components" "$work/config/services/weather" "$work/config/BUILD/assets/weather"
+          cp components/WeatherCandidateArtwork.qml "$work/config/components/"
+          cp services/weather/WeatherCandidatePolicy.js "$work/config/services/weather/"
+          cp -a BUILD/assets/weather/w1-candidates "$work/config/BUILD/assets/weather/"
+          cp tests/weather/fixtures/W1ConditionRendererNative.qml "$work/config/shell.qml"
+          rc=0
+          timeout --signal=TERM --kill-after=3s 40s env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software quickshell --no-color -p "$work/config/shell.qml" >/tmp/weather-w1-renderer.log 2>&1 || rc=$?
+          cat /tmp/weather-w1-renderer.log
+          test "$rc" -eq 0
+          grep -F "W1_RENDERER_PASS // 40_CASES_4_CAPTURES" /tmp/weather-w1-renderer.log
+          if grep -E 'W1_RENDERER_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign|Error decoding|Cannot open' /tmp/weather-w1-renderer.log; then exit 1; fi
+          python3 - <<'PY'
+          from PIL import Image
+          for size in (20,42,86,144):
+              im = Image.open(f"/tmp/weather-w1-renderer-{size}.png").convert("RGB")
+              assert im.size == (800,360), im.size
+              for i in (0,1,2,3,4,5,6,9):
+                  x = (i%5)*160+80-size//2
+                  y = (i//5)*180+4
+                  crop = im.crop((x,y,x+size,y+size))
+                  assert len(crop.getcolors(maxcolors=1000000)) > 4, (size,i,"blank")
+          PY
+      - name: Preserve renderer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-w1-condition-renderer
+          path: /tmp/weather-w1-renderer*
+          if-no-files-found: warn
+          retention-days: 14

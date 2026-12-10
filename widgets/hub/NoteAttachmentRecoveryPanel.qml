@@ -1,9 +1,43 @@
 import QtQuick
+import QtQuick.Effects
+import "../../components"
 import QtQuick.Controls
 
 // Explicit two-action recovery; never retry a submitted operation.
 Item {
     id: panel
+    component PanelGlowButton: Button {
+        id: control
+        contentItem: Item {
+            implicitWidth: actionLabel.implicitWidth
+            implicitHeight: actionLabel.implicitHeight
+            Text {
+                id: actionLabel
+                anchors.fill: parent
+                text: control.text
+                font: control.font
+                color: control.down ? Colors.black : control.hovered ? Colors.orange : Colors.cyan
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            TextHashGlow {
+                safeSource: control.visible && control.enabled ? actionLabel : null
+                foregroundColor: actionLabel.color
+            }
+        }
+        background: Rectangle {
+            color: control.down ? Colors.magenta : control.hovered ? Colors.yellow : Colors.black
+            border.color: Colors.cyan
+            opacity: control.enabled ? 1 : 0.45
+            implicitWidth: 32
+            implicitHeight: 24
+            HaloGlow {
+                color: parent.border.color
+                baseOpacity: 0.5
+                glowEnabled: control.enabled && control.visible
+            }
+        }
+    }
     property var store: null
     property bool contextActive: false
     property var review: null
@@ -54,13 +88,15 @@ Item {
         anchors.fill: parent
         anchors.margins: 8
         spacing: 8
-        Text {
+        Text { id: glowLabel1; layer.enabled: glowLabel1.visible && glowLabel1.width > 0 && glowLabel1.height > 0 && glowLabel1.width <= 1024 && glowLabel1.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel1.color === Colors.white ? Colors.cyan : glowLabel1.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
             width: parent.width
             text: "ATTACHMENT RECOVERY"
             color: "white"
             font.pixelSize: 14
         }
-        Text {
+        Text { id: glowLabel2; layer.enabled: glowLabel2.visible && glowLabel2.width > 0 && glowLabel2.height > 0 && glowLabel2.width <= 1024 && glowLabel2.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel2.color === Colors.white ? Colors.cyan : glowLabel2.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
             width: parent.width
             text: panel.message
             textFormat: Text.PlainText
@@ -68,7 +104,8 @@ Item {
             color: "#55cfca"
             font.pixelSize: 12
         }
-        Text {
+        Text { id: glowLabel3; layer.enabled: glowLabel3.visible && glowLabel3.width > 0 && glowLabel3.height > 0 && glowLabel3.width <= 1024 && glowLabel3.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel3.color === Colors.white ? Colors.cyan : glowLabel3.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
             width: parent.width
             visible: panel.phase==="review"
             text: "Only the reviewed interrupted temporary files will be removed. Published images and saved notes are retained."
@@ -78,9 +115,9 @@ Item {
         Flow {
             width: parent.width
             spacing: 5
-            Button {objectName:"inspectRecovery";text:"INSPECT";enabled:panel.contextActive && !panel.busy && panel.store && !panel.store.attachmentBusy;onClicked:panel.inspect()}
-            Button {objectName:"confirmRecovery";text:"RECOVER";enabled:panel.contextActive && panel.phase==="review" && panel.review!==null && panel.store && !panel.store.attachmentBusy;onClicked:panel.recover()}
-            Button {objectName:"backRecovery";text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
+            PanelGlowButton {objectName:"inspectRecovery";text:"INSPECT";enabled:panel.contextActive && !panel.busy && panel.store && !panel.store.attachmentBusy;onClicked:panel.inspect()}
+            PanelGlowButton {objectName:"confirmRecovery";text:"RECOVER";enabled:panel.contextActive && panel.phase==="review" && panel.review!==null && panel.store && !panel.store.attachmentBusy;onClicked:panel.recover()}
+            PanelGlowButton {objectName:"backRecovery";text:"BACK";enabled:!panel.busy;onClicked:panel.closeRequested()}
         }
     }
 }

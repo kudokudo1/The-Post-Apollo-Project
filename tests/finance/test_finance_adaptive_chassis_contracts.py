@@ -47,12 +47,13 @@ assert 'FinanceChassisPolicy.topMargin(' in menu
 assert 'FinanceChassisPolicy.leftMargin(' in menu
 assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, 1, "finance");' in menu
 assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1, "finance");' in menu
-assert 'id: financeResizeCube' in menu
-assert 'canGrow: root.chassisLevel !== "fullscreen"' in menu
-assert 'canShrink: root.chassisLevel !== "compact"' in menu
+assert 'managed: true' in menu
+assert 'FinanceChassisPolicy.financeLevels.map' in menu
+assert 'onManagedSizeRequested: level => root.requestChassisLevel(level)' in menu
+assert 'FinanceChassisPolicy.financeLevels.indexOf(level) < 0' in menu
+assert 'level === chassisLevel' in menu
+assert 'chassisLevel = level;\n        keyboardOwnershipRequested();' in menu
 assert 'onLeftClicked: {' in menu
-assert 'root.expandChassis();' in menu
-assert 'root.collapseChassis();' in menu
 
 # Window object remains mapped; region and focus gate resize with the frame.
 assert menu.count('PanelWindow {') == 1

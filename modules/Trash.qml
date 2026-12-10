@@ -931,6 +931,13 @@ PanelWindow {
         || researchPending === "burn" || researchPending === "burn-all"
         || burnUiStage !== ""
 
+    function requestChassisSize(level) {
+        if (!menuOpen || chassisSizes.indexOf(level) < 0 || level === chassisSize)
+            return false;
+        chassisSize = level;
+        return true;
+    }
+
     function stepChassis(direction) {
         const index = chassisSizes.indexOf(chassisSize);
         chassisSize = chassisSizes[Math.max(0, Math.min(
@@ -1761,65 +1768,43 @@ PanelWindow {
                     trashLauncher.clearResearchBurn();
                 else if (trashLauncher.confirmMode !== "")
                     trashLauncher.clearConfirmation();
-                else
+                else if (!trashMenu.dismissMenus())
                     trashLauncher.menuOpen = false;
                 event.accepted = true;
             }
         }
 
-        Column {
-            anchors.fill: parent
-            anchors.margins: 9
-            spacing: 6
-
-            Row {
-                id: trashHeaderRow
-                width: parent.width
-                height: 29
-                spacing: 6
-
-                GohuText {
-                    // Keep the title clear of all five sibling controls at
-                    // every chassis size. Reusable button widths stay owned
-                    // by those controls, not copied into a magic offset.
-                    width: Math.max(0, parent.width
-                           - trashResizeCube.width
-                           - trashLiveIndicator.width - trashHeaderReloadButton.width
-                           - closeTrashButton.width - trashHeaderRow.spacing * 4)
-                    height: parent.height
-                    text: "TRASH++ // " + trashLauncher.activeMode.toUpperCase()
-                          + " // " + trashLauncher.chassisSize.toUpperCase()
-                    color: Colors.magenta
-                    font.pixelSize: 14
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-
-                // Finance-style in-place size stepping: no extra window.
-                // Tesseract replaces the former down/up (or narrow/widen) pair:
-                // left click / wheel up = grow (+1), right click / wheel down =
-                // shrink (-1), each gated by that direction's former limit.
-                ResizeCubeButton {
-                    id: trashResizeCube
-                    width: 28
-                    managementEnabled: true
-                    readonly property bool canShrink: trashLauncher.chassisSize !== "compact"
-                    readonly property bool canGrow: trashLauncher.chassisSize !== "full"
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if (delta > 0 && canGrow) {
-                            trashLauncher.stepChassis(1);
-                        } else if (delta < 0 && canShrink) {
-                            trashLauncher.stepChassis(-1);
-                        }
-                    }
-                }
-
-                // This indicator is a real GIO index heartbeat, not a
-                // decorative "online" claim. STALE is shown after failures.
+        managed: true
+        widgetName: "TRASH++"
+        widgetHeading: "TRASH++ // " + trashLauncher.activeMode.toUpperCase()
+                       + " // " + trashLauncher.chassisSize.toUpperCase()
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Trash++ hosts cleanup, archive, recoverable Trash and reviewed Burn. The header does not authorize file operations."
+        prismExplanation: "Green identifies the inventory; orange border and red glow warn of armed destructive operations. The feed badge reports actual index health."
+        currentSize: trashLauncher.chassisSize
+        sizeOptions: trashLauncher.chassisSizes.map(level => ({
+            id: level, label: level.toUpperCase()
+        }))
+        onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)
+        reloadSupported: true
+        reloadAvailable: trashLauncher.menuOpen
+                         && !trashLauncher.busy && !trashLauncher.archiveBusy
+                         && trashLauncher.confirmMode === ""
+                         && trashLauncher.researchBurnId === ""
+                         && trashLauncher.burnUiStage === ""
+                         && trashLauncher.activeMode !== "cleanup"
+        managedReloadAccessibleName: trashLauncher.activeMode === "archive"
+                     ? "Refresh local archive index" : "Resync local Trash inventory"
+        onManagedReloadRequested: trashLauncher.refreshVisibleInventory()
+        onManagedCloseRequested: trashLauncher.toggle()
+        managedHeaderExtras: Component {
+            Item {
+                implicitWidth: 68
                 Rectangle {
                     id: trashLiveIndicator
                     width: 68
+                    anchors.verticalCenter: parent.verticalCenter
                     height: 27
                     color: Colors.dark
                     radius: 0
@@ -1833,42 +1818,15 @@ PanelWindow {
                         font.pixelSize: 10
                     }
                 }
-
-                // Local read-only index refresh. Receipt and confirmation
-                // state are left intact; Cleanup delegates to Camera's owner.
-                ReloadButton {
-                    id: trashHeaderReloadButton
-                    width: 30
-                    height: 27
-                    semanticColor: Colors.yellow
-                    hoverSurfaceColor: Colors.orange
-                    available: trashLauncher.menuOpen
-                               && !trashLauncher.busy && !trashLauncher.archiveBusy
-                               && trashLauncher.confirmMode === ""
-                               && trashLauncher.researchBurnId === ""
-                               && trashLauncher.burnUiStage === ""
-                               && trashLauncher.activeMode !== "cleanup"
-                    Accessible.name: trashLauncher.activeMode === "archive"
-                                     ? "Refresh local archive index"
-                                     : "Resync local Trash inventory"
-                    onReloadRequested: trashLauncher.refreshVisibleInventory()
-                }
-
-                // Shared CloseButton handles all three persistent red glows.
-                CrossCloseButton {
-                    id: closeTrashButton
-                    // Compact 29px row: preserve 17:16 inside existing header.
-                    width: 30
-                    Accessible.name: "Close Trash menu"
-                    onCloseRequested: trashLauncher.toggle()
-                }
             }
+        }
 
-            Rectangle {
-                width: parent.width
-                height: 2
-                color: Colors.cyan
-            }
+        managedBodyItem: trashBody
+        Column {
+            id: trashBody
+            parent: trashMenu.managedBodyHost
+            anchors.fill: parent
+            spacing: 6
 
             Row {
                 id: trashLifecycleModes
@@ -2004,7 +1962,7 @@ PanelWindow {
                 id: trashListBox
                 visible: trashLauncher.activeMode === "trash"
                 width: parent.width
-                height: Math.max(90, trashMenu.height - 323
+                height: Math.max(90, trashBody.height - 262
                                  - (trashLauncher.confirmMode === "item" ? 46 : 0)
                                  - (trashLauncher.hospitalSelectedRoomId
                                     || hospitalBin.lastError ? 20 : 0))
@@ -2272,7 +2230,7 @@ PanelWindow {
             Item {
                 id: lifecyclePreparation
                 width: parent.width
-                height: Math.max(145, trashMenu.height - 136)
+                height: Math.max(145, trashBody.height - 75)
                 visible: trashLauncher.activeMode !== "trash"
 
                 // The original Camera Batch/Swipe/Hunt/Desktop/Queue page is
@@ -3450,7 +3408,7 @@ PanelWindow {
 
                 Item {
                     width: parent.width
-                    height: Math.max(85, Math.min(210, trashMenu.height - 245))
+                    height: Math.max(85, Math.min(210, trashBody.height - 184))
                     ListView {
                         id: burnReceiptList
                         anchors.fill: parent

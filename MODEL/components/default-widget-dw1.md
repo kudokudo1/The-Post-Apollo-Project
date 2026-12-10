@@ -57,3 +57,7 @@ Camera adopts the unmodified default header and removes its mode-specific header
 ## DW6e // Tasks shared header
 
 Tasks adopts unchanged managed chrome with existing compact/expanded/large portrait policy. The local feed badge and Notes saving EnergyProgressFace remain an optional header fragment. All six modes and existing owner-scoped editor instances stay mounted in the managed body. Frame-local Escape dismisses contextual menus before closing; editor focus handoff remains unchanged. No new reload, store, process, sync, write authority or persistence. Native editor layout and keyboard verification pending.
+
+## DW6f // Trash++ shared header
+
+Use the standard managed header and existing four size stages. Preserve the live GIO badge, warning colors, guarded refresh and toggle owner. Body height budgets follow the actual managed body rather than the former header. No change to recovery, archive, burn, receipt or confirmation authorization. Native compact layout and focus review pending.

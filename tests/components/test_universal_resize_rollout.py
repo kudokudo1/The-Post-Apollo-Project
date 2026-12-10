@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("modules/Trash.qml", "trashResizeCube", 'trashLauncher.chassisSize !== "compact"', 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(-1);", "trashLauncher.stepChassis(1);"),
     ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
     ("widgets/HospitalW.qml", "hospitalResizeCube", "root.canNarrowHospital", "root.canWidenHospital", "root.stepHospitalWidth(-1);", "root.stepHospitalWidth(1);"),
     ("widgets/ApolloHubW.qml", "hubResizeCube", "hub.resizeLevel > 0", "hub.resizeLevel < hub.resizeSteps.length - 1", "hub.stepWindowSize(-1);", "hub.stepWindowSize(1);"),
@@ -27,7 +26,7 @@ CONTROLS = (
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
 )
 # Trash keeps its compact 28px cube; every other host uses the stock 34px.
-COMPACT_WIDTHS = {"modules/Trash.qml": "width: 28"}
+COMPACT_WIDTHS = {}
 
 
 def block_at_id(source, ident):
@@ -162,6 +161,13 @@ assert "ResizeCubeButton {" not in tasks
 assert "TasksChassisPolicy.levels.map" in tasks
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in tasks
 assert "TasksChassisPolicy.levels.indexOf(level) < 0" in tasks
+
+trash = (ROOT / "modules/Trash.qml").read_text(encoding="utf-8")
+assert "managed: true" in trash
+assert "ResizeCubeButton {" not in trash
+assert "sizeOptions: trashLauncher.chassisSizes.map" in trash
+assert "onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)" in trash
+assert "chassisSizes.indexOf(level) < 0" in trash
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

@@ -25,7 +25,6 @@ assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
     ("Git", GIT), ("Hospital", HOSPITAL),
-    ("Trash", TRASH),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
     assert "onReloadRequested:" in source, name
@@ -135,10 +134,11 @@ assert "return refresh(false, true);" in trash_refresh
 assert "receipt = \"\"" not in trash_refresh
 for forbidden in ("burn(", "burnAll(", "runBurn(", "moveToTrash(", "hospitalRestore."):
     assert forbidden not in trash_refresh
-assert "id: trashHeaderRow" in TRASH
-assert "trashHeaderReloadButton.width" in TRASH
-# Five siblings after the Tesseract replaced the size pair: four spacings.
-assert "trashHeaderRow.spacing * 4" in TRASH
+assert "managed: true" in TRASH
+assert "reloadSupported: true" in TRASH
+assert "onManagedReloadRequested: trashLauncher.refreshVisibleInventory()" in TRASH
+assert "ReloadButton {" not in TRASH
+assert "id: trashLiveIndicator" in TRASH
 
 # Camera: read-only status and existing gallery inventory only. Never
 # auto-take a screenshot, open Zoom or mutate cleanup/Trash marks.

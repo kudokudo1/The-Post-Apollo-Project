@@ -155,12 +155,13 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn("usableHeight - fullHeightReserve", TRASH)
         self.assertNotIn("usableHeight - 120", TRASH)
         # One Tesseract replaced the down/up pair; each direction keeps its limit.
-        self.assertIn("managementEnabled: true", TRASH)
-        self.assertIn("onResizeStepRequested: (delta) => {", TRASH)
-        self.assertIn("if (delta > 0 && canGrow)", TRASH)
-        self.assertIn("if (delta < 0 && canShrink)", TRASH)
-        self.assertIn("trashLauncher.stepChassis(-1);", TRASH)
-        self.assertIn("trashLauncher.stepChassis(1);", TRASH)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("managed: true", TRASH)
+        self.assertNotIn("ResizeCubeButton {", TRASH)
+        self.assertIn("onResizeStepRequested: delta => root.stepSize(delta)", chrome)
+        self.assertIn("sizeOptions: trashLauncher.chassisSizes.map", TRASH)
+        self.assertIn("onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)", TRASH)
+        self.assertIn("chassisSizes.indexOf(level) < 0", TRASH)
         self.assertIn("WindowPanelFrame {", TRASH)
         self.assertIn("readonly property bool burnWarning:", TRASH)
         self.assertIn('confirmMode !== "" || pendingAction === "burn"', TRASH)
@@ -178,10 +179,9 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn('readonly property color liveColor:', TRASH)
         self.assertIn('liveLabel === "LIVE" ? Colors.omnitrix', TRASH)
         self.assertIn('liveLabel === "STALE" ? Colors.red', TRASH)
-        self.assertLess(TRASH.index('id: trashResizeCube'),
-                        TRASH.index('id: trashLiveIndicator'))
-        self.assertLess(TRASH.index('id: trashLiveIndicator'),
-                        TRASH.index('id: closeTrashButton'))
+        self.assertIn("managedHeaderExtras: Component {", TRASH)
+        self.assertIn("managedBodyItem: trashBody", TRASH)
+        self.assertIn("parent: trashMenu.managedBodyHost", TRASH)
         self.assertIn("border.color: trashLauncher.liveColor", TRASH)
 
     def test_auto_refresh_on_open_and_bounded_safe_live_poll(self):
@@ -486,10 +486,10 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertNotIn('onLeftClicked: trashLauncher.confirmResearchBurn()', TRASH)
 
     def test_finance_red_close_button_family_and_no_destructive_shortcut(self):
-        self.assertIn('CloseButton {', TRASH)
-        self.assertIn('id: closeTrashButton', TRASH)
-        self.assertIn('width: 30', TRASH)
-        self.assertIn('onCloseRequested: trashLauncher.toggle()', TRASH)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertNotIn('CrossCloseButton {', TRASH)
+        self.assertEqual(chrome.count('CrossCloseButton {'), 1)
+        self.assertIn('onManagedCloseRequested: trashLauncher.toggle()', TRASH)
         for value in (
             'label: "×"', 'destructive: false',
             'idleFillColor: Colors.black', 'hoverFillColor: Colors.yellow',
@@ -527,7 +527,7 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn("event.key === Qt.Key_Escape", TRASH)
         self.assertIn("trashLauncher.menuOpen = false", TRASH)
         self.assertIn('label: "×"', CLOSE)
-        self.assertIn('text: "TRASH++ // " + trashLauncher.activeMode.toUpperCase()', TRASH)
+        self.assertIn('widgetHeading: "TRASH++ // " + trashLauncher.activeMode.toUpperCase()', TRASH)
         self.assertIn('Quickshell.shellPath("scripts/trash/trash_cli.py")', TRASH)
         self.assertIn('stdout: StdioCollector {', TRASH)
         self.assertIn("function consume(raw)", TRASH)

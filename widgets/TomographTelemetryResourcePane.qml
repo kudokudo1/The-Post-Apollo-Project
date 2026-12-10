@@ -96,6 +96,37 @@ Item {
                             }
                         }
                     }
+                    GohuText {
+                        width: parent.width
+                        text: "EXECUTION EVIDENCE // OWNER-LIFETIME COUNTERS"
+                        color: Colors.magenta
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    GohuText {
+                        width: parent.width
+                        readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
+                        text: "CENSUS / MINI TICKETS ISSUED // "+(evidence ? evidence.historyTicketsIssued : "--")
+                        color: Colors.cyan
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    GohuText {
+                        width: parent.width
+                        readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
+                        text: "COMPLETION DIAGNOSTIC // "+(!evidence ? "UNKNOWN" : evidence.completionProbeEnabled ? "ENABLED" : "DISABLED")
+                        color: Colors.white
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    GohuText {
+                        width: parent.width
+                        readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
+                        text: "INSTRUMENTED CALLBACKS // "+(evidence && evidence.completionCallbacksObserved!==null ? evidence.completionCallbacksObserved : "--")
+                        color: Colors.cyan
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
                     Repeater {
                         model: ["snapshot","mini","detail"]
                         delegate: Column {

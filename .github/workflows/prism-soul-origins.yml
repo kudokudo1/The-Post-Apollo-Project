@@ -9,6 +9,7 @@ on:
       - 'widgets/PrismKnowledgeReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
       - 'services/prism/SoulOrigins.js'
+      - 'services/knowledge/DocumentOutline.js'
       - 'tests/components/test_prism_soul_origins.cjs'
       - '.github/workflows/prism-soul-origins.yml'
   push:
@@ -21,6 +22,7 @@ on:
       - 'widgets/PrismKnowledgeReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
       - 'services/prism/SoulOrigins.js'
+      - 'services/knowledge/DocumentOutline.js'
       - 'tests/components/test_prism_soul_origins.cjs'
       - '.github/workflows/prism-soul-origins.yml'
 permissions:

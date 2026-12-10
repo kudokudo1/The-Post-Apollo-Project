@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../components"
 import "../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
+import "../services/knowledge/DocumentOutline.js" as Outline
 
 // Read-only local documents. No automatic snapshot creation or network access.
 Item {
@@ -21,6 +22,31 @@ Item {
     property string revision: ""
     property string body: ""
     property bool rawSource: false
+    property bool outlineOpen: false
+    readonly property var documentOutline: visible && outlineOpen && selectedId !== "" && integrity === "VERIFIED BY SNAPSHOT READER"
+        ? Outline.outline(body) : ({rows: [], truncated: false})
+    function toggleOutline() {
+        if (busy || !selectedId || integrity !== "VERIFIED BY SNAPSHOT READER") return;
+        outlineOpen = !outlineOpen;
+        navigation.flickable.cancelFlick();
+        navigation.flickable.contentY = 0;
+    }
+    // Exact source offsets are independent of Qt rich-text normalization.
+    // Heading navigation deliberately opens raw source, not a guessed match.
+    function jumpToHeading(row) {
+        if (!visible || busy || !outlineOpen || integrity !== "VERIFIED BY SNAPSHOT READER" || !documentOutline.rows.some(r => r.line === row.line && r.offset === row.offset)) return;
+        rememberPosition();
+        rawSource = true;
+        const key = positionKey(true), epoch = ++readingEpoch;
+        reading.flickable.cancelFlick();
+        Qt.callLater(function() {
+            if (!library.visible || library.busy || library.readingEpoch !== epoch || library.positionKey(library.rawSource) !== key || !library.rawSource || library.integrity !== "VERIFIED BY SNAPSHOT READER") return;
+            // QTextDocument normalizes CRLF and CR to a single paragraph separator.
+            const offset = library.body.slice(0, row.offset).replace(/\r\n/g, "\n").length;
+            const rect = prose.positionToRectangle(Math.min(offset, prose.length));
+            reading.flickable.contentY = Math.min(Math.max(0, rect.y), Math.max(0, reading.contentExtent - reading.height));
+        });
+    }
     // Session-only reading positions: identity + pinned revision + view mode.
     // No document contents or persistent writes in the position bank.
     property var readingPositions: ({})
@@ -129,6 +155,7 @@ Item {
         if (busy || worker.running || !doc || !documents.some(function(d) { return d.id === doc.id && d.revision === doc.revision; })) return;
         rememberPosition();
         ++readingEpoch;
+        outlineOpen = false;
         selectedId = doc.id;
         revision = doc.revision;
         body = "";
@@ -176,6 +203,7 @@ Item {
             ++readingEpoch;
             body = "";
             rawSource = false;
+            outlineOpen = false;
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
@@ -266,6 +294,7 @@ Item {
                     library.selectedId = "";
                     library.revision = "";
                     library.rawSource = false;
+                    library.outlineOpen = false;
                     library.start("list", []);
                 }
             }
@@ -292,8 +321,45 @@ Item {
             id: choices
             width: Math.max(0, navigation.width - navigation.contentGutter)
             spacing: 6
+            ActionButton {
+                width: choices.width
+                height: 32
+                visible: library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
+                label: library.outlineOpen ? "DOCUMENTS" : "TREE OF FILE"
+                labelPixelSize: 10
+                labelFontSizeMode: Text.HorizontalFit
+                labelMinimumPixelSize: 8
+                accentColor: Colors.magenta
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.toggleOutline()
+            }
+            GohuText {
+                width: choices.width
+                visible: library.outlineOpen
+                text: library.documentOutline.truncated ? "FIRST 512 HEADINGS // RAW JUMP" : library.documentOutline.rows.length ? "SELECT HEADING // RAW JUMP" : "NO SUPPORTED HEADINGS"
+                color: Colors.orange
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
             Repeater {
-                model: library.documents
+                model: library.outlineOpen ? library.documentOutline.rows : []
+                delegate: ActionButton {
+                    required property var modelData
+                    x: Math.min(30, modelData.depth * 6)
+                    width: Math.max(0, choices.width - x)
+                    height: 38
+                    label: "H" + modelData.level + " // " + modelData.title.replace(/</g, "‹").replace(/>/g, "›")
+                    labelPixelSize: 10
+                    labelFontSizeMode: Text.HorizontalFit
+                    labelMinimumPixelSize: 8
+                    accentColor: Colors.cyan
+                    acceptedButtons: Qt.LeftButton
+                    Accessible.name: "Line " + modelData.line + ": " + modelData.title
+                    onLeftClicked: library.jumpToHeading(modelData)
+                }
+            }
+            Repeater {
+                model: library.outlineOpen ? [] : library.documents
                 delegate: ActionButton {
                     required property var modelData
                     width: choices.width

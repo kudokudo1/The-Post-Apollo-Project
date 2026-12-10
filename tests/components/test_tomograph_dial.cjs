@@ -115,3 +115,41 @@ test("time view is demand loaded and its clock does not sample owners",()=>{
     assert.match(t,/History.timeHistory\(bank,filter,nowMs,windowMs\)/);
     assert.doesNotMatch(t,/Process\s*\{|FileView\s*\{|Quickshell.Io/);
 });
+
+test("graph identities are independent of report arrivals and display clock",()=>{
+    const b=p.create(), ids=Array.from(p.channelIds("ALL"));
+    assert.equal(ids.length,32);
+    assert.equal(new Set(ids).size,32);
+    assert.deepEqual(Array.from(p.channelIds("SOUND")),["soundBusy","soundLoaded"]);
+    assert.equal(p.graphTrack(p.timeHistory(b,"SOUND",5000,5000),"soundLoaded").segments.length,0);
+    p.append(b,"soundLoaded",true,1000);
+    assert.deepEqual(Array.from(p.channelIds("ALL")),ids);
+    const t=read("widgets/TomographActivityTimeline.qml");
+    assert.match(t,/model: root.channelIds/);
+    assert.match(t,/channelIds: History.channelIds\(filter\)/);
+    assert.doesNotMatch(t,/model: root.tracks/);
+    assert.match(t,/TracePaint.drawSegments/);
+    assert.match(t,/renderStrategy: Canvas.Immediate/);
+});
+test("time graph uses explicit step points and never fills unknown gaps",()=>{
+    const b=p.create();
+    p.append(b,"soundBusy",false,1000);
+    p.append(b,"soundBusy",true,2000);
+    const m=p.timeHistory(b,"SOUND",4000,4000);
+    const runs=p.graphRuns(p.graphTrack(m,"soundBusy"),0,4000,100,30);
+    assert.equal(runs[0].points[0].x,25);
+    assert.equal(runs[0].points[0].y,26);
+    assert.equal(runs[1].points[0].x,50);
+    assert.equal(runs[1].points[0].y,26);
+    assert.equal(runs[1].points[1].x,50);
+    assert.equal(runs[1].points[1].y,4);
+    assert.equal(runs[1].points[2].x,100);
+    assert.equal(p.graphRuns(p.graphTrack(m,"soundLoaded"),0,4000,100,30).length,0);
+    const n=p.create();
+    p.append(n,"connectionsPublicSources",2,1000);
+    p.append(n,"connectionsPublicSources",4,2000);
+    const v=p.timeHistory(n,"CONNECT",4000,4000);
+    const numeric=p.graphRuns(p.graphTrack(v,"connectionsPublicSources"),0,4000,100,30);
+    assert.equal(numeric[0].points[0].y,15);
+    assert.equal(numeric[1].points[1].y,4);
+});

@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../services/tomograph/ActivityHistory.js" as History
+import "appcontrol/GraphTracePaint.js" as TracePaint
 
 // Display clock only: never samples or activates a monitored owner.
 Item {
@@ -16,7 +17,7 @@ Item {
         const observedRevision = revision;
         return History.timeHistory(bank,filter,nowMs,windowMs);
     }
-    readonly property var tracks: History.timeTracks(model)
+    readonly property var channelIds: History.channelIds(filter)
     Timer {
         interval: 1000
         repeat: true
@@ -70,16 +71,17 @@ Item {
             width: Math.max(0,parent.width-22)
             spacing: 3
             Repeater {
-                model: root.tracks
+                model: root.channelIds
                 delegate: Item {
                     id: track
-                    required property var modelData
+                    required property string modelData
+                    readonly property var channel: History.graphTrack(root.model,modelData)
                     width: rows.width
-                    height: 39
+                    height: 65
                     GohuText {
                         width: parent.width
                         height: 15
-                        text: track.modelData.id ? History.channelLabel(track.modelData.id) : track.modelData.lane+" // UNKNOWN"
+                        text: History.channelLabel(track.modelData) + " // " + (track.channel.segments.length ? String(track.channel.segments[track.channel.segments.length-1].value) || "NO ISSUE" : "UNKNOWN")
                         font.pixelSize: 10
                         color: Colors.magenta
                         elide: Text.ElideRight
@@ -88,7 +90,10 @@ Item {
                         id: rail
                         y: 16
                         width: parent.width
-                        height: 20
+                        height: 46
+                        renderTarget: Canvas.Image
+                        renderStrategy: Canvas.Immediate
+                        antialiasing: true
                         onAvailableChanged: if(available) requestPaint()
                         onWidthChanged: requestPaint()
                         Connections {
@@ -98,7 +103,7 @@ Item {
                         }
                         Connections {
                             target: track
-                            function onModelDataChanged() { rail.requestPaint() }
+                            function onChannelChanged() { rail.requestPaint() }
                         }
                         onPaint: {
                             const c=getContext("2d");
@@ -106,15 +111,20 @@ Item {
                             const span=root.model.end-root.model.start;
                             if(span<=0||width<=0)return;
                             const x=t=>Math.max(0,Math.min(width,(t-root.model.start)/span*width));
-                            c.strokeStyle="#555555";
-                            for(let i=0;i<width;i+=7)c.fillStyle="#555555",c.fillRect(i,9,3,1);
-                            for(const seg of track.modelData.segments){
-                                const a=x(seg.from),b=x(seg.to);
-                                c.fillStyle=seg.value===false?"#888888":seg.value===true?Colors.magenta:Colors.cyan;
-                                c.fillRect(a,seg.value===false?12:5,Math.max(1,b-a),seg.value===false?2:5);
+                            // Same grid and capsule trace painter as CPU++/AppControl.
+                            c.globalAlpha=0.13;
+                            c.fillStyle=Colors.cyan;
+                            for(let i=1;i<=3;i++)c.fillRect(0,height*i/4,width,1);
+                            c.globalAlpha=1;
+                            c.fillStyle="#555555";
+                            for(let i=0;i<width;i+=7)c.fillRect(i,height/2,3,1);
+                            const runs=History.graphRuns(track.channel,root.model.start,root.model.end,width,height);
+                            for(const run of runs){
+                                const color=run.value===false?"#888888":run.value===true?Colors.magenta:Colors.cyan;
+                                TracePaint.drawSegments(c,run.points,color,6,2,0.20);
                             }
                             for(const mark of root.model.marks){
-                                if(mark.id!==track.modelData.id)continue;
+                                if(mark.id!==track.modelData)continue;
                                 c.fillStyle=mark.sequence===root.selectedSequence?Colors.yellow:Colors.white;
                                 c.fillRect(Math.min(width-1,x(mark.atMs)),2,1,16);
                             }
@@ -122,8 +132,8 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: mouse => {
-                                if(width<=0||!track.modelData.id)return;
-                                const seq=History.timePick(root.model,track.modelData.id,mouse.x/width,6/width);
+                                if(width<=0||!track.modelData)return;
+                                const seq=History.timePick(root.model,track.modelData,mouse.x/width,6/width);
                                 if(seq)root.eventRequested(seq);
                             }
                         }

@@ -221,3 +221,32 @@ function timeTracks(model) {
 function channelLabel(id) {
     return id.replace(/([a-z0-9])([A-Z])/g,"$1 $2").toUpperCase();
 }
+
+ // Fixed channel identities are independent of data updates and time windows.
+function channelIds(filter) {
+    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+}
+function graphTrack(model,id) {
+    const t=model.tracks.find(t=>t.id===id);
+    return t || {id,lane:serviceFor(id),segments:[]};
+}
+// Explicit time geometry; retain missing intervals and exact step transitions.
+// Strings are categorical reports, never invented numerical values.
+function graphRuns(track,start,end,width,height) {
+    if (!(end>start && width>0 && height>6)) return [];
+    const segments=track.segments;
+    const numbers=segments.filter(s=>typeof s.value==="number").map(s=>s.value);
+    const max=Math.max(1,...numbers);
+    const x=t=>Math.max(0,Math.min(width,(t-start)/(end-start)*width));
+    const y=v=>typeof v==="boolean" ? (v?4:height-4) : typeof v==="number" ? height-4-v/max*(height-8) : height/2;
+    const runs=[];
+    for(let i=0;i<segments.length;i++){
+        const s=segments[i], prev=segments[i-1];
+        const points=[];
+        if(prev && prev.to===s.from && typeof s.value!=="string" && typeof prev.value!=="string")
+            points.push({x:x(s.from),y:y(prev.value)});
+        points.push({x:x(s.from),y:y(s.value)},{x:x(s.to),y:y(s.value)});
+        runs.push({points,value:s.value});
+    }
+    return runs;
+}

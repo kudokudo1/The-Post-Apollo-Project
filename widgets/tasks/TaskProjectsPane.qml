@@ -225,7 +225,7 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "LOCAL PROJECTS // " + projectsPane.projects.length + " / 30"
             color: Colors.magenta
@@ -261,7 +261,7 @@ Item {
                     enabled: projectsPane.writable
                     onAccepted: projectsPane.createProject()
                 }
-                GohuText {
+                TaskGlowText {
                     anchors.centerIn: parent
                     visible: !newProjectInput.activeFocus && newProjectInput.text.length === 0
                     text: "NEW PROJECT NAME"
@@ -281,7 +281,7 @@ Item {
                 onLeftClicked: projectsPane.createProject()
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             height: 18
             font.pixelSize: 9
@@ -322,7 +322,7 @@ Item {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         id: selectedLabel
         anchors.top: projectList.bottom
         anchors.topMargin: 8
@@ -432,7 +432,7 @@ Item {
                 projectsPane.feedback = "DELETE CANCELED";
             }
         }
-        GohuText {
+        TaskGlowText {
             width: Math.max(20, parent.width - deleteProjectButton.width
                             - (cancelDeleteButton.visible ? cancelDeleteButton.width : 0)
                             - 2 * parent.spacing)
@@ -464,7 +464,7 @@ Item {
             width: taskList.width
             height: 48
 
-            GohuText {
+            TaskGlowText {
                 anchors.left: parent.left
                 anchors.right: assignButton.left
                 anchors.rightMargin: 5
@@ -475,7 +475,7 @@ Item {
                 text: row.modelData.title
                 elide: Text.ElideRight
             }
-            GohuText {
+            TaskGlowText {
                 anchors.left: parent.left
                 anchors.right: assignButton.left
                 anchors.rightMargin: 5
@@ -515,7 +515,7 @@ Item {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: taskList
         visible: projectsPane.tasks.length === 0
         width: parent.width

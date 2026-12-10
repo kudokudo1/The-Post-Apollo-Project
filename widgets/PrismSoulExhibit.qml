@@ -1,6 +1,5 @@
 import QtQuick
 import "../components"
-import "../services/prism/SoulSC10J.js" as Motion
 
 // Local artwork inspection only. No desktop cursor or external process.
 Column {
@@ -12,13 +11,16 @@ Column {
     readonly property int frameCount: 78
     readonly property real sampleHeight: Math.min(168, Math.max(0, width - 16) * 112 / 88)
     readonly property bool playing: visible && animationEnabled
-    function frameSource(index) {
-        return "data:image/svg+xml;base64," + Qt.btoa(Motion.frame(index / frameCount));
-    }
+    // The immutable vector atlas is decoded once per mounted exhibit.
+    // Playback changes only its offset inside a one-cell clip.
+    readonly property int atlasColumns: 13
+    readonly property int atlasRows: 6
+    readonly property bool atlasReady: atlas.status === Image.Ready
+    readonly property bool playbackActive: playing && atlasReady
     Timer {
         interval: 33
         repeat: true
-        running: exhibit.playing
+        running: exhibit.playbackActive
         onTriggered: exhibit.frameIndex = (exhibit.frameIndex + 1) % exhibit.frameCount
     }
     SectionFrame {
@@ -28,17 +30,26 @@ Column {
         borderColor: Colors.cyan
         radius: 0
         inset: 8
-        Image {
-            objectName: "prismSoulSC10JSample"
+        Item {
+            id: cell
+            objectName: "prismSoulSC10JViewport"
             anchors.centerIn: parent
             height: exhibit.sampleHeight
             width: height * 88 / 112
-            sourceSize.width: Math.ceil(width)
-            sourceSize.height: Math.ceil(height)
-            fillMode: Image.PreserveAspectFit
-            cache: false
-            asynchronous: false
-            source: exhibit.frameSource(exhibit.frameIndex)
+            clip: true
+            Image {
+                id: atlas
+                objectName: "prismSoulSC10JSample"
+                width: cell.width * exhibit.atlasColumns
+                height: cell.height * exhibit.atlasRows
+                x: -(exhibit.frameIndex % exhibit.atlasColumns) * cell.width
+                y: -Math.floor(exhibit.frameIndex / exhibit.atlasColumns) * cell.height
+                sourceSize: Qt.size(1716, 1008)
+                fillMode: Image.Stretch
+                cache: false
+                asynchronous: true
+                source: Qt.resolvedUrl("../assets/prism/soul-sc10j-atlas.svg")
+            }
         }
     }
     ActionButton {

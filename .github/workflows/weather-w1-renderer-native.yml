@@ -20,7 +20,7 @@ jobs:
       - name: Install disposable Qt runtime
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 python3 python3-pil coreutils
+          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 qml6-module-qtquick-effects python3 python3-pil coreutils xvfb xauth libgl1-mesa-dri
       - uses: actions/checkout@v4
       - name: Render actual condition component
         shell: bash
@@ -51,6 +51,14 @@ jobs:
                   crop = im.crop((x,y,x+size,y+size))
                   assert len(crop.getcolors(maxcolors=1000000)) > 4, (size,i,"blank")
           PY
+          # The offscreen software pass preserves fallback coverage. Exercise
+          # actual RGB shader effects separately with Mesa on a disposable X server.
+          rc=0
+          timeout --signal=TERM --kill-after=3s 40s xvfb-run -a env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 quickshell --no-color -p "$work/config/shell.qml" >/tmp/weather-w1-renderer-gpu.log 2>&1 || rc=$?
+          /usr/bin/cat /tmp/weather-w1-renderer-gpu.log
+          test "$rc" -eq 0
+          /usr/bin/grep -F "W1_NATIVE_RGB_GLOW_PASS" /tmp/weather-w1-renderer-gpu.log
+          /usr/bin/grep -F "W1_RESIZE_PASS" /tmp/weather-w1-renderer-gpu.log
       - name: Preserve renderer evidence
         if: always()
         uses: actions/upload-artifact@v4

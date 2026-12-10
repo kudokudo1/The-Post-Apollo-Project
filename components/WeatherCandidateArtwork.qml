@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "../services/weather/WeatherCandidatePolicy.js" as CandidatePolicy
 
 // Presentation-only opt-in preview. Legacy siblings remain authoritative
@@ -35,6 +36,36 @@ Item {
         && semanticGlow.status === Image.Ready
     readonly property bool attenuatedStars: ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"].indexOf(candidate) !== -1
     visible: available
+    // RGB-preserving native blur, never a single-color shadow of the
+    // filled artwork. Existing SVG halos remain the software fallback.
+    readonly property bool nativeGlowEnabled: !dockArtwork && available
+        && visible && Window.window !== null
+        && GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property real nativeGlowStrength: 0.9
+    readonly property real nativeGlowBlur: Math.max(0.18,Math.min(0.65,width/220))
+    readonly property bool nativeGlowReady: nativeStarHalo.item !== null
+        && nativeConditionHalo.item !== null
+        && (!compositeNight || nativeMoonHalo.item !== null)
+
+    component InkHalo: MultiEffect {
+        property Item safeSource: null
+        readonly property bool sourceAttached: safeSource !== null
+            && safeSource.Window.window !== null
+        source: sourceAttached ? safeSource : null
+        visible: sourceAttached
+        blurEnabled: true
+        blurMax: 16
+        blur: artwork.nativeGlowBlur
+        opacity: artwork.nativeGlowStrength
+        autoPaddingEnabled: true
+    }
+
+    Loader {
+        id: nativeStarHalo
+        anchors.fill: starGlow
+        active: artwork.nativeGlowEnabled && starGlow.status === Image.Ready
+        sourceComponent: InkHalo { safeSource: starGlow }
+    }
     // White halo is a separate vector plane behind the original drawing.
     // The original foreground masks/occlusion and semantic inks stay intact.
     Image {
@@ -64,6 +95,13 @@ Item {
         visible: artwork.compositeNight && artwork.available
         scale: 0.78
         transform: Translate { x: -artwork.width * 0.13; y: -artwork.height * 0.14 }
+        Loader {
+            id: nativeMoonHalo
+            anchors.fill: nightMoonGlow
+            active: artwork.nativeGlowEnabled && artwork.compositeNight
+                && nightMoonGlow.status === Image.Ready
+            sourceComponent: InkHalo { safeSource: nightMoonGlow }
+        }
         Image {
             id: nightMoonGlow
             anchors.fill: parent
@@ -82,6 +120,14 @@ Item {
         }
     }
     // Original-color halo: no tinting of either the stars or the condition.
+    Loader {
+        id: nativeConditionHalo
+        anchors.fill: semanticGlow
+        scale: artwork.compositeNight ? 0.78 : 1
+        transform: Translate { x: artwork.compositeNight ? artwork.width * 0.10 : 0; y: artwork.compositeNight ? artwork.height * 0.12 : 0 }
+        active: artwork.nativeGlowEnabled && semanticGlow.status === Image.Ready
+        sourceComponent: InkHalo { safeSource: semanticGlow }
+    }
     Image {
         id: semanticGlow
         anchors.fill: parent

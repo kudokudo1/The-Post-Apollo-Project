@@ -320,3 +320,17 @@ test("weather resize never changes the requested SVG raster dimensions", () => {
     assert.match(native,/LEGACY_FALLBACK_DURING_RESIZE/);
     assert.match(native,/W1_RESIZE_PASS/);
 });
+
+test("menu native glow preserves RGB and never samples dark cloud interiors", () => {
+    const renderer=fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.match(renderer,/component InkHalo: MultiEffect/);
+    assert.match(renderer,/source: sourceAttached \? safeSource : null/);
+    assert.match(renderer,/safeSource.Window.window !== null/);
+    assert.match(renderer,/nativeGlowEnabled: !dockArtwork && available/);
+    assert.match(renderer,/GraphicsInfo.api !== GraphicsInfo.Software/);
+    for (const layer of ["starGlow","semanticGlow","nightMoonGlow"])
+        assert.ok(renderer.includes("sourceComponent: InkHalo { safeSource: "+layer+" }"));
+    assert.doesNotMatch(renderer,/safeSource: image\b/);
+    const full=fs.readFileSync("widgets/weather/StationWeatherInstrumentTerminal.qml","utf8");
+    assert.match(full,/requestedVisible: terminal.currentReady && !w1Artwork0.available/);
+});

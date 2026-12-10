@@ -1798,23 +1798,34 @@ PanelWindow {
         // Preserve that visual balance instead of adding a second outer aura.
         glowVisible: false
 
-        // DW6p: only the native chat workspace currently owns the full
-        // input surface. External docking and PHONE keep their original
-        // compositor-aligned geometry, and companion sheets stay unchanged.
+        // DW7b: only a locally owned surface may reserve the header.
+        // An external docked actor and PHONE must keep the full original
+        // compositor rectangle. Settings has its own workspace parent.
         readonly property bool nativeChromeActive: messagingWindow.menuOpen
-            && messagingWindow.nativeChatSelected && !messagingWindow.externalSelected
-            && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
+            && !messagingWindow.externalSelected
+            && !appSelector.settingsOpen && !appSelector.phoneOpen
+            && (appSelector.publisherOpen || messagingWindow.nativeChatSelected
+                || (messagingWindow.providerAccessSelected && !messagingWindow.providerWebOpen))
         readonly property int nativeHeaderHeight: nativeChromeActive ? 56 : 0
+        onNativeChromeActiveChanged: if (!nativeChromeActive) {
+            // A hidden contextual menu must not reappear on returning from
+            // an external actor. Do not destroy the managed loader.
+            for (let attempt = 0; attempt < 8; ++attempt) {
+                if (!dismissMenus()) break;
+            }
+        }
         managed: true
         managedChrome.visible: nativeChromeActive
         managedChrome.z: 20
         widgetName: "Messaging"
-        widgetHeading: "SOCIAL // " + (messagingWindow.activeAppIndex === 2 ? "TELEGRAM" : "SESSIONS")
+        widgetHeading: "SOCIAL // " + (appSelector.publisherOpen ? "PUBLISHER"
+            : messagingWindow.providerAccessSelected ? "PROVIDER ACCESS"
+            : messagingWindow.activeAppIndex === 2 ? "TELEGRAM" : "SESSIONS")
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.cyan
         managedCloseAccessibleName: "Close Social"
-        soulExplanation: "The native workspace displays existing conversations. Provider access and message sending remain controlled by the existing adapters."
-        prismExplanation: "The shared header belongs to the native conversation surface. External windows retain compositor-owned geometry."
+        soulExplanation: "Local conversations, provider access and Publisher retain their existing owner actions. Selection does not grant provider or message authority."
+        prismExplanation: "The shared header belongs to locally owned surfaces. External windows and PHONE retain compositor-owned geometry."
         currentSize: "sway"
         sizeOptions: [{ id: "sway", label: "SWAY MANAGED" }]
         onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false
@@ -1846,6 +1857,12 @@ PanelWindow {
                 if (!messagingWindow.menuOpen)
                     return;
 
+                if (event.key === Qt.Key_Escape && messagingContent.nativeChromeActive
+                        && messagingContent.dismissMenus()) {
+                    event.accepted = true;
+                    return;
+                }
+
                 // The in-rail settings sheet is not an application.
                 // Escape returns to the app rail; other keys must not invisibly
                 // activate apps while their buttons are hidden.
@@ -1864,12 +1881,6 @@ PanelWindow {
                 if (appSelector.publisherOpen) {
                     if (event.key === Qt.Key_Escape)
                         appSelector.publisherOpen = false;
-                    event.accepted = true;
-                    return;
-                }
-
-                if (event.key === Qt.Key_Escape && messagingContent.nativeChromeActive
-                        && messagingContent.dismissMenus()) {
                     event.accepted = true;
                     return;
                 }
@@ -2136,9 +2147,9 @@ PanelWindow {
         PublisherUi.PublisherPane {
             id: publisherPane
             x: messagingWindow.appSelectorWidth
-            y: 0
+            y: messagingContent.nativeHeaderHeight
             width: Math.max(1, messagingContent.width - x)
-            height: messagingContent.height
+            height: Math.max(0, messagingContent.height - y)
             visible: messagingWindow.menuOpen && appSelector.publisherOpen
                      && !appSelector.settingsOpen && !appSelector.phoneOpen
             z: 8
@@ -2254,9 +2265,9 @@ PanelWindow {
             backendMode: messageRouter.accessBackendMode
             backendDetail: messageRouter.accessBackendDetail
             x: messagingWindow.appSelectorWidth
-            y: 0
+            y: messagingContent.nativeHeaderHeight
             width: Math.max(1, messagingContent.width - x)
-            height: messagingContent.height
+            height: Math.max(0, messagingContent.height - y)
             visible: messagingWindow.menuOpen && !appSelector.settingsOpen
                      && !appSelector.phoneOpen && !appSelector.publisherOpen
                      && messagingWindow.providerAccessSelected

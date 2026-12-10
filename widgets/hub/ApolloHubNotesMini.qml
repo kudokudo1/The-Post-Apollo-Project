@@ -932,12 +932,17 @@ Item {
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: "GohuFont 11 Nerd Font Mono"
                 font.pixelSize: 12
-                color: Colors.white
+                color: Colors.magenta
+                cursorVisible: activeFocus
+                cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
+                selectionColor: Colors.yellow
+                selectedTextColor: Colors.black
                 selectByMouse: true
                 maximumLength: 160
                 clip: true
                 onAccepted: notesMini.runAsyncSearch()
             }
+            AnimatedTextCursor { input: searchInput }
             TextHashGlow {
                 safeSource: searchInput.visible && searchInput.text.length > 0 ? searchInput : null
                 foregroundColor: searchInput.color
@@ -1357,6 +1362,7 @@ Item {
             NotesGlowAction {
                 width: 64; height: parent.height
                 label: notesMini.openedFavorite ? "★ TAGS" : "☆ TAGS"
+                accentColor: Colors.magenta
                 available: !notesMini.visualSectionOpen && notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
                 onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
             }
@@ -1409,7 +1415,7 @@ Item {
             NotesGlowAction {
                 visible: notesMini.todoStore!==null && notesMini.previewMode &&
                     (notesMini.taskTransferFeedback==="TASKS CREATED" || notesMini.taskTransferFeedback==="ALREADY IN TASKS")
-                width: 104; height: 28; label: "OPEN TASKS"; accentColor: Colors.yellow; labelPixelSize: 12
+                width: 104; height: 28; label: "OPEN TASKS"; accentColor: Colors.green; labelPixelSize: 12
                 onLeftClicked: notesMini.openImportedTasks()
             }
             NotesGlowText {
@@ -1661,13 +1667,18 @@ Item {
                         id: linkSearchInput
                         anchors.fill: parent
                         anchors.margins: 4
-                        color: Colors.white
+                        color: Colors.magenta
+                        cursorVisible: activeFocus
+                        cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
+                        selectionColor: Colors.yellow
+                        selectedTextColor: Colors.black
                         maximumLength: 160
                         selectByMouse: true
                         clip: true
                         onAccepted: notesMini.refreshRelations(0)
                         Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
                     }
+                    AnimatedTextCursor { input: linkSearchInput }
                     TextHashGlow {
                         safeSource: linkSearchInput.visible && linkSearchInput.text.length > 0 ? linkSearchInput : null
                         foregroundColor: linkSearchInput.color
@@ -1739,6 +1750,7 @@ Item {
                         NotesGlowAction {
                             width: 48; height: 28
                             label: "OPEN"
+                            accentColor: Colors.green
                             labelPixelSize: 9
                             available: notesMini.writable && (modelData.outgoing || modelData.incoming)
                             onLeftClicked: notesMini.openRelatedNote(modelData.id)

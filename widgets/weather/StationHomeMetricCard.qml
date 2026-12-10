@@ -14,7 +14,7 @@ Rectangle {
     // one compact viewport. Does not alter HISTORY or regular HOME cards.
     property bool overviewDense: false
     property bool weatherResponsive: false
-    readonly property real weatherScale: Math.max(1, Math.min(2.3, height / 46, width / 105))
+    readonly property real weatherScale: Math.max(1, Math.min(1.12, height / 46, width / 105))
     readonly property real overviewExtra: Math.max(0, height - 55)
     readonly property Item contentItem: weatherResponsive ? responsiveContents : standardCardContents
     // Only canonical HOME SERVICES uses this fit-safe two-row instrument.
@@ -116,7 +116,7 @@ Rectangle {
         visible: card.weatherResponsive && !card.servicesCompact
         anchors.fill: parent
         anchors.margins: 2
-        spacing: Math.max(0, Math.floor((card.height-46)/24))
+        spacing: 0
         readonly property real textBudget: Math.max(1, height
             - (card.meterVisible ? 7 : 0)
             - spacing * ((card.meterVisible ? 1 : 0) + (card.detailText.length ? 1 : 0) + (card.footerText.length ? 1 : 0)))
@@ -132,7 +132,7 @@ Rectangle {
                 height: parent.height
                 text: card.title
                 color: card.accentColor
-                font.pixelSize: Math.min(Math.floor(10*card.weatherScale), Math.max(1,height-2))
+                font.pixelSize: Math.min(Math.floor(8*card.weatherScale), Math.max(1,height-2))
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
@@ -142,7 +142,7 @@ Rectangle {
                 height: parent.height
                 text: card.valueText
                 color: card.valueColor
-                font.pixelSize: Math.min(Math.floor(12*card.weatherScale),Math.max(1,height-1))
+                font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-1))
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
@@ -152,7 +152,7 @@ Rectangle {
             height: responsiveContents.lineHeight
             visible: text.length > 0
             text: card.detailText
-            font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-2))
+            font.pixelSize: Math.min(Math.floor(8*card.weatherScale),Math.max(1,height-2))
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -176,7 +176,7 @@ Rectangle {
             height: responsiveContents.lineHeight
             visible: text.length > 0
             text: card.footerText
-            font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-2))
+            font.pixelSize: Math.min(Math.floor(8*card.weatherScale),Math.max(1,height-2))
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }

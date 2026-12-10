@@ -52,7 +52,7 @@ test("W21 transfers full Weather NOW space to six forecast readings without repl
 });
 test("W21 fits Overview rail and supporting cards into compact and tall viewports",()=>{
   const budget=h=>{
-    const row=Math.max(46,Math.min(132,Math.floor(46+Math.max(0,h-300)*0.16),
+    const row=Math.max(46,Math.min(48,Math.floor(h*0.15),
                              Math.floor(Math.max(0,h-195)/2)));
     const railHeight=h<286?31:56;
     const summary=h-railHeight-2*row;
@@ -61,11 +61,11 @@ test("W21 fits Overview rail and supporting cards into compact and tall viewport
   for(const h of [275,300,500]){
     const a=budget(h);
     assert.equal(a.summary+2*a.row+a.railHeight,h);
-    assert.ok(a.row<=132);
+    assert.ok(a.row<=48);
     assert.ok(a.summary>=152);
   }
-  assert.equal(budget(500).row,78);
-  assert.ok(budget(500).summary>=280);
+  assert.equal(budget(500).row,48);
+  assert.ok(budget(500).summary>=340);
   assert.match(home,/weatherOverviewRail.height/);
   assert.match(overview,/compactDeficit: Math.max\(0,164-height\)/);
   assert.match(overview,/Math.max\(0,panel.compactDeficit-8\)/);
@@ -73,7 +73,7 @@ test("W21 fits Overview rail and supporting cards into compact and tall viewport
   assert.match(overview,/id: dayRainMeter/);
 });
 test("W21 makes Overview NOW art bigger, three-day art smaller, leaves lower data bars alone",()=>{
-  assert.match(overview,/Math.min\(112,47 \+ panel.expansion \* 0.40,/);
+  assert.match(overview,/Math.min\(112,47 \+ panel.expansion \* 0.37,/);
   assert.match(overview,/Math.min\(156,currentIcon.width \* 1.34\)/);
   assert.match(overview,/scale: 1.25/);
   assert.match(overview,/width: parent.width\*0.49-6/);

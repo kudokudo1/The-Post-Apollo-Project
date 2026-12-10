@@ -20,7 +20,7 @@ test("W22 NOW icon becomes smaller and moves toward center without losing origin
  assert.match(full,/currentPanel.height \* 1.08/);
  assert.match(full,/scale: 1.25/);
  assert.match(compact,/anchors.rightMargin: 18/);
- assert.match(compact,/Math.min\(112,47 \+ panel.expansion \* 0.40,/);
+ assert.match(compact,/Math.min\(112,47 \+ panel.expansion \* 0.37,/);
  assert.match(compact,/currentIcon.width \* 1.34/);
  assert.match(full,/terminal.sky.conditionState.icon/);
  assert.match(compact,/WeatherCyclePolicy.nightKind/);
@@ -49,7 +49,7 @@ test("W22 Weather and MAGICK Overview share the C44-style titled tab rail",()=>{
 });
 test("W22 title/gap stages do not remove one-page Weather Overview or lower card meters",()=>{
  function budget(h) {
-   const row=Math.max(46,Math.min(132,Math.floor(46+Math.max(0,h-300)*0.16),
+   const row=Math.max(46,Math.min(48,Math.floor(h*0.15),
                     Math.floor(Math.max(0,h-195)/2)));
    const railHeight=h<286?31:56;
    return {row,railHeight,summary:h-railHeight-2*row};
@@ -58,11 +58,11 @@ test("W22 title/gap stages do not remove one-page Weather Overview or lower card
    const v=budget(h);
    assert.equal(v.summary+v.railHeight+2*v.row,h);
    assert.ok(v.summary>=152);
-   assert.ok(v.row>=46 && v.row<=132);
+   assert.ok(v.row>=46 && v.row<=48);
  }
  assert.equal(budget(275).railHeight,31);
  assert.equal(budget(300).railHeight,56);
- assert.equal(budget(500).summary,288);
+ assert.equal(budget(500).summary,348);
  assert.match(home,/homeScroll.height - weatherOverviewRail.height/);
  assert.match(cards,/height: 7/);
  assert.match(compact,/panel.ratio\(hour.entry.chanceRain,100\)/);

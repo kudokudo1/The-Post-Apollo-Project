@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("widgets/FinanceW.qml", "financeResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "fullscreen"', "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/TasksW.qml", "tasksResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "large"', "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/CameraW.qml", "cameraResizeCube", 'camera.chassisLevel !== "compact"', 'camera.chassisLevel !== "fullscreen"', "camera.collapseChassis();", "camera.expandChassis();"),
     ("modules/Trash.qml", "trashResizeCube", 'trashLauncher.chassisSize !== "compact"', 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(-1);", "trashLauncher.stepChassis(1);"),
@@ -143,6 +142,14 @@ assert "active: panelFrame.managed" in frame
 assert "currentSize: panelFrame.currentSize" in frame
 assert "sizeOptions: panelFrame.sizeOptions" in frame
 assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in frame
+
+finance = (ROOT / "widgets/FinanceW.qml").read_text(encoding="utf-8")
+assert "managed: true" in finance
+assert "ResizeCubeButton {" not in finance
+assert "FinanceChassisPolicy.financeLevels.map" in finance
+assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in finance
+assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
+assert "chassisLevel = level;\n        keyboardOwnershipRequested();" in finance
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

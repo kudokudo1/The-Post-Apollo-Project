@@ -1,0 +1,31 @@
+name: TASKS R3c3 source backup and migration rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/*R3c*.py'
+      - 'tests/tasks/fixtures/*r3c*.cjs'
+      - 'tests/tasks/fixtures/Task*R3*.cjs'
+      - 'tests/tasks/test_task_*r3c*.py'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - 'services/projects/UnifiedProjectModelV2.js'
+      - 'services/projects/ExperimentalTaskSqlite*.py'
+      - '.github/workflows/tasks-hierarchy-r3c3.yml'
+      - 'docs/tasks-hierarchy-source-backup-r3c3.md'
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_hierarchy_source_backup_r3c3.py
+      - run: python3 tests/tasks/test_task_hierarchy_authority_r3c2d.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py
+      - run: node --test tests/tasks/test_task_hierarchy_migration_r3c1.cjs

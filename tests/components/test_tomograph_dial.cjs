@@ -112,7 +112,7 @@ test("time view is demand loaded and its clock does not sample owners",()=>{
     assert.match(w,/active: root.timelineView/);
     assert.match(w,/bank: root.activityBank/);
     assert.match(t,/running: root.visible/);
-    assert.match(t,/History.timeHistory\(bank,filter,nowMs,windowMs\)/);
+    assert.match(t,/History.timeHistory\(bank,filter,Date.now\(\),windowMs\)/);
     assert.doesNotMatch(t,/Process\s*\{|FileView\s*\{|Quickshell.Io/);
 });
 
@@ -152,4 +152,19 @@ test("time graph uses explicit step points and never fills unknown gaps",()=>{
     const numeric=p.graphRuns(p.graphTrack(v,"connectionsPublicSources"),0,4000,100,30);
     assert.equal(numeric[0].points[0].y,15);
     assert.equal(numeric[1].points[1].y,4);
+});
+
+test("stationary and unknown tracks do not request new paint frames on each tick",()=>{
+    const b=p.create();
+    p.append(b,"soundBusy",true,1000);
+    const frame=(now,id)=>p.paintFrame(p.timeHistory(b,"SOUND",now,1000),id,100,46,0);
+    assert.equal(frame(3000,"soundBusy"),frame(4000,"soundBusy"));
+    assert.equal(frame(3000,"soundLoaded"),frame(4000,"soundLoaded"));
+    assert.notEqual(frame(1500,"soundBusy"),frame(1600,"soundBusy"));
+    p.append(b,"soundBusy",false,4100);
+    assert.notEqual(frame(4100,"soundBusy"),frame(4000,"soundBusy"));
+    const t=read("widgets/TomographActivityTimeline.qml");
+    assert.match(t,/onFrameChanged: if\(available\) requestPaint\(\)/);
+    assert.doesNotMatch(t,/onModelChanged\(\)|onChannelChanged\(\)/);
+    assert.match(t,/const snapshot=JSON.parse\(frame\)/);
 });

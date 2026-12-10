@@ -112,19 +112,37 @@ assert "pressedFillColor: accentColor" in shared
 assert "pressedBorderColor: Colors.black" in shared
 assert "pressedForegroundColor: Colors.black" in shared
 
-# Company was the first migrated pair (with its own TesseractMenu).
+# Company now inherits the single managed chassis cube. Verify the entire
+# gesture -> chrome -> frame -> owner router chain, not a duplicate control.
 company = (ROOT / "widgets/CompanyNetworkW.qml").read_text(encoding="utf-8")
-assert company.count("ResizeCubeButton {") == 1
+frame = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
+chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+assert "ResizeCubeButton {" not in company
 assert "ResizeButton {" not in company
-assert "id: companyResizeButton" in company
-assert "managementEnabled: true" in company
-assert "root.expandChassis();" in company and "root.collapseChassis();" in company
-assert "TesseractMenu {" in company
+assert "TesseractMenu {" not in company
+assert "managed: true" in company
 assert "currentSize: root.chassisLevel" in company
-assert 'root.submitSpatial("size", {level: level})' in company
 assert "CompanyChassisPolicy.levels.map" in company
-assert "if (!companyTesseractMenu.closeDescendant())" in company
+assert 'onManagedSizeRequested: level => root.submitSpatial("size", {level: level})' in company
+assert "if (!companyFrame.dismissMenus()) root.menuOpen = false" in company
 assert "positionSupported: true" not in company
+assert chrome.count("ResizeCubeButton {") == 1
+assert chrome.count("TesseractMenu {") == 1
+cube = block_at_id(chrome, "cube")
+assert "managementEnabled: true" in cube
+assert "onResizeStepRequested: delta => root.stepSize(delta)" in cube
+assert "onMenuRequested:" in cube
+assert "onLeftClicked:" not in cube and "onRightClicked:" not in cube
+assert not re.search(r"(?m)^\s*(?:label|accentColor|height|width|\w*Color|\w*Glow\w*):", cube)
+assert "Math.max(0, Math.min(sizeOptions.length - 1," in chrome
+assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in chrome
+assert "!contextActive || !geometryReady || dimensionLocked" in chrome
+assert "!sizeOptions.some(option => option.id === level)" in chrome
+assert "onSizeRequested: level => root.requestSize(level)" in chrome
+assert "active: panelFrame.managed" in frame
+assert "currentSize: panelFrame.currentSize" in frame
+assert "sizeOptions: panelFrame.sizeOptions" in frame
+assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in frame
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

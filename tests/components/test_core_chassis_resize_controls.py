@@ -65,6 +65,12 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "managedSizeIds.indexOf(level)" in source
         assert "index >= resizeSteps.length" in source
         assert "resizeLevel = index;" in source
+    elif path == "widgets/notifications/NotificationsHubW.qml":
+        assert "managed: true" in source
+        assert "ResizeCubeButton {" not in source
+        assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in source
+        assert "managedWidthIds.indexOf(level)" in source
+        assert "resizeLevel = index;" in source
     else:
         block = control_block(source, cube_id)
         assert "managementEnabled: true" in block, (path, cube_id)
@@ -85,13 +91,11 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
 
 
 notification = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")
-assert "id: notificationHeaderActions" in notification
-assert "anchors.right: storedCountNumber.left" in notification
-assert "anchors.topMargin: 7" in notification
-assert "anchors.rightMargin: notificationHeaderActions.width + 22" not in notification
-assert "id: closeNotificationsHubButton" in notification
-assert "Accessible.name: \"Close Notifications Hub\"" in notification
-assert "onCloseRequested: root.close()" in notification
+assert "managed: true" in notification
+assert "id: storedCountNumber" in notification
+assert "id: storedStatusRow" in notification
+assert 'managedCloseAccessibleName: "Close Notifications Hub"' in notification
+assert "onManagedCloseRequested: root.close()" in notification
 assert "function close() {\n        menuOpen = false;\n    }" in notification
 assert "onCloseRequested:\n                                        root.dismissNotification(" in notification, (
     "Card dismiss must remain independent of whole-hub Close"

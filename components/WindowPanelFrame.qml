@@ -28,6 +28,8 @@ Item {
     property color managedHeadingColor: borderColor
     property color managedDividerColor: borderColor
     property color managedReloadColor: Colors.yellow
+    property bool managedWashSafePerimeter: false
+    property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
     property string soulExplanation: ""
     property string prismExplanation: ""
@@ -122,6 +124,8 @@ Item {
                 headingColor: panelFrame.managedHeadingColor
                 dividerColor: panelFrame.managedDividerColor
                 reloadColor: panelFrame.managedReloadColor
+                washSafePerimeter: panelFrame.managedWashSafePerimeter
+                closeAccessibleName: panelFrame.managedCloseAccessibleName
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor
                 soulExplanation: panelFrame.soulExplanation

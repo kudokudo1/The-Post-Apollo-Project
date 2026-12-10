@@ -204,8 +204,6 @@ print("Git main-panel ActionButtons: PASS // seven actions, selectors preserved"
 HOSPITAL = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 for owner, source, widget, control_type, accessible in (
-    ("Git", GIT, "gitCloseButton", "SharedComponents.CrossCloseButton",
-     'Accessible.name: "Close Git/GitHub window"'),
     ("Hospital", HOSPITAL, "hospitalCloseButton", "CrossCloseButton",
      'Accessible.name: "Close Hospital window"'),
 ):
@@ -221,6 +219,18 @@ for owner, source, widget, control_type, accessible in (
         assert token in header, f"{owner} close lost {token}"
     assert "MouseArea {" not in header, f"{owner} close regained custom mouse handling"
     assert "onLeftClicked:" not in header, f"{owner} close bypasses close request"
+
+# Git's one close now lives in managed chrome, retaining the owner request.
+FRAME = (ROOT / "components/WindowPanelFrame.qml").read_text()
+CHROME = (ROOT / "components/WidgetChrome.qml").read_text()
+assert GIT.count("id: gitChromeFrame") == 1
+assert "SharedComponents.CrossCloseButton {" not in GIT
+assert 'managedCloseAccessibleName: "Close Git/GitHub window"' in GIT
+assert "onManagedCloseRequested: root.close()" in GIT
+assert CHROME.count("CrossCloseButton {") == 1
+assert "Accessible.name: root.closeAccessibleName" in CHROME
+assert "onCloseRequested: panelFrame.managedCloseRequested()" in FRAME
+assert "onCloseRequested: root.closeRequested()" in CHROME
 
 # Callers now use CrossCloseButton; CloseButton below is kept intact as the
 # rollback target (revert the migration commit to restore it).
@@ -248,5 +258,8 @@ print("Git/Hospital header red X: PASS // universal persistent-glow CloseButton"
 
 # Git opt-in to the existing outline-only renderer, independent of semantic colors.
 assert "washSafePerimeter: true" in pilot
-for ident in ("gitHeaderReloadButton", "gitCloseButton", "gitDiagnosticsButton"):
-    assert f"id: {ident}\n                        washSafePerimeter: true" in GIT
+assert "managedWashSafePerimeter: true" in GIT
+assert "property bool managedWashSafePerimeter: false" in FRAME
+assert "washSafePerimeter: panelFrame.managedWashSafePerimeter" in FRAME
+assert CHROME.count("washSafePerimeter: root.washSafePerimeter") == 2
+assert re.search(r"id: gitDiagnosticsButton\s+washSafePerimeter: true", GIT)

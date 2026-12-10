@@ -15,6 +15,8 @@ Item {
     property color headingColor: borderColor
     property color dividerColor: borderColor
     property color reloadColor: Colors.yellow
+    property bool washSafePerimeter: false
+    property string closeAccessibleName: "Close " + widgetName
     property string reloadAccessibleName: "Reload " + widgetName
     property Component identityComponent
     property Component extrasComponent
@@ -158,6 +160,7 @@ Item {
                 height: header.height
             }
             ReloadButton {
+                washSafePerimeter: root.washSafePerimeter
                 id: reload
                 semanticColor: root.reloadColor
                 Accessible.name: root.reloadAccessibleName
@@ -178,8 +181,9 @@ Item {
                 }
             }
             CrossCloseButton {
+                washSafePerimeter: root.washSafePerimeter
                 id: close
-                Accessible.name: "Close " + root.widgetName
+                Accessible.name: root.closeAccessibleName
                 available: root.contextActive
                 onCloseRequested: root.closeRequested()
             }

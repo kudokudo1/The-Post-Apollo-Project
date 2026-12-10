@@ -17,9 +17,13 @@ for path, removed_flag in (
     src = (ROOT / path).read_text(encoding="utf-8")
     assert removed_flag not in src, path
     assert "visibilityLifecyclePilot" not in src, path
-    assert "visible: true" in src, path
-    assert "visible: root.menuOpen" not in src, path
-    assert "visible: menuOpen" not in src, path
+    # Check direct native window properties, not nested presentation Items.
+    # Track brace depth via QML's four-space root property indentation;
+    # only root-level visibility can unmap the PanelWindow.
+    root_visibility = [line.strip() for line in src.splitlines()
+                       if line.startswith("    visible:")]
+    assert root_visibility == ["visible: true"], (path, root_visibility)
+    assert src.count("PanelWindow {") == 1, path
 
     # A permanently mapped closed menu must still be click-through and
     # must not hold the keyboard just because the native window exists.

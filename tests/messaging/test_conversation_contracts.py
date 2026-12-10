@@ -229,3 +229,27 @@ assert "maximumLineCount: 4" in doctor_view
 assert "clip: true" in doctor_view
 
 print("hospital PX compatibility and error containment: PASS")
+
+
+"""DW6p source contracts; native external geometry still requires acceptance."""
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+s = (root / "widgets/messanger/MessagingW.qml").read_text()
+assert "managedChrome.visible: nativeChromeActive" in s
+assert "&& messagingWindow.nativeChatSelected && !messagingWindow.externalSelected" in s
+assert "&& !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen" in s
+assert "nativeHeaderHeight: nativeChromeActive ? 56 : 0" in s
+assert "onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false" in s
+assert s.count("y: messagingContent.nativeHeaderHeight") == 3
+assert "topMargin: messagingContent.nativeHeaderHeight" in s
+assert "discordY: sharedPanelY + discordInset" in s
+assert "discordHeight: Math.max(1, sharedPanelHeight - (discordInset * 2))" in s
+assert "y: phonePane.stageHoleY" in s
+assert "height: messagingWindow.menuOpen ? socialWindow.height : 0" in s
+assert "sizeOptions: [{ id: \"sway\", label: \"SWAY MANAGED\" }]" in s
+assert "messagingContent.dismissMenus()" in s
+for name in ("phonePane", "publisherPane", "providerAccessPanel"):
+    block = s.split("id: " + name, 1)[1].split("height: messagingContent.height", 1)[0]
+    assert "y: 0" in block and "nativeHeaderHeight" not in block, name
+print("DW6p native Messaging managed header source contract PASS")

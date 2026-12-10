@@ -36,7 +36,7 @@ assert 'geometryMode: "viewport"' in EDITOR
 assert 'accountForContentOrigin: true' in EDITOR
 assert 'handleStyle: "star"' in EDITOR
 assert 'starSceneGraphRenderer: todoMini.taskScrollbarEnabled' in EDITOR
-assert 'handleColor: Colors.magenta' in EDITOR
+assert 'handleColor: Colors.white' in EDITOR
 assert 'railColor: Colors.cyan' in EDITOR
 
 # The cyan track already showed up on Sway, but the task star Canvas did not.

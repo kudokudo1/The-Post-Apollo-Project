@@ -68,7 +68,7 @@ Rectangle {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         visible: segment.displayValue.length === 0 && !numberInput.activeFocus
         anchors.left: parent.left
         anchors.leftMargin: 3
@@ -101,7 +101,7 @@ Rectangle {
                 border.width: 1
                 border.color: Colors.cyan
 
-                GohuText {
+                TaskGlowText {
                     anchors.centerIn: parent
                     text: modelData > 0 ? "↑" : "↓"
                     font.pixelSize: 10

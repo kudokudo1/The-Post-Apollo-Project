@@ -1,4 +1,6 @@
-# Local knowledge // K2 snapshot candidate
+# Local knowledge // pinned snapshot and integration
+
+**Planning and recovery:** [Architecture and findings](PLAN.md) · [Milestone tracker](TRACKER.md).
 
 The canonical owners remain Syntagma, How I Think, and Meta Apollo Logos. This is a pinned, read-only local projection, not a second rules authority. No source documents are rewritten or imported into Notes. Classification labels identify source families, not permission grants or executable instructions.
 
@@ -20,6 +22,6 @@ The build verifies each Git blob ID and preserves exact bytes and relative paths
 
 ## Scope and remaining work
 
-19 Markdown documents and 18 SVG paths; public source selection only. No complete repository archive, no automatic synchronization, no private evidence, no unreviewed AI instruction promotion, no GUI or Forest/Hospital grant. Links outside the selected set remain unresolved locally. Source root and destination are intentionally not guessed. K3: reuse the Soul/Syntagma reader and resolve approved links and assets, after native verification. K4: local search. Keep Notes and Forest owners involved in later integration.
+19 Markdown documents and 18 SVG paths; public source selection only. No complete repository archive, no automatic synchronization, no private evidence, no unreviewed AI instruction promotion, no GUI or Forest/Hospital grant. Links outside the selected set remain unresolved locally. Source root and destination are intentionally not guessed. K3 reader and diagnostics are native-accepted. K4b formatting policy is merged; see the tracker for current gates and remaining work. Keep Notes and Forest owners involved in later integration.
 
 Fixture: `python3 tests/components/test_local_knowledge.py -v`.

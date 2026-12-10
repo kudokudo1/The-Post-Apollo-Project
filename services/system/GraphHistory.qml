@@ -49,6 +49,38 @@ QtObject {
         arrayCopyProbeLastReportMs = now;
     }
 
+    // Both sample-index and explicit-time traces use the same visual slot pitch.
+    function slotPitch(width, slots) {
+        return width / Math.max(1, slots - 1);
+    }
+
+    // Split only horizontal display geometry at the common slot grid.
+    // No new samples, no interpolation across unknown gaps or state changes.
+    function segmentTimeFrame(frame, width, slots) {
+        const result = JSON.parse(frame);
+        const count = Math.max(2, Math.min(256, Math.floor(Number(slots) || 48)));
+        if (!(width > 0)) return frame;
+        const pitch = slotPitch(width, count);
+        for (const run of result.runs) {
+            const source = run.points;
+            if (source.length < 2) continue;
+            const points = [source[0]];
+            for (let i = 1; i < source.length; i++) {
+                const a = source[i-1], b = source[i];
+                if (a.y === b.y && b.x > a.x) {
+                    for (let k = 1; k < count-1; k++) {
+                        const x = k*pitch;
+                        if (x > a.x+0.000001 && x < b.x-0.000001)
+                            points.push({x:x,y:a.y});
+                    }
+                }
+                points.push(b);
+            }
+            run.points = points;
+        }
+        return JSON.stringify(result);
+    }
+
     function linePoints(values, graphWidth, graphHeight, requiredRange,
                         slotCount, topInset, bottomInset) {
         const probeStartMs = arrayCopyProbeEnabled ? Date.now() : 0;
@@ -98,7 +130,7 @@ QtObject {
             )
         );
         const slots = Math.max(2, Number(slotCount || source.length));
-        const step = width / Math.max(1, slots - 1);
+        const step = slotPitch(width, slots);
         const startX = width - step * (source.length - 1);
         const points = [];
 

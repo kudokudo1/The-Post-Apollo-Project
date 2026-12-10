@@ -109,7 +109,7 @@ Rectangle {
     // header. Adjust only the two supporting row budgets; 440x275
     // still has its compact 31px rail and 46px cards without panning.
     readonly property real overviewCardRowHeight: Math.max(
-        46, Math.min(48, Math.floor(homeScroll.height * 0.15),
+        46, Math.min(132, Math.floor(46 + Math.max(0, homeScroll.height - 300) * 0.16),
         Math.floor(Math.max(0, homeScroll.height - 195) / 2)))
     readonly property real overviewInstrumentHeight: Math.max(
         0, homeScroll.height - weatherOverviewRail.height
@@ -1417,6 +1417,7 @@ Rectangle {
                 height: parent.height
                 compact: home.fixedWeatherOverview || home.homeOverviewWorkspace
                 overviewDense: home.fixedWeatherOverview || home.homeOverviewWorkspace
+                weatherResponsive: home.fixedWeatherOverview
 
                 title: "CURRENT WEATHER"
                 valueText:
@@ -1445,6 +1446,7 @@ Rectangle {
                 height: parent.height
                 compact: home.fixedWeatherOverview || home.homeOverviewWorkspace
                 overviewDense: home.fixedWeatherOverview || home.homeOverviewWorkspace
+                weatherResponsive: home.fixedWeatherOverview
 
                 title: "NEXT HOURS"
                 valueText:
@@ -1483,6 +1485,7 @@ Rectangle {
                 height: parent.height
                 compact: home.fixedWeatherOverview || home.homeOverviewWorkspace
                 overviewDense: home.fixedWeatherOverview || home.homeOverviewWorkspace
+                weatherResponsive: home.fixedWeatherOverview
 
                 title: "AIR QUALITY"
                 valueText:
@@ -1890,6 +1893,7 @@ Rectangle {
                     height: parent.height
                     compact: home.fixedWeatherOverview || home.homeOverviewWorkspace
                     overviewDense: home.fixedWeatherOverview || home.homeOverviewWorkspace
+                weatherResponsive: home.fixedWeatherOverview
 
                     title: modelData.title
                     valueText: modelData.value

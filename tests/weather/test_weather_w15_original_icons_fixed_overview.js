@@ -67,3 +67,13 @@ test("W15 changes no shared card internals, meters or data collectors",()=>{
  assert.match(summary,/objectName: "weather-w8-daily-strip"/);
  assert.doesNotMatch(terminal,/FileView\s*\{|Process\s*\{|XMLHttpRequest|Qt\.openUrlExternally/);
 });
+
+test("WEATHER overview grows text within a bounded three-row reading budget",()=>{
+ assert.match(home,/weatherResponsive: home.fixedWeatherOverview/);
+ assert.match(card,/property bool weatherResponsive: false/);
+ assert.match(card,/height \/ 46, width \/ 105/);
+ assert.match(card,/textBudget:/);
+ assert.match(card,/lineHeight:/);
+ assert.match(card,/visible: !card.servicesCompact && !card.weatherResponsive/);
+ assert.match(card,/font.pixelSize: Math.min\(Math.floor\(10\*card.weatherScale\)/);
+});

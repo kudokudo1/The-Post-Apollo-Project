@@ -13,8 +13,10 @@ Rectangle {
     // W16 // Weather OVERVIEW alone can show both existing card groups in
     // one compact viewport. Does not alter HISTORY or regular HOME cards.
     property bool overviewDense: false
+    property bool weatherResponsive: false
+    readonly property real weatherScale: Math.max(1, Math.min(2.3, height / 46, width / 105))
     readonly property real overviewExtra: Math.max(0, height - 55)
-    readonly property alias contentItem: standardCardContents
+    readonly property Item contentItem: weatherResponsive ? responsiveContents : standardCardContents
     // Only canonical HOME SERVICES uses this fit-safe two-row instrument.
     property bool servicesCompact: false
     readonly property alias compactFooterItem: servicesFooter
@@ -42,7 +44,7 @@ Rectangle {
 
     Column {
         id: standardCardContents
-        visible: !card.servicesCompact
+        visible: !card.servicesCompact && !card.weatherResponsive
         anchors.fill: parent
         anchors.margins: card.overviewDense ? 1 + Math.min(3,Math.floor(card.overviewExtra / 11)) : (card.compact ? 4 : 10)
         spacing: card.overviewDense ? 0 + Math.min(3,Math.floor(card.overviewExtra / 11)) : (card.compact ? 1 : 5)
@@ -107,6 +109,79 @@ Rectangle {
         }
     }
 
+    // Weather-only compact reading: title/value share a line, while
+    // detail, meter and footer each receive a reserved independent row.
+    Column {
+        id: responsiveContents
+        visible: card.weatherResponsive && !card.servicesCompact
+        anchors.fill: parent
+        anchors.margins: 2
+        spacing: Math.max(0, Math.floor((card.height-46)/24))
+        readonly property real textBudget: Math.max(1, height
+            - (card.meterVisible ? 7 : 0)
+            - spacing * ((card.meterVisible ? 1 : 0) + (card.detailText.length ? 1 : 0) + (card.footerText.length ? 1 : 0)))
+        readonly property real lineHeight: Math.floor(textBudget /
+            (1 + (card.detailText.length ? 1 : 0) + (card.footerText.length ? 1 : 0)))
+        Row {
+            width: parent.width
+            height: responsiveContents.lineHeight
+            spacing: 2
+            GohuText {
+                width: Math.max(1,parent.width-responsiveValue.width-parent.spacing
+                    -(card.pinEnabled ? 24 : 0))
+                height: parent.height
+                text: card.title
+                color: card.accentColor
+                font.pixelSize: Math.min(Math.floor(10*card.weatherScale), Math.max(1,height-2))
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            GohuText {
+                id: responsiveValue
+                width: Math.min(parent.width*0.43, implicitWidth)
+                height: parent.height
+                text: card.valueText
+                color: card.valueColor
+                font.pixelSize: Math.min(Math.floor(12*card.weatherScale),Math.max(1,height-1))
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+        }
+        QuietText {
+            width: parent.width
+            height: responsiveContents.lineHeight
+            visible: text.length > 0
+            text: card.detailText
+            font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-2))
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            width: parent.width
+            height: 7
+            visible: card.meterVisible
+            color: Colors.black
+            border.width: 1
+            border.color: Colors.cyan
+            Rectangle {
+                x: 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0,parent.width-4) * Math.max(0,Math.min(1,card.meterValue))
+                height: parent.height-4
+                color: card.meterFillColor
+            }
+        }
+        QuietText {
+            width: parent.width
+            height: responsiveContents.lineHeight
+            visible: text.length > 0
+            text: card.footerText
+            font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-2))
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+    }
+
     // At 48px, four vertically stacked Gohu/Quiet text items can extend
     // outside the painted card. Keep the service label and status side by
     // side, with the detail and LAST SUCCESS on dedicated bounded rows.
@@ -165,9 +240,9 @@ Rectangle {
     ActionButton {
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 5
-        width: 26
-        height: 23
+        anchors.margins: card.weatherResponsive ? 2 : 5
+        width: card.weatherResponsive ? 22 : 26
+        height: card.weatherResponsive ? Math.min(23,responsiveContents.lineHeight) : 23
         visible: card.pinEnabled
         available: card.pinAvailable
         selected: card.pinned

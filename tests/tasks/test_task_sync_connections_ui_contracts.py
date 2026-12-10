@@ -77,3 +77,10 @@ for token in ("GitHubProjectsService {", "Process {", "FileView {"):
 assert STORE.count("FileView {")==1
 assert "atomicWrites: true" in STORE
 print("TASKS M9a read-only Connections and existing GitW navigation: PASS")
+
+# The green Open action must assign accentColor exactly once. Duplicate
+# QML properties prevent the entire TasksW component from loading.
+open_action=PANE.split('label: "OPEN GITHUB PROJECTS"',1)[1].split("onLeftClicked:",1)[0]
+assert open_action.count("accentColor:")==1
+assert "accentColor: Colors.green" in open_action
+print("Sync Open action single accent property PASS")

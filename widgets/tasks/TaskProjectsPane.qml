@@ -261,6 +261,12 @@ Item {
                     enabled: projectsPane.writable
                     onAccepted: projectsPane.createProject()
                 }
+                TextHashGlow {
+                    safeSource: newProjectInput.visible && newProjectInput.width > 0 && newProjectInput.height > 0
+                                && newProjectInput.width <= 1024 && newProjectInput.height <= 512
+                                && newProjectInput.text.length > 0 ? newProjectInput : null
+                    foregroundColor: newProjectInput.color
+                }
                 TaskGlowText {
                     anchors.centerIn: parent
                     visible: !newProjectInput.activeFocus && newProjectInput.text.length === 0
@@ -377,6 +383,12 @@ Item {
                 clip: true
                 enabled: projectsPane.writable && projectsPane.selectedProject !== null
                 onAccepted: projectsPane.renameSelectedProject()
+            }
+            TextHashGlow {
+                safeSource: renameInput.visible && renameInput.width > 0 && renameInput.height > 0
+                            && renameInput.width <= 1024 && renameInput.height <= 512
+                            && renameInput.text.length > 0 ? renameInput : null
+                foregroundColor: renameInput.color
             }
         }
         ActionButton {

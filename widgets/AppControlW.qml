@@ -5809,15 +5809,37 @@ PanelWindow {
             return;
 
         const now = Date.now();
+        // Only retain rows matching watched identities, and only for this
+        // publication. Single-watch operation keeps its allocation-free scan.
+        const parsed = [];
+        const byIdentity = watches.length > 1 ? Object.create(null) : null;
         for (let i = 0; i < watches.length; i++) {
             const watchKey = String(watches[i] || "");
             const watch = taskMetricFavoriteData(watchKey);
             if (!watch) continue;
-
-            let match = null;
+            parsed.push({ key: watchKey, watch: watch });
+            if (byIdentity && !byIdentity[watch.identity])
+                byIdentity[watch.identity] = [];
+        }
+        if (parsed.length === 0)
+            return;
+        if (byIdentity) {
             for (let j = 0; j < rows.length; j++) {
                 const candidate = rows[j];
-                if (taskPersistentIdentity(candidate) !== watch.identity)
+                const bucket = byIdentity[taskPersistentIdentity(candidate)];
+                if (bucket)
+                    bucket.push(candidate);
+            }
+        }
+
+        for (let i = 0; i < parsed.length; i++) {
+            const watchKey = parsed[i].key;
+            const watch = parsed[i].watch;
+            const candidates = byIdentity ? byIdentity[watch.identity] : rows;
+            let match = null;
+            for (let j = 0; j < candidates.length; j++) {
+                const candidate = candidates[j];
+                if (!byIdentity && taskPersistentIdentity(candidate) !== watch.identity)
                     continue;
                 if (!match || taskMetricValue(candidate, watch.metricId)
                         > taskMetricValue(match, watch.metricId))

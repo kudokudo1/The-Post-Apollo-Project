@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
     ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
     ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
@@ -201,3 +200,10 @@ assert "ResizeCubeButton {" not in timew
 assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in timew
 assert 'managedSizeIds: ["compact", "expanded", "large"]' in timew
 assert "managedSizeIds.indexOf(level)" in timew
+
+weather = (ROOT / "widgets/weather/WeatherStationW.qml").read_text(encoding="utf-8")
+assert "managed: true" in weather
+assert "ResizeCubeButton {" not in weather
+assert "onManagedSizeRequested: level => weatherStation.requestChassisSize(level)" in weather
+assert "ChassisSize.levels.indexOf(level) < 0" in weather
+assert "currentSize: weatherStation.chassisLevel" in weather

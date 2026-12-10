@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
-    "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
     "widgets/notifications/NotificationsHubW.qml": (
@@ -144,3 +143,9 @@ assert "managed: true" in timew
 assert "onManagedCloseRequested: timew.menuOpen = false" in timew
 assert "CrossCloseButton {" not in timew
 assert "else if (!timewFrame.dismissMenus())" in timew
+
+weather = (ROOT / "widgets/weather/WeatherStationW.qml").read_text(encoding="utf-8")
+assert "managed: true" in weather
+assert "CrossCloseButton {" not in weather
+assert "onManagedCloseRequested: weatherStation.close()" in weather
+assert 'managedCloseAccessibleName: "Close Weather Station"' in weather

@@ -43,11 +43,14 @@ test("header arrows resize the one existing panel and preserve Kitty cutout geom
         'property string chassisLevel: "compact"',
         'chassisLevel = ChassisSize.step(chassisLevel, 1)',
         'chassisLevel = ChassisSize.step(chassisLevel, -1)',
-        'id: weatherResizeCube', 'managementEnabled: true',
-        'onResizeStepRequested: (delta) => {',
-        'if (delta > 0 && canGrow)', 'if (delta < 0 && canShrink)',
-        'weatherStation.collapseChassis();',
-        'weatherStation.expandChassis();',
+        'managed: true',
+        'currentSize: weatherStation.chassisLevel',
+        'sizeOptions: ChassisSize.levels.map',
+        'onManagedSizeRequested: level => weatherStation.requestChassisSize(level)',
+        'ChassisSize.levels.indexOf(level) < 0',
+        'chassisLevel = level;',
+        'managedHeaderExtrasItem: headerActions',
+        'stationHeaderHeight: header.height',
         'implicitWidth: menuOpen ? frameWidth : 0',
         'implicitHeight: menuOpen ? frameHeight : 0',
         'width: weatherStation.menuOpen ? weatherStation.frameWidth : 0',
@@ -62,4 +65,13 @@ test("header arrows resize the one existing panel and preserve Kitty cutout geom
         'id: terminalView'
     ];
     for (const text of required) assert.ok(station.includes(text), text);
+});
+
+test("shared chrome does not replace the terminal viewport geometry", () => {
+    assert.match(station, /id: header\s+anchors.top: parent.top\s+anchors.left: parent.left\s+anchors.right: parent.right\s+height: 62/);
+    assert.match(station, /id: stationChrome[\s\S]*?fillVisible: false[\s\S]*?borderVisible: false[\s\S]*?managed: true/);
+    assert.match(station, /terminalHoleY: header.height \+ terminalView.visibleBayY/);
+    assert.equal((station.match(/anchors.top: header.bottom/g) || []).length, 2);
+    assert.doesNotMatch(station, /id: weatherResizeCube/);
+    assert.doesNotMatch(station, /managedBodyItem:/);
 });

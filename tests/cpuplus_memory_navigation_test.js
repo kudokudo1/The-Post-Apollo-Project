@@ -447,7 +447,10 @@ console.log("CPU++ M11d punctuation escaping, inset bars and info contract PASS"
 assert.match(pane,/readonly property int detailMeterHeight: Math.max\(12, Math.round\(12\*detailScale\)\)/);
 assert.doesNotMatch(pane,/spacing: root.capDetailsActive \? 3 : 5|height: root.capDetailsActive \? 34 : 40|height: root.capDetailsActive \? 22 : 25/);
 assert.match(pane,/showRefresh: !root.headerRefreshAvailable/);
-assert.match(cpuWindowM9,/objectName: "cpuplusHeaderReload"/);
+assert.match(cpuWindowM9,/managedReloadAccessibleName: "Refresh CPU\+\+ observations"/);
+assert.match(cpuWindowM9,/reloadSupported: true/);
+assert.match(cpuWindowM9,/reloadAvailable: cpuPlusWindow\.menuOpen && \(!cpuPlusWindow\.activeMemoryPane \|\| !cpuPlusWindow\.activeMemoryPane\.refreshBusy\)/);
+assert.match(cpuWindowM9,/onManagedReloadRequested: cpuPlusWindow\.refreshCpuMenu\(\)/);
 assert.match(cpuWindowM9,/if\(activeMemoryPane\) activeMemoryPane.refresh\(\)/);
 assert.match(cpuWindowM9,/text: "CPU\+\+ \/\/ "\+cpuPlusWindow.cpuHeaderStatus/);
 console.log("CPU++ M11e stable CAP instrument, proportional meters and header refresh contract PASS");
@@ -467,7 +470,11 @@ assert.equal(reportM11f.rows[0].state,"READY");
 assert.equal(ramCtxM11.scanReport("bad").rows[0].state,"UNVERIFIED");
 assert.match(pane,/readonly property var displaySample: lastGoodSample/);
 assert.match(pane,/sample = scanLive \? result : null/);
-assert.match(cpuWindowM9,/ReloadButton \{\s+id: cpuPlusReloadButton/);
+const chromeM11f=fs.readFileSync(path.join(__dirname,"../components/WidgetChrome.qml"),"utf8");
+const frameM11f=fs.readFileSync(path.join(__dirname,"../components/WindowPanelFrame.qml"),"utf8");
+assert.match(chromeM11f,/ReloadButton \{[\s\S]*?id: reload[\s\S]*?onReloadRequested: root\.reloadRequested\(\)/);
+assert.match(frameM11f,/onReloadRequested: panelFrame\.managedReloadRequested\(\)/);
+assert.doesNotMatch(cpuWindowM9,/ReloadButton \{\s+id: cpuPlusReloadButton/);
 assert.match(cpuWindowM9,/DiagnosticsDockButton \{\s+id: cpuPlusScanDiagnosticsButton/);
 console.log("CPU++ M11f source scan reports and retained display PASS");
 

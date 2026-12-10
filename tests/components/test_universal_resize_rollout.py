@@ -20,7 +20,6 @@ CONTROLS = (
     ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
     ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/TimeW.qml", "timeResizeCube", "timew.resizeLevel > 0", "timew.resizeLevel < timew.resizeSteps.length - 1", "timew.stepWindowSize(-1);", "timew.stepWindowSize(1);"),
-    ("widgets/notifications/NotificationsHubW.qml", "notificationResizeCube", "root.resizeLevel > 0", "root.resizeLevel < root.resizeSteps.length - 1", "root.stepWindowWidth(-1);", "root.stepWindowWidth(1);"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
 )
 # Trash keeps its compact 28px cube; every other host uses the stock 34px.
@@ -184,3 +183,9 @@ assert "managed: true" in hospital
 assert "ResizeCubeButton {" not in hospital
 assert "onManagedSizeRequested: level => root.requestHospitalWidth(level)" in hospital
 assert "managedWidthOptions.some" in hospital
+
+notifications = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")
+assert "managed: true" in notifications
+assert "ResizeCubeButton {" not in notifications
+assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in notifications
+assert "managedWidthIds.indexOf(level)" in notifications

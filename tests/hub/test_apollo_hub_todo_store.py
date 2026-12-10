@@ -52,7 +52,10 @@ for needle in (
     assert needle in policy, f"Missing B7 policy: {needle}"
 
 assert "singleton ApolloHubTodoStore 1.0 ApolloHubTodoStore.qml" in module
-assert "ApolloHubTodoStore" not in shell
+# Tomograph receives only the existing passive storage status; no writer handle.
+assert [line.strip() for line in shell.splitlines() if "ApolloHubTodoStore" in line] == [
+    "todoStorage: ApolloHubTodoStore.storageState"
+]
 assert "ApolloHubTodoStore" not in layout_store
 assert "appcontrol-favorites.json" not in store
 assert "apollo-hub-layout.json" not in store

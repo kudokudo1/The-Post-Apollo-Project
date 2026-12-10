@@ -275,6 +275,7 @@ Item {
                 width: 48
                 height: parent.height
                 label: "ADD"
+                accentColor: Colors.green
                 labelPixelSize: 10
                 available: projectsPane.writable && projectsPane.validProjectName
                 onLeftClicked: projectsPane.createProject()
@@ -507,6 +508,7 @@ Item {
                 width: 40
                 height: 25
                 label: "OPEN"
+                accentColor: Colors.green
                 labelPixelSize: 9
                 onLeftClicked: projectsPane.openTaskRequested(row.modelData.id)
             }

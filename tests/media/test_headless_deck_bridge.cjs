@@ -132,8 +132,8 @@ test("Escape notifies the owning dock without severing the panel's binding", () 
     assert.match(mediaDock, /mediaRoot\.deckOpen\s*=\s*!mediaRoot\.deckOpen/);
     assert.match(mediaDock, /MediaDeckW\s*\{\s*id:\s*deckPanel\b[\s\S]*?menuOpen:\s*mediaRoot\.deckOpen\s*onCloseRequested:\s*mediaRoot\.deckOpen\s*=\s*false/);
     assert.match(deck, /signal closeRequested\(\)/);
-    assert.match(deck, /Shortcut\s*\{\s*sequence:\s*"Esc"\s*context:\s*Qt\.WindowShortcut\s*enabled:\s*deck\.menuOpen\s*onActivated:\s*deck\.closeRequested\(\)/);
-    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
+    assert.match(deck, /Shortcut\s*\{\s*sequence:\s*"Esc"\s*context:\s*Qt\.WindowShortcut\s*enabled:\s*deck\.menuOpen\s*onActivated:\s*if \(!deckFrame\.dismissMenus\(\)\) deck\.closeRequested\(\)/);
+    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*if \(!deckFrame\.dismissMenus\(\)\) deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
     assert.doesNotMatch(deck, /\bdeck\.menuOpen\s*=/,
         "a direct write to the bound child would break dock-to-panel sync");
     assert.match(deck, /visible:\s*menuOpen/);
@@ -261,4 +261,16 @@ test("Weather RADIO opts into shared Hi-Fi client scope without new playback own
         assert.doesNotMatch(source, /domain:\s*"radio"/);
         assert.doesNotMatch(source, /MediaServices\.HeadlessMediaController\s*\{/);
     }
+});
+
+
+test("DW6r shared Media Deck chrome keeps dock authority and all section heights", () => {
+    assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
+    assert.match(deck, /managed: true/);
+    assert.match(deck, /implicitHeight: panelHeight \+ managedHeaderHeight/);
+    assert.match(deck, /anchors.topMargin: deck.contentInset \+ deck.managedHeaderHeight/);
+    assert.match(deck, /onManagedCloseRequested: deck.closeRequested\(\)/);
+    assert.match(deck, /sizeOptions: \[\{ id: "fixed", label: "STANDARD" \}\]/);
+    assert.doesNotMatch(deck, /\bdeck\.menuOpen\s*=/);
+    assert.doesNotMatch(deck, /onManagedReloadRequested\s*:/);
 });

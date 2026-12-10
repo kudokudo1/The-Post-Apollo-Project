@@ -21,6 +21,7 @@ PanelWindow {
     // Keep the first pass easy to resize/reposition during the design phase.
     property int panelWidth: 520
     property int panelHeight: 850
+    readonly property int managedHeaderHeight: 56
     // The SurfaceFrame begins at the PanelWindow origin; no internal top gutter.
     property int panelTopMargin: 9
     property int panelLeftMargin: 200
@@ -426,7 +427,7 @@ PanelWindow {
 
     visible: menuOpen
     implicitWidth: panelWidth
-    implicitHeight: panelHeight
+    implicitHeight: panelHeight + managedHeaderHeight
     color: "transparent"
     exclusiveZone: 0
 
@@ -442,7 +443,7 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.WindowShortcut
         enabled: deck.menuOpen
-        onActivated: deck.closeRequested()
+        onActivated: if (!deckFrame.dismissMenus()) deck.closeRequested()
     }
 
     anchors {
@@ -459,19 +460,34 @@ PanelWindow {
         bottom: 0
     }
 
-    SurfaceFrame {
+    WindowPanelFrame {
+        id: deckFrame
         anchors.fill: parent
 
         fillColor: Colors.black
         fillOpacity: 0.96
         borderColor: Colors.cyan
         borderWidth: 2
+        glowVisible: false
+        managed: true
+        managedChrome.z: 20
+        widgetName: "Media Deck"
+        widgetHeading: "HI-FI // MEDIA DECK"
+        managedHeadingColor: Colors.cyan
+        managedDividerColor: Colors.cyan
+        managedCloseAccessibleName: "Close Media Deck"
+        soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
+        prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
+        currentSize: "fixed"
+        sizeOptions: [{ id: "fixed", label: "STANDARD" }]
+        onManagedCloseRequested: deck.closeRequested()
 
         Column {
             id: deckSections
 
             anchors.fill: parent
             anchors.margins: deck.contentInset
+            anchors.topMargin: deck.contentInset + deck.managedHeaderHeight
             spacing: deck.sectionSpacing
 
             // Read-only display: input and clickable controls stay in Zone C.
@@ -763,7 +779,7 @@ PanelWindow {
                         // Esc works in MPD and MPRIS. Only navigation below
                         // remains MPD-specific and search-edit guarded.
                         if (event.key === Qt.Key_Escape) {
-                            deck.closeRequested();
+                            if (!deckFrame.dismissMenus()) deck.closeRequested();
                             event.accepted = true;
                             return;
                         }

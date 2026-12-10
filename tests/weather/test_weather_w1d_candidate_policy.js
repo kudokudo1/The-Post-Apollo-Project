@@ -158,3 +158,19 @@ test("night cloud and rain foregrounds retain phase and measured intensity", () 
     }
     assert.equal(policy.nightForeground({label:"PARTLY SUNNY"},{cloudCover:null},night,"night-weather"),"");
 });
+
+test("night derivatives retain exact source geometry and only one star field", () => {
+    const dir = "BUILD/assets/weather/w1-candidates/";
+    const star = /<g transform="translate\(([-\d.]+) ([-\d.]+)\)" fill="#ffffff" opacity="([\d.]+)">(?:<g transform="scale\([^)]+\)">[\s\S]*?<\/g><\/g>|(?:<circle[^>]*\/>|<path[^>]*\/>)<\/g>)/g;
+    const ids = ["cloud-1","cloud-2","cloud-3","rain-light","rain-moderate","rain-heavy","moon-new","moon-waxing-crescent","moon-first-quarter","moon-waxing-gibbous","moon-full","moon-waning-gibbous","moon-last-quarter","moon-waning-crescent"];
+    for (const id of ids) {
+        const source = fs.readFileSync(dir+id+".svg","utf8");
+        assert.equal((source.match(star)||[]).length,19,id);
+        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),source.replace(star,""),id);
+    }
+    assert.equal((fs.readFileSync(dir+"night/stars.svg","utf8").match(star)||[]).length,19);
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.ok(renderer.indexOf("id: nightStars") < renderer.indexOf("id: nightMoon"));
+    assert.ok(renderer.indexOf("id: nightMoon") < renderer.indexOf("id: semanticGlow"));
+    assert.match(renderer,/nightStars\.status === Image\.Ready/);
+});

@@ -15,7 +15,7 @@ Item {
         : CandidatePolicy.select(conditionState, reading, cycle, legacyMode)
     readonly property string lunarCandidate: compositeNight ? CandidatePolicy.moon(cycle.moonPhase) : ""
     readonly property bool available: candidate !== "" && image.status === Image.Ready
-        && (!compositeNight || (nightMoon.status === Image.Ready && nightMoonGlow.status === Image.Ready))
+        && (!compositeNight || (nightMoon.status === Image.Ready && nightMoonGlow.status === Image.Ready && nightStars.status === Image.Ready))
     readonly property bool attenuatedStars: ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"].indexOf(candidate) !== -1
     visible: available
     // White halo is a separate vector plane behind the original drawing.
@@ -33,6 +33,7 @@ Item {
         visible: artwork.available && status === Image.Ready
     }
     Image {
+        id: nightStars
         anchors.fill: parent
         source: artwork.compositeNight ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/night/stars.svg") : ""
         fillMode: Image.PreserveAspectFit

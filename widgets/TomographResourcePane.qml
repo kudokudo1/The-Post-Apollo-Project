@@ -7,6 +7,7 @@ Item {
     property var reader: null
     property var selfReader: null
     property bool selfView: false
+    property bool subjectLocked: false
     property var selfSnapshot: ({status:"not-read",usage:null})
     property string selfReadTime: ""
     readonly property var selfUsage: selfSnapshot.usage
@@ -29,7 +30,8 @@ Item {
         spacing: 4
         Row {
             width: parent.width
-            height: 26
+            height: root.subjectLocked ? 0 : 26
+            visible: !root.subjectLocked
             spacing: 4
             ActionButton {
                 width: (parent.width-4)/2; height: 26

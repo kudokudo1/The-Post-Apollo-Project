@@ -269,3 +269,24 @@ test("knowledge reading positions are bounded, revision scoped and restored only
     assert.match(library, /if \(!visible\) \{\s+rememberPosition\(\);\s+\+\+readingEpoch;/);
     assert.doesNotMatch(library, /FileView|Settings\s*\{|localStorage/);
 });
+
+
+test("knowledge outline preserves hierarchy, duplicate identity and exact source offsets", () => {
+    const outline = Function(read("services/knowledge/DocumentOutline.js").replace(/^\.pragma library\s*/, "") + "\nreturn outline;")();
+    const body = "---\r\n# metadata\r\n---\r\n# Root\r\n### Same\r\n```md\r\n# ignored\r\n```\r\n~~~\r\n# hidden\r\n~~~\r\n## Same\r\n# Next\r\n";
+    const result = outline(body);
+    assert.deepEqual(result.rows.map(r => [r.title,r.level,r.depth,r.parent,r.line]), [
+        ["Root",1,0,0,4],["Same",3,1,4,5],["Same",2,1,4,12],["Next",1,0,0,13]
+    ]);
+    for (const row of result.rows) assert.ok(body.slice(row.offset).startsWith("#"));
+    assert.equal(outline("# x\n".repeat(513)).rows.length,512);
+    assert.equal(outline("# x\n".repeat(513)).truncated,true);
+    assert.equal(outline("x".repeat(2097153)).rows.length,0);
+    assert.equal(outline("# Root\n    # code\n## child ###\n").rows[1].title,"child");
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library, /Outline\.outline\(body\)/);
+    assert.match(library, /model: library\.outlineOpen \? library\.documentOutline\.rows : \[\]/);
+    assert.match(library, /prose\.positionToRectangle/);
+    assert.match(library, /library\.readingEpoch !== epoch/);
+    assert.match(library, /rawSource = true/);
+});

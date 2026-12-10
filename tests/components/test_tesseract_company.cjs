@@ -31,19 +31,22 @@ test("actual owner size handlers reject invalid and closed requests",()=>{
     assert.equal(api.expandChassis(),false);
     assert.equal(state.chassisLevel,"compact");
 });
-test("Company shared menu is dimensions-only and preserves native map owner",()=>{
-    assert.equal((q.match(/ResizeCubeButton\s*\{/g)||[]).length,1);
-    assert.doesNotMatch(q,/\bResizeButton\s*\{/);
-    assert.match(q,/managementEnabled: true/);
-    assert.match(q,/selected: root.tesseractOpen/);
-    assert.match(q,/if \(!menuOpen\) tesseractOpen = false/);
-    assert.match(q,/if \(!companyTesseractMenu.closeDescendant\(\)\) root.tesseractOpen = false/);
-    assert.match(q,/hostWidth: companyFrame.width/);
-    assert.match(q,/hostHeight: companyFrame.height/);
+test("Company managed shared menu is dimensions-only and preserves native map owner",()=>{
+    assert.equal((q.match(/ResizeCubeButton\s*\{/g)||[]).length,0);
+    assert.doesNotMatch(q,/\b(?:ResizeButton|TesseractMenu|CrossCloseButton)\s*\{/);
+    assert.match(q,/managed: true/);
+    assert.match(q,/if \(!companyFrame.dismissMenus\(\)\) root.menuOpen = false/);
     assert.match(q,/currentSize: root.chassisLevel/);
-    assert.match(q,/if \(!descendantOpen\) root.submitSpatial\("size", \{level: level\}\)/);
+    assert.match(q,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
     assert.doesNotMatch(q,/positionSupported: true|lockSupported: true|persistenceSupported: true|lifecycleSupported: true/);
     assert.match(q,/active: root.coverageLoaded/);
     assert.match(q,/bridgeEnabled: root.vectorBridgeOptIn/);
-    assert.match(q,/onCloseRequested: root.menuOpen = false/);
+    assert.match(q,/onManagedCloseRequested: root.menuOpen = false/);
+    assert.match(q,/parent: companyFrame.managedBodyHost/);
+    assert.match(q,/managedHeaderIdentity: Component/);
+    assert.match(q,/managedHeaderExtras: Component/);
+    assert.match(q,/companyFrame.reloadAvailable && coverageLoader.item/);
+    const chrome=read("components/WidgetChrome.qml");
+    assert.match(chrome,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    assert.match(chrome,/onSizeRequested: level => root.requestSize\(level\)/);
 });

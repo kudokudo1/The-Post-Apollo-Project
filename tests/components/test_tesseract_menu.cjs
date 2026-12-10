@@ -205,7 +205,13 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/onLeftClicked: speech.speak\(editor.text\)/);
     assert.match(c,/onLeftClicked: speech.stop\(\)/);
     assert.equal((c.match(/Speech\.HyperVoiceService\s*\{/g)||[]).length,1);
-    assert.equal((c.match(/PanelWindow\s*\{/g)||[]).length,1);
+    assert.equal((c.match(/PanelWindow\s*\{/g)||[]).length,2);
     assert.doesNotMatch(c,/\b(?:CrossCloseButton|ResizeCubeButton|TesseractMenu)\s*\{/);
-    assert.doesNotMatch(c,/(?:positionSupported|lockSupported|persistenceSupported|lifecycleSupported): true/);
+    assert.match(c,/positionSupported: true/);
+    assert.match(c,/lockSupported: true/);
+    assert.match(c,/screen: dockWindow.screen/);
+    assert.match(c,/margins \{ bottom: root.effectiveBottom; left: root.effectiveLeft \}/);
+    assert.match(c,/screen.name !== output/);
+    assert.match(c,/PositionPolicy.leftBottomMargins/);
+    assert.doesNotMatch(c,/(?:persistenceSupported|lifecycleSupported): true/);
 });

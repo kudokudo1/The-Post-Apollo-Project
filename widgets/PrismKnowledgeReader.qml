@@ -348,7 +348,7 @@ Item {
                     x: Math.min(30, modelData.depth * 6)
                     width: Math.max(0, choices.width - x)
                     height: 38
-                    label: "H" + modelData.level + " // " + modelData.title
+                    label: "H" + modelData.level + " // " + modelData.title.replace(/</g, "‹").replace(/>/g, "›")
                     labelPixelSize: 10
                     labelFontSizeMode: Text.HorizontalFit
                     labelMinimumPixelSize: 8

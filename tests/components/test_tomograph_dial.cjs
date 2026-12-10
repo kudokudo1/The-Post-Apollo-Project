@@ -170,7 +170,7 @@ test("stationary and unknown tracks do not request new paint frames on each tick
     assert.match(shared,/onExplicitPaintFrameChanged\(\)/);
     assert.match(t,/explicitPaintFrame: History.paintFrame/);
     assert.doesNotMatch(t,/onModelChanged\(\)|onChannelChanged\(\)/);
-    assert.match(shared,/JSON.parse\(root.explicitPaintFrame\)/);
+    assert.match(shared,/JSON.parse\(root.geometry.segmentTimeFrame\(root.explicitPaintFrame,root.width,root.historyLimit\)\)/);
 });
 
 test("shared graph explicit mode preserves the default process graph contract",()=>{
@@ -189,4 +189,27 @@ test("Tomograph graph shadow has its required QML import",()=>{
     const t=read("widgets/TomographActivityTimeline.qml");
     assert.match(t,/^import QtQuick\.Effects\s*$/m);
     assert.match(t,/RectangularShadow\s*\{/);
+});
+
+test("explicit time segments use the same slot pitch as sampled graphs",()=>{
+    const g=read("services/system/GraphHistory.qml");
+    const start=g.indexOf("    function slotPitch("),end=g.indexOf("    function linePoints(",start);
+    assert.ok(start>=0 && end>start);
+    const shared=vm.createContext({});
+    vm.runInContext(g.slice(start,end),shared);
+    assert.equal(shared.slotPitch(470,48),10);
+    assert.match(g,/const step = slotPitch\(width, slots\)/);
+    const input={runs:[{value:true,points:[{x:0,y:4},{x:470,y:4}]}],marks:[]};
+    const result=JSON.parse(shared.segmentTimeFrame(JSON.stringify(input),470,48));
+    assert.equal(result.runs[0].points.length,48);
+    assert.equal(result.runs[0].points[1].x,10);
+    assert.equal(result.runs[0].points[47].x,470);
+    const partial={runs:[{value:false,points:[{x:25,y:26},{x:40,y:26}]},{value:true,points:[{x:60,y:26},{x:60,y:4},{x:95,y:4}]}],marks:[{x:60,selected:true}]};
+    const out=JSON.parse(shared.segmentTimeFrame(JSON.stringify(partial),100,11));
+    assert.deepEqual(out.runs[0].points,[{x:25,y:26},{x:30,y:26},{x:40,y:26}]);
+    assert.deepEqual(out.runs[1].points.slice(0,3),[{x:60,y:26},{x:60,y:4},{x:70,y:4}]);
+    assert.deepEqual(out.marks,partial.marks);
+    assert.equal(out.runs[1].points.at(-1).x,95);
+    const empty=JSON.stringify({runs:[],marks:[]});
+    assert.equal(shared.segmentTimeFrame(empty,100,48),empty);
 });

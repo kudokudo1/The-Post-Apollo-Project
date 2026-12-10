@@ -17,6 +17,86 @@ PanelWindow {
     property var requestedPosition: null
     property bool positionLocked: false
     property bool dimensionLocked: false
+    property var geometryStore: null
+    property bool geometryRecovered: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool startupVisibilityTouched: false
+    readonly property bool geometryReady: !geometryStore || geometryRecovered
+    readonly property string geometryStorageState: geometryStore ? geometryStore.storageState : "unavailable"
+    readonly property var savedGeometry: geometryStore && screen
+        ? geometryStore.recordForOutput("tomograph", screen.name) : null
+    readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
+    readonly property string storedLevel: chassisLevel === "fullscreen" ? "large" : chassisLevel
+    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+        && savedGeometry.level === storedLevel
+        && savedGeometry.positionLocked === positionLocked
+        && savedGeometry.dimensionLocked === dimensionLocked
+        && savedGeometry.keepOpen === keepOpen && savedGeometry.startupReopen === startupReopen
+        && samePosition(savedGeometry.position, requestedPosition)
+    readonly property bool geometrySaveAvailable: geometryReady && !!screen
+        && (geometryStorageState === "ready" || geometryStorageState === "empty")
+        && (!requestedPosition || requestedPosition.output === screen.name)
+        && !geometryMatchesSaved
+    readonly property string geometryStorageReadout: !geometryReady ? "READING SAVED GEOMETRY"
+        : geometryStorageState === "saving" ? "SAVING"
+        : geometryStorageState === "error" || geometryStorageState === "unsupported"
+            ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
+        : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
+        : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
+    function samePosition(a,b) {
+        if (!a || !b) return !a && !b;
+        return a.output === b.output && a.x === b.x && a.y === b.y;
+    }
+    function recoverGeometry() {
+        if (geometryRecovered || !geometryStore) return false;
+        if (geometryStorageState === "loading" || geometryStorageState === "saving") return false;
+        if (geometryStorageState === "ready" && !screen) return false;
+        if (geometryStorageState === "ready" && savedGeometry) {
+            chassisLevel = savedGeometry.level === "large" ? "fullscreen" : savedGeometry.level;
+            requestedPosition = savedGeometry.position;
+            positionLocked = savedGeometry.positionLocked;
+            dimensionLocked = savedGeometry.dimensionLocked;
+            keepOpen = savedGeometry.keepOpen === true;
+            startupReopen = savedGeometry.startupReopen === true;
+            if (startupReopen && !geometryDeferred && !startupVisibilityTouched) menuOpen = true;
+        }
+        geometryRecovered = true;
+        return true;
+    }
+    function saveGeometry(replaceOtherOutput) {
+        if (!menuOpen || !geometryStore || !geometrySaveAvailable
+                || typeof replaceOtherOutput !== "boolean" || replaceOtherOutput !== geometryDeferred) return false;
+        return geometryStore.save("tomograph", {level:storedLevel, position:requestedPosition,
+            positionLocked:positionLocked, dimensionLocked:dimensionLocked,
+            keepOpen:keepOpen, startupReopen:startupReopen});
+    }
+    function setLifecyclePreferences(keep,reopen) {
+        if (!menuOpen || !geometryReady || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
+        keepOpen = keep;
+        startupReopen = reopen;
+        return true;
+    }
+    function toggle() {
+        startupVisibilityTouched = true;
+        if (menuOpen && keepOpen) return false;
+        menuOpen = !menuOpen;
+        return true;
+    }
+    function requestClose(explicitClose) {
+        startupVisibilityTouched = true;
+        if (keepOpen && explicitClose !== true) return false;
+        menuOpen = false;
+        return true;
+    }
+    onGeometryStoreChanged: Qt.callLater(root.recoverGeometry)
+    onScreenChanged: Qt.callLater(root.recoverGeometry)
+    Connections {
+        target: root.geometryStore
+        function onStorageStateChanged() { Qt.callLater(root.recoverGeometry); }
+    }
+
     readonly property var positionOutput: screen ? ({x: 0, y: 0, width: viewportWidth, height: viewportHeight}) : null
     readonly property var positionArea: screen ? ({x: 15, y: 92, width: viewportWidth - 30, height: viewportHeight - 165}) : null
     readonly property var positionFootprint: ({width: implicitWidth, height: implicitHeight})
@@ -26,19 +106,19 @@ PanelWindow {
     readonly property int effectiveLeft: manualPositionActive ? resolvedPosition.left : 15
     readonly property int effectiveBottom: manualPositionActive ? resolvedPosition.bottom : 73
     function requestChassisLevel(level) {
-        if (!menuOpen || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
+        if (!menuOpen || !geometryReady || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
         chassisLevel = level;
         return true;
     }
     function requestPosition(output, x, y) {
-        if (!menuOpen || positionLocked || !screen || screen.name !== output) return false;
+        if (!menuOpen || !geometryReady || positionLocked || !screen || screen.name !== output) return false;
         const target = PositionPolicy.leftBottomMargins(positionOutput, positionArea, positionFootprint, {x:x, y:y});
         if (!target.ok) return false;
         requestedPosition = {output: output, x: Math.round(target.x), y: Math.round(target.y)};
         return true;
     }
     function requestLocks(lockPosition, lockDimensions) {
-        if (!menuOpen || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
+        if (!menuOpen || !geometryReady || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
         if (lockPosition && !positionLocked) {
             if (!screen || !requestPosition(screen.name, effectiveLeft, viewportHeight - effectiveBottom - implicitHeight)) return false;
         }
@@ -50,7 +130,6 @@ PanelWindow {
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
     readonly property int targetWidth: chassisLevel === "compact" ? 560 : chassisLevel === "expanded" ? 800 : viewportWidth
     readonly property int targetHeight: chassisLevel === "compact" ? 460 : chassisLevel === "expanded" ? 720 : viewportHeight
-    function toggle() { menuOpen = !menuOpen }
     readonly property var catalogRows: Catalog.entries()
     property string voiceState: ""
     property var voiceBusy: null
@@ -143,6 +222,7 @@ PanelWindow {
         selectionExpired = false;
     }
     Component.onCompleted: {
+        Qt.callLater(root.recoverGeometry);
         activityBank = History.create();
         recordActivity("voiceState", root.voiceState);
         recordActivity("voiceBusy", root.voiceBusy);
@@ -258,9 +338,19 @@ PanelWindow {
         // Persistence and startup respawn await explicit store enrollment.
         onManagedSizeRequested: level => root.requestChassisLevel(level)
         onManagedPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
-        onManagedPositionResetRequested: if (root.menuOpen && !root.positionLocked) root.requestedPosition = null
+        onManagedPositionResetRequested: if (root.menuOpen && root.geometryReady && !root.positionLocked) root.requestedPosition = null
         onManagedLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
-        onManagedCloseRequested: root.menuOpen = false
+        geometryReady: root.geometryReady
+        lifecycleSupported: true
+        keepOpen: root.keepOpen
+        startupReopen: root.startupReopen
+        persistenceSupported: !!root.geometryStore
+        persistenceAvailable: root.geometrySaveAvailable
+        persistenceDeferred: root.geometryDeferred
+        persistenceReadout: root.geometryStorageReadout
+        onManagedLifecycleRequested: (keep,reopen) => root.setLifecyclePreferences(keep,reopen)
+        onManagedGeometrySaveRequested: replaceOtherOutput => root.saveGeometry(replaceOtherOutput)
+        onManagedCloseRequested: root.requestClose(true)
         managedBodyItem: tomographBody
         Item {
             id: tomographBody

@@ -194,6 +194,12 @@ Item {
                     enabled: schedule.writable
                     onAccepted: schedule.createTask()
                 }
+                TextHashGlow {
+                    safeSource: newTaskInput.visible && newTaskInput.width > 0 && newTaskInput.height > 0
+                                && newTaskInput.width <= 1024 && newTaskInput.height <= 512
+                                && newTaskInput.text.length > 0 ? newTaskInput : null
+                    foregroundColor: newTaskInput.color
+                }
             }
             ActionButton {
                 width: 54

@@ -105,3 +105,7 @@ App Control previously had no global title band and one fixed 834x674 window. Ad
 ## DW6p // Messaging native header (bounded)
 
 The Social FloatingWindow is a compositor-owned shared viewport. Native Sessions/Telegram receive the managed header and a 56px local body inset within the existing rectangle, only when no companion sheet or external provider owns geometry. Discord/browser/desktop provider masks, PHONE stage coordinates, settings/publisher layouts, shared geometry leader/follower protocol and send authority remain unchanged. No resize stage or reload is invented; Sway owns size. External and companion migration remains explicitly deferred pending owner coordination and native actor geometry acceptance.
+
+## DW6r // Media Deck
+
+Mounted through Mediaplayer.qml; add managed Soul, Prism, Tesseract and Close to the existing cyan frame. Keep the dock as sole visibility writer via closeRequested; both Escape routes dismiss contextual menus first. Preserve 520x850 original workspace geometry by adding a 56px header to total height (906px). No new size stages or reload action; no change to MPD/MPRIS adapters, select/load/play, audio experiments, polling, display/cassette/control dimensions or screen placement. Native fit on smaller outputs and focus remain acceptance gates. Initial inventory exhausted: unmounted PrismW excluded; Messaging and Projector bounded; Forest native regression outstanding.

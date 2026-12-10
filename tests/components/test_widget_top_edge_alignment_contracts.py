@@ -45,7 +45,7 @@ assert "{ width: 432, height: 790 }" in time
 
 assert "property int panelTopMargin: 9" in deck
 assert "        top: panelTopMargin" in deck
-assert "    SurfaceFrame {\n        anchors.fill: parent" in deck
+assert "    WindowPanelFrame {\n        id: deckFrame\n        anchors.fill: parent" in deck
 assert "property int panelHeight: 850" in deck
 
 # Weather Station still starts at its 1000x700 compact frame, with the same

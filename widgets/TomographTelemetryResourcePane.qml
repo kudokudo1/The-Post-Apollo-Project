@@ -134,12 +134,29 @@ Item {
                             required property string modelData
                             readonly property var stream: owner.usage ? owner.usage[modelData] : null
                             readonly property var lifecycle: stream ? stream.lifecycle : null
+                            readonly property var counts: owner.usage && owner.usage.acquisitionCounts ? owner.usage.acquisitionCounts[modelData] : null
                             width: owner.width
                             spacing: 3
                             GohuText {
                                 width: parent.width
                                 text: acquisition.modelData.toUpperCase()+" // "+(!acquisition.stream ? "--" : !acquisition.stream.present ? "NO SETTLEMENT" : "OUT "+(acquisition.stream.stdoutUnits===null?"--":acquisition.stream.stdoutUnits)+" / ERR "+(acquisition.stream.stderrUnits===null?"--":acquisition.stream.stderrUnits))
                                 color: Colors.orange
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.counts ? "ACQUISITION COUNTS // UNKNOWN" :
+                                    "EXEC ATTEMPTS "+acquisition.counts.attempts+" / SETTLED "+acquisition.counts.settled
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.counts ? "TRANSPORT OUTCOMES // UNKNOWN" :
+                                    "OK "+acquisition.counts.successful+" / FAILED "+acquisition.counts.failed+" / EXPIRED "+acquisition.counts.expired
+                                color: Colors.white
                                 font.pixelSize: 11
                                 wrapMode: Text.Wrap
                             }
@@ -166,7 +183,7 @@ Item {
             }
             GohuText {
                 width: parent.width
-                text: "MANUAL LIFECYCLE SNAPSHOT // NOT EXECUTION RATE OR CPU TIME"
+                text: "COUNTS SINCE OWNER CREATION // TRANSPORT OK DOES NOT GUARANTEE VALID OR PUBLISHED DATA"
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap

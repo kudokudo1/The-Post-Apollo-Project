@@ -199,6 +199,7 @@ Item {
                 width: 54
                 height: 28
                 label: "ADD"
+                accentColor: Colors.green
                 labelPixelSize: 10
                 available: schedule.writable
                     && schedule.originalTask === null

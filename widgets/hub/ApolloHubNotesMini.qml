@@ -919,7 +919,7 @@ Item {
                 width: parent.width
                 height: 18
                 text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
-                color: Colors.cyan
+                color: Colors.white
                 elide: Text.ElideLeft
                 textFormat: Text.PlainText
                 font.pixelSize: 11
@@ -1108,8 +1108,8 @@ Item {
                                 : notesMini.densityLevel === 2 ? 15 : 12
                         font.pixelSize: notesMini.densityLevel === 3 ? 12
                                         : notesMini.densityLevel === 2 ? 10 : 9
-                        color: Colors.cyan
-                        opacity: 0.7
+                        color: Colors.white
+                        opacity: 0.85
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: ((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || "")
@@ -1188,11 +1188,11 @@ Item {
 
             ActionButton {
                 id: saveButton
-                width: 43
+                width: notesMini.fullNotebookMode ? 58 : 43
                 height: parent.height
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
-                labelPixelSize: 10
+                labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
                 label: "SAVE"; accentColor: Colors.green
                 available: notesMini.canSave
                 onLeftClicked: notesMini.saveDraft()
@@ -1291,7 +1291,7 @@ Item {
                 textFormat: Text.PlainText
                 elide: Text.ElideLeft
                 text: NotesPolicy.folderPath(notesMini.folders,notesMini.openedId === "" ? notesMini.draftFolderId : notesMini.openedFolderId)
-                color: Colors.cyan
+                color: Colors.white
                 font.pixelSize: 11
             }
         }
@@ -1482,7 +1482,7 @@ Item {
             GohuText {
                 width: parent.width
                 text: "TAGS // COMMA SEPARATED"
-                color: Colors.cyan
+                color: Colors.white
                 wrapMode: Text.WordWrap
             }
             Rectangle {
@@ -1504,7 +1504,7 @@ Item {
             GohuText {
                 width: parent.width
                 text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
-                color: notesMini.draftTags === null ? Colors.orange : Colors.cyan
+                color: notesMini.draftTags === null ? Colors.orange : Colors.white
                 wrapMode: Text.WordWrap
             }
             ActionButton {

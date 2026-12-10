@@ -104,6 +104,7 @@ Item {
             ActionButton {
                 width: 32; height: 27
                 label: "‹"; labelPixelSize: 18
+                accentColor: Colors.yellow
                 onLeftClicked: planner.navigate(-1)
             }
             GohuText {
@@ -120,6 +121,7 @@ Item {
             ActionButton {
                 width: 32; height: 27
                 label: "›"; labelPixelSize: 18
+                accentColor: Colors.yellow
                 onLeftClicked: planner.navigate(1)
             }
         }
@@ -319,6 +321,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 47; height: 26
                 label: "OPEN"; labelPixelSize: 10
+                accentColor: Colors.green
                 onLeftClicked: planner.openTaskRequested(modelData.id)
             }
         }

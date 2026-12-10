@@ -148,6 +148,7 @@ Item {
                     width: 48
                     height: 25
                     label: "OPEN"
+                    accentColor: Colors.green
                     labelPixelSize: 10
                     onLeftClicked: todayPane.openTaskRequested(rowItem.modelData.id)
                 }

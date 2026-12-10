@@ -159,7 +159,7 @@ assert "PAGE ONLY" in graph
 import re
 for label in ("NEW","SAVE","RELOAD","REFRESH","+ FOLDER","CREATE TASKS","INSERT IMAGE","SAVE TAGS / FAVORITE"):
     assert re.search(r'label: "'+re.escape(label)+r'";\s*accentColor: Colors\.green',editor),label
-for label in ("RENAME","UNDO","REDO","RECOVERY"):
+for label in ("RENAME","RECOVERY"):
     assert re.search(r'label: "'+label+r'";\s*accentColor: Colors\.yellow',editor),label
 assert "Flow {\n            id: listHeader" in editor
 header=editor.split("id: listHeader",1)[1].split("id: searchFrame",1)[0]
@@ -181,3 +181,22 @@ for label in ('label: notesMini.graphOpen ? "LIST" : "GRAPH"',
               'label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"',
               'label: notesMini.draftFavorite ? "★ FAVORITE" : "☆ NOT FAVORITE"'):
     assert re.search(re.escape(label)+r'\s+accentColor: Colors\.magenta',editor),label
+
+# Specific editor action identities, independent of the list header.
+assert 'label: "UNDO"; accentColor: Colors.red' in editor
+assert 'label: "REDO"; accentColor: Colors.green' in editor
+assert 'label: "EXPORT MD"; accentColor: Colors.blue' in editor
+assert 'label: notesMini.previewMode ? "SOURCE" : "READ"\n                accentColor: Colors.magenta' in editor
+back=editor.split("id: backButton",1)[1].split("id: documentActions",1)[0]
+assert "accentColor: Colors.red" in back
+reload=editor.split("id: reloadButton",1)[1].split("id: cancelDeleteButton",1)[0]
+assert 'label: "RELOAD"; accentColor: Colors.yellow' in reload
+row=editor.split("id: noteRow",1)[1].split("anchors.centerIn: noteList",1)[0]
+assert "hoverFillColor: Colors.yellow" in row
+assert "color: noteRow.hovered ? Colors.orange : Colors.magenta" in row
+assert row.count("height: 1; color: Colors.cyan")==2
+assert row.count("textFormat: Text.StyledText")==2
+assert "color: Colors.orange" in row
+assert row.count("notesMini.noteRowMarkup(")==2
+assert '.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")' in editor
+print("Notes row identity, punctuation escaping, dividers and editor colors PASS")

@@ -21,15 +21,41 @@ Item {
     property string revision: ""
     property string body: ""
     property bool rawSource: false
+    // Session-only reading positions: identity + pinned revision + view mode.
+    // No document contents or persistent writes in the position bank.
+    property var readingPositions: ({})
+    property var readingOrder: []
+    property int readingEpoch: 0
+    function positionKey(raw) { return JSON.stringify([selectedId, revision, raw ? "raw" : "formatted"]); }
+    function rememberPosition() {
+        if (!selectedId || !revision || integrity !== "VERIFIED BY SNAPSHOT READER" || busy) return;
+        const key = positionKey(rawSource);
+        const next = Object.assign({}, readingPositions);
+        next[key] = Math.max(0, reading.flickable.contentY);
+        const order = readingOrder.filter(k => k !== key).concat([key]);
+        while (order.length > 128) delete next[order.shift()];
+        readingPositions = next;
+        readingOrder = order;
+    }
+    function restorePosition() {
+        const key = positionKey(rawSource);
+        const epoch = ++readingEpoch;
+        reading.flickable.cancelFlick();
+        reading.flickable.contentY = 0;
+        Qt.callLater(function() {
+            if (!library.visible || library.busy || library.readingEpoch !== epoch || library.positionKey(library.rawSource) !== key || library.integrity !== "VERIFIED BY SNAPSHOT READER") return;
+            reading.flickable.contentY = Math.min(Math.max(0, library.readingPositions[key] || 0), Math.max(0, reading.contentExtent - reading.height));
+        });
+    }
     // Format only the selected verified document, never the entire catalog.
     readonly property var formattedBody: visible && !rawSource && integrity === "VERIFIED BY SNAPSHOT READER"
         ? NotesPolicy.knowledgeMarkdownPreview(body) : null
     readonly property bool formattedView: !rawSource && formattedBody !== null
     function toggleSource() {
         if (busy || integrity !== "VERIFIED BY SNAPSHOT READER") return;
-        reading.flickable.cancelFlick();
+        rememberPosition();
         rawSource = !rawSource;
-        reading.flickable.contentY = 0;
+        restorePosition();
     }
     property string status: "OPEN DOCUMENT LIBRARY"
     property string operation: ""
@@ -100,7 +126,9 @@ Item {
             Quickshell.shellPath("services/knowledge/snapshot.py"), op].concat(args)});
     }
     function openDocument(doc) {
-        if (busy || !doc || !documents.some(function(d) { return d.id === doc.id; })) return;
+        if (busy || worker.running || !doc || !documents.some(function(d) { return d.id === doc.id && d.revision === doc.revision; })) return;
+        rememberPosition();
+        ++readingEpoch;
         selectedId = doc.id;
         revision = doc.revision;
         body = "";
@@ -138,11 +166,14 @@ Item {
             integrity = "VERIFIED BY SNAPSHOT READER";
             lastResult = "DOCUMENT READY";
             status = "PINNED SOURCE // READ ONLY";
+            restorePosition();
         }
         output = "";
     }
     onVisibleChanged: {
         if (!visible) {
+            rememberPosition();
+            ++readingEpoch;
             body = "";
             rawSource = false;
             selectedId = "";
@@ -227,7 +258,16 @@ Item {
                 label: "INDEX"
                 enabled: !library.busy
                 acceptedButtons: Qt.LeftButton
-                onLeftClicked: library.start("list", [])
+                onLeftClicked: {
+                    if (library.busy || worker.running) return;
+                    library.rememberPosition();
+                    ++library.readingEpoch;
+                    library.body = "";
+                    library.selectedId = "";
+                    library.revision = "";
+                    library.rawSource = false;
+                    library.start("list", []);
+                }
             }
         }
         GohuText {

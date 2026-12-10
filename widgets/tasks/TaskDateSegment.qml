@@ -29,10 +29,11 @@ Rectangle {
     border.width: 1
     border.color: numberInput.activeFocus ? Colors.magenta : Colors.cyan
     opacity: canEdit ? 1 : 0.6
-    clip: true
+    // Keep input clipping separate from the optical effect.
 
     TextInput {
         id: numberInput
+        clip: true
         anchors.left: parent.left
         anchors.leftMargin: 3
         anchors.top: parent.top
@@ -66,6 +67,12 @@ Rectangle {
             segment.stepRequested(segment.part, -1);
             event.accepted = true;
         }
+    }
+    TextHashGlow {
+        safeSource: numberInput.visible && numberInput.width > 0 && numberInput.height > 0
+                    && numberInput.width <= 1024 && numberInput.height <= 512
+                    && numberInput.text.length > 0 ? numberInput : null
+        foregroundColor: numberInput.color
     }
 
     TaskGlowText {

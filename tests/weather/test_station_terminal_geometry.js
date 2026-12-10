@@ -84,3 +84,9 @@ assert.match(terminal,/!terminalView\.fitCenterAttempted/);
 assert.match(terminal,/terminalAppId/);
 assert.match(station,/exclusiveZone:\s*0/);
 console.log("Weather Station Sway workarea and Kitty geometry: PASS");
+
+// The original terminal offset is retained independently of managed chrome.
+assert.match(station,/id: header[\s\S]*?height: 62/);
+assert.match(station,/stationHeaderHeight: header.height/);
+assert.match(station,/terminalHoleY: header.height \+ terminalView.visibleBayY/);
+assert.match(station,/fillVisible: !weatherStation.terminalHoleActive/);

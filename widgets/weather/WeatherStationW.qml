@@ -141,6 +141,12 @@ PanelWindow {
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
 
+    function requestChassisSize(level) {
+        if (!menuOpen || ChassisSize.levels.indexOf(level) < 0 || level === chassisLevel)
+            return false;
+        chassisLevel = level;
+        return true;
+    }
     function expandChassis() {
         chassisLevel = ChassisSize.step(chassisLevel, 1);
     }
@@ -662,6 +668,8 @@ PanelWindow {
             providerDiagnosticsOpen = false;
             return;
         }
+        if (stationChrome.dismissMenus())
+            return;
         const action = SubjectDefaultPolicy.escapeAction(subjectNavigator.indexOpen);
         if (action === "workspace")
             subjectNavigator.returnToWorkspace();
@@ -969,190 +977,154 @@ PanelWindow {
         // HEADER
         // ─────────────────────────────────────────
 
-        Rectangle {
+        // Keep the original 62px boundary for the external Kitty actor.
+        Item {
             id: header
-
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-
             height: 62
+        }
 
-            color: Colors.black
+        // Transparent overlay: never paint over the terminal cutout.
+        WindowPanelFrame {
+            id: stationChrome
+            anchors.fill: parent
+            z: 100
+            fillVisible: false
+            borderVisible: false
+            glowVisible: false
+            managed: true
+            widgetName: "Weather Station"
+            widgetHeading: "WEATHER STATION // " + weatherStation.currentContext
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.cyan
+            managedCloseAccessibleName: "Close Weather Station"
+            soulExplanation: "Weather subjects, live sources, diagnostics and an explicitly launched terminal. Resize preserves the mapped station."
+            prismExplanation: "Cyan identifies the station; magenta identifies its current context. The source badge reports live provider status."
+            currentSize: weatherStation.chassisLevel
+            sizeOptions: ChassisSize.levels.map(level => ({ id: level, label: level.toUpperCase() }))
+            onManagedSizeRequested: level => weatherStation.requestChassisSize(level)
+            onManagedCloseRequested: weatherStation.close()
+            managedHeaderExtrasItem: headerActions
+        }
 
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-
-                anchors.leftMargin: 22
-
-                text: "WEATHER STATION // " + weatherStation.currentContext
-
-                font.family: "GohuFont 11 Nerd Font Mono"
-
-                font.pixelSize: 20
-
-                color: Colors.magenta
-            }
-
-            Row {
-                id: headerActions
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: 14
-
-                spacing: 8
-
-                // One context-sensitive launch control replaces the
-                // Observatory placeholder. STAR MAP is the existing real
-                // TUI; other pages initially get an honest plain console.
-                ActionButton {
-                    id: contextTerminalLaunch
-                    width: 106
-                    height: 32
-                    label: "INDEX"
-                    labelPixelSize: 11
-                    contentPadding: 4
-                    available: weatherStation.menuOpen
-                               && terminalView.terminalState === "IDLE"
-                               && !weatherStation.contextTerminalRequested
-                    accentColor: Colors.cyan
-                    onLeftClicked: {
-                        if (subjectNavigator.indexOpen)
-                            subjectNavigator.returnToWorkspace();
-                        else
-                            subjectNavigator.openIndex();
-                    }
-                }
-
-                // The former inactive CLOSE slot is the persistent
-                // terminal control: launch STAR MAP while idle and CLOSE
-                // the same verified Kitty actor while active. Its right edge
-                // stays in the original header position next to the divider.
-                ActionButton {
-                    id: contextTerminalClose
-                    readonly property bool terminalSessionActive:
-                        weatherStation.contextTerminalRequested
-                        || terminalView.terminalState !== "IDLE"
-                    width: 88
-                    height: 32
-                    label: terminalSessionActive ? "CLOSE" : "TERMINAL"
-                    labelPixelSize: 11
-                    contentPadding: 4
-                    accentColor: terminalSessionActive ? Colors.red : Colors.cyan
-                    destructive: terminalSessionActive
-                    idleForegroundColor: terminalSessionActive ? Colors.red : Colors.cyan
-                    idleBorderColor: terminalSessionActive ? Colors.red : Colors.cyan
-                    hoverForegroundColor: terminalSessionActive ? Colors.red : Colors.orange
-                    hoverBorderColor: terminalSessionActive ? Colors.red : Colors.orange
-                    idleContentGlowColor: terminalSessionActive ? Colors.red : Colors.cyan
-                    hoverContentGlowColor: terminalSessionActive ? Colors.red : Colors.orange
-                    idleSoftGlowColor: terminalSessionActive ? Colors.red : Colors.cyan
-                    hoverSoftGlowColor: terminalSessionActive ? Colors.red : Colors.orange
-                    available: weatherStation.menuOpen
-                               && (terminalSessionActive
-                                   || (weatherStation.subjectNavigationOpen
-                                       && terminalView.outputName))
-                    onLeftClicked: {
-                        if (terminalSessionActive)
-                            weatherStation.closeContextTerminal();
-                        else
-                            weatherStation.launchHeaderTerminal();
-                    }
-                }
-
-                // Separate the terminal session controls from the live
-                // source indicator without stealing the whole header row.
-                Rectangle {
-                    id: terminalHeaderDivider
-                    width: 2
-                    height: 25
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Colors.cyan
-                    opacity: 0.85
-                }
-
-                // Inspect the live provider owners without adding another
-                // source or hijacking the existing header status indicator.
-                DiagnosticsDockButton {
-                    id: providerDiagnosticsButton
-                    diagnosticsOpen: weatherStation.providerDiagnosticsOpen
-                    available: weatherStation.menuOpen
-                               && !weatherStation.contextTerminalRequested
-                    onToggleRequested:
-                        weatherStation.providerDiagnosticsOpen =
-                            !weatherStation.providerDiagnosticsOpen
-                }
-
-                // Reused TASKS/Finance size controls; no automatic changes.
-                // Tesseract replaces the former down/up (or narrow/widen) pair:
-                // left click / wheel up = grow (+1), right click / wheel down =
-                // shrink (-1), each gated by that direction's former limit.
-                ResizeCubeButton {
-                    id: weatherResizeCube
-                    managementEnabled: true
-                    readonly property bool canShrink: weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"
-                    readonly property bool canGrow: weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if (delta > 0 && canGrow) {
-                            weatherStation.expandChassis();
-                        } else if (delta < 0 && canShrink) {
-                            weatherStation.collapseChassis();
-                        }
-                    }
-                }
-
-                // Live source badge, matching the Git/Finance header grammar.
-                // It remains an indicator, not an input control.
-                Rectangle {
-                    id: sourceStatusIndicator
-
-                    width: 150
-                    height: 32
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    color: Colors.dark
-                    border.width: 1
-                    border.color: weatherStation.sourceStatusColor
-
-                    RectangularShadow {
-                        anchors.fill: parent
-                        z: -1
-                        spread: 4
-                        opacity: weatherStation.menuOpen ? 0.54 : 0
-                        color: weatherStation.sourceStatusColor
-                    }
-
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: weatherStation.sourceStatusDisplay
-                        font.pixelSize: 11
-                        color: weatherStation.sourceStatusColor
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Standard Post-Apollo Close / Dismiss glyph: × (U+00D7).
-                CrossCloseButton {
-                    id: closeButton
-                    Accessible.name: "Close Weather Station"
-                    onCloseRequested: weatherStation.close()
+        Row {
+            id: headerActions
+            parent: stationChrome.managedHeaderExtrasHost
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            spacing: 8
+            width: implicitWidth
+            height: 32
+            // One context-sensitive launch control replaces the
+            // Observatory placeholder. STAR MAP is the existing real
+            // TUI; other pages initially get an honest plain console.
+            ActionButton {
+                id: contextTerminalLaunch
+                width: 106
+                height: 32
+                label: "INDEX"
+                labelPixelSize: 11
+                contentPadding: 4
+                available: weatherStation.menuOpen
+                           && terminalView.terminalState === "IDLE"
+                           && !weatherStation.contextTerminalRequested
+                accentColor: Colors.cyan
+                onLeftClicked: {
+                    if (subjectNavigator.indexOpen)
+                        subjectNavigator.returnToWorkspace();
+                    else
+                        subjectNavigator.openIndex();
                 }
             }
 
+            // The former inactive CLOSE slot is the persistent
+            // terminal control: launch STAR MAP while idle and CLOSE
+            // the same verified Kitty actor while active. Its right edge
+            // stays in the original header position next to the divider.
+            ActionButton {
+                id: contextTerminalClose
+                readonly property bool terminalSessionActive:
+                    weatherStation.contextTerminalRequested
+                    || terminalView.terminalState !== "IDLE"
+                width: 88
+                height: 32
+                label: terminalSessionActive ? "CLOSE" : "TERMINAL"
+                labelPixelSize: 11
+                contentPadding: 4
+                accentColor: terminalSessionActive ? Colors.red : Colors.cyan
+                destructive: terminalSessionActive
+                idleForegroundColor: terminalSessionActive ? Colors.red : Colors.cyan
+                idleBorderColor: terminalSessionActive ? Colors.red : Colors.cyan
+                hoverForegroundColor: terminalSessionActive ? Colors.red : Colors.orange
+                hoverBorderColor: terminalSessionActive ? Colors.red : Colors.orange
+                idleContentGlowColor: terminalSessionActive ? Colors.red : Colors.cyan
+                hoverContentGlowColor: terminalSessionActive ? Colors.red : Colors.orange
+                idleSoftGlowColor: terminalSessionActive ? Colors.red : Colors.cyan
+                hoverSoftGlowColor: terminalSessionActive ? Colors.red : Colors.orange
+                available: weatherStation.menuOpen
+                           && (terminalSessionActive
+                               || (weatherStation.subjectNavigationOpen
+                                   && terminalView.outputName))
+                onLeftClicked: {
+                    if (terminalSessionActive)
+                        weatherStation.closeContextTerminal();
+                    else
+                        weatherStation.launchHeaderTerminal();
+                }
+            }
+
+            // Separate the terminal session controls from the live
+            // source indicator without stealing the whole header row.
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-
-                anchors.leftMargin: 15
-                anchors.rightMargin: 15
-
-                height: 2
-
+                id: terminalHeaderDivider
+                width: 2
+                height: 25
+                anchors.verticalCenter: parent.verticalCenter
                 color: Colors.cyan
+                opacity: 0.85
+            }
+
+            // Inspect the live provider owners without adding another
+            // source or hijacking the existing header status indicator.
+            DiagnosticsDockButton {
+                id: providerDiagnosticsButton
+                diagnosticsOpen: weatherStation.providerDiagnosticsOpen
+                available: weatherStation.menuOpen
+                           && !weatherStation.contextTerminalRequested
+                onToggleRequested:
+                    weatherStation.providerDiagnosticsOpen =
+                        !weatherStation.providerDiagnosticsOpen
+            }
+
+            // Live source badge, matching the Git/Finance header grammar.
+            // It remains an indicator, not an input control.
+            Rectangle {
+                id: sourceStatusIndicator
+
+                width: 150
+                height: 32
+                anchors.verticalCenter: parent.verticalCenter
+
+                color: Colors.dark
+                border.width: 1
+                border.color: weatherStation.sourceStatusColor
+
+                RectangularShadow {
+                    anchors.fill: parent
+                    z: -1
+                    spread: 4
+                    opacity: weatherStation.menuOpen ? 0.54 : 0
+                    color: weatherStation.sourceStatusColor
+                }
+
+                GohuText {
+                    anchors.centerIn: parent
+                    text: weatherStation.sourceStatusDisplay
+                    font.pixelSize: 11
+                    color: weatherStation.sourceStatusColor
+                    textFormat: Text.PlainText
+                }
             }
         }
 

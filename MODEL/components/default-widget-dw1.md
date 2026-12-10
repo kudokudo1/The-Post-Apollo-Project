@@ -81,3 +81,7 @@ Apollo Hub retains its mapped layer window, cyan inner frame, four existing widt
 ## DW6k // Time shared header
 
 Time retains its three portrait targets, white frame, mode-aware magenta heading, measured accuracy indicator and owner-specific resync options control. The existing status and sync objects are mounted in an external header extras row; the popup is anchored from the actual sync trigger. Shared body hosts the same mode/page objects. Escape prioritizes the resync popup, then contextual chrome, then whole-window close. No clock, alarm, Machine, authorization, service or persistence changes. Native compact heading fit, focus and popup interaction pending.
+
+## DW6l // Weather Station shared header
+
+Managed chrome is a transparent overlay above the original 62px workspace boundary. Existing INDEX, TERMINAL, provider diagnostics and source badge remain owner-scoped header extras. Four size levels use the existing ChassisSize policy. Terminal cutout, viewport, rail, footer, external Kitty geometry and provider owners are preserved. Native pointer pass-through, contextual popup stacking, terminal visibility and compact header fit remain verification gates.

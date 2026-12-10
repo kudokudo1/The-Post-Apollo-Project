@@ -154,13 +154,17 @@ function clone(doc) {
                         updatedAtMs:project.updatedAtMs};
             }) : [],
             tasks:doc.tasks.map(function(task) {
-                return {id:task.id, title:task.title, done:task.done,
+                var copy = {id:task.id, title:task.title, done:task.done,
                         createdAtMs:task.createdAtMs, updatedAtMs:task.updatedAtMs,
                         priority:doc.version === 1 ? "none" : task.priority,
                         description:doc.version === 1 ? "" : task.description,
                         dueDate:doc.version === 1 ? null : task.dueDate,
-                        projectId:doc.version === 3 ? task.projectId : null,
-                        ...(task.noteOrigin === undefined ? {} : {noteOrigin:{noteId:task.noteOrigin.noteId,title:task.noteOrigin.title,occurrence:task.noteOrigin.occurrence}})};
+                        projectId:doc.version === 3 ? task.projectId : null};
+                // QML's JavaScript parser does not support object spread here.
+                if (task.noteOrigin !== undefined)
+                    copy.noteOrigin = {noteId:task.noteOrigin.noteId,
+                        title:task.noteOrigin.title, occurrence:task.noteOrigin.occurrence};
+                return copy;
             })};
 }
 

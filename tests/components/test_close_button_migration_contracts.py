@@ -6,7 +6,6 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
-    "widgets/TasksW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
     "widgets/TimeW.qml": ("CrossCloseButton {", "onCloseRequested: timew.menuOpen = false"),
@@ -125,3 +124,8 @@ finance = (ROOT / "widgets/FinanceW.qml").read_text(encoding="utf-8")
 assert "managed: true" in finance
 assert "onManagedCloseRequested: root.menuOpen = false" in finance
 assert "CrossCloseButton {" not in finance
+
+tasks = (ROOT / "widgets/TasksW.qml").read_text(encoding="utf-8")
+assert "managed: true" in tasks
+assert "onManagedCloseRequested: root.menuOpen = false" in tasks
+assert "CrossCloseButton {" not in tasks

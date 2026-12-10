@@ -8,6 +8,8 @@ Item {
     objectName: "prismSoulReader"
     signal knowledgeRequested()
     property string subjectId: "orange"
+    property string previousArtifactSubject: "orange"
+    property bool previousArtifactSelfHelp: false
     readonly property var entry: Origins.subject(subjectId)
     property bool expanded: true
     property var chapterMemory: ({})
@@ -61,10 +63,26 @@ Item {
         const next = Origins.subject(id);
         if (tesseractOpen || sizeLevel !== 0 || id === subjectId || !next) return;
         rememberReading();
+        if (id === "artifact") {
+            previousArtifactSubject = subjectId;
+            previousArtifactSelfHelp = selfHelp;
+        }
         subjectId = id;
         selfHelp = false;
         chapterId = Origins.chapter(next, chapterMemory[id]) ? chapterMemory[id] : (next.chapters.length ? next.chapters[0].id : "");
         restoreReading();
+    }
+    function returnFromArtifact() {
+        if (subjectId !== "artifact" || tesseractOpen || sizeLevel !== 0) return;
+        selectSubject(previousArtifactSubject);
+        if (previousArtifactSelfHelp && subjectId === previousArtifactSubject) {
+            selfHelp = true;
+            restoreReading();
+        }
+    }
+    function toggleArtifact() {
+        if (subjectId === "artifact") returnFromArtifact();
+        else selectSubject("artifact");
     }
     function showSelfHelp() {
         if (!expanded || tesseractOpen || selfHelp) return;
@@ -418,8 +436,10 @@ Item {
                 height: 28
                 informationEnabled: false
                 selected: reader.subjectId === "artifact"
-                Accessible.name: "Artifact"
-                onLeftClicked: reader.selectSubject("artifact")
+                Accessible.name: reader.subjectId === "artifact" ? "Return from Artifact" : "Open Artifact"
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onLeftClicked: reader.toggleArtifact()
+                onRightClicked: reader.returnFromArtifact()
             }
         }
     }

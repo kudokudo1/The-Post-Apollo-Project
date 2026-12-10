@@ -1,6 +1,6 @@
 # Knowledge integration // milestone tracker
 
-Updated 2026-12-10. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 7/15 milestones native-accepted or complete (46.7% by count, not effort; K4c has a separate CI exception). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
+Updated 2026-12-10. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 7/15 milestones native-accepted or complete (46.7% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
 
 | ID | State | Scope / completion gate | Evidence / next |
 |---|---|---|---|
@@ -10,8 +10,8 @@ Updated 2026-12-10. Status is evidence-based; completed means the stated milesto
 | K3 | COMPLETE (operator native accepted) | Syntagma/Soul local reader and shared contextual diagnostics | [#3385](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3385), [#3462](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3462), [#3489](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3489). Native 6/6 below. |
 | K4a | COMPLETE (source audit) | Reconcile Notes, Projector/Prism/Soul/Atlas, Tomograph and shared components | Findings in PLAN; Forest/Trash follow-up source reviews recorded. |
 | K4b | COMPLETE (merged/CI) | Shared inert formatter; unchanged Notes limits/output, separate knowledge bound | [#3530](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3530), merge e839e992e2ec27bac8dc6a63b49ae462441c52ea; 3/3 workflows passed. No UI change. |
-| K4c | NATIVE ACCEPTED (merged; CI exception) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | [#3546](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3546), merged; native 6/6. CI 4/5 workflows passed; two existing Soul assertions fail, new knowledge test passes. See checkpoint below. |
-| K4d | NEXT (CI reconciliation first) | Outline, navigation memory, bounded search and stable source references | Preserve full source, heading identity and query scope; no silent indexing. |
+| K4c | COMPLETE (native accepted; later CI green) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | [#3546](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3546), merged; native 6/6. Original CI 4/5; subsequent K4d.1 Soul contract green. Historical exception retained below. |
+| K4d | IN PROGRESS (K4d.1 accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 outline next, K4d.3 search and K4d.4 stable references pending. Preserve full source, heading identity and query scope; no silent indexing. |
 | K4e | PLANNED | Verified local SVG resolution | No arbitrary files/network; validate asset safety, identity and bounds. |
 | K5 | PLANNED | Shared owner-mediated knowledge retrieval service | Audit Forest/Connections contracts; explicit request lifecycle, cancellation, stale responses, access/retention/learning separation; no always-on poll. |
 | K6 | PLANNED | Tomograph observations | Coordinate owner, scalar state/history; measured resource evidence only. |
@@ -36,6 +36,14 @@ Operator reported all six PASS on 2026-12-10: AGENTS formatted headings and para
 
 PR #3546 merged at `68ec7a52608abaf7afe94e49233acccdbf2996ce`. Head `00b42b2c4896272f36f0b1fffb98b149c42ade7f` has four successful workflows (snapshot, grammar, live widget registry/Atlas, TASKS source inventory). [Prism Soul origins contract](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48607654925/job/149370956422) reports 9 pass / 2 fail: Artifact chapter order and subject navigation assertions. The new knowledge presentation test passes. Failures concern existing Soul assertions; exact ownership/cause reconciliation remains outstanding. Do not weaken or delete assertions or revert another owner's artwork. Native acceptance is recorded separately from this CI exception; not a full green release claim.
 
+## K4d.1 native acceptance and CI reconciliation
+
+PR [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged at `0085f4c0aeb00fe2a8edc66e40fcc53196edf3d3`. Head `690821e34348d40d94b22733efcddc88c11a1e36` has 4/4 successful workflows: [Prism Soul origins](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48631367035), [Live widget registry and Prism Atlas](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48631366897), [Meta Apollo Grammar](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48631366865), [TASKS M11d](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48631366802). The previously failing Soul suite now passes on the updated branch; the historical K4c failure is not erased.
+
+Operator reported native 5/5 PASS: returning to a document restores its position; raw/formatted positions independent; leaving/reopening Syntagma preserves positions when reselecting; Soul diagnostics do not disturb position; INDEX refresh does not display stale document. Memory is session-only, bounded to 128 position keys per reader, scoped by source identity, revision and mode. No persistent storage or automatic retrieval introduced.
+
+K4d.1 accepted; K4d remains in progress until outline, search and stable-reference gates complete. No change to 15-milestone denominator.
+
 ## Cross-system audit gates (not extra completed milestones)
 
 | Area | State | Remaining |
@@ -53,4 +61,4 @@ PR #3546 merged at `68ec7a52608abaf7afe94e49233acccdbf2996ce`. Head `00b42b2c489
 
 At every boundary: record IMPLEMENTATION, HOW TO USE, VERIFY, WATCH OUT FOR, CHECKLIST, NEXT, DECISIONS as applicable. Distinguish source readback, CI, native verification and operator acceptance. Recheck latest main, concurrent work, scope and canonical Syntagma instructions. Never infer Hospital registration or permission. Keep unfinished work visible.
 
-Next checkpoint: reconcile Soul contract failures with current owner and begin K4d. Native-accepted/complete count 7/15; full CI exception remains visible. Documentation itself does not authorize additional integration or source mutation.
+Next checkpoint: K4d.2 Tree of the file (hierarchical document outline). Native-accepted/complete count 7/15; K4d.1 accepted, historical CI exception resolved on subsequent branch. Documentation itself does not authorize additional integration or source mutation.

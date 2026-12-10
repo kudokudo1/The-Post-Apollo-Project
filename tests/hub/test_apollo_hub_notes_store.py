@@ -169,7 +169,7 @@ assert 'ChecklistPolicy.project(bodyInput.text).length>0' in editor
 # The local Tasks editor and task details use the same established palette.
 todo=(ROOT/"widgets/hub/ApolloHubTodoMini.qml").read_text()
 details=(ROOT/"widgets/tasks/TaskDetailsPane.qml").read_text()
-assert 'label: "RELOAD"; accentColor: Colors.green' in todo
+assert 'label: "RELOAD"; accentColor: Colors.yellow' in todo
 assert 'label: todoMini.editingTitle ? "SAVE" : "ADD"\n                accentColor: Colors.green' in todo
 assert 'label: "SAVE"; accentColor: Colors.green' in details
 print("Productivity action color roles and wrapping header source contracts PASS")
@@ -245,3 +245,25 @@ assert "text: pencilFullMetrics.text" in todo
 assert "labelItem.color: todoEntry.awaitingDelete ? pencilAction.foregroundColor : Colors.white" in todo
 assert "handleColor: Colors.white" in todo
 print("Notes horizontal glow clearance, subtle divider and Tasks star color contracts PASS")
+
+# Operator semantic overrides and the existing AppControl cursor recipe.
+assert re.search(r'label: notesMini.openedFavorite[^\n]+\n\s+accentColor: Colors\.magenta',editor)
+assert 'label: "OPEN TASKS"; accentColor: Colors.green' in editor
+for source, name in ((editor,"searchInput"),(editor,"linkSearchInput"),(todo,"entryInput")):
+    assert f"AnimatedTextCursor {{ input: {name} }}" in source
+    assert "cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }" in source
+    assert "selectionColor: Colors.yellow" in source
+for filename, actions in (
+    ("TaskProjectsPane.qml",("ADD","OPEN")),
+    ("TaskPlannerPane.qml",("OPEN",)),
+    ("TaskPlannerSchedulePane.qml",("ADD",)),
+    ("TaskTodayPane.qml",("OPEN",)),
+    ("TaskSyncConnectionsPane.qml",("OPEN GITHUB PROJECTS",)),
+):
+    pane=(ROOT/"widgets/tasks"/filename).read_text()
+    for action in actions:
+        assert re.search(r'label: "'+re.escape(action)+r'"[^\n]*\n\s+accentColor: Colors\.green',pane),(filename,action)
+planner=(ROOT/"widgets/tasks/TaskPlannerPane.qml").read_text()
+for arrow in ("‹","›"):
+    assert re.search(r'label: "'+arrow+r'"[^\n]*\n\s+accentColor: Colors\.yellow',planner)
+print("Productivity prompt and semantic action overrides PASS")

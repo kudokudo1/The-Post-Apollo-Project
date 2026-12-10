@@ -127,3 +127,7 @@ Review the draft PR and its CI. Choose the precise **future** trust anchor and U
 **Proposed, not accepted:** Specific host trust/deployment mechanism, Option A vs Option B for UI, staged milestone division, source backup and rollback protocol.
 
 **Not authorized:** Production host, real task-file inspection, singleton integration, local computer changes, PR merge, activation, SQLite task-data migration, data restoration or live Hospital registration.
+
+## P1 // Subsequent caller inventory reconciliation
+
+The historical M11x observations above describe the original nine Boolean wrappers. Productivity P1 (#3496) added a tenth mutation, `importNoteTasks(batch)`, called by `ApolloHubNotesMini.qml` in the TASKS notebook. It returns structured synchronous admission/refusal rather than a Boolean, stages a single candidate via the same writer, and refuses when guarded or ticket mode is enabled. The Notes UI observes storage state, not a trusted per-request durable receipt. All future protected-host designs must account for this fifth mutation surface and correlate its completion to the exact request. No M11x gate is closed by this inventory update, and no production host, migration or activation is authorized.

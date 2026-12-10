@@ -16,10 +16,14 @@
     "hardDisabledFlag": "readonly property bool guardedWriterEnabled: false",
     "fileViewCount": 1,
     "stageFunction": "stage(result)",
-    "publicMutationReturnsSynchronousBoolean": true,
+    "publicMutationReturnsSynchronousBoolean": false,
     "onSavedPublishesWithoutHostReadback": true,
     "hostProductionIntegrationImplemented": false,
-    "taskSqliteMigrationImplemented": false
+    "taskSqliteMigrationImplemented": false,
+    "legacyBooleanMutationCount": 9,
+    "structuredAdmissionMethods": [
+      "importNoteTasks"
+    ]
   },
   "callerContracts": {
     "mutationMethods": [
@@ -31,7 +35,8 @@
       "assignTaskProject",
       "renameProject",
       "deleteProject",
-      "removeTask"
+      "removeTask",
+      "importNoteTasks"
     ],
     "mutationCallers": {
       "widgets/hub/ApolloHubTodoMini.qml": [
@@ -52,6 +57,9 @@
         "renameProject",
         "deleteProject",
         "assignTaskProject"
+      ],
+      "widgets/hub/ApolloHubNotesMini.qml": [
+        "importNoteTasks"
       ]
     },
     "readonlyConsumers": [
@@ -69,7 +77,8 @@
     ],
     "publicErrorViewMayHideConfirmedRows": true,
     "guardedRecoveryMustPreserveConfirmedRowsAndDrafts": true,
-    "schedulingCreateAndDateAreSeparateActions": true
+    "schedulingCreateAndDateAreSeparateActions": true,
+    "notesImportUsesStorageStateNotDurableReceipt": true
   },
   "architectureDecisions": [
     {
@@ -103,7 +112,7 @@
       "decision": "OPEN",
       "choices": [
         "A: retain Boolean for validation/queued request, never durable confirmation",
-        "B: replace with structured request ticket and explicit completion, update all four callers"
+        "B: replace with structured request ticket and explicit completion, update all mutation callers including Notes import"
       ],
       "unacceptable": [
         "Treat queued request as saved",

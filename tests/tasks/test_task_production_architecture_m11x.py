@@ -62,7 +62,15 @@ class ArchitectureContract(unittest.TestCase):
         self.assertIn("todo.document = todo.pendingDocument;", store)
         self.assertIn("onSaved:", store)
         self.assertIn("return true;", store)
-        self.assertTrue(record["publicMutationReturnsSynchronousBoolean"])
+        self.assertFalse(record["publicMutationReturnsSynchronousBoolean"])
+        self.assertEqual(record["legacyBooleanMutationCount"], 9)
+        self.assertEqual(record["structuredAdmissionMethods"], ["importNoteTasks"])
+        batch = store.split("function importNoteTasks(batch)", 1)[1].split("function addTask(title)", 1)[0]
+        self.assertIn("guardedWriterEnabled || ticketProducerEnabled", batch)
+        self.assertIn("TodoPolicy.importNoteTasks(document,batch,Date.now())", batch)
+        self.assertEqual(batch.count("stage(result)"), 1)
+        self.assertIn('return {ok:true,added:result.added,skipped:result.skipped}', batch)
+        self.assertNotIn("todoFile.setText(", batch)
         self.assertTrue(record["onSavedPublishesWithoutHostReadback"])
         self.assertFalse(record["hostProductionIntegrationImplemented"])
         self.assertFalse(record["taskSqliteMigrationImplemented"])
@@ -115,7 +123,15 @@ class ArchitectureContract(unittest.TestCase):
         for state in callers["publicStates"]:
             self.assertIn('"'+state+'"', view)
         for name in callers["mutationCallers"]:
-            self.assertIn("todoSnapshot", (ROOT / name).read_text())
+            source = (ROOT / name).read_text()
+            if name == "widgets/hub/ApolloHubNotesMini.qml":
+                self.assertTrue(callers["notesImportUsesStorageStateNotDurableReceipt"])
+                self.assertIn("function onStorageStateChanged()", source)
+                self.assertIn("pendingTaskTransfer", source)
+                self.assertIn("TASK WRITE NOT CONFIRMED", source)
+                self.assertIn("todoStore.importNoteTasks(batch)", source)
+            else:
+                self.assertIn("todoSnapshot", source)
 
     def test_stage_sequence_and_failure_protection_are_review_only(self):
         required = self.data["requiredOrderedStages"]

@@ -783,12 +783,12 @@ test('mini graph publishes isolated equal-length frames and skips non-task refre
     assert.ok(start>=0&&end>start);
     const body=miniSource.slice(start,end);
     const create=new Function('state',
-        'let graphReady=true; const emptyCombiHistories=state.empty; const root={visible:true};'+
+        'let graphReady=true; let explicitTimeMode=false; const emptyCombiHistories=state.empty; const root={visible:true};'+
         'let showingTask=false; let historyFrame={values:[],combi:emptyCombiHistories}; let historyValues=historyFrame.values,combiHistories=historyFrame.combi;'+
         'let graphScrollOffset=0; const width=82, historyLimit=48;'+
         'function readHistory(){state.lookups++;return state.values;} function snapshotCombiHistory(){return emptyCombiHistories;}'+
         'const motion={stop(){state.stops++;},restart(){state.starts++;}};'+body+
-        '\nreturn {run(animate){showingTask=state.box.showingTask;root.visible=state.box.visible!==false;refreshHistory(animate);historyValues=historyFrame.values;combiHistories=historyFrame.combi;return historyFrame;},ready(v){graphReady=v;}};');
+        '\nreturn {run(animate){showingTask=state.box.showingTask;explicitTimeMode=state.box.explicitTimeMode===true;root.visible=state.box.visible!==false;refreshHistory(animate);historyValues=historyFrame.values;combiHistories=historyFrame.combi;return historyFrame;},ready(v){graphReady=v;}};');
     const state={box:{showingTask:false,rowItem:{pid:10},taskIdentity:'task'},empty:{cpu:[],mem:[],io:[],age:[]},values:[1,2],lookups:0,starts:0,stops:0};
     const graph=create(state);
     const empty=graph.run(true);
@@ -827,6 +827,14 @@ test('mini graph publishes isolated equal-length frames and skips non-task refre
     assert.deepStrictEqual(graph.run(false).values,[3,4]);
     assert.equal(state.starts,hiddenStarts);
     assert.equal(state.lookups,hiddenLookups+1);
+    const liveFrame=graph.run(false);
+    const beforeExplicit=[state.lookups,state.starts,state.stops];
+    state.box.explicitTimeMode=true;
+    state.values=[4,5];
+    assert.equal(graph.run(true),liveFrame);
+    assert.deepStrictEqual([state.lookups,state.starts,state.stops],beforeExplicit);
+    state.box.explicitTimeMode=false;
+    assert.deepStrictEqual(graph.run(false).values,[4,5]);
     assert.doesNotMatch(miniSource,/graphEpoch/);
     assert.match(app,/historyRevision: showingTask \? appControlWindow.taskMiniDisplayRevision : -1/);
     assert.match(miniSource,/onShowingTaskChanged: refreshHistory\(false\)/);

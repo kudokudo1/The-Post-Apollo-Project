@@ -202,9 +202,15 @@ def test_weather_keyboard_live_indicator_and_close_follow_shared_contract():
     assert "id: focusButton" not in src
     assert 'label: "FOCUS"' not in src
 
-    assert "id: closeButton" in src
-    assert "CloseButton {" in src
-    assert "onCloseRequested: weatherStation.close()" in src
+    assert "managed: true" in src
+    assert "CrossCloseButton {" not in src
+    assert 'managedCloseAccessibleName: "Close Weather Station"' in src
+    assert "onManagedCloseRequested: weatherStation.close()" in src
+    chrome = read("components/WidgetChrome.qml")
+    frame = read("components/WindowPanelFrame.qml")
+    assert "CrossCloseButton {" in chrome
+    assert "onCloseRequested: root.closeRequested()" in chrome
+    assert "onCloseRequested: panelFrame.managedCloseRequested()" in frame
     close_source = read("components/CloseButton.qml")
     assert 'label: "×"' in close_source
     assert "accentColor: Colors.red" in close_source

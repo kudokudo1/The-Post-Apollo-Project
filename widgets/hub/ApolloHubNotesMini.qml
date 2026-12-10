@@ -834,7 +834,7 @@ Item {
                 width: visible ? 92 : 0
                 height: listHeader.controlHeight
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
-                label: "RECOVERY"; accentColor: Colors.green
+                label: "RECOVERY"; accentColor: Colors.yellow
                 available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
                 onLeftClicked: notesMini.openRecovery()
             }
@@ -845,6 +845,7 @@ Item {
                 height: listHeader.controlHeight
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 label: notesMini.graphOpen ? "LIST" : "GRAPH"
+                accentColor: Colors.magenta
                 available: notesMini.writable && notesMini.folderEdit === ""
                 onLeftClicked: notesMini.toggleGraph()
             }
@@ -854,7 +855,7 @@ Item {
                 width: visible ? 78 : 0
                 height: listHeader.controlHeight
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
-                label: "IMPORT"
+                label: "IMPORT"; accentColor: Colors.blue
                 available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.chooseFile("import")
             }
@@ -968,6 +969,7 @@ Item {
             ActionButton {
                 width: parent.width; height: 25
                 label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"
+                accentColor: Colors.magenta
                 available: notesMini.writable && notesMini.folderEdit === ""
                 onLeftClicked: { notesMini.favoritesOnly = !notesMini.favoritesOnly; notesMini.folderDeleteArmed = false; if (notesMini.asyncNotebook) notesMini.runAsyncSearch(); }
             }
@@ -1311,7 +1313,7 @@ Item {
                     visible: !notesMini.previewMode
                     width: 51; height: 24
                     label: modelData.label
-                    accentColor: Colors.yellow
+                    accentColor: modelData.action === "bold" ? Colors.blue : Colors.yellow
                     labelPixelSize: 10
                     available: notesMini.writable && notesMini.bodyValid
                     onLeftClicked: notesMini.applyMarkdownFormat(modelData.action)
@@ -1510,6 +1512,7 @@ Item {
             ActionButton {
                 width: parent.width; height: 30
                 label: notesMini.draftFavorite ? "★ FAVORITE" : "☆ NOT FAVORITE"
+                accentColor: Colors.magenta
                 available: notesMini.writable
                 onLeftClicked: notesMini.draftFavorite = !notesMini.draftFavorite
             }

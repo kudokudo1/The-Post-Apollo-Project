@@ -905,9 +905,12 @@ ShellRoot {
             a.loader.sourceComponent=dormantType;
             forest.menuOpen=true;
         } else if (n===1) {
+            console.info("FOREST_HOST_DORMANT_ENTRY_BEGIN");
             check(a.preview.interactive && !a.loader.active,"dormant explicit entry");
             a.input.text="dormant-local draft";
+            console.info("FOREST_HOST_DORMANT_DRAFT_SET");
             a.preview.leftClicked(null);
+            console.info("FOREST_HOST_DORMANT_ENTRY_RETURNED");
         } else if (n===2) {
             check(item && item.catalogState==="CLOSED" && item.reviewState==="CLOSED","dormant initial");
             if (failed) return;
@@ -983,7 +986,12 @@ ShellRoot {
         repeat: true
         onTriggered: {
             const n=dormantPhase++;
-            dormantStep(n);
+            console.info("FOREST_HOST_DORMANT_PHASE_BEGIN "+n);
+            try {
+                dormantStep(n);
+            } catch (error) {
+                check(false, "dormant phase "+n+" exception: "+String(error));
+            }
             if (failed) { stop(); finish(); return; }
             console.info("FOREST_HOST_DORMANT_PHASE_PASS "+n);
             if (n===13) {

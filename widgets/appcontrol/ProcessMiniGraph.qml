@@ -200,7 +200,7 @@ Item {
                 ctx.translate(bleed, bleed)
                 if (root.explicitTimeMode) {
                     if (!root.explicitPaintFrame) return;
-                    const frame=JSON.parse(root.explicitPaintFrame);
+                    const frame=JSON.parse(root.geometry.segmentTimeFrame(root.explicitPaintFrame,root.width,root.historyLimit));
                     for (const run of frame.runs) {
                         const color=run.value===false ? "#888888" : root.accent;
                         root.drawNormalTrace(ctx,run.points,root.width,root.height,color);

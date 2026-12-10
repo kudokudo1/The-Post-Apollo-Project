@@ -11,6 +11,8 @@ import "NoteAttachmentPresentationPolicy.js" as AttachmentPresentation
 // Editor text is a local draft until onSaved publishes a confirmed snapshot.
 Item {
     id: notesMini
+    // Keep vertical scroll containment; allow horizontal halo air.
+    readonly property int rowGlowGutter: 12
 
     // The layout slot owns a glyph and its sibling sampler, never a
     // sampler of itself. This keeps effects out of Row/Column positioning.
@@ -1115,6 +1117,8 @@ Item {
                 topMargin: 3
                 left: parent.left
                 right: parent.right
+                leftMargin: -notesMini.rowGlowGutter
+                rightMargin: -notesMini.rowGlowGutter
                 bottom: catalogPager.top
             }
             clip: true
@@ -1124,7 +1128,8 @@ Item {
             delegate: ActionButton {
                 id: noteRow
                 required property var modelData
-                width: noteList.width
+                x: notesMini.rowGlowGutter
+                width: Math.max(0, noteList.width - 2 * notesMini.rowGlowGutter)
                 height: notesMini.densityLevel === 3 ? 45
                         : notesMini.densityLevel === 2 ? 35 : 26
                 softGlowEnabled: false
@@ -1145,8 +1150,8 @@ Item {
                     width: parent.width; height: 1; color: Colors.cyan
                     HaloGlow {
                         color: Colors.cyan
-                        baseOpacity: 0.5
-                        spread: 3
+                        baseOpacity: 0.15
+                        spread: 1
                     }
                 }
                 Column {

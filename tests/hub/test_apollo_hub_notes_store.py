@@ -240,6 +240,8 @@ assert "baseOpacity: 0.15" in row and "spread: 1" in row
 assert "readonly property int taskGlowGutter: taskScrollbarEnabled ? 12 : 0" in todo
 assert "rightInset: edgeInset + todoMini.taskGlowGutter" in todo
 assert "anchors.leftMargin: todoMini.taskGlowGutter" in todo
-assert "labelItem.textFormat: Text.StyledText" in todo
+assert "id: pencilColorMask" in todo
+assert "text: pencilFullMetrics.text" in todo
+assert "labelItem.color: todoEntry.awaitingDelete ? pencilAction.foregroundColor : Colors.white" in todo
 assert "handleColor: Colors.white" in todo
 print("Notes horizontal glow clearance, subtle divider and Tasks star color contracts PASS")

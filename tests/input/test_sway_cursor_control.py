@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Guarded cursor activation tests with isolated filesystem and fake IPC."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("cursor", Path(__file__).resolve().parents[2] / "services/input/SwayCursorControl.py")
+cursor = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cursor)
+
+
+class Activation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.journal = Path(self.tmp.name) / "recovery.json"
+        self.identity = ["/socket", 1, 2]
+        self.original = {"name": "Adwaita", "size": 32}
+        self.target = {"name": cursor.PREFIX + "test", "size": 48}
+        self.current = self.original.copy()
+
+    def run_action(self, action, args):
+        return cursor.operate(action, args, self.identity, self.journal, self.journal.parent)
+
+    def review(self):
+        return json.dumps({"current": self.current, "session": self.identity})
+
+    def change(self, identity, expected, target):
+        self.assertEqual(expected, self.current)
+        self.assertTrue(self.journal.exists(), "recovery must precede mutation")
+        self.current = target.copy()
+
+    def test_apply_and_restore(self):
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change):
+            self.assertEqual(self.run_action("apply", [self.review(), "48", "on"])["status"], "applied")
+            self.assertEqual(self.current, self.target)
+            self.assertEqual(self.run_action("restore", [self.review()])["status"], "restored")
+            self.assertEqual(self.current, self.original)
+            self.assertFalse(self.journal.exists())
+
+    def test_stale_review_never_builds_or_mutates(self):
+        with patch.object(cursor, "observe", return_value=self.original), patch.object(cursor, "package") as package, patch.object(cursor, "set_cursor") as change:
+            with self.assertRaisesRegex(ValueError, "STALE_REVIEW"):
+                self.run_action("apply", ["{}", "48", "on"])
+            package.assert_not_called()
+            change.assert_not_called()
+
+    def test_failed_apply_keeps_recovery_and_external_change_blocks_restore(self):
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=ValueError("FAILED")) as change:
+            with self.assertRaisesRegex(ValueError, "FAILED"):
+                self.run_action("apply", [self.review(), "48", "on"])
+            self.assertTrue(self.journal.exists())
+            self.current = {"name": "Breeze", "size": 24}
+            with self.assertRaisesRegex(ValueError, "EXTERNAL_CURSOR_CHANGE"):
+                self.run_action("restore", [self.review()])
+            self.assertEqual(change.call_count, 1)
+            self.assertTrue(self.journal.exists())
+
+    def test_observation_requires_supported_single_named_seat(self):
+        for value in ([], [{"name": "seat0"}], [{"name": "seat0", "cursor_theme": {"name": None, "size": 24}}]):
+            with patch.object(cursor, "ipc", return_value=value):
+                with self.assertRaises(ValueError):
+                    cursor.observe(self.identity)
+
+    def test_actual_command_requires_matching_readback(self):
+        with patch.object(cursor, "observe", side_effect=[self.original, self.target]), patch.object(cursor, "ipc", return_value=[{"success": True}]) as ipc:
+            cursor.set_cursor(self.identity, self.original, self.target)
+            ipc.assert_called_once_with(self.identity, ["seat", "seat0", "xcursor_theme", self.target["name"], "48"])
+        with patch.object(cursor, "observe", return_value=self.original), patch.object(cursor, "ipc", return_value=[{"success": True}]):
+            with self.assertRaisesRegex(ValueError, "CURSOR_CHANGE_NOT_VERIFIED"):
+                cursor.set_cursor(self.identity, self.original, self.target)
+
+
+if __name__ == "__main__":
+    unittest.main()

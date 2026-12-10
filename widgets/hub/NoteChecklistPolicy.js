@@ -53,3 +53,31 @@ function toggle(current,expected,offset,checked) {
     if (row.checked === checked) return current
     return current.slice(0,offset)+(checked?"x":" ")+current.slice(offset+1)
 }
+
+
+// P1: pure, bounded transfer preparation. No storage access, no implicit
+// writes, no invented persistent task identities. The receiver must recheck
+// the source identity and own atomic admission and durable deduplication.
+function prepareTaskTransfer(current, expected, noteId, revision) {
+    const refuse=reason=>({ok:false,reason:reason,items:[]});
+    if(typeof current!=="string" || current!==expected || current.length>65536)
+        return refuse("STALE_OR_INVALID_SOURCE");
+    if(typeof noteId!=="string" || !noteId.length || noteId.length>128 ||
+       /[\x00-\x20\x7f]/.test(noteId) || !Number.isSafeInteger(revision) || revision<1)
+        return refuse("SAVED_NOTE_REQUIRED");
+    const rows=project(current);
+    if(!rows.length) return refuse("NO_SUPPORTED_CHECKLIST");
+    const items=[];
+    const occurrences=new Map();
+    for(const row of rows) {
+        const title=row.label.trim();
+        if(!title.length || title.length>160 || /[\x00-\x1f\x7f]/.test(title))
+            return refuse("INVALID_TASK_TITLE");
+        // Exact title plus occurrence distinguishes equal labels in a note.
+        // Offsets and revision are source guards, not persistent identities.
+        const ordinal=(occurrences.get(title)||0)+1;
+        occurrences.set(title,ordinal);
+        items.push({title:title,done:row.checked,occurrence:ordinal,offset:row.offset});
+    }
+    return {ok:true,reason:"",version:1,noteId:noteId,revision:revision,items:items};
+}

@@ -224,7 +224,11 @@ Rectangle {
                     }
                     WeatherCandidateArtwork {
                         id: w1Artwork0
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: Math.max(1,Math.min(parent.width*1.4, currentPanel.height-12,
+                            2*Math.min(mainWeatherIcon.x+parent.width/2-temperature.x-temperature.width,
+                            largeCurrent.width-mainWeatherIcon.x-parent.width/2)))
+                        height: width
                         conditionState: terminal.currentReady && terminal.sky ? terminal.sky.conditionState : null
                         reading: terminal.sky ? terminal.sky.weatherService : null
                         cycle: terminal.sky ? terminal.sky.skyCycle : null
@@ -501,8 +505,8 @@ Rectangle {
                                     Item {
                                         id: hourGlyph
                                         objectName: "weather-w15-original-hour-icon"
-                                        width: Math.max(28,Math.min(38,
-                                               hourInstrumentRegion.height-41))
+                                        width: Math.max(28,Math.min(hour.width-6,
+                                               hourInstrumentRegion.height-32-3*hourInstrumentStack.spacing))
                                         height: width
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         Text {
@@ -650,7 +654,7 @@ Rectangle {
                         Item {
                             id: dayGlyph
                             objectName: "weather-w15-original-daily-icon"
-                            width: Math.max(20,Math.min(30,day.height))
+                            width: Math.max(20,Math.min(day.height,day.width*0.34))
                             height: width
                             anchors.left: parent.left
                             anchors.leftMargin: 4

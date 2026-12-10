@@ -12,6 +12,9 @@ import "../../services/weather/WeatherRuntimePolicy.js" as RuntimePolicy
 
 Rectangle {
     id: sky
+    // Scale only forecast artwork bays with the available viewport.
+    readonly property real forecastArtworkScale: Math.max(1, Math.min(1.8,
+        Math.min(width/520,height/300)))
 
     // Optional WEATHER subject route. Empty keeps the exact CLASSIC page.
     property string subjectRoute: ""
@@ -852,7 +855,7 @@ Rectangle {
             // Center the enlarged sun in the fixed-height condition bay.
             // Neither the bay height nor the divider below it moves.
             Column {
-                width: 190
+                width: 190 * sky.forecastArtworkScale
                 spacing: 2
 
                 SecondaryText {
@@ -862,7 +865,7 @@ Rectangle {
 
                 Item {
                     width: parent.width
-                    height: 88
+                    height: 116 * sky.forecastArtworkScale
 
                     GohuText {
                         anchors.left: parent.left
@@ -875,7 +878,7 @@ Rectangle {
                     }
 
                     Item {
-                        width: 110
+                        width: 140 * sky.forecastArtworkScale
                         height: parent.height
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.horizontalCenterOffset: -24
@@ -918,8 +921,8 @@ Rectangle {
                             id: skyCurrentArtwork
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: 0
-                            width: 86
-                            height: 86
+                            width: Math.min(parent.width,parent.height)
+                            height: width
                             conditionState: sky.weatherReady ? sky.conditionState : null
                             reading: sky.weatherService
                             cycle: sky.skyCycle
@@ -3216,7 +3219,7 @@ Rectangle {
                         required property var modelData
                         required property int index
 
-                        width: 112
+                        width: 112 * sky.forecastArtworkScale
                         spacing: 2
 
                         Row {
@@ -3242,7 +3245,7 @@ Rectangle {
                             width: parent.width
                             // Keep the slot and its rain meter stationary.
                             // Raise only the icon toward its time/temperature.
-                            height: 74
+                            height: 104 * sky.forecastArtworkScale
 
                             readonly property var forecastState:
                                 sky.iconState(modelData.condition, modelData.weatherCode, false)
@@ -3291,9 +3294,9 @@ Rectangle {
                             WeatherCandidateArtwork {
                                 id: skyHourArtwork
                                 anchors.centerIn: parent
-                                anchors.verticalCenterOffset: -8
-                                width: 70
-                                height: 70
+                                anchors.verticalCenterOffset: -4
+                                width: Math.min(parent.width,parent.height-8)
+                                height: width
                                 conditionState: parent.forecastState
                                 reading: modelData
                                 cycle: parent.forecastCycle
@@ -3475,7 +3478,7 @@ Rectangle {
                     delegate: Column {
                         required property var modelData
 
-                        width: 220
+                        width: 220 * sky.forecastArtworkScale
                         spacing: 3
 
                         // Date and temperature form one centered header row.
@@ -3508,7 +3511,7 @@ Rectangle {
                         Item {
                             id: dailyForecastArtwork
                             width: parent.width
-                            height: 116
+                            height: 156 * sky.forecastArtworkScale
 
                             readonly property var forecastState:
                                 sky.iconState(modelData.condition, modelData.weatherCode, false)
@@ -3611,8 +3614,8 @@ Rectangle {
                                 id: skyDayArtwork
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: 0
-                                width: 94
-                                height: 94
+                                width: Math.min(parent.width,parent.height-28)
+                                height: width
                                 conditionState: parent.forecastState
                                 reading: modelData
                                 cycle: parent.forecastCycle
@@ -3640,8 +3643,8 @@ Rectangle {
                             spacing: 4
 
                             Item {
-                                width: 20
-                                height: 20
+                                width: 30 * sky.forecastArtworkScale
+                                height: width
                                 readonly property string phase: WeatherCyclePolicy.normalizedPhase(modelData.moonPhase)
                                 WeatherCelestialGlyph {
                                     anchors.fill: parent

@@ -78,7 +78,7 @@ test("W21 makes Overview NOW art bigger, three-day art smaller, leaves lower dat
   assert.match(overview,/scale: 1.25/);
   assert.match(overview,/width: parent.width\*0.49-6/);
   assert.match(overview,/anchors.rightMargin: 18/);
-  assert.match(overview,/Math.min\(35,20 \+ \(dayStrip.height - 24\) \* 0.54\)/);
+  assert.match(overview,/Math.min\(day.height,day.width\*0.32\)/);
   assert.match(overview,/Math.min\(40,22 \+ panel.expansion \* 0.11\)/);
   assert.match(overview,/["']⚡︎["']/);
   assert.match(card,/height: 7/);

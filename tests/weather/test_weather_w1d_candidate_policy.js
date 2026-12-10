@@ -296,3 +296,17 @@ test("dock-only cloud artwork transmits real face color and open ink follows mag
     assert.match(renderer,/readonly property bool dockMagenta: dockCloud && dockOpen/);
     assert.doesNotMatch(renderer,/interiorBackgroundColor/);
 });
+
+test("menu weather artwork follows measured bays without changing dock geometry", () => {
+    const full = fs.readFileSync("widgets/weather/StationWeatherInstrumentTerminal.qml","utf8");
+    const compact = fs.readFileSync("widgets/weather/StationWeatherOverviewCompactInstrument.qml","utf8");
+    const sky = fs.readFileSync("widgets/weather/StationSky.qml","utf8");
+    assert.match(full,/hourInstrumentRegion.height-32-3\*hourInstrumentStack.spacing/);
+    assert.match(full,/Math.min\(day.height,day.width\*0.34\)/);
+    assert.match(compact,/hour.height-\(hour.height<45 \? 7 : 8\)/);
+    assert.match(compact,/anchors.left: dayIcon.right/);
+    assert.match(sky,/forecastArtworkScale: Math.max\(1, Math.min\(1.8,/);
+    assert.match(sky,/height: 156 \* sky.forecastArtworkScale/);
+    const dock = fs.readFileSync("modules/Weather.qml","utf8");
+    assert.match(dock,/id: dockCandidateArtwork\s+anchors.centerIn: parent\s+width: 42\s+height: 42/);
+});

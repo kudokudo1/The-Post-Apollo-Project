@@ -12,7 +12,6 @@ cases = {
     "widgets/ApolloHubW.qml": ("CrossCloseButton {", "onCloseRequested: hub.menuOpen = false"),
     "widgets/GitW.qml": ("SharedComponents.CrossCloseButton {", "onCloseRequested: root.close()"),
     "widgets/HospitalW.qml": ("CrossCloseButton {", "onCloseRequested: root.close()"),
-    "modules/Trash.qml": ("CrossCloseButton {", "onCloseRequested: trashLauncher.toggle()"),
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
     "widgets/notifications/NotificationsHubW.qml": (
@@ -33,13 +32,11 @@ assert "available: !editor.saving" in company_editor
 popup = (ROOT / "widgets/TimeResyncPopup.qml").read_text(encoding="utf-8")
 assert 'width: 25' in popup
 trash = (ROOT / "modules/Trash.qml").read_text(encoding="utf-8")
-assert "id: closeTrashButton" in trash and "width: 30" in trash
-# ReloadButton joins the same header row without displacing the Close ×.
-# The title width follows actual siblings instead of a stale fixed deduction.
-assert "id: trashHeaderRow" in trash
-assert "- trashResizeCube.width\n" in trash  # one Tesseract replaced the pair
-assert "trashLiveIndicator.width - trashHeaderReloadButton.width" in trash
-assert "closeTrashButton.width - trashHeaderRow.spacing * 4" in trash
+assert "managed: true" in trash
+assert "onManagedCloseRequested: trashLauncher.toggle()" in trash
+assert "CrossCloseButton {" not in trash
+assert "managedHeaderExtras: Component {" in trash
+assert "id: trashLiveIndicator" in trash
 camera = (ROOT / "widgets/CameraW.qml").read_text(encoding="utf-8")
 assert "managed: true" in camera
 assert "onManagedCloseRequested: camera.menuOpen = false" in camera

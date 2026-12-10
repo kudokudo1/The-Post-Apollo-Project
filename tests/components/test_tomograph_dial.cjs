@@ -213,3 +213,19 @@ test("explicit time segments use the same slot pitch as sampled graphs",()=>{
     const empty=JSON.stringify({runs:[],marks:[]});
     assert.equal(shared.segmentTimeFrame(empty,100,48),empty);
 });
+
+test("TM7a telemetry resource report preserves unknowns and strips non-count data",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const stream={present:false,stdoutUnits:0,stderrUnits:0};
+    const u={rowCount:1,snapshotCpuEntries:2,snapshotIoEntries:null,miniCpuEntries:0,miniIoEntries:0,detailRequestFields:null,detailBaselinePresent:false,snapshot:stream,mini:stream,detail:stream,privatePayload:"omit"};
+    const input={ownerId:"kill-store",resourceId:"process-telemetry",status:"observed",usage:{primary:u,cpuDetail:u}};
+    const result=context.readTelemetry(()=>input);
+    assert.equal(result.status,"observed");
+    assert.equal(result.usage.primary.snapshotIoEntries,null);
+    assert.equal(result.usage.primary.privatePayload,undefined);
+    assert.equal(context.readTelemetry(()=>({...input,usage:{primary:{...u,rowCount:-1},cpuDetail:u}})).status,"unavailable");
+    assert.equal(context.readTelemetry(()=>{throw Error("read")}).status,"unavailable");
+    assert.match(read("widgets/TomographTelemetryResourcePane.qml"),/onLeftClicked: root.refresh\(\)/);
+    assert.doesNotMatch(read("widgets/TomographTelemetryResourcePane.qml"),/Timer\s*\{|Process\s*\{/);
+});

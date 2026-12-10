@@ -36,6 +36,8 @@ Item {
     readonly property var currentChapter: Origins.chapter(entry, chapterId)
     readonly property bool projectorExhibitActive: expanded && !selfHelp && subjectId === "artifact"
         && currentChapter !== null && currentChapter.kind === "exhibit" && currentChapter.id === "projector"
+    readonly property bool soulExhibitActive: expanded && !selfHelp && subjectId === "artifact"
+        && currentChapter !== null && currentChapter.kind === "exhibit" && currentChapter.id === "the-soul"
     readonly property real railWidth: Math.min(112, Math.max(0, Math.floor((width - 6) * 0.34)))
 
     function resetReading() {
@@ -101,7 +103,7 @@ Item {
             anchors.bottomMargin: 2
             anchors.left: parent.left
             anchors.right: parent.right
-            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.projectorExhibitActive ? "NATIVE ARTWORK EXHIBIT" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
+            text: reader.selfHelp ? "SYSTEM INFORMATION" : reader.projectorExhibitActive || reader.soulExhibitActive ? "NATIVE ARTWORK EXHIBIT" : reader.entry.status === "author-approved" ? "CREATOR COMMENTARY" : reader.entry.status === "not-authored" ? "NOT YET AUTHORED" : "CREATOR COMMENTARY // AUTHOR REVIEW"
             color: Colors.white
             font.pixelSize: 9
             elide: Text.ElideRight
@@ -332,6 +334,13 @@ Item {
                             active: reader.visible && reader.projectorExhibitActive
                             visible: active
                             sourceComponent: PrismProjectorExhibit { width: prose.width }
+                        }
+                        Loader {
+                            objectName: "prismSoulExhibitLoader"
+                            width: prose.width
+                            active: reader.visible && reader.soulExhibitActive
+                            visible: active
+                            sourceComponent: PrismSoulExhibit { width: prose.width }
                         }
                         Repeater {
                             model: reader.projectorExhibitActive ? [] : Origins.blocks(reader.selfHelp

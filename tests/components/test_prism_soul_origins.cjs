@@ -245,9 +245,13 @@ test("User Soul and CPU++ mount one staged cursor settings authority", () => {
     assert.match(pane, /CursorSettings\.selectTheme\(modelData\)/);
     assert.match(pane, /CursorSettings\.selectSize\(modelData\)/);
     assert.match(pane, /CursorSettings\.setAnimation\(!CursorSettings\.animationEnabled\)/);
-    assert.match(pane, /CursorSettings\.setIntensity\(modelData\)/);
     assert.match(settings, /property int intensity: 75/);
-    assert.match(settings, /readonly property bool runtimeAvailable: false/);
-    assert.match(pane, /label: "APPLY \/\/ RUNTIME NOT CONNECTED"[\s\S]*?available: false/);
-    assert.doesNotMatch(settings, /\b(?:Process|FileView|Timer)\s*\{|XMLHttpRequest/);
+    assert.match(settings, /property bool runtimeAvailable: false/);
+    assert.match(pane, /label: "INSPECT LIVE CURSOR"/);
+    assert.match(pane, /CursorSettings\.prepare\("apply"\)/);
+    assert.match(pane, /CursorSettings\.prepare\("restore"\)/);
+    assert.match(pane, /CursorSettings\.confirm\(\)/);
+    assert.match(settings, /Quickshell\.shellPath\("services\/input\/SwayCursorControl\.py"\)/);
+    assert.match(settings, /if \(busy \|\| !review\) return false/);
+    assert.doesNotMatch(settings, /Component\.onCompleted|FileView\s*\{|Timer\s*\{|XMLHttpRequest/);
 });

@@ -197,7 +197,7 @@ function timeHistory(bank, filter, now, windowMs) {
     return {start,end,lanes,tracks,marks,clockDiscontinuity:epoch>0};
 }
 function timePick(model,lane,fraction,tolerance) {
-    if (!model || !model.lanes.includes(lane) || !Number.isFinite(fraction) || fraction<0 || fraction>1 || !Number.isFinite(tolerance) || tolerance<0) return 0;
+    if (!model || (!model.lanes.includes(lane) && !model.tracks.some(t=>t.id===lane)) || !Number.isFinite(fraction) || fraction<0 || fraction>1 || !Number.isFinite(tolerance) || tolerance<0) return 0;
     const span=model.end-model.start;
     if(span<=0)return 0;
     let best=0,distance=Infinity;
@@ -207,4 +207,17 @@ function timePick(model,lane,fraction,tolerance) {
         if(d<=tolerance && (d<distance || (d===distance && mark.sequence>best))) {best=mark.sequence;distance=d;}
     }
     return best;
+}
+
+function timeTracks(model) {
+    const rows=[];
+    for (const lane of model.lanes) {
+        const tracks=model.tracks.filter(t=>t.lane===lane);
+        if (!tracks.length) rows.push({id:"",lane,segments:[]});
+        else for(const t of tracks) rows.push(t);
+    }
+    return rows;
+}
+function channelLabel(id) {
+    return id.replace(/([a-z0-9])([A-Z])/g,"$1 $2").toUpperCase();
 }

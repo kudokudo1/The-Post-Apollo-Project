@@ -25,7 +25,7 @@ assert data["productionChangesAuthorized"] is False
 assert data["sqliteActivationAuthorized"] is False
 assert data["scope"] == "SOURCE_AUDIT_ONLY_NOT_WRITER_GATE"
 assert STORE.exists()
-assert len(MUTATORS) == 9 and READERS == {"reloadFromDisk"}
+assert len(MUTATORS) == 10 and READERS == {"reloadFromDisk"}
 assert len(data["mandatoryFutureGateSeams"]) >= 9
 assert {r["event"] for r in data["mandatoryFutureGateSeams"]} == {
     "stage entry","freeze request","in-flight save","save failure",
@@ -70,7 +70,15 @@ for name in ticket_api:
     assert "exec(" not in public_funcs[name], name
 for method in sorted(MUTATORS):
     body = public_funcs[method]
-    assert re.search(r"\breturn\s+stage\s*\(\s*TodoPolicy\.",body),method
+    if method == "importNoteTasks":
+        assert 'if (guardedWriterEnabled || ticketProducerEnabled ||' in body
+        assert '(storageState !== "ready" && storageState !== "empty")' in body
+        assert 'TodoPolicy.importNoteTasks(document,batch,Date.now())' in body
+        assert 'if (!result.ok) return result;' in body
+        assert body.count('stage(result)') == 1
+        assert body.index('if (!result.ok)') < body.index('stage(result)')
+    else:
+        assert re.search(r"\breturn\s+stage\s*\(\s*TodoPolicy\.",body),method
     assert "setText" not in body, method
     assert "exec(" not in body, method
 stage = public_funcs["stage"]
@@ -186,7 +194,7 @@ assert actual == expected_callers, (
 # stage directly. These are targeted checks, not a general filesystem audit.
 target_files = [p for p in files if p != STORE and (
     p.as_posix().startswith((ROOT/"widgets/tasks").as_posix()) or
-    p.name.startswith(("ApolloHubTodo","TasksW")))]
+    p.name.startswith(("ApolloHubTodo","ApolloHubNotesMini","TasksW")))]
 for p in target_files:
     src = p.read_text()
     assert re.search(r"\bFileView\s*\{",src) is None,p

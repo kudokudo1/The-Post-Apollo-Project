@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'services/input/SoulCursorTheme.py'
+      - 'services/input/SwayCursorControl.py'
+      - 'tests/input/test_sway_cursor_control.py'
+      - 'services/input/CursorSettings.qml'
+      - 'components/CursorSettingsPane.qml'
       - 'assets/prism/soul-sc10j-atlas.svg'
       - 'tests/input/test_soul_cursor_theme.py'
       - '.github/workflows/soul-cursor-package.yml'
@@ -19,3 +23,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify static and animated cursor packages in temporary storage
         run: python3 -B tests/input/test_soul_cursor_theme.py
+      - name: Verify guarded cursor activation and recovery
+        run: python3 -B tests/input/test_sway_cursor_control.py

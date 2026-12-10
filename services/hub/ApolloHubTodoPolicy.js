@@ -69,11 +69,18 @@ function validDueDate(value) {
     return day <= monthDays[month - 1];
 }
 
+// Optional provenance lives on the existing task record, not another store.
+function validNoteOrigin(origin) {
+    return origin && typeof origin==="object" && !Array.isArray(origin)
+        && typeof origin.noteId==="string" && /^n[1-9][0-9]{0,9}$/.test(origin.noteId)
+        && validTitle(origin.title) && isInteger(origin.occurrence,1,128);
+}
 function validTask(task, version) {
     return task && typeof task === "object" && !Array.isArray(task)
            && typeof task.id === "string" && /^t[1-9][0-9]*$/.test(task.id)
            && isInteger(Number(task.id.slice(1)), 1, MAX_NEXT_ID)
            && validTitle(task.title)
+           && (task.noteOrigin === undefined || (version === 3 && validNoteOrigin(task.noteOrigin)))
            && typeof task.done === "boolean"
            && isInteger(task.createdAtMs, 1, Number.MAX_SAFE_INTEGER)
            && isInteger(task.updatedAtMs, task.createdAtMs, Number.MAX_SAFE_INTEGER)
@@ -152,7 +159,8 @@ function clone(doc) {
                         priority:doc.version === 1 ? "none" : task.priority,
                         description:doc.version === 1 ? "" : task.description,
                         dueDate:doc.version === 1 ? null : task.dueDate,
-                        projectId:doc.version === 3 ? task.projectId : null};
+                        projectId:doc.version === 3 ? task.projectId : null,
+                        ...(task.noteOrigin === undefined ? {} : {noteOrigin:{noteId:task.noteOrigin.noteId,title:task.noteOrigin.title,occurrence:task.noteOrigin.occurrence}})};
             })};
 }
 
@@ -369,4 +377,42 @@ function view(storageState, doc, issue) {
                     completed:members.filter(function(t) { return t.done; }).length};
         })
     };
+}
+
+/* One pure transition; caller stages exactly once through the existing writer.
+ * Existing imported tasks are never overwritten, even if renamed/completed.
+ * Equal labels within one note are distinct by occurrence. */
+function importNoteTasks(doc, batch, nowMs) {
+    var check=validate(doc);
+    if (!check.ok) return check;
+    if (!batch || batch.ok!==true || batch.version!==1 ||
+        typeof batch.noteId!=="string" || !/^n[1-9][0-9]{0,9}$/.test(batch.noteId) ||
+        !isInteger(batch.revision,1,Number.MAX_SAFE_INTEGER) ||
+        !Array.isArray(batch.items) || !batch.items.length || batch.items.length>128 ||
+        !isInteger(nowMs,1,Number.MAX_SAFE_INTEGER))
+        return {ok:false,reason:"INVALID_BATCH"};
+    var counts=new Map(), next=clone(doc), added=0, skipped=0;
+    for (var row of batch.items) {
+        if (!row || !validTitle(row.title) || typeof row.done!=="boolean")
+            return {ok:false,reason:"INVALID_BATCH"};
+        var count=(counts.get(row.title)||0)+1;
+        if (row.occurrence!==count) return {ok:false,reason:"INVALID_BATCH"};
+        counts.set(row.title,count);
+        var origin={noteId:batch.noteId,title:row.title,occurrence:count};
+        if (next.tasks.some(t=>t.noteOrigin && t.noteOrigin.noteId===origin.noteId &&
+                t.noteOrigin.title===origin.title && t.noteOrigin.occurrence===origin.occurrence)) {
+            skipped++; continue;
+        }
+        var result=create(next,row.title,nowMs);
+        if (!result.ok) return result;
+        next=result.document;
+        var task=next.tasks[next.tasks.length-1];
+        task.done=row.done;
+        task.noteOrigin=origin;
+        added++;
+    }
+    if (!added) return {ok:false,reason:"ALREADY_IMPORTED",added:0,skipped:skipped};
+    if (!validate(next).ok || JSON.stringify(next,null,2).length+1>MAX_FILE_LENGTH)
+        return {ok:false,reason:"CAPACITY"};
+    return {ok:true,reason:"",document:next,added:added,skipped:skipped};
 }

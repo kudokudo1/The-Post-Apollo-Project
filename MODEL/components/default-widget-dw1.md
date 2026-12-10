@@ -65,3 +65,7 @@ Use the standard managed header and existing four size stages. Preserve the live
 ## DW6g // Git shared header
 
 Git retains the existing double-border frame, glow, selectors and diagnostics overlay. An unpainted WindowPanelFrame supplies standard managed chrome, with its original live badge and diagnostics control as an optional fragment. The existing subtitle moves into the body. Four owner size indices, refresh-only dispatch and close authority remain intact. No Git mutation, repository or automation changes. Native focus, overlay stacking and compact layout verification pending.
+
+## DW6h // Hospital shared header
+
+Hospital retains its full-height mapped window, floor rail, action bay, room navigation and original frame. Standard chrome hosts the existing intercom, phone and live status controls via external extras, with dropdown coordinates mapped from the actual button items. Width-only selection retains four display-clamped stages, deduplicates equal widths and requests keyboard ownership on change. No Room, session, dispatch or authorization changes. Native layout, dropdown stacking and focus pending.

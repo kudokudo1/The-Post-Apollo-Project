@@ -59,7 +59,7 @@ Column {
     readonly property bool canWriteTaskSource: false
     readonly property bool canClearUnsavedEditor: false
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "ENCRYPTED DRAFT // CAPTURE + RECOVERY"
         color: Colors.magenta
@@ -67,7 +67,7 @@ Column {
         font.bold: true
         wrapMode: Text.WordWrap
     }
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "ACCESS CONTRACT // DEFAULT OFF"
         color: Colors.orange
@@ -75,7 +75,7 @@ Column {
         font.bold: true
         wrapMode: Text.WordWrap
     }
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "Choose an operation to inspect its requirements. "
             + "Nothing here captures editor text, unlocks a key, "
@@ -125,7 +125,7 @@ Column {
             y: 9
             width: parent.width - 18
             spacing: 7
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: access.statusReport.title
                 color: Colors.yellow
@@ -133,21 +133,21 @@ Column {
                 font.bold: true
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: access.statusReport.description
                 color: Colors.white
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "SCOPE // " + access.statusReport.scope
                 color: Colors.cyan
                 font.pixelSize: 9
                 wrapMode: Text.WrapAnywhere
             }
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: access.statusReport.status
                 color: Colors.orange
@@ -155,7 +155,7 @@ Column {
                 font.bold: true
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: access.statusReport.explanation
                 color: Colors.white
@@ -174,7 +174,7 @@ Column {
         height: visible ? implicitHeight : 0
         spacing: 6
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "CHOOSE UNSAVED EDITOR // NO DATA CAPTURE"
             color: Colors.magenta
@@ -212,7 +212,7 @@ Column {
                 }
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: access.draftSelection.statusLabel
             color: access.draftSelection.state === "ENTRY_SELECTED"
@@ -222,14 +222,14 @@ Column {
             font.bold: true
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: access.draftSelection.explanation
             color: Colors.white
             font.pixelSize: 9
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: access.draftSelection.scopeLabel
             color: Colors.yellow
@@ -263,14 +263,14 @@ Column {
             // No onLeftClicked: real capture/preview/clear is NOT wired.
         }
     }
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "CPU++ // SETTINGS // CONNECTIONS owns consent and key access."
         color: Colors.cyan
         font.pixelSize: 9
         wrapMode: Text.WordWrap
     }
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "KEEP UNSAVED DRAFT // NO AUTO-REPLAY // NO SOURCE WRITE"
         color: Colors.orange

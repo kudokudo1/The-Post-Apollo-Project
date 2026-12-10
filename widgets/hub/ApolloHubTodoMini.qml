@@ -471,8 +471,12 @@ Item {
                     labelPixelSize: todoEntry.awaitingDelete ? 10 : 12
                     // A hair space keeps the decorative mark attached to a
                     // separator, but pulls the large four-point star almost
-                    // against the pencil. 4px content inset leaves border air.
-                    contentPadding: todoEntry.awaitingDelete ? 8 : 4
+                    // against the pencil. Use the full face for the styled glyph;
+                    // fit the font rather than replacing the pencil with an ellipsis.
+                    contentPadding: todoEntry.awaitingDelete ? 8 : 0
+                    labelElide: todoEntry.awaitingDelete ? Text.ElideRight : Text.ElideNone
+                    labelFontSizeMode: todoEntry.awaitingDelete ? Text.FixedSize : Text.HorizontalFit
+                    labelMinimumPixelSize: 9
                     label: todoEntry.awaitingDelete ? "NO" : "⊹\u200A࣪✎˖"
                     // Preserve the exact authored glyph and interaction color
                     // of the pencil; only the decorative stars are white.

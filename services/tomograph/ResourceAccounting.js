@@ -60,7 +60,7 @@ function normalizeTelemetry(result) {
                         if(!Number.isSafeInteger(t[key]) || t[key]<0)return unavailable;
                         timing[key]=t[key];
                     }
-                    if(timing.durationCount>clean.settled || (timing.durationCount===0 && (timing.durationTotalMs!==0 || timing.durationMaxMs!==null))
+                    if(timing.intervalMs===0 || timing.durationCount>clean.settled || (timing.durationCount===0 && (timing.durationTotalMs!==0 || timing.durationMaxMs!==null))
                         || (timing.durationCount>0 && (timing.durationMaxMs===null || timing.durationMaxMs>timing.durationTotalMs))
                         || (timing.durationMs!==null && (timing.durationMaxMs===null || timing.durationMs>timing.durationMaxMs)))return unavailable;
                     clean.timing=timing;

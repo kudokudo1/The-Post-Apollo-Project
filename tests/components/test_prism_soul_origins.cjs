@@ -251,3 +251,17 @@ test("User Soul and CPU++ mount one staged cursor settings authority", () => {
     assert.match(pane, /label: "APPLY \/\/ RUNTIME NOT CONNECTED"[\s\S]*?available: false/);
     assert.doesNotMatch(settings, /\b(?:Process|FileView|Timer)\s*\{|XMLHttpRequest/);
 });
+
+
+test("knowledge reading positions are bounded, revision scoped and restored only after verification", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library, /JSON\.stringify\(\[selectedId, revision, raw \? "raw" : "formatted"\]\)/);
+    assert.match(library, /while \(order\.length > 128\) delete next\[order\.shift\(\)\]/);
+    assert.match(library, /library\.readingEpoch !== epoch/);
+    assert.match(library, /library\.positionKey\(library\.rawSource\) !== key/);
+    assert.match(library, /Math\.max\(0, reading\.contentExtent - reading\.height\)/);
+    assert.match(library, /status = "PINNED SOURCE \/\/ READ ONLY";\s+restorePosition\(\)/);
+    assert.match(library, /rememberPosition\(\);\s+rawSource = !rawSource;\s+restorePosition\(\)/);
+    assert.match(library, /if \(!visible\) \{\s+rememberPosition\(\);\s+\+\+readingEpoch;/);
+    assert.doesNotMatch(library, /FileView|Settings\s*\{|localStorage/);
+});

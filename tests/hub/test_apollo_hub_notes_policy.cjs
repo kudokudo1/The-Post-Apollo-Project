@@ -342,3 +342,22 @@ assert.ok(excerpt.includes("PREVIEW EXCERPT ONLY"));
 assert.ok(!excerpt.includes("TAIL"));
 assert.ok(!excerpt.includes("\ud83c"));
 assert.equal(policy.boundedMarkdownPreview("# Hello"),policy.markdownPreview("# Hello"));
+
+
+ // K4b: the shared renderer preserves Notes output and never applies its excerpt
+ // limit to verified knowledge documents.
+for (const input of ["", "# Heading\n\n**bold** and *italic*", "- item\n> quote\n---", "```qml\n<evil>&\n```", "<img src='https://example.invalid/a'>", "🟠 source"]) {
+    assert.equal(policy.knowledgeMarkdownPreview(input), policy.markdownPreview(input));
+}
+const knowledgeLong="# Large protocol\n"+"x".repeat(80000)+"\n## FINAL SECTION\nEnd marker";
+assert.equal(policy.markdownPreview(knowledgeLong),"");
+assert.ok(policy.boundedMarkdownPreview(knowledgeLong).includes("PREVIEW EXCERPT ONLY"));
+assert.ok(!policy.boundedMarkdownPreview(knowledgeLong).includes("End marker"));
+assert.ok(policy.knowledgeMarkdownPreview(knowledgeLong).includes("<h2>FINAL SECTION</h2>"));
+assert.ok(policy.knowledgeMarkdownPreview(knowledgeLong).endsWith("<p>End marker</p>"));
+assert.equal(policy.knowledgeMarkdownPreview(null),null);
+assert.equal(policy.knowledgeMarkdownPreview("x".repeat(2097153)),null);
+const knowledgeUnsafe=policy.knowledgeMarkdownPreview("<img src='https://example.invalid/a'>\n[link](https://example.invalid)\n```\n<script>x</script>\n```");
+assert.ok(!/<(?:img|a|script)\b/i.test(knowledgeUnsafe));
+assert.ok(knowledgeUnsafe.includes("&lt;script&gt;"));
+console.log("K4b shared inert formatting and complete knowledge document contracts passed");

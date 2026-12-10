@@ -9,7 +9,7 @@ policy=(root/"widgets/tasks/TaskPlannerSchedulingPolicy.js").read_text()
 store=(root/"services/hub/ApolloHubTodoStore.qml").read_text()
 
 assert host.count("TaskPlannerPane {")==1
-assert host.count("todoStore: ApolloHubTodoStore")==4
+assert host.count("todoStore: ApolloHubTodoStore")==5
 mount=host.split("            TaskPlannerPane {",1)[1].split("\n            }",1)[0]
 assert "todoStore: ApolloHubTodoStore" in mount
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in mount

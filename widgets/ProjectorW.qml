@@ -31,6 +31,7 @@ PanelWindow {
     property bool tesseractOpen: false
     property string helpPage: "overview"
     property string prismHelpPage: "syntagma"
+    property string soulSubPage: "creator"
     readonly property var helpModes: [
         { id: "overview", label: "OVERVIEW" },
         { id: "hologram", label: "HOLOGRAM" },
@@ -636,9 +637,37 @@ PanelWindow {
             }
         }
 
+        Row {
+            id: soulSubModes
+            anchors.top: prismSoulModeDivider.bottom
+            anchors.topMargin: 3
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            height: 28
+            spacing: 5
+            visible: root.helpPage === "soul"
+            Repeater {
+                model: [{id: "creator", label: "CREATOR SOUL"}, {id: "user", label: "USER SOUL"}]
+                ModeButton {
+                    required property var modelData
+                    width: Math.max(0, (soulSubModes.width - soulSubModes.spacing) / 2)
+                    height: soulSubModes.height
+                    textOnly: true
+                    labelText: modelData.label
+                    labelFontSize: 10
+                    bordered: false
+                    selected: root.soulSubPage === modelData.id
+                    onTriggered: root.soulSubPage = modelData.id
+                }
+            }
+        }
+
         Item {
             id: prismBody
-            anchors.top: root.helpPage === "prism" ? prismSubModes.bottom : prismMainModes.bottom
+            anchors.top: root.helpPage === "prism" ? prismSubModes.bottom
+                         : root.helpPage === "soul" ? soulSubModes.bottom : prismMainModes.bottom
             anchors.topMargin: 8
             anchors.left: parent.left
             anchors.right: parent.right
@@ -647,10 +676,36 @@ PanelWindow {
             PrismHelpContent {
                 id: prismHelpContent
                 anchors.fill: parent
-                visible: (root.helpPage === "prism" || root.helpPage === "soul") && !root.indexOpen
+                visible: (root.helpPage === "prism" || (root.helpPage === "soul" && root.soulSubPage === "creator")) && !root.indexOpen
                 page: root.helpPage === "soul" ? "soul" : root.prismHelpPage
                 structuralColor: root.projectorBorderColor
                 widgetRegistry: root.widgetRegistry
+            }
+
+            Loader {
+                objectName: "projectorUserSoulLoader"
+                anchors.fill: parent
+                active: root.menuOpen && root.helpPage === "soul" && root.soulSubPage === "user"
+                visible: active
+                sourceComponent: Item {
+                    Flickable {
+                        id: userSoulScroll
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        contentWidth: width
+                        contentHeight: userSoulControls.implicitHeight
+                        CursorSettingsPane {
+                            id: userSoulControls
+                            width: Math.max(0, userSoulScroll.width - 12)
+                        }
+                    }
+                    NeonScrollBar {
+                        flickable: userSoulScroll
+                        visible: scrollable
+                    }
+                }
             }
 
             Column {

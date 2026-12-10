@@ -10,8 +10,10 @@ Item {
     id: mousePane
     property string area: "devices" // devices | factor | apply
     property bool panelVisible: visible
+    property bool cursorControlsOpen: false
 
     onPanelVisibleChanged: {
+        if (!panelVisible) cursorControlsOpen = false;
         if (panelVisible && area === "devices"
                 && !KittyScrollSettings.terminalMode)
             SwayScrollSettings.refresh();
@@ -37,6 +39,23 @@ Item {
                 visible: mousePane.area === "devices"
                 width: parent.width
                 spacing: 10
+
+                ActionButton {
+                    objectName: "cpuPlusCursorSettingsButton"
+                    width: parent.width
+                    height: 34
+                    label: mousePane.cursorControlsOpen ? "CURSOR // CLOSE" : "CURSOR // APPEARANCE"
+                    selected: mousePane.cursorControlsOpen
+                    accentColor: Colors.orange
+                    onLeftClicked: mousePane.cursorControlsOpen = !mousePane.cursorControlsOpen
+                }
+                Loader {
+                    width: parent.width
+                    active: mousePane.panelVisible && mousePane.area === "devices"
+                            && mousePane.cursorControlsOpen
+                    visible: active
+                    sourceComponent: CursorSettingsPane { width: parent.width }
+                }
 
                 GohuText {
                     width: parent.width

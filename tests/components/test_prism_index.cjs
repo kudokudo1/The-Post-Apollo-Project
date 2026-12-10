@@ -82,7 +82,7 @@ test("structural glows reuse the Prism button spectrum",()=>{
     assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,6);
     assert.equal((widget.match(/divider: true/g)||[]).length,3);
     const soulDivider=widget.slice(widget.indexOf('objectName: "prismSoulModeDivider"'),widget.indexOf("id: prismBody"));
-    assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "prism" && root.prismHelpPage === "soul"/);
+    assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "soul"/);
     assert.match(soulDivider,/color: Colors.cyan/);
     assert.match(soulDivider,/PrismBorderGlow\s*\{ anchors.fill: parent; divider: true \}/);
     assert.match(file("components/qmldir"),/PrismBorderGlow 1.0 PrismBorderGlow.qml/);
@@ -166,7 +166,7 @@ test("placement index includes exactly the currently installed Prism contexts",(
 
 test("Projector owns global navigation and retains Prism references under its Prism section",()=>{
     assert.match(widget,/property string helpPage: "overview"/);
-    assert.match(widget,/\{ id: "overview", label: "OVERVIEW" \},\s*\{ id: "hologram", label: "HOLOGRAM" \},\s*\{ id: "light", label: "LIGHT" \},\s*\{ id: "prism", label: "PRISM" \}/);
+    assert.match(widget,/\{ id: "overview", label: "OVERVIEW" \},\s*\{ id: "hologram", label: "HOLOGRAM" \},\s*\{ id: "light", label: "LIGHT" \},\s*\{ id: "prism", label: "PRISM" \},\s*\{ id: "soul", label: "SOUL" \}/);
     const nav=widget.slice(widget.indexOf("id: prismMainModes"),widget.indexOf('objectName: "prismSoulModeDivider"'));
     assert.match(nav,/model: root\.helpModes/);
     assert.match(nav,/selected: !root\.indexOpen && root\.helpPage === modelData\.id/);
@@ -174,7 +174,7 @@ test("Projector owns global navigation and retains Prism references under its Pr
     assert.match(widget,/selectPrismHelpPage\(page\)/);
     assert.match(widget,/id: prismSubModes/);
     assert.match(widget,/visible: root\.helpPage === "prism"/);
-    assert.match(widget,/page: root\.prismHelpPage/);
+    assert.match(widget,/page: root\.helpPage === "soul" \? "soul" : root\.prismHelpPage/);
     assert.match(widget,/widgetName: "PROJECTOR"/);
     assert.match(widget,/PROJECTOR coordinates the system-wide presentation layers/);
     assert.match(widget,/NOT CONNECTED \/\/ NO BACKEND OR GLOBAL SETTING IS CHANGED/);

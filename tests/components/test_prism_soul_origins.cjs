@@ -164,7 +164,9 @@ test("Projector Prism subnavigation reserves space as a sibling above the body",
     const sub = prism.indexOf("        Row {\n            id: prismSubModes");
     const body = prism.indexOf("        Item {\n            id: prismBody");
     assert.ok(main >= 0 && sub > main && body > sub);
-    const row = prism.slice(sub, body);
+    const soulSub = prism.indexOf("        Row {\n            id: soulSubModes");
+    assert.ok(soulSub > sub && body > soulSub);
+    const row = prism.slice(sub, soulSub);
     const divider = prism.slice(prism.indexOf("id: prismSoulModeDivider"), sub);
     assert.match(divider, /anchors\.top: prismMainModes\.bottom/);
     assert.match(divider, /anchors\.topMargin: 3/);
@@ -174,7 +176,7 @@ test("Projector Prism subnavigation reserves space as a sibling above the body",
     assert.match(row, /height: 28/);
     assert.match(row, /visible: root\.helpPage === "prism"/);
     assert.match(row, /\n        \}\s*$/);
-    assert.match(prism.slice(body), /anchors\.top: root\.helpPage === "prism" \? prismSubModes\.bottom : prismMainModes\.bottom\s+anchors\.topMargin: 8/);
+    assert.match(prism.slice(body), /anchors\.top: root\.helpPage === "prism" \? prismSubModes\.bottom\s*: root\.helpPage === "soul" \? soulSubModes\.bottom : prismMainModes\.bottom\s+anchors\.topMargin: 8/);
     assert.doesNotMatch(prism.slice(body), /id: prismSubModes/);
 });
 
@@ -224,4 +226,28 @@ test("knowledge presentation uses shared inert formatter and preserves exact sou
     assert.doesNotMatch(library, /boundedMarkdownPreview|onLinkActivated|openUrlExternally|FileView\s*\{/);
     const toggle = library.slice(library.indexOf("    function toggleSource("), library.indexOf("    property string status:"));
     assert.doesNotMatch(toggle, /\bbody\s*=|\bstart\(|worker\./);
+});
+
+
+test("User Soul and CPU++ mount one staged cursor settings authority", () => {
+    const projector = read("widgets/ProjectorW.qml");
+    const mouse = read("widgets/cpuplus/CpuPlusSettingsMouseScrollPane.qml");
+    const pane = read("components/CursorSettingsPane.qml");
+    const settings = read("services/input/CursorSettings.qml");
+    assert.match(projector, /label: "CREATOR SOUL"/);
+    assert.match(projector, /label: "USER SOUL"/);
+    assert.match(projector, /root\.menuOpen && root\.helpPage === "soul" && root\.soulSubPage === "user"/);
+    assert.match(projector, /root\.soulSubPage === "creator"/);
+    assert.match(projector, /CursorSettingsPane\s*\{/);
+    assert.match(mouse, /mousePane\.area === "devices"\s*&& mousePane\.cursorControlsOpen/);
+    assert.match(mouse, /sourceComponent: CursorSettingsPane/);
+    assert.match(read("services/input/qmldir"), /singleton CursorSettings 1\.0 CursorSettings\.qml/);
+    assert.match(pane, /CursorSettings\.selectTheme\(modelData\)/);
+    assert.match(pane, /CursorSettings\.selectSize\(modelData\)/);
+    assert.match(pane, /CursorSettings\.setAnimation\(!CursorSettings\.animationEnabled\)/);
+    assert.match(pane, /CursorSettings\.setIntensity\(modelData\)/);
+    assert.match(settings, /property int intensity: 75/);
+    assert.match(settings, /readonly property bool runtimeAvailable: false/);
+    assert.match(pane, /label: "APPLY \/\/ RUNTIME NOT CONNECTED"[\s\S]*?available: false/);
+    assert.doesNotMatch(settings, /\b(?:Process|FileView|Timer)\s*\{|XMLHttpRequest/);
 });

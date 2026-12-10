@@ -130,3 +130,28 @@ for (const privateKey of ["DO_NOT_EXPOSE","private","exec","accountToken",
 assert.equal(p.view("saving",doc).writable,false);
 assert.equal(p.view("unsupported",doc).items.length,0);
 console.log("ApolloHub B7 To-do document, mutations, safety behavior tests passed");
+
+const batch={ok:true,version:1,noteId:"n1",revision:1,items:[{title:"Same",done:false,occurrence:1},{title:"Same",done:true,occurrence:2}]};
+const original=p.emptyDocument();
+const imported=p.importNoteTasks(original,batch,t);
+assert.equal(imported.ok,true);
+assert.equal(original.tasks.length,0);
+assert.equal(imported.added,2);
+assert.equal(imported.document.tasks[1].done,true);
+const reopened=p.parse(JSON.stringify(imported.document)).document;
+assert.equal(p.importNoteTasks(reopened,batch,t+1).reason,"ALREADY_IMPORTED");
+const renamed=p.update(reopened,"t1","rename","Changed",t+1,false).document;
+assert.equal(p.importNoteTasks(renamed,batch,t+2).reason,"ALREADY_IMPORTED");
+const extended={...batch,revision:2,items:[...batch.items,{title:"New",done:false,occurrence:1}]};
+const added=p.importNoteTasks(renamed,extended,t+3);
+assert.equal(added.added,1);
+assert.equal(added.skipped,2);
+assert.equal(added.document.tasks[0].title,"Changed");
+const bad={...batch,items:[batch.items[0],{title:"",done:false,occurrence:1}]};
+assert.equal(p.importNoteTasks(original,bad,t).ok,false);
+assert.equal(original.tasks.length,0);
+let nearlyFull=p.emptyDocument();
+for(let i=0;i<199;i++) nearlyFull=p.create(nearlyFull,"Other "+i,t).document;
+assert.equal(p.importNoteTasks(nearlyFull,batch,t).reason,"CAPACITY");
+assert.equal(nearlyFull.tasks.length,199);
+console.log("P1 atomic Notes import, persisted provenance, replay, incremental addition and capacity refusal PASS");

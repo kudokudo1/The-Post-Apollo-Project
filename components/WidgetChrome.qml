@@ -18,6 +18,8 @@ Item {
     property string reloadAccessibleName: "Reload " + widgetName
     property Component identityComponent
     property Component extrasComponent
+    property Item externalExtras
+    readonly property Item extrasItem: externalExtrasHost
     property string soulExplanation: ""
     property bool contextActive: visible
     property bool reloadSupported: false
@@ -112,6 +114,7 @@ Item {
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
                     - (extrasSlot.visible ? extrasSlot.width + header.spacing : 0)
+                    - (externalExtrasHost.visible ? externalExtrasHost.width + header.spacing : 0)
                     - header.spacing * 4)
                 height: header.height
                 verticalAlignment: Text.AlignVCenter
@@ -143,9 +146,15 @@ Item {
             Loader {
                 id: extrasSlot
                 sourceComponent: root.extrasComponent
-                active: !!root.extrasComponent
+                active: !!root.extrasComponent && !root.externalExtras
                 visible: active && !!item
                 width: item ? Math.max(0, item.implicitWidth) : 0
+                height: header.height
+            }
+            Item {
+                id: externalExtrasHost
+                visible: !!root.externalExtras
+                width: root.externalExtras ? Math.max(0, root.externalExtras.implicitWidth) : 0
                 height: header.height
             }
             ReloadButton {

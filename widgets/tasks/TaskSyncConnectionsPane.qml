@@ -134,7 +134,6 @@ Item {
                 label: "OPEN GITHUB PROJECTS"
                 accentColor: Colors.green
                 labelPixelSize: 10
-                accentColor: Colors.cyan
                 onLeftClicked: syncConnections.openGithubProjectsRequested()
             }
 

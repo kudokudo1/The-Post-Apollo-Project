@@ -221,15 +221,17 @@ const mainHeaderStart = windowSource.indexOf("id: header");
 const mainHeaderEnd = windowSource.indexOf("// NAVIGATION", mainHeaderStart);
 assert.ok(mainHeaderStart >= 0 && mainHeaderEnd > mainHeaderStart);
 const header = windowSource.slice(mainHeaderStart, mainHeaderEnd);
-assert.match(
-    header,
-    /text: "WEATHER STATION \/\/ " \+ weatherStation\.currentContext[\s\S]*?color: Colors\.magenta/
-);
-assert.doesNotMatch(header, /text:\s*weatherStation\.currentContext/);
-assert.match(header, /height: 2\s+color: Colors\.cyan/);
+assert.match(header, /widgetHeading: "WEATHER STATION \/\/ " \+ weatherStation\.currentContext/);
+assert.match(header, /managedHeadingColor: Colors\.magenta/);
+assert.match(header, /managedDividerColor: Colors\.cyan/);
 assert.match(header, /border\.color: weatherStation\.sourceStatusColor/);
-assert.match(header, /CloseButton \{\s+id: closeButton/);
-assert.match(header, /onCloseRequested: weatherStation\.close\(\)/);
+assert.match(header, /managedCloseAccessibleName: "Close Weather Station"/);
+assert.match(header, /onManagedCloseRequested: weatherStation\.close\(\)/);
+assert.match(header, /managedHeaderExtrasItem: headerActions/);
+const frameSource = fs.readFileSync(path.join(root, "components/WindowPanelFrame.qml"), "utf8");
+assert.match(frameSource, /headingColor: panelFrame\.managedHeadingColor/);
+assert.match(frameSource, /dividerColor: panelFrame\.managedDividerColor/);
+assert.match(frameSource, /onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
 
 // HOME is now a mixed-source dashboard instead of a placeholder or a
 // duplicated copy of the three full domain pages.

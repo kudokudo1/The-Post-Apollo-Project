@@ -20,7 +20,7 @@ test("W22 NOW icon becomes smaller and moves toward center without losing origin
  assert.match(full,/currentPanel.height \* 1.08/);
  assert.match(full,/scale: 1.25/);
  assert.match(compact,/anchors.rightMargin: 18/);
- assert.match(compact,/Math.min\(112,47 \+ panel.expansion \* 0.37,/);
+ assert.match(compact,/Math.min\(112,47 \+ panel.expansion \* 0.40,/);
  assert.match(compact,/currentIcon.width \* 1.34/);
  assert.match(full,/terminal.sky.conditionState.icon/);
  assert.match(compact,/WeatherCyclePolicy.nightKind/);

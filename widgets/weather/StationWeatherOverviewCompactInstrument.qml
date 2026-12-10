@@ -197,7 +197,7 @@ Rectangle {
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(112,47 + panel.expansion * 0.37,
+                    width: Math.min(112,47 + panel.expansion * 0.40,
                                     Math.max(47,parent.width * 0.58))
                     height: width
                     GohuText {

@@ -73,7 +73,7 @@ test("W21 fits Overview rail and supporting cards into compact and tall viewport
   assert.match(overview,/id: dayRainMeter/);
 });
 test("W21 makes Overview NOW art bigger, three-day art smaller, leaves lower data bars alone",()=>{
-  assert.match(overview,/Math.min\(112,47 \+ panel.expansion \* 0.37,/);
+  assert.match(overview,/Math.min\(112,47 \+ panel.expansion \* 0.40,/);
   assert.match(overview,/Math.min\(156,currentIcon.width \* 1.34\)/);
   assert.match(overview,/scale: 1.25/);
   assert.match(overview,/width: parent.width\*0.49-6/);

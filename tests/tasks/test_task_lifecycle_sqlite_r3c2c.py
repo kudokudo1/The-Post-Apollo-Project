@@ -73,7 +73,7 @@ class Lifecycle(unittest.TestCase):
         new=store.read(self.file)
         self.assertEqual(new["state"]["model"]["nextId"],6)
         with self.assertRaisesRegex(store.Error,"STALE_BASELINE"):
-            mutate(self.file,0,self.old["digest"],q)
+            mutate(self.file,1,self.old["digest"],q)
         self.assertEqual(store.read(self.file),new)
 
 if __name__=="__main__":

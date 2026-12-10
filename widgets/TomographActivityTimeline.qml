@@ -1,7 +1,9 @@
 import QtQuick
 import "../components"
 import "../services/tomograph/ActivityHistory.js" as History
-import "appcontrol/GraphTracePaint.js" as TracePaint
+import "appcontrol"
+import "../services/system"
+import Qt5Compat.GraphicalEffects
 
 // Display clock only: never samples or activates a monitored owner.
 Item {
@@ -13,6 +15,7 @@ Item {
     property double nowMs: Date.now()
     property int windowMs: 60000
     signal eventRequested(double sequence)
+    GraphHistory { id: graphGeometry }
     readonly property var model: {
         const observedRevision = revision;
         // Read the live clock on report arrival as well as display ticks.
@@ -81,80 +84,57 @@ Item {
                     required property string modelData
                     readonly property var channel: History.graphTrack(root.model,modelData)
                     width: rows.width
-                    height: 65
+                    height: 90
+                    readonly property color accent: track.channel.segments.length && typeof track.channel.segments[track.channel.segments.length-1].value === "boolean" ? Colors.magenta : Colors.cyan
                     GohuText {
+                        id: title
+                        anchors.top: parent.top
                         width: parent.width
-                        height: 15
-                        text: History.channelLabel(track.modelData) + " // " + (track.channel.segments.length ? String(track.channel.segments[track.channel.segments.length-1].value) || "NO ISSUE" : "UNKNOWN")
-                        font.pixelSize: 10
-                        color: Colors.magenta
+                        text: History.channelLabel(track.modelData) + " HISTORY  " + (track.channel.segments.length ? String(track.channel.segments[track.channel.segments.length-1].value) || "NO ISSUE" : "UNKNOWN")
+                        font.pixelSize: 12
+                        color: track.accent
                         elide: Text.ElideRight
-                    }
-                    // Keep the grid and unknown baseline in the scene graph;
-                    // the trace canvas never clears these stationary elements.
-                    Item {
-                        y: 16
-                        width: parent.width
-                        height: 46
-                        Repeater {
-                            model: 3
-                            delegate: Rectangle {
-                                required property int index
-                                y: parent.height*(index+1)/4
-                                width: parent.width
-                                height: 1
-                                color: Colors.cyan
-                                opacity: 0.13
-                            }
-                        }
-                        Repeater {
-                            model: Math.ceil(parent.width/7)
-                            delegate: Rectangle {
-                                required property int index
-                                x: index*7
-                                y: parent.height/2
-                                width: 3
-                                height: 1
-                                color: "#555555"
-                            }
+                        layer.enabled: true
+                        layer.effect: DropShadow {
+                            radius: 5; samples: 5; opacity: 0.34
+                            color: track.accent; transparentBorder: true
                         }
                     }
-                    Canvas {
-                        id: rail
-                        y: 16
-                        width: parent.width
-                        height: 46
-                        renderTarget: Canvas.Image
-                        renderStrategy: Canvas.Immediate
-                        antialiasing: true
-                        // Publish one coherent frame. Identical geometry does
-                        // not invalidate the canvas (including unknown tracks).
-                        readonly property string frame: History.paintFrame(root.model, track.modelData,
-                            width,height,root.selectedSequence)
-                        onFrameChanged: if(available) requestPaint()
-                        onAvailableChanged: if(available) requestPaint()
-                        onWidthChanged: if(available) requestPaint()
-                        onHeightChanged: if(available) requestPaint()
-                        onPaint: {
-                            const c=getContext("2d");
-                            if(!c)return;
-                            const snapshot=JSON.parse(frame);
-                            c.reset();c.clearRect(0,0,width,height);
-                            for(const run of snapshot.runs){
-                                const color=run.value===false?"#888888":run.value===true?Colors.magenta:Colors.cyan;
-                                TracePaint.drawSegments(c,run.points,color,6,2,0.20);
-                            }
-                            for(const mark of snapshot.marks){
-                                c.fillStyle=mark.selected?Colors.yellow:Colors.white;
-                                c.fillRect(mark.x,2,1,16);
-                            }
-                        }
-                        MouseArea {
+                    Rectangle {
+                        anchors.top: title.bottom
+                        anchors.topMargin: 5
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        color: Colors.black
+                        border.width: 1
+                        border.color: track.accent
+                        RectangularShadow {
                             anchors.fill: parent
-                            onClicked: mouse => {
-                                if(width<=0||!track.modelData)return;
-                                const seq=History.timePick(root.model,track.modelData,mouse.x/width,6/width);
-                                if(seq)root.eventRequested(seq);
+                            anchors.margins: -4
+                            spread: 3
+                            z: -1
+                            opacity: 0.30
+                            color: track.accent
+                        }
+                        ProcessMiniGraph {
+                            id: rail
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            geometry: graphGeometry
+                            explicitTimeMode: true
+                            explicitPaintFrame: History.paintFrame(root.model,track.modelData,width,height,root.selectedSequence)
+                            accent: track.accent
+                            readHistory: function() { return []; }
+                            readMetricHistory: function(key) { return []; }
+                            metricRange: function(key) { return 1; }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: mouse => {
+                                    if(width<=0)return;
+                                    const seq=History.timePick(root.model,track.modelData,mouse.x/width,6/width);
+                                    if(seq)root.eventRequested(seq);
+                                }
                             }
                         }
                     }

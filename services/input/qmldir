@@ -5,3 +5,4 @@ singleton SwayScrollSettings 1.0 SwayScrollSettings.qml
 singleton KittyScrollSettings 1.0 KittyScrollSettings.qml
 singleton ZellijScrollSettings 1.0 ZellijScrollSettings.qml
 singleton ScrollModeSettings 1.0 ScrollModeSettings.qml
+singleton CursorSettings 1.0 CursorSettings.qml

@@ -12,6 +12,42 @@ import "NoteAttachmentPresentationPolicy.js" as AttachmentPresentation
 Item {
     id: notesMini
 
+    property var todoStore: null
+    property var pendingTaskTransfer: null
+    property string taskTransferFeedback: ""
+    signal openImportedTasks()
+    readonly property bool taskTransferReady: fullNotebookMode && visible && editorOpen &&
+        writable && !draftDirty && openedId!=="" && !visualSectionOpen &&
+        !moveOpen && !metadataOpen && !linksOpen && todoStore!==null &&
+        (todoStore.storageState==="ready" || todoStore.storageState==="empty") &&
+        pendingTaskTransfer===null
+    function createTasksFromNote() {
+        if (!taskTransferReady) return;
+        const batch=ChecklistPolicy.prepareTaskTransfer(bodyInput.text,openedBody,openedId,openedRevision);
+        if (!batch.ok) {taskTransferFeedback=batch.reason;return;}
+        pendingTaskTransfer={store:todoStore,noteId:openedId,revision:openedRevision};
+        const result=todoStore.importNoteTasks(batch);
+        if (!result.ok) {
+            pendingTaskTransfer=null;
+            taskTransferFeedback=result.reason==="ALREADY_IMPORTED"?"ALREADY IN TASKS":result.reason;
+        } else if (pendingTaskTransfer!==null) {
+            taskTransferFeedback="CREATING TASKS...";
+        }
+    }
+    Connections {
+        target: notesMini.todoStore
+        function onStorageStateChanged() {
+            const pending=notesMini.pendingTaskTransfer;
+            if (!pending || pending.store!==notesMini.todoStore) return;
+            const state=notesMini.todoStore.storageState;
+            if (state==="saving") return;
+            notesMini.pendingTaskTransfer=null;
+            notesMini.taskTransferFeedback=(state==="ready" || state==="empty")
+                ?"TASKS CREATED":"TASK WRITE NOT CONFIRMED";
+        }
+    }
+    onTodoStoreChanged: {pendingTaskTransfer=null;taskTransferFeedback="";}
+    onOpenedIdChanged: taskTransferFeedback=""
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
@@ -1278,6 +1314,24 @@ Item {
                     available: notesMini.writable && notesMini.bodyValid
                     onLeftClicked: notesMini.applyMarkdownFormat(modelData.action)
                 }
+            }
+            ActionButton {
+                visible: notesMini.todoStore!==null && notesMini.previewMode
+                width: 100; height: 24; label: "CREATE TASKS"; labelPixelSize: 10
+                available: notesMini.taskTransferReady
+                onLeftClicked: notesMini.createTasksFromNote()
+            }
+            ActionButton {
+                visible: notesMini.todoStore!==null && notesMini.previewMode &&
+                    (notesMini.taskTransferFeedback==="TASKS CREATED" || notesMini.taskTransferFeedback==="ALREADY IN TASKS")
+                width: 90; height: 24; label: "OPEN TASKS"; labelPixelSize: 10
+                onLeftClicked: notesMini.openImportedTasks()
+            }
+            GohuText {
+                visible: notesMini.todoStore!==null && notesMini.previewMode && notesMini.taskTransferFeedback!==""
+                text: notesMini.taskTransferFeedback
+                color: Colors.cyan; font.pixelSize: 10; height: 24
+                verticalAlignment: Text.AlignVCenter
             }
             ActionButton {
                 visible: notesMini.imageImportReady

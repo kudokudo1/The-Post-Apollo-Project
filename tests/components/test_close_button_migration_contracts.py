@@ -8,7 +8,6 @@ CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
     "widgets/FinanceW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CameraW.qml": ("CrossCloseButton {", "onCloseRequested: camera.menuOpen = false"),
-    "widgets/CompanyNetworkW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/TasksW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
@@ -114,3 +113,10 @@ assert "CrossCloseButton {" not in cherry and "ResizeCubeButton {" not in cherry
 assert 'chassisLevel === "compact" ? 562' in cherry
 assert 'chassisLevel === "compact" ? 440' in cherry
 assert 'label: "×"' not in cherry
+
+company = (ROOT / "widgets/CompanyNetworkW.qml").read_text(encoding="utf-8")
+assert "managed: true" in company
+assert "onManagedCloseRequested: root.menuOpen = false" in company
+assert "CrossCloseButton {" not in company
+assert "managedHeaderIdentity: Component {" in company
+assert "managedHeaderExtras: Component {" in company

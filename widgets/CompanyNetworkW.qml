@@ -22,7 +22,6 @@ PanelWindow {
             : SpatialPolicy.dispatch(SpatialPolicy.localBackend(null, root), "company", operation, args);
         return result.accepted === true;
     }
-    property bool tesseractOpen: false
     property real dockCenterX: 0
     property real chassisTopY: 0
 
@@ -117,6 +116,7 @@ PanelWindow {
         // actual QQuickItem translation, not guessed panel screen offsets.
         const layout = coverageLoader.x + coverageLoader.y
                      + contentPane.x + contentPane.y
+                     + companyBody.x + companyBody.y
                      + companyFrame.x + companyFrame.y;
         if (!isFinite(layout))
             return Qt.rect(0, 0, 0, 0);
@@ -168,7 +168,6 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
-        if (!menuOpen) tesseractOpen = false;
         if (menuOpen) {
             keyboardModeCursor = selectedMainModeIndex;
             // Load the geographic map only after first explicit opening.
@@ -285,9 +284,7 @@ PanelWindow {
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen)
                 return;
-            if (root.tesseractOpen) {
-                if (!companyTesseractMenu.closeDescendant()) root.tesseractOpen = false;
-            } else root.menuOpen = false;
+            if (!companyFrame.dismissMenus()) root.menuOpen = false;
             event.accepted = true;
         }
 
@@ -299,327 +296,257 @@ PanelWindow {
         glowVisible: root.menuOpen
         glowColor: Colors.blue
 
-        Rectangle {
-            id: header
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 56
-            color: "transparent"
+        managed: true
+        widgetName: "COMPANY"
+        widgetHeading: "COMPANY // " + root.activeMode.label
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Company geographic navigation and local hub coverage. No verified organization, workforce or expansion records are connected."
+        prismExplanation: "Blue identifies Company. Yellow marks reference geography and local reload; magenta identifies the active mode. NO DATA means no verified company feed."
+        currentSize: root.chassisLevel
+        sizeOptions: CompanyChassisPolicy.levels.map(level => ({
+            id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+        }))
+        onManagedSizeRequested: level => root.submitSpatial("size", {level: level})
+        reloadSupported: true
+        reloadAvailable: root.menuOpen && root.selectedMainModeIndex === 0
+                         && root.coverageLoaded && !!coverageLoader.item
+                         && !coverageLoader.item.hubEditorOpen
+                         && !coverageLoader.item.hubPlacementArmed
+                         && !coverageLoader.item.vectorConsentOpen
+                         && !coverageLoader.item.streetConsentOpen
+        managedReloadColor: Colors.yellow
+        managedReloadAccessibleName: coverageLoader.item && coverageLoader.item.streetMode
+                     ? "Resync consented visible street tiles"
+                     : "Refresh locally saved Company hubs"
+        onManagedReloadRequested: {
+            if (companyFrame.reloadAvailable && coverageLoader.item)
+                coverageLoader.item.refreshVisibleCoverage();
+        }
+        onManagedCloseRequested: root.menuOpen = false
 
-            // Decorated identity: white star ornaments, yellow city.
-            Row {
-                id: headerCity
-                anchors.left: parent.left
-                anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                height: 24
-                spacing: 1
-
-                // Same fixed-height centered glyph cells as the dock mark.
-                // Never align mixed-size symbols by separate implicit top edges.
-                // Offset the left stars' artwork without shifting their
-                // Row cell or the right-hand stars.
-                Item {
-                    id: headerLeftStarCell
-                    width: headerLeftStarGlyph.implicitWidth
-                    height: headerCity.height
-
+        managedHeaderIdentity: Component {
+            Item {
+                implicitWidth: headerCity.implicitWidth
+                Row {
+                    id: headerCity
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 24
+                    spacing: 1
+    
+                    // Same fixed-height centered glyph cells as the dock mark.
+                    // Never align mixed-size symbols by separate implicit top edges.
+                    // Offset the left stars' artwork without shifting their
+                    // Row cell or the right-hand stars.
+                    Item {
+                        id: headerLeftStarCell
+                        width: headerLeftStarGlyph.implicitWidth
+                        height: headerCity.height
+    
+                        NotoText {
+                            id: headerLeftStarGlyph
+                            x: -2
+                            height: headerCity.height
+                            verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
+                            text: ". ݁₊⊹"
+                            font.pixelSize: 15
+                            color: Colors.white
+                        }
+                    }
+                    // Match the dock: six-pixel total city-only optical offset.
+                    Item {
+                        id: headerCityGlyphCell
+                        width: headerCityGlyph.implicitWidth
+                        height: headerCity.height
+    
+                        NotoText {
+                            id: headerCityGlyph
+                            x: -2
+                            y: 6
+                            height: headerCity.height
+                            verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
+                            text: "🏙︎"
+                            font.pixelSize: 18
+                            color: Colors.yellow
+                        }
+                    }
                     NotoText {
-                        id: headerLeftStarGlyph
-                        x: -2
                         height: headerCity.height
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
-                        text: ". ݁₊⊹"
+                        text: "๋࣭⭑"
                         font.pixelSize: 15
                         color: Colors.white
                     }
                 }
-                // Match the dock: six-pixel total city-only optical offset.
-                Item {
-                    id: headerCityGlyphCell
-                    width: headerCityGlyph.implicitWidth
-                    height: headerCity.height
-
-                    NotoText {
-                        id: headerCityGlyph
-                        x: -2
-                        y: 6
-                        height: headerCity.height
-                        verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
-                        text: "🏙︎"
-                        font.pixelSize: 18
+            }
+        }
+        managedHeaderExtras: Component {
+            Item {
+                implicitWidth: feedStatus.implicitWidth
+                Rectangle {
+                    id: feedStatus
+                    implicitWidth: 76
+                    height: 26
+                    width: implicitWidth
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Colors.dark
+                    border.color: Colors.blue
+                    border.width: 1
+    
+                    GohuText {
+                        anchors.centerIn: parent
+                        font.pixelSize: 10
                         color: Colors.yellow
+                        text: "NO DATA"
                     }
                 }
-                NotoText {
-                    height: headerCity.height
-                    verticalAlignment: Text.AlignVCenter
-                    textFormat: Text.PlainText
-                    text: "๋࣭⭑"
-                    font.pixelSize: 15
-                    color: Colors.white
-                }
             }
+        }
 
-            GohuText {
-                anchors.left: headerCity.right
-                anchors.leftMargin: 10
-                anchors.right: companyResizeButton.left
-                anchors.rightMargin: 9
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 17
-                font.bold: true
-                color: Colors.magenta
-                elide: Text.ElideRight
-                text: "COMPANY // " + root.activeMode.label
-            }
+        managedBodyItem: companyBody
+        Item {
+            id: companyBody
+            parent: companyFrame.managedBodyHost
+            anchors.fill: parent
+            Column {
+                id: mainModeRail
+                anchors.top: parent.top
+                anchors.topMargin: 5
+                anchors.left: parent.left
+                width: 118
+                spacing: 7
 
-            // Tesseract delegates to Company's existing geometry owner.
-            ResizeCubeButton {
-                id: companyResizeButton
-                objectName: "companyResizeButton"
-                anchors.right: feedStatus.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                managementEnabled: true
-                selected: root.tesseractOpen
-                Accessible.name: "Company Tesseract"
-                Accessible.description: "Left increases, right decreases, middle or hold opens controls"
-                onResizeStepRequested: function(delta) {
-                    if (delta > 0) root.expandChassis();
-                    else if (delta < 0) root.collapseChassis();
-                }
-                onMenuRequested: {
-                    if (root.menuOpen) {
-                        root.tesseractOpen = !root.tesseractOpen;
-                        if (root.tesseractOpen) companyFrame.forceActiveFocus();
+                Repeater {
+                    model: root.mainModes
+                    ModeButton {
+                        required property var modelData
+                        required property int index
+                        width: mainModeRail.width
+                        height: 54
+                        textOnly: true
+                        labelText: modelData.label
+                        labelFontSize: 11
+                        bordered: false
+                        selected: root.selectedMainModeIndex === index
+                        keyboardActive: root.standardModeKeysAvailable
+                        keyboardSelected: root.keyboardModeCursor === index
+                        idlePrimaryColor: Colors.yellow
+                        hoverPrimaryColor: Colors.blue
+                        selectedPrimaryColor: Colors.blue
+                        perimeterGlowColor: Colors.blue
+                        onTriggered: {
+                            root.selectMainMode(index);
+                            if(root.menuOpen)
+                                companyFrame.forceActiveFocus();
+                        }
                     }
                 }
             }
 
             Rectangle {
-                id: feedStatus
-                anchors.right: companyHeaderReloadButton.left
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                width: 76
-                height: 26
-                color: Colors.dark
-                border.color: Colors.blue
-                border.width: 1
-
-                GohuText {
-                    anchors.centerIn: parent
-                    font.pixelSize: 10
-                    color: Colors.yellow
-                    text: "NO DATA"
-                }
+                anchors.top: mainModeRail.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 15
+                anchors.left: mainModeRail.right
+                anchors.leftMargin: 8
+                width: 2
+                color: Colors.cyan
+                opacity: 0.8
             }
 
-            // The local map can re-read saved hubs without resetting zoom
-            // or selection. An already-consented street map may resync its
-            // visible tile viewport; unfinished Company modes stay disabled.
-            ReloadButton {
-                id: companyHeaderReloadButton
-                anchors.right: closeButton.left
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                semanticColor: Colors.yellow
-                hoverSurfaceColor: Colors.orange
-                available: root.menuOpen && root.selectedMainModeIndex === 0
-                           && root.coverageLoaded && !!coverageLoader.item
-                           && !coverageLoader.item.hubEditorOpen
-                           && !coverageLoader.item.hubPlacementArmed
-                           && !coverageLoader.item.vectorConsentOpen
-                           && !coverageLoader.item.streetConsentOpen
-                Accessible.name: coverageLoader.item && coverageLoader.item.streetMode
-                                 ? "Resync consented visible street tiles"
-                                 : "Refresh locally saved Company hubs"
-                onReloadRequested: {
-                    if (coverageLoader.item)
-                        coverageLoader.item.refreshVisibleCoverage();
-                }
-            }
-
-            CrossCloseButton {
-                id: closeButton
+            Item {
+                id: contentPane
+                anchors.top: parent.top
+                anchors.topMargin: 10
+                anchors.left: mainModeRail.right
+                anchors.leftMargin: 25
                 anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: "Close Company menu"
-                onCloseRequested: root.menuOpen = false
-            }
-        }
+                anchors.rightMargin: 8
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 6
 
-        TesseractMenu {
-            id: companyTesseractMenu
-            open: root.tesseractOpen
-            contextActive: root.menuOpen
-            widgetName: "COMPANY"
-            hostWidth: companyFrame.width
-            hostHeight: companyFrame.height
-            compactTop: header.height + 6
-            expandedTop: 6
-            currentSize: root.chassisLevel
-            sizeOptions: CompanyChassisPolicy.levels.map(level => ({
-                id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
-            }))
-            onSizeRequested: function(level) {
-                if (!descendantOpen) root.submitSpatial("size", {level: level});
-            }
-            onCloseRequested: root.tesseractOpen = false
-        }
+                WidgetContentKeyboardNavigator {
+                    id: companyContentKeys
+                    anchors.fill: parent
+                    contentRoot: contentPane
+                    navigationActive: root.standardModeKeysAvailable
+                }
 
-        Rectangle {
-            id: headerDivider
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            height: 2
-            color: Colors.cyan
-        }
-
-        Column {
-            id: mainModeRail
-            anchors.top: headerDivider.bottom
-            anchors.topMargin: 15
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            width: 118
-            spacing: 7
-
-            Repeater {
-                model: root.mainModes
-                ModeButton {
-                    required property var modelData
-                    required property int index
-                    width: mainModeRail.width
-                    height: 54
-                    textOnly: true
-                    labelText: modelData.label
-                    labelFontSize: 11
-                    bordered: false
-                    selected: root.selectedMainModeIndex === index
-                    keyboardActive: root.standardModeKeysAvailable
-                    keyboardSelected: root.keyboardModeCursor === index
-                    idlePrimaryColor: Colors.yellow
-                    hoverPrimaryColor: Colors.blue
-                    selectedPrimaryColor: Colors.blue
-                    perimeterGlowColor: Colors.blue
-                    onTriggered: {
-                        root.selectMainMode(index);
-                        if(root.menuOpen)
-                            companyFrame.forceActiveFocus();
+                Loader {
+                    id: coverageLoader
+                    anchors.fill: parent
+                    active: root.coverageLoaded
+                    visible: root.selectedMainModeIndex === 0
+                    sourceComponent: Component {
+                        CompanyCoveragePane { }
                     }
                 }
-            }
-        }
 
-        Rectangle {
-            anchors.top: mainModeRail.top
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 15
-            anchors.left: mainModeRail.right
-            anchors.leftMargin: 8
-            width: 2
-            color: Colors.cyan
-            opacity: 0.8
-        }
-
-        Item {
-            id: contentPane
-            anchors.top: headerDivider.bottom
-            anchors.topMargin: 20
-            anchors.left: mainModeRail.right
-            anchors.leftMargin: 25
-            anchors.right: parent.right
-            anchors.rightMargin: 20
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 18
-
-            WidgetContentKeyboardNavigator {
-                id: companyContentKeys
-                anchors.fill: parent
-                contentRoot: contentPane
-                navigationActive: root.standardModeKeysAvailable
-            }
-
-            Loader {
-                id: coverageLoader
-                anchors.fill: parent
-                active: root.coverageLoaded
-                visible: root.selectedMainModeIndex === 0
-                sourceComponent: Component {
-                    CompanyCoveragePane { }
-                }
-            }
-
-            // Reuse the existing explicit user buttons. Sending a candidate
-            // intent must never block or replace the attached M15 launcher.
-            Connections {
-                target: coverageLoader.item
-                ignoreUnknownSignals: true
-                function onNativeVectorLaunchRequested(online) {
-                    vectorBridgeLink.requestIntent(online);
-                }
-                function onNativeVectorChildStarted(pid) {
-                    // The Process itself supplied this PID. The optional
-                    // M28b QPA bridge converts it to a real kernel pidfd.
-                    vectorBridgeLink.reportChildPid(pid);
-                }
-                function onNativeVectorClosed() {
-                    vectorBridgeLink.closeIntent();
-                }
-            }
-
-            Column {
-                anchors.fill: parent
-                spacing: 16
-                visible: root.selectedMainModeIndex !== 0
-
-                GohuText {
-                    width: parent.width
-                    font.pixelSize: 19
-                    font.bold: true
-                    color: Colors.yellow
-                    text: root.activeMode.title
-                    wrapMode: Text.WordWrap
+                // Reuse the existing explicit user buttons. Sending a candidate
+                // intent must never block or replace the attached M15 launcher.
+                Connections {
+                    target: coverageLoader.item
+                    ignoreUnknownSignals: true
+                    function onNativeVectorLaunchRequested(online) {
+                        vectorBridgeLink.requestIntent(online);
+                    }
+                    function onNativeVectorChildStarted(pid) {
+                        // The Process itself supplied this PID. The optional
+                        // M28b QPA bridge converts it to a real kernel pidfd.
+                        vectorBridgeLink.reportChildPid(pid);
+                    }
+                    function onNativeVectorClosed() {
+                        vectorBridgeLink.closeIntent();
+                    }
                 }
 
-                GohuText {
-                    width: parent.width
-                    font.pixelSize: 12
-                    color: Colors.white
-                    wrapMode: Text.WordWrap
-                    text: root.activeMode.detail
-                }
+                Column {
+                    anchors.fill: parent
+                    spacing: 16
+                    visible: root.selectedMainModeIndex !== 0
 
-                Rectangle {
-                    width: parent.width
-                    height: 90
-                    color: Colors.dark
-                    border.color: Colors.blue
-                    border.width: 1
+                    GohuText {
+                        width: parent.width
+                        font.pixelSize: 19
+                        font.bold: true
+                        color: Colors.yellow
+                        text: root.activeMode.title
+                        wrapMode: Text.WordWrap
+                    }
 
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 8
-                        GohuText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            font.pixelSize: 15
-                            color: Colors.yellow
-                            text: "GEOGRAPHIC NETWORK // V0"
-                        }
-                        GohuText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            font.pixelSize: 11
-                            color: Colors.white
-                            text: "UI SCAFFOLD ONLY"
+                    GohuText {
+                        width: parent.width
+                        font.pixelSize: 12
+                        color: Colors.white
+                        wrapMode: Text.WordWrap
+                        text: root.activeMode.detail
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 90
+                        color: Colors.dark
+                        border.color: Colors.blue
+                        border.width: 1
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 8
+                            GohuText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                font.pixelSize: 15
+                                color: Colors.yellow
+                                text: "GEOGRAPHIC NETWORK // V0"
+                            }
+                            GohuText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                font.pixelSize: 11
+                                color: Colors.white
+                                text: "UI SCAFFOLD ONLY"
+                            }
                         }
                     }
                 }

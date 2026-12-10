@@ -41,3 +41,7 @@ Explicitly enroll tomograph and cherry in the existing shell-owned store. Preser
 ## DW6a // Managed header extension
 
 Optional owner-supplied identity and extras Components are lazy-loaded only when present. Their implicit widths and spacing are reserved before allocating the remaining elided heading. No slot is created for legacy unmanaged callers; no new action authority. Identity and status/diagnostic fragments retain their owner bindings. Namespaced heading, divider, reload color and reload accessibility overrides allow specialist presentation without copying the common controls. Existing pilots remain opt-in with no custom slots. Company integration is the next separate migration; native checks pending.
+
+## DW6b // Company shared header
+
+Company opts into managed WindowPanelFrame while preserving city glyph cells, NO DATA badge, four mode rail, coverage Loader and native bridge. The owner routes shared size requests through its existing spatial router; positions, locks, lifecycle and persistence remain unsupported pending separate native geometry enrollment. Shared Reload retains every existing consent/edit guard and rechecks on dispatch. The existing body is reparented once without recreating map or service IDs. Escape dismisses contextual menus before closing. No extra window, writer, network or bridge activation. Source contracts updated; native viewport/focus verification required.

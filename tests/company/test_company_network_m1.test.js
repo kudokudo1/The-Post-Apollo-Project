@@ -114,7 +114,7 @@ test("city icon and star ornaments share one vertical text-cell frame in dock an
     const headerStart=widget.indexOf("id: headerCity\n");
     assert.ok(dockStart>=0 && headerStart>=0);
     const dockMark=dock.slice(dockStart).split("onLeftClicked: toggleRequested()",1)[0];
-    const headerMark=widget.slice(headerStart).split("\n            GohuText {",1)[0];
+    const headerMark=widget.slice(headerStart).split("\n        managedHeaderExtras:",1)[0];
     for(const [label,mark,id,height] of [
         ["dock",dockMark,"companyMark",30],
         ["header",headerMark,"headerCity",24]
@@ -153,7 +153,7 @@ test("central yellow city sits 6px below the white ornaments without shifting th
         const tail=sourceText.slice(rowStart);
         const row=tail.split(label==="dock"
             ? "onLeftClicked: toggleRequested()"
-            : "\n            GohuText {",1)[0];
+            : "\n        managedHeaderExtras:",1)[0];
         const cityBlock=row.split("id: "+cellId,2)[1];
         assert.ok(cityBlock,label+" owns a city-only wrapper");
         assert.match(cityBlock,new RegExp("width: "+glyphId+"\\.implicitWidth"),
@@ -192,7 +192,7 @@ test("yellow city and left star shift 2px left while right stars and y6 remain f
         assert.ok(start>=0,label+" has the requested Row");
         const row=qml.slice(start).split(label==="dock"
             ? "onLeftClicked: toggleRequested()"
-            : "\n            GohuText {",1)[0];
+            : "\n        managedHeaderExtras:",1)[0];
         assert.equal((row.match(/x: -2/g)||[]).length,2,
             label+" offsets exactly left star and city");
         for(const [cell,glyph] of [[leftCell,leftGlyph],[cityCell,cityGlyph]]) {
@@ -230,10 +230,11 @@ test("coverage UI is interactive, reference-only and contains no company data wr
     assert.match(widget,/CompanyChassisPolicy\.frame/);
     assert.match(widget,/CompanyCoveragePane/);
     assert.match(widget,/coverageLoaded = true/);
-    // Tesseract's shared resize control must retain both owner-routed steps.
-    assert.match(widget,/ResizeCubeButton\s*\{\s*id: companyResizeButton/);
-    const resize = widget.split("id: companyResizeButton")[1].split("id: feedStatus")[0];
-    assert.match(resize,/onResizeStepRequested: function\(delta\)\s*\{\s*if \(delta > 0\) root\.expandChassis\(\);\s*else if \(delta < 0\) root\.collapseChassis\(\);/);
+    // Both shared resize routes go through the existing owner router.
+    assert.match(widget,/managed: true/);
+    assert.match(widget,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
+    const chrome=source("components/WidgetChrome.qml");
+    assert.match(chrome,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
     assert.match(widget,/function expandChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, 1\)\}\);/);
     assert.match(widget,/function collapseChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, -1\)\}\);/);
     assert.match(widget,/Colors\.magenta/);

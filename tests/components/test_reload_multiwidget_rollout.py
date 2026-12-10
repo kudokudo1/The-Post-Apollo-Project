@@ -24,7 +24,7 @@ assert "onLeftClicked: reloadButton.reloadRequested()" in BUTTON
 assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
-    ("Git", GIT), ("Hospital", HOSPITAL), ("Company", COMPANY),
+    ("Git", GIT), ("Hospital", HOSPITAL),
     ("Finance", FINANCE), ("Trash", TRASH), ("Camera", CAMERA),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
@@ -88,7 +88,16 @@ for forbidden in (
     assert forbidden not in company_refresh, forbidden
 assert "!!coverageLoader.item" in COMPANY
 assert 'coverageLoader.item.refreshVisibleCoverage();' in COMPANY
-assert "anchors.right: companyHeaderReloadButton.left" in COMPANY
+assert "managed: true" in COMPANY
+assert "reloadSupported: true" in COMPANY
+assert "managedReloadColor: Colors.yellow" in COMPANY
+assert "managedReloadAccessibleName:" in COMPANY
+assert "onManagedReloadRequested:" in COMPANY
+assert "companyFrame.reloadAvailable && coverageLoader.item" in COMPANY
+assert "ReloadButton {" not in COMPANY
+chrome = read("components/WidgetChrome.qml")
+assert chrome.count("ReloadButton {") == 1
+assert "onReloadRequested: root.reloadRequested()" in chrome
 
 # Finance: only on explicit reader-equipped pages; no protected writers,
 # transfers or draft reloads. Read-only public feed is not account syncing.

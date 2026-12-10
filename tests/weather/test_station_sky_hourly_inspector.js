@@ -101,7 +101,10 @@ const cards = qml.slice(nextHours, inspectorHeader);
 assert.match(cards, /Row\s*\{\s*spacing:\s*10\s*Repeater/);
 assert.match(cards, /model:\s*sky\.hourlyForecast/);
 assert.match(cards, /delegate: Column\s*\{\s*required property var modelData\s*required property int index/);
-assert.match(cards, /height:\s*74/);
+// The artwork bay now grows with the viewport, independently of its delegate's implicit height.
+assert.match(cards, /height:\s*104 \* sky\.forecastArtworkScale/);
+assert.match(cards, /width:\s*Math.min\(parent.width,parent.height-8\)/);
+assert.match(qml, /forecastArtworkScale: Math.max\(1, Math.min\(1.8,/);
 assert.match(cards, /font\.pixelSize:\s*80/);
 assert.match(cards, /WeatherCelestialGlyph\s*\{/);
 assert.match(cards, /RAIN /);

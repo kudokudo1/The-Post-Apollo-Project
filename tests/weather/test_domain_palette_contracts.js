@@ -449,14 +449,14 @@ assert.match(weatherServiceSource, /WeatherDataPolicy\.parseAirQualityForecast\(
 assert.match(skySource, /Flickable\s*\{\s*id:\s*skyScroll/);
 assert.match(skySource, /clip:\s*true[\s\S]*?contentHeight:\s*Math\.max\(height, skyContent\.y \+ skyContent\.implicitHeight \+ 12\)/);
 assert.match(skySource, /id:\s*skyContent[\s\S]*?x:\s*20[\s\S]*?y:\s*12[\s\S]*?spacing:\s*6/);
-assert.match(skySource, /height:\s*74[\s\S]*?id:\s*hourlyIconGlyph/);
+assert.match(skySource, /height:\s*104 \* sky\.forecastArtworkScale[\s\S]*?id:\s*hourlyIconGlyph/);
 assert.match(skySource, /id:\s*hourlyIconGlyph\s+anchors\.centerIn:\s*parent\s+anchors\.verticalCenterOffset:\s*-8/);
-assert.match(skySource, /id:\s*dailyForecastArtwork[\s\S]*?height:\s*116/);
+assert.match(skySource, /id:\s*dailyForecastArtwork[\s\S]*?height:\s*156 \* sky\.forecastArtworkScale/);
 assert.match(skySource, /id:\s*dailyWeatherDetails[\s\S]*?anchors\.top:\s*parent\.top/);
 assert.match(skySource, /id:\s*dailyWeatherDetails[\s\S]*?text:\s*"SUN "/);
 assert.match(skySource, /id:\s*dailyRainMeter\s+anchors\.bottom:\s*parent\.bottom[\s\S]*?modelData\.chanceRain/);
-assert.match(skySource, /width:\s*110\s+height:\s*parent\.height\s+anchors\.horizontalCenter:\s*parent\.horizontalCenter\s+anchors\.horizontalCenterOffset:\s*-24/);
-assert.match(skySource, /height:\s*116[\s\S]*?id:\s*dailyIconGlyph/);
+assert.match(skySource, /width:\s*140 \* sky\.forecastArtworkScale\s+height:\s*parent\.height\s+anchors\.horizontalCenter:\s*parent\.horizontalCenter\s+anchors\.horizontalCenterOffset:\s*-24/);
+assert.match(skySource, /height:\s*156 \* sky\.forecastArtworkScale[\s\S]*?id:\s*dailyIconGlyph/);
 assert.match(skySource, /id:\s*hourlyRainLabel/);
 assert.ok(!skySource.includes("weather / atmosphere / radar / aviation"));
 assert.match(skySource, /NeonScrollBar\s*\{[\s\S]*?flickable:\s*skyScroll[\s\S]*?handleStyle:\s*"star"/);
@@ -532,8 +532,8 @@ for (const [id, size] of [["conditionIconGlyph", 104], ["hourlyIconGlyph", 80], 
 for (const id of ["conditionIconGlyph", "hourlyIconGlyph", "dailyIconGlyph"])
     assert.match(skySource, new RegExp("safeSource: " + id));
 assert.match(skySource, /Row\s*\{\s*anchors\.horizontalCenter:\s*parent\.horizontalCenter\s+spacing:\s*12[\s\S]*?text:\s*modelData\.date/);
-assert.match(skySource, /height:\s*88[\s\S]*?anchors\.horizontalCenter:\s*parent\.horizontalCenter[\s\S]*?id:\s*conditionIconGlyph/);
-assert.match(skySource, /width:\s*110[\s\S]*?font\.pixelSize:\s*104/);
+assert.match(skySource, /height:\s*116 \* sky\.forecastArtworkScale[\s\S]*?anchors\.horizontalCenter:\s*parent\.horizontalCenter[\s\S]*?id:\s*conditionIconGlyph/);
+assert.match(skySource, /width:\s*140 \* sky\.forecastArtworkScale[\s\S]*?font\.pixelSize:\s*104/);
 // Daily rain and SUN belong inside the unchanged 116px icon frame,
 // not below it where they push the next section out of view.
 const dailySlice = skySource.slice(skySource.indexOf("id: dailyForecastArtwork"));

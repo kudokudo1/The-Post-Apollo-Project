@@ -9,6 +9,9 @@ ShellRoot {
     property int page: 0
     property bool capturing: false
     property bool finished: false
+    property int resizeStep: -1
+    property bool checkingResize: false
+    readonly property var resizeSizes: [31,67,115,173,231,42,144]
     readonly property var sizes: [20,42,86,144]
     readonly property var cases: [
         {label:"CLOUDS / FOG", reading:{weatherCode:119,cloudCover:50}, solar:"day", phase:"unknown", mode:"weather", expected:"cloud-2"},
@@ -49,14 +52,18 @@ ShellRoot {
                         id: icon
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 4
-                        width: root.sizes[root.page]
+                        width: root.checkingResize ? root.resizeSizes[root.resizeStep] : root.sizes[root.page]
                         height: width
                         conditionState: ({label: parent.modelData.label})
                         reading: parent.modelData.reading
                         cycle: ({solar:parent.modelData.solar,moonPhase:parent.modelData.phase})
                         legacyMode: parent.modelData.mode
-                        dockArtwork: true
-                        dockOpen: root.page % 2 === 1
+                        dockArtwork: !root.checkingResize || parent.modelData.expected === "rain-light"
+                        dockOpen: !root.checkingResize && root.page % 2 === 1
+                        onAvailableChanged: {
+                            if (root.checkingResize && root.resizeStep > 0 && parent.modelData.expected && !available)
+                                root.fail("LEGACY_FALLBACK_DURING_RESIZE " + candidate);
+                        }
                     }
                     Text {
                         anchors.centerIn: icon
@@ -85,6 +92,22 @@ ShellRoot {
         onTriggered: {
             if (++root.ticks > 140) return root.fail("TIMEOUT");
             if (root.capturing) return;
+            if (root.checkingResize) {
+                for (let i=0; i<cards.count; ++i) {
+                    const card=cards.itemAt(i), a=card.artwork;
+                    if (card.modelData.expected && (!a.available || !a.layersReady)) {
+                        if (root.resizeStep > 0) return root.fail("LAYERS_LOST_DURING_RESIZE " + i);
+                        return;
+                    }
+                }
+                if (++root.resizeStep === root.resizeSizes.length) {
+                    root.finished=true;
+                    console.log("W1_RENDERER_PASS // 40_CASES_4_CAPTURES");
+                    console.log("W1_RESIZE_PASS // NO_LEGACY_FALLBACK");
+                    Qt.quit();
+                }
+                return;
+            }
             for (let i=0; i<cards.count; ++i) {
                 const card = cards.itemAt(i);
                 if (!card) return;
@@ -105,11 +128,11 @@ ShellRoot {
             if (!gallery.contentItem.grabToImage(function(result) {
                 if (!result || !result.saveToFile("/tmp/weather-w1-renderer-"+size+".png"))
                     return root.fail("CAPTURE "+size);
-                if (++root.page === root.sizes.length) {
-                    root.finished = true;
-                    console.log("W1_RENDERER_PASS // 40_CASES_4_CAPTURES");
-                    Qt.quit();
-                } else root.capturing = false;
+                if (root.page === root.sizes.length-1) {
+                    root.resizeStep=0;
+                    root.checkingResize=true;
+                } else ++root.page;
+                root.capturing=false;
             }, Qt.size(gallery.width,gallery.height))) root.fail("GRAB");
         }
     }

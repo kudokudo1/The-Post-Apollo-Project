@@ -310,3 +310,13 @@ test("menu weather artwork follows measured bays without changing dock geometry"
     const dock = fs.readFileSync("modules/Weather.qml","utf8");
     assert.match(dock,/id: dockCandidateArtwork\s+anchors.centerIn: parent\s+width: 42\s+height: 42/);
 });
+
+test("weather resize never changes the requested SVG raster dimensions", () => {
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.match(renderer,/artworkRasterSize: dockArtwork \? Qt.size\(144,128\) : Qt.size\(288,256\)/);
+    assert.equal((renderer.match(/sourceSize: artwork.artworkRasterSize/g)||[]).length,6);
+    assert.doesNotMatch(renderer,/sourceSize\.(width|height):/);
+    const native = fs.readFileSync("tests/weather/fixtures/W1ConditionRendererNative.qml","utf8");
+    assert.match(native,/LEGACY_FALLBACK_DURING_RESIZE/);
+    assert.match(native,/W1_RESIZE_PASS/);
+});

@@ -25,7 +25,7 @@ def baseline():
              task(4,"p2",{},{"projectItemNodeId":"I1","contentKind":"DRAFT_ISSUE","contentNodeId":None})],
            "operations":[{"id":"op1","taskId":"t4","projectId":"p2","field":"title","before":"Old","after":"Task 4",
                           "createdRevision":1,"state":"PENDING","ackToken":None}]}
-    return {"model":model,"revision":0,"nextBucketId":3,
+    return {"model":model,"revision":1,"nextBucketId":3,
             "buckets":[{"id":"b1","projectId":"p1","title":"Work"},{"id":"b2","projectId":"p1","title":"Empty"}],
             "origins":[{"taskId":"t1","noteId":"n1","title":"Imported","occurrence":1}],
             "placements":[{"id":"b1","parentId":None,"position":0},{"id":"b2","parentId":None,"position":1},
@@ -49,18 +49,18 @@ class HierarchySqlite(unittest.TestCase):
             self.assertEqual(con.execute("SELECT count(*) FROM origins").fetchone()[0],1)
     def test_reorder_preserves_records_and_descendants(self):
         old=self.init()
-        new=store.reorder(self.file,0,old["digest"],"t2",0)
-        self.assertEqual(new["state"]["revision"],1)
-        self.assertEqual(new["state"]["model"],old["state"]["model"])
+        new=store.reorder(self.file,1,old["digest"],"t2",0)
+        self.assertEqual(new["state"]["revision"],2)
+        self.assertEqual(new["state"]["model"],{**old["state"]["model"],"revision":2})
         self.assertEqual(new["state"]["origins"],old["state"]["origins"])
         p={x["id"]:x for x in new["state"]["placements"]}
         self.assertEqual((p["t2"]["position"],p["t1"]["position"],p["t3"]["parentId"]),(0,1,"t2"))
         self.assertEqual(store.read(self.file),new)
     def test_stale_or_invalid_requests(self):
         old=self.init()
-        for rev,digest,ident,pos,reason in [(1,old["digest"],"t2",0,"STALE_BASELINE"),
-            (0,"0"*64,"t2",0,"STALE_BASELINE"),(0,old["digest"],"t4",0,"REMOTE_PROJECT_REVIEW"),
-            (0,old["digest"],"t2",99,"INVALID_POSITION"),(0,old["digest"],"t2",1,"NO_CHANGE")]:
+        for rev,digest,ident,pos,reason in [(0,old["digest"],"t2",0,"STALE_BASELINE"),
+            (1,"0"*64,"t2",0,"STALE_BASELINE"),(1,old["digest"],"t4",0,"REMOTE_PROJECT_REVIEW"),
+            (1,old["digest"],"t2",99,"INVALID_POSITION"),(1,old["digest"],"t2",1,"NO_CHANGE")]:
             with self.assertRaisesRegex(store.Error,reason):
                 store.reorder(self.file,rev,digest,ident,pos)
         self.assertEqual(store.read(self.file),old)
@@ -68,17 +68,17 @@ class HierarchySqlite(unittest.TestCase):
         old=self.init()
         for phase in ("after_placements","before_commit"):
             with self.assertRaises(store.m10l.InterruptedCommit):
-                store.reorder(self.file,0,old["digest"],"t2",0,phase)
+                store.reorder(self.file,1,old["digest"],"t2",0,phase)
             self.assertEqual(store.read(self.file),old)
     def test_postcommit_fault_requires_fresh_read(self):
         old=self.init()
         with self.assertRaises(store.m10l.InterruptedCommit):
-            store.reorder(self.file,0,old["digest"],"t2",0,"after_commit")
+            store.reorder(self.file,1,old["digest"],"t2",0,"after_commit")
         new=store.read(self.file)
-        self.assertEqual(new["state"]["revision"],1)
-        self.assertEqual(new["state"]["model"],old["state"]["model"])
+        self.assertEqual(new["state"]["revision"],2)
+        self.assertEqual(new["state"]["model"],{**old["state"]["model"],"revision":2})
         with self.assertRaisesRegex(store.Error,"STALE_BASELINE"):
-            store.reorder(self.file,0,old["digest"],"t2",0)
+            store.reorder(self.file,1,old["digest"],"t2",0)
     def test_invalid_hierarchy_rejected_before_file_creation(self):
         for change in ("cycle","missing","order","origin"):
             s=baseline()
@@ -104,7 +104,7 @@ class HierarchySqlite(unittest.TestCase):
         s=baseline();s["model"]["operations"][0]["state"]="UNCERTAIN"
         old=self.init(s)
         with self.assertRaisesRegex(store.Error,"RECOVERY_REVIEW"):
-            store.reorder(self.file,0,old["digest"],"t2",0)
+            store.reorder(self.file,1,old["digest"],"t2",0)
         self.assertEqual(store.read(self.file),old)
 
 if __name__=="__main__":

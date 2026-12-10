@@ -29,3 +29,26 @@ assert.ok(view.includes("NotesPolicy.previewInline("));
 assert.ok(view.includes("NotesPolicy.boundedMarkdownPreview("));
 assert.ok(!/notesStore|FileView|Process \{|openUrlExternally|onLinkActivated/.test(view));
 console.log("R1b checklist projection, exact mutation and draft-only integration contracts passed");
+
+
+// P1: one immutable-source preparation, no partial transfer, no write.
+const prepare=(source,expected=source,id="n1",rev=1)=>ctx.prepareTaskTransfer(source,expected,id,rev);
+const batch=prepare(body);
+assert.equal(batch.ok,true);
+assert.equal(batch.items.length,3);
+assert.deepEqual(JSON.parse(JSON.stringify(batch.items.map(x=>[x.title,x.done,x.occurrence]))),
+    [["Same",false,1],["Same",false,2],["Done",true,1]]);
+assert.deepEqual(JSON.parse(JSON.stringify(prepare(body))),JSON.parse(JSON.stringify(batch)));
+const shifted=prepare("Heading\n\n"+body);
+assert.deepEqual(JSON.parse(JSON.stringify(shifted.items.map(x=>[x.title,x.occurrence]))),
+    JSON.parse(JSON.stringify(batch.items.map(x=>[x.title,x.occurrence]))));
+assert.equal(prepare(body,body+"!").reason,"STALE_OR_INVALID_SOURCE");
+assert.equal(prepare(body,body,"",0).reason,"SAVED_NOTE_REQUIRED");
+assert.equal(prepare("~~~md\n- [ ] Example\n~~~").reason,"NO_SUPPORTED_CHECKLIST");
+const invalid=prepare("- [ ] Good\n- [ ] "+"x".repeat(161));
+assert.equal(invalid.ok,false);
+assert.equal(invalid.items.length,0);
+assert.equal(prepare("- [ ] "+ "x".repeat(160)).ok,true);
+assert.equal(prepare("- [ ] Bad\tTitle").reason,"INVALID_TASK_TITLE");
+assert.equal(prepare("- [ ] a\n".repeat(129)).ok,false);
+console.log("P1 Notes task transfer: exact source, completion, duplicate occurrence, limits and all-or-nothing preparation PASS");

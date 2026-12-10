@@ -52,7 +52,8 @@ test("first subtask explicitly changes derived completion, not parent stored dat
  const s=base(),q={action:"addFirstSubtask",id:"t1",title:"Child",nowMs:now+1,confirmed:true};
  assert.equal(run(s,{...q,confirmed:false}).reason,"CONFIRM_REQUIRED");
  const r=run(s,q);assert.equal(r.ok,true);
- assert.deepEqual(r.candidate.document.tasks.find(t=>t.id==="t1"),s.document.tasks[0]);
+ // Normalize the VM-created record into this realm; compare every field.
+ assert.deepEqual(JSON.parse(JSON.stringify(r.candidate.document.tasks.find(t=>t.id==="t1"))),s.document.tasks[0]);
  assert.equal(r.candidate.document.tasks.at(-1).projectId,"p1");
  assert.equal(r.projection.rows.find(t=>t.id==="t1").progress.percent,0);
  assert.equal(r.projection.rows.find(t=>t.id==="t4").parentId,"t1");

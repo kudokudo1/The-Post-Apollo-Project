@@ -12,6 +12,40 @@ import "NoteAttachmentPresentationPolicy.js" as AttachmentPresentation
 Item {
     id: notesMini
 
+    // The layout slot owns a glyph and its sibling sampler, never a
+    // sampler of itself. This keeps effects out of Row/Column positioning.
+    component NotesGlowText: Item {
+        id: glowText
+        property alias text: glyph.text
+        property alias color: glyph.color
+        property alias font: glyph.font
+        property alias elide: glyph.elide
+        property alias textFormat: glyph.textFormat
+        property alias wrapMode: glyph.wrapMode
+        property alias verticalAlignment: glyph.verticalAlignment
+        property alias horizontalAlignment: glyph.horizontalAlignment
+        implicitWidth: glyph.implicitWidth
+        implicitHeight: glyph.implicitHeight
+        GohuText {
+            id: glyph
+            anchors.fill: parent
+        }
+        TextHashGlow {
+            safeSource: glyph
+            foregroundColor: glyph.color
+            requestedVisible: glowText.visible && glyph.text.length > 0
+        }
+    }
+
+    component NotesGlowAction: ActionButton {
+        softGlowEnabled: true
+        contentGlowRadius: VisualLanguage.textHashRadius
+        contentGlowSamples: VisualLanguage.textHashSamples
+        contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+        contentGlowHoverOpacity: VisualLanguage.textHashOpacity
+    }
+
+
     property var todoStore: null
     property var pendingTaskTransfer: null
     property string taskTransferFeedback: ""
@@ -790,7 +824,7 @@ Item {
             height: implicitHeight
             spacing: 5
 
-            GohuText {
+            NotesGlowText {
                 width: notesMini.fullNotebookMode ? parent.width : Math.max(0, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
                                 - (importButton.visible ? importButton.width + parent.spacing : 0)
@@ -811,11 +845,10 @@ Item {
                       : notesMini.graphOpen ? notesMini.entries.length + " GRAPH NODES" : notesMini.entries.length + " RECENT NOTES"
             }
 
-            ActionButton {
+            NotesGlowAction {
                 id: listReloadButton
                 width: notesMini.fullNotebookMode ? 68 : 48
                 height: listHeader.controlHeight
-                softGlowEnabled: false
                 trackLabelGlowLocally: true
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 label: "RELOAD"; accentColor: Colors.green
@@ -825,7 +858,7 @@ Item {
                 onLeftClicked: notesMini.reloadNotes()
             }
 
-            ActionButton {
+            NotesGlowAction {
                 id: activationButton
                 visible: notesMini.activationAvailable
                 width: visible ? 92 : 0
@@ -835,7 +868,7 @@ Item {
                 available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
                 onLeftClicked: notesMini.openActivation()
             }
-            ActionButton {
+            NotesGlowAction {
                 id: recoveryButton
                 visible: notesMini.recoveryAvailable
                 width: visible ? 92 : 0
@@ -845,7 +878,7 @@ Item {
                 available: !notesMini.fileBusy && notesMini.pendingAction==="" && notesMini.folderEdit==="" && !notesMini.notesStore.attachmentBusy && (notesMini.storeState==="ready" || notesMini.storeState==="empty")
                 onLeftClicked: notesMini.openRecovery()
             }
-            ActionButton {
+            NotesGlowAction {
                 id: graphButton
                 visible: notesMini.fullNotebookMode
                 width: visible ? 72 : 0
@@ -856,7 +889,7 @@ Item {
                 available: notesMini.writable && notesMini.folderEdit === ""
                 onLeftClicked: notesMini.toggleGraph()
             }
-            ActionButton {
+            NotesGlowAction {
                 id: importButton
                 visible: notesMini.fullNotebookMode && !notesMini.graphOpen
                 width: visible ? 78 : 0
@@ -866,12 +899,11 @@ Item {
                 available: notesMini.writable && notesMini.folderEdit === "" && (notesMini.pagedNotebook ? notesMini.notesSnapshot.total < 10000 : notesMini.entries.length < 100)
                 onLeftClicked: notesMini.chooseFile("import")
             }
-            ActionButton {
+            NotesGlowAction {
                 id: newButton
                 visible: !notesMini.graphOpen
                 width: visible ? (notesMini.fullNotebookMode ? 58 : 43) : 0
                 height: listHeader.controlHeight
-                softGlowEnabled: false
                 trackLabelGlowLocally: true
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
                 label: "NEW"; accentColor: Colors.green
@@ -904,7 +936,12 @@ Item {
                 clip: true
                 onAccepted: notesMini.runAsyncSearch()
             }
-            GohuText {
+            TextHashGlow {
+                safeSource: searchInput
+                foregroundColor: searchInput.color
+                requestedVisible: notesMini.visible && searchInput.visible && searchInput.text.length > 0
+            }
+            NotesGlowText {
                 anchors.fill: searchInput
                 verticalAlignment: Text.AlignVCenter
                 visible: searchInput.text.length === 0 && !searchInput.activeFocus
@@ -923,7 +960,7 @@ Item {
             anchors.topMargin: 3
             height: visible ? implicitHeight : 0
             spacing: 3
-            GohuText {
+            NotesGlowText {
                 width: parent.width
                 height: 18
                 text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
@@ -937,27 +974,27 @@ Item {
                 width: parent.width
                 height: visible ? 25 : 0
                 spacing: 3
-                ActionButton {
+                NotesGlowAction {
                     width: 38; height: parent.height
                     label: "UP"
                     available: notesMini.writable && !notesMini.favoritesOnly && notesMini.currentFolder !== null
                     onLeftClicked: notesMini.navigateFolder(notesMini.currentFolder.parentId || "")
                 }
-                ActionButton {
+                NotesGlowAction {
                     width: 68; height: parent.height
                     label: "+ FOLDER"; accentColor: Colors.green
                     labelPixelSize: 10
                     available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly
                     onLeftClicked: notesMini.beginFolderEdit("create")
                 }
-                ActionButton {
+                NotesGlowAction {
                     width: 64; height: parent.height
                     label: "RENAME"; accentColor: Colors.yellow
                     labelPixelSize: 10
                     available: notesMini.writable && !notesMini.searching && !notesMini.favoritesOnly && notesMini.currentFolder !== null
                     onLeftClicked: notesMini.beginFolderEdit("rename")
                 }
-                ActionButton {
+                NotesGlowAction {
                     width: 48; height: parent.height
                     label: notesMini.folderDeleteArmed ? "YES" : "DEL"
                     destructive: true
@@ -966,14 +1003,14 @@ Item {
                         notesMini.currentFolder.total === 0 && notesMini.currentFolder.children === 0
                     onLeftClicked: notesMini.deleteCurrentFolder()
                 }
-                ActionButton {
+                NotesGlowAction {
                     visible: notesMini.folderDeleteArmed
                     width: visible ? 30 : 0; height: parent.height
                     label: "NO"
                     onLeftClicked: { notesMini.folderDeleteArmed = false; notesMini.feedback = ""; }
                 }
             }
-            ActionButton {
+            NotesGlowAction {
                 width: parent.width; height: 25
                 label: notesMini.favoritesOnly ? "★ FAVORITES // ON" : "☆ FAVORITES // OFF"
                 accentColor: Colors.magenta
@@ -999,13 +1036,13 @@ Item {
                     onAccepted: notesMini.saveFolder()
                     Keys.onEscapePressed: function(event) { notesMini.cancelFolderEdit(); event.accepted=true; }
                 }
-                ActionButton {
+                NotesGlowAction {
                     width: 48; height: parent.height
                     label: "SAVE"; accentColor: Colors.green
                     available: notesMini.writable && NotesPolicy.validFolderName(folderNameInput.text.trim())
                     onLeftClicked: notesMini.saveFolder()
                 }
-                ActionButton {
+                NotesGlowAction {
                     width: 48; height: parent.height
                     label: "BACK"
                     available: notesMini.pendingAction === ""
@@ -1021,13 +1058,13 @@ Item {
             anchors.bottom: parent.bottom
             height: visible ? 28 : 0
             spacing: 4
-            ActionButton {
+            NotesGlowAction {
                 width: 56; height: parent.height
                 label: "PREV"
                 available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.pageHistory.length>0
                 onLeftClicked: notesMini.notesStore.turnPage(-1)
             }
-            GohuText {
+            NotesGlowText {
                 width: Math.max(0,parent.width-120);height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -1035,7 +1072,7 @@ Item {
                 color: Colors.cyan
                 font.pixelSize: 10
             }
-            ActionButton {
+            NotesGlowAction {
                 width: 56; height: parent.height
                 label: "NEXT"
                 available: notesMini.pagedNotebook && notesMini.writable && notesMini.catalogMatches && notesMini.notesStore.nextAfter!==null
@@ -1099,6 +1136,11 @@ Item {
                 Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width; height: 1; color: Colors.cyan
+                    HaloGlow {
+                        color: Colors.cyan
+                        baseOpacity: 0.5
+                        spread: 3
+                    }
                 }
                 Column {
                     anchors {
@@ -1107,7 +1149,7 @@ Item {
                         rightMargin: 5
                     }
                     spacing: 0
-                    GohuText {
+                    NotesGlowText {
                         width: parent.width
                         height: notesMini.densityLevel === 3 ? 24
                                 : notesMini.densityLevel === 2 ? 19 : 14
@@ -1118,7 +1160,7 @@ Item {
                         textFormat: Text.StyledText
                         text: notesMini.noteRowMarkup((noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || ""))
                     }
-                    GohuText {
+                    NotesGlowText {
                         width: parent.width
                         height: notesMini.densityLevel === 3 ? 18
                                 : notesMini.densityLevel === 2 ? 15 : 12
@@ -1134,7 +1176,7 @@ Item {
             }
         }
 
-        GohuText {
+        NotesGlowText {
             anchors.centerIn: noteList
             width: parent.width
             height: 22
@@ -1200,25 +1242,28 @@ Item {
                         event.accepted = true;
                     }
                 }
+                TextHashGlow {
+                    safeSource: titleInput
+                    foregroundColor: titleInput.color
+                    requestedVisible: notesMini.visible && titleInput.visible && titleInput.text.length > 0
+                }
             }
 
-            ActionButton {
+            NotesGlowAction {
                 id: saveButton
                 width: notesMini.fullNotebookMode ? 58 : 43
                 height: parent.height
                 trackLabelGlowLocally: true
-                softGlowEnabled: false
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
                 label: "SAVE"; accentColor: Colors.green
                 available: notesMini.canSave
                 onLeftClicked: notesMini.saveDraft()
             }
-            ActionButton {
+            NotesGlowAction {
                 id: backButton
                 width: 43
                 height: parent.height
                 trackLabelGlowLocally: true
-                softGlowEnabled: false
                 labelPixelSize: 10
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
                 accentColor: Colors.red
@@ -1236,7 +1281,7 @@ Item {
             anchors.right: parent.right
             height: visible ? 28 : 0
             spacing: 5
-            ActionButton {
+            NotesGlowAction {
                 width: 65; height: parent.height
                 label: notesMini.previewMode ? "SOURCE" : "READ"
                 accentColor: Colors.magenta
@@ -1246,7 +1291,7 @@ Item {
                     notesMini.previewMode = !notesMini.previewMode;
                 }
             }
-            ActionButton {
+            NotesGlowAction {
                 width: 90; height: parent.height
                 label: "COPY MD"
                 available: notesMini.pendingAction === "" && !notesMini.fileBusy
@@ -1256,14 +1301,14 @@ Item {
                     bodyInput.deselect();
                 }
             }
-            ActionButton {
+            NotesGlowAction {
                 width: 72; height: parent.height
                 label: "EXPORT MD"; accentColor: Colors.blue
                 labelPixelSize: 9
                 available: notesMini.pendingAction === "" && !notesMini.fileBusy && notesMini.bodyValid
                 onLeftClicked: notesMini.chooseFile("export")
             }
-            GohuText {
+            NotesGlowText {
                 width: Math.max(0,parent.width-242)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1283,27 +1328,27 @@ Item {
             anchors.right: parent.right
             height: visible ? 26 : 0
             spacing: 5
-            ActionButton {
+            NotesGlowAction {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
                 accentColor: notesMini.moveOpen ? Colors.red : Colors.yellow
                 available: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
-            ActionButton {
+            NotesGlowAction {
                 width: 64; height: parent.height
                 label: notesMini.openedFavorite ? "★ TAGS" : "☆ TAGS"
                 available: !notesMini.visualSectionOpen && notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
                 onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
             }
-            ActionButton {
+            NotesGlowAction {
                 width: 65; height: parent.height
                 label: notesMini.linksOpen ? "BACK" : "LINKS"
                 accentColor: notesMini.linksOpen ? Colors.red : Colors.cyan
                 available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.metadataOpen && !notesMini.moveOpen
                 onLeftClicked: { if (notesMini.linksOpen) notesMini.linksOpen = false; else notesMini.beginLinks(); }
             }
-            GohuText {
+            NotesGlowText {
                 width: Math.max(0,parent.width-208)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1325,7 +1370,7 @@ Item {
             spacing: 4
             Repeater {
                 model: [{label:"BOLD",action:"bold"},{label:"ITALIC",action:"italic"},{label:"H2",action:"heading"},{label:"CODE",action:"code"},{label:"LIST",action:"bullet"},{label:"TASK",action:"task"}]
-                delegate: ActionButton {
+                delegate: NotesGlowAction {
                     required property var modelData
                     visible: !notesMini.previewMode
                     width: 51; height: 24
@@ -1336,38 +1381,38 @@ Item {
                     onLeftClicked: notesMini.applyMarkdownFormat(modelData.action)
                 }
             }
-            ActionButton {
+            NotesGlowAction {
                 visible: notesMini.todoStore!==null && notesMini.previewMode && ChecklistPolicy.project(bodyInput.text).length>0
                 width: 116; height: 28; label: "CREATE TASKS"; accentColor: Colors.green; labelPixelSize: 12
                 available: notesMini.taskTransferReady
                 onLeftClicked: notesMini.createTasksFromNote()
             }
-            ActionButton {
+            NotesGlowAction {
                 visible: notesMini.todoStore!==null && notesMini.previewMode &&
                     (notesMini.taskTransferFeedback==="TASKS CREATED" || notesMini.taskTransferFeedback==="ALREADY IN TASKS")
                 width: 104; height: 28; label: "OPEN TASKS"; accentColor: Colors.yellow; labelPixelSize: 12
                 onLeftClicked: notesMini.openImportedTasks()
             }
-            GohuText {
+            NotesGlowText {
                 visible: notesMini.todoStore!==null && notesMini.previewMode && notesMini.taskTransferFeedback!==""
                 text: notesMini.taskTransferFeedback
                 width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight
                 color: notesMini.taskTransferFeedback==="TASKS CREATED" ? Colors.green : Colors.white; font.pixelSize: 12; height: 28
                 verticalAlignment: Text.AlignVCenter
             }
-            ActionButton {
+            NotesGlowAction {
                 visible: notesMini.imageImportReady
                 width: 96; height: 24; label: "INSERT IMAGE"; accentColor: Colors.green; labelPixelSize: 10
                 available: notesMini.writable && notesMini.bodyValid && !notesMini.visualSectionOpen && !notesMini.imageRequest
                 onLeftClicked: notesMini.chooseImage()
             }
-            ActionButton {
+            NotesGlowAction {
                 visible: !notesMini.previewMode
                 width: 51; height: 24; label: "UNDO"; accentColor: Colors.red; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canUndo
                 onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
-            ActionButton {
+            NotesGlowAction {
                 visible: !notesMini.previewMode
                 width: 51; height: 24; label: "REDO"; accentColor: Colors.green; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canRedo
@@ -1483,7 +1528,7 @@ Item {
             clip: true
             spacing: 3
             model: notesMini.moveTargets
-            delegate: ActionButton {
+            delegate: NotesGlowAction {
                 required property var modelData
                 width: ListView.view.width
                 height: 30
@@ -1498,7 +1543,7 @@ Item {
             anchors.margins: 6
             visible: notesMini.metadataOpen
             spacing: 6
-            GohuText {
+            NotesGlowText {
                 width: parent.width
                 text: "TAGS // COMMA SEPARATED"
                 color: Colors.white
@@ -1519,27 +1564,32 @@ Item {
                     enabled: notesMini.writable
                     Keys.onEscapePressed: function(event) { notesMini.closeMetadata(); event.accepted=true; }
                 }
+                TextHashGlow {
+                    safeSource: tagInput
+                    foregroundColor: tagInput.color
+                    requestedVisible: notesMini.visible && tagInput.visible && tagInput.text.length > 0
+                }
             }
-            GohuText {
+            NotesGlowText {
                 width: parent.width
                 text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
                 color: notesMini.draftTags === null ? Colors.orange : Colors.white
                 wrapMode: Text.WordWrap
             }
-            ActionButton {
+            NotesGlowAction {
                 width: parent.width; height: 30
                 label: notesMini.draftFavorite ? "★ FAVORITE" : "☆ NOT FAVORITE"
                 accentColor: Colors.magenta
                 available: notesMini.writable
                 onLeftClicked: notesMini.draftFavorite = !notesMini.draftFavorite
             }
-            ActionButton {
+            NotesGlowAction {
                 width: parent.width; height: 30
                 label: "SAVE TAGS / FAVORITE"; accentColor: Colors.green
                 available: notesMini.writable && notesMini.metadataDirty && notesMini.draftTags !== null && !notesMini.draftDirty
                 onLeftClicked: notesMini.saveMetadata()
             }
-            ActionButton {
+            NotesGlowAction {
                 width: parent.width; height: 30
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
                 accentColor: Colors.red
@@ -1557,7 +1607,7 @@ Item {
                 width: parent.width
                 height: 28
                 spacing: 4
-                ActionButton {
+                NotesGlowAction {
                     width: 88; height: parent.height
                     label: notesMini.allLinkTargets ? "RELATED" : "+ LINK"
                     available: notesMini.writable
@@ -1578,7 +1628,12 @@ Item {
                         onAccepted: notesMini.refreshRelations(0)
                         Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
                     }
-                    GohuText {
+                    TextHashGlow {
+                        safeSource: linkSearchInput
+                        foregroundColor: linkSearchInput.color
+                        requestedVisible: notesMini.visible && linkSearchInput.visible && linkSearchInput.text.length > 0
+                    }
+                    NotesGlowText {
                         anchors.fill: parent
                         visible: linkSearchInput.text === "" && !linkSearchInput.activeFocus
                         text: notesMini.pagedNotebook ? "FIND DOCUMENT // ENTER" : "FIND DOCUMENT"
@@ -1595,9 +1650,9 @@ Item {
                 visible: notesMini.pagedNotebook
                 height: visible ? 26 : 0
                 spacing: 4
-                ActionButton { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
-                ActionButton { width: 68; height: parent.height; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
-                ActionButton { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
+                NotesGlowAction { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
+                NotesGlowAction { width: 68; height: parent.height; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
+                NotesGlowAction { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
             }
             ListView {
                 id: relationList
@@ -1615,7 +1670,7 @@ Item {
                     spacing: 3
                     Column {
                         width: Math.max(0,parent.width-103)
-                        GohuText {
+                        NotesGlowText {
                             width: parent.width
                             text: modelData.title
                             textFormat: Text.PlainText
@@ -1623,7 +1678,7 @@ Item {
                             elide: Text.ElideRight
                             font.pixelSize: 12
                         }
-                        GohuText {
+                        NotesGlowText {
                             width: parent.width
                             text: (modelData.outgoing ? "OUT " : "") +
                                 (modelData.incoming ? "BACKLINK " : "") +
@@ -1634,14 +1689,14 @@ Item {
                             font.pixelSize: 10
                         }
                     }
-                    ActionButton {
+                    NotesGlowAction {
                         width: 48; height: 28
                         label: "OPEN"
                         labelPixelSize: 9
                         available: notesMini.writable && (modelData.outgoing || modelData.incoming)
                         onLeftClicked: notesMini.openRelatedNote(modelData.id)
                     }
-                    ActionButton {
+                    NotesGlowAction {
                         width: 49; height: 28
                         label: modelData.outgoing ? "UNLINK" : "LINK"
                         labelPixelSize: 9
@@ -1650,7 +1705,7 @@ Item {
                     }
                 }
             }
-            GohuText {
+            NotesGlowText {
                 anchors.centerIn: relationList
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -1669,7 +1724,7 @@ Item {
                     : notesMini.densityLevel === 2 ? 24 : 20
             spacing: 5
 
-            GohuText {
+            NotesGlowText {
                 width: Math.max(20, parent.width - reloadButton.width
                                 - deleteButton.width - cancelDeleteButton.width
                                   * (cancelDeleteButton.visible ? 1 : 0)
@@ -1688,12 +1743,11 @@ Item {
                       : bodyInput.text.length + " CHARS // "
                         + (notesMini.draftDirty ? "DRAFT" : "SAVED")
             }
-            ActionButton {
+            NotesGlowAction {
                 id: reloadButton
                 width: 48
                 height: parent.height
                 trackLabelGlowLocally: true
-                softGlowEnabled: false
                 labelPixelSize: 9
                 label: "RELOAD"; accentColor: Colors.yellow
                 available: notesMini.notesStore !== null
@@ -1701,13 +1755,12 @@ Item {
                            && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
             }
-            ActionButton {
+            NotesGlowAction {
                 id: cancelDeleteButton
                 width: 38
                 height: parent.height
                 visible: notesMini.deleteArmed
                 trackLabelGlowLocally: true
-                softGlowEnabled: false
                 labelPixelSize: 9
                 label: "NO"
                 available: notesMini.writable
@@ -1716,12 +1769,11 @@ Item {
                     notesMini.feedback = "";
                 }
             }
-            ActionButton {
+            NotesGlowAction {
                 id: deleteButton
                 width: 38
                 height: parent.height
                 trackLabelGlowLocally: true
-                softGlowEnabled: false
                 destructive: true
                 accentColor: Colors.red
                 labelPixelSize: 9

@@ -119,6 +119,8 @@ assert.equal(forecast.daily.length, 2);
 assert.equal(forecast.daily[0].maxTempF, 72);
 assert.equal(forecast.daily[0].minTempF, 51);
 assert.equal(forecast.daily[0].chanceRain, 70);
+assert.equal(forecast.daily[0].cloudCover, 55);
+assert.equal(context.parseDailyForecast({weather:[{}]})[0].cloudCover, -1);
 assert.equal(forecast.daily[0].sunrise, "07:21 AM");
 assert.equal(forecast.daily[0].sunset, "06:18 PM");
 assert.equal(forecast.daily[0].moonPhase, "Waxing Gibbous");

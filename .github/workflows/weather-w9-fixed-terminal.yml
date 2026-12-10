@@ -6,6 +6,8 @@ on:
       - 'components/qmldir'
       - 'components/WeatherCandidateArtwork.qml'
       - 'services/weather/WeatherCandidatePolicy.js'
+      - 'services/weather/WeatherDataPolicy.js'
+      - 'tests/weather/test_weather_data_policy.js'
       - 'services/weather/WeatherThermalArtworkPolicy.js'
       - 'widgets/weather/WeatherThermalArtwork.qml'
       - 'tests/weather/test_weather_w1d_thermal_geometry.js'
@@ -66,6 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/weather/test_weather_w1d_candidate_policy.js
+          node --test tests/weather/test_weather_data_policy.js
           node --test tests/weather/test_weather_w1d_thermal_geometry.js
           node --test tests/weather/test_weather_w9_fixed_paged_terminal.js
           node --test tests/weather/test_weather_w10_three_band_solar.js

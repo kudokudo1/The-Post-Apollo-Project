@@ -19,7 +19,15 @@ function select(state, reading, cycle, mode) {
     const label = String(state.label || "");
     if (mode === "night-weather" && cycle.solar === "night" && label === "SUNNY / CLEAR")
         return moon(cycle.moonPhase);
-    if (cycle.solar !== "day") return "";
+    // A missing lunar phase must not hide a measured non-solar condition.
+    if (mode === "night-weather" && cycle.solar === "night" && !moon(cycle.moonPhase)) {
+        if (label === "PARTLY SUNNY") {
+            const cover = measured(reading.cloudCover, 100);
+            return cover < 0 ? "" : cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
+        }
+        mode = "weather";
+    }
+    if (mode !== "weather" && cycle.solar !== "day") return "";
     const uv = measured(reading.uvIndex, 20);
     if (mode === "sun" && label === "SUNNY / CLEAR" && uv >= 0)
         return "sun-uv-" + (uv < 3 ? "low" : uv < 6 ? "moderate" :

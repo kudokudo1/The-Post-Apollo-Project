@@ -222,3 +222,28 @@ test("dock and daily lunar phase slots use shared recovered artwork", () => {
         assert.equal(policy.select(null,null,{moonPhase:phase},"moon"),"moon-"+phase);
     assert.equal(policy.select(null,null,{moonPhase:"unknown"},"moon"),"");
 });
+
+test("known non-solar conditions remain recovered when astronomical data is missing", () => {
+    for (const [label,reading,id] of [
+        ["CLOUDS / FOG",{weatherCode:119,cloudCover:50},"cloud-2"],
+        ["RAIN",{weatherCode:296},"rain-light"],
+        ["SNOW / SLEET",{weatherCode:335},"snow-heavy"],
+        ["HIGH WIND // 30",{},"wind"]]) {
+        for (const solar of ["unknown","dawn","dusk","night"])
+            assert.equal(select(label,reading,{solar,moonPhase:"unknown"},"weather"),id);
+        assert.equal(select(label,reading,{solar:"night",moonPhase:"unknown"},"night-weather"),id);
+        assert.equal(policy.nightForeground({label},reading,{solar:"night",moonPhase:"unknown"},"night-weather"),"");
+        assert.equal(select("WEATHER UNAVAILABLE",reading,{solar:"unknown"},"weather"),"");
+    }
+    assert.equal(select("PARTLY SUNNY",{cloudCover:40},{solar:"night",moonPhase:"unknown"},"night-weather"),"cloud-2");
+    assert.equal(select("SUNNY / CLEAR",{},{solar:"night",moonPhase:"unknown"},"night-weather"),"");
+    assert.equal(select("VERY HIGH UV 9",{weatherCode:119},{solar:"unknown"},"weather"),"");
+});
+test("daily representative cloud coverage reaches the artwork selector", () => {
+    const data = {};
+    vm.runInNewContext(fs.readFileSync("services/weather/WeatherDataPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),data);
+    const daily = data.parseDailyForecast({weather:[{uvIndex:4,hourly:[{weatherCode:"116",cloudcover:"12",weatherDesc:[{value:"Partly cloudy"}]},{weatherCode:"116",cloudcover:"80",weatherDesc:[{value:"Partly cloudy"}]}]}]})[0];
+    assert.equal(daily.cloudCover,80);
+    assert.equal(select("PARTLY SUNNY",daily,day,"sun-cloud"),"partly-sunny-3-uv-moderate-preview");
+    assert.equal(data.parseDailyForecast({weather:[{}]})[0].cloudCover,-1);
+});

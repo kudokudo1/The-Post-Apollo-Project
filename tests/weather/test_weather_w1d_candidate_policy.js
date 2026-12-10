@@ -166,7 +166,12 @@ test("night derivatives retain exact source geometry and only one star field", (
     for (const id of ids) {
         const source = fs.readFileSync(dir+id+".svg","utf8");
         assert.equal((source.match(star)||[]).length,19,id);
-        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),source.replace(star,""),id);
+        // W1d.10a: only the night light-rain interior has an approved glass trial.
+        // Every other byte, including the closed path and foreground ink, must match.
+        const expected = id === "rain-light"
+            ? source.replace(star,"").replace('fill="#100b19" opacity=".75"','fill="#ffffff" fill-opacity="0.12"')
+            : source.replace(star,"");
+        assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),expected,id);
     }
     assert.equal((fs.readFileSync(dir+"night/stars.svg","utf8").match(star)||[]).length,19);
     const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");

@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("widgets/TasksW.qml", "tasksResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "large"', "root.collapseChassis();", "root.expandChassis();"),
     ("modules/Trash.qml", "trashResizeCube", 'trashLauncher.chassisSize !== "compact"', 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(-1);", "trashLauncher.stepChassis(1);"),
     ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
     ("widgets/HospitalW.qml", "hospitalResizeCube", "root.canNarrowHospital", "root.canWidenHospital", "root.stepHospitalWidth(-1);", "root.stepHospitalWidth(1);"),
@@ -156,6 +155,13 @@ assert "ResizeCubeButton {" not in camera
 assert "FinanceChassisPolicy.levels.map" in camera
 assert "onManagedSizeRequested: level => camera.requestChassisLevel(level)" in camera
 assert "FinanceChassisPolicy.levels.indexOf(level) < 0" in camera
+
+tasks = (ROOT / "widgets/TasksW.qml").read_text(encoding="utf-8")
+assert "managed: true" in tasks
+assert "ResizeCubeButton {" not in tasks
+assert "TasksChassisPolicy.levels.map" in tasks
+assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in tasks
+assert "TasksChassisPolicy.levels.indexOf(level) < 0" in tasks
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

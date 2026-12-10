@@ -53,3 +53,7 @@ Finance uses the canonical frame with its original five-level finance size polic
 ## DW6d // Camera shared header
 
 Camera adopts the unmodified default header and removes its mode-specific header spacing, as explicitly directed. The frame-local control column takes the canonical managed body rectangle; the existing measured control deck continues to determine Zoom actor and input geometry. Its original backing regions and browser viewport remain frame-local, with shared chrome above. Download is an optional Zoom-only fragment. No capture, browser, cleanup or file-operation authority changes. Existing three size levels and guarded refresh remain. Native Zoom placement, compact layout and input verification pending.
+
+## DW6e // Tasks shared header
+
+Tasks adopts unchanged managed chrome with existing compact/expanded/large portrait policy. The local feed badge and Notes saving EnergyProgressFace remain an optional header fragment. All six modes and existing owner-scoped editor instances stay mounted in the managed body. Frame-local Escape dismisses contextual menus before closing; editor focus handoff remains unchanged. No new reload, store, process, sync, write authority or persistence. Native editor layout and keyboard verification pending.

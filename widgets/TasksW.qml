@@ -136,6 +136,13 @@ PanelWindow {
         chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);
     }
 
+    function requestChassisLevel(level) {
+        if (!menuOpen || TasksChassisPolicy.levels.indexOf(level) < 0 || level === chassisLevel)
+            return false;
+        chassisLevel = level;
+        return true;
+    }
+
     function toggle() {
         menuOpen = !menuOpen;
     }
@@ -254,7 +261,7 @@ PanelWindow {
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen)
                 return;
-            root.menuOpen = false;
+            if (!tasksFrame.dismissMenus()) root.menuOpen = false;
             event.accepted = true;
         }
 
@@ -267,113 +274,69 @@ PanelWindow {
         glowVisible: root.menuOpen
         glowColor: Colors.cyan
 
-        Rectangle {
-            id: tasksHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 56
-            color: "transparent"
-
-            GohuText {
-                anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.right: tasksResizeCube.left
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                text: "TASKS // " + root.activeMode.label
-                font.pixelSize: 17
-                font.bold: true
-                color: Colors.magenta
-                elide: Text.ElideRight
-            }
-
-            // FinanceW's up/down ActionButtons, scoped to this one TASKS window.
-            // Tesseract replaces the former down/up (or narrow/widen) pair:
-            // left click / wheel up = grow (+1), right click / wheel down =
-            // shrink (-1), each gated by that direction's former limit.
-            ResizeCubeButton {
-                id: tasksResizeCube
-                anchors.right: feedBadge.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                managementEnabled: true
-                readonly property bool canShrink: root.chassisLevel !== "compact"
-                readonly property bool canGrow: root.chassisLevel !== "large"
-                available: canShrink || canGrow
-                onResizeStepRequested: (delta) => {
-                    if (delta > 0 && canGrow) {
-                        root.expandChassis();
-                    } else if (delta < 0 && canShrink) {
-                        root.collapseChassis();
+        managed: true
+        widgetName: "TASKS"
+        widgetHeading: "TASKS // " + root.activeMode.label
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Tasks and Notes share the existing local Hub stores. Each editor retains its own draft and write confirmation."
+        prismExplanation: "Cyan identifies the local Tasks workspace. Magenta identifies its active mode and saving state. The feed badge reports actual storage status."
+        currentSize: root.chassisLevel
+        sizeOptions: TasksChassisPolicy.levels.map(level => ({
+            id: level, label: level.toUpperCase()
+        }))
+        onManagedSizeRequested: level => root.requestChassisLevel(level)
+        onManagedCloseRequested: root.menuOpen = false
+        managedHeaderExtras: Component {
+            Item {
+                implicitWidth: 68
+                Rectangle {
+                    id: feedBadge
+                    implicitWidth: 68
+                    width: implicitWidth
+                    height: 26
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Colors.dark
+                    border.width: 1
+                    border.color: root.feedColor
+    
+                    GohuText {
+                        anchors.centerIn: parent
+                        text: root.feedStatus
+                        visible: !notesSaveProgress.active
+                        font.pixelSize: 9
+                        color: root.feedColor
                     }
-                }
-            }
-
-            // Local store health for TASKS; reserved pages have no feed.
-            Rectangle {
-                id: feedBadge
-                width: 68
-                height: 26
-                anchors.right: closeButton.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                color: Colors.dark
-                border.width: 1
-                border.color: root.feedColor
-
-                GohuText {
-                    anchors.centerIn: parent
-                    text: root.feedStatus
-                    visible: !notesSaveProgress.active
-                    font.pixelSize: 9
-                    color: root.feedColor
-                }
-                Loader {
-                    id: notesSaveProgress
-                    anchors.fill: parent
-                    active: root.menuOpen && root.activeMode.id === "notes"
-                            && root.notesStoreState === "saving"
-                    sourceComponent: Component {
-                        EnergyProgressFace {
-                            variant: "tron"
-                            phase: "running"
-                            progressMode: "indeterminate"
-                            caption: "SAVING"
+                    Loader {
+                        id: notesSaveProgress
+                        anchors.fill: parent
+                        active: root.menuOpen && root.activeMode.id === "notes"
+                                && root.notesStoreState === "saving"
+                        sourceComponent: Component {
+                            EnergyProgressFace {
+                                variant: "tron"
+                                phase: "running"
+                                progressMode: "indeterminate"
+                                caption: "SAVING"
+                            }
                         }
                     }
                 }
             }
-
-            CrossCloseButton {
-                id: closeButton
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: "Close Tasks menu"
-                onCloseRequested: root.menuOpen = false
-            }
         }
 
-        Rectangle {
-            id: tasksDivider
-            anchors.top: tasksHeader.bottom
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            height: 2
-            color: Colors.cyan
-        }
-
+        managedBodyItem: tasksBody
+        Item {
+            id: tasksBody
+            parent: tasksFrame.managedBodyHost
+            anchors.fill: parent
         // Shared main-mode rail, following FinanceW's vertical arrangement.
         // ModeButton owns its hover/selected/click effects; borders are off.
         Column {
             id: mainModeRail
-            anchors.top: tasksDivider.bottom
-            anchors.topMargin: 12
+            anchors.top: parent.top
             anchors.left: parent.left
-            anchors.leftMargin: 8
+            anchors.leftMargin: 0
             width: 104
             spacing: 6
 
@@ -406,7 +369,7 @@ PanelWindow {
             id: mainModeRailGlow
             anchors.top: mainModeRail.top
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: 2
             anchors.left: mainModeRail.right
             anchors.leftMargin: 5
             width: 6
@@ -417,7 +380,7 @@ PanelWindow {
             id: mainModeVerticalDivider
             anchors.top: mainModeRail.top
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: 2
             anchors.horizontalCenter: mainModeRailGlow.horizontalCenter
             width: 1
             color: Colors.cyan
@@ -426,14 +389,13 @@ PanelWindow {
         // Shared content frame, with a live local editor only in TASKS mode.
         Item {
             id: mainModeContent
-            anchors.top: tasksDivider.bottom
-            anchors.topMargin: 12
+            anchors.top: parent.top
             anchors.left: mainModeRail.right
             anchors.leftMargin: 16
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: 0
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: 2
 
             WidgetContentKeyboardNavigator {
                 id: tasksContentKeys
@@ -583,6 +545,7 @@ PanelWindow {
                 })
                 onOpenGithubProjectsRequested: root.openGithubProjectsRequested()
             }
+        }
         }
     }
 }

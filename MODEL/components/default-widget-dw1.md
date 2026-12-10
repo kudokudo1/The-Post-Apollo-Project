@@ -49,3 +49,7 @@ Company opts into managed WindowPanelFrame while preserving city glyph cells, NO
 ## DW6c // Finance shared header
 
 Finance uses the canonical frame with its original five-level finance size policy. A separately optional owner-scoped extras item preserves the actual diagnostics button and feed badge IDs, without recreating their objects in a Component scope. Diagnostic popup keeps its real mapToItem anchor, modal work-area shield, and read-only rows. Shared size requests validate owner level and restore keyboard ownership; reload retains existing owner guards and read-only dispatch. Escape prioritizes diagnostics then contextual menus. Existing financial services, drafts, storage and write permissions remain unchanged. No geometry persistence, new processes or activation. Native compact header, diagnostics placement and focus checks pending.
+
+## DW6d // Camera shared header
+
+Camera adopts the unmodified default header and removes its mode-specific header spacing, as explicitly directed. The frame-local control column takes the canonical managed body rectangle; the existing measured control deck continues to determine Zoom actor and input geometry. Its original backing regions and browser viewport remain frame-local, with shared chrome above. Download is an optional Zoom-only fragment. No capture, browser, cleanup or file-operation authority changes. Existing three size levels and guarded refresh remain. Native Zoom placement, compact layout and input verification pending.

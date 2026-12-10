@@ -80,16 +80,16 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('Math.round(zoomViewport.height)', QML)
         # Move 4px of opaque gutter from the guest to Camera's Zoom-only
         # frame. The physical browser remains 600px and top remains Y=82.
-        compact_height, page_start, bottom = 699 - 16, 92 + 3 - 13, 1 + 0
-        self.assertEqual(page_start, 82)
+        compact_height, page_start, bottom = 699 - 16, 105 + 3 - 13, 1 + 0
+        self.assertEqual(page_start, 95)
         self.assertEqual(compact_height, 683)
-        self.assertEqual(compact_height - page_start - bottom, 600)
+        self.assertEqual(compact_height - page_start - bottom, 587)
         self.assertGreater(compact_height - page_start - bottom,
                            compact_height - 169)
 
     def test_zoom_browser_owns_scroll_and_the_footer_cannot_cover_buttons(self):
         self.assertIn('visible: camera.activeView !== "zoom"', QML)
-        self.assertIn('height: frame.height - 169', QML)
+        self.assertIn('height: Math.max(0, cameraBodyColumn.height - cameraModes.height - 2 * cameraBodyColumn.spacing - 20)', QML)
         self.assertIn('Cleanup now renders in Trash++; Zoom uses its native bay.', QML)
         self.assertNotIn('height: camera.activeView === "zoom" && camera.zoomWebDocked', QML)
         self.assertIn('visible: camera.activeView !== "zoom"', QML)
@@ -124,20 +124,22 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('width: Math.max(0, frame.width - 2 * camera.zoomWebEdgeInset)', QML)
         self.assertIn('readonly property int zoomActorTop: zoomBayTop', QML)
         self.assertIn('readonly property int zoomActorHeight: zoomBayHeight', QML)
-        self.assertIn('anchors.margins: camera.activeView === "zoom" ? 12 : 18', QML)
-        self.assertIn('anchors.topMargin: compactZoomDeck ? 8', QML)
-        self.assertIn('spacing: compactZoomDeck ? 4', QML)
-        self.assertIn('height: cameraBodyColumn.compactZoomDeck ? 32 : 37', QML)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn('managed: true', QML)
+        self.assertIn('y: frame.managedBodyHost ? frame.managedBodyHost.y : 0', QML)
+        self.assertIn('y: divider.y + divider.height + root.bodyGap', chrome)
+        self.assertIn('height: 34', chrome)
+        self.assertNotIn('compactZoomDeck', QML)
         # Browser actor may sit 10px beneath Camera's opaque deck, but
         # input still starts at the real button boundary.
-        compact_deck_end = 8 + 32 + 4 + 2 + 4 + 42
+        compact_deck_end = 12 + 34 + 6 + 1 + 10 + 42
         browser_top = compact_deck_end + 3 - 13
         input_top = max(browser_top, compact_deck_end)
-        self.assertEqual((compact_deck_end, browser_top, input_top), (92, 82, 92))
-        self.assertEqual((699 - 16) - browser_top - 1 - 0, 600)
-        self.assertEqual(600 - (input_top - browser_top), 590)
-        self.assertEqual(109 - compact_deck_end, 17) # buttons remain raised
-        self.assertEqual(12 + 37 + 8 + 2 + 8 + 42 + 3 - 13, 99)
+        self.assertEqual((compact_deck_end, browser_top, input_top), (105, 95, 105))
+        self.assertEqual((699 - 16) - browser_top - 1 - 0, 587)
+        self.assertEqual(587 - (input_top - browser_top), 577)
+        self.assertEqual(compact_deck_end, 105)
+        self.assertEqual(12 + 34 + 6 + 1 + 10 + 42 + 3 - 13, 95)
 
     def test_opaque_zoom_deck_seals_spare_row_pixels_without_moving_browser(self):
         # The matte covers ALL mode-row pixels independently of the raised
@@ -198,7 +200,7 @@ class ZoomWebHostTests(unittest.TestCase):
         # Boundary arithmetic for all three current Camera sizes. The
         # perimeter fills frame-minus-actor exactly, never outside frame.
         for frame_w, frame_h, actor_top in (
-                (784, 683, 82), (1000, 997, 99), (2536, 1329, 99)):
+                (784, 683, 95), (1000, 993, 95), (2536, 1329, 95)):
             actor_left, actor_width = 2, frame_w - 4
             # Camera's border follows the unchanged browser bottom;
             # only the normal 1px frame inset remains.
@@ -242,9 +244,9 @@ class ZoomWebHostTests(unittest.TestCase):
         # Representative panels all obey the same fitted rectangle rule;
         # this does not assert native Sway placement or browser page zoom.
         for frame_width, frame_height, top, expect_width, expect_height in (
-                (784, 683, 82, 780, 600),
-                (1000, 997, 99, 996, 897),
-                (2536, 1329, 99, 2532, 1229)):
+                (784, 683, 95, 780, 587),
+                (1000, 993, 95, 996, 897),
+                (2536, 1329, 95, 2532, 1233)):
             self.assertEqual(frame_width - 2 * 2, expect_width)
             self.assertEqual(frame_height - top - 1 - 0, expect_height)
             # No exposed 4px opaque gutter: just the 1px bottom frame.
@@ -252,8 +254,8 @@ class ZoomWebHostTests(unittest.TestCase):
             self.assertEqual(frame_height - (top + expect_height), 1)
         # The page dimensions must match the pre-fix accepted native
         # browser target even though the 4px black strip is removed.
-        self.assertEqual([600, 897, 1229],
-                         [683 - 82 - 1, 997 - 99 - 1, 1329 - 99 - 1])
+        self.assertEqual([587, 897, 1233],
+                         [683 - 95 - 1, 993 - 95 - 1, 1329 - 95 - 1])
         # Preserve all four controls and the same header navigation.
         self.assertIn('height: 34',QML)
         self.assertIn('height: 42',QML)
@@ -272,9 +274,9 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('height: camera.zoomWebDocked ? camera.zoomInputHeight : 0', QML)
         self.assertIn('height: 34', QML)
         self.assertIn('height: 42', QML)
-        self.assertEqual(109 - (8+32+4+2+4+42),17)
-        self.assertEqual(8+32+4+2+4+42+3-13,82)
-        self.assertEqual((699-16)-82-1-0,600)
+        self.assertEqual(12+34+6+1+10+42,105)
+        self.assertEqual(12+34+6+1+10+42+3-13,95)
+        self.assertEqual((699-16)-95-1-0,587)
 
     def test_expanded_zoom_reserves_real_deck_above_finance_content(self):
         self.assertIn('readonly property int zoomDeckReserve: Math.max(', QML)
@@ -292,15 +294,15 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('height: 34', QML)
         self.assertIn('y: camera.zoomControlDeckBottom + camera.zoomDeckGap', QML)
         self.assertIn('zoomActorTop, zoomControlDeckBottom)', QML)
-        header = 12 + 37 + 8 + 2 + 8 + 42
+        header = 12 + 34 + 6 + 1 + 10 + 42
         gap, bottom = 3, 1
         chrome = header + gap + bottom
-        self.assertEqual(chrome,113)
+        self.assertEqual(chrome,109)
         expanded = min(1440 - 9 - 8, 900 + chrome)
-        self.assertEqual(expanded,1013)
+        self.assertEqual(expanded,1009)
         self.assertEqual(expanded - header - gap - bottom,900)
         self.assertEqual((expanded - 16) - (header + gap - 13) - bottom - 0,897)
-        self.assertEqual(expanded - 16,997)
+        self.assertEqual(expanded - 16,993)
         for screen_height, base_height in ((768,751),(1080,900),(1440,900)):
             available=screen_height-9-8
             self.assertLessEqual(min(available,base_height+chrome), available)
@@ -315,9 +317,9 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertEqual(rejected_frame,1423)
         self.assertGreater(82 + 9 + rejected_frame - bottom,1440)
         # Compact deck moves UP, native viewport is now below buttons.
-        compact_end=8+32+4+2+4+42
-        self.assertEqual(compact_end,92)
-        self.assertEqual((699 - 16) - (compact_end + gap - 13) - bottom - 0,600)
+        compact_end=12+34+6+1+10+42
+        self.assertEqual(compact_end,105)
+        self.assertEqual((699 - 16) - (compact_end + gap - 13) - bottom - 0,587)
 
     def test_resize_retains_verified_visual_without_exposing_unverified_input(self):
         self.assertIn('property bool zoomWebVisualHeld: false', QML)

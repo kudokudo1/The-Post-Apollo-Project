@@ -42,19 +42,19 @@ test("Zoom-only frame fit preserves guest height without the black bottom gutter
         'camera.activeView === "zoom"',
         'Math.min(availableFrameHeight,'
     ]) assert.ok(camera.includes(token), 'missing zoom deck budget: ' + token);
-    const reserve = 12 + 37 + 2 + (8 * 2) + 42 + 3 + 1;
+    const reserve = 12 + 34 + 6 + 1 + 10 + 42 + 3 + 1;
     const maxFrame = 1440 - 9 - 8;
     const expandedZoomFrame = Math.min(maxFrame, medium.height + reserve);
-    assert.equal(reserve, 113);
-    assert.equal(expandedZoomFrame, 1013);
+    assert.equal(reserve, 109);
+    assert.equal(expandedZoomFrame, 1009);
     assert.equal(expandedZoomFrame - reserve, 900);
     // Compact's header is raised by 4px margin, 5px header, 8px spacing.
     // The 3px gap below buttons is opaque and the browser is not overlapped.
-    const compactDeckEnd = 8 + 32 + 2 * 4 + 2 + 42;
+    const compactDeckEnd = 12 + 34 + 6 + 1 + 10 + 42;
     const compactBrowserTop = compactDeckEnd + 3;
-    assert.equal(compactDeckEnd, 92);
-    assert.equal(compactBrowserTop, 95);
-    assert.equal(699 - compactBrowserTop - 1, 603);
+    assert.equal(compactDeckEnd, 105);
+    assert.equal(compactBrowserTop, 108);
+    assert.equal(699 - compactBrowserTop - 1, 590);
     assert.match(camera, /readonly property int zoomDeckGap: 3/);
     assert.match(camera, /readonly property int zoomBrowserRise: 13/);
     assert.match(camera, /readonly property int zoomFrameBottomFit: 16/);
@@ -75,18 +75,18 @@ test("Zoom-only frame fit preserves guest height without the black bottom gutter
     const compactZoomFrame = 699 - frameFit;
     const expandedFittedFrame = expandedZoomFrame - frameFit;
     const fullscreenFittedFrame = 1345 - frameFit;
-    assert.equal(raisedTop, 82);
+    assert.equal(raisedTop, 95);
     assert.equal(compactZoomFrame, 683);
-    assert.equal(compactZoomFrame - raisedTop - 1 - clearance, 600);
+    assert.equal(compactZoomFrame - raisedTop - 1 - clearance, 587);
     assert.equal(inputTop, compactDeckEnd);
-    assert.equal(600 - (inputTop - raisedTop), 590);
-    assert.equal(expandedFittedFrame, 997);
+    assert.equal(587 - (inputTop - raisedTop), 577);
+    assert.equal(expandedFittedFrame, 993);
     assert.equal(expandedFittedFrame - (reserve - 13) - clearance, 897);
     assert.equal(fullscreenFittedFrame, 1329);
-    assert.equal(fullscreenFittedFrame - 99 - 1 - clearance, 1229);
-    assert.equal(compactZoomFrame - (raisedTop + 600), 1);
-    assert.equal(expandedFittedFrame - (99 + 897), 1);
-    assert.equal(fullscreenFittedFrame - (99 + 1229), 1);
+    assert.equal(fullscreenFittedFrame - 95 - 1 - clearance, 1233);
+    assert.equal(compactZoomFrame - (raisedTop + 587), 1);
+    assert.equal(expandedFittedFrame - (95 + 897), 1);
+    assert.equal(fullscreenFittedFrame - (95 + 1233), 1);
     assert.doesNotMatch(camera, /zoomTopNudge/);
     assert.equal(policy.step("compact", 1), "expanded");
     assert.equal(policy.step("expanded", 1), "fullscreen");
@@ -107,7 +107,7 @@ test("Camera uses Finance's baseline fullscreen width/height outside Zoom; Zoom 
     const full = policy.frame("fullscreen", 2560, 1440, 12, 9, 8);
     assert.equal(full.width, 2536);
     assert.equal(full.height, 1345);
-    const reserve = 113;
+    const reserve = 109;
     // Fullscreen retains Finance's baseline instead of growing into the
     // physical output area reserved by Sway's top panel.
     assert.match(camera, /camera.activeView === "zoom" && chassisLevel === "expanded"/);
@@ -165,18 +165,16 @@ test("Camera's transparent Zoom frame seals its inner 2px perimeter but leaves d
 });
 
 test("Header uses one Tesseract for bounded down/up sizing and close", () => {
-    assert.match(camera, /ResizeCubeButton \{\s+id: cameraResizeCube/);
-    assert.doesNotMatch(camera, /ResizeButton \{/);
-    assert.match(camera, /managementEnabled: true/);
-    assert.match(camera, /canShrink: camera\.chassisLevel !== "compact"/);
-    assert.match(camera, /canGrow: camera\.chassisLevel !== "fullscreen"/);
-    assert.match(camera, /onResizeStepRequested: \(delta\) => \{/);
-    assert.match(camera, /if \(delta > 0 && canGrow\) \{\s+camera\.expandChassis\(\);/);
-    assert.match(camera, /else if \(delta < 0 && canShrink\) \{\s+camera\.collapseChassis\(\);/);
-    assert.match(camera, /width: parent\.width - \(cameraResizeCube\.width \+ cameraCloseButton\.width/);
-    assert.match(camera, /CloseButton \{\s+id: cameraCloseButton/);
-    assert.match(camera, /onCloseRequested: camera\.menuOpen = false/);
-    assert.match(camera, /cameraCloseButton\.width/);
+    const chrome = read("components/WidgetChrome.qml");
+    assert.match(camera, /managed: true/);
+    assert.doesNotMatch(camera, /(?:ResizeButton|ResizeCubeButton|CrossCloseButton)\s*\{/);
+    assert.match(camera, /sizeOptions: FinanceChassisPolicy.levels.map/);
+    assert.match(camera, /onManagedSizeRequested: level => camera.requestChassisLevel\(level\)/);
+    assert.match(camera, /FinanceChassisPolicy.levels.indexOf\(level\) < 0/);
+    assert.match(camera, /onManagedCloseRequested: camera.menuOpen = false/);
+    assert.match(chrome, /onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    assert.match(camera, /y: frame.managedBodyHost \? frame.managedBodyHost.y : 0/);
+    assert.doesNotMatch(camera, /compactZoomDeck/);
     assert.match(camera, /visible: camera\.menuOpen/);
     assert.match(camera, /width: camera\.menuOpen \? camera\.frameWidth : 0/);
     assert.match(camera, /height: camera\.menuOpen \? camera\.frameHeight : 0/);

@@ -155,7 +155,7 @@ SectionFrame {
         anchors.fill: parent
         spacing: 6
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: details.selectedTask ? "DETAILS // " + details.selectedTask.title
                  : "DETAILS // SELECT A TASK TITLE"
@@ -247,7 +247,7 @@ SectionFrame {
                     border.width: 1
                     border.color: Colors.cyan
                     opacity: clearDateArea.enabled ? 1 : 0.5
-                    GohuText {
+                    TaskGlowText {
                         anchors.centerIn: parent
                         text: "×"
                         color: clearDateArea.containsMouse ? Colors.orange : Colors.cyan
@@ -265,7 +265,7 @@ SectionFrame {
             }
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "DESCRIPTION // PLAIN TEXT"
             font.pixelSize: 10
@@ -330,7 +330,7 @@ SectionFrame {
                     details.feedback = "DRAFT DISCARDED";
                 }
             }
-            GohuText {
+            TaskGlowText {
                 width: Math.max(30, parent.width - 140)
                 height: 25
                 verticalAlignment: Text.AlignVCenter

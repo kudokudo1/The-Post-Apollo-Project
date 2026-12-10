@@ -30,6 +30,8 @@ Item {
     Flickable {
         id: scroll
         anchors.fill: parent
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
@@ -37,9 +39,9 @@ Item {
 
         Column {
             id: body
-            x: 3
+            x: 15
             y: 4
-            width: Math.max(0, scroll.width - 10)
+            width: Math.max(0, scroll.width - 34)
             spacing: 10
 
             TaskGlowText {

@@ -295,7 +295,7 @@ test("TM7e accounts admitted attempts and settled transport outcomes independent
     const start=owner.indexOf("    function accountAttempt("),end=owner.indexOf("    function newAcquisitionSettlement()",start);
     const successStart=owner.indexOf("    function acquisitionSucceeded("),successEnd=owner.indexOf("    function acceptSnapshotEvent(",successStart);
     assert.ok(start>=0 && end>start && successStart>=0 && successEnd>successStart);
-    const init=()=>({attempts:0,settled:0,successful:0,failed:0,expired:0});
+    const init=()=>({attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0});
     const context=vm.createContext({acquisitionCounts:{snapshot:init(),mini:init(),detail:init()}});
     vm.runInContext(owner.slice(start,end)+owner.slice(successStart,successEnd),context);
     for(let i=0;i<4;i++)context.accountAttempt("snapshot");

@@ -51,3 +51,28 @@ function readTelemetry(reader) {
     try{return typeof reader==="function"?normalizeTelemetry(reader()):{status:"unavailable",usage:null};}
     catch(error){return {status:"unavailable",usage:null};}
 }
+
+function normalizeDetailHistory(result) {
+    const unavailable={status:"unavailable",usage:null};
+    if(!result || result.ownerId!=="kill-store" || result.resourceId!=="selected-detail-histories" || result.status!=="observed" || !result.usage)return unavailable;
+    const out={};
+    for(const id of ["appControl","cpuPlus"]) {
+        const u=result.usage[id];
+        if(!u || typeof u.selectionRetained!=="boolean")return unavailable;
+        const row={};
+        for(const key of ["arrays","samples","limitPerSeries","overLimitSeries"]) {
+            if(!Number.isSafeInteger(u[key]) || u[key]<0)return unavailable;
+            row[key]=u[key];
+        }
+        if(row.overLimitSeries>row.arrays || row.limitPerSeries===0)return unavailable;
+        row.selectionRetained=u.selectionRetained;
+        row.allocatedSlots=null;
+        row.heapBytes=null;
+        out[id]=row;
+    }
+    return {status:"observed",usage:out};
+}
+function readDetailHistory(reader) {
+    try{return typeof reader==="function"?normalizeDetailHistory(reader()):{status:"unavailable",usage:null};}
+    catch(error){return {status:"unavailable",usage:null};}
+}

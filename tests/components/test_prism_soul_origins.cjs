@@ -82,7 +82,7 @@ test("recursive header controls manage only the immediate Soul surface", () => {
 test("Artifact preserves the operator-final author text and supports future chapters", () => {
     const e = policy.artifact();
     assert.equal(e.status, "author-approved");
-    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes", "projector", "embers-of-the-flame", "hamilton", "nf", "minecraft", "dream-smp", "technoblade", "wilbur", "ranboo"]);
+    assert.deepEqual(e.chapters.map(c => c.id), ["artist-eyes", "projector", "the-soul", "embers-of-the-flame", "hamilton", "nf", "minecraft", "dream-smp", "technoblade", "wilbur", "ranboo"]);
     for (const c of e.chapters.slice(2)) {
         assert.ok(c.title && c.text.length > 100);
         assert.equal(policy.chapter(e, c.id), c);
@@ -95,6 +95,8 @@ test("Artifact preserves the operator-final author text and supports future chap
     assert.ok(songs[0].text.length > 100);
     assert.equal(policy.chapter(e, "projector").kind, "exhibit");
     assert.equal(policy.chapter(e, "projector").text, "");
+    assert.equal(policy.chapter(e, "the-soul").kind, "exhibit");
+    assert.equal(policy.chapter(e, "the-soul").status, "author-review");
     const c = policy.chapter(e, "artist-eyes");
     assert.match(c.markdown, /^# Artist Eyes\n\n## The Geometry of Intention/);
     assert.match(c.markdown, /because they look pretty/);
@@ -125,13 +127,16 @@ test("subject navigation and local geometry remain independent", () => {
     const reader = read("widgets/PrismSoulReader.qml");
     const prism = read("widgets/ProjectorW.qml");
     assert.match(reader, /model: Origins.subjectIds\(\).slice\(0, 12\)/);
-    assert.match(reader, /PrismButton\s*\{[\s\S]*?reader.selectSubject\("prism"\)[\s\S]*?SoulButton\s*\{[\s\S]*?objectName: "prismSoulArtifact"[\s\S]*?reader.selectSubject\("artifact"\)/);
+    assert.match(reader, /PrismButton\s*\{[\s\S]*?reader.selectSubject\("prism"\)[\s\S]*?SoulButton\s*\{[\s\S]*?objectName: "prismSoulArtifact"[\s\S]*?onLeftClicked: reader.toggleArtifact\(\)[\s\S]*?onRightClicked: reader.returnFromArtifact\(\)/);
     assert.match(reader, /visible: reader.sizeLevel === 0\s+enabled: visible && !reader.tesseractOpen/);
     assert.match(reader, /SectionFrame\s*\{[\s\S]*?id: readingFrame[\s\S]*?id: heading[\s\S]*?id: soulControl[\s\S]*?id: cube[\s\S]*?id: divider[\s\S]*?id: reading/);
     assert.match(reader, /reader.readingEpoch === epoch && reader.readingKey\(\) === key/);
     assert.match(reader, /chapterMemory\[subjectId\] = chapterId/);
     assert.match(reader, /scrollMemory\[readingKey\(\)\] = reading.flickable.contentY/);
     assert.match(prism, /objectName: "prismSoulModeDivider"/);
+    assert.match(reader, /previousArtifactSubject = subjectId/);
+    assert.match(reader, /selectSubject\(previousArtifactSubject\)/);
+    assert.match(reader, /if \(subjectId === "artifact"\) returnFromArtifact\(\)/);
     const fn = reader.slice(reader.indexOf("    function selectSubject("), reader.indexOf("    function showSelfHelp("));
     assert.doesNotMatch(fn, /expanded\s*=|sizeLevel\s*=/);
     const step = reader.slice(reader.indexOf("    function stepSize("), reader.indexOf("    function closeDescendant("));

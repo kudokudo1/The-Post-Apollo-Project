@@ -7,30 +7,21 @@ root = Path(__file__).resolve().parents[2]
 finance = (root / "widgets/FinanceW.qml").read_text(encoding="utf-8")
 shared = (root / "components/ResizeButton.qml").read_text(encoding="utf-8")
 
-header = finance.split("id: financeHeader", 1)[1].split("id: headerDivider", 1)[0]
-assert header.count("ResizeButton {") == 0
-assert header.count("ResizeCubeButton {") == 1
-assert "ActionButton {" not in header
-
-cube = header.split("id: financeResizeCube", 1)[1].split("id: financeFeedIndicator", 1)[0]
-assert "managementEnabled: true" in cube
-assert 'canShrink: root.chassisLevel !== "compact"' in cube
-assert 'canGrow: root.chassisLevel !== "fullscreen"' in cube
-assert "available: canShrink || canGrow" in cube
-grow = cube.split("if (delta > 0 && canGrow) {", 1)[1].split("} else if", 1)[0]
-shrink = cube.split("} else if (delta < 0 && canShrink) {", 1)[1]
-for block, callback in ((grow, "root.expandChassis();"), (shrink, "root.collapseChassis();")):
-    assert callback in block
-    assert "root.keyboardOwnershipRequested();" in block
-assert "onLeftClicked:" not in cube
-assert "width:" not in cube and "height:" not in cube
-
-# The Tesseract takes the old grow button's slot and gap; the diagnostics
-# button keeps its own 7px gap, now to the cube.
-assert "anchors.right: financeFeedIndicator.left" in cube
-assert "anchors.rightMargin: 7" in cube
-assert "anchors.verticalCenter: parent.verticalCenter" in cube
-assert "anchors.right: financeResizeCube.left" in header
+chrome = (root / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+frame = (root / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
+assert "ResizeButton {" not in finance
+assert "ResizeCubeButton {" not in finance
+assert "managed: true" in finance
+assert "FinanceChassisPolicy.financeLevels.map" in finance
+assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in finance
+assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
+assert "level === chassisLevel" in finance
+assert "chassisLevel = level;\n        keyboardOwnershipRequested();" in finance
+assert chrome.count("ResizeCubeButton {") == 1
+assert "onResizeStepRequested: delta => root.stepSize(delta)" in chrome
+assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in chrome
+assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in frame
+assert "managedHeaderExtrasItem: financeHeaderExtras" in finance
 
 # ResizeButton.qml is untouched: it remains the rollback target.
 # The shared component only emits an intent; Finance still owns its policy.

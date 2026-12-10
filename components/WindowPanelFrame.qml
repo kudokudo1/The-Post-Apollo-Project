@@ -23,6 +23,8 @@ Item {
     // Optional owner-supplied visual fragments; no additional action authority.
     property Component managedHeaderIdentity
     property Component managedHeaderExtras
+    property Item managedHeaderExtrasItem
+    readonly property Item managedHeaderExtrasHost: managedChrome.item ? managedChrome.item.extrasItem : null
     property color managedHeadingColor: borderColor
     property color managedDividerColor: borderColor
     property color managedReloadColor: Colors.yellow
@@ -116,6 +118,7 @@ Item {
                 heading: panelFrame.widgetHeading
                 identityComponent: panelFrame.managedHeaderIdentity
                 extrasComponent: panelFrame.managedHeaderExtras
+                externalExtras: panelFrame.managedHeaderExtrasItem
                 headingColor: panelFrame.managedHeadingColor
                 dividerColor: panelFrame.managedDividerColor
                 reloadColor: panelFrame.managedReloadColor

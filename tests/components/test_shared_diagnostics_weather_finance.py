@@ -113,7 +113,7 @@ for marker in (
     "diagnosticsOpen = false;",
     "if (event.key === Qt.Key_Escape && root.diagnosticsOpen)",
     "if (root.diagnosticsOpen)",
-    "else\n                root.menuOpen = false;",
+    "else if (!financeFrame.dismissMenus())\n                root.menuOpen = false;",
     "&& !diagnosticsOpen", "z: 90",
 ):
     assert marker in finance, marker

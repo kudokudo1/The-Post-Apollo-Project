@@ -25,7 +25,7 @@ assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
     ("Git", GIT), ("Hospital", HOSPITAL),
-    ("Finance", FINANCE), ("Trash", TRASH), ("Camera", CAMERA),
+    ("Trash", TRASH), ("Camera", CAMERA),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
     assert "onReloadRequested:" in source, name
@@ -116,8 +116,12 @@ assert 'researchTool === "sec" || researchTool === "crawl"' in FINANCE
 assert 'selectedBudgetSubMode === "budget"' in FINANCE
 assert '!transactionDraftPane.open' in FINANCE
 assert '!fundingReviewOpen' in FINANCE
-assert "available: root.headerReloadAvailable" in FINANCE
-assert "anchors.right: financeHeaderReloadButton.left" in FINANCE
+assert "managed: true" in FINANCE
+assert "reloadSupported: true" in FINANCE
+assert "reloadAvailable: root.headerReloadAvailable" in FINANCE
+assert "managedReloadColor: Colors.yellow" in FINANCE
+assert "onManagedReloadRequested: root.refreshFinanceVisibleSource()" in FINANCE
+assert "ReloadButton {" not in FINANCE
 
 # Trash: refresh mode is passive; never clear burn receipts, confirmation
 # or invoke burn/restore from the new header.

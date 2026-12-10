@@ -469,20 +469,53 @@ Item {
                     trackLabelGlowLocally: true
                     softGlowEnabled: false
                     labelPixelSize: todoEntry.awaitingDelete ? 10 : 12
-                    // A hair space keeps the decorative mark attached to a
-                    // separator, but pulls the large four-point star almost
-                    // against the pencil. Use the full face for the styled glyph;
-                    // fit the font rather than replacing the pencil with an ellipsis.
-                    contentPadding: todoEntry.awaitingDelete ? 8 : 0
+                    id: pencilAction
+                    // Shape the original uninterrupted string at its original
+                    // size. Recolor only the pencil's advance region with a
+                    // second copy of the very same shaped line.
+                    contentPadding: todoEntry.awaitingDelete ? 8 : 4
                     labelElide: todoEntry.awaitingDelete ? Text.ElideRight : Text.ElideNone
-                    labelFontSizeMode: todoEntry.awaitingDelete ? Text.FixedSize : Text.HorizontalFit
-                    labelMinimumPixelSize: 9
+                    labelFontSizeMode: Text.FixedSize
                     label: todoEntry.awaitingDelete ? "NO" : "⊹\u200A࣪✎˖"
-                    // Preserve the exact authored glyph and interaction color
-                    // of the pencil; only the decorative stars are white.
-                    labelItem.textFormat: Text.StyledText
-                    labelItem.text: todoEntry.awaitingDelete ? "NO"
-                        : '<font color="'+Colors.white+'">⊹\u200A࣪</font>✎<font color="'+Colors.white+'">˖</font>'
+                    labelItem.color: todoEntry.awaitingDelete ? pencilAction.foregroundColor : Colors.white
+                    TextMetrics {
+                        id: pencilFullMetrics
+                        font: pencilAction.labelItem.font
+                        text: "⊹\u200A࣪✎˖"
+                    }
+                    TextMetrics {
+                        id: pencilPrefixMetrics
+                        font: pencilAction.labelItem.font
+                        text: "⊹\u200A࣪"
+                    }
+                    TextMetrics {
+                        id: pencilEndMetrics
+                        font: pencilAction.labelItem.font
+                        text: "⊹\u200A࣪✎"
+                    }
+                    Item {
+                        id: pencilColorMask
+                        parent: pencilAction.labelItem
+                        visible: !todoEntry.awaitingDelete
+                        readonly property real lineStart: (parent.width - pencilFullMetrics.advanceWidth) / 2
+                        x: lineStart + pencilPrefixMetrics.advanceWidth
+                        y: 0
+                        width: Math.max(0, pencilEndMetrics.advanceWidth - pencilPrefixMetrics.advanceWidth)
+                        height: parent.height
+                        clip: true
+                        GohuText {
+                            x: -pencilColorMask.x
+                            y: 0
+                            width: pencilAction.labelItem.width
+                            height: pencilAction.labelItem.height
+                            font: pencilAction.labelItem.font
+                            text: pencilFullMetrics.text
+                            horizontalAlignment: pencilAction.labelItem.horizontalAlignment
+                            verticalAlignment: pencilAction.labelItem.verticalAlignment
+                            elide: Text.ElideNone
+                            color: pencilAction.foregroundColor
+                        }
+                    }
                     accentColor: Colors.yellow
                     available: todoMini.writable
                     onLeftClicked: {

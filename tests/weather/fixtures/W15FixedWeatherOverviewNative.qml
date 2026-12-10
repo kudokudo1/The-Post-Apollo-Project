@@ -213,6 +213,19 @@ ShellRoot {
                 const c=group.children[i];
                 if(!c || !c.overviewDense || !c.contentItem)continue;
                 if (!c.weatherResponsive) return "RESPONSIVE_CARD_NOT_ENABLED";
+                const contents=c.contentItem;
+                const v=contents.valueItem, title=contents.titleItem,
+                    detail=contents.detailItem, footer=contents.footerItem, meter=contents.meterItem;
+                if(v.x< title.x+title.width || v.x<detail.x+detail.width)
+                    return "READING_OVERLAPS_INFORMATION";
+                if(v.y+v.height>meter.y+0.1 || (meter.visible && meter.y+meter.height>footer.y+0.1))
+                    return "READING_OVERLAPS_METER_OR_FOOTER";
+                if(detail.opacity!==1 || footer.opacity!==1)
+                    return "INFORMATION_IS_FADED";
+                if(c.pinEnabled && v.x+v.width>contents.width-31+0.1)
+                    return "READING_OVERLAPS_FAVORITE";
+                if(v.font.pixelSize<16)
+                    return "READING_FONT_NOT_ENLARGED";
                 const contentHeight=c.contentItem.childrenRect.height;
                 if(contentHeight>c.contentItem.height+2)
                     return "DENSE_CARD_TEXT_OVERFLOW "+contentHeight

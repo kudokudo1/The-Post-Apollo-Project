@@ -77,3 +77,13 @@ test("WEATHER overview grows text within a bounded three-row reading budget",()=
  assert.match(card,/visible: !card.servicesCompact && !card.weatherResponsive/);
  assert.match(card,/font.pixelSize: Math.min\(Math.floor\(8\*card.weatherScale\)/);
 });
+
+test("Weather uses the existing card height for a large right-hand reading, white information and restored favorite",()=>{
+ assert.match(card,/font.pixelSize: Math.min\(20, Math.max\(1,height-2\)\)/);
+ assert.match(card,/fontSizeMode: Text.Fit/);
+ assert.match(card,/width: Math.max\(0,responsiveValue.x-3\)/);
+ assert.match(card,/pinReserve: card.pinEnabled \? 31 : 0/);
+ for(const id of ["responsiveDetail","responsiveFooter"])
+   assert.match(card,new RegExp("id: "+id+"[\\s\\S]*?color: Colors.white\\s+opacity: 1"));
+ assert.match(card,/anchors.margins: 5\s+width: 26\s+height: 23\s+objectName: "home-metric-favorite"/);
+});

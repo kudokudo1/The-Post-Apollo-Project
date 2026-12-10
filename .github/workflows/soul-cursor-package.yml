@@ -1,0 +1,21 @@
+name: Soul Xcursor package
+on:
+  pull_request:
+    paths:
+      - 'services/input/SoulCursorTheme.py'
+      - 'assets/prism/soul-sc10j-atlas.svg'
+      - 'tests/input/test_soul_cursor_theme.py'
+      - '.github/workflows/soul-cursor-package.yml'
+permissions:
+  contents: read
+jobs:
+  native-package:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - name: Install native compiler and renderer
+        run: dnf install -y --setopt=install_weak_deps=False git python3 /usr/bin/rsvg-convert /usr/bin/xcursorgen
+      - uses: actions/checkout@v4
+      - name: Verify static and animated cursor packages in temporary storage
+        run: python3 -B tests/input/test_soul_cursor_theme.py

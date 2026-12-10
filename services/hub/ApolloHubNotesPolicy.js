@@ -529,8 +529,8 @@ function previewInline(line) {
     return out+escapePreview(line.slice(last));
 }
 
-function markdownPreview(body) {
-    if (typeof body !== "string" || body.length > MAX_BODY_LENGTH) return "";
+// Shared inert rendering core. Consumer limits are applied by the public wrappers.
+function renderDocumentMarkup(body) {
     var lines=body.split("\n"), out=[], fenced=false;
     lines.forEach(function(line) {
         if (/^\s*\x60\x60\x60/.test(line)) {
@@ -550,6 +550,19 @@ function markdownPreview(body) {
     });
     if (fenced) out.push("</pre>");
     return out.join("");
+}
+
+// Existing Notes API: retain its historical preview limit and output.
+function markdownPreview(body) {
+    if (typeof body !== "string" || body.length > MAX_BODY_LENGTH) return "";
+    return renderDocumentMarkup(body);
+}
+
+// Read-only source documents use a separate display bound, not the Notes write limit.
+// The knowledge backend independently enforces its 2 MiB UTF-8 source limit and hash.
+function knowledgeMarkdownPreview(body) {
+    if (typeof body !== "string" || body.length > 2097152) return null;
+    return renderDocumentMarkup(body);
 }
 
 function boundedMarkdownPreview(body) {

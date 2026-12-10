@@ -6,6 +6,7 @@ on:
       - 'widgets/PrismProjectorExhibit.qml'
       - 'widgets/PrismSoulExhibit.qml'
       - 'services/prism/SoulSC10J.js'
+      - 'assets/prism/soul-sc10j-atlas.svg'
       - 'services/prism/SoulOrigins.js'
       - 'components/Projector*.qml'
       - 'assets/prism/projector-p42-*.svg'

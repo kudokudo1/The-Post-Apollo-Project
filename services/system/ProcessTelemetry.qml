@@ -113,16 +113,29 @@ Scope {
     // No order of exit/stdout/stderr is assumed.
     // Fixed-size owner-local counters. No history, timer or new acquisition.
     property var acquisitionCounts: ({
-        snapshot:{attempts:0,settled:0,successful:0,failed:0,expired:0},
-        mini:{attempts:0,settled:0,successful:0,failed:0,expired:0},
-        detail:{attempts:0,settled:0,successful:0,failed:0,expired:0}
+        snapshot:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0},
+        mini:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0},
+        detail:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0}
     })
     function accountAttempt(kind) {
-        acquisitionCounts[kind].attempts++;
+        const c=acquisitionCounts[kind];
+        const now=Date.now();
+        c.intervalMs=c.lastAttemptMs!==null && now>c.lastAttemptMs ? now-c.lastAttemptMs : null;
+        if(c.lastAttemptMs!==null && now<c.lastAttemptMs) c.clockRejects++;
+        c.lastAttemptMs=now;
+        c.attempts++;
     }
     function accountSettlement(kind, state) {
         const c=acquisitionCounts[kind];
         c.settled++;
+        const now=Date.now();
+        const duration=c.lastAttemptMs===null ? -1 : now-c.lastAttemptMs;
+        c.durationMs=duration>=0 ? duration : null;
+        if(duration>=0) {
+            c.durationCount++;
+            c.durationTotalMs+=duration;
+            c.durationMaxMs=c.durationMaxMs===null ? duration : Math.max(c.durationMaxMs,duration);
+        } else c.clockRejects++;
         if (state.expired) c.expired++;
         else if (acquisitionSucceeded(state)) c.successful++;
         else c.failed++;
@@ -132,7 +145,9 @@ Scope {
         for (const kind of ["snapshot","mini","detail"]) {
             const c=acquisitionCounts[kind];
             out[kind]={attempts:c.attempts,settled:c.settled,
-                successful:c.successful,failed:c.failed,expired:c.expired};
+                successful:c.successful,failed:c.failed,expired:c.expired,
+                timing:{intervalMs:c.intervalMs,durationMs:c.durationMs,durationCount:c.durationCount,
+                    durationTotalMs:c.durationTotalMs,durationMaxMs:c.durationMaxMs,clockRejects:c.clockRejects}};
         }
         return out;
     }

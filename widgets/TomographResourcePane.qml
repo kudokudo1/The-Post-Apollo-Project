@@ -6,6 +6,10 @@ Item {
     id: root
     property var reader: null
     property var selfReader: null
+    property var detailReader: null
+    property bool detailView: false
+    property var detailSnapshot: ({status:"not-read",usage:null})
+    property string detailReadTime: ""
     property bool selfView: false
     property bool subjectLocked: false
     property var selfSnapshot: ({status:"not-read",usage:null})
@@ -20,6 +24,9 @@ Item {
                 selfSnapshot=typeof selfReader==="function" ? selfReader() : {status:"unavailable",usage:null};
             } catch(error) { selfSnapshot={status:"unavailable",usage:null}; }
             selfReadTime=new Date().toLocaleTimeString();
+        } else if(detailView) {
+            detailSnapshot=Accounting.readDetailHistory(detailReader);
+            detailReadTime=new Date().toLocaleTimeString();
         } else {
             snapshot=Accounting.read(reader);
             readTime=new Date().toLocaleTimeString();
@@ -49,9 +56,27 @@ Item {
                 onLeftClicked: root.selfView=true
             }
         }
+        Row {
+            width: parent.width
+            height: root.selfView ? 0 : 26
+            visible: !root.selfView
+            spacing: 4
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "MINI HISTORY"
+                selected: !root.detailView
+                onLeftClicked: root.detailView=false
+            }
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "SELECTED DETAIL"
+                selected: root.detailView
+                onLeftClicked: root.detailView=true
+            }
+        }
         GohuText {
             width: parent.width
-            text: root.selfView ? "TOMOGRAPH // ACTIVITY BANK" : "KILL STORE // MINI HISTORY BANK"
+            text: root.selfView ? "TOMOGRAPH // ACTIVITY BANK" : root.detailView ? "KILL STORE // SELECTED DETAIL HISTORIES" : "KILL STORE // MINI HISTORY BANK"
             color: Colors.orange
             font.pixelSize: 12
         }
@@ -69,7 +94,7 @@ Item {
             GohuText {
                 width: Math.max(0,parent.width-141)
                 height: 26
-                text: root.selfView ? root.selfSnapshot.status.toUpperCase() + (root.selfReadTime ? " // "+root.selfReadTime : "") : root.snapshot.status.toUpperCase() + (root.readTime ? " // "+root.readTime : "")
+                text: root.selfView ? root.selfSnapshot.status.toUpperCase() + (root.selfReadTime ? " // "+root.selfReadTime : "") : root.detailView ? root.detailSnapshot.status.toUpperCase() + (root.detailReadTime ? " // "+root.detailReadTime : "") : root.snapshot.status.toUpperCase() + (root.readTime ? " // "+root.readTime : "")
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap
@@ -77,9 +102,9 @@ Item {
             }
         }
         NeonScrollPaneV2 {
-            visible: !root.selfView
+            visible: !root.selfView && !root.detailView
             width: parent.width
-            height: Math.max(0,parent.height-y)
+            height: visible ? Math.max(0,parent.height-y) : 0
             contentExtent: contents.implicitHeight
             Column {
                 id: contents
@@ -171,10 +196,17 @@ Item {
                 }
             }
         }
+        Loader {
+            width: parent.width
+            height: active ? Math.max(0,parent.height-y) : 0
+            active: !root.selfView && root.detailView
+            visible: active
+            sourceComponent: TomographDetailHistoryPane { snapshot: root.detailSnapshot }
+        }
         NeonScrollPaneV2 {
             visible: root.selfView
             width: parent.width
-            height: Math.max(0,parent.height-y)
+            height: visible ? Math.max(0,parent.height-y) : 0
             contentExtent: selfContents.implicitHeight
             Column {
                 id: selfContents

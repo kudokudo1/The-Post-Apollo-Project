@@ -229,3 +229,20 @@ test("TM7a telemetry resource report preserves unknowns and strips non-count dat
     assert.match(read("widgets/TomographTelemetryResourcePane.qml"),/onLeftClicked: root.refresh\(\)/);
     assert.doesNotMatch(read("widgets/TomographTelemetryResourcePane.qml"),/Timer\s*\{|Process\s*\{/);
 });
+
+test("TM7b selected-detail accounting separates owners and never invents allocation",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const u={arrays:12,samples:30,limitPerSeries:132,overLimitSeries:0,selectionRetained:true};
+    const input={ownerId:"kill-store",resourceId:"selected-detail-histories",status:"observed",usage:{appControl:u,cpuPlus:{...u,samples:0,selectionRetained:false}}};
+    const result=context.readDetailHistory(()=>input);
+    assert.equal(result.status,"observed");
+    assert.equal(result.usage.appControl.samples,30);
+    assert.equal(result.usage.cpuPlus.samples,0);
+    assert.equal(result.usage.appControl.allocatedSlots,null);
+    assert.equal(result.usage.appControl.heapBytes,null);
+    assert.equal(context.readDetailHistory(()=>({...input,usage:{...input.usage,cpuPlus:{...u,overLimitSeries:13}}})).status,"unavailable");
+    assert.equal(context.readDetailHistory(()=>{throw Error("read")}).status,"unavailable");
+    assert.match(read("widgets/TomographResourcePane.qml"),/detailSnapshot=Accounting.readDetailHistory\(detailReader\)/);
+    assert.doesNotMatch(read("widgets/TomographDetailHistoryPane.qml"),/Timer\s*\{|Process\s*\{/);
+});

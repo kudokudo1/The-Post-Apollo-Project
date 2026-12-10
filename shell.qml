@@ -1792,6 +1792,7 @@ PanelWindow {
         frameColor: tomographDock.tomographBorderColor
         resourceReader: function() { return KillBackend.KillStore.miniHistoryResourceUsage(); }
         telemetryResourceReader: function() { return KillBackend.KillStore.telemetryResourceUsage(); }
+        detailResourceReader: function() { return KillBackend.KillStore.detailHistoryResourceUsage(); }
         notificationActive: NotificationsService.activeNotifications.count > 0
         notificationHistoryEnabled: NotificationsService.historyEnabled
         notificationStorage: NotificationsService.historyStatus

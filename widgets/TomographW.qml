@@ -174,6 +174,7 @@ PanelWindow {
     property bool resourcesView: false
     property var resourceReader: null
     property var telemetryResourceReader: null
+    property var detailResourceReader: null
     property bool resourceStartSelf: false
     function chooseSubject(id) {
         if (id !== "" && id !== "tomograph-self" && !Catalog.find(id)) return;
@@ -460,6 +461,7 @@ PanelWindow {
                         visible: active
                         sourceComponent: TomographResourcePane {
                             reader: root.resourceReader
+                            detailReader: root.detailResourceReader
                             selfView: root.selectedServiceId === "tomograph-self"
                             subjectLocked: true
                             selfReader: function() { return History.resourceUsage(root.activityBank); }

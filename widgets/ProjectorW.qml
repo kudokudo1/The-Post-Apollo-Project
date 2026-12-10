@@ -29,6 +29,11 @@ PanelWindow {
     property color projectorBorderColor: Colors.white
     property bool indexOpen: false
     property bool tesseractOpen: false
+    property bool contextualPrismOpen: false
+    onTesseractOpenChanged: if (tesseractOpen) {
+        contextualPrismOpen = false;
+        projectorContextSoul.dismissInformation();
+    }
     property string helpPage: "overview"
     property string prismHelpPage: "syntagma"
     property string soulSubPage: "creator"
@@ -54,6 +59,8 @@ PanelWindow {
     onMenuOpenChanged: if (!menuOpen) {
         indexOpen = false;
         tesseractOpen = false;
+        contextualPrismOpen = false;
+        projectorContextSoul.dismissInformation();
     }
     // The shell binds this to trashWindow.fullHeightReserve. This fallback
     // keeps standalone previews safe before the parent supplies a Trash owner.
@@ -320,6 +327,10 @@ PanelWindow {
             if (!root.menuOpen) return;
             if (root.tesseractOpen) {
                 if (!prismTesseractMenu.closeDescendant()) root.tesseractOpen = false;
+            } else if (root.contextualPrismOpen) {
+                root.contextualPrismOpen = false;
+            } else if (projectorContextSoul.informationOpen) {
+                projectorContextSoul.dismissInformation();
             } else if (!prismHelpContent.closeDescendant()) root.requestClose(false);
             event.accepted = true;
         }
@@ -376,6 +387,7 @@ PanelWindow {
                 objectName: "prismPositionDrag"
                 anchors.fill: prismTitleText
                 enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked && root.geometryReady
+                    && !root.contextualPrismOpen && !projectorContextSoul.informationOpen
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: pressed && pressedButtons === Qt.LeftButton
                     ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -413,9 +425,20 @@ PanelWindow {
                 spacing: 4
                 // Keep shared controls at their native footprints. Give up
                 // badge space before shrinking buttons or their artwork.
-                readonly property real fixedControlsWidth: closePrismButton.width
+                readonly property real legacyControlsWidth: closePrismButton.width
                     + prismReloadButton.width + prismIndexButton.width + prismResizeButton.width
                 readonly property real titleReserve: 64
+                // Keep the original controls and drag target at narrow sizes.
+                // The full-width Projector modes still expose SOUL and PRISM.
+                readonly property bool contextControlsFit: prismHeader.width >= legacyControlsWidth
+                    + 32 + 34 + spacing * 6 + anchors.rightMargin
+                    + prismTitleText.anchors.leftMargin + prismTitleText.anchors.rightMargin + titleReserve
+                readonly property real fixedControlsWidth: legacyControlsWidth
+                    + (contextControlsFit ? 32 + 34 : 0)
+                onContextControlsFitChanged: if (!contextControlsFit) {
+                    root.contextualPrismOpen = false;
+                    projectorContextSoul.dismissInformation();
+                }
 
                 CrossCloseButton {
                     id: closePrismButton
@@ -435,7 +458,7 @@ PanelWindow {
                     id: prismSourceIndicator
                     objectName: "prismSourceIndicator"
                     width: Math.max(0, Math.min(94, prismHeader.width
-                        - prismToolbar.fixedControlsWidth - prismToolbar.spacing * 4
+                        - prismToolbar.fixedControlsWidth - prismToolbar.spacing * (prismToolbar.contextControlsFit ? 6 : 4)
                         - prismToolbar.anchors.rightMargin - prismTitleText.anchors.leftMargin
                         - prismTitleText.anchors.rightMargin - prismToolbar.titleReserve))
                     visible: root.helpPage === "prism" && width >= 48
@@ -481,7 +504,67 @@ PanelWindow {
                     }
                     onMenuRequested: root.tesseractOpen = !root.tesseractOpen
                 }
+                PrismButton {
+                    id: projectorContextPrism
+                    objectName: "projectorContextPrism"
+                    visible: prismToolbar.contextControlsFit
+                    width: 34
+                    height: 32
+                    available: root.menuOpen && !root.tesseractOpen
+                    selected: root.contextualPrismOpen
+                    onLeftClicked: {
+                        root.contextualPrismOpen = !root.contextualPrismOpen;
+                        projectorContextSoul.dismissInformation();
+                    }
+                }
+                SoulButton {
+                    id: projectorContextSoul
+                    objectName: "projectorContextSoul"
+                    visible: prismToolbar.contextControlsFit
+                    width: 32
+                    height: 32
+                    contextId: "projector"
+                    available: root.menuOpen
+                    informationEnabled: !root.tesseractOpen && !root.contextualPrismOpen
+                }
             }
+        }
+
+        SoulPopup {
+            id: projectorContextSoulPopup
+            open: projectorContextSoul.informationOpen
+            contextActive: root.menuOpen && prismToolbar.contextControlsFit && !root.tesseractOpen
+            title: "SOUL // PROJECTOR"
+            width: Math.max(0, Math.min(310, prismFrame.width - 24))
+            x: Math.max(0, prismFrame.width - width - 12)
+            compactTop: prismHeader.height + 6
+            expandedTop: 6
+            maximumHeight: prismFrame.height
+            onCloseRequested: projectorContextSoul.dismissInformation()
+            SoulPopupText {
+                width: parent.width
+                text: "Projector is the system-wide presentation workspace. Its global SOUL section retains the creator and visual references."
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Colors.white
+            }
+        }
+        SoulPopup {
+            id: projectorContextPrismPopup
+            open: root.contextualPrismOpen
+            contextActive: root.menuOpen && prismToolbar.contextControlsFit && !root.tesseractOpen
+            title: "PRISM // PROJECTOR"
+            prismContextLabel: "PROJECTOR"
+            prismContextExplanation: "The fixed white edge and rainbow glow identify Projector. Its global PRISM section remains the visual-language reference."
+            width: Math.max(0, Math.min(310, prismFrame.width - 24))
+            x: Math.max(0, prismFrame.width - width - 12)
+            compactTop: prismHeader.height + 6
+            expandedTop: 6
+            maximumHeight: prismFrame.height
+            naturalHeight: 320
+            onOpenChanged: if (open) prismHelpOpen = true
+            onPrismHelpOpenChanged: if (!prismHelpOpen) root.contextualPrismOpen = false
+            onCloseRequested: root.contextualPrismOpen = false
         }
 
         TesseractMenu {

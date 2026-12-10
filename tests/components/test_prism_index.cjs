@@ -288,3 +288,28 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
     assert.match(popup,/y: headerDivider.y \+ headerDivider.height \+ root.bodyGap/);
     assert.match(info,/2 \* inset \+ headerHeight \+ bodyGap \+ 4 \* gap/);
 });
+
+
+test("DW6q mounted Projector keeps geometry authority and adds bounded contextual controls",()=>{
+    assert.match(shell,/\bProjectorW\s*\{/);
+    assert.doesNotMatch(shell,/\bPrismW\s*\{/);
+    assert.match(widget,/id: projectorContextPrism/);
+    assert.match(widget,/id: projectorContextSoul/);
+    assert.match(widget,/id: projectorContextSoulPopup/);
+    assert.match(widget,/id: projectorContextPrismPopup/);
+    assert.match(widget,/visible: prismToolbar.contextControlsFit/);
+    assert.match(widget,/contextControlsFit: prismHeader.width >= legacyControlsWidth/);
+    assert.match(widget,/onTesseractOpenChanged: if \(tesseractOpen\)/);
+    assert.match(widget,/onCloseRequested: root.requestClose\(true\)/);
+    assert.match(widget,/onObservationRequested: \{/);
+    assert.match(widget,/onGeometrySaveRequested: function\(replaceOtherOutput\)/);
+    const legacy=34+35+38+34, extra=32+34, insets=10+14+8, gap=4, reserve=64;
+    for(const width of [260,300,349,432,560,760]){
+        const fit=width>=legacy+extra+6*gap+insets+reserve;
+        const fixed=legacy+(fit?extra:0);
+        const gaps=fit?6:4;
+        const badge=Math.max(0,Math.min(94,width-fixed-gaps*gap-insets-reserve));
+        const available=width-fixed-(badge>=48?gaps:gaps-1)*gap-insets-(badge>=48?badge:0);
+        assert.ok(available>=reserve, width+" preserves title/drag space");
+    }
+});

@@ -13,7 +13,8 @@
     "assignTaskProject",
     "renameProject",
     "deleteProject",
-    "removeTask"
+    "removeTask",
+    "importNoteTasks"
   ],
   "readMethods": [
     "reloadFromDisk"
@@ -38,6 +39,9 @@
       "renameProject": 1,
       "deleteProject": 1,
       "assignTaskProject": 1
+    },
+    "widgets/hub/ApolloHubNotesMini.qml": {
+      "importNoteTasks": 1
     }
   },
   "readOnlySurfaces": [

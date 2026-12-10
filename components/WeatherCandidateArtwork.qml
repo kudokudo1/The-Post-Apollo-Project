@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../services/weather/WeatherCandidatePolicy.js" as CandidatePolicy
 
 // Presentation-only opt-in preview. Legacy siblings remain authoritative
@@ -9,6 +10,9 @@ Item {
     property var reading: null
     property var cycle: null
     property string legacyMode: "weather"
+    property color interiorBackgroundColor: "#100b19"
+    readonly property bool dynamicRainInterior: compositeNight && candidate === "rain-light"
+    readonly property color rainInteriorColor: Qt.rgba(interiorBackgroundColor.r, interiorBackgroundColor.g, interiorBackgroundColor.b, 0.75)
     readonly property string nightForeground: CandidatePolicy.nightForeground(conditionState, reading, cycle, legacyMode)
     readonly property bool compositeNight: nightForeground !== ""
     readonly property string candidate: compositeNight ? nightForeground
@@ -80,6 +84,29 @@ Item {
         sourceSize.height: image.sourceSize.height
         asynchronous: true
         visible: artwork.available && status === Image.Ready
+    }
+    // Same 144x128 viewBox and transform as the crisp night SVG.
+    // Native shape updates its fill without rerasterizing the SVG on hover.
+    Item {
+        anchors.fill: parent
+        visible: artwork.available && artwork.dynamicRainInterior
+        scale: 0.78
+        transform: Translate { x: artwork.width * 0.10; y: artwork.height * 0.12 }
+        Item {
+            anchors.centerIn: parent
+            width: 144
+            height: 128
+            scale: Math.min(parent.width / 144, parent.height / 128)
+            Shape {
+                x: 72
+                y: 58
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: artwork.rainInteriorColor
+                    PathSvg { path: "M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" }
+                }
+            }
+        }
     }
     Image {
         id: image

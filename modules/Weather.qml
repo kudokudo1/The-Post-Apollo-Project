@@ -222,6 +222,7 @@ DockButton {
                         reading: weatherDock.weatherService
                         cycle: weatherDock.skyCycle
                         legacyMode: weatherDock.celestialMode
+                        interiorBackgroundColor: weatherDock.color
                     }
                 }
 

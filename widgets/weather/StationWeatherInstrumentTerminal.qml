@@ -242,7 +242,7 @@ Rectangle {
                     samples: 17
                     opacity: 0.38
                     color: Colors.orange
-                    requestedVisible: terminal.currentReady
+                    requestedVisible: terminal.currentReady && !w1Artwork0.available
                     z: -1
                 }
                 GohuText {

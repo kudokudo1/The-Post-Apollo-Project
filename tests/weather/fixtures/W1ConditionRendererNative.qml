@@ -104,6 +104,8 @@ ShellRoot {
                     root.finished=true;
                     console.log("W1_RENDERER_PASS // 40_CASES_4_CAPTURES");
                     console.log("W1_RESIZE_PASS // NO_LEGACY_FALLBACK");
+                    if (cards.itemAt(0).artwork.nativeGlowReady)
+                        console.log("W1_NATIVE_RGB_GLOW_PASS");
                     Qt.quit();
                 }
                 return;

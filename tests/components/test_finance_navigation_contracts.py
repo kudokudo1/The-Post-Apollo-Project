@@ -52,8 +52,8 @@ assert menu.count("ActionButton {") == 25
 assert menu.count('keyboardActivationSignal: "leftClicked"') >= 2
 assert 'property string selectorPreviewActive: "a"' in menu
 assert menu.count("ResizeButton {") == 0
-assert menu.count("ResizeCubeButton {") == 1
-assert menu.count("CloseButton {") == 1
+assert menu.count("ResizeCubeButton {") == 0
+assert menu.count("CloseButton {") == 0
 assert menu.count("MouseArea {") == 1
 backdrop = menu[menu.index("id: financeDiagnosticsBackdrop"):
                 menu.index("id: financeDiagnosticsPane")]
@@ -64,43 +64,26 @@ assert "onWheel: function(wheel) { wheel.accepted = true; }" in backdrop
 assert "onClicked" not in backdrop
 assert "financeWrite" not in backdrop
 
-# Distinct header, divider, and canonical U+00D7 close control.
-assert "id: financeHeader" in menu
-assert "color: Colors.magenta" in menu
-assert "id: headerDivider" in menu
-assert "color: Colors.cyan" in menu
-# Finance retains the same click-to-hide behavior and inherited 34×32 button.
-# The glyph and three red glow planes belong to the shared component.
+# Canonical managed header preserves original owner close and mode identity.
+chrome = (root / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+assert "managed: true" in menu
+assert "managedHeaderExtrasItem: financeHeaderExtras" in menu
+assert "parent: financeFrame.managedHeaderExtrasHost" in menu
+assert "managedBodyItem: financeBody" in menu
+assert "parent: financeFrame.managedBodyHost" in menu
+assert 'widgetHeading: "FINANCE // " + root.mainModeName().toUpperCase()' in menu
+assert "managedHeadingColor: Colors.magenta" in menu
+assert "managedDividerColor: Colors.cyan" in menu
+assert "onManagedCloseRequested: root.menuOpen = false" in menu
+assert chrome.count("CrossCloseButton {") == 1
+assert chrome.count("ResizeCubeButton {") == 1
 assert 'label: "×"' in shared_close
 assert "height: width * 16 / 17" in shared_close
-assert "contentGlowPressedOpacity: 1.0" in shared_close
-assert "softGlowPressedOpacity: 1.0" in shared_close
-assert "wideGlowPressedOpacity: 1.0" in shared_close
-close_block = menu[menu.index("CloseButton {"):menu.index("id: headerDivider")]
-for needle in (
-    "id: closeButton",
-    "anchors.right: parent.right",
-    "anchors.rightMargin: 10",
-    "anchors.verticalCenter: parent.verticalCenter",
-    'Accessible.name: "Close Finance window"',
-    "onCloseRequested: root.menuOpen = false",
-):
-    assert needle in close_block, needle
-assert "destructive: true" not in close_block
-assert "onLeftClicked:" not in close_block
-assert "anchors.rightMargin: 7" in menu[menu.index("id: financeFeedIndicator"):menu.index("CloseButton {")]
+for marker in ("contentGlowPressedOpacity: 1.0", "softGlowPressedOpacity: 1.0", "wideGlowPressedOpacity: 1.0"):
+    assert marker in shared_close
 assert "id: mainModeRail" in menu
 assert "id: budgetSubRail" in menu
 assert 'visible: root.selectedMainMode === "budget"' in menu
-
-# Match the chassis background; accent lives in the title, not a tinted header.
-assert 'text: "FINANCE // " + root.mainModeName().toUpperCase()' in menu
-header = menu[menu.index("id: financeHeader"):menu.index("id: headerDivider")]
-assert 'color: "transparent"' in header
-assert "opacity: 0.20" not in header
-header_divider = menu[menu.index("id: headerDivider"):menu.index("// MAIN MODE")]
-assert "anchors.leftMargin: 12" in header_divider
-assert "anchors.rightMargin: 12" in header_divider
 
 # Main and Budget sub-mode icon artwork uses Gohu, with fit to avoid
 # truncating decorated glyphs in the narrow 9:16 panel.
@@ -287,7 +270,7 @@ assert "enabled: root.menuOpen && root.keyboardActive" in esc
 assert "root.menuOpen = false" in menu
 assert "!transactionDraftPane.open" in menu
 assert "transactionDraftPane.clear();" in menu
-assert "onCloseRequested: root.menuOpen = false" in close_block
+assert "onManagedCloseRequested: root.menuOpen = false" in menu
 assert "function cycleMainMode(direction)" in menu
 assert "const modes = activeMainModes();" in menu
 assert "return financeContentKeys.move(0,Number(direction)<0?-1:1)" in menu

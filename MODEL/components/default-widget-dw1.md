@@ -93,3 +93,7 @@ Transparent managed chrome overlays the existing mode rail; preserve mode row, m
 ## DW6n // Forest shared header
 
 Transparent managed chrome preserves the 56px workspace boundary and existing four Git-bounded resize stages. WORK, diagnostics, read-only Rescan and observed model residency stay owner-scoped. Internal Close controls and fixture gates are unchanged. Native contextual stacking, pointer routing and heading fit remain verification gates. Native host twice stalled after dormant phase 0. An experimental close-time chrome unload caused an earlier JOINED_DB_GATE_INCOMPLETE failure and is reverted. Fix the observed invalid Tesseract descendant-layer anchor with explicit local geometry; retain diagnostic markers. Root cause and native acceptance remain unverified.
+
+### DW6n native correction V3
+
+Native run 48642214783 confirms the invalid Tesseract anchor is gone and joined database phases pass again, but the host stalls after dormant phase 0 and before the phase 1 entry marker. Consolidate the header into the existing Forest frame, keeping its managed loader above the unchanged body and eliminating the redundant transparent SurfaceFrame. On native failure, run the same unprivileged native harness against the pinned pre-migration tree e7aac4adb8373b44af60ea6c16104c799566234c in the same runner. Baseline comparison is diagnostic only; candidate failure remains fatal. No native assertions or timeout changes.

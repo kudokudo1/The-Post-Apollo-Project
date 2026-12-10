@@ -488,6 +488,21 @@ PanelWindow {
         radius: 0
         glowColor: Colors.green
         glowVisible: root.menuOpen
+        // One managed frame; preserve the existing independent pane anchors.
+        managedChrome.z: 100
+        managed: true
+        widgetName: "Forest"
+        widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.green
+        managedCloseAccessibleName: "Close Forest workspace"
+        soulExplanation: "Forest is the AI workspace. Model inventory and residency observations do not grant inference or session authority."
+        prismExplanation: "Green identifies Forest; magenta identifies its workspace. Residency colors report the last local observation."
+        currentSize: root.managedSizeIds[root.chassisLevel]
+        sizeOptions: root.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+        onManagedSizeRequested: level => root.requestChassisSize(level)
+        onManagedCloseRequested: root.menuOpen = false
+        managedHeaderExtrasItem: forestHeaderExtras
         Keys.onEscapePressed: function(event) {
             if (root.modelPopupOpen)
                 root.modelPopupOpen = false;
@@ -495,7 +510,7 @@ PanelWindow {
                 root.diagnosticsOpen = false;
             else if (root.workshopOpen)
                 root.workshopOpen = false;
-            else if (!forestChrome.dismissMenus())
+            else if (!forestFrame.dismissMenus())
                 root.menuOpen = false;
             event.accepted = true;
         }
@@ -509,31 +524,9 @@ PanelWindow {
             height: 56
         }
 
-        WindowPanelFrame {
-            id: forestChrome
-            anchors.fill: parent
-            z: 100
-            fillVisible: false
-            borderVisible: false
-            glowVisible: false
-            managed: true
-            widgetName: "Forest"
-            widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
-            managedHeadingColor: Colors.magenta
-            managedDividerColor: Colors.green
-            managedCloseAccessibleName: "Close Forest workspace"
-            soulExplanation: "Forest is the AI workspace. Model inventory and residency observations do not grant inference or session authority."
-            prismExplanation: "Green identifies Forest; magenta identifies its workspace. Residency colors report the last local observation."
-            currentSize: root.managedSizeIds[root.chassisLevel]
-            sizeOptions: root.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
-            onManagedSizeRequested: level => root.requestChassisSize(level)
-            onManagedCloseRequested: root.menuOpen = false
-            managedHeaderExtrasItem: forestHeaderExtras
-        }
-
         Row {
             id: forestHeaderExtras
-            parent: forestChrome.managedHeaderExtrasHost
+            parent: forestFrame.managedHeaderExtrasHost
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             width: implicitWidth
             height: 32

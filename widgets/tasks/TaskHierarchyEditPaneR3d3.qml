@@ -61,6 +61,7 @@ Item {
                 ]
                 ActionButton {
                     required property var modelData
+                    objectName: "edit-" + modelData.id
                     width: Math.max(0,(parent.width-9)/4)
                     height: 26
                     label: modelData.label
@@ -80,6 +81,7 @@ Item {
             border.color: titleInput.activeFocus ? Colors.magenta : Colors.cyan
             TextInput {
                 id: titleInput
+                objectName: "hierarchyEditTitle"
                 anchors.fill: parent
                 anchors.margins: 4
                 color: Colors.magenta
@@ -109,6 +111,7 @@ Item {
             ActionButton {
                 width: 70
                 height: 26
+                objectName: "reviewHierarchyEdit"
                 label: "REVIEW"
                 accentColor: Colors.yellow
                 available: root.context !== null

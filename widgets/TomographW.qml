@@ -48,8 +48,8 @@ PanelWindow {
     }
     readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 420
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
-    readonly property int targetWidth: chassisLevel === "compact" ? 420 : chassisLevel === "expanded" ? 800 : viewportWidth
-    readonly property int targetHeight: chassisLevel === "compact" ? 360 : chassisLevel === "expanded" ? 720 : viewportHeight
+    readonly property int targetWidth: chassisLevel === "compact" ? 560 : chassisLevel === "expanded" ? 800 : viewportWidth
+    readonly property int targetHeight: chassisLevel === "compact" ? 460 : chassisLevel === "expanded" ? 720 : viewportHeight
     function toggle() { menuOpen = !menuOpen }
     readonly property var catalogRows: Catalog.entries()
     property string voiceState: ""
@@ -95,20 +95,16 @@ PanelWindow {
     property bool resourcesView: false
     property var resourceReader: null
     property bool resourceStartSelf: false
-    function openServiceActivity(id) {
-        const link=Catalog.evidenceLinks(id).activity;
-        if (!link) return;
-        selectHistoryFilter(link);
-        resourcesView=false;
-        historyView=true;
+    function chooseSubject(id) {
+        if (id !== "" && id !== "tomograph-self" && !Catalog.find(id)) return;
+        selectedServiceId = id;
+        selectHistoryFilter(id === "" || id === "tomograph-self" ? "ALL" : Catalog.evidenceLinks(id).activity || "ALL");
     }
-    function openServiceResources(id) {
-        if (Catalog.evidenceLinks(id).resource!=="mini-history-bank") return;
-        resourceStartSelf=false;
-        historyView=false;
-        resourcesView=true;
+    function chooseMode(mode) {
+        historyView = mode === "ACTIVITY";
+        resourcesView = mode === "RESOURCES";
     }
-    property bool timelineView: false
+    property bool timelineView: true
     function selectHistorySequence(sequence) {
         const event=History.eventAt(activityBank,sequence);
         if(event && History.matches(event,historyFilter)) {
@@ -214,20 +210,17 @@ PanelWindow {
     onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
     onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
     property string selectedServiceId: ""
-    property string selectedDomain: "ALL"
-    readonly property var catalogDomains: Catalog.domains(catalogRows)
-    readonly property var filteredRows: Catalog.filter(catalogRows, selectedDomain)
-    function selectDomain(domain) {
-        if (catalogDomains.indexOf(domain) < 0 || selectedDomain === domain) return;
-        selectedDomain = domain;
-        selectedServiceId = "";
-        catalogPane.flickable.contentY = 0;
+    readonly property var selectedService: Catalog.find(selectedServiceId)
+    readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
+    readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
+    function observationText(modelData) {
+        return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded);
     }
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }
     margins { bottom: root.effectiveBottom; left: root.effectiveLeft }
-    implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 30 : 420))
-    implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 165 : 360))
+    implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 30 : 560))
+    implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 165 : 460))
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -269,48 +262,128 @@ PanelWindow {
         onManagedLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
         onManagedCloseRequested: root.menuOpen = false
         managedBodyItem: tomographBody
-        Column {
+        Item {
             id: tomographBody
             parent: panel.managedBodyHost
             anchors.fill: parent
-            spacing: 10
+            clip: true
             Row {
+                id: modeRail
+                anchors.top: parent.top
                 width: parent.width
-                height: 30
-                spacing: 6
-                ActionButton {
-                    width: (parent.width-12)/3; height: 30
-                    label: "SERVICES"
-                    selected: !root.historyView && !root.resourcesView
-                    onLeftClicked: { root.historyView=false; root.resourcesView=false; }
-                }
-                ActionButton {
-                    width: (parent.width-12)/3; height: 30
-                    label: "ACTIVITY"
-                    selected: root.historyView
-                    onLeftClicked: { root.resourcesView=false; root.historyView=true; }
-                }
-                ActionButton {
-                    width: (parent.width-12)/3; height: 30
-                    label: "RESOURCES"
-                    selected: root.resourcesView
-                    onLeftClicked: { root.historyView=false; root.resourcesView=true; }
+                height: 48
+                spacing: 5
+                Repeater {
+                    model: [{label:"SERVICES",icon:"▣"},{label:"ACTIVITY",icon:"∿"},{label:"RESOURCES",icon:"▤"}]
+                    delegate: ModeButton {
+                        required property var modelData
+                        width: Math.max(0,(modeRail.width-10)/3)
+                        height: modeRail.height
+                        iconText: modelData.icon
+                        labelText: modelData.label
+                        selected: modelData.label === (root.historyView ? "ACTIVITY" : root.resourcesView ? "RESOURCES" : "SERVICES")
+                        onTriggered: root.chooseMode(modelData.label)
+                    }
                 }
             }
-            Loader {
-                width: parent.width
-                height: Math.max(0,parent.height-y)
-                active: root.menuOpen && root.resourcesView
-                visible: active
-                sourceComponent: TomographResourcePane {
-                    reader: root.resourceReader
-                    selfView: root.resourceStartSelf
-                    selfReader: function() { return History.resourceUsage(root.activityBank); }
+            SectionFrame {
+                id: subjectPane
+                anchors.top: modeRail.bottom
+                anchors.topMargin: 6
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                width: Math.min(176,Math.floor(parent.width*0.35))
+                borderColor: Colors.magenta
+                fillColor: Colors.black
+                inset: 5
+                clipContent: true
+                GohuText {
+                    id: subjectHeader
+                    width: parent.width
+                    height: 20
+                    text: "SUBJECTS"
+                    color: Colors.magenta
+                    font.pixelSize: 12
+                }
+                NeonScrollPaneV2 {
+                    anchors.top: subjectHeader.bottom
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    contentExtent: subjectList.implicitHeight
+                    Column {
+                        id: subjectList
+                        width: Math.max(0,parent.width-22)
+                        spacing: 4
+                        Repeater {
+                            model: root.menuOpen ? root.subjectRows : []
+                            delegate: ActionButton {
+                                required property var modelData
+                                width: subjectList.width
+                                height: 30
+                                label: modelData.label
+                                accentColor: Colors.magenta
+                                selected: root.selectedServiceId === modelData.id
+                                acceptedButtons: Qt.LeftButton
+                                onLeftClicked: root.chooseSubject(modelData.id)
+                            }
+                        }
+                    }
                 }
             }
+            SectionFrame {
+                id: instrumentPane
+                anchors.top: subjectPane.top
+                anchors.bottom: parent.bottom
+                anchors.left: subjectPane.right
+                anchors.leftMargin: 6
+                anchors.right: parent.right
+                borderColor: Colors.cyan
+                fillColor: Colors.black
+                inset: 6
+                clipContent: true
+                GohuText {
+                    id: instrumentTitle
+                    width: parent.width
+                    height: 24
+                    text: root.subjectLabel.toUpperCase()
+                    color: Colors.cyan
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    id: instrumentDivider
+                    anchors.top: instrumentTitle.bottom
+                    width: parent.width
+                    height: 1
+                    color: Colors.cyan
+                }
+                Item {
+                    anchors.top: instrumentDivider.bottom
+                    anchors.topMargin: 5
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    clip: true
+                    Loader {
+                        anchors.fill: parent
+                        active: root.menuOpen && root.resourcesView && (root.selectedServiceId === "kill-store" || root.selectedServiceId === "tomograph-self")
+                        visible: active
+                        sourceComponent: TomographResourcePane {
+                            reader: root.resourceReader
+                            selfView: root.selectedServiceId === "tomograph-self"
+                            subjectLocked: true
+                            selfReader: function() { return History.resourceUsage(root.activityBank); }
+                        }
+                    }
+                    GohuText {
+                        width: parent.width
+                        visible: root.resourcesView && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self"
+                        text: root.selectedServiceId === "" ? "Select Kill Store or Tomograph for structural accounting." : "RESOURCE ACCOUNTING // NOT CONNECTED"
+                        color: Colors.yellow
+                        wrapMode: Text.Wrap
+                    }
             Loader {
                 width: parent.width
-                height: Math.max(0,parent.height-y)
+                height: parent.height
                 active: root.menuOpen && root.historyView
                 visible: active
                 sourceComponent: Component {
@@ -321,32 +394,6 @@ PanelWindow {
                         readonly property var summary: {
                             const revision = root.historySequence;
                             return History.filterSummary(root.activityBank, root.historyFilter);
-                        }
-                        Flickable {
-                            width: parent.width
-                            height: 26
-                            clip: true
-                            flickableDirection: Flickable.HorizontalFlick
-                            boundsBehavior: Flickable.StopAtBounds
-                            contentWidth: historyFilterButtons.implicitWidth
-                            contentHeight: height
-                            Row {
-                                id: historyFilterButtons
-                                spacing: 4
-                                Repeater {
-                                    model: root.historyFilters
-                                    delegate: ActionButton {
-                                        required property string modelData
-                                        width: Math.max(44,modelData.length*7+12)
-                                        height: 26
-                                        label: modelData
-                                        accentColor: Colors.cyan
-                                        selected: root.historyFilter===modelData
-                                        acceptedButtons: Qt.LeftButton
-                                        onLeftClicked: root.selectHistoryFilter(modelData)
-                                    }
-                                }
-                            }
                         }
                         Row {
                             width: parent.width
@@ -373,7 +420,7 @@ PanelWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             active: !root.timelineView
                             visible: active
-                            width: Math.max(0,Math.min(parent.width,parent.height-150))
+                            width: Math.max(0,Math.min(parent.width,parent.height-110))
                             height: width
                             sourceComponent: TomographActivityDial {
                                 count: root.historyCount
@@ -389,7 +436,7 @@ PanelWindow {
                             active: root.timelineView
                             visible: active
                             width: parent.width
-                            height: Math.max(0,parent.height-150)
+                            height: Math.max(0,parent.height-110)
                             sourceComponent: TomographActivityTimeline {
                                 model: {
                                     const revision=root.historySequence;
@@ -404,14 +451,14 @@ PanelWindow {
                             height: 28
                             spacing: 4
                             ActionButton {
-                                width: 44; height: 28
+                                width: Math.min(36,parent.width*0.18); height: 28
                                 label: "<"
                                 accentColor: Colors.yellow
                                 enabled: activityPage.summary.count > 0 && (!root.selectedEvent || root.selectedEvent.sequence > activityPage.summary.first)
                                 onLeftClicked: root.stepHistory(-1)
                             }
                             GohuText {
-                                width: Math.max(0,parent.width-44-44-74-12)
+                                width: Math.max(0,parent.width-2*Math.min(36,parent.width*0.18)-Math.min(64,parent.width*0.30)-12)
                                 height: 28
                                 text: root.selectedEvent ? "#" + root.selectedEvent.sequence : "--"
                                 color: Colors.yellow
@@ -420,14 +467,14 @@ PanelWindow {
                                 font.pixelSize: 12
                             }
                             ActionButton {
-                                width: 44; height: 28
+                                width: Math.min(36,parent.width*0.18); height: 28
                                 label: ">"
                                 accentColor: Colors.yellow
                                 enabled: activityPage.summary.count > 0 && (!root.selectedEvent || root.selectedEvent.sequence < activityPage.summary.last)
                                 onLeftClicked: root.stepHistory(1)
                             }
                             ActionButton {
-                                width: 74; height: 28
+                                width: Math.min(64,parent.width*0.30); height: 28
                                 label: "LATEST"
                                 accentColor: Colors.cyan
                                 enabled: activityPage.summary.count > 0
@@ -447,105 +494,60 @@ PanelWindow {
                     }
                 }
             }
-            GohuText {
-                width: parent.width
-                visible: !root.historyView && !root.resourcesView
-                text: root.filteredRows.length + "/" + root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY"
-                color: Colors.cyan
-                font.pixelSize: 12
-            }
-            Flickable {
-                visible: !root.historyView && !root.resourcesView
-                width: parent.width
-                height: 30
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.HorizontalFlick
-                contentWidth: domainButtons.implicitWidth
-                contentHeight: height
-                Row {
-                    id: domainButtons
-                    spacing: 5
-                    Repeater {
-                        model: root.menuOpen && !root.historyView && !root.resourcesView ? root.catalogDomains : []
-                        delegate: ActionButton {
-                            required property string modelData
-                            width: Math.max(48, modelData.length * 8 + 16)
-                            height: 28
-                            label: modelData.toUpperCase()
-                            accentColor: Colors.cyan
-                            selected: root.selectedDomain === modelData
-                            acceptedButtons: Qt.LeftButton
-                            onLeftClicked: root.selectDomain(modelData)
-                        }
-                    }
-                }
-            }
-            NeonScrollPaneV2 {
-                id: catalogPane
-                visible: !root.historyView && !root.resourcesView
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                contentExtent: catalogContent.implicitHeight
-                Column {
-                    id: catalogContent
-                    width: Math.max(0, parent.width - 24)
-                    spacing: 6
-                    Repeater {
-                        model: root.menuOpen && !root.historyView && !root.resourcesView ? root.filteredRows : []
-                        delegate: Column {
-                            required property var modelData
-                            readonly property var evidence: Catalog.evidenceLinks(modelData.id)
-                            width: catalogContent.width
-                            spacing: 4
-                            ActionButton {
+
+                    NeonScrollPaneV2 {
+                        id: detailPane
+                        anchors.fill: parent
+                        visible: !root.historyView && !root.resourcesView
+                        contentExtent: detailContent.implicitHeight
+                        Column {
+                            id: detailContent
+                            width: Math.max(0,parent.width-22)
+                            spacing: 8
+                            GohuText {
                                 width: parent.width
-                                height: 30
-                                label: modelData.label
-                                accentColor: Colors.cyan
-                                selected: root.selectedServiceId === modelData.id
-                                acceptedButtons: Qt.LeftButton
-                                onLeftClicked: root.selectedServiceId =
-                                    selected ? "" : modelData.id
-                            }
-                            Row {
-                                width: parent.width
-                                height: 28
-                                spacing: 4
-                                visible: root.selectedServiceId === modelData.id && (!!evidence.activity || !!evidence.resource)
-                                ActionButton {
-                                    visible: !!evidence.activity
-                                    width: (parent.width-4)/2; height: 28
-                                    label: "ACTIVITY"
-                                    accentColor: Colors.cyan
-                                    acceptedButtons: Qt.LeftButton
-                                    onLeftClicked: root.openServiceActivity(modelData.id)
-                                }
-                                ActionButton {
-                                    visible: !!evidence.resource
-                                    width: (parent.width-4)/2; height: 28
-                                    label: "RESOURCES"
-                                    accentColor: Colors.magenta
-                                    acceptedButtons: Qt.LeftButton
-                                    onLeftClicked: root.openServiceResources(modelData.id)
-                                }
+                                visible: !root.selectedService
+                                text: root.selectedServiceId === "" ? root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY" : "SESSION-LOCAL OBSERVATION HISTORY"
+                                color: Colors.cyan
+                                wrapMode: Text.Wrap
                             }
                             GohuText {
                                 width: parent.width
-                                visible: root.selectedServiceId === modelData.id
+                                visible: !root.selectedService
+                                text: root.historyCount + " / 256 retained events"
+                                color: Colors.magenta
                                 wrapMode: Text.Wrap
-                                textFormat: Text.PlainText
-                                color: Colors.white
-                                font.pixelSize: 12
-                                text: modelData.domain + " // " + modelData.kind
-                                    + "\nID // " + modelData.id
-                                    + "\nSOURCE // " + modelData.source
-                                    + "\nOWNER // " + modelData.owner
-                                    + "\n" + modelData.detail + "\nRELATIONSHIPS // " + Catalog.relationshipText(modelData)
-                                    + "\nDEFINED // SOURCE VERIFIED"
-                                    + "\nACTIVITY HISTORY // " + (evidence.activity || "NOT CONNECTED")
-                                    + "\nRESOURCE ACCOUNTING // " + (evidence.resource || "NOT CONNECTED")
-                                    + "\n" + Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded)
+                            }
+                            Repeater {
+                                model: root.selectedService ? root.observationText(root.selectedService).split("\n").concat([
+                                    "DOMAIN // " + root.selectedService.domain,
+                                    "KIND // " + root.selectedService.kind,
+                                    "OWNER // " + root.selectedService.owner,
+                                    "DETAIL // " + root.selectedService.detail,
+                                    "RELATIONSHIPS // " + Catalog.relationshipText(root.selectedService),
+                                    "SOURCE // " + root.selectedService.source,
+                                    "RESOURCE ACCOUNTING // " + (Catalog.evidenceLinks(root.selectedService.id).resource || "NOT CONNECTED")
+                                ]) : []
+                                delegate: Column {
+                                    required property string modelData
+                                    width: detailContent.width
+                                    spacing: 3
+                                    GohuText {
+                                        width: parent.width
+                                        text: modelData.split(" // ")[0]
+                                        color: Colors.magenta
+                                        font.pixelSize: 11
+                                        wrapMode: Text.Wrap
+                                    }
+                                    GohuText {
+                                        width: parent.width
+                                        text: modelData.split(" // ").slice(1).join(" // ")
+                                        color: Colors.cyan
+                                        font.pixelSize: 12
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Rectangle { width: parent.width; height: 1; color: Colors.dark }
+                                }
                             }
                         }
                     }

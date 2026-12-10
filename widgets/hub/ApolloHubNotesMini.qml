@@ -48,6 +48,13 @@ Item {
     }
     onTodoStoreChanged: {pendingTaskTransfer=null;taskTransferFeedback="";}
     onOpenedIdChanged: taskTransferFeedback=""
+    // Escape all user text before applying presentation-only punctuation spans.
+    function noteRowMarkup(value) {
+        return String(value).split(/([!-/:-@[-`{-~\u2000-\u206f\u2e00-\u2e7f]+)/).map(function(part,index) {
+            const safe=part.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            return index%2 ? '<font color="'+Colors.white+'">'+safe+'</font>' : safe;
+        }).join("");
+    }
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
@@ -1080,12 +1087,23 @@ Item {
                 contentGlowEnabled: false
                 idleFillColor: Colors.black
                 idleBorderWidth: 0
-                hoverBorderWidth: 1
+                hoverBorderWidth: 0
+                pressedBorderWidth: 0
+                hoverFillColor: Colors.yellow
+                secondaryHoverFillColor: Colors.yellow
                 onLeftClicked: {
                     if (modelData.kind === "folder") notesMini.navigateFolder(modelData.id);
                     else notesMini.openNote(modelData);
                 }
 
+                Rectangle {
+                    anchors.top: parent.top
+                    width: parent.width; height: 1; color: Colors.cyan
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width; height: 1; color: Colors.cyan
+                }
                 Column {
                     anchors {
                         fill: parent
@@ -1099,10 +1117,10 @@ Item {
                                 : notesMini.densityLevel === 2 ? 19 : 14
                         font.pixelSize: notesMini.densityLevel === 3 ? 15
                                         : notesMini.densityLevel === 2 ? 13 : 11
-                        color: Colors.white
+                        color: noteRow.hovered ? Colors.orange : Colors.magenta
                         elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: (noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || "")
+                        textFormat: Text.StyledText
+                        text: notesMini.noteRowMarkup((noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || ""))
                     }
                     GohuText {
                         width: parent.width
@@ -1110,11 +1128,11 @@ Item {
                                 : notesMini.densityLevel === 2 ? 15 : 12
                         font.pixelSize: notesMini.densityLevel === 3 ? 12
                                         : notesMini.densityLevel === 2 ? 10 : 9
-                        color: Colors.white
-                        opacity: 0.85
+                        color: Colors.orange
+                        opacity: 1.0
                         elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: ((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || "")
+                        textFormat: Text.StyledText
+                        text: notesMini.noteRowMarkup(((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || ""))
                     }
                 }
             }
@@ -1207,6 +1225,7 @@ Item {
                 softGlowEnabled: false
                 labelPixelSize: 10
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
+                accentColor: Colors.red
                 available: notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.exitEditor()
             }
@@ -1224,6 +1243,7 @@ Item {
             ActionButton {
                 width: 65; height: parent.height
                 label: notesMini.previewMode ? "SOURCE" : "READ"
+                accentColor: Colors.magenta
                 available: !notesMini.visualSectionOpen && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: {
                     bodyInput.focus = false;
@@ -1242,7 +1262,7 @@ Item {
             }
             ActionButton {
                 width: 72; height: parent.height
-                label: "EXPORT MD"
+                label: "EXPORT MD"; accentColor: Colors.blue
                 labelPixelSize: 9
                 available: notesMini.pendingAction === "" && !notesMini.fileBusy && notesMini.bodyValid
                 onLeftClicked: notesMini.chooseFile("export")
@@ -1270,7 +1290,7 @@ Item {
             ActionButton {
                 width: 64; height: parent.height
                 label: notesMini.moveOpen ? "BACK" : "MOVE"
-                accentColor: Colors.yellow
+                accentColor: notesMini.moveOpen ? Colors.red : Colors.yellow
                 available: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
                 onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
             }
@@ -1283,6 +1303,7 @@ Item {
             ActionButton {
                 width: 65; height: parent.height
                 label: notesMini.linksOpen ? "BACK" : "LINKS"
+                accentColor: notesMini.linksOpen ? Colors.red : Colors.cyan
                 available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.metadataOpen && !notesMini.moveOpen
                 onLeftClicked: { if (notesMini.linksOpen) notesMini.linksOpen = false; else notesMini.beginLinks(); }
             }
@@ -1346,13 +1367,13 @@ Item {
             }
             ActionButton {
                 visible: !notesMini.previewMode
-                width: 51; height: 24; label: "UNDO"; accentColor: Colors.yellow; labelPixelSize: 10
+                width: 51; height: 24; label: "UNDO"; accentColor: Colors.red; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canUndo
                 onLeftClicked: { bodyInput.undo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
             ActionButton {
                 visible: !notesMini.previewMode
-                width: 51; height: 24; label: "REDO"; accentColor: Colors.yellow; labelPixelSize: 10
+                width: 51; height: 24; label: "REDO"; accentColor: Colors.green; labelPixelSize: 10
                 available: notesMini.writable && bodyInput.canRedo
                 onLeftClicked: { bodyInput.redo(); bodyInput.forceActiveFocus(); notesMini.discardArmed = false; notesMini.deleteArmed = false; notesMini.feedback = ""; }
             }
@@ -1525,6 +1546,7 @@ Item {
             ActionButton {
                 width: parent.width; height: 30
                 label: notesMini.discardArmed ? "DISCARD" : "BACK"
+                accentColor: Colors.red
                 available: notesMini.pendingAction === ""
                 onLeftClicked: notesMini.closeMetadata()
             }
@@ -1677,7 +1699,7 @@ Item {
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
-                label: "RELOAD"; accentColor: Colors.green
+                label: "RELOAD"; accentColor: Colors.yellow
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
                            && notesMini.pendingAction === "" && !notesMini.fileBusy

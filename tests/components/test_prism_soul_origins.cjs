@@ -183,7 +183,7 @@ test("local knowledge is explicitly opened and separated from creator commentary
     assert.match(reader, /label: "DOCUMENTS"\s+visible: reader\.subjectId === "artifact"/);
     assert.match(library, /Quickshell\.shellPath\("services\/knowledge\/snapshot\.py"\)/);
     assert.match(library, /start\("read", \["--snapshot", snapshotPath, doc\.id\]\)/);
-    assert.match(library, /textFormat: Text\.PlainText/);
+    assert.match(library, /textFormat: library\.formattedView \? TextEdit\.RichText : TextEdit\.PlainText/);
     assert.match(library, /if \(!busy \|\| !streamDone \|\| !exitDone \|\| !errorDone\) return/);
     assert.match(library, /if \(!visible \|\| discarded\)/);
     assert.doesNotMatch(library, /Component\.onCompleted|XMLHttpRequest|start\("build"/);
@@ -194,7 +194,7 @@ test("knowledge diagnostics reuse Soul and retain bounded error details", () => 
     assert.match(library, /SoulButton\s*\{[\s\S]*?id: diagnosticSoul/);
     assert.match(library, /diagnosticsOpen: diagnosticSoul\.informationOpen/);
     assert.match(library, /SoulPopup\s*\{[\s\S]*?id: diagnostics/);
-    assert.match(library, /text: library\.body/);
+    assert.match(library, /text: library\.formattedView \? library\.formattedBody : library\.body/);
     assert.match(library, /onCloseRequested: diagnosticSoul\.dismissInformation\(\)/);
     assert.doesNotMatch(library, /text: library\.diagnosticsOpen \? library\.diagnosticText\(\) : library\.body/);
     assert.match(library, /Quickshell\.env\("XDG_DATA_HOME"\)/);
@@ -204,4 +204,19 @@ test("knowledge diagnostics reuse Soul and retain bounded error details", () => 
     assert.match(library, /library\.errorOutput = String\(text \|\| ""\)\.slice\(0, 4096\)/);
     assert.match(library, /receivedBytes = byteCount\(output\)/);
     assert.match(library, /resolvedPath = snapshotPath/);
+});
+
+
+test("knowledge presentation uses shared inert formatter and preserves exact source", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library, /import "\.\.\/services\/hub\/ApolloHubNotesPolicy\.js" as NotesPolicy/);
+    assert.match(library, /visible && !rawSource && integrity === "VERIFIED BY SNAPSHOT READER"/);
+    assert.match(library, /NotesPolicy\.knowledgeMarkdownPreview\(body\)/);
+    assert.match(library, /formattedBody !== null/);
+    assert.match(library, /readOnly: true\s+selectByMouse: true/);
+    assert.match(library, /label: library\.rawSource \? "FORMATTED" : "RAW SOURCE"/);
+    assert.match(library, /contentExtent: prose\.contentHeight/);
+    assert.doesNotMatch(library, /boundedMarkdownPreview|onLinkActivated|openUrlExternally|FileView\s*\{/);
+    const toggle = library.slice(library.indexOf("    function toggleSource("), library.indexOf("    property string status:"));
+    assert.doesNotMatch(toggle, /\bbody\s*=|\bstart\(|worker\./);
 });

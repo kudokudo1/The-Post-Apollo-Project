@@ -567,6 +567,12 @@ PanelWindow {
     function collapseChassis() {
         chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1, "finance");
     }
+    function requestChassisLevel(level) {
+        if (!menuOpen || FinanceChassisPolicy.financeLevels.indexOf(level) < 0 || level === chassisLevel) return false;
+        chassisLevel = level;
+        keyboardOwnershipRequested();
+        return true;
+    }
     function toggle() {
         menuOpen = !menuOpen;
     }
@@ -802,7 +808,7 @@ PanelWindow {
         onActivated: {
             if (root.diagnosticsOpen)
                 root.diagnosticsOpen = false;
-            else
+            else if (!financeFrame.dismissMenus())
                 root.menuOpen = false;
         }
     }
@@ -832,159 +838,97 @@ PanelWindow {
             }
         }
 
-        // Header stays independent from the main and budget-mode rails.
-        Rectangle {
-            id: financeHeader
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 56
-            // Same actual surface as FinanceW, without an extra tint.
-            color: "transparent"
-
-            GohuText {
-                anchors.left: parent.left
-                anchors.leftMargin: 14
+        managed: true
+        widgetName: "FINANCE"
+        widgetHeading: "FINANCE // " + root.mainModeName().toUpperCase()
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Finance workspace. The header controls presentation and read-only refresh; financial actions remain in their existing reviewed views."
+        prismExplanation: "Omnitrix green identifies Finance. Magenta identifies the active mode; the feed badge reports the existing source state. Yellow identifies reload and diagnostics."
+        currentSize: root.chassisLevel
+        sizeOptions: FinanceChassisPolicy.financeLevels.map(level => ({
+            id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
+        }))
+        onManagedSizeRequested: level => root.requestChassisLevel(level)
+        reloadSupported: true
+        reloadAvailable: root.headerReloadAvailable
+        managedReloadColor: Colors.yellow
+        managedReloadAccessibleName: root.selectedMainMode === "market"
+                     || (root.selectedMainMode === "research" && root.researchTool === "sec")
+                     ? "Resync visible public Finance data"
+                     : "Refresh visible local Finance data"
+        onManagedReloadRequested: root.refreshFinanceVisibleSource()
+        onManagedCloseRequested: root.menuOpen = false
+        managedHeaderExtrasItem: financeHeaderExtras
+        Item {
+            id: financeHeaderExtras
+            parent: financeFrame.managedHeaderExtrasHost
+            anchors.fill: parent
+            implicitWidth: financeHeaderRow.implicitWidth
+            Row {
+                id: financeHeaderRow
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: financeDiagnosticsButton.left
-                anchors.rightMargin: 8
-                text: "FINANCE // " + root.mainModeName().toUpperCase()
-                font.pixelSize: 17
-                font.bold: true
-                color: Colors.magenta
-                elide: Text.ElideRight
-            }
-
-            // Same M6c DIAG/BACK dock control as Weather Station.
-            // No diagnostic fetch and no extra service owner.
-            DiagnosticsDockButton {
-                id: financeDiagnosticsButton
-                anchors.right: financeResizeCube.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                diagnosticsOpen: root.diagnosticsOpen
-                available: root.menuOpen && !transactionDraftPane.open
-                onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
-            }
-
-            // Size controls stay inside FinanceW; they never open another app.
-            // They only update the window geometry, not financial or edit state.
-            // Tesseract replaces the former down/up (or narrow/widen) pair:
-            // left click / wheel up = grow (+1), right click / wheel down =
-            // shrink (-1), each gated by that direction's former limit.
-            ResizeCubeButton {
-                id: financeResizeCube
-                anchors.right: financeFeedIndicator.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                managementEnabled: true
-                readonly property bool canShrink: root.chassisLevel !== "compact"
-                readonly property bool canGrow: root.chassisLevel !== "fullscreen"
-                available: canShrink || canGrow
-                onResizeStepRequested: (delta) => {
-                    if (delta > 0 && canGrow) {
-                        root.expandChassis();
-                        root.keyboardOwnershipRequested();
-                    } else if (delta < 0 && canShrink) {
-                        root.collapseChassis();
-                        root.keyboardOwnershipRequested();
+                spacing: 7
+                DiagnosticsDockButton {
+                    id: financeDiagnosticsButton
+                    diagnosticsOpen: root.diagnosticsOpen
+                    available: root.menuOpen && !transactionDraftPane.open
+                    onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
+                }
+                Rectangle {
+                    id: financeFeedIndicator
+                    width: 68
+                    height: 26
+                    y: 3
+                    color: Colors.dark
+                    border.width: 1
+                    border.color: root.feedBorderColor
+    
+                    RectangularShadow {
+                        anchors.fill: parent
+                        z: -1
+                        spread: 4
+                        opacity: root.menuOpen ? 0.54 : 0
+                        color: root.feedBorderColor
+                    }
+    
+                    GohuText {
+                        id: financeFeedText
+                        anchors.centerIn: parent
+                        text: root.feedStatus
+                        font.pixelSize: 9
+                        color: root.feedStatusColor
+                        textFormat: Text.PlainText
+                    }
+                    SafeDropShadow {
+                        anchors.fill: financeFeedText
+                        safeSource: financeFeedText
+                        requestedVisible: root.menuOpen
+                        horizontalOffset: 0
+                        verticalOffset: 0
+                        radius: 6
+                        samples: 9
+                        opacity: 0.82
+                        color: root.feedStatusColor
+                        transparentBorder: true
                     }
                 }
             }
-
-            // Git/Hospital-style source badge, constrained to the header.
-            // Always tells the truth for the currently selected view.
-            Rectangle {
-                id: financeFeedIndicator
-                width: 68
-                height: 26
-                anchors.right: financeHeaderReloadButton.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                color: Colors.dark
-                border.width: 1
-                border.color: root.feedBorderColor
-
-                RectangularShadow {
-                    anchors.fill: parent
-                    z: -1
-                    spread: 4
-                    opacity: root.menuOpen ? 0.54 : 0
-                    color: root.feedBorderColor
-                }
-
-                GohuText {
-                    id: financeFeedText
-                    anchors.centerIn: parent
-                    text: root.feedStatus
-                    font.pixelSize: 9
-                    color: root.feedStatusColor
-                    textFormat: Text.PlainText
-                }
-                SafeDropShadow {
-                    anchors.fill: financeFeedText
-                    safeSource: financeFeedText
-                    requestedVisible: root.menuOpen
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 6
-                    samples: 9
-                    opacity: 0.82
-                    color: root.feedStatusColor
-                    transparentBorder: true
-                }
-            }
-
-            // Live public feed = read-only resync; saved crawl/budget =
-            // local refresh. Never import, transfer, submit or reset drafts.
-            ReloadButton {
-                id: financeHeaderReloadButton
-                anchors.right: closeButton.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                semanticColor: Colors.yellow
-                hoverSurfaceColor: Colors.orange
-                available: root.headerReloadAvailable
-                Accessible.name: root.selectedMainMode === "market"
-                                 || (root.selectedMainMode === "research"
-                                     && root.researchTool === "sec")
-                                 ? "Resync visible public Finance data"
-                                 : "Refresh visible local Finance data"
-                onReloadRequested: root.refreshFinanceVisibleSource()
-            }
-
-            // Finance is the first visual pilot of the shared 17:16 ×.
-            // Preserve the existing status gap and header placement; only
-            // presentation/input comes from the reusable CloseButton.
-            CrossCloseButton {
-                id: closeButton
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: "Close Finance window"
-                onCloseRequested: root.menuOpen = false
-            }
         }
 
-        Rectangle {
-            id: headerDivider
-            anchors.top: financeHeader.bottom
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            height: 2
-            color: Colors.cyan
-        }
-
+        managedBodyItem: financeBody
+        Item {
+            id: financeBody
+            parent: financeFrame.managedBodyHost
+            anchors.fill: parent
         // MAIN MODE: AppControl's borderless, centered icon/label column.
         // All ten positions share one rail centerline; later slots are inert.
         Column {
             id: mainModeRail
-            anchors.top: headerDivider.bottom
-            anchors.topMargin: 10
+            anchors.top: parent.top
+            anchors.topMargin: 0
             anchors.left: parent.left
-            anchors.leftMargin: 6
+            anchors.leftMargin: 0
             width: 102
             spacing: 8
 
@@ -1151,7 +1095,7 @@ PanelWindow {
             id: mainRailDivider
             anchors.left: mainModeRail.right
             anchors.leftMargin: 6
-            anchors.top: headerDivider.bottom
+            anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 2
             color: Colors.omnitrix
@@ -1175,7 +1119,7 @@ PanelWindow {
 
         Item {
             id: workArea
-            anchors.top: headerDivider.bottom
+            anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.left: mainRailDivider.right
             anchors.right: parent.right
@@ -2679,6 +2623,7 @@ Row {
                     onCloseRequested: root.diagnosticsOpen = false
                 }
             }
+        }
         }
     }
 }

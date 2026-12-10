@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "../../components"
 import "NoteKnowledgeGraphPolicy.js" as GraphPolicy
 
@@ -34,7 +35,8 @@ Item {
         width: parent.width
         height: 24
         spacing: 6
-        GohuText {
+        GohuText { id: glowLabel1; layer.enabled: glowLabel1.visible && glowLabel1.width > 0 && glowLabel1.height > 0 && glowLabel1.width <= 1024 && glowLabel1.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel1.color === Colors.white ? Colors.cyan : glowLabel1.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
             width: Math.max(0,parent.width-110)
             height: parent.height
             verticalAlignment: Text.AlignVCenter
@@ -44,6 +46,10 @@ Item {
             font.pixelSize: 11
         }
         ActionButton {
+            contentGlowRadius: VisualLanguage.textHashRadius
+            contentGlowSamples: VisualLanguage.textHashSamples
+            contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+            contentGlowHoverOpacity: VisualLanguage.textHashOpacity
             width: 48; height: parent.height
             label: "PREV"
             labelPixelSize: 9
@@ -51,6 +57,10 @@ Item {
             onLeftClicked: graph.selectNode(GraphPolicy.step(graph.projection.nodes,graph.selectedId,-1),true)
         }
         ActionButton {
+            contentGlowRadius: VisualLanguage.textHashRadius
+            contentGlowSamples: VisualLanguage.textHashSamples
+            contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+            contentGlowHoverOpacity: VisualLanguage.textHashOpacity
             width: 48; height: parent.height
             label: "NEXT"
             labelPixelSize: 9
@@ -123,7 +133,10 @@ Item {
                         }
                         ctx.closePath();
                         ctx.fillStyle=n.points===5?Colors.yellow:Colors.white;
+                        ctx.shadowColor=n.points===5?Colors.orange:Colors.cyan;
+                        ctx.shadowBlur=7;
                         ctx.fill();
+                        ctx.shadowBlur=0;
                         if (active) {ctx.strokeStyle=Colors.cyan;ctx.lineWidth=2;ctx.stroke();}
                         if (active || projected.nodes.length<=12) {
                             ctx.fillStyle=active?Colors.cyan:Colors.white;
@@ -141,7 +154,8 @@ Item {
                 }
             }
         }
-        GohuText {
+        GohuText { id: glowLabel2; layer.enabled: glowLabel2.visible && glowLabel2.width > 0 && glowLabel2.height > 0 && glowLabel2.width <= 1024 && glowLabel2.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel2.color === Colors.white ? Colors.cyan : glowLabel2.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
             anchors.centerIn: parent
             visible: graph.projection.nodes.length===0
             text: "NO CONFIRMED NOTES"
@@ -158,7 +172,8 @@ Item {
         spacing: 4
         Column {
             width: Math.max(0,parent.width-68)
-            GohuText {
+            GohuText { id: glowLabel3; layer.enabled: glowLabel3.visible && glowLabel3.width > 0 && glowLabel3.height > 0 && glowLabel3.width <= 1024 && glowLabel3.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel3.color === Colors.white ? Colors.cyan : glowLabel3.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
                 width: parent.width
                 text: graph.selected ? (graph.selected.points===5?"★ ":"✦ ")+graph.selected.title : "SELECT A STAR"
                 textFormat: Text.PlainText
@@ -166,7 +181,8 @@ Item {
                 color: Colors.white
                 font.pixelSize: 12
             }
-            GohuText {
+            GohuText { id: glowLabel4; layer.enabled: glowLabel4.visible && glowLabel4.width > 0 && glowLabel4.height > 0 && glowLabel4.width <= 1024 && glowLabel4.height <= 512; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: glowLabel4.color === Colors.white ? Colors.cyan : glowLabel4.color; shadowOpacity: 0.84; shadowBlur: 0.5; shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
+
                 width: parent.width
                 text: graph.selected ? (graph.partialGraph?"PAGE // ":"")+"OUT "+graph.outgoing+" // BACKLINKS "+graph.incoming : "DRAG TO PAN // SELECT THEN OPEN"
                 color: Colors.cyan
@@ -175,6 +191,10 @@ Item {
             }
         }
         ActionButton {
+            contentGlowRadius: VisualLanguage.textHashRadius
+            contentGlowSamples: VisualLanguage.textHashSamples
+            contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+            contentGlowHoverOpacity: VisualLanguage.textHashOpacity
             width: 64; height: 30
             label: "OPEN"
             available: graph.canOpen && graph.selected !== null

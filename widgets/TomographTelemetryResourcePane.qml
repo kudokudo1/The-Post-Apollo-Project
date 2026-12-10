@@ -1,0 +1,130 @@
+import QtQuick
+import "../components"
+import "../services/tomograph/ResourceAccounting.js" as Accounting
+
+Item {
+    id: root
+    property var reader: null
+    property var snapshot: ({status:"not-read",usage:null})
+    property string readTime: ""
+    function refresh() {
+        snapshot=Accounting.readTelemetry(reader)
+        readTime=new Date().toLocaleTimeString()
+    }
+    Column {
+        id: header
+        width: parent.width
+        spacing: 4
+        GohuText {
+            width: parent.width
+            text: "PROCESS TELEMETRY // STRUCTURAL COUNTS"
+            color: Colors.orange
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+        }
+        Row {
+            width: parent.width
+            height: 26
+            spacing: 5
+            ActionButton {
+                width: 136; height: 26
+                label: "READ ACCOUNTING"
+                accentColor: Colors.orange
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.refresh()
+            }
+            GohuText {
+                width: Math.max(0,parent.width-141)
+                height: 26
+                text: root.snapshot.status.toUpperCase()+(root.readTime?" // "+root.readTime:"")
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+    NeonScrollPaneV2 {
+        anchors.top: header.bottom
+        anchors.topMargin: 5
+        anchors.bottom: parent.bottom
+        width: parent.width
+        contentExtent: body.implicitHeight
+        Column {
+            id: body
+            width: Math.max(0,parent.width-24)
+            spacing: 5
+            Repeater {
+                model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"CPU++ DETAIL SAMPLER"}]
+                delegate: Column {
+                    id: owner
+                    required property var modelData
+                    readonly property var usage: root.snapshot.usage ? root.snapshot.usage[modelData.id] : null
+                    width: body.width
+                    spacing: 3
+                    GohuText {
+                        width: parent.width
+                        text: owner.modelData.label
+                        color: Colors.magenta
+                        font.pixelSize: 12
+                    }
+                    Repeater {
+                        model: [
+                            ["PROCESS ROWS","rowCount"],
+                            ["SNAPSHOT CPU ENTRIES","snapshotCpuEntries"],
+                            ["SNAPSHOT I/O ENTRIES","snapshotIoEntries"],
+                            ["MINI CPU ENTRIES","miniCpuEntries"],
+                            ["MINI I/O ENTRIES","miniIoEntries"],
+                            ["DETAIL REQUEST FIELDS","detailRequestFields"],
+                            ["DETAIL BASELINE","detailBaselinePresent"]
+                        ]
+                        delegate: Row {
+                            required property var modelData
+                            width: owner.width
+                            GohuText {
+                                width: parent.width*0.68
+                                text: modelData[0]
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width*0.32
+                                text: !owner.usage || owner.usage[modelData[1]]===null ? "--" : typeof owner.usage[modelData[1]]==="boolean" ? (owner.usage[modelData[1]]?"PRESENT":"ABSENT") : String(owner.usage[modelData[1]])
+                                color: Colors.white
+                                font.pixelSize: 11
+                                horizontalAlignment: Text.AlignRight
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: ["snapshot","mini","detail"]
+                        delegate: GohuText {
+                            required property string modelData
+                            readonly property var stream: owner.usage ? owner.usage[modelData] : null
+                            width: owner.width
+                            text: modelData.toUpperCase()+" // "+(!stream ? "--" : !stream.present ? "ABSENT" : "OUT "+(stream.stdoutUnits===null?"--":stream.stdoutUnits)+" / ERR "+(stream.stderrUnits===null?"--":stream.stderrUnits))
+                            color: Colors.orange
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.5 }
+                }
+            }
+            GohuText {
+                width: parent.width
+                text: "STREAM COUNTS // STRING CODE UNITS, NOT BYTES"
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+            GohuText {
+                width: parent.width
+                text: "HEAP / COLLECTOR BUFFER BYTES // UNKNOWN"
+                color: Colors.white
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+}

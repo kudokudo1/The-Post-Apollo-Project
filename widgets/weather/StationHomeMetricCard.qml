@@ -109,54 +109,69 @@ Rectangle {
         }
     }
 
-    // Weather-only compact reading: title/value share a line, while
-    // detail, meter and footer each receive a reserved independent row.
-    Column {
+    // Weather-only: use two columns above a full-width meter/footer.
+    // The right reading spans the title/detail rows, not additional height.
+    Item {
         id: responsiveContents
         visible: card.weatherResponsive && !card.servicesCompact
         anchors.fill: parent
         anchors.margins: 2
-        spacing: 0
         readonly property real textBudget: Math.max(1, height
-            - (card.meterVisible ? 7 : 0)
-            - spacing * ((card.meterVisible ? 1 : 0) + (card.detailText.length ? 1 : 0) + (card.footerText.length ? 1 : 0)))
-        readonly property real lineHeight: Math.floor(textBudget /
-            (1 + (card.detailText.length ? 1 : 0) + (card.footerText.length ? 1 : 0)))
-        Row {
-            width: parent.width
-            height: responsiveContents.lineHeight
-            spacing: 2
-            GohuText {
-                width: Math.max(1,parent.width-responsiveValue.width-parent.spacing
-                    -(card.pinEnabled ? 24 : 0))
-                height: parent.height
-                text: card.title
-                color: card.accentColor
-                font.pixelSize: Math.min(Math.floor(8*card.weatherScale), Math.max(1,height-2))
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-            GohuText {
-                id: responsiveValue
-                width: Math.min(parent.width*0.43, implicitWidth)
-                height: parent.height
-                text: card.valueText
-                color: card.valueColor
-                font.pixelSize: Math.min(Math.floor(10*card.weatherScale),Math.max(1,height-1))
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
+            - (card.meterVisible ? 7 : 0) - (card.footerText.length ? 11 : 0))
+        readonly property real lineHeight: Math.floor(textBudget / 2)
+        readonly property real pinReserve: card.pinEnabled ? 31 : 0
+        readonly property real headerRight: Math.max(0,width-pinReserve)
+        readonly property alias valueItem: responsiveValue
+        readonly property alias titleItem: responsiveTitle
+        readonly property alias detailItem: responsiveDetail
+        readonly property alias footerItem: responsiveFooter
+        readonly property alias meterItem: responsiveMeter
+
+        GohuText {
+            id: responsiveValue
+            x: responsiveContents.headerRight - width
+            y: 0
+            width: Math.min(responsiveContents.headerRight*0.60, implicitWidth)
+            height: responsiveContents.textBudget
+            text: card.valueText
+            color: card.valueColor
+            font.pixelSize: Math.min(20, Math.max(1,height-2))
+            fontSizeMode: Text.Fit
+            minimumPixelSize: 8
+            horizontalAlignment: Text.AlignRight
+            verticalAlignment: Text.AlignTop
+            elide: Text.ElideRight
         }
-        QuietText {
-            width: parent.width
+        GohuText {
+            id: responsiveTitle
+            x: 0
+            y: 0
+            width: Math.max(0,responsiveValue.x-3)
             height: responsiveContents.lineHeight
+            text: card.title
+            color: card.accentColor
+            font.pixelSize: Math.min(Math.floor(8*card.weatherScale), Math.max(1,height-2))
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        GohuText {
+            id: responsiveDetail
+            x: 0
+            y: responsiveTitle.height
+            width: responsiveTitle.width
+            height: responsiveContents.textBudget-y
             visible: text.length > 0
             text: card.detailText
-            font.pixelSize: Math.min(Math.floor(8*card.weatherScale),Math.max(1,height-2))
+            color: Colors.white
+            opacity: 1
+            font.pixelSize: Math.min(9,Math.max(1,height-2))
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         Rectangle {
+            id: responsiveMeter
+            x: 0
+            y: responsiveContents.textBudget
             width: parent.width
             height: 7
             visible: card.meterVisible
@@ -171,12 +186,17 @@ Rectangle {
                 color: card.meterFillColor
             }
         }
-        QuietText {
+        GohuText {
+            id: responsiveFooter
+            x: 0
+            y: responsiveContents.textBudget + (card.meterVisible ? 7 : 0)
             width: parent.width
-            height: responsiveContents.lineHeight
+            height: 11
             visible: text.length > 0
             text: card.footerText
-            font.pixelSize: Math.min(Math.floor(8*card.weatherScale),Math.max(1,height-2))
+            color: Colors.white
+            opacity: 1
+            font.pixelSize: 9
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -240,9 +260,10 @@ Rectangle {
     ActionButton {
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: card.weatherResponsive ? 2 : 5
-        width: card.weatherResponsive ? 22 : 26
-        height: card.weatherResponsive ? Math.min(23,responsiveContents.lineHeight) : 23
+        anchors.margins: 5
+        width: 26
+        height: 23
+        objectName: "home-metric-favorite"
         visible: card.pinEnabled
         available: card.pinAvailable
         selected: card.pinned

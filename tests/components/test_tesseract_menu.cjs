@@ -231,3 +231,17 @@ test("DW6a optional header slots leave the standard header and owner authority i
     for(const n of ["SoulButton","PrismButton","ResizeCubeButton","ReloadButton","CrossCloseButton"])
         assert.equal((c.match(new RegExp("\\b"+n+"\\s*\\{","g"))||[]).length,1);
 });
+
+test("DW6c external header extras retain Finance owner-scoped diagnostics anchor and five size levels",()=>{
+    const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml"), q=file("widgets/FinanceW.qml");
+    assert.match(f,/property Item managedHeaderExtrasItem/);
+    assert.match(f,/externalExtras: panelFrame.managedHeaderExtrasItem/);
+    assert.match(c,/active: !!root.extrasComponent && !root.externalExtras/);
+    assert.match(c,/readonly property Item extrasItem: externalExtrasHost/);
+    assert.match(q,/parent: financeFrame.managedHeaderExtrasHost/);
+    assert.match(q,/financeDiagnosticsButton.mapToItem\(parent,/);
+    assert.match(q,/FinanceChassisPolicy.financeLevels.map/);
+    assert.match(q,/onManagedSizeRequested: level => root.requestChassisLevel\(level\)/);
+    assert.match(q,/onManagedReloadRequested: root.refreshFinanceVisibleSource\(\)/);
+    assert.doesNotMatch(q,/\b(?:ResizeCubeButton|CrossCloseButton|ReloadButton|TesseractMenu)\s*\{/);
+});

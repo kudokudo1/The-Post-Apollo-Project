@@ -116,7 +116,20 @@ ShellRoot {
         repeat: true
         onTriggered: {
             host.ticks++
-            if(host.ticks>80) { host.check(false,"timeout phase "+host.phase);return }
+            if(host.ticks>80) {
+                const tracks=[]
+                host.findCanvases(combiDetail,tracks,"processDetailTraceCanvas")
+                console.error("CPU_P4B_CANVAS_DIAG "+JSON.stringify({
+                    phase:host.phase,paintCount:host.paintCount,beforeScroll:host.beforeScroll,
+                    miniPixels:host.hasPixels(),combiView:graph.combiView,
+                    historyLength:graph.historyValues.length,
+                    series:graph.combiPoints.map(s=>({count:s.points.length,first:s.points[0],last:s.points[s.points.length-1]})),
+                    tracks:tracks.map(surface=>({available:surface.available,visible:surface.visible,
+                        width:surface.width,height:surface.height,pixels:host.hasPixels(surface),
+                        pointCount:surface.parent.points.length,pointArray:Array.isArray(surface.parent.points)}))
+                }))
+                host.check(false,"timeout phase "+host.phase);return
+            }
             switch(host.phase){
             case 0: {
                 const canvases=[]

@@ -264,11 +264,17 @@ Scope {
                 if (Object.prototype.hasOwnProperty.call(map, key)) count++;
             return count;
         }
-        function stream(state) {
-            if (!state) return {present:false, stdoutUnits:0, stderrUnits:0};
+        function stream(state, running, loading) {
+            const lifecycle = {running:running, loading:loading,
+                stdoutDone:state ? state.stdoutDone : null,
+                stderrDone:state ? state.stderrDone : null,
+                exited:state ? state.exited : null,
+                expired:state ? state.expired : null};
+            if (!state) return {present:false, stdoutUnits:0, stderrUnits:0, lifecycle:lifecycle};
             return {present:true,
                 stdoutUnits:typeof state.stdout === "string" ? state.stdout.length : null,
-                stderrUnits:typeof state.stderr === "string" ? state.stderr.length : null};
+                stderrUnits:typeof state.stderr === "string" ? state.stderr.length : null,
+                lifecycle:lifecycle};
         }
         return {
             rowCount:Array.isArray(rows) ? rows.length : null,
@@ -278,9 +284,9 @@ Scope {
             miniIoEntries:entries(miniIoSamples),
             detailBaselinePresent:detailSourceBaseline !== null,
             detailRequestFields:entries(detailProbeRequest),
-            snapshot:stream(snapshotSettlement),
-            mini:stream(miniSettlement),
-            detail:stream(detailSettlement),
+            snapshot:stream(snapshotSettlement,snapshotProcess.running,snapshotLoading),
+            mini:stream(miniSettlement,miniProbeProcess.running,miniProbeLoading),
+            detail:stream(detailSettlement,detailProbeProcess.running,detailProbeLoading),
             heapBytes:null, collectorBufferBytes:null
         };
     }

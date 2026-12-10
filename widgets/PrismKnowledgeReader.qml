@@ -23,10 +23,40 @@ Item {
     property string body: ""
     property bool rawSource: false
     property bool outlineOpen: false
+    property bool searchOpen: false
+    property var searchResults: []
+    property string searchStatus: "ENTER QUERY // SEARCH"
+    property string requestedQuery: ""
+    property int pendingSearchLine: 0
+    function toggleSearch() {
+        if (busy || worker.running) return;
+        searchOpen = !searchOpen;
+        outlineOpen = false;
+        navigation.flickable.cancelFlick();
+        navigation.flickable.contentY = 0;
+    }
+    function submitSearch() {
+        const query = searchField.text.trim();
+        if (!searchOpen || busy || worker.running || !visible || !query || query.length > 120 || /[\\x00-\\x1f\\x7f]/.test(query)) return;
+        rememberPosition();
+        ++readingEpoch;
+        body = ""; selectedId = ""; revision = ""; rawSource = false;
+        searchResults = []; pendingSearchLine = 0; requestedQuery = query;
+        searchStatus = "VERIFYING LOCAL SOURCES";
+        start("search", ["--snapshot", snapshotPath, "--scope", rules ? "rules" : "soul", "--query=" + query]);
+    }
+    function openSearchResult(row) {
+        if (!searchOpen || busy || worker.running || !searchResults.some(r => r.id === row.id && r.revision === row.revision && r.line === row.line)) return;
+        // Catalog is the current manifest projection; load it explicitly first.
+        const doc = documents.find(d => d.id === row.id && d.revision === row.revision);
+        if (!doc) { searchStatus = "INDEX REQUIRED // SEARCH AGAIN"; return; }
+        openDocument(doc, row.line);
+    }
     readonly property var documentOutline: visible && outlineOpen && selectedId !== "" && integrity === "VERIFIED BY SNAPSHOT READER"
         ? Outline.outline(body) : ({rows: [], truncated: false})
     function toggleOutline() {
         if (busy || !selectedId || integrity !== "VERIFIED BY SNAPSHOT READER") return;
+        searchOpen = false;
         outlineOpen = !outlineOpen;
         navigation.flickable.cancelFlick();
         navigation.flickable.contentY = 0;
@@ -35,14 +65,17 @@ Item {
     // Heading navigation deliberately opens raw source, not a guessed match.
     function jumpToHeading(row) {
         if (!visible || busy || !outlineOpen || integrity !== "VERIFIED BY SNAPSHOT READER" || !documentOutline.rows.some(r => r.line === row.line && r.offset === row.offset)) return;
-        rememberPosition();
+        jumpToOffset(row.offset);
+    }
+    function jumpToOffset(sourceOffset, preservePrevious) {
+        if (!preservePrevious) rememberPosition();
         rawSource = true;
         const key = positionKey(true), epoch = ++readingEpoch;
         reading.flickable.cancelFlick();
         Qt.callLater(function() {
             if (!library.visible || library.busy || library.readingEpoch !== epoch || library.positionKey(library.rawSource) !== key || !library.rawSource || library.integrity !== "VERIFIED BY SNAPSHOT READER") return;
             // QTextDocument normalizes CRLF and CR to a single paragraph separator.
-            const offset = library.body.slice(0, row.offset).replace(/\r\n/g, "\n").length;
+            const offset = library.body.slice(0, sourceOffset).replace(/\r\n/g, "\n").length;
             const rect = prose.positionToRectangle(Math.min(offset, prose.length));
             reading.flickable.contentY = Math.min(Math.max(0, rect.y), Math.max(0, reading.contentExtent - reading.height));
         });
@@ -125,8 +158,9 @@ Item {
     })
     function start(op, args) {
         if (!visible || busy || worker.running) return;
-        if (op === "read" && !snapshotPath) {
-            lastOperation = "READ"; lastResult = "FAILED";
+        if ((op === "read" || op === "search") && !snapshotPath) {
+            lastOperation = op.toUpperCase(); lastResult = "FAILED";
+            if (op === "search") searchStatus = "LOCAL STORAGE PATH UNAVAILABLE";
             integrity = "NOT CHECKED"; receivedBytes = 0;
             exitDone = false; streamDone = false; errorDone = false;
             errorOutput = "No absolute XDG_DATA_HOME or HOME is available.";
@@ -146,16 +180,18 @@ Item {
         lastResult = "RUNNING";
         resolvedPath = snapshotPath;
         integrity = "NOT CHECKED";
-        status = "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
+        status = op === "search" ? "SEARCHING LOCAL SNAPSHOT" : "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
         deadline.restart();
         worker.exec({command: ["/usr/bin/python3", "-I", "-B",
             Quickshell.shellPath("services/knowledge/snapshot.py"), op].concat(args)});
     }
-    function openDocument(doc) {
+    function openDocument(doc, sourceLine) {
         if (busy || worker.running || !doc || !documents.some(function(d) { return d.id === doc.id && d.revision === doc.revision; })) return;
         rememberPosition();
         ++readingEpoch;
         outlineOpen = false;
+        pendingSearchLine = Number.isInteger(sourceLine) && sourceLine > 0 ? sourceLine : 0;
+        if (!pendingSearchLine) searchOpen = false;
         selectedId = doc.id;
         revision = doc.revision;
         body = "";
@@ -171,6 +207,8 @@ Item {
         receivedBytes = byteCount(output);
         if (!visible || discarded) { output = ""; lastResult = "DISCARDED"; return; }
         if (exitCode !== 0) {
+            if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
+            pendingSearchLine = 0;
             lastResult = "FAILED";
             status = op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
@@ -188,12 +226,32 @@ Item {
                 status = "SELECT A DOCUMENT";
                 lastResult = "INDEX READY";
             } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; }
+        } else if (op === "search") {
+            try {
+                const reply = JSON.parse(output);
+                if (!reply || reply.kind !== "knowledge-search-v1" || reply.scope !== (rules ? "rules" : "soul") || reply.query !== requestedQuery || !Array.isArray(reply.results) || reply.results.length > 100 || typeof reply.truncated !== "boolean" || reply.verifiedDocuments !== documents.length) throw Error("search");
+                if (!reply.results.every(r => r && Number.isInteger(r.line) && r.line > 0 && typeof r.excerpt === "string" && r.excerpt.length <= 324 && documents.some(d => d.id === r.id && d.revision === r.revision))) throw Error("result");
+                searchResults = reply.results;
+                searchStatus = (reply.truncated ? "FIRST " : "") + searchResults.length + " MATCHING LINES // " + reply.verifiedDocuments + " VERIFIED DOCUMENTS";
+                status = "SEARCH COMPLETE // READ ONLY"; lastResult = "SEARCH READY";
+            } catch (e) { searchResults = []; searchStatus = "INVALID SEARCH RESPONSE // REFRESH INDEX"; status = searchStatus; lastResult = "INVALID SEARCH"; }
         } else {
             body = output;
             integrity = "VERIFIED BY SNAPSHOT READER";
             lastResult = "DOCUMENT READY";
             status = "PINNED SOURCE // READ ONLY";
             restorePosition();
+            const targetLine = pendingSearchLine;
+            pendingSearchLine = 0;
+            if (targetLine > 0) {
+                const lines = body.split("\n");
+                if (targetLine <= lines.length) {
+                    let offset = 0;
+                    for (let i = 0; i < targetLine - 1; ++i) offset += lines[i].length + 1;
+                    // Invalidate the scheduled ordinary restore; preserve saved formatted position.
+                    jumpToOffset(offset, true);
+                }
+            }
         }
         output = "";
     }
@@ -204,6 +262,8 @@ Item {
             body = "";
             rawSource = false;
             outlineOpen = false;
+            searchOpen = false; searchResults = []; requestedQuery = ""; pendingSearchLine = 0;
+            searchField.text = ""; searchStatus = "ENTER QUERY // SEARCH";
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
@@ -217,6 +277,7 @@ Item {
         onTriggered: if (library.busy) {
             library.discarded = true;
             library.status = "LOCAL READ TIMED OUT // RETRY";
+            if (library.operation === "search") library.searchStatus = "SEARCH TIMED OUT // RETRY";
             worker.running = false;
         }
     }
@@ -295,6 +356,8 @@ Item {
                     library.revision = "";
                     library.rawSource = false;
                     library.outlineOpen = false;
+                    library.searchOpen = false; library.searchResults = []; library.requestedQuery = ""; library.pendingSearchLine = 0;
+                    searchField.text = ""; library.searchStatus = "ENTER QUERY // SEARCH";
                     library.start("list", []);
                 }
             }
@@ -322,9 +385,55 @@ Item {
             width: Math.max(0, navigation.width - navigation.contentGutter)
             spacing: 6
             ActionButton {
+                width: choices.width; height: 32
+                visible: library.catalog.length > 0
+                label: library.searchOpen ? "DOCUMENTS" : "SEARCH"
+                accentColor: Colors.cyan
+                enabled: !library.busy
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.toggleSearch()
+            }
+            Rectangle {
+                width: choices.width; height: 32
+                visible: library.searchOpen
+                color: Colors.dark; border.color: Colors.cyan
+                TextInput {
+                    id: searchField
+                    anchors.fill: parent; anchors.margins: 4
+                    color: Colors.white; font.family: "GohuFont 11 Nerd Font Mono"; font.pixelSize: 12
+                    maximumLength: 120; clip: true; selectByMouse: true
+                    enabled: !library.busy
+                    onAccepted: library.submitSearch()
+                    Accessible.name: "Local document search query"
+                }
+            }
+            ActionButton {
+                width: choices.width; height: 30
+                visible: library.searchOpen
+                label: "FIND"; enabled: !library.busy && searchField.text.trim().length > 0
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.submitSearch()
+            }
+            GohuText {
+                width: choices.width; visible: library.searchOpen
+                text: library.searchStatus; color: Colors.orange; font.pixelSize: 10; wrapMode: Text.Wrap
+            }
+            Repeater {
+                model: library.searchOpen ? library.searchResults : []
+                delegate: ActionButton {
+                    required property var modelData
+                    width: choices.width; height: 56
+                    label: modelData.id.split("/").pop() + ":" + modelData.line + "\n" + modelData.excerpt.replace(/</g, "‹").replace(/>/g, "›")
+                    labelPixelSize: 10; labelFontSizeMode: Text.HorizontalFit; labelMinimumPixelSize: 8
+                    enabled: !library.busy; acceptedButtons: Qt.LeftButton
+                    Accessible.name: modelData.id + " line " + modelData.line + " " + modelData.excerpt
+                    onLeftClicked: library.openSearchResult(modelData)
+                }
+            }
+            ActionButton {
                 width: choices.width
                 height: 32
-                visible: library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
+                visible: !library.searchOpen && library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
                 label: library.outlineOpen ? "DOCUMENTS" : "TREE OF FILE"
                 labelPixelSize: 10
                 labelFontSizeMode: Text.HorizontalFit
@@ -359,7 +468,7 @@ Item {
                 }
             }
             Repeater {
-                model: library.outlineOpen ? [] : library.documents
+                model: library.outlineOpen || library.searchOpen ? [] : library.documents
                 delegate: ActionButton {
                     required property var modelData
                     width: choices.width

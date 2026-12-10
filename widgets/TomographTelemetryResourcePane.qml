@@ -135,6 +135,7 @@ Item {
                             readonly property var stream: owner.usage ? owner.usage[modelData] : null
                             readonly property var lifecycle: stream ? stream.lifecycle : null
                             readonly property var counts: owner.usage && owner.usage.acquisitionCounts ? owner.usage.acquisitionCounts[modelData] : null
+                            readonly property var timing: counts ? counts.timing : null
                             width: owner.width
                             spacing: 3
                             GohuText {
@@ -162,6 +163,30 @@ Item {
                             }
                             GohuText {
                                 width: parent.width
+                                text: !acquisition.timing || acquisition.timing.intervalMs===null ? "LAST ATTEMPT INTERVAL // UNKNOWN" :
+                                    "LAST INTERVAL "+acquisition.timing.intervalMs+" ms / "+(1000/acquisition.timing.intervalMs).toFixed(2)+" ATTEMPTS/s (INTERVAL)"
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.timing ? "SETTLEMENT TIMING // UNKNOWN" :
+                                    "LAST "+(acquisition.timing.durationMs===null?"--":acquisition.timing.durationMs)+" / AVG "+(acquisition.timing.durationCount?(acquisition.timing.durationTotalMs/acquisition.timing.durationCount).toFixed(1):"--")+" / MAX "+(acquisition.timing.durationMaxMs===null?"--":acquisition.timing.durationMaxMs)+" ms"
+                                color: Colors.white
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.timing ? "TIMING SAMPLES // UNKNOWN" :
+                                    "TIMED "+acquisition.timing.durationCount+" / CLOCK REJECTIONS "+acquisition.timing.clockRejects
+                                color: Colors.white
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
                                 text: !acquisition.lifecycle ? "LIFECYCLE // UNKNOWN" :
                                     "PROCESS "+(acquisition.lifecycle.running?"RUNNING":"NOT RUNNING")+" / LOADING "+(acquisition.lifecycle.loading?"YES":"NO")
                                 color: Colors.cyan
@@ -184,6 +209,13 @@ Item {
             GohuText {
                 width: parent.width
                 text: "COUNTS SINCE OWNER CREATION // TRANSPORT OK DOES NOT GUARANTEE VALID OR PUBLISHED DATA"
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+            GohuText {
+                width: parent.width
+                text: "WALL-CLOCK ESTIMATES // SETTLEMENT INCLUDES STREAM DRAIN, NOT CPU TIME OR RESULT PROCESSING"
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap

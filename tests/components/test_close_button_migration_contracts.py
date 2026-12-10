@@ -6,7 +6,6 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
-    "widgets/CameraW.qml": ("CrossCloseButton {", "onCloseRequested: camera.menuOpen = false"),
     "widgets/TasksW.qml": ("CrossCloseButton {", "onCloseRequested: root.menuOpen = false"),
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
@@ -43,7 +42,9 @@ assert "- trashResizeCube.width\n" in trash  # one Tesseract replaced the pair
 assert "trashLiveIndicator.width - trashHeaderReloadButton.width" in trash
 assert "closeTrashButton.width - trashHeaderRow.spacing * 4" in trash
 camera = (ROOT / "widgets/CameraW.qml").read_text(encoding="utf-8")
-assert "cameraCloseButton.width" in camera
+assert "managed: true" in camera
+assert "onManagedCloseRequested: camera.menuOpen = false" in camera
+assert "CrossCloseButton {" not in camera
 assert 'label: "X"' not in camera
 cpu = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 assert "id: cpuPlusCloseMouse" not in cpu

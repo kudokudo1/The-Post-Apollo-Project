@@ -250,3 +250,16 @@ function graphRuns(track,start,end,width,height) {
     }
     return runs;
 }
+
+ // Paint input contains only visible geometry, not the changing wall clock.
+ // A stable string prevents redundant QML repaint notifications.
+function paintFrame(model,id,width,height,selectedSequence) {
+    const span=model.end-model.start;
+    if(!(span>0 && width>0 && height>6))return JSON.stringify({runs:[],marks:[]});
+    const runs=graphRuns(graphTrack(model,id),model.start,model.end,width,height);
+    const marks=model.marks.filter(m=>m.id===id).map(m=>({
+        x:Math.min(width-1,Math.max(0,(m.atMs-model.start)/span*width)),
+        selected:m.sequence===selectedSequence
+    }));
+    return JSON.stringify({runs,marks});
+}

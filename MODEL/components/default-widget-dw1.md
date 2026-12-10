@@ -89,3 +89,7 @@ Managed chrome is a transparent overlay above the original 62px workspace bounda
 ## DW6m // CPU++ shared header
 
 Transparent managed chrome overlays the existing mode rail; preserve mode row, monitoring and actuator geometry. Existing scan diagnostics and observation badge retain owner scope; Reload delegates to refreshCpuMenu with the same busy gate. Four resize stages and Notifications fullscreen alignment remain unchanged. Native overlay pointer routing, contextual stacking, compact fit and refresh focus pending.
+
+## DW6n // Forest shared header
+
+Transparent managed chrome preserves the 56px workspace boundary and existing four Git-bounded resize stages. WORK, diagnostics, read-only Rescan and observed model residency stay owner-scoped. Internal Close controls and fixture gates are unchanged. Native contextual stacking, pointer routing and heading fit remain verification gates.

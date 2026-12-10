@@ -429,6 +429,14 @@ PanelWindow {
         frameWidth >= 800 ? 184 : frameWidth >= 680 ? 148 : 0
 
     function toggle() { menuOpen = !menuOpen; }
+    readonly property var managedSizeIds: ["compact", "tall", "full-height", "fullscreen"]
+    function requestChassisSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= ForestSizing.stages.length || index === chassisLevel)
+            return false;
+        chassisLevel = index;
+        return true;
+    }
     function expandChassis() { chassisLevel = ForestSizing.step(chassisLevel, 1); }
     function collapseChassis() { chassisLevel = ForestSizing.step(chassisLevel, -1); }
 
@@ -487,36 +495,52 @@ PanelWindow {
                 root.diagnosticsOpen = false;
             else if (root.workshopOpen)
                 root.workshopOpen = false;
-            else
+            else if (!forestChrome.dismissMenus())
                 root.menuOpen = false;
             event.accepted = true;
         }
 
-        Rectangle {
+        // Preserve the original workspace boundary for the existing panes.
+        Item {
             id: header
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             height: 56
-            color: "transparent"
+        }
 
-            GohuText {
-                anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: workshopButton.left
-                anchors.rightMargin: 8
-                text: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
-                font.pixelSize: 16
-                font.bold: true
-                color: Colors.magenta
-                elide: Text.ElideRight
-            }
+        WindowPanelFrame {
+            id: forestChrome
+            anchors.fill: parent
+            z: 100
+            fillVisible: false
+            borderVisible: false
+            glowVisible: false
+            managed: true
+            widgetName: "Forest"
+            widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.green
+            managedCloseAccessibleName: "Close Forest workspace"
+            soulExplanation: "Forest is the AI workspace. Model inventory and residency observations do not grant inference or session authority."
+            prismExplanation: "Green identifies Forest; magenta identifies its workspace. Residency colors report the last local observation."
+            currentSize: root.managedSizeIds[root.chassisLevel]
+            sizeOptions: root.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+            onManagedSizeRequested: level => root.requestChassisSize(level)
+            onManagedCloseRequested: root.menuOpen = false
+            managedHeaderExtrasItem: forestHeaderExtras
+        }
+
+        Row {
+            id: forestHeaderExtras
+            parent: forestChrome.managedHeaderExtrasHost
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            width: implicitWidth
+            height: 32
+            spacing: 7
             Rectangle {
                 id: workshopButton
                 enabled: !root.fixtureOnly
-                anchors.right: forestDiagnosticsButton.left
-                anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
                 width: 54
                 height: 32
@@ -539,40 +563,15 @@ PanelWindow {
             DiagnosticsDockButton {
                 id: forestDiagnosticsButton
                 enabled: !root.fixtureOnly
-                anchors.right: forestResizeCube.left
-                anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
                 diagnosticsOpen: root.diagnosticsOpen
                 onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
             }
-            // Tesseract replaces the former down/up (or narrow/widen) pair:
-            // left click / wheel up = grow (+1), right click / wheel down =
-            // shrink (-1), each gated by that direction's former limit.
-            ResizeCubeButton {
-                id: forestResizeCube
-                anchors.right: headerStatusControls.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                managementEnabled: true
-                readonly property bool canShrink: root.chassisLevel > 0
-                readonly property bool canGrow: root.chassisLevel < ForestSizing.stages.length - 1
-                available: canShrink || canGrow
-                onResizeStepRequested: (delta) => {
-                    if (delta > 0 && canGrow) {
-                        root.expandChassis();
-                    } else if (delta < 0 && canShrink) {
-                        root.collapseChassis();
-                    }
-                }
-            }
-
             // Keep Rescan and LIVE in one anchored status cluster. Unlike
             // two independent header anchors, this makes their left-to-right
             // order and fixed 7px separation explicit across all sizes.
             Item {
                 id: headerStatusControls
-                anchors.right: closeButton.left
-                anchors.rightMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
                 width: headerRescanButton.width + 7 + liveIndicator.width
                 height: 32
@@ -647,21 +646,6 @@ PanelWindow {
                 }
             }
 
-            CrossCloseButton {
-                id: closeButton
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: "Close Forest workspace"
-                onCloseRequested: root.menuOpen = false
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: Colors.green
-            }
         }
 
         Rectangle {

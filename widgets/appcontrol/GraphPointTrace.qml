@@ -30,9 +30,14 @@ Item {
             if (!ctx) return
             ctx.reset()
             ctx.clearRect(0, 0, width, height)
-            if (!root.visible || root.width <= 0 || root.height <= 0 || !Array.isArray(root.points)) return
+            // Repeater modelData may expose a Qt sequence rather than a JS Array.
+            // The painter needs indexed points and length, not Array methods.
+            const points = root.points
+            if (!root.visible || root.width <= 0 || root.height <= 0 || !points
+                    || typeof points === "string" || !Number.isSafeInteger(points.length)
+                    || points.length < 0) return
             ctx.translate(bleed, bleed)
-            TracePaint.drawPointTrace(ctx, root.points, root.width, root.height,
+            TracePaint.drawPointTrace(ctx, points, root.width, root.height,
                 root.slotCount, root.accent, 2.0, root.fillExtra, root.fillOpacity,
                 root.glowWidth, root.lineWidth, root.glowOpacity)
         }

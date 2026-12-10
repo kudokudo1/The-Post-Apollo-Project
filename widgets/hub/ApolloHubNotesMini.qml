@@ -1097,10 +1097,6 @@ Item {
                 }
 
                 Rectangle {
-                    anchors.top: parent.top
-                    width: parent.width; height: 1; color: Colors.cyan
-                }
-                Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width; height: 1; color: Colors.cyan
                 }

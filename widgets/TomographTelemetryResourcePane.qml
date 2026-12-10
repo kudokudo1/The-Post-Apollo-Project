@@ -136,6 +136,7 @@ Item {
                             readonly property var lifecycle: stream ? stream.lifecycle : null
                             readonly property var counts: owner.usage && owner.usage.acquisitionCounts ? owner.usage.acquisitionCounts[modelData] : null
                             readonly property var timing: counts ? counts.timing : null
+                            readonly property var completion: counts ? counts.completionTiming : null
                             width: owner.width
                             spacing: 3
                             GohuText {
@@ -187,6 +188,22 @@ Item {
                             }
                             GohuText {
                                 width: parent.width
+                                text: !acquisition.completion ? "POST-SETTLEMENT HANDLER // UNKNOWN" :
+                                    "HANDLER LAST "+(acquisition.completion.lastMs===null?"--":acquisition.completion.lastMs)+" / AVG "+(acquisition.completion.count?(acquisition.completion.totalMs/acquisition.completion.count).toFixed(1):"--")+" / MAX "+(acquisition.completion.maxMs===null?"--":acquisition.completion.maxMs)+" ms"
+                                color: Colors.magenta
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.completion ? "HANDLER SAMPLES // UNKNOWN" :
+                                    "HANDLER TIMED "+acquisition.completion.count+" / CLOCK REJECTIONS "+acquisition.completion.clockRejects
+                                color: Colors.white
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
                                 text: !acquisition.lifecycle ? "LIFECYCLE // UNKNOWN" :
                                     "PROCESS "+(acquisition.lifecycle.running?"RUNNING":"NOT RUNNING")+" / LOADING "+(acquisition.lifecycle.loading?"YES":"NO")
                                 color: Colors.cyan
@@ -215,7 +232,7 @@ Item {
             }
             GohuText {
                 width: parent.width
-                text: "WALL-CLOCK ESTIMATES // SETTLEMENT INCLUDES STREAM DRAIN, NOT CPU TIME OR RESULT PROCESSING"
+                text: "WALL-CLOCK ESTIMATES // SETTLEMENT INCLUDES STREAM DRAIN; HANDLER INCLUDES SYNCHRONOUS RESULT HANDLING, NOT CPU TIME"
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap

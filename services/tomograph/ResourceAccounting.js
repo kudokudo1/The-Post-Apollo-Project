@@ -41,7 +41,20 @@ function normalizeTelemetry(result) {
         for(const k of ["snapshot","mini","detail"]) {
             const t=u[k];
             if(!t || typeof t.present!=="boolean" || !count(t.stdoutUnits) || !count(t.stderrUnits))return unavailable;
-            row[k]={present:t.present,stdoutUnits:t.stdoutUnits,stderrUnits:t.stderrUnits};
+            row[k]={present:t.present,stdoutUnits:t.stdoutUnits,stderrUnits:t.stderrUnits,lifecycle:null};
+            // Older structural reports remain usable; missing lifecycle is unknown.
+            if(t.lifecycle!==undefined && t.lifecycle!==null) {
+                const l=t.lifecycle, clean={};
+                for(const key of ["running","loading"]) {
+                    if(typeof l[key]!=="boolean")return unavailable;
+                    clean[key]=l[key];
+                }
+                for(const key of ["stdoutDone","stderrDone","exited","expired"]) {
+                    if(t.present ? typeof l[key]!=="boolean" : l[key]!==null)return unavailable;
+                    clean[key]=l[key];
+                }
+                row[k].lifecycle=clean;
+            }
         }
         out[id]=row;
     }

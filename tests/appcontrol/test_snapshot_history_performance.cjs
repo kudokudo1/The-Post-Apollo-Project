@@ -998,3 +998,50 @@ test('memory detail history scrolls one trace layer beneath stationary grid', ()
     assert.doesNotMatch(pointTraceSource,/graphScrollOffset/);
     assert.match(mem,/duration:\s*presentationState\.taskGraphScrollDuration/);
 });
+
+
+test('metric alerts scan identities once for multiple watches and retain notification parity', () => {
+    const start = app.indexOf('    function checkTaskMetricAlerts(rows) {');
+    const end = app.indexOf('\n    function favoriteKeyFor(', start);
+    const source = app.slice(start, end);
+    const run = new Function('favoriteStore', 'taskMetricFavoriteData',
+        'taskPersistentIdentity', 'taskMetricValue', 'taskMetricIsCritical',
+        'taskMetricDisplayValue', 'taskAlertLastSent', 'Quickshell', 'Date',
+        source + '\nreturn checkTaskMetricAlerts;');
+    const rows = [
+        { identity: 'a', comm: 'first', cpu: 90, mem: 10 },
+        { identity: 'a', comm: 'tie', cpu: 90, mem: 99 },
+        { identity: 'b', comm: 'other', cpu: 10, mem: 95 },
+        { identity: '__proto__', comm: 'special', cpu: 99, mem: 0 },
+        { identity: 'unwatched', comm: 'skip', cpu: 100, mem: 100 }
+    ];
+    function scenario(keys, lastSent) {
+        let identities = 0;
+        const sent = [];
+        const state = { ...lastSent };
+        const parse = key => {
+            const parts = key.split(':');
+            return parts.length === 2 ? { identity: parts[0], metricId: parts[1] } : null;
+        };
+        const value = (row, metric) => Number(row[metric] || 0);
+        const check = run({ favoriteTaskMetricKeys: keys }, parse,
+            row => { identities++; return row.identity; }, value,
+            (row, metric) => value(row, metric) >= 80,
+            (row, metric) => String(value(row, metric)), state,
+            { execDetached: args => sent.push(args) }, { now: () => 120000 });
+        check(rows);
+        return { identities, sent, state };
+    }
+    const multi = scenario(['a:cpu', 'a:mem', 'bad', 'b:mem',
+        '__proto__:cpu', 'a:cpu', 'missing:cpu'], { 'b:mem': 100000 });
+    assert.equal(multi.identities, rows.length);
+    assert.deepEqual(multi.sent.map(args => args[5]), [
+        'AppControl • first CPU HIGH', 'AppControl • tie MEM HIGH',
+        'AppControl • special CPU HIGH'
+    ]);
+    assert.deepEqual(multi.state, { 'b:mem': 100000, 'a:cpu': 120000,
+        'a:mem': 120000, '__proto__:cpu': 120000 });
+    assert.equal(scenario(['a:cpu'], {}).identities, rows.length);
+    assert.equal(scenario([], {}).identities, 0);
+    assert.equal(scenario(['bad', 'invalid'], {}).identities, 0);
+});

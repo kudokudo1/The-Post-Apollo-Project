@@ -184,3 +184,9 @@ test("shared graph explicit mode preserves the default process graph contract",(
     assert.match(g,/root.drawNormalTrace\(ctx, root.graphPoints/);
     assert.match(g,/model: root.explicitTimeMode \? Math.ceil/);
 });
+
+test("Tomograph graph shadow has its required QML import",()=>{
+    const t=read("widgets/TomographActivityTimeline.qml");
+    assert.match(t,/^import QtQuick\.Effects\s*$/m);
+    assert.match(t,/RectangularShadow\s*\{/);
+});

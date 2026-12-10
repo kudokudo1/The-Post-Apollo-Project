@@ -108,8 +108,17 @@ assert "anchors.right: cpuPlusInternetIndicator.left" in cpu_header
 assert "id: cpuPlusResizeCube" in cpu_header
 assert "anchors.right: cpuPlusScanDiagnosticsButton.left" in cpu_header
 assert "anchors.right: cpuPlusCloseButton.left" in cpu_header
-apollo_header=apollo.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
-assert apollo_header.index("id: hubResizeCube") < apollo_header.index("id: editButton")
+assert "managed: true" in apollo
+assert "managedHeaderExtras: Component {" in apollo
+assert "id: editButton" in apollo
+assert 'label: hub.editMode ? "VIEW" : "EDIT"' in apollo
+assert "onLeftClicked: hub.editMode = !hub.editMode" in apollo
+assert "id: hubResizeCube" not in apollo
+assert "managedBodyItem: hubColumn" in apollo
+assert "parent: hubChrome.managedBodyHost" in apollo
+assert "hubColumn.height - modeStrip.height" in apollo
+assert "if (!hubChrome.dismissMenus())" in apollo
+assert "onManagedSizeRequested: level => hub.requestWindowSize(level)" in apollo
 assert "managed: true" in hub
 assert "id: storedStatusRow" in hub
 assert "id: notificationResizeCube" not in hub

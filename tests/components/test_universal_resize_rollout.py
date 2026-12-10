@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
     ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
-    ("widgets/ApolloHubW.qml", "hubResizeCube", "hub.resizeLevel > 0", "hub.resizeLevel < hub.resizeSteps.length - 1", "hub.stepWindowSize(-1);", "hub.stepWindowSize(1);"),
     ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
     ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/TimeW.qml", "timeResizeCube", "timew.resizeLevel > 0", "timew.resizeLevel < timew.resizeSteps.length - 1", "timew.stepWindowSize(-1);", "timew.stepWindowSize(1);"),
@@ -189,3 +188,10 @@ assert "managed: true" in notifications
 assert "ResizeCubeButton {" not in notifications
 assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in notifications
 assert "managedWidthIds.indexOf(level)" in notifications
+
+apollo = (ROOT / "widgets/ApolloHubW.qml").read_text(encoding="utf-8")
+assert "managed: true" in apollo
+assert "ResizeCubeButton {" not in apollo
+assert "onManagedSizeRequested: level => hub.requestWindowSize(level)" in apollo
+assert 'managedSizeIds: ["compact", "standard", "large", "fullscreen"]' in apollo
+assert "managedSizeIds.indexOf(level)" in apollo

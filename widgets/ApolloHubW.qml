@@ -180,6 +180,20 @@ PanelWindow {
         Math.max(1, (screen ? screen.width : 2560) - glowGutter * 2))
     readonly property int frameHeight: Math.min(
         resizeSteps[resizeLevel].height, visualBottomY)
+    readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+            return false;
+        resizeLevel = index;
+        keyboardOwnershipRequested();
+        return true;
+    }
+    function handleEscape() {
+        if (!hubChrome.dismissMenus())
+            menuOpen = false;
+    }
+
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
             return;
@@ -679,7 +693,7 @@ PanelWindow {
             } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
                 hub.activateNavigationCursor();
             } else if (event.key === Qt.Key_Escape) {
-                hub.menuOpen = false;
+                hub.handleEscape();
             } else {
                 return;
             }
@@ -751,7 +765,7 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.WindowShortcut
         enabled: hub.standardKeysAvailable
-        onActivated: hub.menuOpen = false
+        onActivated: hub.handleEscape()
     }
     Shortcut {
         // Cancel the picker even if focus moves off the search/list.
@@ -765,6 +779,32 @@ PanelWindow {
     }
 
     WindowPanelFrame {
+        id: hubChrome
+        managed: true
+        widgetName: "Apollo Hub"
+        widgetHeading: "APOLLO // HUB"
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.cyan
+        soulExplanation: "Configurable workspace for live modules and owner-routed actions. EDIT manages the layout."
+        prismExplanation: "Magenta identifies the Hub; cyan divides its workspace. Tesseract controls window size."
+        currentSize: hub.managedSizeIds[hub.resizeLevel]
+        sizeOptions: hub.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+        onManagedSizeRequested: level => hub.requestWindowSize(level)
+        onManagedCloseRequested: hub.menuOpen = false
+        managedBodyItem: hubColumn
+        managedHeaderExtras: Component {
+            ActionButton {
+                id: editButton
+                implicitWidth: 85
+                width: 85
+                height: 32
+                trackLabelGlowLocally: true
+                label: hub.editMode ? "VIEW" : "EDIT"
+                selected: hub.editMode
+                onLeftClicked: hub.editMode = !hub.editMode
+            }
+        }
+
         anchors.fill: parent
         anchors.margins: hub.glowGutter
         anchors.topMargin: 0
@@ -799,69 +839,9 @@ PanelWindow {
 
         Column {
             id: hubColumn
+            parent: hubChrome.managedBodyHost
             anchors.fill: parent
-            anchors.margins: 14
             spacing: 8
-
-            Row {
-                id: header
-                width: parent.width
-                height: 42
-                spacing: 8
-
-                GohuText {
-                    width: Math.max(125, parent.width - editButton.width
-                           - closeButton.width - hubResizeCube.width
-                           - header.spacing * 3)
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 18
-                    font.weight: 700
-                    color: Colors.magenta
-                    text: "APOLLO // HUB"
-                }
-                // The Hub has no separate LIVE badge; keep this Tesseract
-                // in its top header left of EDIT and the red CloseButton.
-                // Tesseract replaces the former down/up (or narrow/widen) pair:
-                // left click / wheel up = grow (+1), right click / wheel down =
-                // shrink (-1), each gated by that direction's former limit.
-                ResizeCubeButton {
-                    id: hubResizeCube
-                    managementEnabled: true
-                    readonly property bool canShrink: hub.resizeLevel > 0
-                    readonly property bool canGrow: hub.resizeLevel < hub.resizeSteps.length - 1
-                    available: canShrink || canGrow
-                    onResizeStepRequested: (delta) => {
-                        if (delta > 0 && canGrow) {
-                            hub.stepWindowSize(1);
-                        } else if (delta < 0 && canShrink) {
-                            hub.stepWindowSize(-1);
-                        }
-                    }
-                }
-                ActionButton {
-                    // Keep text and its sampled glow aligned during layout/state changes.
-                    trackLabelGlowLocally: true
-                    id: editButton
-                    width: 85
-                    height: 32
-                    label: hub.editMode ? "VIEW" : "EDIT"
-                    selected: hub.editMode
-                    onLeftClicked: hub.editMode = !hub.editMode
-                }
-                CrossCloseButton {
-                    id: closeButton
-                    Accessible.name: "Close Apollo Hub"
-                    onCloseRequested: hub.menuOpen = false
-                }
-            }
-
-            Rectangle {
-                id: headerDivider
-                width: parent.width
-                height: 2
-                color: Colors.cyan
-            }
 
             Row {
                 id: modeStrip
@@ -1072,12 +1052,11 @@ PanelWindow {
                 id: tileScroll
                 width: parent.width
                 // Reserve the footer and divider *inside* the fixed panel.
-                // Edit mode has seven visible Column children; view has six.
-                height: Math.max(100, hubColumn.height - header.height
-                                 - headerDivider.height - modeStrip.height
+                // The shared chrome already reserves its header and divider.
+                height: Math.max(100, hubColumn.height - modeStrip.height
                                  - subStrip.height - editRow.height
                                  - statusFooter.height
-                                 - (hub.editMode ? 6 : 5) * hubColumn.spacing)
+                                 - (hub.editMode ? 4 : 3) * hubColumn.spacing)
                 contentWidth: width
                 contentHeight: tileFlow.height
                 clip: true

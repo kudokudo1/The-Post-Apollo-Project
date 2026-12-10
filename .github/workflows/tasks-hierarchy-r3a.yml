@@ -1,0 +1,30 @@
+name: TASKS R3a hierarchy and progress rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/TaskHierarchyR3a.cjs'
+      - 'tests/tasks/test_task_hierarchy_r3a.cjs'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - 'docs/tasks-hierarchy-progress-r3a.md'
+      - '.github/workflows/tasks-hierarchy-r3a.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/tasks/fixtures/TaskHierarchyR3a.cjs'
+      - 'tests/tasks/test_task_hierarchy_r3a.cjs'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - '.github/workflows/tasks-hierarchy-r3a.yml'
+permissions:
+  contents: read
+jobs:
+  hierarchy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/tasks/test_task_hierarchy_r3a.cjs
+      - run: node tests/tasks/test_unified_project_model_v2.cjs
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

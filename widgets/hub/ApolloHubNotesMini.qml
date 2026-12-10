@@ -1125,64 +1125,71 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             spacing: 2
             model: notesMini.visibleEntries
-            delegate: ActionButton {
-                id: noteRow
+            delegate: Item {
+                id: noteDelegate
                 required property var modelData
-                x: notesMini.rowGlowGutter
-                width: Math.max(0, noteList.width - 2 * notesMini.rowGlowGutter)
+                width: noteList.width
                 height: notesMini.densityLevel === 3 ? 45
                         : notesMini.densityLevel === 2 ? 35 : 26
-                softGlowEnabled: false
-                contentGlowEnabled: false
-                idleFillColor: Colors.black
-                idleBorderWidth: 0
-                hoverBorderWidth: 0
-                pressedBorderWidth: 0
-                hoverFillColor: Colors.yellow
-                secondaryHoverFillColor: Colors.yellow
-                onLeftClicked: {
-                    if (modelData.kind === "folder") notesMini.navigateFolder(modelData.id);
-                    else notesMini.openNote(modelData);
-                }
 
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width; height: 1; color: Colors.cyan
-                    HaloGlow {
-                        color: Colors.cyan
-                        baseOpacity: 0.15
-                        spread: 1
+                ActionButton {
+                    id: noteRow
+                    readonly property var modelData: noteDelegate.modelData
+                    x: notesMini.rowGlowGutter
+                    width: Math.max(0, parent.width - 2 * notesMini.rowGlowGutter)
+                    height: parent.height
+                    softGlowEnabled: false
+                    contentGlowEnabled: false
+                    idleFillColor: Colors.black
+                    idleBorderWidth: 0
+                    hoverBorderWidth: 0
+                    pressedBorderWidth: 0
+                    hoverFillColor: Colors.yellow
+                    secondaryHoverFillColor: Colors.yellow
+                    onLeftClicked: {
+                        if (modelData.kind === "folder") notesMini.navigateFolder(modelData.id);
+                        else notesMini.openNote(modelData);
                     }
-                }
-                Column {
-                    anchors {
-                        fill: parent
-                        leftMargin: 5
-                        rightMargin: 5
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width; height: 1; color: Colors.cyan
+                        HaloGlow {
+                            color: Colors.cyan
+                            baseOpacity: 0.15
+                            spread: 1
+                        }
                     }
-                    spacing: 0
-                    NotesGlowText {
-                        width: parent.width
-                        height: notesMini.densityLevel === 3 ? 24
-                                : notesMini.densityLevel === 2 ? 19 : 14
-                        font.pixelSize: notesMini.densityLevel === 3 ? 15
-                                        : notesMini.densityLevel === 2 ? 13 : 11
-                        color: noteRow.hovered ? Colors.orange : Colors.magenta
-                        elide: Text.ElideRight
-                        textFormat: Text.StyledText
-                        text: notesMini.noteRowMarkup((noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || ""))
-                    }
-                    NotesGlowText {
-                        width: parent.width
-                        height: notesMini.densityLevel === 3 ? 18
-                                : notesMini.densityLevel === 2 ? 15 : 12
-                        font.pixelSize: notesMini.densityLevel === 3 ? 12
-                                        : notesMini.densityLevel === 2 ? 10 : 9
-                        color: Colors.orange
-                        opacity: 1.0
-                        elide: Text.ElideRight
-                        textFormat: Text.StyledText
-                        text: notesMini.noteRowMarkup(((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || ""))
+                    Column {
+                        anchors {
+                            fill: parent
+                            leftMargin: 5
+                            rightMargin: 5
+                        }
+                        spacing: 0
+                        NotesGlowText {
+                            width: parent.width
+                            height: notesMini.densityLevel === 3 ? 24
+                                    : notesMini.densityLevel === 2 ? 19 : 14
+                            font.pixelSize: notesMini.densityLevel === 3 ? 15
+                                            : notesMini.densityLevel === 2 ? 13 : 11
+                            color: noteRow.hovered ? Colors.orange : Colors.magenta
+                            elide: Text.ElideRight
+                            textFormat: Text.StyledText
+                            text: notesMini.noteRowMarkup((noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || ""))
+                        }
+                        NotesGlowText {
+                            width: parent.width
+                            height: notesMini.densityLevel === 3 ? 18
+                                    : notesMini.densityLevel === 2 ? 15 : 12
+                            font.pixelSize: notesMini.densityLevel === 3 ? 12
+                                            : notesMini.densityLevel === 2 ? 10 : 9
+                            color: Colors.orange
+                            opacity: 1.0
+                            elide: Text.ElideRight
+                            textFormat: Text.StyledText
+                            text: notesMini.noteRowMarkup(((notesMini.searching || notesMini.favoritesOnly) && notesMini.fullNotebookMode ? NotesPolicy.folderPath(notesMini.folders,noteRow.modelData.folderId) + " // " : "") + ((noteRow.modelData.tags || []).length ? "#" + noteRow.modelData.tags.join(" #") + " // " : "") + String(noteRow.modelData.preview || ""))
+                        }
                     }
                 }
             }
@@ -1554,15 +1561,21 @@ Item {
             clip: true
             spacing: 3
             model: notesMini.moveTargets
-            delegate: NotesGlowAction {
+            delegate: Item {
+                id: moveDelegate
                 required property var modelData
-                x: notesMini.rowGlowGutter
-                width: Math.max(0, ListView.view.width - 2 * notesMini.rowGlowGutter)
+                width: ListView.view.width
                 height: 30
-                label: (modelData.id === notesMini.openedFolderId ? "CURRENT // " : "MOVE HERE // ") + modelData.name
-                labelPixelSize: 10
-                available: notesMini.writable && modelData.id !== notesMini.openedFolderId
-                onLeftClicked: notesMini.moveOpenedNote(modelData.id)
+                NotesGlowAction {
+                    readonly property var modelData: moveDelegate.modelData
+                    x: notesMini.rowGlowGutter
+                    width: Math.max(0, parent.width - 2 * notesMini.rowGlowGutter)
+                    height: parent.height
+                    label: (modelData.id === notesMini.openedFolderId ? "CURRENT // " : "MOVE HERE // ") + modelData.name
+                    labelPixelSize: 10
+                    available: notesMini.writable && modelData.id !== notesMini.openedFolderId
+                    onLeftClicked: notesMini.moveOpenedNote(modelData.id)
+                }
             }
         }
         Column {
@@ -1691,46 +1704,52 @@ Item {
                 clip: true
                 spacing: 3
                 model: notesMini.relationshipRows
-                delegate: Row {
+                delegate: Item {
+                    id: relationDelegate
                     required property var modelData
-                    x: notesMini.rowGlowGutter
-                    width: Math.max(0, relationList.width - 2 * notesMini.rowGlowGutter)
+                    width: relationList.width
                     height: 44
-                    spacing: 3
-                    Column {
-                        width: Math.max(0,parent.width-103)
-                        NotesGlowText {
-                            width: parent.width
-                            text: modelData.title
-                            textFormat: Text.PlainText
-                            color: Colors.white
-                            elide: Text.ElideRight
-                            font.pixelSize: 12
+                    Row {
+                        readonly property var modelData: relationDelegate.modelData
+                        x: notesMini.rowGlowGutter
+                        width: Math.max(0, parent.width - 2 * notesMini.rowGlowGutter)
+                        height: parent.height
+                        spacing: 3
+                        Column {
+                            width: Math.max(0,parent.width-103)
+                            NotesGlowText {
+                                width: parent.width
+                                text: modelData.title
+                                textFormat: Text.PlainText
+                                color: Colors.white
+                                elide: Text.ElideRight
+                                font.pixelSize: 12
+                            }
+                            NotesGlowText {
+                                width: parent.width
+                                text: (modelData.outgoing ? "OUT " : "") +
+                                    (modelData.incoming ? "BACKLINK " : "") +
+                                    NotesPolicy.folderPath(notesMini.folders,modelData.folderId)
+                                textFormat: Text.PlainText
+                                color: Colors.cyan
+                                elide: Text.ElideRight
+                                font.pixelSize: 10
+                            }
                         }
-                        NotesGlowText {
-                            width: parent.width
-                            text: (modelData.outgoing ? "OUT " : "") +
-                                (modelData.incoming ? "BACKLINK " : "") +
-                                NotesPolicy.folderPath(notesMini.folders,modelData.folderId)
-                            textFormat: Text.PlainText
-                            color: Colors.cyan
-                            elide: Text.ElideRight
-                            font.pixelSize: 10
+                        NotesGlowAction {
+                            width: 48; height: 28
+                            label: "OPEN"
+                            labelPixelSize: 9
+                            available: notesMini.writable && (modelData.outgoing || modelData.incoming)
+                            onLeftClicked: notesMini.openRelatedNote(modelData.id)
                         }
-                    }
-                    NotesGlowAction {
-                        width: 48; height: 28
-                        label: "OPEN"
-                        labelPixelSize: 9
-                        available: notesMini.writable && (modelData.outgoing || modelData.incoming)
-                        onLeftClicked: notesMini.openRelatedNote(modelData.id)
-                    }
-                    NotesGlowAction {
-                        width: 49; height: 28
-                        label: modelData.outgoing ? "UNLINK" : "LINK"
-                        labelPixelSize: 9
-                        available: notesMini.writable && !notesMini.draftDirty
-                        onLeftClicked: notesMini.toggleLink(modelData.id)
+                        NotesGlowAction {
+                            width: 49; height: 28
+                            label: modelData.outgoing ? "UNLINK" : "LINK"
+                            labelPixelSize: 9
+                            available: notesMini.writable && !notesMini.draftDirty
+                            onLeftClicked: notesMini.toggleLink(modelData.id)
+                        }
                     }
                 }
             }

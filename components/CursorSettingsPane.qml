@@ -33,6 +33,7 @@ Column {
                 label: modelData.toUpperCase()
                 accentColor: Colors.orange
                 selected: CursorSettings.theme === modelData
+                available: !CursorSettings.busy
                 onLeftClicked: CursorSettings.selectTheme(modelData)
             }
         }
@@ -50,6 +51,7 @@ Column {
                 label: String(modelData)
                 accentColor: Colors.orange
                 selected: CursorSettings.cursorSize === modelData
+                available: !CursorSettings.busy
                 onLeftClicked: CursorSettings.selectSize(modelData)
             }
         }
@@ -60,44 +62,76 @@ Column {
         label: CursorSettings.animationEnabled ? "ANIMATION // ON" : "ANIMATION // OFF"
         accentColor: Colors.magenta
         selected: CursorSettings.animationEnabled
-        available: CursorSettings.theme === "soul"
+        available: !CursorSettings.busy && CursorSettings.theme === "soul"
         onLeftClicked: CursorSettings.setAnimation(!CursorSettings.animationEnabled)
     }
-    GohuText { width: parent.width; text: "INTENSITY // " + CursorSettings.intensity + "%"; color: Colors.orange; font.pixelSize: 11 }
-    Flow {
+    GohuText {
         width: parent.width
-        spacing: 4
-        Repeater {
-            model: [0, 25, 50, 75, 100]
-            ActionButton {
-                required property int modelData
-                width: Math.max(0, (pane.width - 8) / 3)
-                height: 30
-                label: modelData + "%"
-                accentColor: Colors.orange
-                selected: CursorSettings.intensity === modelData
-                available: CursorSettings.theme === "soul" && CursorSettings.animationEnabled
-                onLeftClicked: CursorSettings.setIntensity(modelData)
-            }
-        }
+        text: "INTENSITY // 75% // NATIVE MOTION PENDING"
+        color: Colors.orange
+        font.pixelSize: 11
+        wrapMode: Text.WordWrap
     }
     ActionButton {
         width: parent.width
         height: 32
         label: "RESET DRAFT"
         accentColor: Colors.yellow
+        available: !CursorSettings.busy
         onLeftClicked: CursorSettings.resetDraft()
+    }
+    GohuText {
+        width: parent.width
+        text: "LIVE // " + CursorSettings.liveLabel
+        color: Colors.cyan
+        font.pixelSize: 10
+        wrapMode: Text.WordWrap
     }
     ActionButton {
         width: parent.width
         height: 32
-        label: "APPLY // RUNTIME NOT CONNECTED"
-        labelPixelSize: 10
-        available: false
+        label: "INSPECT LIVE CURSOR"
+        accentColor: Colors.yellow
+        available: !CursorSettings.busy
+        onLeftClicked: CursorSettings.inspect()
+    }
+    ActionButton {
+        width: parent.width
+        height: 32
+        label: "REVIEW APPLY SOUL"
+        accentColor: Colors.green
+        available: !CursorSettings.busy && CursorSettings.canApply && CursorSettings.theme === "soul" && !CursorSettings.review
+        onLeftClicked: CursorSettings.prepare("apply")
+    }
+    ActionButton {
+        width: parent.width
+        height: 32
+        label: "REVIEW RESTORE ORIGINAL"
+        accentColor: Colors.orange
+        available: !CursorSettings.busy && CursorSettings.canRestore && !CursorSettings.review
+        onLeftClicked: CursorSettings.prepare("restore")
+    }
+    ActionButton {
+        width: parent.width
+        height: visible ? 34 : 0
+        visible: CursorSettings.review !== null
+        label: CursorSettings.review && CursorSettings.review.action === "restore" ? "CONFIRM RESTORE" : "CONFIRM APPLY"
+        accentColor: Colors.green
+        available: !CursorSettings.busy
+        onLeftClicked: CursorSettings.confirm()
+    }
+    ActionButton {
+        width: parent.width
+        height: visible ? 32 : 0
+        visible: CursorSettings.review !== null
+        label: "CANCEL"
+        accentColor: Colors.red
+        available: !CursorSettings.busy
+        onLeftClicked: CursorSettings.cancel()
     }
     GohuText {
         width: parent.width
-        text: "Shared session draft. No compositor changes or startup writes. Live activation is a separate milestone."
+        text: "LIVE SESSION ONLY // restore before changing Soul size or animation. Application-provided cursors may remain unchanged. No startup writes."
         font.pixelSize: 10
         color: Colors.white
         wrapMode: Text.WordWrap

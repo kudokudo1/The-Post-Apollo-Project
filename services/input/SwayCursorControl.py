@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Explicit, recoverable live Xcursor theme changes; never edits Sway config."""
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import uuid
+
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
+PREFIX = "PostApollo-Soul-"
+SIZES = (24, 32, 48, 64, 96)
+
+
+def require(condition, code):
+    if not condition:
+        raise ValueError(code)
+
+
+def session():
+    path = os.environ.get("SWAYSOCK", "")
+    require(os.path.isabs(path), "NO_SWAY_SOCKET")
+    meta = os.stat(path)
+    require(stat.S_ISSOCK(meta.st_mode) and meta.st_uid == os.getuid(),
+            "UNSAFE_SWAY_SOCKET")
+    return [path, meta.st_dev, meta.st_ino]
+
+
+def ipc(identity, args):
+    require(session() == identity, "SESSION_CHANGED")
+    result = subprocess.run(["swaymsg", "-s", identity[0], *args],
+                            capture_output=True, text=True, timeout=5)
+    require(result.returncode == 0 and len(result.stdout) <= 262144,
+            "SWAY_IPC_FAILED")
+    require(session() == identity, "SESSION_CHANGED")
+    return json.loads(result.stdout)
+
+
+def valid_cursor(value):
+    return (isinstance(value, dict) and set(value) == {"name", "size"}
+            and isinstance(value["name"], str) and NAME.fullmatch(value["name"])
+            and type(value["size"]) is int and 1 <= value["size"] <= 512)
+
+
+def observe(identity):
+    seats = ipc(identity, ["-t", "get_seats"])
+    require(isinstance(seats, list) and len(seats) == 1, "SINGLE_SEAT_REQUIRED")
+    seat = seats[0]
+    require(isinstance(seat, dict) and seat.get("name") == "seat0",
+            "SEAT0_REQUIRED")
+    value = seat.get("cursor_theme")
+    require(valid_cursor(value), "NAMED_CURSOR_READBACK_REQUIRED")
+    return value
+
+
+def owned_directory(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    meta = path.lstat()
+    require(stat.S_ISDIR(meta.st_mode) and meta.st_uid == os.getuid()
+            and not meta.st_mode & 0o022, "UNSAFE_DIRECTORY")
+    return path
+
+
+def locations():
+    home = Path.home().resolve()
+    state = Path(os.environ.get("XDG_STATE_HOME", str(home / ".local/state")))
+    require(state.is_absolute() and state.resolve().is_relative_to(home),
+            "UNSAFE_STATE_DIRECTORY")
+    return state / "post-apollo" / "cursor", home / ".icons"
+
+
+def load_journal(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as file:
+        meta = os.fstat(file.fileno())
+        require(stat.S_ISREG(meta.st_mode) and meta.st_uid == os.getuid()
+                and meta.st_nlink == 1 and meta.st_size <= 4096, "UNSAFE_JOURNAL")
+        value = json.load(file)
+    require(isinstance(value, dict) and value.get("version") == 1
+            and valid_cursor(value.get("original")) and valid_cursor(value.get("target"))
+            and not value["original"]["name"].startswith(PREFIX)
+            and value["target"]["name"].startswith(PREFIX)
+            and isinstance(value.get("session"), list), "INVALID_JOURNAL")
+    return value
+
+
+def save_journal(path, value):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as file:
+        json.dump(value, file)
+        file.flush()
+        os.fsync(file.fileno())
+    sync_directory(path.parent)
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def set_cursor(identity, expected, target):
+    require(valid_cursor(expected) and valid_cursor(target), "INVALID_CURSOR")
+    require(observe(identity) == expected, "STALE_CURSOR_STATE")
+    reply = ipc(identity, ["seat", "seat0", "xcursor_theme",
+                           target["name"], str(target["size"])])
+    require(isinstance(reply, list) and len(reply) == 1
+            and isinstance(reply[0], dict) and reply[0].get("success") is True,
+            "SWAY_REJECTED_CURSOR")
+    require(observe(identity) == target, "CURSOR_CHANGE_NOT_VERIFIED")
+
+
+def package(icons, original, size, animated):
+    owned_directory(icons)
+    configured = os.environ.get("XCURSOR_PATH")
+    if configured:
+        paths = [Path(os.path.expanduser(p)).resolve()
+                 for p in configured.split(":") if p]
+        require(icons.resolve() in paths, "CURSOR_PATH_EXCLUDES_USER_ICONS")
+    require(sum(1 for p in icons.iterdir() if p.name.startswith(PREFIX)) < 16,
+            "CURSOR_PACKAGE_LIMIT")
+    name = PREFIX + uuid.uuid4().hex
+    spec = importlib.util.spec_from_file_location(
+        "soul_theme", Path(__file__).with_name("SoulCursorTheme.py"))
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    builder.build(icons / name, original["name"], size, animated)
+    return {"name": name, "size": size}
+
+
+def operate(action, args, identity, journal, icons):
+    current = observe(identity)
+    saved = load_journal(journal)
+    if action == "inspect":
+        same = saved is not None and saved["session"] == identity
+        restorable = same and current in (saved["original"], saved["target"])
+        return {"status": "observed", "current": current,
+                "session": identity, "recovery": saved is not None,
+                "can_restore": restorable,
+                "can_apply": saved is None and not current["name"].startswith(PREFIX)
+                and all(shutil.which(x) for x in ("rsvg-convert", "xcursorgen")),
+                "scope": "manager_readback_only"}
+    if action == "apply":
+        require(len(args) == 3, "INVALID_ACTION")
+        expected = json.loads(args[0])
+        require(expected == {"current": current, "session": identity}, "STALE_REVIEW")
+        require(saved is None and not current["name"].startswith(PREFIX),
+                "RESTORE_BEFORE_APPLY")
+        size = int(args[1])
+        require(size in SIZES and args[2] in ("on", "off"), "INVALID_DRAFT")
+        target = package(icons, current, size, args[2] == "on")
+        require(observe(identity) == current, "STALE_CURSOR_STATE")
+        save_journal(journal, {"version": 1, "session": identity,
+                               "original": current, "target": target})
+        set_cursor(identity, current, target)
+        return {"status": "applied", "current": target, "recovery": True,
+                "can_restore": True, "can_apply": False, "session": identity}
+    if action == "restore":
+        require(len(args) == 1 and json.loads(args[0]) ==
+                {"current": current, "session": identity}, "STALE_REVIEW")
+        require(saved is not None and saved["session"] == identity,
+                "RECOVERY_SESSION_MISMATCH")
+        require(current in (saved["original"], saved["target"]), "EXTERNAL_CURSOR_CHANGE")
+        if current == saved["target"]:
+            set_cursor(identity, current, saved["original"])
+        journal.unlink()
+        sync_directory(journal.parent)
+        return {"status": "restored", "current": saved["original"],
+                "recovery": False, "can_restore": False,
+                "can_apply": all(shutil.which(x) for x in ("rsvg-convert", "xcursorgen")),
+                "session": identity}
+    raise ValueError("INVALID_ACTION")
+
+
+def main():
+    try:
+        action, *args = sys.argv[1:]
+        identity = session()
+        state, icons = locations()
+        # Inspection never creates directories or files.
+        if action == "inspect":
+            require(not state.is_symlink(), "UNSAFE_STATE_DIRECTORY")
+            result = operate(action, args, identity, state / "recovery.json", icons)
+        else:
+            owned_directory(state)
+            fd = os.open(state / "lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            try:
+                meta = os.fstat(fd)
+                require(stat.S_ISREG(meta.st_mode) and meta.st_uid == os.getuid()
+                        and meta.st_nlink == 1, "UNSAFE_LOCK")
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                result = operate(action, args, identity, state / "recovery.json", icons)
+            finally:
+                os.close(fd)
+        print(json.dumps(result))
+        return 0
+    except (OSError, ValueError, TypeError, KeyError, IndexError,
+            subprocess.SubprocessError) as error:
+        print(json.dumps({"status": "unavailable", "code": str(error)[:180]}))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

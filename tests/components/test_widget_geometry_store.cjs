@@ -170,3 +170,45 @@ test("actual keep-open gates preserve explicit Close and nested controls",()=>{
     assert.match(menu,/property bool lifecycleSupported: false/);
     assert.doesNotMatch(menu,/child\.lifecycleSupported/);
 });
+
+test("DW5d enrolled pilot records coexist with legacy Prism and defer mismatched outputs",()=>{
+    const first=policy.put(policy.initialDocument(),"prism",snapshot).document;
+    const t=policy.put(first,"tomograph",{...snapshot,level:"large",startupReopen:true});
+    assert.ok(t.ok);
+    const c=policy.put(t.document,"cherry",{...snapshot,keepOpen:true});
+    assert.ok(c.ok);
+    assert.deepEqual(plain(c.document.records.prism),snapshot);
+    assert.equal(policy.forOutput(c.document,"tomograph","DP-1").positionDeferred,true);
+    assert.equal(policy.forOutput(c.document,"tomograph","DP-5").level,"large");
+    assert.equal(policy.forOutput(c.document,"cherry","DP-5").keepOpen,true);
+    assert.deepEqual(plain(policy.parse(JSON.stringify(c.document))),plain(c));
+});
+test("DW5d actual pilot recovery and save functions preserve explicit consent and one shared writer",()=>{
+    const sh=read("shell.qml");
+    assert.equal((sh.match(/TesseractBackend\.WidgetGeometryStore\s*\{/g)||[]).length,1);
+    for(const [path,id] of [["widgets/TomographW.qml","tomograph"],["modules/HyperVoice.qml","cherry"]]){
+        const q=read(path), src=q.slice(q.indexOf("    function samePosition("),q.indexOf("    onGeometryStoreChanged:"));
+        for(const deferred of [false,true]) for(const touched of [false,true]){
+            const writes=[];
+            const state={geometryRecovered:false,geometryStore:{save:(id,s)=>{writes.push({id,s});return true}},
+                geometryStorageState:"ready",screen:{name:"DP-5"},savedGeometry:{...snapshot,level:"large",startupReopen:true,positionDeferred:deferred},
+                chassisLevel:"compact",requestedPosition:null,positionLocked:false,dimensionLocked:false,keepOpen:false,startupReopen:false,
+                startupVisibilityTouched:touched,menuOpen:false,geometryDeferred:deferred,geometryReady:true,geometrySaveAvailable:true,storedLevel:"large"};
+            const api=Function("state","with(state){"+src+";return {recoverGeometry,saveGeometry,toggle,requestClose};}")(state);
+            assert.equal(api.recoverGeometry(),true);
+            assert.equal(state.chassisLevel,"fullscreen");
+            assert.equal(state.menuOpen,!deferred&&!touched);
+            assert.equal(writes.length,0);
+            assert.equal(api.recoverGeometry(),false);
+            state.menuOpen=true;
+            assert.equal(api.saveGeometry(!deferred),false);
+            assert.equal(api.saveGeometry(deferred),true);
+            assert.equal(writes[0].id,id);
+            assert.equal(writes[0].s.level,"large");
+            state.keepOpen=true;
+            assert.equal(api.toggle(),false);
+            assert.equal(api.requestClose(false),false);
+            assert.equal(api.requestClose(true),true);
+        }
+    }
+});

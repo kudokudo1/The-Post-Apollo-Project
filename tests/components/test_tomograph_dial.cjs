@@ -128,8 +128,10 @@ test("graph identities are independent of report arrivals and display clock",()=
     assert.match(t,/model: root.channelIds/);
     assert.match(t,/channelIds: History.channelIds\(filter\)/);
     assert.doesNotMatch(t,/model: root.tracks/);
-    assert.match(t,/TracePaint.drawSegments/);
-    assert.match(t,/renderStrategy: Canvas.Immediate/);
+    const shared=read("widgets/appcontrol/ProcessMiniGraph.qml");
+    assert.match(t,/ProcessMiniGraph\s*\{/);
+    assert.match(shared,/TracePaint.drawSegments/);
+    assert.match(shared,/renderStrategy: Canvas.Immediate/);
 });
 test("time graph uses explicit step points and never fills unknown gaps",()=>{
     const b=p.create();
@@ -164,7 +166,21 @@ test("stationary and unknown tracks do not request new paint frames on each tick
     p.append(b,"soundBusy",false,4100);
     assert.notEqual(frame(4100,"soundBusy"),frame(4000,"soundBusy"));
     const t=read("widgets/TomographActivityTimeline.qml");
-    assert.match(t,/onFrameChanged: if\(available\) requestPaint\(\)/);
+    const shared=read("widgets/appcontrol/ProcessMiniGraph.qml");
+    assert.match(shared,/onExplicitPaintFrameChanged\(\)/);
+    assert.match(t,/explicitPaintFrame: History.paintFrame/);
     assert.doesNotMatch(t,/onModelChanged\(\)|onChannelChanged\(\)/);
-    assert.match(t,/const snapshot=JSON.parse\(frame\)/);
+    assert.match(shared,/JSON.parse\(root.explicitPaintFrame\)/);
+});
+
+test("shared graph explicit mode preserves the default process graph contract",()=>{
+    const t=read("widgets/TomographActivityTimeline.qml"),g=read("widgets/appcontrol/ProcessMiniGraph.qml");
+    assert.match(t,/explicitTimeMode: true/);
+    assert.match(t,/RectangularShadow\s*\{/);
+    assert.doesNotMatch(t,/Canvas\s*\{/);
+    assert.match(g,/property bool explicitTimeMode: false/);
+    assert.match(g,/if \(!graphReady \|\| explicitTimeMode\) return/);
+    assert.match(g,/root.drawNormalTrace\(ctx,run.points/);
+    assert.match(g,/root.drawNormalTrace\(ctx, root.graphPoints/);
+    assert.match(g,/model: root.explicitTimeMode \? Math.ceil/);
 });

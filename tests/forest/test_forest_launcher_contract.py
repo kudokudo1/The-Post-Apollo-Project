@@ -22,7 +22,7 @@ class ForestLauncherContract(unittest.TestCase):
                        "root.menuOpen ? root.frameWidth : 0",
                        "root.menuOpen ? root.frameHeight : 0",
                        "WlrKeyboardFocus.OnDemand",
-                       "onCloseRequested: root.menuOpen = false"):
+                       "onManagedCloseRequested: root.menuOpen = false"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
         self.assertNotIn("WlrKeyboardFocus.Exclusive", text)
@@ -580,7 +580,10 @@ class ForestLauncherContract(unittest.TestCase):
         rail = (ROOT / "widgets/ForestChatList.qml").read_text()
         # Only 1px section dividers change; individual status colors and
         # product-specific button borders retain their established grammar.
-        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 3)
+        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 2)
+        self.assertIn("managedDividerColor: Colors.green", view)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("height: 1\n            color: root.dividerColor", chrome)
         self.assertEqual(view.count("width: 1\n                color: Colors.green"), 1)
         self.assertNotIn("height: 1\n                color: Colors.cyan", view)
         self.assertNotIn("width: 1\n                color: Colors.cyan", view)
@@ -1257,7 +1260,9 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("boundsBehavior: Flickable.StopAtBounds", view)
         self.assertIn('text: "FOREST // MODELS"', view)
         self.assertIn("DiagnosticsDockButton {", view)
-        self.assertIn("anchors.right: forestDiagnosticsButton.left", view)
+        self.assertIn("managedHeaderExtrasItem: forestHeaderExtras", view)
+        extras = view.split("id: forestHeaderExtras", 1)[1].split("id: treePane", 1)[0]
+        self.assertLess(extras.index("id: workshopButton"), extras.index("id: forestDiagnosticsButton"))
         self.assertIn("onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen", view)
         self.assertIn("visible: root.diagnosticsOpen", view)
         self.assertNotIn("hardwareViewOpen", view)

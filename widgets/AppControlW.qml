@@ -12162,8 +12162,11 @@ PanelWindow {
     // WINDOW
     // ============================================================
 
+    // Preserve the established 834x674 workspace, adding only the shared
+    // header band. No new resize stages or actuator authority are invented.
+    readonly property int managedHeaderHeight: 56
     implicitWidth: 834
-    implicitHeight: 674
+    implicitHeight: 674 + managedHeaderHeight
 
     // Top-right popup placement.
     // Applauncher is 50px tall with an 8px top offset, so 58px
@@ -12231,7 +12234,7 @@ PanelWindow {
         anchors.bottom: parent.bottom
 
         anchors.leftMargin: 12
-        anchors.topMargin: 12
+        anchors.topMargin: 12 + appControlWindow.managedHeaderHeight
         anchors.bottomMargin: 12
 
         color: Colors.black
@@ -12540,7 +12543,7 @@ PanelWindow {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
-        anchors.topMargin: 12
+        anchors.topMargin: 12 + appControlWindow.managedHeaderHeight
         anchors.bottomMargin: 12
 
         color: Colors.dark
@@ -18462,7 +18465,7 @@ PanelWindow {
         anchors.bottom: parent.bottom
 
         anchors.rightMargin: 12
-        anchors.topMargin: 12
+        anchors.topMargin: 12 + appControlWindow.managedHeaderHeight
         anchors.bottomMargin: 12
 
         color: Qt.rgba(Colors.black.r, Colors.black.g, Colors.black.b, 0.95)
@@ -27294,7 +27297,7 @@ PanelWindow {
         width: 1
 
         anchors.left: detailPane.left
-        anchors.top: background.top
+        anchors.top: detailPane.top
         anchors.bottom: background.bottom
 
         color: appControlWindow.detailFocused
@@ -27323,7 +27326,7 @@ PanelWindow {
         width: 1
 
         anchors.left: resultsPane.left
-        anchors.top: background.top
+        anchors.top: resultsPane.top
         anchors.bottom: background.bottom
 
         color: Colors.orange
@@ -27354,6 +27357,46 @@ PanelWindow {
         border.color: Colors.orange
 
         z: 1000
+    }
+
+    // ============================================================
+    // SHARED WIDGET HEADER (visual requests only)
+    // ============================================================
+
+    WindowPanelFrame {
+        id: appControlChrome
+        anchors.fill: background
+        z: 1003
+        fillVisible: false
+        borderVisible: false
+        glowVisible: false
+        managed: true
+        widgetName: "App Control"
+        widgetHeading: "APPLICATION CONTROL"
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.orange
+        managedCloseAccessibleName: "Close Application Control"
+        soulExplanation: "Application Control keeps its existing selector, search and detail actions. Destructive actions require the existing confirmation."
+        prismExplanation: "Orange identifies the outer chassis; mode and action colors remain owned by the workspace."
+        currentSize: "fixed"
+        sizeOptions: [{ id: "fixed", label: "STANDARD" }]
+        onManagedCloseRequested: {
+            if (!appControlWindow.destructiveConfirmOpen)
+                appControlWindow.menuOpen = false;
+        }
+        onManagedSizeRequested: level => {
+            // The existing window has one supported geometry.
+        }
+    }
+
+    // Paint only the new header band, below the canonical chrome.
+    Rectangle {
+        anchors.left: background.left
+        anchors.right: background.right
+        anchors.top: background.top
+        height: appControlWindow.managedHeaderHeight
+        color: Colors.black
+        z: 999
     }
 
     // ============================================================
@@ -27548,6 +27591,10 @@ PanelWindow {
         }
 
         if (event.key === Qt.Key_Escape) {
+            if (appControlChrome.dismissMenus()) {
+                event.accepted = true;
+                return;
+            }
             if (detailFocused) {
                 detailFocused = false;
                 resetDetailActionSelection();

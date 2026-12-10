@@ -97,3 +97,7 @@ Transparent managed chrome preserves the 56px workspace boundary and existing fo
 ### DW6n native correction V3
 
 Native run 48642214783 confirms the invalid Tesseract anchor is gone and joined database phases pass again, but the host stalls after dormant phase 0 and before the phase 1 entry marker. Consolidate the header into the existing Forest frame, keeping its managed loader above the unchanged body and eliminating the redundant transparent SurfaceFrame. On native failure, run the same unprivileged native harness against the pinned pre-migration tree e7aac4adb8373b44af60ea6c16104c799566234c in the same runner. Baseline comparison is diagnostic only; candidate failure remains fatal. No native assertions or timeout changes.
+
+## DW6o // App Control shared header
+
+App Control previously had no global title band and one fixed 834x674 window. Add a 56px shared header above the unchanged three-pane workspace (834x730 total) with one existing geometry option, no invented resize stages or refresh action. Preserve selector/search/detail layouts and destructive confirmation priority. Native header fit, focus and smaller output geometry pending. Forest DW6n merged with native failure: pinned original passed the dormant phases while candidate stalled; keep regression open for separate repair.

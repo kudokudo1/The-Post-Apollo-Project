@@ -76,7 +76,9 @@ function select(state, reading, cycle, mode) {
     if (label === "RAIN") {
         if ([185,281,284,311,314].indexOf(code) >= 0) return "freezing-rain";
         if (/freez|ice|sleet|snow/.test(desc)) return "";
-        if ([263,266,293,296,353].indexOf(code) >= 0) return "rain-light";
+        // Patchy rain nearby has no measured intensity; use the sparse rain
+        // composition as a presentation convention, not a rain-rate claim.
+        if ([176,263,266,293,296,353].indexOf(code) >= 0) return "rain-light";
         if ([299,302].indexOf(code) >= 0) return "rain-moderate";
         if ([305,308,359].indexOf(code) >= 0) return "rain-heavy";
         if (code === 356) return "rain-moderate";

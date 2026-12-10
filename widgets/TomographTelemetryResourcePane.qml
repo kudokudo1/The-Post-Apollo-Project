@@ -98,18 +98,47 @@ Item {
                     }
                     Repeater {
                         model: ["snapshot","mini","detail"]
-                        delegate: GohuText {
+                        delegate: Column {
+                            id: acquisition
                             required property string modelData
                             readonly property var stream: owner.usage ? owner.usage[modelData] : null
+                            readonly property var lifecycle: stream ? stream.lifecycle : null
                             width: owner.width
-                            text: modelData.toUpperCase()+" // "+(!stream ? "--" : !stream.present ? "ABSENT" : "OUT "+(stream.stdoutUnits===null?"--":stream.stdoutUnits)+" / ERR "+(stream.stderrUnits===null?"--":stream.stderrUnits))
-                            color: Colors.orange
-                            font.pixelSize: 11
-                            wrapMode: Text.Wrap
+                            spacing: 3
+                            GohuText {
+                                width: parent.width
+                                text: acquisition.modelData.toUpperCase()+" // "+(!acquisition.stream ? "--" : !acquisition.stream.present ? "NO SETTLEMENT" : "OUT "+(acquisition.stream.stdoutUnits===null?"--":acquisition.stream.stdoutUnits)+" / ERR "+(acquisition.stream.stderrUnits===null?"--":acquisition.stream.stderrUnits))
+                                color: Colors.orange
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.lifecycle ? "LIFECYCLE // UNKNOWN" :
+                                    "PROCESS "+(acquisition.lifecycle.running?"RUNNING":"NOT RUNNING")+" / LOADING "+(acquisition.lifecycle.loading?"YES":"NO")
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            GohuText {
+                                width: parent.width
+                                text: !acquisition.lifecycle || !acquisition.stream.present ? "SETTLEMENT FLAGS // UNKNOWN" :
+                                    "OUT "+(acquisition.lifecycle.stdoutDone?"DONE":"PENDING")+" / ERR "+(acquisition.lifecycle.stderrDone?"DONE":"PENDING")+" / EXIT "+(acquisition.lifecycle.exited?"SEEN":"PENDING")+" / EXPIRED "+(acquisition.lifecycle.expired?"YES":"NO")
+                                color: acquisition.lifecycle && acquisition.lifecycle.expired ? Colors.orange : Colors.white
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
                         }
                     }
                     Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.5 }
                 }
+            }
+            GohuText {
+                width: parent.width
+                text: "MANUAL LIFECYCLE SNAPSHOT // NOT EXECUTION RATE OR CPU TIME"
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
             }
             GohuText {
                 width: parent.width

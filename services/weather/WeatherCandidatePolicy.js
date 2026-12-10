@@ -82,3 +82,17 @@ function select(state, reading, cycle, mode) {
     }
     return "";
 }
+
+ // Night foreground uses the same measured condition selection as daytime,
+ // but never invents a solar UV reading or an unknown lunar phase.
+function nightForeground(state, reading, cycle, mode) {
+    if (!state || !reading || !cycle || cycle.solar !== "night" ||
+            (mode !== "night-weather" && mode !== "weather") ||
+            !moon(cycle.moonPhase)) return "";
+    if (state.label === "PARTLY SUNNY") {
+        const cover = measured(reading.cloudCover, 100);
+        return cover < 0 ? "" : cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
+    }
+    const foreground = select(state, reading, {solar:"day"}, "weather");
+    return /^(cloud-[123]|rain-(light|moderate|heavy))$/.test(foreground) ? foreground : "";
+}

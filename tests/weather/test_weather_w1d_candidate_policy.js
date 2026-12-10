@@ -141,3 +141,20 @@ test("semantic halo derivatives match all selectable condition assets", () => {
     assert.ok(renderer.indexOf("id: semanticGlow") < renderer.indexOf("id: image"));
     assert.match(renderer,/glow\/semantic\//);
 });
+
+test("night cloud and rain foregrounds retain phase and measured intensity", () => {
+    for (const [label, reading, id] of [
+        ["PARTLY SUNNY",{cloudCover:20},"cloud-1"],
+        ["CLOUDS / FOG",{weatherCode:119,cloudCover:50},"cloud-2"],
+        ["CLOUDS / FOG",{weatherCode:122,cloudCover:90},"cloud-3"],
+        ["RAIN",{weatherCode:296},"rain-light"],
+        ["RAIN",{weatherCode:302},"rain-moderate"],
+        ["RAIN",{weatherCode:308},"rain-heavy"]]) {
+        assert.equal(policy.nightForeground({label},reading,night,"night-weather"),id);
+        assert.equal(policy.nightForeground({label},reading,{solar:"night",moonPhase:"unknown"},"night-weather"),"");
+        assert.equal(policy.nightForeground({label:"VERY HIGH UV 9"},reading,night,"night-weather"),"");
+        assert.equal(policy.nightForeground({label},reading,day,"night-weather"),"");
+        assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/night/"+id+".svg"));
+    }
+    assert.equal(policy.nightForeground({label:"PARTLY SUNNY"},{cloudCover:null},night,"night-weather"),"");
+});

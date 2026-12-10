@@ -6,6 +6,8 @@ The caller supplies a new output directory and a named fallback theme.
 """
 import argparse
 import copy
+import ctypes
+import os
 import json
 import re
 import shutil
@@ -93,6 +95,17 @@ def validate_cursor(path, expected):
             raise ValueError("EMPTY_XCURSOR_FRAME")
 
 
+def publish_new_directory(source, target):
+    # Fedora/Linux: do not replace even an empty target created concurrently.
+    renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+    renameat2.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                          ctypes.c_char_p, ctypes.c_uint)
+    renameat2.restype = ctypes.c_int
+    if renameat2(-100, os.fsencode(source), -100, os.fsencode(target), 1) != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), str(target))
+
+
 def build(output, fallback, size, animated):
     if size not in SIZES or not SAFE_THEME.fullmatch(fallback):
         raise ValueError("INVALID_THEME_PARAMETERS")
@@ -141,7 +154,7 @@ def build(output, fallback, size, animated):
         # No replacing existing user themes. Publish a complete build at once.
         if output.exists() or output.is_symlink():
             raise ValueError("OUTPUT_EXISTS")
-        theme.rename(output)
+        publish_new_directory(theme, output)
     return {"status": "built", "frames": len(expected), "size": size,
             "animated": animated, "intensity": 75, "fallback": fallback}
 

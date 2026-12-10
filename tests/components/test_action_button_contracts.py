@@ -285,9 +285,13 @@ for control_id in ("appFreezeAction", "tabFreezeAction", "windowFreezeAction"):
     rectangle_start = APPCONTROL.rfind("Rectangle {", 0, marker_pos)
     assert rectangle_start < block_start, f"{control_id} fell back to a private Rectangle"
 
-    require(APPCONTROL[block_start:marker_pos + 2400], "available: canFreeze", f"{control_id} availability")
-    require(APPCONTROL[block_start:marker_pos + 2400], "suppressHover: appControlWindow.keyboardActive", f"{control_id} keyboard/mouse separation")
-    require(APPCONTROL[block_start:marker_pos + 2400], "softGlowMargin: 4", f"{control_id} preserved halo geometry")
+    # Inspect the complete shared control rather than a fixed character window.
+    block = component_block(
+        "component FreezeControl: " + APPCONTROL[block_start:], "FreezeControl"
+    )
+    require(block, "available: canFreeze", f"{control_id} availability")
+    require(block, "suppressHover: appControlWindow.keyboardActive", f"{control_id} keyboard/mouse separation")
+    require(block, "softGlowMargin: 4", f"{control_id} preserved halo geometry")
 
 for private_mouse in (
     "id: appFreezeActionMouse",

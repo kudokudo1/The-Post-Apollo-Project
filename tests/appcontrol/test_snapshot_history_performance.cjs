@@ -1075,3 +1075,29 @@ test('resource scope loaders and freeze presentation avoid hidden census subscri
     assert.match(app, /function selectedResourceScopeRows\(\) \{\s*return taskTreeRowsForRoots\(selectedResourceScopeRootPids\(\)\);/);
     assert.match(app, /function reconcileSelectedResourceLimitPolicy\(\) \{\s*if \(!selectedResourceLimitAvailable\(\)\)/);
 });
+
+
+test('LIMIT presentation demand retains editor instances and pending interaction reads', () => {
+    const start = app.indexOf('id: resourceLimitControlComponent');
+    const end = app.indexOf('id: resourceScopeInfoComponent', start);
+    const block = app.slice(start, end);
+    assert.match(block, /readonly property bool calculationDemand: presentationActive\s*\|\| editingValue \|\| previewPercent >= 0/);
+    assert.match(block, /readonly property bool canAdjust: calculationDemand\s*&& appControlWindow.selectedResourceLimitAvailable\(\)/);
+    assert.match(block, /: calculationDemand \? appControlWindow.selectedResourceLimitPercent\(\) : 0/);
+    assert.match(block, /when: resourceLimitControlRoot.presentationActive\s*&& !resourceLimitControlRoot.editingValue/);
+    assert.match(block, /restoreMode: Binding.RestoreNone/);
+    assert.match(block, /value: resourceLimitControlRoot.presentationActive\s*&& !resourceLimitControlRoot.editingValue/);
+    for (const bound of ['bottom', 'top'])
+        assert.ok(block.includes(bound + ': resourceLimitControlRoot.calculationDemand'));
+    assert.match(block, /function commitEditorValue\(\) \{\s*if \(!editingValue\)\s*return;\s*const value = Number\(resourceLimitEditor.text\);/);
+    assert.match(block, /onReleased: function\(mouse\) \{\s*if \(parent.previewPercent >= 0\)\s*appControlWindow.setSelectedResourceMemoryLimitPercent\(parent.previewPercent\)/);
+    for (const [prefix, section] of [['app','appActionSection'],
+            ['tab','tabControlSection'], ['window','windowActionSection']]) {
+        const i = app.indexOf('id: ' + prefix + 'ResourceLimitLoader');
+        assert.ok(i >= 0);
+        const loader = app.slice(i, app.indexOf('sourceComponent: resourceLimitControlComponent', i));
+        assert.ok(loader.includes('readonly property bool resourcePresentationActive: appControlWindow.menuOpen'));
+        assert.ok(loader.includes('&& ' + section + '.visible'));
+        assert.doesNotMatch(loader, /\bactive:/);
+    }
+});

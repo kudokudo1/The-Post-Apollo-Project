@@ -153,3 +153,23 @@ assert "partialGraph: notesMini.pagedNotebook" in editor
 assert "notesMini.catalogMatches" in editor
 assert "GraphPolicy.project(notes,true)" in graph
 assert "PAGE ONLY" in graph
+
+# Operator-approved action semantics: preserve cyan for contextual surfaces,
+# not as the automatic identity for creation/renewal or intermediate edits.
+import re
+for label in ("NEW","SAVE","RELOAD","REFRESH","RECOVERY","+ FOLDER","CREATE TASKS","INSERT IMAGE","SAVE TAGS / FAVORITE"):
+    assert re.search(r'label: "'+re.escape(label)+r'";\s*accentColor: Colors\.green',editor),label
+for label in ("RENAME","UNDO","REDO"):
+    assert re.search(r'label: "'+label+r'";\s*accentColor: Colors\.yellow',editor),label
+assert "Flow {\n            id: listHeader" in editor
+header=editor.split("id: listHeader",1)[1].split("id: searchFrame",1)[0]
+assert "height: implicitHeight" in header and "height: listHeader.controlHeight" in header
+assert "labelPixelSize: notesMini.fullNotebookMode ? 12" in header
+assert 'ChecklistPolicy.project(bodyInput.text).length>0' in editor
+# The local Tasks editor and task details use the same established palette.
+todo=(ROOT/"widgets/hub/ApolloHubTodoMini.qml").read_text()
+details=(ROOT/"widgets/tasks/TaskDetailsPane.qml").read_text()
+assert 'label: "RELOAD"; accentColor: Colors.green' in todo
+assert 'label: todoMini.editingTitle ? "SAVE" : "ADD"\n                accentColor: Colors.green' in todo
+assert 'label: "SAVE"; accentColor: Colors.green' in details
+print("Productivity action color roles and wrapping header source contracts PASS")

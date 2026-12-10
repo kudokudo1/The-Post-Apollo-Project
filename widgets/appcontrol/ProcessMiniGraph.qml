@@ -94,6 +94,19 @@ Item {
         }
     }
 
+    // Unknown intervals remain visible without painting fabricated values.
+    Repeater {
+        model: root.explicitTimeMode ? Math.ceil(root.width/7) : 0
+        delegate: Rectangle {
+            required property int index
+            x: index*7
+            y: root.height/2
+            width: 3
+            height: 1
+            color: "#555555"
+        }
+    }
+
     readonly property var graphPoints: {
         if (explicitTimeMode) return [];
         const values = historyValues;

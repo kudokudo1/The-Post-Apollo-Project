@@ -143,6 +143,8 @@ Item {
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         anchors.bottom: parent.bottom
         clip: true
         spacing: 5
@@ -150,30 +152,38 @@ Item {
         model: syncPreview.plan.projectRows.concat(syncPreview.plan.taskRows)
 
         delegate: Item {
+            id: localInventoryGlowSlot
             required property var modelData
             width: localInventory.width
-            height: 42
-
-            readonly property bool isProject:
-                String(modelData.linkage).indexOf("REMOTE_PROJECT") >= 0
-
-            TaskGlowText {
-                anchors.top: parent.top
-                width: parent.width
-                text: (parent.isProject ? "PROJECT // " : "TASK // ")
-                      + modelData.title
-                font.pixelSize: 10
-                color: parent.isProject ? Colors.magenta : Colors.white
-                elide: Text.ElideRight
-            }
-            TaskGlowText {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                text: "NOT LINKED // " + (parent.isProject
-                      ? "REMOTE PROJECT ID" : "REMOTE ITEM ID")
-                font.pixelSize: 9
-                color: Colors.orange
-                elide: Text.ElideRight
+            height: localInventoryGlowSlotContent.height
+            Item {
+                id: localInventoryGlowSlotContent
+                readonly property var modelData: localInventoryGlowSlot.modelData
+                x: 12
+                width: Math.max(0, localInventory.width - 24)
+                height: 42
+    
+                readonly property bool isProject:
+                    String(modelData.linkage).indexOf("REMOTE_PROJECT") >= 0
+    
+                TaskGlowText {
+                    anchors.top: parent.top
+                    width: parent.width
+                    text: (parent.isProject ? "PROJECT // " : "TASK // ")
+                          + modelData.title
+                    font.pixelSize: 10
+                    color: parent.isProject ? Colors.magenta : Colors.white
+                    elide: Text.ElideRight
+                }
+                TaskGlowText {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    text: "NOT LINKED // " + (parent.isProject
+                          ? "REMOTE PROJECT ID" : "REMOTE ITEM ID")
+                    font.pixelSize: 9
+                    color: Colors.orange
+                    elide: Text.ElideRight
+                }
             }
         }
     }

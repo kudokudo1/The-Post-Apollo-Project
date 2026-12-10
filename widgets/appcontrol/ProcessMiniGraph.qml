@@ -11,6 +11,9 @@ Item {
     required property var readHistory
     required property var readMetricHistory
     required property var metricRange
+    // Optional explicit time geometry. Default fixed-cadence callers are unchanged.
+    property bool explicitTimeMode: false
+    property string explicitPaintFrame: ""
     property bool showingTask: true
     property string taskIdentity: ""
     property int historyRevision: -1
@@ -50,7 +53,7 @@ Item {
                    : emptyCombiHistories
     }
     function refreshHistory(animate) {
-        if (!graphReady) return
+        if (!graphReady || explicitTimeMode) return
         // Hidden recipients must not clone histories or animate graphs. Keep
         // collection in KillStore; read the latest frame when shown again.
         if (!showingTask || !root.visible) {
@@ -92,6 +95,7 @@ Item {
     }
 
     readonly property var graphPoints: {
+        if (explicitTimeMode) return [];
         const values = historyValues;
 
         // Always render against the final 48-sample timeline.
@@ -120,7 +124,7 @@ Item {
     // replaces per-sample QML items; animation translates the already-painted
     // surface rather than repainting it on every animation tick.
     readonly property var combiPoints: {
-        if (!combiView) return []
+        if (explicitTimeMode || !combiView) return []
         return combiSeries.map(function(series) {
             const values = root.combiHistories[series.metric]
             return {accent: series.accent, points: root.geometry.linePoints(
@@ -181,7 +185,18 @@ Item {
                 ctx.clearRect(0, 0, width, height)
                 if (!root.showingTask || !root.visible) return
                 ctx.translate(bleed, bleed)
-                if (root.combiView) {
+                if (root.explicitTimeMode) {
+                    if (!root.explicitPaintFrame) return;
+                    const frame=JSON.parse(root.explicitPaintFrame);
+                    for (const run of frame.runs) {
+                        const color=run.value===false ? "#888888" : root.accent;
+                        root.drawNormalTrace(ctx,run.points,root.width,root.height,color);
+                    }
+                    for (const mark of frame.marks) {
+                        ctx.fillStyle=mark.selected ? Colors.yellow : Colors.white;
+                        ctx.fillRect(mark.x,2,1,16);
+                    }
+                } else if (root.combiView) {
                     const series = root.combiPoints
                     for (let i = 0; i < series.length; i++)
                         root.drawCombiTrace(ctx, series[i].points, root.width,
@@ -192,6 +207,7 @@ Item {
             }
             Connections {
                 target: root
+                function onExplicitPaintFrameChanged() { if (root.explicitTimeMode && miniTraceCanvas.available) miniTraceCanvas.requestPaint() }
                 function onGraphPointsChanged() { miniTraceCanvas.requestPaint() }
                 function onCombiPointsChanged() { miniTraceCanvas.requestPaint() }
                 function onCombiViewChanged() { miniTraceCanvas.requestPaint() }

@@ -17968,12 +17968,18 @@ PanelWindow {
 
             property real previewPercent: -1
             property bool editingValue: false
-            readonly property bool canAdjust:
-                appControlWindow.selectedResourceLimitAvailable()
+            // Keep the editor alive; retain interaction demand through focus
+            // loss or slider release so pending commits are not interrupted.
+            readonly property bool presentationActive: parent !== null
+                && parent.resourcePresentationActive
+            readonly property bool calculationDemand: presentationActive
+                || editingValue || previewPercent >= 0
+            readonly property bool canAdjust: calculationDemand
+                && appControlWindow.selectedResourceLimitAvailable()
             readonly property real activePercent:
                 previewPercent >= 0
                 ? previewPercent
-                : appControlWindow.selectedResourceLimitPercent()
+                : calculationDemand ? appControlWindow.selectedResourceLimitPercent() : 0
             readonly property real handleWidth: 22
             readonly property real handleHalfWidth: handleWidth / 2
             readonly property real trackStartX: resourceLimitPlate.x + resourceLimitPlate.width + 6
@@ -18107,19 +18113,33 @@ PanelWindow {
                         height: resourceLimitPlate.height
                         verticalAlignment: TextInput.AlignVCenter
                         horizontalAlignment: TextInput.AlignHCenter
-                        text:
-                            appControlWindow.selectedResourceLimitMixed()
-                            ? "MIX"
-                            : appControlWindow.selectedResourceHasLimit()
-                              ? String(Math.round(appControlWindow.selectedResourceLimitMiB()))
-                              : "∞"
+                        // A hidden or editing field keeps its last text. In
+                        // particular, hiding must not replace a pending edit
+                        // before the existing focus-loss commit reads it.
+                        Binding {
+                            target: resourceLimitEditor
+                            property: "text"
+                            when: resourceLimitControlRoot.presentationActive
+                                && !resourceLimitControlRoot.editingValue
+                            restoreMode: Binding.RestoreNone
+                            value: resourceLimitControlRoot.presentationActive
+                                && !resourceLimitControlRoot.editingValue
+                                ? (appControlWindow.selectedResourceLimitMixed()
+                                    ? "MIX"
+                                    : appControlWindow.selectedResourceHasLimit()
+                                      ? String(Math.round(appControlWindow.selectedResourceLimitMiB()))
+                                      : "∞")
+                                : ""
+                        }
                         color: Colors.white
                         font.pixelSize: 10
                         selectByMouse: true
                         enabled: parent.parent.parent.canAdjust
                         validator: IntValidator {
-                            bottom: Math.floor(appControlWindow.selectedResourceLimitMinimumMiB())
-                            top: Math.floor(appControlWindow.selectedResourceLimitMaximumMiB())
+                            bottom: resourceLimitControlRoot.calculationDemand
+                                ? Math.floor(appControlWindow.selectedResourceLimitMinimumMiB()) : 0
+                            top: resourceLimitControlRoot.calculationDemand
+                                ? Math.floor(appControlWindow.selectedResourceLimitMaximumMiB()) : 0
                         }
                         function returnToLimitNavigation(moveDirection) {
                             parent.parent.parent.commitEditorValue();
@@ -22850,6 +22870,8 @@ PanelWindow {
 
                 Loader {
                     id: appResourceLimitLoader
+                    readonly property bool resourcePresentationActive: appControlWindow.menuOpen
+                        && appActionSection.visible && appResourceHeaderBox.visible
                     visible: appResourceHeaderBox.visible
                     width: parent.width - 10
                     height: 34
@@ -23749,6 +23771,8 @@ PanelWindow {
 
                 Loader {
                     id: tabResourceLimitLoader
+                    readonly property bool resourcePresentationActive: appControlWindow.menuOpen
+                        && tabControlSection.visible
                     width: parent.width - 10
                     height: 34
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -24871,6 +24895,8 @@ PanelWindow {
 
                 Loader {
                     id: windowResourceLimitLoader
+                    readonly property bool resourcePresentationActive: appControlWindow.menuOpen
+                        && windowActionSection.visible
                     width: parent.width - 10
                     height: 34
                     anchors.horizontalCenter: parent.horizontalCenter

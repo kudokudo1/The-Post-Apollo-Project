@@ -1781,6 +1781,7 @@ PanelWindow {
     }
     TomographW {
         id: tomographWindow
+        geometryStore: widgetGeometryStore
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: tomographWindow
@@ -1862,7 +1863,10 @@ PanelWindow {
 
     // ===== HYPER VOICE ==========================================
     // Independent masked reader; preserve Power at the far-right corner.
-    HyperVoice { id: hyperVoiceReader }
+    HyperVoice {
+        id: hyperVoiceReader
+        geometryStore: widgetGeometryStore
+    }
 
     // ===== POWER ================================================
 

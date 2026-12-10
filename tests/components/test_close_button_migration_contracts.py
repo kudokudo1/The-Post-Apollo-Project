@@ -98,17 +98,17 @@ print("CloseButton cross-widget migration contracts: PASS")
 tomograph = (ROOT / "widgets/TomographW.qml").read_text(encoding="utf-8")
 chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
 assert "managed: true" in tomograph and "managedBodyItem: tomographBody" in tomograph
-assert "onManagedCloseRequested: root.menuOpen = false" in tomograph
+assert "onManagedCloseRequested: root.requestClose(true)" in tomograph
 assert tomograph.count("PanelWindow {") == 1
 assert "CrossCloseButton {" not in tomograph and "ResizeCubeButton {" not in tomograph
 assert chrome.count("CrossCloseButton {") == 1 and chrome.count("ResizeCubeButton {") == 1
-assert 'chassisLevel === "compact" ? 420' in tomograph
-assert 'chassisLevel === "compact" ? 360' in tomograph
+assert 'chassisLevel === "compact" ? 560' in tomograph
+assert 'chassisLevel === "compact" ? 460' in tomograph
 
 # DW5b: Cherry inherits the same close and resize controls and preserves its dock.
 cherry = (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")
 assert "managed: true" in cherry and "managedBodyItem: cherryBody" in cherry
-assert "onManagedCloseRequested: root.menuOpen = false" in cherry
+assert "onManagedCloseRequested: root.requestClose(true)" in cherry
 assert cherry.count("PanelWindow {") == 2
 assert "CrossCloseButton {" not in cherry and "ResizeCubeButton {" not in cherry
 assert 'chassisLevel === "compact" ? 562' in cherry

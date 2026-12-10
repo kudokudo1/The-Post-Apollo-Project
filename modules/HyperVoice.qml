@@ -14,6 +14,86 @@ Scope {
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
     property bool dimensionLocked: false
+    property var geometryStore: null
+    property bool geometryRecovered: false
+    property bool keepOpen: false
+    property bool startupReopen: false
+    property bool startupVisibilityTouched: false
+    readonly property bool geometryReady: !geometryStore || geometryRecovered
+    readonly property string geometryStorageState: geometryStore ? geometryStore.storageState : "unavailable"
+    readonly property var savedGeometry: geometryStore && screen
+        ? geometryStore.recordForOutput("cherry", screen.name) : null
+    readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
+    readonly property string storedLevel: chassisLevel === "fullscreen" ? "large" : chassisLevel
+    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+        && savedGeometry.level === storedLevel
+        && savedGeometry.positionLocked === positionLocked
+        && savedGeometry.dimensionLocked === dimensionLocked
+        && savedGeometry.keepOpen === keepOpen && savedGeometry.startupReopen === startupReopen
+        && samePosition(savedGeometry.position, requestedPosition)
+    readonly property bool geometrySaveAvailable: geometryReady && !!screen
+        && (geometryStorageState === "ready" || geometryStorageState === "empty")
+        && (!requestedPosition || requestedPosition.output === screen.name)
+        && !geometryMatchesSaved
+    readonly property string geometryStorageReadout: !geometryReady ? "READING SAVED GEOMETRY"
+        : geometryStorageState === "saving" ? "SAVING"
+        : geometryStorageState === "error" || geometryStorageState === "unsupported"
+            ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
+        : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
+        : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
+    function samePosition(a,b) {
+        if (!a || !b) return !a && !b;
+        return a.output === b.output && a.x === b.x && a.y === b.y;
+    }
+    function recoverGeometry() {
+        if (geometryRecovered || !geometryStore) return false;
+        if (geometryStorageState === "loading" || geometryStorageState === "saving") return false;
+        if (geometryStorageState === "ready" && !screen) return false;
+        if (geometryStorageState === "ready" && savedGeometry) {
+            chassisLevel = savedGeometry.level === "large" ? "fullscreen" : savedGeometry.level;
+            requestedPosition = savedGeometry.position;
+            positionLocked = savedGeometry.positionLocked;
+            dimensionLocked = savedGeometry.dimensionLocked;
+            keepOpen = savedGeometry.keepOpen === true;
+            startupReopen = savedGeometry.startupReopen === true;
+            if (startupReopen && !geometryDeferred && !startupVisibilityTouched) menuOpen = true;
+        }
+        geometryRecovered = true;
+        return true;
+    }
+    function saveGeometry(replaceOtherOutput) {
+        if (!menuOpen || !geometryStore || !geometrySaveAvailable
+                || typeof replaceOtherOutput !== "boolean" || replaceOtherOutput !== geometryDeferred) return false;
+        return geometryStore.save("cherry", {level:storedLevel, position:requestedPosition,
+            positionLocked:positionLocked, dimensionLocked:dimensionLocked,
+            keepOpen:keepOpen, startupReopen:startupReopen});
+    }
+    function setLifecyclePreferences(keep,reopen) {
+        if (!menuOpen || !geometryReady || typeof keep !== "boolean" || typeof reopen !== "boolean") return false;
+        keepOpen = keep;
+        startupReopen = reopen;
+        return true;
+    }
+    function toggle() {
+        startupVisibilityTouched = true;
+        if (menuOpen && keepOpen) return false;
+        menuOpen = !menuOpen;
+        return true;
+    }
+    function requestClose(explicitClose) {
+        startupVisibilityTouched = true;
+        if (keepOpen && explicitClose !== true) return false;
+        menuOpen = false;
+        return true;
+    }
+    onGeometryStoreChanged: Qt.callLater(root.recoverGeometry)
+    onScreenChanged: Qt.callLater(root.recoverGeometry)
+    Connections {
+        target: root.geometryStore
+        function onStorageStateChanged() { Qt.callLater(root.recoverGeometry); }
+    }
+
     property bool positionLocked: false
     property var requestedPosition: null
     readonly property var positionOutput: screen ? ({x: 0, y: 0, width: viewportWidth, height: viewportHeight}) : null
@@ -31,14 +111,14 @@ Scope {
     readonly property int effectiveLeft: manualPositionActive ? resolvedPosition.left : resolvedDefault.ok ? resolvedDefault.left : 10
     readonly property int effectiveBottom: manualPositionActive ? resolvedPosition.bottom : resolvedDefault.ok ? resolvedDefault.bottom : 80
     function requestPosition(output, x, y) {
-        if (!menuOpen || positionLocked || !screen || screen.name !== output) return false;
+        if (!menuOpen || !geometryReady || positionLocked || !screen || screen.name !== output) return false;
         const target = PositionPolicy.leftBottomMargins(positionOutput, positionArea, positionFootprint, {x:x,y:y});
         if (!target.ok) return false;
         requestedPosition = {output:output, x:Math.round(target.x), y:Math.round(target.y)};
         return true;
     }
     function requestLocks(lockPosition, lockDimensions) {
-        if (!menuOpen || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
+        if (!menuOpen || !geometryReady || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
         if (lockPosition && !positionLocked) {
             if (!screen || !requestPosition(screen.name, effectiveLeft, viewportHeight - effectiveBottom - positionFootprint.height)) return false;
         }
@@ -47,7 +127,7 @@ Scope {
         return true;
     }
     function requestChassisLevel(level) {
-        if (!menuOpen || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
+        if (!menuOpen || !geometryReady || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
         chassisLevel = level;
         return true;
     }
@@ -55,6 +135,8 @@ Scope {
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 530
     readonly property int targetWidth: chassisLevel === "compact" ? 562 : chassisLevel === "expanded" ? 1000 : viewportWidth
     readonly property int targetHeight: chassisLevel === "compact" ? 440 : chassisLevel === "expanded" ? 800 : viewportHeight
+
+    Component.onCompleted: Qt.callLater(root.recoverGeometry)
 
     // Observation only: expose bounded lifecycle values, never the service
     // object, its request text, or execution methods.
@@ -94,7 +176,7 @@ Scope {
             contentGlowSource: cherryArt
             Accessible.name: "Cherry // Hyper Voice"
             Accessible.description: "Open or close the local text-to-speech reader"
-            onLeftClicked: root.menuOpen = !root.menuOpen
+            onLeftClicked: root.toggle()
 
             Image {
                 id: cherryArt
@@ -159,10 +241,20 @@ Scope {
             lockSupported: true
             positionLocked: root.positionLocked
             onManagedPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
-            onManagedPositionResetRequested: if (root.menuOpen && !root.positionLocked) root.requestedPosition = null
+            onManagedPositionResetRequested: if (root.menuOpen && root.geometryReady && !root.positionLocked) root.requestedPosition = null
             onManagedLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
             onManagedSizeRequested: level => root.requestChassisLevel(level)
-            onManagedCloseRequested: root.menuOpen = false
+            geometryReady: root.geometryReady
+            lifecycleSupported: true
+            keepOpen: root.keepOpen
+            startupReopen: root.startupReopen
+            persistenceSupported: !!root.geometryStore
+            persistenceAvailable: root.geometrySaveAvailable
+            persistenceDeferred: root.geometryDeferred
+            persistenceReadout: root.geometryStorageReadout
+            onManagedLifecycleRequested: (keep,reopen) => root.setLifecyclePreferences(keep,reopen)
+            onManagedGeometrySaveRequested: replaceOtherOutput => root.saveGeometry(replaceOtherOutput)
+            onManagedCloseRequested: root.requestClose(true)
             managedBodyItem: cherryBody
             Column {
                 id: cherryBody
@@ -209,7 +301,7 @@ Scope {
                             font.pixelSize: 14
                             Accessible.name: "Text to read aloud"
                             Keys.onEscapePressed: {
-                                if (!panel.dismissMenus()) root.menuOpen = false;
+                                if (!panel.dismissMenus()) root.requestClose(false);
                             }
                         }
 

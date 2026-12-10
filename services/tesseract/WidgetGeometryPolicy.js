@@ -4,7 +4,7 @@
 // Requested coordinates are output-local logical pixels, not observed margins.
 var version = 2;
 var maxBytes = 16384;
-var widgetIds = ["prism"]; // Explicit owner registration; expand with migrations.
+var widgetIds = ["prism", "tomograph", "cherry"]; // Explicit owner registration; expand with migrations.
 var sizeLevels = ["compact", "expanded", "large"];
 
 function record(value) {
@@ -50,6 +50,7 @@ function validate(doc) {
         // V1 has no lifecycle consent. Migrate in memory only; explicit
         // save writes V2 to the same path. Reject V1 with extra fields.
         if (doc.version === 1) {
+            if (id !== "prism") return { ok: false, reason: "UNKNOWN_WIDGET" };
             if (!input || typeof input !== "object" || Array.isArray(input)
                     || Object.keys(input).sort().join(",") !== "dimensionLocked,level,position,positionLocked")
                 return { ok: false, reason: "INVALID_RECORD" };

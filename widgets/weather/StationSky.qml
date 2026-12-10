@@ -3639,13 +3639,23 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 4
 
-                            WeatherCelestialGlyph {
+                            Item {
                                 width: 20
                                 height: 20
-                                mode: "moon"
-                                moonPhase: WeatherCyclePolicy.normalizedPhase(
-                                    modelData.moonPhase)
-                                ink: sky.iconColor(dailyForecastArtwork.forecastState.color)
+                                readonly property string phase: WeatherCyclePolicy.normalizedPhase(modelData.moonPhase)
+                                WeatherCelestialGlyph {
+                                    anchors.fill: parent
+                                    mode: "moon"
+                                    moonPhase: parent.phase
+                                    ink: sky.iconColor(dailyForecastArtwork.forecastState.color)
+                                    visible: !dailyMoonArtwork.available
+                                }
+                                WeatherCandidateArtwork {
+                                    id: dailyMoonArtwork
+                                    anchors.fill: parent
+                                    cycle: ({moonPhase: parent.phase})
+                                    legacyMode: "moon"
+                                }
                             }
 
                             QuietText {

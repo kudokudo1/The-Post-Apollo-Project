@@ -195,7 +195,7 @@ DockButton {
                         text: weatherDock.weatherState.icon
                         font.pixelSize: 42
                         color: weatherDock.foregroundColor
-                        visible: weatherDock.celestialMode === "weather"
+                        visible: !dockCandidateArtwork.available && weatherDock.celestialMode === "weather"
                     }
 
                     // One 40x40 canonical composition owns moon placement,
@@ -211,7 +211,17 @@ DockButton {
                         solar: weatherDock.skyCycle.solar
                         moonPhase: weatherDock.skyCycle.moonPhase
                         ink: weatherDock.foregroundColor
-                        visible: weatherDock.celestialMode !== "weather"
+                        visible: !dockCandidateArtwork.available && weatherDock.celestialMode !== "weather"
+                    }
+                    WeatherCandidateArtwork {
+                        id: dockCandidateArtwork
+                        anchors.centerIn: parent
+                        width: 42
+                        height: 42
+                        conditionState: weatherDock.weatherFresh ? weatherDock.weatherState : null
+                        reading: weatherDock.weatherService
+                        cycle: weatherDock.skyCycle
+                        legacyMode: weatherDock.celestialMode
                     }
                 }
 

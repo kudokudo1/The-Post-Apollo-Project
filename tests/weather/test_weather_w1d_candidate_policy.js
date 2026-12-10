@@ -45,7 +45,7 @@ test("warnings, unknown conditions and twilight never become ordinary artwork", 
 test("all nine slots retain their legacy icon until candidate availability", () => {
     for (const path of ["StationWeatherInstrumentTerminal.qml","StationWeatherOverviewCompactInstrument.qml","StationSky.qml"]) {
         const source = fs.readFileSync("widgets/weather/"+path,"utf8");
-        assert.equal((source.match(/WeatherCandidateArtwork\s*\{/g)||[]).length,3,path);
+        assert.equal((source.match(/WeatherCandidateArtwork\s*\{/g)||[]).length,path === "StationSky.qml" ? 4 : 3,path);
         assert.ok((source.match(/visible:\s*!\w+\.available/g)||[]).length>=6,path);
     }
     const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
@@ -204,4 +204,21 @@ test("remaining night foregrounds preserve source geometry and attenuation", () 
         assert.equal(policy.nightForeground({label:"WEATHER UNAVAILABLE"},reading,night,"night-weather"),"");
     }
     assert.equal(policy.nightForeground({label:"THUNDERSTORM"},{},night,"night-weather"),"");
+});
+
+test("dock and daily lunar phase slots use shared recovered artwork", () => {
+    const dock = fs.readFileSync("modules/Weather.qml","utf8");
+    const slot = dock.slice(dock.indexOf("id: weatherConditionSlot"),dock.indexOf("id: weatherReadout"));
+    assert.match(slot,/WeatherCandidateArtwork\s*\{\s*id: dockCandidateArtwork/);
+    assert.match(slot,/conditionState: weatherDock\.weatherFresh \? weatherDock\.weatherState : null/);
+    assert.match(slot,/reading: weatherDock\.weatherService/);
+    assert.match(slot,/cycle: weatherDock\.skyCycle/);
+    assert.match(slot,/legacyMode: weatherDock\.celestialMode/);
+    assert.equal((slot.match(/visible: !dockCandidateArtwork\.available/g)||[]).length,2);
+    const sky = fs.readFileSync("widgets/weather/StationSky.qml","utf8");
+    assert.match(sky,/WeatherCandidateArtwork\s*\{\s*id: dailyMoonArtwork[\s\S]*?legacyMode: "moon"/);
+    assert.match(sky,/visible: !dailyMoonArtwork\.available/);
+    for (const phase of ["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])
+        assert.equal(policy.select(null,null,{moonPhase:phase},"moon"),"moon-"+phase);
+    assert.equal(policy.select(null,null,{moonPhase:"unknown"},"moon"),"");
 });

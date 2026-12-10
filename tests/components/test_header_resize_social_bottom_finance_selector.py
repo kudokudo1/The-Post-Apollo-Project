@@ -107,11 +107,13 @@ assert "managedHeaderExtras: Component {" in git
 assert "id: pageStatusText" in git
 assert "id: gitResizeCube" not in git
 assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in git
-cpu_header=cpu.split("id: cpuPlusCloseButton",1)[1].split("id: cpuPlusInternetText",1)[0]
-assert "anchors.right: cpuPlusInternetIndicator.left" in cpu_header
-assert "id: cpuPlusResizeCube" in cpu_header
-assert "anchors.right: cpuPlusScanDiagnosticsButton.left" in cpu_header
-assert "anchors.right: cpuPlusCloseButton.left" in cpu_header
+cpu_header=cpu.split("id: cpuChrome",1)[1].split("id: cpuPlusInternetText",1)[0]
+assert "managed: true" in cpu_header
+assert "managedHeaderExtrasItem: cpuHeaderExtras" in cpu_header
+assert "id: cpuPlusScanDiagnosticsButton" in cpu_header
+assert "onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()" in cpu_header
+assert "onManagedCloseRequested: cpuPlusWindow.close()" in cpu_header
+assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in cpu_header
 assert "managed: true" in apollo
 assert "managedHeaderExtras: Component {" in apollo
 assert "id: editButton" in apollo

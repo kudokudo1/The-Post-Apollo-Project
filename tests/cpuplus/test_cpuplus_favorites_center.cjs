@@ -1591,14 +1591,15 @@ test("U8a red left-side collection delete uses two clicks and the original write
 });
 test("U8a CPU++ red X closes through the established lifecycle while glow probe code remains",()=>{
   const cpu=read("widgets/CpuPlusW.qml");
-  assert.match(cpu,/id: cpuPlusCloseButton/);
-  const close=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
-    cpu.indexOf("id: modeRailHeaderLine"));
+  assert.match(cpu,/id: cpuChrome/);
+  const close=cpu.slice(cpu.indexOf("id: cpuChrome"),
+    cpu.indexOf("id: modeButtonRow"));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
-  assert.match(close,/anchors\.topMargin: 4/);
-  assert.match(close,/anchors\.rightMargin: 10/);
-  assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);
+  assert.match(cpu,/managed: true/);
+  assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(close,/y: -8/);
+  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/label: "×"/);
   assert.match(shared,/idleFillColor: Colors\.black/);
   assert.match(shared,/hoverFillColor: Colors\.yellow/);
@@ -1812,14 +1813,15 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.match(cpu,/internetStatus\.code==="online" \? Colors\.omnitrix/);
   assert.match(cpu,/internetStatus\.code==="offline" \? Colors\.red/);
   assert.match(cpu,/internetStatus\.code==="limited" \? Colors\.orange : Colors\.cyan/);
-  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
-  assert.match(cpu,/onCloseRequested: cpuPlusWindow\.close\(\)/);
+  assert.match(cpu,/managed: true/);
+  assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(cpu,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.doesNotMatch(cpu,/id: cpuPlusCloseMouse/);
-  const header=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
+  const header=cpu.slice(cpu.indexOf("id: cpuChrome"),
                          cpu.indexOf("id: modeButtonRow"));
-  assert.match(header,/anchors\.top: cpuPlusCloseButton\.bottom/);
-  assert.match(header,/anchors\.topMargin: 3[\s\S]*?height: 2[\s\S]*?color: Colors\.cyan/);
-  assert.match(header,/anchors\.verticalCenter: cpuPlusCloseButton\.verticalCenter/);
+  assert.match(header,/managedDividerColor: Colors.cyan/);
+  assert.match(header,/managedHeaderExtrasItem: cpuHeaderExtras/);
+  assert.match(header,/id: cpuHeaderExtras/);
   assert.match(header,/height: 22[\s\S]*?color: Colors\.black/);
   const dock=net.slice(net.indexOf("readonly property var internetHealthSnapshot"),
     net.indexOf("contentGlowEnabled: false"));
@@ -1915,13 +1917,14 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   const cpu=read("widgets/CpuPlusW.qml");
   const hospital=read("widgets/HospitalW.qml");
   const git=read("widgets/GitW.qml");
-  const close=cpu.slice(cpu.indexOf("id: cpuPlusCloseButton"),
+  const close=cpu.slice(cpu.indexOf("id: cpuChrome"),
     cpu.indexOf("id: cpuPlusInternetIndicator"));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
-  assert.match(close,/anchors\.topMargin: 4/);
-  assert.match(close,/anchors\.rightMargin: 10/);
-  assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);
+  assert.match(cpu,/managed: true/);
+  assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(close,/y: -8/);
+  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/implicitWidth: 34[\s\S]*?implicitHeight: 32/);
   assert.match(shared,/height: width \* 16 \/ 17/);
   assert.match(shared,/label: "×"/);
@@ -1941,8 +1944,8 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   }
   assert.doesNotMatch(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
   assert.doesNotMatch(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
-  assert.match(cpu,/anchors\.top: cpuPlusCloseButton\.bottom/);
-  assert.match(cpu,/anchors\.topMargin: 3[\s\S]*?height: 2[\s\S]*?color: Colors\.cyan/);
+  assert.match(cpu,/managedDividerColor: Colors.cyan/);
+  assert.match(cpu,/managedHeaderExtrasItem: cpuHeaderExtras/);
   assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
 });
 
@@ -2009,18 +2012,19 @@ test("U9b shared context is above Explore, with active location directly below i
 
 test("U9b canonical CPU++ close preserves red identity, click and divider clearance",()=>{
   const cpu=read("widgets/CpuPlusW.qml");
-  const close=cpu.slice(cpu.indexOf('id: cpuPlusCloseButton'),
+  const close=cpu.slice(cpu.indexOf('id: cpuChrome'),
     cpu.indexOf('id: cpuPlusInternetIndicator'));
   const shared=read("components/CloseButton.qml");
-  assert.match(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
-  assert.match(close,/anchors\.topMargin: 4/);
-  assert.match(close,/anchors\.rightMargin: 10/);
-  assert.match(close,/onCloseRequested: cpuPlusWindow\.close\(\)/);
+  assert.match(cpu,/managed: true/);
+  assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
+  assert.match(close,/y: -8/);
+  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/implicitWidth: 34[\s\S]*?implicitHeight: 32/);
   assert.match(shared,/label: "×"/);
   assert.match(shared,/hoverForegroundColor: Colors\.red/);
   assert.match(shared,/wideGlowPressedOpacity: 1\.0/);
-  assert.match(cpu,/anchors\.top: cpuPlusCloseButton\.bottom/);
+  assert.match(cpu,/managedDividerColor: Colors.cyan/);
   assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
 });
 

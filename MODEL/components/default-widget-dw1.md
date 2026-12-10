@@ -85,3 +85,7 @@ Time retains its three portrait targets, white frame, mode-aware magenta heading
 ## DW6l // Weather Station shared header
 
 Managed chrome is a transparent overlay above the original 62px workspace boundary. Existing INDEX, TERMINAL, provider diagnostics and source badge remain owner-scoped header extras. Four size levels use the existing ChassisSize policy. Terminal cutout, viewport, rail, footer, external Kitty geometry and provider owners are preserved. Native pointer pass-through, contextual popup stacking, terminal visibility and compact header fit remain verification gates.
+
+## DW6m // CPU++ shared header
+
+Transparent managed chrome overlays the existing mode rail; preserve mode row, monitoring and actuator geometry. Existing scan diagnostics and observation badge retain owner scope; Reload delegates to refreshCpuMenu with the same busy gate. Four resize stages and Notifications fullscreen alignment remain unchanged. Native overlay pointer routing, contextual stacking, compact fit and refresh focus pending.

@@ -541,7 +541,7 @@ PanelWindow {
         sequence: "Escape"
         context: Qt.WindowShortcut
         enabled: cpuPlusWindow.standardKeysAvailable
-        onActivated: cpuPlusWindow.close()
+        onActivated: if (!cpuChrome.dismissMenus()) cpuPlusWindow.close()
     }
 
     readonly property var activeMemoryPane: memoryActuatorLoader.active ? memoryActuatorLoader.item : null
@@ -908,6 +908,14 @@ PanelWindow {
         Math.max(1, (screen ? screen.height : 1440)
                  - (resizeLevel === resizeSteps.length - 1 ? 0 : 12)),
         resizeLevel === resizeSteps.length - 1 ? fullscreenHeightBudget : 99999)
+    readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+            return false;
+        resizeLevel = index;
+        return true;
+    }
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
             return;
@@ -993,21 +1001,6 @@ PanelWindow {
             color: Colors.orange
         }
 
-        GohuText {
-            id: modeRailHeader
-
-            anchors.left: parent.left
-            anchors.top: parent.top
-
-            anchors.leftMargin: 14
-            anchors.topMargin: 8
-
-            text: "CPU++"
-
-            font.pixelSize: 15
-            color: Colors.magenta
-        }
-
         // U8a // Hide the temporary GLOW TEST selector. Keep its exact
         // source for later diagnostics, together with the live env sampler,
         // modeGlowExperiment state and independent ModeButton effects.
@@ -1069,143 +1062,100 @@ PanelWindow {
 
         */
 
-        // U8d // The badge and X share one top header band. Neither overlaps
-        // the cyan divider, and the close control uses normal red rules.
-        // Standard CloseButton owns the 17:16 geometry and three persistent
-        // red halo planes; CPU++ keeps its existing close() authority.
-        // Top row height is coordinated with the divider beneath it.
-        CrossCloseButton {
-            id: cpuPlusCloseButton
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.topMargin: 4
-            anchors.rightMargin: 10
-            z: 8
-            Accessible.name: "Close CPU++ window"
-            onCloseRequested: cpuPlusWindow.close()
+        // Keep the existing mode rail and all monitor surfaces in place.
+        WindowPanelFrame {
+            id: cpuChrome
+            x: 0
+            y: -8
+            width: modeRail.width
+            height: cpuPlusWindow.height - 4 - cpuPlusWindow.chassisBottomInset
+            z: 20
+            fillVisible: false
+            borderVisible: false
+            glowVisible: false
+            managed: true
+            widgetName: "CPU++"
+            widgetHeading: "CPU++"
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.cyan
+            managedCloseAccessibleName: "Close CPU++ window"
+            soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
+            prismExplanation: "Orange identifies the CPU++ chassis. The badge follows actual CPU or network observations."
+            currentSize: cpuPlusWindow.managedSizeIds[cpuPlusWindow.resizeLevel]
+            sizeOptions: cpuPlusWindow.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+            onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)
+            onManagedCloseRequested: cpuPlusWindow.close()
+            reloadSupported: true
+            reloadAvailable: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)
+            managedReloadAccessibleName: "Refresh CPU++ observations"
+            onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()
+            managedHeaderExtrasItem: cpuHeaderExtras
         }
 
-        // Tesseract replaces the former down/up (or narrow/widen) pair:
-        // left click / wheel up = grow (+1), right click / wheel down =
-        // shrink (-1), each gated by that direction's former limit.
-        ResizeCubeButton {
-            id: cpuPlusResizeCube
-            anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
-            anchors.right: cpuPlusScanDiagnosticsButton.left
-            anchors.rightMargin: 8
-            managementEnabled: true
-            readonly property bool canShrink: cpuPlusWindow.resizeLevel > 0
-            readonly property bool canGrow: cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1
-            available: canShrink || canGrow
-            onResizeStepRequested: (delta) => {
-                if (delta > 0 && canGrow) {
-                    cpuPlusWindow.stepWindowSize(1);
-                } else if (delta < 0 && canShrink) {
-                    cpuPlusWindow.stepWindowSize(-1);
+        Row {
+            id: cpuHeaderExtras
+            parent: cpuChrome.managedHeaderExtrasHost
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            width: implicitWidth
+            height: 32
+            spacing: 5
+            DiagnosticsDockButton {
+                id: cpuPlusScanDiagnosticsButton
+                available: !!cpuPlusWindow.activeMemoryPane
+                diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
+                onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
+            }
+            Rectangle {
+                id: cpuPlusInternetIndicator
+                width: cpuPlusWindow.selectedModeIndex === 1 ? Math.max(156, cpuPlusInternetText.implicitWidth + 14) : 156
+                height: 22
+                color: Colors.black
+                border.width: 1
+                border.color: cpuPlusWindow.cpuHeaderColor
+                RectangularShadow {
+                    anchors.fill: parent
+                    z: -1
+                    spread: 3
+                    opacity: cpuPlusWindow.menuOpen ? 0.46 : 0
+                    color: cpuPlusWindow.cpuHeaderColor
                 }
-            }
-        }
-
-        DiagnosticsDockButton {
-            id: cpuPlusScanDiagnosticsButton
-            anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
-            anchors.right: cpuPlusInternetIndicator.left
-            anchors.rightMargin: 5
-            available: !!cpuPlusWindow.activeMemoryPane
-            diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
-            onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
-        }
-        ReloadButton {
-            id: cpuPlusReloadButton
-            objectName: "cpuplusHeaderReload"
-            anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
-            anchors.right: cpuPlusCloseButton.left
-            anchors.rightMargin: 5
-            width: 30
-            height: 28
-            available: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)
-            acceptedButtons: Qt.LeftButton
-            keyboardActivationSignal: "leftClicked"
-            Accessible.name: "Refresh CPU++ observations"
-            onReloadRequested: cpuPlusWindow.refreshCpuMenu()
-        }
-        Rectangle {
-            id: cpuPlusInternetIndicator
-            anchors.verticalCenter: cpuPlusCloseButton.verticalCenter
-            anchors.right: cpuPlusReloadButton.left
-            anchors.rightMargin: 7
-            width: cpuPlusWindow.selectedModeIndex === 1 ? Math.max(156, cpuPlusInternetText.implicitWidth + 14) : 156
-            height: 22
-            color: Colors.black
-            border.width: 1
-            border.color: cpuPlusWindow.cpuHeaderColor
-            RectangularShadow {
-                anchors.fill: parent
-                z: -1
-                spread: 3
-                opacity: cpuPlusWindow.menuOpen ? 0.46 : 0
-                color: cpuPlusWindow.cpuHeaderColor
-            }
-            GohuText {
-                id: cpuPlusInternetText
-                anchors.centerIn: parent
-                width: parent.width-8
-                horizontalAlignment: Text.AlignHCenter
-                visible: cpuPlusWindow.showCpuObservation
-                text: "CPU++ // "+cpuPlusWindow.cpuHeaderStatus
-                textFormat: Text.PlainText
-                font.pixelSize: 9
-                elide: Text.ElideRight
-                color: cpuPlusWindow.cpuHeaderColor
-            }
-            GohuText {
-                id: networkHeaderText
-                anchors.centerIn: parent
-                width: parent.width-8
-                horizontalAlignment: Text.AlignHCenter
-                visible: !cpuPlusWindow.showCpuObservation
-                text: "LIVE // NET // "+cpuPlusWindow.internetStatus.label
-                textFormat: Text.PlainText
-                font.pixelSize: 9
-                elide: Text.ElideRight
-                color: cpuPlusWindow.internetStatusColor
-            }
-            SafeDropShadow {
-                anchors.fill: parent
-                anchors.margins: 4
-                safeSource: cpuPlusWindow.showCpuObservation ? cpuPlusInternetText : networkHeaderText
-                requestedVisible: cpuPlusWindow.menuOpen
-                horizontalOffset: 0
-                verticalOffset: 0
-                radius: 6
-                samples: 9
-                opacity: 0.72
-                color: cpuPlusWindow.cpuHeaderColor
-                transparentBorder: true
-            }
-        }
-
-        Rectangle {
-            id: modeRailHeaderLine
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: cpuPlusCloseButton.bottom
-
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 3
-
-            height: 2
-
-            color: Colors.cyan
-
-            RectangularShadow {
-                anchors.fill: parent
-                spread: 3
-                z: -1
-                opacity: 0.34
-                color: Colors.cyan
+                GohuText {
+                    id: cpuPlusInternetText
+                    anchors.centerIn: parent
+                    width: parent.width-8
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: cpuPlusWindow.showCpuObservation
+                    text: "CPU++ // "+cpuPlusWindow.cpuHeaderStatus
+                    textFormat: Text.PlainText
+                    font.pixelSize: 9
+                    elide: Text.ElideRight
+                    color: cpuPlusWindow.cpuHeaderColor
+                }
+                GohuText {
+                    id: networkHeaderText
+                    anchors.centerIn: parent
+                    width: parent.width-8
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: !cpuPlusWindow.showCpuObservation
+                    text: "LIVE // NET // "+cpuPlusWindow.internetStatus.label
+                    textFormat: Text.PlainText
+                    font.pixelSize: 9
+                    elide: Text.ElideRight
+                    color: cpuPlusWindow.internetStatusColor
+                }
+                SafeDropShadow {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    safeSource: cpuPlusWindow.showCpuObservation ? cpuPlusInternetText : networkHeaderText
+                    requestedVisible: cpuPlusWindow.menuOpen
+                    horizontalOffset: 0
+                    verticalOffset: 0
+                    radius: 6
+                    samples: 9
+                    opacity: 0.72
+                    color: cpuPlusWindow.cpuHeaderColor
+                    transparentBorder: true
+                }
             }
         }
 

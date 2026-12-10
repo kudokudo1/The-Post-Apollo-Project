@@ -106,7 +106,8 @@ assert "Keys.onShortcutOverride:" in window
 assert "Keys.onPressed:" in window
 for key in ("Tab", "Shift+Tab", "Esc"):
     assert 'sequence: "' + key + '"' in window
-assert "CloseButton {" in window
+assert "managed: true" in window
+assert "CrossCloseButton {" not in window
 assert "onManagedCloseRequested: timew.menuOpen = false" in window
 
 # TimeW-specific white identity and shared 9px visible top alignment.
@@ -297,7 +298,8 @@ assert "fillColor: Colors.black" in window
 assert "border.color: Colors.cyan" in window
 # Close red identity is inherited from the shared visual component, not inline.
 close_component = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
-assert "CloseButton {" in window
+assert "managed: true" in window
+assert "CrossCloseButton {" not in window
 assert "onManagedCloseRequested: timew.menuOpen = false" in window
 assert "accentColor: Colors.red" in close_component
 

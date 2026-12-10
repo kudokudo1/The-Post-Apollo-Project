@@ -300,7 +300,7 @@ PanelWindow {
                     border.width: 1
                     border.color: root.feedColor
     
-                    GohuText {
+                    TaskGlowText {
                         anchors.centerIn: parent
                         text: root.feedStatus
                         visible: !notesSaveProgress.active
@@ -414,7 +414,7 @@ PanelWindow {
                 width: parent.width
                 spacing: 12
 
-                GohuText {
+                TaskGlowText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -424,7 +424,7 @@ PanelWindow {
                     color: Colors.white
                 }
 
-                GohuText {
+                TaskGlowText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap

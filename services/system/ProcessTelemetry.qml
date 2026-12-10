@@ -113,9 +113,9 @@ Scope {
     // No order of exit/stdout/stderr is assumed.
     // Fixed-size owner-local counters. No history, timer or new acquisition.
     property var acquisitionCounts: ({
-        snapshot:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0},
-        mini:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0},
-        detail:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0}
+        snapshot:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0,completionMs:null,completionCount:0,completionTotalMs:0,completionMaxMs:null,completionClockRejects:0},
+        mini:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0,completionMs:null,completionCount:0,completionTotalMs:0,completionMaxMs:null,completionClockRejects:0},
+        detail:{attempts:0,settled:0,successful:0,failed:0,expired:0,lastAttemptMs:null,intervalMs:null,durationMs:null,durationCount:0,durationTotalMs:0,durationMaxMs:null,clockRejects:0,completionMs:null,completionCount:0,completionTotalMs:0,completionMaxMs:null,completionClockRejects:0}
     })
     function accountAttempt(kind) {
         const c=acquisitionCounts[kind];
@@ -140,6 +140,16 @@ Scope {
         else if (acquisitionSucceeded(state)) c.successful++;
         else c.failed++;
     }
+    // Fixed-size synchronous post-settlement handler timing, not CPU time.
+    function accountCompletion(kind, startedMs) {
+        const c=acquisitionCounts[kind];
+        const elapsed=Date.now()-startedMs;
+        c.completionMs=elapsed>=0 ? elapsed : null;
+        if(elapsed<0) { c.completionClockRejects++; return; }
+        c.completionCount++;
+        c.completionTotalMs+=elapsed;
+        c.completionMaxMs=c.completionMaxMs===null ? elapsed : Math.max(c.completionMaxMs,elapsed);
+    }
     function acquisitionCountReport() {
         const out={};
         for (const kind of ["snapshot","mini","detail"]) {
@@ -147,7 +157,9 @@ Scope {
             out[kind]={attempts:c.attempts,settled:c.settled,
                 successful:c.successful,failed:c.failed,expired:c.expired,
                 timing:{intervalMs:c.intervalMs,durationMs:c.durationMs,durationCount:c.durationCount,
-                    durationTotalMs:c.durationTotalMs,durationMaxMs:c.durationMaxMs,clockRejects:c.clockRejects}};
+                    durationTotalMs:c.durationTotalMs,durationMaxMs:c.durationMaxMs,clockRejects:c.clockRejects},
+                completionTiming:{lastMs:c.completionMs,count:c.completionCount,totalMs:c.completionTotalMs,
+                    maxMs:c.completionMaxMs,clockRejects:c.completionClockRejects}};
         }
         return out;
     }
@@ -193,6 +205,7 @@ Scope {
         snapshotStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
         if (!settled) return;
         accountSettlement("snapshot",state);
+        const completionStartedMs=Date.now();
         try {
             if (!acquisitionSucceeded(state)) {
                 snapshotError = state.expired ? "Process census timed out"
@@ -203,6 +216,7 @@ Scope {
         } finally {
             snapshotLoading = false;
             snapshotSettlement = null;
+            accountCompletion("snapshot",completionStartedMs);
         }
     }
 
@@ -213,6 +227,7 @@ Scope {
         miniStreamsPending = Number(!state.stdoutDone) + Number(!state.stderrDone);
         if (!settled) return;
         accountSettlement("mini",state);
+        const completionStartedMs=Date.now();
         try {
             if (!acquisitionSucceeded(state)) {
                 miniProbeError = state.expired ? "Mini acquisition timed out"
@@ -236,6 +251,7 @@ Scope {
         } finally {
             miniProbeLoading = false;
             miniSettlement = null;
+            accountCompletion("mini",completionStartedMs);
         }
     }
 
@@ -1105,6 +1121,8 @@ Scope {
         const state = detailSettlement;
         if (!recordAcquisitionEvent(state, event, value, status)) return;
         accountSettlement("detail",state);
+        const completionStartedMs=Date.now();
+        try {
         let sample = null;
         const trace = beginCompletionProbe("detail-stdout", state.stdout.length);
         try {
@@ -1117,6 +1135,9 @@ Scope {
         }
         if (sample) detailProbeReady(sample);
         else detailProbeRetryRequested();
+        } finally {
+            accountCompletion("detail",completionStartedMs);
+        }
     }
 
     Timer {

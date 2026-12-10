@@ -16,10 +16,16 @@ assert 'color: root.feedStatusColor' in ui
 assert 'feedStatus === "LIVE" ? Colors.green' in ui
 assert 'feedStatus === "OFFLINE" || feedStatus === "ERROR"' in ui
 assert '|| feedStatus === "NO FEED" ? feedStatusColor : Colors.omnitrix' in ui
-assert 'id: closeButton' in ui
-# The header now inherits Finance's red multi-layer glow from CloseButton.
-assert 'CloseButton {' in ui
-assert 'onCloseRequested: root.menuOpen = false' in ui
+# Finance inherits one ordinary close control through the managed frame.
+chrome = (root / "components/WidgetChrome.qml").read_text()
+frame = (root / "components/WindowPanelFrame.qml").read_text()
+assert 'managed: true' in ui
+assert 'CloseButton {' not in ui
+assert chrome.count('CrossCloseButton {') == 1
+assert 'onCloseRequested: root.closeRequested()' in chrome
+assert 'active: panelFrame.managed' in frame
+assert 'onCloseRequested: panelFrame.managedCloseRequested()' in frame
+assert 'onManagedCloseRequested: root.menuOpen = false' in ui
 assert 'softGlowIdleOpacity: 0.48' in close_component
 assert 'wideGlowEnabled: true' in close_component
 assert 'idleWideGlowColor: Colors.red' in close_component
@@ -30,8 +36,13 @@ assert 'LATEST 24 SHOWN // READ ONLY' in ui
 assert 'financeBudget.snapshot.transactionsCount' in ui
 assert 'Number.isSafeInteger(payload.transactionsCount)' in bridge
 assert 'payload.transactions.length > 24' in bridge
-assert 'anchors.right: closeButton.left' in ui
-assert 'anchors.right: financeFeedIndicator.left' in ui
+assert 'managedHeaderExtrasItem: financeHeaderExtras' in ui
+assert 'parent: financeFrame.managedHeaderExtrasHost' in ui
+assert 'implicitWidth: financeHeaderRow.implicitWidth' in ui
+assert 'externalExtras: panelFrame.managedHeaderExtrasItem' in frame
+assert 'externalExtrasHost.visible ? externalExtrasHost.width + header.spacing : 0' in chrome
+assert 'reloadAvailable: root.headerReloadAvailable' in ui
+assert 'onManagedReloadRequested: root.refreshFinanceVisibleSource()' in ui
 assert 'border.color: root.feedBorderColor' in ui
 assert 'text: root.feedStatus' in ui
 assert 'color: root.feedStatusColor' in ui

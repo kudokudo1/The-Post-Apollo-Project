@@ -231,17 +231,19 @@ assert "clip: true" in doctor_view
 print("hospital PX compatibility and error containment: PASS")
 
 
-"""DW6p source contracts; native external geometry still requires acceptance."""
+"""DW6p/DW7b source contracts; native external geometry still requires acceptance."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 s = (root / "widgets/messanger/MessagingW.qml").read_text()
 assert "managedChrome.visible: nativeChromeActive" in s
-assert "&& messagingWindow.nativeChatSelected && !messagingWindow.externalSelected" in s
-assert "&& !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen" in s
+assert "&& !messagingWindow.externalSelected" in s
+assert "&& !appSelector.settingsOpen && !appSelector.phoneOpen" in s
+assert "&& (appSelector.publisherOpen || messagingWindow.nativeChatSelected" in s
+assert "|| (messagingWindow.providerAccessSelected && !messagingWindow.providerWebOpen))" in s
 assert "nativeHeaderHeight: nativeChromeActive ? 56 : 0" in s
 assert "onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false" in s
-assert s.count("y: messagingContent.nativeHeaderHeight") == 3
+assert s.count("y: messagingContent.nativeHeaderHeight") == 5
 assert "topMargin: messagingContent.nativeHeaderHeight" in s
 assert "discordY: sharedPanelY + discordInset" in s
 assert "discordHeight: Math.max(1, sharedPanelHeight - (discordInset * 2))" in s
@@ -249,7 +251,13 @@ assert "y: phonePane.stageHoleY" in s
 assert "height: messagingWindow.menuOpen ? socialWindow.height : 0" in s
 assert "sizeOptions: [{ id: \"sway\", label: \"SWAY MANAGED\" }]" in s
 assert "messagingContent.dismissMenus()" in s
-for name in ("phonePane", "publisherPane", "providerAccessPanel"):
-    block = s.split("id: " + name, 1)[1].split("height: messagingContent.height", 1)[0]
-    assert "y: 0" in block and "nativeHeaderHeight" not in block, name
-print("DW6p native Messaging managed header source contract PASS")
+phone = s.split("id: phonePane", 1)[1].split("height: messagingContent.height", 1)[0]
+assert "y: 0" in phone and "nativeHeaderHeight" not in phone
+for name in ("publisherPane", "providerAccessPanel"):
+    block = s.split("id: " + name, 1)[1].split("visible:", 1)[0]
+    assert "y: messagingContent.nativeHeaderHeight" in block, name
+    assert "height: Math.max(0, messagingContent.height - y)" in block, name
+assert "onNativeChromeActiveChanged: if (!nativeChromeActive)" in s
+assert "managedChrome.active:" not in s
+assert s.index("&& messagingContent.dismissMenus()") < s.index("if (appSelector.publisherOpen) {", s.index("Keys.onPressed: function (event)", s.index("id: keyboardFocus")))
+print("DW6p/DW7b native Messaging managed header source contract PASS")

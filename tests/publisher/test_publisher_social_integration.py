@@ -23,6 +23,17 @@ class PublisherP1Contracts(unittest.TestCase):
                               "Process {", "sendMessage(", "login(", "logout("):
                 self.assertNotIn(forbidden, source)
 
+    def test_local_publisher_header_stays_inside_shared_viewport(self):
+        block = host.split("id: publisherPane", 1)[1].split("visible:", 1)[0]
+        self.assertIn("y: messagingContent.nativeHeaderHeight", block)
+        self.assertIn("height: Math.max(0, messagingContent.height - y)", block)
+        gate = host.split("readonly property bool nativeChromeActive:", 1)[1].split("readonly property int nativeHeaderHeight:", 1)[0]
+        for expected in ("!messagingWindow.externalSelected", "!appSelector.phoneOpen",
+                         "!appSelector.settingsOpen", "appSelector.publisherOpen"):
+            self.assertIn(expected, gate)
+        self.assertIn("discordY: sharedPanelY + discordInset", host)
+        self.assertIn("discordHeight: Math.max(1, sharedPanelHeight - (discordInset * 2))", host)
+
     def test_companion_ui_not_provider_app(self):
         self.assertIn("property bool publisherOpen: false", selector)
         self.assertIn('id: publisherFooter', selector)

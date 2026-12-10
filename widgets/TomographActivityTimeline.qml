@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "../components"
 import "../services/tomograph/ActivityHistory.js" as History
 import "appcontrol"

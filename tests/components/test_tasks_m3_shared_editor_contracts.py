@@ -99,8 +99,10 @@ assert "width: root.menuOpen ? root.frameWidth : 0" in MENU
 assert "height: root.menuOpen ? root.frameHeight : 0" in MENU
 # Header X closes through the shared CloseButton without coupling task drafts
 # or the editor's separate two-step Escape focus handoff to this click.
-assert "CloseButton {" in MENU
-assert "onCloseRequested: root.menuOpen = false" in MENU
+assert "managed: true" in MENU
+assert "CloseButton {" not in MENU
+assert "onManagedCloseRequested: root.menuOpen = false" in MENU
+assert "if (!tasksFrame.dismissMenus()) root.menuOpen = false;" in MENU
 assert "onLeftClicked: root.menuOpen = false" not in MENU
 assert "onVisibleChanged:" in EDITOR
 assert "entryInput.focus = false;" in EDITOR

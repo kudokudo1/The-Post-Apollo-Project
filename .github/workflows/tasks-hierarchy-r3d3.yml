@@ -1,0 +1,25 @@
+name: TASKS R3d3 contextual edit preview
+on:
+  pull_request:
+    paths:
+      - 'widgets/tasks/TaskHierarchyEdit*R3d3.*'
+      - 'tests/tasks/test_task_hierarchy_edit_r3d3.cjs'
+      - '.github/workflows/tasks-hierarchy-r3d3.yml'
+      - 'docs/tasks-hierarchy-edit-r3d3.md'
+permissions:
+  contents: read
+jobs:
+  requests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/tasks/test_task_hierarchy_edit_r3d3.cjs
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+          /usr/lib/qt6/bin/qmlformat widgets/tasks/TaskHierarchyEditPaneR3d3.qml >/dev/null

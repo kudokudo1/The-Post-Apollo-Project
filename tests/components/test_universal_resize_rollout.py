@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
     ("widgets/TasksW.qml", "tasksResizeCube", 'root.chassisLevel !== "compact"', 'root.chassisLevel !== "large"', "root.collapseChassis();", "root.expandChassis();"),
-    ("widgets/CameraW.qml", "cameraResizeCube", 'camera.chassisLevel !== "compact"', 'camera.chassisLevel !== "fullscreen"', "camera.collapseChassis();", "camera.expandChassis();"),
     ("modules/Trash.qml", "trashResizeCube", 'trashLauncher.chassisSize !== "compact"', 'trashLauncher.chassisSize !== "full"', "trashLauncher.stepChassis(-1);", "trashLauncher.stepChassis(1);"),
     ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
     ("widgets/HospitalW.qml", "hospitalResizeCube", "root.canNarrowHospital", "root.canWidenHospital", "root.stepHospitalWidth(-1);", "root.stepHospitalWidth(1);"),
@@ -150,6 +149,13 @@ assert "FinanceChassisPolicy.financeLevels.map" in finance
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in finance
 assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
 assert "chassisLevel = level;\n        keyboardOwnershipRequested();" in finance
+
+camera = (ROOT / "widgets/CameraW.qml").read_text(encoding="utf-8")
+assert "managed: true" in camera
+assert "ResizeCubeButton {" not in camera
+assert "FinanceChassisPolicy.levels.map" in camera
+assert "onManagedSizeRequested: level => camera.requestChassisLevel(level)" in camera
+assert "FinanceChassisPolicy.levels.indexOf(level) < 0" in camera
 
 actuator = seen_sources["widgets/cpuplus/CpuPlusMemoryActuatorPane.qml"]
 assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits the 34x32 cube"

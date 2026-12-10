@@ -1548,13 +1548,16 @@ Item {
         ListView {
             anchors.fill: bodyFrame
             anchors.margins: 4
+            anchors.leftMargin: 4 - notesMini.rowGlowGutter
+            anchors.rightMargin: 4 - notesMini.rowGlowGutter
             visible: notesMini.moveOpen
             clip: true
             spacing: 3
             model: notesMini.moveTargets
             delegate: NotesGlowAction {
                 required property var modelData
-                width: ListView.view.width
+                x: notesMini.rowGlowGutter
+                width: Math.max(0, ListView.view.width - 2 * notesMini.rowGlowGutter)
                 height: 30
                 label: (modelData.id === notesMini.openedFolderId ? "CURRENT // " : "MOVE HERE // ") + modelData.name
                 labelPixelSize: 10
@@ -1683,13 +1686,15 @@ Item {
                 anchors.top: relationshipHeader.bottom
                 anchors.topMargin: 4
                 anchors.bottom: relationPager.top
-                width: parent.width
+                x: -notesMini.rowGlowGutter
+                width: parent.width + 2 * notesMini.rowGlowGutter
                 clip: true
                 spacing: 3
                 model: notesMini.relationshipRows
                 delegate: Row {
                     required property var modelData
-                    width: relationList.width
+                    x: notesMini.rowGlowGutter
+                    width: Math.max(0, relationList.width - 2 * notesMini.rowGlowGutter)
                     height: 44
                     spacing: 3
                     Column {

@@ -69,3 +69,7 @@ Git retains the existing double-border frame, glow, selectors and diagnostics ov
 ## DW6h // Hospital shared header
 
 Hospital retains its full-height mapped window, floor rail, action bay, room navigation and original frame. Standard chrome hosts the existing intercom, phone and live status controls via external extras, with dropdown coordinates mapped from the actual button items. Width-only selection retains four display-clamped stages, deduplicates equal widths and requests keyboard ownership on change. No Room, session, dispatch or authorization changes. Native layout, dropdown stacking and focus pending.
+
+## DW6i // Notifications Hub shared header
+
+The native right-anchored full-height window and translucent frame remain unchanged. Standard managed chrome supplies width selection, Soul, Prism and whole-hub close. Existing stored-count glyphs are header extras; search and filter strip follow the actual shared body inset. Individual card dismissal, Clear All review, history and policy ownership remain independent. No reload action invented. Native compact layout and focus pending.

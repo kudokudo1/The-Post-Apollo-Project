@@ -18,7 +18,7 @@ cases = {
 }
 for path, (component, handler) in cases.items():
     source = (ROOT / path).read_text(encoding="utf-8")
-    expected = 2 if path == "widgets/notifications/NotificationsHubW.qml" else 1
+    expected = 1
     assert source.count(component) == expected, (path, "reviewed CrossCloseButton count")
     assert handler in source, (path, "original close behavior")
     if path == "widgets/CameraW.qml":
@@ -50,8 +50,8 @@ assert 'label: "CLEAR ALL"' in notifications
 assert "root.requestClearAllForApp(notificationEntry.appKey, notificationEntry.source)" in notifications
 assert "onCloseRequested:" in notifications
 assert "root.dismissNotification(notificationEntry.notificationId)" in notifications
-assert "id: closeNotificationsHubButton" in notifications
-assert "onCloseRequested: root.close()" in notifications
+assert "id: notificationChrome" in notifications
+assert "onManagedCloseRequested: root.close()" in notifications
 
 # An Identity Center X intentionally removes a specific identity: not a Close.
 identity = (ROOT / "widgets/cpuplus/CpuPlusIdManagementPane.qml").read_text(encoding="utf-8")

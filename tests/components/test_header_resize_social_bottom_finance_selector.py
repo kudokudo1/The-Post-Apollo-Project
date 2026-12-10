@@ -110,14 +110,10 @@ assert "anchors.right: cpuPlusScanDiagnosticsButton.left" in cpu_header
 assert "anchors.right: cpuPlusCloseButton.left" in cpu_header
 apollo_header=apollo.split("id: header\n",1)[1].split("id: headerDivider",1)[0]
 assert apollo_header.index("id: hubResizeCube") < apollo_header.index("id: editButton")
-notifications_header=hub.split("id: header\n",1)[1].split("id: searchBox",1)[0]
-assert "anchors.right: storedCountNumber.left" in notifications_header
-assert "anchors.topMargin: 7" in notifications_header
-assert "id: notificationResizeCube" in notifications_header
-# Width Tesseract: grow (+1) widens, shrink (-1) narrows.
-assert "root.stepWindowWidth(1);" in notifications_header
-assert "root.stepWindowWidth(-1);" in notifications_header
-assert "ResizeButton {" not in notifications_header
+assert "managed: true" in hub
+assert "id: storedStatusRow" in hub
+assert "id: notificationResizeCube" not in hub
+assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in hub
 assert "property bool reverseHorizontalGrowth: false" in shared
 assert 'direction === "left"' in shared
 assert 'direction === "up" || direction === "right"' in shared

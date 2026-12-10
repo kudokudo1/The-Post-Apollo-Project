@@ -191,7 +191,8 @@ back=editor.split("id: backButton",1)[1].split("id: documentActions",1)[0]
 assert "accentColor: Colors.red" in back
 reload=editor.split("id: reloadButton",1)[1].split("id: cancelDeleteButton",1)[0]
 assert 'label: "RELOAD"; accentColor: Colors.yellow' in reload
-row=editor.split("id: noteRow",1)[1].split("anchors.centerIn: noteList",1)[0]
+# Stop before the sibling empty-list message, not inside its component.
+row=editor.split("id: noteRow",1)[1].split("\n        NotesGlowText {\n            anchors.centerIn: noteList",1)[0]
 assert "hoverFillColor: Colors.yellow" in row
 assert "color: noteRow.hovered ? Colors.orange : Colors.magenta" in row
 assert row.count("height: 1; color: Colors.cyan")==1

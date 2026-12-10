@@ -203,22 +203,10 @@ print("Git main-panel ActionButtons: PASS // seven actions, selectors preserved"
 # Finance-style X component. Red is identity, not destructive permission.
 HOSPITAL = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
-for owner, source, widget, control_type, accessible in (
-    ("Hospital", HOSPITAL, "hospitalCloseButton", "CrossCloseButton",
-     'Accessible.name: "Close Hospital window"'),
-):
-    marker = "id: " + widget
-    assert source.count(marker) == 1, f"{owner} close widget identity changed"
-    offset = source.index(marker)
-    beginning = source.rfind(control_type + " {", 0, offset)
-    assert beginning >= 0, f"{owner} close must inherit shared CrossCloseButton"
-    end = source.index("onCloseRequested: root.close()", offset)
-    header = source[beginning:end + len("onCloseRequested: root.close()")]
-    for token in (accessible, "anchors.verticalCenter: parent.verticalCenter",
-                  "onCloseRequested: root.close()"):
-        assert token in header, f"{owner} close lost {token}"
-    assert "MouseArea {" not in header, f"{owner} close regained custom mouse handling"
-    assert "onLeftClicked:" not in header, f"{owner} close bypasses close request"
+assert HOSPITAL.count("id: hospitalChromeFrame") == 1
+assert "CrossCloseButton {" not in HOSPITAL
+assert 'managedCloseAccessibleName: "Close Hospital window"' in HOSPITAL
+assert "onManagedCloseRequested: root.close()" in HOSPITAL
 
 # Git's one close now lives in managed chrome, retaining the owner request.
 FRAME = (ROOT / "components/WindowPanelFrame.qml").read_text()

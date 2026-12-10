@@ -513,11 +513,6 @@ PanelWindow {
             id: forestChrome
             anchors.fill: parent
             z: 100
-            // The mapped Forest host outlives each visible workspace.
-            // Retire private popup/graphics instances on close; keep owner
-            // controls and the conversation tree in their existing scope.
-            managedChrome.active: root.menuOpen
-            visible: root.menuOpen
             fillVisible: false
             borderVisible: false
             glowVisible: false
@@ -538,8 +533,7 @@ PanelWindow {
 
         Row {
             id: forestHeaderExtras
-            parent: forestChrome.managedHeaderExtrasHost || forestFrame
-            visible: root.menuOpen && !!forestChrome.managedHeaderExtrasHost
+            parent: forestChrome.managedHeaderExtrasHost
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             width: implicitWidth
             height: 32

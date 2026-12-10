@@ -79,7 +79,12 @@ SoulPopup {
     // Loader has no explicit dimensions: the loaded item's own geometry wins.
     property Item descendantLayer: Item {
         parent: root
-        anchors.fill: root
+        // Explicit local geometry avoids resolving an anchor before the
+        // property-owned item has been attached to its visual parent.
+        x: 0
+        y: 0
+        width: root.width
+        height: root.height
         z: 500
         Loader {
             id: nestedLoader

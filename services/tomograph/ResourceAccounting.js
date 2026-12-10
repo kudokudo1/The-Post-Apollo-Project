@@ -49,6 +49,22 @@ function normalizeTelemetry(result) {
                     clean[key]=c[key];
                 }
                 if(clean.settled>clean.attempts || clean.successful+clean.failed+clean.expired!==clean.settled)return unavailable;
+                clean.timing=null;
+                if(c.timing!==undefined && c.timing!==null) {
+                    const t=c.timing, timing={};
+                    for(const key of ["intervalMs","durationMs","durationMaxMs"]) {
+                        if(!count(t[key]))return unavailable;
+                        timing[key]=t[key];
+                    }
+                    for(const key of ["durationCount","durationTotalMs","clockRejects"]) {
+                        if(!Number.isSafeInteger(t[key]) || t[key]<0)return unavailable;
+                        timing[key]=t[key];
+                    }
+                    if(timing.intervalMs===0 || timing.durationCount>clean.settled || (timing.durationCount===0 && (timing.durationTotalMs!==0 || timing.durationMaxMs!==null))
+                        || (timing.durationCount>0 && (timing.durationMaxMs===null || timing.durationMaxMs>timing.durationTotalMs))
+                        || (timing.durationMs!==null && (timing.durationMaxMs===null || timing.durationMs>timing.durationMaxMs)))return unavailable;
+                    clean.timing=timing;
+                }
                 counts[kind]=clean;
             }
             row.acquisitionCounts=counts;

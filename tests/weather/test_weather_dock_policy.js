@@ -247,8 +247,14 @@ assert.match(dock, /id:\s*weatherTemperature[\s\S]*?spacing:\s*0/);
 assert.match(dock, /contentGlowSource:\s*weatherGlowArtwork/);
 assert.doesNotMatch(dock, /contentGlowSource:\s*weatherContent/);
 assert.match(dock, /contentGlowEnabled:\s*false/);
-assert.match(dock, /id:\s*weatherArtworkGlow\s+anchors\.fill:\s*weatherGlowArtwork/);
-assert.match(dock, /safeSource:\s*weatherGlowArtwork/);
+// The recovered cloud has independent ink halos; sampling its translucent
+// interior as a shadow source would obscure the real dock face.
+// Retain the full cluster shadow for legacy and other condition artwork.
+assert.match(dock, /id:\s*weatherArtworkGlow\s+x:\s*safeSource === weatherReadout \? weatherGlowArtwork\.x \+ weatherReadout\.x : weatherGlowArtwork\.x/);
+assert.match(dock, /y:\s*safeSource === weatherReadout \? weatherGlowArtwork\.y \+ weatherReadout\.y : weatherGlowArtwork\.y/);
+assert.match(dock, /width:\s*safeSource \? safeSource\.width : 0/);
+assert.match(dock, /height:\s*safeSource \? safeSource\.height : 0/);
+assert.match(dock, /safeSource:\s*dockCandidateArtwork\.available && dockCandidateArtwork\.dockCloud \? weatherReadout : weatherGlowArtwork/);
 assert.match(dock, /radius:\s*weatherDock\.contentGlowRadius/);
 assert.match(dock, /opacity:\s*weatherDock\.contentGlowOpacity/);
 assert.match(dock, /color:\s*weatherDock\.contentGlowColor/);

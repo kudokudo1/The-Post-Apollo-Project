@@ -38,6 +38,21 @@ function normalizeTelemetry(result) {
         }
         if(typeof u.detailBaselinePresent!=="boolean")return unavailable;
         row.detailBaselinePresent=u.detailBaselinePresent;
+        row.acquisitionCounts=null;
+        if(u.acquisitionCounts!==undefined && u.acquisitionCounts!==null) {
+            const counts={};
+            for(const kind of ["snapshot","mini","detail"]) {
+                const c=u.acquisitionCounts[kind], clean={};
+                if(!c)return unavailable;
+                for(const key of ["attempts","settled","successful","failed","expired"]) {
+                    if(!Number.isSafeInteger(c[key]) || c[key]<0)return unavailable;
+                    clean[key]=c[key];
+                }
+                if(clean.settled>clean.attempts || clean.successful+clean.failed+clean.expired!==clean.settled)return unavailable;
+                counts[kind]=clean;
+            }
+            row.acquisitionCounts=counts;
+        }
         row.executionEvidence=null;
         if(u.executionEvidence!==undefined && u.executionEvidence!==null) {
             const e=u.executionEvidence;

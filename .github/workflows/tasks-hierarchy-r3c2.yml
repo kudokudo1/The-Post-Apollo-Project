@@ -1,0 +1,27 @@
+name: TASKS R3c2 SQLite hierarchy rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/TaskHierarchySqliteR3c2.py'
+      - 'tests/tasks/test_task_hierarchy_sqlite_r3c2.py'
+      - 'services/projects/ExperimentalTaskSqlite*.py'
+      - 'docs/tasks-hierarchy-sqlite-r3c2.md'
+      - '.github/workflows/tasks-hierarchy-r3c2.yml'
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tests/tasks/test_task_hierarchy_sqlite_r3c2.py
+      - run: python3 tests/tasks/test_task_sqlite_records_v2.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/tasks/test_task_hierarchy_r3a.cjs tests/tasks/test_task_hierarchy_r3b.cjs tests/tasks/test_task_buckets_r3b2.cjs tests/tasks/test_task_hierarchy_lifecycle_r3b3.cjs tests/tasks/test_task_hierarchy_migration_r3c1.cjs

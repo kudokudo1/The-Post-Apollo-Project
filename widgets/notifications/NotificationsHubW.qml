@@ -124,6 +124,15 @@ PanelWindow {
         resizeSteps[resizeLevel],
         Math.max(1, (screen ? screen.width : 2560)
                  - panelLeftMargin - panelRightMargin))
+    readonly property var managedWidthIds: ["compact", "standard", "wide"]
+    function requestWindowWidth(level) {
+        const index = managedWidthIds.indexOf(level);
+        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+            return false;
+        resizeLevel = index;
+        return true;
+    }
+
     function stepWindowWidth(delta) {
         if (delta !== -1 && delta !== 1)
             return;
@@ -333,7 +342,8 @@ PanelWindow {
             cancelClearAll();
             return;
         }
-        close();
+        if (!notificationChrome.dismissMenus())
+            close();
     }
 
     Shortcut {
@@ -1516,6 +1526,78 @@ PanelWindow {
             // through the glass. Its glow comes from frameGlowSource instead.
             glowVisible: false
 
+            // Keep the native mapped window and original translucent frame.
+            // Only the top presentation is delegated to canonical chrome.
+            WindowPanelFrame {
+                id: notificationChrome
+                anchors.fill: parent
+                z: 110
+                visible: root.menuOpen
+                fillVisible: false
+                borderVisible: false
+                glowVisible: false
+                managed: true
+                widgetName: "NOTIFICATIONS"
+                widgetHeading: "NOTIFICATION HUB"
+                managedHeadingColor: Colors.magenta
+                managedDividerColor: Colors.cyan
+                soulExplanation: "Browse stored notifications, filter history and manage notification policies. Closing the hub does not dismiss any notification."
+                prismExplanation: "Orange identifies the hub frame and nonzero stored count; cyan identifies navigation; zero stored notifications are white."
+                currentSize: root.managedWidthIds[root.resizeLevel]
+                sizeOptions: root.managedWidthIds.map(level => ({ id: level, label: level.toUpperCase() }))
+                onManagedSizeRequested: level => root.requestWindowWidth(level)
+                managedCloseAccessibleName: "Close Notifications Hub"
+                onManagedCloseRequested: root.close()
+                managedHeaderExtras: Component {
+                    Item {
+                        implicitWidth: storedStatusRow.implicitWidth
+                        Row {
+                            id: storedStatusRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            GlowText {
+                                id: storedCountNumber
+            
+                                anchors.verticalCenter: parent.verticalCenter
+            
+                                width: 36
+                                height: 30
+            
+                                text: String(NotificationsService.notifications.count)
+            
+                                pixelSize: root.storedCountFontSize
+            
+                                horizontalAlignment: Text.AlignRight
+            
+                                textColor: NotificationsService.notifications.count === 0 ? Colors.white : Colors.orange
+            
+                                glowColor: NotificationsService.notifications.count === 0 ? Colors.cyan : Colors.orange
+            
+                                glowRadius: NotificationsService.notifications.count === 0 ? root.tightGlowRadius : root.textGlowRadius
+            
+                                glowSamples: NotificationsService.notifications.count === 0 ? root.tightGlowSamples : root.textGlowSamples
+                            }
+            
+                            GlowText {
+                                id: storedLabel
+            
+                                anchors.verticalCenter: parent.verticalCenter
+            
+                                width: 56
+                                height: 30
+            
+                                text: "STORED"
+            
+                                pixelSize: root.storedCountFontSize
+            
+                                textColor: Colors.cyan
+                                glowColor: Colors.cyan
+                            }
+                        }
+                    }
+                }
+            }
+
             // ===== HEADER =======================================
 
             Rectangle {
@@ -1527,134 +1609,14 @@ PanelWindow {
                     right: parent.right
                 }
 
-                height: root.headerHeight
+                height: (notificationChrome.managedBodyHost
+                    ? notificationChrome.managedBodyHost.y : 63)
+                    + root.searchHeight + 8 + root.filterStripHeight + 7
 
                 color: "transparent"
 
                 border.width: 1
                 border.color: Colors.cyan
-
-                // ===== TITLE ROW ================================
-
-                GlowText {
-                    anchors {
-                        top: parent.top
-                        left: parent.left
-                    }
-
-                    anchors.topMargin: 8
-                    anchors.leftMargin: 18
-
-                    // Leave the top-row size controls visible even at the
-                    // original compact 480px chassis width.
-                    width: Math.max(120, notificationHeaderActions.x - 26)
-                    height: 30
-
-                    text: "NOTIFICATION HUB"
-
-                    pixelSize: root.hubTitleFontSize
-
-                    textColor: Colors.magenta
-                    glowColor: Colors.magenta
-                }
-
-                // Whole-hub red X in the universal top-right position.
-                // This only closes the history UI, never dismisses a card.
-                CrossCloseButton {
-                    id: closeNotificationsHubButton
-                    anchors.top: parent.top
-                    anchors.topMargin: 7
-                    anchors.right: parent.right
-                    anchors.rightMargin: 14
-                    z: 3
-                    Accessible.name: "Close Notifications Hub"
-                    onCloseRequested: root.close()
-                }
-
-                // Stored notification count:
-                // > 0 = orange/orange
-                // 0   = white/cyan
-                GlowText {
-                    id: storedCountNumber
-
-                    anchors {
-                        top: parent.top
-                        right: storedLabel.left
-                    }
-
-                    anchors.topMargin: 8
-                    anchors.rightMargin: 2
-
-                    width: 36
-                    height: 30
-
-                    text: String(NotificationsService.notifications.count)
-
-                    pixelSize: root.storedCountFontSize
-
-                    horizontalAlignment: Text.AlignRight
-
-                    textColor: NotificationsService.notifications.count === 0 ? Colors.white : Colors.orange
-
-                    glowColor: NotificationsService.notifications.count === 0 ? Colors.cyan : Colors.orange
-
-                    glowRadius: NotificationsService.notifications.count === 0 ? root.tightGlowRadius : root.textGlowRadius
-
-                    glowSamples: NotificationsService.notifications.count === 0 ? root.tightGlowSamples : root.textGlowSamples
-                }
-
-                GlowText {
-                    id: storedLabel
-
-                    anchors {
-                        top: parent.top
-                        right: closeNotificationsHubButton.left
-                    }
-
-                    anchors.topMargin: 8
-                    anchors.rightMargin: 8
-
-                    width: 56
-                    height: 30
-
-                    text: "STORED"
-
-                    pixelSize: root.storedCountFontSize
-
-                    textColor: Colors.cyan
-                    glowColor: Colors.cyan
-                }
-
-                // Top-header resize controls sit left of the stored/status
-                // indicator and the red X. Right-anchored panels expand
-                // LEFTWARD, so left/purple grows and right/orange shrinks.
-                Row {
-                    id: notificationHeaderActions
-                    anchors.top: parent.top
-                    anchors.topMargin: 7
-                    anchors.right: storedCountNumber.left
-                    anchors.rightMargin: 8
-                    spacing: 4
-                    z: 3
-
-                    // Tesseract replaces the former down/up (or narrow/widen) pair:
-                    // left click / wheel up = grow (+1), right click / wheel down =
-                    // shrink (-1), each gated by that direction's former limit.
-                    ResizeCubeButton {
-                        id: notificationResizeCube
-                        managementEnabled: true
-                        readonly property bool canShrink: root.resizeLevel > 0
-                        readonly property bool canGrow: root.resizeLevel < root.resizeSteps.length - 1
-                        available: canShrink || canGrow
-                        onResizeStepRequested: (delta) => {
-                            if (delta > 0 && canGrow) {
-                                root.stepWindowWidth(1);
-                            } else if (delta < 0 && canShrink) {
-                                root.stepWindowWidth(-1);
-                            }
-                        }
-                    }
-                }
 
                 // ===== SEARCH ===================================
 
@@ -1667,7 +1629,8 @@ PanelWindow {
                         right: parent.right
                     }
 
-                    anchors.topMargin: 45
+                    anchors.topMargin: notificationChrome.managedBodyHost
+                        ? notificationChrome.managedBodyHost.y : 63
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
 

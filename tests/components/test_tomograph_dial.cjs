@@ -289,3 +289,35 @@ test("TM7d distinguishes ticket and optional completion counters",()=>{
     assert.match(owner,/historyTicketsIssued:historyRequestSequence/);
     assert.match(owner,/completionCallbacksObserved:processCompletionProbeEnabled \? processCompletionProbeSequence : null/);
 });
+
+test("TM7e accounts admitted attempts and settled transport outcomes independently",()=>{
+    const owner=read("services/system/ProcessTelemetry.qml");
+    const start=owner.indexOf("    function accountAttempt("),end=owner.indexOf("    function newAcquisitionSettlement()",start);
+    const successStart=owner.indexOf("    function acquisitionSucceeded("),successEnd=owner.indexOf("    function acceptSnapshotEvent(",successStart);
+    assert.ok(start>=0 && end>start && successStart>=0 && successEnd>successStart);
+    const init=()=>({attempts:0,settled:0,successful:0,failed:0,expired:0});
+    const context=vm.createContext({acquisitionCounts:{snapshot:init(),mini:init(),detail:init()}});
+    vm.runInContext(owner.slice(start,end)+owner.slice(successStart,successEnd),context);
+    for(let i=0;i<4;i++)context.accountAttempt("snapshot");
+    context.accountSettlement("snapshot",{finished:true,expired:false,code:0,status:0,stderr:""});
+    context.accountSettlement("snapshot",{finished:true,expired:false,code:1,status:0,stderr:""});
+    context.accountSettlement("snapshot",{finished:true,expired:true,code:0,status:0,stderr:""});
+    const counts=context.acquisitionCountReport();
+    assert.equal(counts.snapshot.attempts,4);
+    assert.equal(counts.snapshot.settled,3);
+    assert.equal(counts.snapshot.successful,1);
+    assert.equal(counts.snapshot.failed,1);
+    assert.equal(counts.snapshot.expired,1);
+    assert.equal(counts.mini.attempts,0);
+    assert.equal(counts.detail.attempts,0);
+    for(const kind of ["snapshot","mini","detail"]) {
+        assert.equal(owner.split('accountAttempt("'+kind+'");').length,2);
+        assert.equal(owner.split('accountSettlement("'+kind+'",state);').length,2);
+    }
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const stream={present:false,stdoutUnits:0,stderrUnits:0};
+    const u={rowCount:0,snapshotCpuEntries:0,snapshotIoEntries:0,miniCpuEntries:0,miniIoEntries:0,detailRequestFields:0,detailBaselinePresent:false,snapshot:stream,mini:stream,detail:stream,acquisitionCounts:counts};
+    const input={ownerId:"kill-store",resourceId:"process-telemetry",status:"observed",usage:{primary:u,cpuDetail:u}};
+    assert.equal(context.readTelemetry(()=>input).status,"observed");
+    assert.equal(context.readTelemetry(()=>({...input,usage:{...input.usage,primary:{...u,acquisitionCounts:{...counts,snapshot:{...counts.snapshot,settled:5}}}}})).status,"unavailable");
+});

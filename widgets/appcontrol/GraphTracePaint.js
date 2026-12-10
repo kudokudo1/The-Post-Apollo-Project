@@ -24,6 +24,7 @@ function drawSegments(ctx, points, color, glowWidth, lineWidth, glowOpacity) {
     ctx.fillStyle = color
     for (let i = 0; i + 1 < points.length; i++) {
         const p1 = points[i], p2 = points[i + 1]
+        if (!p1 || !p2) continue
         const dx = p2.x - p1.x, dy = p2.y - p1.y
         const length = Math.sqrt(dx * dx + dy * dy)
         if (!Number.isFinite(p1.x) || !Number.isFinite(p1.y)
@@ -45,7 +46,7 @@ function drawPointTrace(ctx, points, w, h, slots, color, minWidth, extraWidth, f
     const fillWidth = Math.max(minWidth, w / Math.max(2, slots - 1) + extraWidth)
     for (let i = 0; i < points.length; i++) {
         const p = points[i]
-        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
         const fillHeight = Math.max(0, h - p.y - 1)
         if (fillHeight > 0)
             ctx.fillRect(p.x - fillWidth / 2, p.y, fillWidth, fillHeight)

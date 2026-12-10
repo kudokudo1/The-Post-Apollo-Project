@@ -2,112 +2,134 @@ import QtQuick
 import "../components"
 import "../services/tomograph/ActivityHistory.js" as History
 
-// Event sequence instrument; no duration or CPU usage implied by mark spacing.
+// Display clock only: never samples or activates a monitored owner.
 Item {
     id: root
-    property var model: ({first:0,last:0,marks:[]})
+    property var bank: null
+    property double revision: 0
+    property string filter: "ALL"
     property double selectedSequence: 0
+    property double nowMs: Date.now()
+    property int windowMs: 60000
     signal eventRequested(double sequence)
-    readonly property var lanes: History.filters().slice(1)
-    readonly property var laneColors: [Colors.magenta,Colors.cyan,Colors.cyan,Colors.orange,Colors.yellow,Colors.cyan,Colors.white,Colors.yellow,Colors.magenta,Colors.cyan,Colors.cyan,Colors.yellow,Colors.magenta,Colors.cyan,Colors.magenta]
-    readonly property real labelWidth: Math.min(80,width*0.30)
-    readonly property real railWidth: Math.max(0,width-labelWidth-4)
-    readonly property real laneHeight: Math.max(0,(height-38)/root.lanes.length)
-    Canvas {
-        id: rail
-        x: root.labelWidth
-        y: 16
-        width: root.railWidth
-        height: root.laneHeight*root.lanes.length
-        onAvailableChanged: if(available) requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        Connections {
-            target: root
-            function onModelChanged() { rail.requestPaint() }
-            function onSelectedSequenceChanged() { rail.requestPaint() }
-        }
-        onPaint: {
-            const c=getContext("2d");
-            c.reset(); c.clearRect(0,0,width,height);
-            if(width<=0 || root.laneHeight<=0)return;
-            const lh=root.laneHeight;
-            for(let i=0;i<root.lanes.length;i++){
-                c.fillStyle="#120c19";c.fillRect(0,i*lh+1,width,Math.max(0,lh-2));
-                c.strokeStyle="#39283f";c.lineWidth=1;
-                c.strokeRect(0.5,i*lh+1.5,Math.max(0,width-1),Math.max(0,lh-3));
-            }
-            c.strokeStyle="#39283f";
-            for(let i=1;i<8;i++){
-                c.beginPath();c.moveTo(width*i/8,0);c.lineTo(width*i/8,height);c.stroke();
-            }
-            const m=root.model, span=m.last-m.first+1;
-            if(!m.first || span<=0)return;
-            for(const mark of m.marks){
-                const lane=root.lanes.indexOf(mark.lane);
-                if(lane<0)continue;
-                const x=(mark.sequence-m.first+0.5)/span*width;
-                const y=lane*lh;
-                c.fillStyle=root.laneColors[lane];
-                const markWidth=Math.max(1,Math.min(3,width/span));
-                if(mark.initial){
-                    c.strokeStyle=c.fillStyle;
-                    c.strokeRect(x-markWidth/2,y+Math.min(4,lh*0.2),markWidth,Math.max(1,lh*0.6));
-                }else c.fillRect(x-markWidth/2,y+Math.min(4,lh*0.2),markWidth,Math.max(1,lh*0.6));
-            }
-            if(root.selectedSequence>=m.first && root.selectedSequence<=m.last){
-                const x=(root.selectedSequence-m.first+0.5)/span*width;
-                c.strokeStyle=Colors.yellow;c.lineWidth=1;
-                c.beginPath();c.moveTo(x,0);c.lineTo(x,height);c.stroke();
-            }
-        }
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onClicked: function(mouse) {
-                if(width<=0 || root.laneHeight<=0)return;
-                const lane=root.lanes[Math.floor(mouse.y/root.laneHeight)];
-                const n=History.timelinePick(root.model,lane,mouse.x/width,6/width);
-                if(n>0)root.eventRequested(n);
-            }
-        }
+    readonly property var model: {
+        const observedRevision = revision;
+        return History.timeHistory(bank,filter,nowMs,windowMs);
     }
-    Repeater {
-        model: root.lanes
-        delegate: GohuText {
-            required property int index
-            required property string modelData
-            y: 16+index*root.laneHeight
-            width: root.labelWidth
-            height: root.laneHeight
-            text: modelData
-            color: root.laneColors[index]
-            font.pixelSize: 10
-            verticalAlignment: Text.AlignVCenter
-        }
+    readonly property var tracks: History.timeTracks(model)
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.visible
+        onTriggered: root.nowMs = Date.now()
     }
-    GohuText {
+    Row {
+        id: range
         width: parent.width
-        text: "EVENT SEQUENCE // NOT ELAPSED TIME"
-        color: Colors.white
-        font.pixelSize: 10
-        horizontalAlignment: Text.AlignHCenter
+        height: 25
+        spacing: 4
+        Repeater {
+            model: [{label:"1 MIN",ms:60000},{label:"5 MIN",ms:300000},{label:"15 MIN",ms:900000}]
+            delegate: ActionButton {
+                required property var modelData
+                width: Math.max(0,(range.width-8)/3)
+                height: range.height
+                label: modelData.label
+                selected: root.windowMs===modelData.ms
+                onLeftClicked: {root.nowMs=Date.now();root.windowMs=modelData.ms;}
+            }
+        }
     }
     GohuText {
-        x: root.labelWidth
-        y: rail.y+rail.height+3
-        width: root.railWidth/2
-        text: root.model.first ? "#"+root.model.first : "--"
-        color: Colors.white
+        id: legend
+        anchors.top: range.bottom
+        width: parent.width
+        height: 29
+        text: root.model.clockDiscontinuity ? "CLOCK CHANGED // NEW EPOCH" : "LAST REPORTED // NOT CPU USAGE"
+        color: root.model.clockDiscontinuity ? Colors.yellow : Colors.cyan
         font.pixelSize: 10
+        wrapMode: Text.Wrap
     }
     GohuText {
-        x: root.labelWidth+root.railWidth/2
-        y: rail.y+rail.height+3
-        width: root.railWidth/2
-        horizontalAlignment: Text.AlignRight
-        text: root.model.last ? "#"+root.model.last : "--"
-        color: Colors.white
+        id: axis
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 14
         font.pixelSize: 10
+        color: Colors.white
+        text: new Date(root.model.start).toLocaleTimeString()+"  →  NOW"
+        elide: Text.ElideRight
+    }
+    NeonScrollPaneV2 {
+        anchors.top: legend.bottom
+        anchors.bottom: axis.top
+        width: parent.width
+        contentExtent: rows.implicitHeight
+        Column {
+            id: rows
+            width: Math.max(0,parent.width-22)
+            spacing: 3
+            Repeater {
+                model: root.tracks
+                delegate: Item {
+                    id: track
+                    required property var modelData
+                    width: rows.width
+                    height: 39
+                    GohuText {
+                        width: parent.width
+                        height: 15
+                        text: track.modelData.id ? History.channelLabel(track.modelData.id) : track.modelData.lane+" // UNKNOWN"
+                        font.pixelSize: 10
+                        color: Colors.magenta
+                        elide: Text.ElideRight
+                    }
+                    Canvas {
+                        id: rail
+                        y: 16
+                        width: parent.width
+                        height: 20
+                        onAvailableChanged: if(available) requestPaint()
+                        onWidthChanged: requestPaint()
+                        Connections {
+                            target: root
+                            function onModelChanged() { rail.requestPaint() }
+                            function onSelectedSequenceChanged() { rail.requestPaint() }
+                        }
+                        Connections {
+                            target: track
+                            function onModelDataChanged() { rail.requestPaint() }
+                        }
+                        onPaint: {
+                            const c=getContext("2d");
+                            c.reset();c.clearRect(0,0,width,height);
+                            const span=root.model.end-root.model.start;
+                            if(span<=0||width<=0)return;
+                            const x=t=>Math.max(0,Math.min(width,(t-root.model.start)/span*width));
+                            c.strokeStyle="#555555";
+                            for(let i=0;i<width;i+=7)c.fillStyle="#555555",c.fillRect(i,9,3,1);
+                            for(const seg of track.modelData.segments){
+                                const a=x(seg.from),b=x(seg.to);
+                                c.fillStyle=seg.value===false?"#888888":seg.value===true?Colors.magenta:Colors.cyan;
+                                c.fillRect(a,seg.value===false?12:5,Math.max(1,b-a),seg.value===false?2:5);
+                            }
+                            for(const mark of root.model.marks){
+                                if(mark.id!==track.modelData.id)continue;
+                                c.fillStyle=mark.sequence===root.selectedSequence?Colors.yellow:Colors.white;
+                                c.fillRect(Math.min(width-1,x(mark.atMs)),2,1,16);
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: mouse => {
+                                if(width<=0||!track.modelData.id)return;
+                                const seq=History.timePick(root.model,track.modelData.id,mouse.x/width,6/width);
+                                if(seq)root.eventRequested(seq);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

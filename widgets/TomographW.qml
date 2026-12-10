@@ -528,10 +528,9 @@ PanelWindow {
                             width: parent.width
                             height: Math.max(0,parent.height-110)
                             sourceComponent: TomographActivityTimeline {
-                                model: {
-                                    const revision=root.historySequence;
-                                    return History.timeline(root.activityBank,root.historyFilter);
-                                }
+                                bank: root.activityBank
+                                revision: root.historySequence
+                                filter: root.historyFilter
                                 selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0
                                 onEventRequested: function(sequence) { root.selectHistorySequence(sequence) }
                             }
@@ -579,7 +578,7 @@ PanelWindow {
                             font.pixelSize: 11
                             text: root.selectedEvent ? "#" + root.selectedEvent.sequence + " // " + root.selectedEvent.id + " = " + root.selectedEvent.value
                                 + "\n" + new Date(root.selectedEvent.atMs).toLocaleTimeString() + (root.selectedEvent.initial ? " // INITIAL" : " // CHANGE")
-                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : activityPage.summary.count===0 ? "NO MATCHING EVENTS" : root.timelineView ? "SELECT AN EVENT MARK" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
+                                : root.selectionExpired ? "EVENT OVERWRITTEN // SELECT ANOTHER" : activityPage.summary.count===0 ? "NO MATCHING EVENTS" : root.timelineView ? "SELECT A REPORT MARK" : "SELECT A SEGMENT // 4 SLOTS PER GROUP"
                         }
                     }
                 }

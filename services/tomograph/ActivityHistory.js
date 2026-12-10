@@ -162,3 +162,62 @@ function resourceUsage(bank) {
         heapBytes:null
     }};
 }
+
+// A bounded time projection of retained reports. A line means last reported
+// state, not process liveness. No extrapolation before the first retained report.
+// Wall-clock reversals start a new display epoch; sequence remains authoritative.
+function timeHistory(bank, filter, now, windowMs) {
+    const rows = snapshot(bank || create());
+    const end = Number.isSafeInteger(now) && now >= 0 ? now : 0;
+    const span = Number.isSafeInteger(windowMs) && windowMs > 0 ? windowMs : 60000;
+    const start = Math.max(0,end-span);
+    let epoch = 0;
+    for (let i=0;i<rows.length;i++) {
+        if (i>0 && rows[i].atMs<rows[i-1].atMs) epoch=i;
+        if (rows[i].atMs>end) epoch=i+1;
+    }
+    const lanes = filter==="ALL" ? filters().slice(1) : filters().slice(1).includes(filter) ? [filter] : [];
+    const channels = Object.create(null);
+    for (const row of rows.slice(epoch)) {
+        if (!matches(row,filter) || row.atMs>end) continue;
+        if (!channels[row.id]) channels[row.id]=[];
+        channels[row.id].push(row);
+    }
+    const tracks=[], marks=[];
+    for (const id of Object.keys(channels)) {
+        const events=channels[id], segments=[];
+        for (let i=0;i<events.length;i++) {
+            const row=events[i], stop=i+1<events.length?events[i+1].atMs:end;
+            if (stop>=start && row.atMs<=end)
+                segments.push({from:Math.max(start,row.atMs),to:stop,value:row.value,sequence:row.sequence});
+            if (row.atMs>=start) marks.push({atMs:row.atMs,sequence:row.sequence,id,lane:serviceFor(id),initial:row.initial});
+        }
+        tracks.push({id,lane:serviceFor(id),segments});
+    }
+    return {start,end,lanes,tracks,marks,clockDiscontinuity:epoch>0};
+}
+function timePick(model,lane,fraction,tolerance) {
+    if (!model || (!model.lanes.includes(lane) && !model.tracks.some(t=>t.id===lane)) || !Number.isFinite(fraction) || fraction<0 || fraction>1 || !Number.isFinite(tolerance) || tolerance<0) return 0;
+    const span=model.end-model.start;
+    if(span<=0)return 0;
+    let best=0,distance=Infinity;
+    for(const mark of model.marks) {
+        if(mark.lane!==lane && mark.id!==lane)continue;
+        const d=Math.abs((mark.atMs-model.start)/span-fraction);
+        if(d<=tolerance && (d<distance || (d===distance && mark.sequence>best))) {best=mark.sequence;distance=d;}
+    }
+    return best;
+}
+
+function timeTracks(model) {
+    const rows=[];
+    for (const lane of model.lanes) {
+        const tracks=model.tracks.filter(t=>t.lane===lane);
+        if (!tracks.length) rows.push({id:"",lane,segments:[]});
+        else for(const t of tracks) rows.push(t);
+    }
+    return rows;
+}
+function channelLabel(id) {
+    return id.replace(/([a-z0-9])([A-Z])/g,"$1 $2").toUpperCase();
+}

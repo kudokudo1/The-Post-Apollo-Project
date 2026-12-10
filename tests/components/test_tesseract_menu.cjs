@@ -216,3 +216,18 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/lifecycleSupported: true/);
     assert.match(c,/persistenceSupported: !!root.geometryStore/);
 });
+
+test("DW6a optional header slots leave the standard header and owner authority intact",()=>{
+    const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    for(const [p,n] of [["managedHeaderIdentity","identity"],["managedHeaderExtras","extras"]]){
+        assert.match(f,new RegExp("property Component "+p+"\\b"));
+        assert.match(f,new RegExp(n+"Component: panelFrame\\."+p));
+        assert.match(c,new RegExp("sourceComponent: root\\."+n+"Component"));
+        assert.match(c,new RegExp("active: !!root\\."+n+"Component"));
+        assert.match(c,new RegExp(n+"Slot.visible \\? "+n+"Slot.width \\+ header.spacing : 0"));
+    }
+    assert.match(c,/semanticColor: root.reloadColor/);
+    assert.match(c,/Accessible.name: root.reloadAccessibleName/);
+    for(const n of ["SoulButton","PrismButton","ResizeCubeButton","ReloadButton","CrossCloseButton"])
+        assert.equal((c.match(new RegExp("\\b"+n+"\\s*\\{","g"))||[]).length,1);
+});

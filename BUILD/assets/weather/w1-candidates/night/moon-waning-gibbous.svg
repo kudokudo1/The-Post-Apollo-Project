@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128" width="144" height="128">
+<title>M2 waning-gibbous recovered geometry candidate</title>
+<!-- Transparent chassis; unglowed source geometry. Native parity pending. -->
+<g transform="translate(72 58)">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</g>
+<g transform="translate(72 64)">
+<circle r="29" fill="#100b19"/><path transform="scale(-1 1)" d="M0 -29 A29 29 0 0 1 0 29 C-27 19.33 -27 -19.33 0 -29 Z" fill="#ffe45c"/><circle r="29" fill="none" stroke="#ee79e9" stroke-width="1.5"/>
+</g>
+</svg>

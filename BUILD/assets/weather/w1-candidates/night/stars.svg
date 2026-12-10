@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128" width="144" height="128"><g transform="translate(72 58)">
+<g transform="translate(-41 -30)" fill="#ffffff" opacity="1"><g transform="scale(0.1875)"><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(0)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(90)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(180)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(270)"/></g></g>
+<g transform="translate(-28.5 -40)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(-6.5 -48.5)" fill="#ffffff" opacity="1"><g transform="scale(0.11666666666666665)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(26.5 -42)" fill="#ffffff" opacity="1"><path transform="scale(0.825)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(51 -16)" fill="#ffffff" opacity="1"><circle r="1.4"/></g>
+<g transform="translate(53 21.5)" fill="#ffffff" opacity="1"><g transform="scale(0.3)"><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(0)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(90)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(180)"/><rect x="-4.25" y="-24" width="8.5" height="17.75" transform="rotate(270)"/></g></g>
+<g transform="translate(-54 9)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(-50.5 34)" fill="#ffffff" opacity="1"><path transform="scale(0.7)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(48 47.5)" fill="#ffffff" opacity="1"><path transform="scale(0.85)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z"/></g>
+<g transform="translate(-30 23.5)" fill="#ffffff" opacity="1"><g transform="scale(0.09583333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(34 31)" fill="#ffffff" opacity="1"><circle r="1"/></g>
+<g transform="translate(-17 47)" fill="#ffffff" opacity="1"><circle r="1.2"/></g>
+<g transform="translate(17 59)" fill="#ffffff" opacity="1"><g transform="scale(0.12916666666666668)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(9 16.5)" fill="#ffffff" opacity="1"><circle r="1.1"/></g>
+<g transform="translate(-56 -17.5)" fill="#ffffff" opacity="1"><g transform="scale(0.08333333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(39 -28.5)" fill="#ffffff" opacity="1"><g transform="scale(0.09583333333333333)"><rect x="-4.25" y="-24" width="8.5" height="48"/><rect x="-24" y="-4.25" width="48" height="8.5"/></g></g>
+<g transform="translate(-7.5 33)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+<g transform="translate(-54 -39)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+<g transform="translate(48.5 -41.5)" fill="#ffffff" opacity="0.35"><circle r="0.85"/></g>
+</g></svg>

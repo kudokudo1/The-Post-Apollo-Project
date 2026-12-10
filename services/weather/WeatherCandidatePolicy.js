@@ -13,6 +13,8 @@ function moon(phase) {
         ? "moon-" + phase : "";
 }
 function select(state, reading, cycle, mode) {
+    // Explicit astronomy-only slot, independent of weather readiness or time of day.
+    if (mode === "moon") return cycle ? moon(cycle.moonPhase) : "";
     if (!state || !reading || !cycle) return "";
     const label = String(state.label || "");
     if (mode === "night-weather" && cycle.solar === "night" && label === "SUNNY / CLEAR")

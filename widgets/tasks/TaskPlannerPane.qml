@@ -69,7 +69,7 @@ Item {
         anchors.top: parent.top
         spacing: 6
 
-        GohuText {
+        TaskGlowText {
             text: "PLANNER // LOCAL CALENDAR"
             font.pixelSize: 12
             font.bold: true
@@ -107,7 +107,7 @@ Item {
                 accentColor: Colors.yellow
                 onLeftClicked: planner.navigate(-1)
             }
-            GohuText {
+            TaskGlowText {
                 width: parent.width-74
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -125,7 +125,7 @@ Item {
                 onLeftClicked: planner.navigate(1)
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: planner.calendar.available
                 ? planner.calendar.scheduled+" DATED // "+planner.calendar.undated+" UNDATED"
@@ -177,7 +177,7 @@ Item {
             height: 22
             Repeater {
                 model: planner.weekdays
-                GohuText {
+                TaskGlowText {
                     required property string modelData
                     width: weekdays.width/7
                     horizontalAlignment: Text.AlignHCenter
@@ -204,7 +204,7 @@ Item {
                     color: modelData.selected ? Colors.dark : "transparent"
                     border.width: modelData.selected || modelData.today ? 1 : 0
                     border.color: modelData.today ? Colors.orange : Colors.magenta
-                    GohuText {
+                    TaskGlowText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.top
                         anchors.topMargin: 3
@@ -245,7 +245,7 @@ Item {
                     color: modelData.selected ? Colors.dark : "transparent"
                     border.width: modelData.selected || modelData.today ? 1 : 0
                     border.color: modelData.today ? Colors.orange : Colors.magenta
-                    GohuText {
+                    TaskGlowText {
                         anchors.left: parent.left
                         anchors.leftMargin: 5
                         anchors.verticalCenter: parent.verticalCenter
@@ -253,7 +253,7 @@ Item {
                         font.pixelSize: 10
                         color: weekRow.modelData.selected ? Colors.white : Colors.cyan
                     }
-                    GohuText {
+                    TaskGlowText {
                         anchors.right: parent.right
                         anchors.rightMargin: 5
                         anchors.verticalCenter: parent.verticalCenter
@@ -271,7 +271,7 @@ Item {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         id: agendaTitle
         anchors.top: calendarArea.bottom
         anchors.topMargin: 8
@@ -289,40 +289,50 @@ Item {
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         anchors.bottom: parent.bottom
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         spacing: 4
         model: planner.calendar.agenda
         delegate: Item {
+            id: agendaListGlowSlot
             required property var modelData
             width: agendaList.width
-            height: 42
-            GohuText {
-                anchors.left: parent.left
-                anchors.right: openButton.left
-                anchors.rightMargin: 5
-                anchors.top: parent.top
-                text: modelData.title
-                elide: Text.ElideRight
-                font.pixelSize: 11
-                color: modelData.done ? Colors.cyan : Colors.white
-            }
-            GohuText {
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                text: (modelData.done ? "DONE" : "OPEN")+" // "+modelData.priority.toUpperCase()
-                font.pixelSize: 9
-                color: Colors.cyan
-            }
-            ActionButton {
-                id: openButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 47; height: 26
-                label: "OPEN"; labelPixelSize: 10
-                accentColor: Colors.green
-                onLeftClicked: planner.openTaskRequested(modelData.id)
+            height: agendaListGlowSlotContent.height
+            Item {
+                id: agendaListGlowSlotContent
+                readonly property var modelData: agendaListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, agendaList.width - 24)
+                height: 42
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.right: openButton.left
+                    anchors.rightMargin: 5
+                    anchors.top: parent.top
+                    text: modelData.title
+                    elide: Text.ElideRight
+                    font.pixelSize: 11
+                    color: modelData.done ? Colors.cyan : Colors.white
+                }
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    text: (modelData.done ? "DONE" : "OPEN")+" // "+modelData.priority.toUpperCase()
+                    font.pixelSize: 9
+                    color: Colors.cyan
+                }
+                ActionButton {
+                    id: openButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 47; height: 26
+                    label: "OPEN"; labelPixelSize: 10
+                    accentColor: Colors.green
+                    onLeftClicked: planner.openTaskRequested(modelData.id)
+                }
             }
         }
     }
@@ -338,7 +348,7 @@ Item {
         todoStore: planner.schedulingAllowed ? planner.todoStore : null
         selectedDate: planner.selectedDate
     }
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: agendaList
         visible: !planner.scheduleMode && planner.calendar.available
                  && planner.calendar.agenda.length===0

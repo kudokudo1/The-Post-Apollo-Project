@@ -225,7 +225,7 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "LOCAL PROJECTS // " + projectsPane.projects.length + " / 30"
             color: Colors.magenta
@@ -261,7 +261,13 @@ Item {
                     enabled: projectsPane.writable
                     onAccepted: projectsPane.createProject()
                 }
-                GohuText {
+                TextHashGlow {
+                    safeSource: newProjectInput.visible && newProjectInput.width > 0 && newProjectInput.height > 0
+                                && newProjectInput.width <= 1024 && newProjectInput.height <= 512
+                                && newProjectInput.text.length > 0 ? newProjectInput : null
+                    foregroundColor: newProjectInput.color
+                }
+                TaskGlowText {
                     anchors.centerIn: parent
                     visible: !newProjectInput.activeFocus && newProjectInput.text.length === 0
                     text: "NEW PROJECT NAME"
@@ -281,7 +287,7 @@ Item {
                 onLeftClicked: projectsPane.createProject()
             }
         }
-        GohuText {
+        TaskGlowText {
             width: parent.width
             height: 18
             font.pixelSize: 9
@@ -304,25 +310,35 @@ Item {
         anchors.topMargin: 4
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         height: 156
         model: projectsPane.projects
         clip: true
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
 
-        delegate: ActionButton {
+        delegate: Item {
+            id: projectListGlowSlot
             required property var modelData
             width: projectList.width
-            height: 29
-            label: modelData.name + " // " + modelData.remaining
-                   + " OPEN / " + modelData.total
-            labelPixelSize: 10
-            selected: projectsPane.selectedProjectId === modelData.id
-            onLeftClicked: projectsPane.chooseProject(modelData.id)
+            height: projectListGlowSlotContent.height
+            ActionButton {
+                id: projectListGlowSlotContent
+                readonly property var modelData: projectListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, projectList.width - 24)
+                height: 29
+                label: modelData.name + " // " + modelData.remaining
+                       + " OPEN / " + modelData.total
+                labelPixelSize: 10
+                selected: projectsPane.selectedProjectId === modelData.id
+                onLeftClicked: projectsPane.chooseProject(modelData.id)
+            }
         }
     }
 
-    GohuText {
+    TaskGlowText {
         id: selectedLabel
         anchors.top: projectList.bottom
         anchors.topMargin: 8
@@ -367,6 +383,12 @@ Item {
                 clip: true
                 enabled: projectsPane.writable && projectsPane.selectedProject !== null
                 onAccepted: projectsPane.renameSelectedProject()
+            }
+            TextHashGlow {
+                safeSource: renameInput.visible && renameInput.width > 0 && renameInput.height > 0
+                            && renameInput.width <= 1024 && renameInput.height <= 512
+                            && renameInput.text.length > 0 ? renameInput : null
+                foregroundColor: renameInput.color
             }
         }
         ActionButton {
@@ -432,7 +454,7 @@ Item {
                 projectsPane.feedback = "DELETE CANCELED";
             }
         }
-        GohuText {
+        TaskGlowText {
             width: Math.max(20, parent.width - deleteProjectButton.width
                             - (cancelDeleteButton.visible ? cancelDeleteButton.width : 0)
                             - 2 * parent.spacing)
@@ -452,6 +474,8 @@ Item {
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         anchors.bottom: parent.bottom
         clip: true
         spacing: 4
@@ -459,63 +483,70 @@ Item {
         model: projectsPane.orderedTasks
 
         delegate: Item {
-            id: row
+            id: taskListGlowSlot
             required property var modelData
             width: taskList.width
-            height: 48
-
-            GohuText {
-                anchors.left: parent.left
-                anchors.right: assignButton.left
-                anchors.rightMargin: 5
-                anchors.top: parent.top
-                font.pixelSize: 11
-                color: row.modelData.done ? Colors.cyan : Colors.white
-                opacity: row.modelData.done ? 0.65 : 1
-                text: row.modelData.title
-                elide: Text.ElideRight
-            }
-            GohuText {
-                anchors.left: parent.left
-                anchors.right: assignButton.left
-                anchors.rightMargin: 5
-                anchors.bottom: parent.bottom
-                font.pixelSize: 9
-                color: row.modelData.projectId === projectsPane.selectedProjectId
-                       ? Colors.magenta : Colors.cyan
-                text: row.modelData.projectId === null ? "UNASSIGNED"
-                      : row.modelData.projectId === projectsPane.selectedProjectId
-                      ? "THIS PROJECT" : "OTHER PROJECT"
-                elide: Text.ElideRight
-            }
-            ActionButton {
-                id: assignButton
-                anchors.right: openButton.left
-                anchors.rightMargin: 3
-                anchors.verticalCenter: parent.verticalCenter
-                width: 50
-                height: 25
-                labelPixelSize: 9
-                label: row.modelData.projectId === projectsPane.selectedProjectId
-                       ? "CLEAR" : "ASSIGN"
-                available: projectsPane.writable && projectsPane.selectedProject !== null
-                onLeftClicked: projectsPane.setProject(row.modelData)
-            }
-            ActionButton {
-                id: openButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 40
-                height: 25
-                label: "OPEN"
-                accentColor: Colors.green
-                labelPixelSize: 9
-                onLeftClicked: projectsPane.openTaskRequested(row.modelData.id)
+            height: row.height
+            Item {
+                id: row
+                readonly property var modelData: taskListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, taskList.width - 24)
+                height: 48
+    
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.right: assignButton.left
+                    anchors.rightMargin: 5
+                    anchors.top: parent.top
+                    font.pixelSize: 11
+                    color: row.modelData.done ? Colors.cyan : Colors.white
+                    opacity: row.modelData.done ? 0.65 : 1
+                    text: row.modelData.title
+                    elide: Text.ElideRight
+                }
+                TaskGlowText {
+                    anchors.left: parent.left
+                    anchors.right: assignButton.left
+                    anchors.rightMargin: 5
+                    anchors.bottom: parent.bottom
+                    font.pixelSize: 9
+                    color: row.modelData.projectId === projectsPane.selectedProjectId
+                           ? Colors.magenta : Colors.cyan
+                    text: row.modelData.projectId === null ? "UNASSIGNED"
+                          : row.modelData.projectId === projectsPane.selectedProjectId
+                          ? "THIS PROJECT" : "OTHER PROJECT"
+                    elide: Text.ElideRight
+                }
+                ActionButton {
+                    id: assignButton
+                    anchors.right: openButton.left
+                    anchors.rightMargin: 3
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 50
+                    height: 25
+                    labelPixelSize: 9
+                    label: row.modelData.projectId === projectsPane.selectedProjectId
+                           ? "CLEAR" : "ASSIGN"
+                    available: projectsPane.writable && projectsPane.selectedProject !== null
+                    onLeftClicked: projectsPane.setProject(row.modelData)
+                }
+                ActionButton {
+                    id: openButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 40
+                    height: 25
+                    label: "OPEN"
+                    accentColor: Colors.green
+                    labelPixelSize: 9
+                    onLeftClicked: projectsPane.openTaskRequested(row.modelData.id)
+                }
             }
         }
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: taskList
         visible: projectsPane.tasks.length === 0
         width: parent.width

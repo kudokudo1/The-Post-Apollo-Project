@@ -127,7 +127,7 @@ Column {
         }
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "LOCAL SOURCE // READ-ONLY CHECK"
         color: Colors.magenta
@@ -136,7 +136,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: "An explicit check of the saved JSON on disk. No automatic scan, "
               + "change, backup, repair, draft capture or source ownership claim."
@@ -156,7 +156,7 @@ Column {
         onLeftClicked: sourceCheck.inspect()
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: sourceCheck.report.title
         color: sourceCheck.report.state === "SOURCE_STRUCTURALLY_READABLE"
@@ -166,7 +166,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: sourceCheck.report.countLabel
         color: Colors.yellow
@@ -174,7 +174,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: sourceCheck.report.explanation
         color: Colors.white
@@ -182,7 +182,7 @@ Column {
         wrapMode: Text.WordWrap
     }
 
-    GohuText {
+    TaskGlowText {
         width: parent.width
         text: sourceCheck.report.proof
         color: Colors.orange

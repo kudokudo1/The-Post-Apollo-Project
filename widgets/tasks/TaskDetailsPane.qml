@@ -155,7 +155,7 @@ SectionFrame {
         anchors.fill: parent
         spacing: 6
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: details.selectedTask ? "DETAILS // " + details.selectedTask.title
                  : "DETAILS // SELECT A TASK TITLE"
@@ -247,7 +247,7 @@ SectionFrame {
                     border.width: 1
                     border.color: Colors.cyan
                     opacity: clearDateArea.enabled ? 1 : 0.5
-                    GohuText {
+                    TaskGlowText {
                         anchors.centerIn: parent
                         text: "×"
                         color: clearDateArea.containsMouse ? Colors.orange : Colors.cyan
@@ -265,7 +265,7 @@ SectionFrame {
             }
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "DESCRIPTION // PLAIN TEXT"
             font.pixelSize: 10
@@ -278,18 +278,21 @@ SectionFrame {
             color: Colors.black
             border.width: 1
             border.color: descriptionInput.activeFocus ? Colors.magenta : Colors.cyan
-            clip: true
-
             Flickable {
+                id: descriptionViewport
                 anchors.fill: parent
                 anchors.margins: 5
+                anchors.leftMargin: -7
+                anchors.rightMargin: -7
                 clip: true
+                contentWidth: width
                 contentHeight: Math.max(height, descriptionInput.paintedHeight + 4)
                 boundsBehavior: Flickable.StopAtBounds
 
                 TextEdit {
                     id: descriptionInput
-                    width: parent.width
+                    x: 12
+                    width: Math.max(0, descriptionViewport.width - 24)
                     height: Math.max(parent.height, paintedHeight + 4)
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.PlainText
@@ -304,6 +307,12 @@ SectionFrame {
                         if (details.feedback === "SAVED")
                             details.feedback = "";
                     }
+                }
+                TextHashGlow {
+                    safeSource: descriptionInput.visible && descriptionInput.width > 0 && descriptionInput.height > 0
+                                && descriptionInput.width <= 1024 && descriptionInput.height <= 512
+                                && descriptionInput.text.length > 0 ? descriptionInput : null
+                    foregroundColor: descriptionInput.color
                 }
             }
         }
@@ -330,7 +339,7 @@ SectionFrame {
                     details.feedback = "DRAFT DISCARDED";
                 }
             }
-            GohuText {
+            TaskGlowText {
                 width: Math.max(30, parent.width - 140)
                 height: 25
                 verticalAlignment: Text.AlignVCenter

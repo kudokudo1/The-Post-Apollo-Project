@@ -268,3 +268,32 @@ planner=(ROOT/"widgets/tasks/TaskPlannerPane.qml").read_text()
 for arrow in ("‹","›"):
     assert re.search(r'label: "'+arrow+r'"[^\n]*\n\s+accentColor: Colors\.yellow',planner)
 print("Productivity prompt and semantic action overrides PASS")
+
+# TASKS uses the same sampled glyph recipe as Notes. White remains white;
+# the canonical component resolves the optical color to cyan.
+task_glow=(ROOT/"widgets/tasks/TaskGlowText.qml").read_text()
+hash_recipe=(ROOT/"components/TextHashGlow.qml").read_text()
+assert "foregroundColor === Colors.white ? Colors.cyan" in hash_recipe
+assert "foregroundColor: glyph.color" in task_glow
+assert "safeSource: root.visible" in task_glow
+assert "root.width <= 1024 && root.height <= 512" in task_glow
+assert "implicitWidth: glyph.implicitWidth" in task_glow
+assert "implicitHeight: glyph.implicitHeight" in task_glow
+assert "TextHashGlow {" in task_glow
+assert "TaskGlowText {" in todo
+for filename, list_ids in (
+    ("TaskProjectsPane.qml",("projectList","taskList")),
+    ("TaskTodayPane.qml",("dueList",)),
+    ("TaskPlannerPane.qml",("agendaList",)),
+    ("TaskPlannerSchedulePane.qml",("taskList",)),
+    ("TaskSyncPreviewPane.qml",("localInventory",)),
+):
+    pane=(ROOT/"widgets/tasks"/filename).read_text()
+    assert "TaskGlowText {" in pane
+    assert pane.count("anchors.leftMargin: -12")==len(list_ids)
+    assert pane.count("anchors.rightMargin: -12")==len(list_ids)
+    for list_id in list_ids:
+        assert "id: "+list_id+"GlowSlot" in pane
+        assert "width: Math.max(0, "+list_id+".width - 24)" in pane
+    assert pane.count("clip: true")>=len(list_ids)
+print("Tasks canonical hash glow and horizontal list clearance PASS")

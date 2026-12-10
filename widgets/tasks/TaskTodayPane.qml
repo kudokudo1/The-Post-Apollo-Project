@@ -47,7 +47,7 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "TODAY // " + (todayPane.todayKey || "LOCAL DATE")
             color: Colors.magenta
@@ -56,7 +56,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 10
             color: Colors.cyan
@@ -68,7 +68,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             font.pixelSize: 9
             color: Colors.white
@@ -88,6 +88,8 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         clip: true
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
@@ -95,68 +97,75 @@ Item {
         model: todayPane.projection.rows
 
         delegate: Item {
-            id: rowItem
+            id: dueListGlowSlot
             required property var modelData
             width: dueList.width
-            height: modelData.kind === "header" ? 26 : 42
-
-            GohuText {
-                visible: rowItem.modelData.kind === "header"
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                font.pixelSize: 10
-                font.bold: true
-                color: rowItem.modelData.category === "overdue"
-                       ? Colors.orange
-                       : rowItem.modelData.category === "completed"
-                       ? Colors.magenta : Colors.cyan
-                text: rowItem.modelData.kind === "header"
-                      ? rowItem.modelData.text : ""
-            }
-
+            height: rowItem.height
             Item {
-                id: taskRow
-                anchors.fill: parent
-                visible: rowItem.modelData.kind === "task"
-
-                GohuText {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: openButton.left
-                    anchors.rightMargin: 6
-                    font.pixelSize: 11
-                    color: rowItem.modelData.done ? Colors.cyan : Colors.white
-                    opacity: rowItem.modelData.done ? 0.66 : 1
-                    text: rowItem.modelData.title || ""
-                    elide: Text.ElideRight
-                }
-                GohuText {
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    width: parent.width - 58
-                    font.pixelSize: 9
-                    color: rowItem.modelData.category === "overdue"
-                           ? Colors.orange : Colors.cyan
-                    text: (rowItem.modelData.dueDate || "") + " // "
-                          + (rowItem.modelData.priority || "none").toUpperCase()
-                    elide: Text.ElideRight
-                }
-                ActionButton {
-                    id: openButton
-                    anchors.right: parent.right
+                id: rowItem
+                readonly property var modelData: dueListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, dueList.width - 24)
+                height: modelData.kind === "header" ? 26 : 42
+    
+                TaskGlowText {
+                    visible: rowItem.modelData.kind === "header"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 48
-                    height: 25
-                    label: "OPEN"
-                    accentColor: Colors.green
-                    labelPixelSize: 10
-                    onLeftClicked: todayPane.openTaskRequested(rowItem.modelData.id)
+                    width: parent.width
+                    font.pixelSize: 10
+                    font.bold: true
+                    color: rowItem.modelData.category === "overdue"
+                           ? Colors.orange
+                           : rowItem.modelData.category === "completed"
+                           ? Colors.magenta : Colors.cyan
+                    text: rowItem.modelData.kind === "header"
+                          ? rowItem.modelData.text : ""
+                }
+    
+                Item {
+                    id: taskRow
+                    anchors.fill: parent
+                    visible: rowItem.modelData.kind === "task"
+    
+                    TaskGlowText {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: openButton.left
+                        anchors.rightMargin: 6
+                        font.pixelSize: 11
+                        color: rowItem.modelData.done ? Colors.cyan : Colors.white
+                        opacity: rowItem.modelData.done ? 0.66 : 1
+                        text: rowItem.modelData.title || ""
+                        elide: Text.ElideRight
+                    }
+                    TaskGlowText {
+                        anchors.left: parent.left
+                        anchors.bottom: parent.bottom
+                        width: parent.width - 58
+                        font.pixelSize: 9
+                        color: rowItem.modelData.category === "overdue"
+                               ? Colors.orange : Colors.cyan
+                        text: (rowItem.modelData.dueDate || "") + " // "
+                              + (rowItem.modelData.priority || "none").toUpperCase()
+                        elide: Text.ElideRight
+                    }
+                    ActionButton {
+                        id: openButton
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 48
+                        height: 25
+                        label: "OPEN"
+                        accentColor: Colors.green
+                        labelPixelSize: 10
+                        onLeftClicked: todayPane.openTaskRequested(rowItem.modelData.id)
+                    }
                 }
             }
         }
     }
 
-    GohuText {
+    TaskGlowText {
         anchors.centerIn: dueList
         visible: todayPane.projection.available
                  && todayPane.projection.rows.length === 0

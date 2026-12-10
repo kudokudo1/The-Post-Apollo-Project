@@ -30,7 +30,7 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: "SYNC // CONNECTIONS"
             color: Colors.magenta
@@ -39,7 +39,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TaskGlowText {
             width: parent.width
             text: syncConnections.selectedSubmode === "recovery"
                   ? "LOCAL RECOVERY // STATUS ONLY"
@@ -95,7 +95,7 @@ Item {
             anchors.right: parent.right
             spacing: 12
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "GITHUB PROJECTS // READ PATH"
                 font.pixelSize: 11
@@ -104,7 +104,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "TASKS LINK // NOT ATTACHED"
                 font.pixelSize: 10
@@ -112,7 +112,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "SERVICE OWNER // GIT MENU"
                 font.pixelSize: 10
@@ -120,7 +120,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "REMOTE PROJECTS // NOT READ HERE"
                 font.pixelSize: 10
@@ -143,7 +143,7 @@ Item {
                 color: Colors.cyan
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "LOCAL INVENTORY"
                 font.pixelSize: 11
@@ -151,7 +151,7 @@ Item {
                 font.bold: true
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: syncConnections.plan.available
                       ? syncConnections.plan.localProjects + " PROJECTS // "
@@ -163,14 +163,14 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "REMOTE LINKS // 0 VERIFIED"
                 color: Colors.cyan
                 font.pixelSize: 10
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "WRITE READY // 0"
                 color: Colors.orange
@@ -183,7 +183,7 @@ Item {
                 color: Colors.cyan
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "NEXT // VERIFY PROJECT & ITEM IDS"
                 font.pixelSize: 10
@@ -191,7 +191,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "Open the existing GitHub menu to inspect remote data. "
                       + "TASKS has no remote link or sync authority yet."
@@ -200,7 +200,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "NO PULL // NO PUSH // NO AUTO-SYNC"
                 color: Colors.orange
@@ -231,7 +231,7 @@ Item {
             anchors.right: parent.right
             spacing: 12
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "REVIEW // NO COMPARISON"
                 font.pixelSize: 12
@@ -239,7 +239,7 @@ Item {
                 font.bold: true
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "No local-to-remote identities are verified. "
                       + "There are no approved changes to review."
@@ -248,7 +248,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "PULL / PUSH // DISABLED"
                 font.pixelSize: 10
@@ -263,7 +263,7 @@ Item {
             anchors.right: parent.right
             spacing: 12
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "HISTORY // NOT CONNECTED"
                 font.pixelSize: 12
@@ -271,7 +271,7 @@ Item {
                 font.bold: true
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "TASKS has not performed or recorded synchronization "
                       + "operations. GitHub operations in GitW are separate."

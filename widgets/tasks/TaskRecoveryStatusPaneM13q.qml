@@ -42,7 +42,7 @@ Item {
             width: Math.max(0, scroll.width - 10)
             spacing: 10
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "DRAFT RECOVERY // STATUS"
                 font.pixelSize: 12
@@ -51,7 +51,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.recoveryStatus
                 font.pixelSize: 11
@@ -60,7 +60,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.providerLabel
                 font.pixelSize: 10
@@ -69,7 +69,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.explanation
                 font.pixelSize: 10
@@ -97,7 +97,7 @@ Item {
                 opacity: 0.7
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "LOCAL EDITORS // UNSAVED CONTENT STATUS"
                 color: Colors.magenta
@@ -106,7 +106,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.draftReport.status
                 color: Colors.orange
@@ -114,7 +114,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.draftReport.sourceStatus
                 color: Colors.cyan
@@ -122,7 +122,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.draftReport.explanation
                 color: Colors.white
@@ -130,7 +130,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.draftReport.scope
                 color: Colors.cyan
@@ -138,7 +138,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.draftReport.otherScope
                 color: Colors.orange
@@ -215,7 +215,7 @@ Item {
                 opacity: 0.7
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "RECOVERY PERMISSIONS // NOT ACTIVE"
                 color: Colors.magenta
@@ -224,7 +224,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.captureStatus
                 color: Colors.orange
@@ -232,7 +232,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.previewStatus
                 color: Colors.orange
@@ -240,7 +240,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.clearStatus
                 color: Colors.orange
@@ -248,7 +248,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.hostStatus
                 color: Colors.cyan
@@ -256,7 +256,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.checkpointStatus
                 color: Colors.white
@@ -271,7 +271,7 @@ Item {
                 opacity: 0.7
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.sourceStatus
                 color: Colors.magenta
@@ -279,7 +279,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: recoveryStatus.report.nextStep
                 color: Colors.cyan
@@ -287,7 +287,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GohuText {
+            TaskGlowText {
                 width: parent.width
                 text: "READ ONLY // NO CAPTURE // NO KEY RELEASE // NO RESTORE"
                 color: Colors.orange

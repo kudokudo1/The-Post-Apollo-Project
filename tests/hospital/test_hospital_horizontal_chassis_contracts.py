@@ -40,33 +40,30 @@ check('visible: true' in host
       "Permanent map and click-through closed input mask must remain")
 cube_path = ROOT / "components/ResizeCubeButton.qml"
 cube_shared = cube_path.read_text()
-check('id: hospitalHeaderActions' in host
-      and 'id: hospitalResizeCube' in host,
-      "Tesseract must live in the existing header action row")
-check('ResizeCubeButton {' in host
-      and 'ResizeButton {' not in host
-      and 'managementEnabled: true' in host
-      and 'canShrink: root.canNarrowHospital' in host
-      and 'canGrow: root.canWidenHospital' in host,
-      "One Tesseract (grow = widen, shrink = narrow) must preserve horizontal size boundaries")
-check('root.stepHospitalWidth(-1);' in host
-      and 'root.stepHospitalWidth(1);' in host,
-      "Arrow activation must only adjust a width level")
-cube_block = host.split('id: hospitalResizeCube',1)[1].split('id: intercomButton',1)[0]
-check('Glow' not in cube_block and 'Color:' not in cube_block
-      and 'objectName: "resizeCubeGlow"' in cube_shared
+chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+check('managed: true' in host and 'id: hospitalHeaderActions' in host
+      and 'managedHeaderExtrasItem: hospitalHeaderExtras' in host,
+      "Shared header keeps specialist controls")
+check('ResizeCubeButton {' not in host
+      and chrome.count('ResizeCubeButton {') == 1
+      and 'onManagedSizeRequested: level => root.requestHospitalWidth(level)' in host,
+      "One shared Tesseract delegates width selection to Hospital")
+check('managedWidthOptions.some' in host
+      and 'widths.indexOf(width)' in host
+      and 'panelWidthLevel = next;' in host
+      and 'keyboardOwnershipRequested();' in host,
+      "Width selection rejects unavailable or duplicate display widths and retains focus")
+check('objectName: "resizeCubeGlow"' in cube_shared
       and 'contentGlowEnabled: false' in cube_shared
       and 'trackLabelGlowLocally: true' in shared
       and 'safeSource: actionButton.contentGlowSource' in base,
-      "Tesseract keeps its stock co-registered SVG glow; no per-caller glow override")
-check('onResizeStepRequested: (delta) => {' in host
-      and 'if (delta > 0 && canGrow)' in host
-      and 'if (delta < 0 && canShrink)' in host
-      and cube_block.count('root.keyboardOwnershipRequested();') == 2,
-      "Hospital Tesseract must retain guarded width steps and keyboard focus")
-check('right: hospitalHeaderActions.left' in host
-      and 'elide: Text.ElideRight' in host,
-      "Long title must not overlap header size buttons on compact")
+      "Tesseract keeps stock glow")
+check('elide: Text.ElideRight' in chrome
+      and 'externalExtrasHost.width' in chrome,
+      "Title reserves space for specialist header controls")
+check('intercomButton.mapToItem(parent' in host
+      and 'phoneButton.mapToItem(parent' in host,
+      "Dropdown positions follow their actual shared-header anchors")
 check('const HOSPITAL_WIDTH_STEPS = [744, 984, 1224, 1464]' in policy
       and 'function canStep(' in policy
       and 'function displayBudget(' in policy,

@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
     ("widgets/weather/WeatherStationW.qml", "weatherResizeCube", 'weatherStation.menuOpen && weatherStation.chassisLevel !== "compact"', 'weatherStation.menuOpen && weatherStation.chassisLevel !== "fullscreen"', "weatherStation.collapseChassis();", "weatherStation.expandChassis();"),
-    ("widgets/HospitalW.qml", "hospitalResizeCube", "root.canNarrowHospital", "root.canWidenHospital", "root.stepHospitalWidth(-1);", "root.stepHospitalWidth(1);"),
     ("widgets/ApolloHubW.qml", "hubResizeCube", "hub.resizeLevel > 0", "hub.resizeLevel < hub.resizeSteps.length - 1", "hub.stepWindowSize(-1);", "hub.stepWindowSize(1);"),
     ("widgets/CpuPlusW.qml", "cpuPlusResizeCube", "cpuPlusWindow.resizeLevel > 0", "cpuPlusWindow.resizeLevel < cpuPlusWindow.resizeSteps.length - 1", "cpuPlusWindow.stepWindowSize(-1);", "cpuPlusWindow.stepWindowSize(1);"),
     ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
@@ -179,3 +178,9 @@ assert "height: Math.max(26, infoResizeCube.height)" in actuator, "INFO row fits
 assert "width: Math.max(0,parent.width-60)" in actuator, "readout leaves cube 34 + close 26"
 
 print(f"Universal chassis resize rollout PASS: {len(CONTROLS)} controls in {len(seen_sources)} hosts")
+
+hospital = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
+assert "managed: true" in hospital
+assert "ResizeCubeButton {" not in hospital
+assert "onManagedSizeRequested: level => root.requestHospitalWidth(level)" in hospital
+assert "managedWidthOptions.some" in hospital

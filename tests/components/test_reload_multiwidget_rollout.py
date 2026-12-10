@@ -24,7 +24,6 @@ assert "onLeftClicked: reloadButton.reloadRequested()" in BUTTON
 assert "property color semanticColor: Colors.yellow" in BUTTON
 assert "property color hoverSurfaceColor: Colors.orange" in BUTTON
 for name, source in (
-    ("Hospital", HOSPITAL),
 ):
     assert source.count("ReloadButton {") == 1, f"{name}: expected one header reload"
     assert "onReloadRequested:" in source, name
@@ -68,9 +67,10 @@ for forbidden in (
     "patientService.save", "openArchive(",
 ):
     assert forbidden not in hospital_refresh, forbidden
-assert 'onReloadRequested: root.refreshHospitalView()' in HOSPITAL
+assert 'onManagedReloadRequested: root.refreshHospitalView()' in HOSPITAL
 assert 'root.operationsSurface !== "archive"' in HOSPITAL
-assert "right: hospitalHeaderActions.left" in HOSPITAL
+assert "managedHeaderExtrasItem: hospitalHeaderExtras" in HOSPITAL
+assert "ReloadButton {" not in HOSPITAL
 
 # Company: no resetting the map's Loader, center/zoom, current selection, or
 # invoking online maps without existing explicit street consent.

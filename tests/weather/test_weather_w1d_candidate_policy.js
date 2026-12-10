@@ -166,10 +166,10 @@ test("night derivatives retain exact source geometry and only one star field", (
     for (const id of ids) {
         const source = fs.readFileSync(dir+id+".svg","utf8");
         assert.equal((source.match(star)||[]).length,19,id);
-        // W1d.10a: only the night light-rain interior has an approved glass trial.
+        // W1d.10b: night light-rain interior is painted by the native background-bound shape.
         // Every other byte, including the closed path and foreground ink, must match.
         const expected = id === "rain-light"
-            ? source.replace(star,"").replace('fill="#100b19" opacity=".75"','fill="#ffffff" fill-opacity="0.12"')
+            ? source.replace(star,"").replace('fill="#100b19" opacity=".75"','fill="none"')
             : source.replace(star,"");
         assert.equal(fs.readFileSync(dir+"night/"+id+".svg","utf8"),expected,id);
     }
@@ -266,4 +266,14 @@ test("every rain code recognized by the dock has a recovered daytime and nightti
         assert.equal(policy.nightForeground(state,reading,night,"night-weather"),id);
         assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/night/"+id+".svg"));
     }
+});
+
+test("night rain interior uses live dock face color and preserves source silhouette", () => {
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    const dock = fs.readFileSync("modules/Weather.qml","utf8");
+    const source = fs.readFileSync("BUILD/assets/weather/w1-candidates/night/rain-light.svg","utf8");
+    assert.match(dock,/interiorBackgroundColor: weatherDock\.color/);
+    assert.match(renderer,/Qt\.rgba\(interiorBackgroundColor\.r, interiorBackgroundColor\.g, interiorBackgroundColor\.b, 0\.75\)/);
+    assert.ok(source.includes('d="M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" fill="none"'));
+    assert.ok(renderer.includes('PathSvg { path: "M-36 5 C-51 5 -51 -15 -35 -15 A14 14 0 0 1 -12 -25.72 C-7 -44 20 -45 29 -25 C33 -17 32 -12 31 -10 C47 -12 52 5 36 5 Z" }'));
 });

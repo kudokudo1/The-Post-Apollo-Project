@@ -322,43 +322,52 @@ Item {
         anchors.bottomMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: -12
+        anchors.rightMargin: -12
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         spacing: 3
         model: schedule.candidates
         delegate: Item {
-            id: candidate
+            id: taskListGlowSlot
             required property var modelData
             width: taskList.width
-            height: 42
-            TaskGlowText {
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: pickButton.left
-                anchors.rightMargin: 5
-                text: candidate.modelData.title
-                color: candidate.modelData.id === schedule.selectedTaskId
-                       ? Colors.magenta : Colors.white
-                font.pixelSize: 10
-                elide: Text.ElideRight
-            }
-            TaskGlowText {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                text: candidate.modelData.dueDate || "UNDATED"
-                color: Colors.cyan
-                font.pixelSize: 9
-            }
-            ActionButton {
-                id: pickButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 44
-                height: 25
-                label: "PICK"
-                labelPixelSize: 9
-                available: schedule.writable
-                onLeftClicked: schedule.chooseTask(candidate.modelData)
+            height: candidate.height
+            Item {
+                id: candidate
+                readonly property var modelData: taskListGlowSlot.modelData
+                x: 12
+                width: Math.max(0, taskList.width - 24)
+                height: 42
+                TaskGlowText {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: pickButton.left
+                    anchors.rightMargin: 5
+                    text: candidate.modelData.title
+                    color: candidate.modelData.id === schedule.selectedTaskId
+                           ? Colors.magenta : Colors.white
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+                TaskGlowText {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    text: candidate.modelData.dueDate || "UNDATED"
+                    color: Colors.cyan
+                    font.pixelSize: 9
+                }
+                ActionButton {
+                    id: pickButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    height: 25
+                    label: "PICK"
+                    labelPixelSize: 9
+                    available: schedule.writable
+                    onLeftClicked: schedule.chooseTask(candidate.modelData)
+                }
             }
         }
     }

@@ -28,12 +28,12 @@ class TomographCatalog(unittest.TestCase):
     def test_view_is_read_only(self):
         source = (ROOT / "widgets/TomographW.qml").read_text()
         self.assertIn("PARTIAL INVENTORY", source)
-        self.assertIn("Catalog.filter(catalogRows, selectedDomain)", source)
-        self.assertIn("Catalog.relationshipText(modelData)", source)
+        self.assertIn("Catalog.find(selectedServiceId)", source)
+        self.assertIn("Catalog.relationshipText(root.selectedService)", source)
         self.assertIn("Observation.describe(modelData.id, root.voiceState, root.voiceBusy,", source)
         self.assertIn("INSTANCE / ACTIVITY / HEALTH // UNKNOWN",
                       (ROOT / "services/tomograph/RuntimeObservation.js").read_text())
-        self.assertIn("root.menuOpen && !root.historyView && !root.resourcesView ? root.filteredRows : []", source)
+        self.assertIn("root.menuOpen ? root.subjectRows : []", source)
         for forbidden in ("Process {", "Timer {", "Quickshell.Io", "HyperVoiceService {"):
             self.assertNotIn(forbidden, source)
 

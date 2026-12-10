@@ -23,15 +23,15 @@ class TimeResyncPopupContracts(unittest.TestCase):
         ):
             self.assertIn(f'id: "{mode}", name: "{name}"', TIMEW)
         self.assertIn('selectedMode === "calc" ? "CALCULATOR" : selectedName', TIMEW)
-        header = TIMEW.split("id: header", 1)[1].split(
-            "id: stateIndicator", 1)[0]
-        self.assertIn('text: "TIME // " + timew.headerModeName', header)
-        self.assertNotIn('text: "TIME // W"', TIMEW)
-        self.assertIn("fontSizeMode: Text.HorizontalFit", header)
+        self.assertIn('widgetHeading: "TIME // " + timew.headerModeName', TIMEW)
+        self.assertNotIn('widgetHeading: "TIME // W"', TIMEW)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+        self.assertIn("text: root.heading", chrome)
+        self.assertIn("elide: Text.ElideRight", chrome)
 
     def test_resync_trigger_opens_in_place_with_no_actuation(self):
         sync = TIMEW.split("id: syncButton", 1)[1].split(
-            "id: closeButton", 1)[0]
+            "id: chassis", 1)[0]
         self.assertIn("onReloadRequested: timew.toggleResyncPopup()", sync)
         self.assertIn("ReloadButton {", TIMEW)
         self.assertIn("signal reloadRequested()", RELOAD)
@@ -94,9 +94,9 @@ class TimeResyncPopupContracts(unittest.TestCase):
         self.assertIn("anchors.right: parent.right", placement)
         self.assertIn("anchors.rightMargin: 14", placement)
         self.assertIn(
-            "y: closeButton.mapToItem(timewFrame, 0, 0).y", placement
+            "y: syncButton.mapToItem(timewFrame, 0, 0).y", placement
         )
-        self.assertIn("+ closeButton.height + 25", placement)
+        self.assertIn("+ syncButton.height + 25", placement)
 
         self.assertNotIn("x: {", placement)
         self.assertNotIn("rightEdge - width", placement)

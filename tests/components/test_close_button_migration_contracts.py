@@ -8,7 +8,6 @@ CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
     "widgets/CpuPlusW.qml": ("CrossCloseButton {", "onCloseRequested: cpuPlusWindow.close()"),
     "widgets/weather/WeatherStationW.qml": ("CrossCloseButton {", "onCloseRequested: weatherStation.close()"),
-    "widgets/TimeW.qml": ("CrossCloseButton {", "onCloseRequested: timew.menuOpen = false"),
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
     "widgets/notifications/NotificationsHubW.qml": (
@@ -139,3 +138,9 @@ assert "managed: true" in apollo
 assert "onManagedCloseRequested: hub.menuOpen = false" in apollo
 assert "CrossCloseButton {" not in apollo
 assert "if (!hubChrome.dismissMenus())" in apollo
+
+timew = (ROOT / "widgets/TimeW.qml").read_text(encoding="utf-8")
+assert "managed: true" in timew
+assert "onManagedCloseRequested: timew.menuOpen = false" in timew
+assert "CrossCloseButton {" not in timew
+assert "else if (!timewFrame.dismissMenus())" in timew

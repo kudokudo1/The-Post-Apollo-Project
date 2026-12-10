@@ -107,7 +107,7 @@ assert "Keys.onPressed:" in window
 for key in ("Tab", "Shift+Tab", "Esc"):
     assert 'sequence: "' + key + '"' in window
 assert "CloseButton {" in window
-assert "onCloseRequested: timew.menuOpen = false" in window
+assert "onManagedCloseRequested: timew.menuOpen = false" in window
 
 # TimeW-specific white identity and shared 9px visible top alignment.
 # Preserve the clock dock position; moving the *TimeW window frame* is separate
@@ -298,7 +298,7 @@ assert "border.color: Colors.cyan" in window
 # Close red identity is inherited from the shared visual component, not inline.
 close_component = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 assert "CloseButton {" in window
-assert "onCloseRequested: timew.menuOpen = false" in window
+assert "onManagedCloseRequested: timew.menuOpen = false" in window
 assert "accentColor: Colors.red" in close_component
 
 # CALC now runs a bounded, manual zoneinfo conversion on user request.
@@ -780,27 +780,29 @@ assert "id: machineResolverProcess" in window
 
 # Universal visual language remains: magenta mode-aware header, cyan divider,
 # borderless modes. The top ⟳ opens local controls without changing modes.
-assert 'text: "TIME // " + timew.headerModeName' in window
+assert 'widgetHeading: "TIME // " + timew.headerModeName' in window
 assert 'selectedMode === "calc" ? "CALCULATOR" : selectedName' in window
 assert "ReloadButton {" in window
 assert 'onReloadRequested: timew.toggleResyncPopup()' in window
 assert 'onLeftClicked: timew.toggleResyncPopup()' not in window
 assert 'text: "TIME // W"' not in window
 assert "color: Colors.magenta" in window
-assert "id: headerDivider" in window
-assert "height: 2\n                color: Colors.cyan" in window
+assert "managedHeadingColor: Colors.magenta" in window
+assert "managedDividerColor: Colors.cyan" in window
+assert "managedBodyItem: chassis" in window
+assert "chassis.height - modeStrip.height - chassis.spacing" in window
 assert "bordered: false" in window
 assert "trackDefaultGlowsLocally: true" in window
 
 # The shared Close renders the canonical U+00D7, preserving red identity
 # without treating ordinary window close as destructive permission.
-start = window.index("CloseButton {")
-end = window.index("onCloseRequested: timew.menuOpen = false", start)
-close = window[start:end + len("onCloseRequested: timew.menuOpen = false")]
-assert 'id: closeButton' in close
-assert 'Accessible.name: "Close Clock menu"' in close
-assert "onCloseRequested: timew.menuOpen = false" in close
-assert "onLeftClicked:" not in close
+assert "managed: true" in window
+assert 'managedCloseAccessibleName: "Close Clock menu"' in window
+assert "onManagedCloseRequested: timew.menuOpen = false" in window
+assert "CrossCloseButton {" not in window
+chrome = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
+assert "CrossCloseButton {" in chrome
+assert "onCloseRequested: root.closeRequested()" in chrome
 for prop in (
     'label: "×"', "labelPixelSize: Math.round(width * 22 / 34)",
     "destructive: false", "accentColor: Colors.red",

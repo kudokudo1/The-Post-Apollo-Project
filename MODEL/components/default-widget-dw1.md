@@ -61,3 +61,7 @@ Tasks adopts unchanged managed chrome with existing compact/expanded/large portr
 ## DW6f // Trash++ shared header
 
 Use the standard managed header and existing four size stages. Preserve the live GIO badge, warning colors, guarded refresh and toggle owner. Body height budgets follow the actual managed body rather than the former header. No change to recovery, archive, burn, receipt or confirmation authorization. Native compact layout and focus review pending.
+
+## DW6g // Git shared header
+
+Git retains the existing double-border frame, glow, selectors and diagnostics overlay. An unpainted WindowPanelFrame supplies standard managed chrome, with its original live badge and diagnostics control as an optional fragment. The existing subtitle moves into the body. Four owner size indices, refresh-only dispatch and close authority remain intact. No Git mutation, repository or automation changes. Native focus, overlay stacking and compact layout verification pending.

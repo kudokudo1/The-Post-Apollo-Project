@@ -27,7 +27,7 @@ class Transactions(unittest.TestCase):
         self.assertEqual(c["state"]["buckets"],self.old["state"]["buckets"])
         self.assertEqual(c["state"]["placements"],self.old["state"]["placements"])
         self.assertEqual(c["state"]["nextBucketId"],4)
-        self.assertEqual(c["state"]["model"],self.old["state"]["model"])
+        self.assertEqual(c["state"]["model"],{**self.old["state"]["model"],"revision":4})
         self.assertEqual(store.read(self.file),c)
     def test_delete_middle_bucket_compacts_catalog(self):
         self.run_request({"action":"createBucket","projectId":"p1","parentId":None,"position":2,"title":"New"})
@@ -37,7 +37,7 @@ class Transactions(unittest.TestCase):
         a=self.run_request({"action":"move","id":"t2","parentId":"b2","position":0})
         p={x["id"]:x for x in a["state"]["placements"]}
         self.assertEqual((p["t2"]["parentId"],p["t3"]["parentId"]),("b2","t2"))
-        self.assertEqual(a["state"]["model"],self.old["state"]["model"])
+        self.assertEqual(a["state"]["model"],{**self.old["state"]["model"],"revision":2})
         self.assertEqual(a["state"]["origins"],self.old["state"]["origins"])
         self.assertEqual(store.read(self.file),a)
     def test_refusals(self):
@@ -71,10 +71,10 @@ class Transactions(unittest.TestCase):
         with self.assertRaises(store.m10l.InterruptedCommit):
             self.run_request(q,"after_commit")
         a=store.read(self.file)
-        self.assertEqual(a["state"]["revision"],1)
+        self.assertEqual(a["state"]["revision"],2)
         self.assertEqual(a["state"]["nextBucketId"],4)
         with self.assertRaisesRegex(store.Error,"STALE_BASELINE"):
-            mutate(self.file,0,self.old["digest"],q)
+            mutate(self.file,1,self.old["digest"],q)
         self.assertEqual(store.read(self.file),a)
 
 if __name__=="__main__":

@@ -14,6 +14,7 @@ m10l = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m10l)
 Error = m10l.StoreError
 MAX = 9007199254740991
+MAX_AUTHORITY_REVISION = 1000000000
 DDL = (
     "CREATE TABLE hierarchy_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), revision INTEGER NOT NULL, next_bucket_id INTEGER NOT NULL, digest TEXT NOT NULL)",
     "CREATE TABLE buckets (id TEXT PRIMARY KEY, position INTEGER NOT NULL UNIQUE, project_id TEXT REFERENCES projects(id), title TEXT NOT NULL)",
@@ -29,7 +30,7 @@ def validate(s):
     check(type(s) is dict and set(s)=={"model","revision","nextBucketId","buckets","origins","placements"}, "INVALID_ENVELOPE")
     model=s["model"]
     m10l._validator.validate(model)
-    check(type(s["revision"]) is int and 0<=s["revision"]<=MAX and type(s["nextBucketId"]) is int and 1<=s["nextBucketId"]<=MAX,"INVALID_COUNTER")
+    check(type(s["revision"]) is int and 0<=s["revision"]<=MAX_AUTHORITY_REVISION and type(s["nextBucketId"]) is int and 1<=s["nextBucketId"]<=MAX,"INVALID_COUNTER")
     check(type(s["buckets"]) is list and len(s["buckets"])<=200 and type(s["origins"]) is list and type(s["placements"]) is list,"INVALID_COLLECTION")
     projects={None}|{p["id"] for p in model["projects"]}
     tasks={t["id"]:t for t in model["tasks"]}
@@ -43,6 +44,7 @@ def validate(s):
         seen.add(o["taskId"])
     # Origins have no independent UI order; require stable task-id ordering.
     check([o["taskId"] for o in s["origins"]]==sorted(seen),"INVALID_ORIGIN_ORDER")
+    check(s["revision"]==model["revision"],"REVISION_DIVERGENCE")
     check(len(s["placements"])==len(nodes),"PLACEMENT_COUNT")
     by_id={}; groups={}
     for p in s["placements"]:
@@ -111,7 +113,7 @@ def read(file):
 
 def initialize(file,s):
     nodes=validate(s)
-    check(s["revision"]==0,"INITIAL_REVISION_REQUIRED")
+    check(s["revision"]==s["model"]["revision"],"INITIAL_REVISION_REQUIRED")
     con=connect(file,create=True)
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -127,7 +129,7 @@ def initialize(file,s):
             con.execute("INSERT INTO origins VALUES(?,?,?,?)",(o["taskId"],o["noteId"],o["title"],o["occurrence"]))
         for p in s["placements"]:
             con.execute("INSERT INTO placements VALUES(?,?,?,?)",(p["id"],nodes[p["id"]][0],p["parentId"],p["position"]))
-        con.execute("INSERT INTO hierarchy_meta VALUES(1,?,?,?)",(0,s["nextBucketId"],m10l._hash(s)))
+        con.execute("INSERT INTO hierarchy_meta VALUES(1,?,?,?)",(s["revision"],s["nextBucketId"],m10l._hash(s)))
         con.execute("PRAGMA user_version=3")
         check(load(con)["state"]==s,"PRECOMMIT_READBACK")
         con.commit()
@@ -143,7 +145,7 @@ def reorder(file,expected_revision,expected_digest,ident,position,stop_at=None):
         current=load(con);s=current["state"]
         check(type(expected_revision) is int and expected_revision==s["revision"] and expected_digest==current["digest"],"STALE_BASELINE")
         check(not any(o["state"] in m10l.BLOCKED for o in s["model"]["operations"]),"RECOVERY_REVIEW")
-        check(s["revision"]<MAX,"REVISION_EXHAUSTED")
+        check(s["revision"]<MAX_AUTHORITY_REVISION,"REVISION_EXHAUSTED")
         nodes=validate(s)
         check(ident in nodes,"UNKNOWN_NODE")
         project_id=nodes[ident][0]
@@ -159,6 +161,8 @@ def reorder(file,expected_revision,expected_digest,ident,position,stop_at=None):
             con.execute("UPDATE placements SET position=? WHERE id=?",(i,p["id"]))
         m10l._stop(stop_at,"after_placements")
         next_state["revision"]+=1
+        next_state["model"]["revision"]=next_state["revision"]
+        con.execute("UPDATE meta SET revision=?,model_hash=? WHERE singleton=1",(next_state["revision"],m10l._hash(next_state["model"])))
         digest=m10l._hash(next_state)
         con.execute("UPDATE hierarchy_meta SET revision=?,digest=? WHERE singleton=1",(next_state["revision"],digest))
         check(load(con)["state"]==next_state,"PRECOMMIT_READBACK")

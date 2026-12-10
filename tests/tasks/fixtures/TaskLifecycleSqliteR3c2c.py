@@ -1,6 +1,6 @@
 """R3c.2c synthetic task lifecycle. No live caller or remote dispatch."""
 import copy
-from TaskHierarchySqliteR3c2 import connect, load, read, validate, check, m10l, MAX
+from TaskHierarchySqliteR3c2 import connect, load, read, validate, check, m10l, MAX, MAX_AUTHORITY_REVISION
 
 def mutate(file, expected_revision, expected_digest, request, stop_at=None):
     con=connect(file,write=True)
@@ -11,7 +11,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
         check(not any(o["state"] in m10l.BLOCKED for o in old["model"]["operations"]),"RECOVERY_REVIEW")
         check(type(request) is dict,"INVALID_REQUEST")
         s=copy.deepcopy(old);model=s["model"];nodes=validate(s)
-        check(s["revision"]<MAX and model["revision"]<1000000000,"REVISION_EXHAUSTED")
+        check(s["revision"]<MAX_AUTHORITY_REVISION,"REVISION_EXHAUSTED")
         tasks={t["id"]:t for t in model["tasks"]}
         projects={p["id"]:p for p in model["projects"]}
         places={p["id"]:p for p in s["placements"]}
@@ -80,7 +80,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
                 p["parentId"]=pp["parentId"];dest.insert(pp["position"]+1,p);order(dest)
         else:check(False,"INVALID_ACTION")
         s["placements"]=sorted(places.values(),key=lambda p:p["id"])
-        s["revision"]+=1;model["revision"]+=1
+        s["revision"]+=1;model["revision"]=s["revision"]
         next_nodes=validate(s)
         ot={t["id"]:t for t in old["model"]["tasks"]}
         nt={t["id"]:t for t in model["tasks"]}

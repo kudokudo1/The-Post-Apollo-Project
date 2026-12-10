@@ -1,6 +1,6 @@
 """Test-only hierarchy transaction extension. No production caller."""
 import copy
-from TaskHierarchySqliteR3c2 import connect, load, read, validate, check, m10l, MAX
+from TaskHierarchySqliteR3c2 import connect, load, read, validate, check, m10l, MAX, MAX_AUTHORITY_REVISION
 
 def mutate(file, expected_revision, expected_digest, request, stop_at=None):
     con=connect(file,write=True)
@@ -9,7 +9,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
         current=load(con); old=current["state"]
         check(type(expected_revision) is int and expected_revision==old["revision"] and expected_digest==current["digest"],"STALE_BASELINE")
         check(not any(o["state"] in m10l.BLOCKED for o in old["model"]["operations"]),"RECOVERY_REVIEW")
-        check(old["revision"]<MAX,"REVISION_EXHAUSTED")
+        check(old["revision"]<MAX_AUTHORITY_REVISION,"REVISION_EXHAUSTED")
         check(type(request) is dict,"INVALID_REQUEST")
         s=copy.deepcopy(old); nodes=validate(s)
         placements={p["id"]:p for p in s["placements"]}
@@ -73,6 +73,8 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
             check(False,"INVALID_ACTION")
         s["placements"]=sorted(placements.values(),key=lambda p:p["id"])
         s["revision"]+=1
+        s["model"]["revision"]=s["revision"]
+        con.execute("UPDATE meta SET revision=?,model_hash=? WHERE singleton=1",(s["revision"],m10l._hash(s["model"])))
         next_nodes=validate(s)
         old_b={b["id"]:b for b in old["buckets"]}
         new_b={b["id"]:b for b in s["buckets"]}

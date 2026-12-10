@@ -194,7 +194,9 @@ assert 'label: "RELOAD"; accentColor: Colors.yellow' in reload
 row=editor.split("id: noteRow",1)[1].split("anchors.centerIn: noteList",1)[0]
 assert "hoverFillColor: Colors.yellow" in row
 assert "color: noteRow.hovered ? Colors.orange : Colors.magenta" in row
-assert row.count("height: 1; color: Colors.cyan")==2
+assert row.count("height: 1; color: Colors.cyan")==1
+assert "anchors.bottom: parent.bottom" in row
+assert "anchors.top: parent.top" not in row
 assert row.count("textFormat: Text.StyledText")==2
 assert "color: Colors.orange" in row
 assert row.count("notesMini.noteRowMarkup(")==2

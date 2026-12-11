@@ -4,6 +4,7 @@ import Quickshell.Io
 import "../components"
 import "../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 import "../services/knowledge/DocumentOutline.js" as Outline
+import "../services/knowledge/SourceReference.js" as Reference
 
 // Read-only local documents. No automatic snapshot creation or network access.
 Item {
@@ -23,6 +24,38 @@ Item {
     property string body: ""
     property bool rawSource: false
     property bool outlineOpen: false
+    property bool referenceOpen: false
+    property int referenceLine: 0
+    property string referenceStatus: "PASTE REFERENCE // OPEN"
+    readonly property string currentReference: selectedId && integrity === "VERIFIED BY SNAPSHOT READER" && !busy
+        ? referenceForSelection() : ""
+    function referenceForSelection() {
+        const doc = documents.find(d => d.id === selectedId && d.revision === revision);
+        return doc ? Reference.encode(doc.id, doc.revision, doc.blob, referenceLine) : "";
+    }
+    function toggleReference() {
+        if (busy || worker.running) return;
+        referenceOpen = !referenceOpen;
+        outlineOpen = false; searchOpen = false;
+        referenceStatus = "PASTE REFERENCE // OPEN";
+        referenceField.text = currentReference;
+        navigation.flickable.cancelFlick();
+        navigation.flickable.contentY = 0;
+    }
+    function openReference() {
+        if (!visible || !referenceOpen || busy || worker.running) return;
+        const target = Reference.resolve(referenceField.text.trim(), documents);
+        if (!target) { referenceStatus = "REFUSED // INVALID, STALE OR OUTSIDE LIBRARY"; return; }
+        referenceStatus = "VERIFYING REFERENCED SOURCE";
+        openDocument(target.document, target.line);
+    }
+    function selectReferenceText() {
+        if (!currentReference || busy) return;
+        referenceField.text = currentReference;
+        referenceField.forceActiveFocus();
+        referenceField.selectAll();
+        referenceStatus = "SELECTED // CTRL+C TO COPY";
+    }
     property bool searchOpen: false
     property var searchResults: []
     property string searchStatus: "ENTER QUERY // SEARCH"
@@ -31,6 +64,7 @@ Item {
     function toggleSearch() {
         if (busy || worker.running) return;
         searchOpen = !searchOpen;
+        referenceOpen = false;
         outlineOpen = false;
         navigation.flickable.cancelFlick();
         navigation.flickable.contentY = 0;
@@ -40,7 +74,7 @@ Item {
         if (!searchOpen || busy || worker.running || !visible || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query)) return;
         rememberPosition();
         ++readingEpoch;
-        body = ""; selectedId = ""; revision = ""; rawSource = false;
+        body = ""; selectedId = ""; revision = ""; rawSource = false; referenceLine = 0;
         searchResults = []; pendingSearchLine = 0; requestedQuery = query;
         searchStatus = "VERIFYING LOCAL SOURCES";
         start("search", ["--snapshot", snapshotPath, "--scope", rules ? "rules" : "soul", "--query=" + query]);
@@ -57,6 +91,7 @@ Item {
     function toggleOutline() {
         if (busy || !selectedId || integrity !== "VERIFIED BY SNAPSHOT READER") return;
         searchOpen = false;
+        referenceOpen = false;
         outlineOpen = !outlineOpen;
         navigation.flickable.cancelFlick();
         navigation.flickable.contentY = 0;
@@ -65,6 +100,7 @@ Item {
     // Heading navigation deliberately opens raw source, not a guessed match.
     function jumpToHeading(row) {
         if (!visible || busy || !outlineOpen || integrity !== "VERIFIED BY SNAPSHOT READER" || !documentOutline.rows.some(r => r.line === row.line && r.offset === row.offset)) return;
+        referenceLine = row.line;
         jumpToOffset(row.offset);
     }
     function jumpToOffset(sourceOffset, preservePrevious) {
@@ -190,6 +226,7 @@ Item {
         rememberPosition();
         ++readingEpoch;
         outlineOpen = false;
+        referenceLine = 0;
         pendingSearchLine = Number.isInteger(sourceLine) && sourceLine > 0 ? sourceLine : 0;
         if (!pendingSearchLine) searchOpen = false;
         selectedId = doc.id;
@@ -208,6 +245,7 @@ Item {
         if (!visible || discarded) { output = ""; lastResult = "DISCARDED"; return; }
         if (exitCode !== 0) {
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
+            if (referenceOpen && op === "read") referenceStatus = "REFERENCE READ FAILED // VERIFY SNAPSHOT";
             pendingSearchLine = 0;
             lastResult = "FAILED";
             status = op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
@@ -241,6 +279,7 @@ Item {
             lastResult = "DOCUMENT READY";
             status = "PINNED SOURCE // READ ONLY";
             restorePosition();
+            if (referenceOpen) referenceStatus = "VERIFIED DOCUMENT";
             const targetLine = pendingSearchLine;
             pendingSearchLine = 0;
             if (targetLine > 0) {
@@ -249,7 +288,13 @@ Item {
                     let offset = 0;
                     for (let i = 0; i < targetLine - 1; ++i) offset += lines[i].length + 1;
                     // Invalidate the scheduled ordinary restore; preserve saved formatted position.
+                    referenceLine = targetLine;
                     jumpToOffset(offset, true);
+                    if (referenceOpen) referenceStatus = "VERIFIED SOURCE LINE " + targetLine;
+                } else {
+                    // An invalid line is not silently treated as a valid reference.
+                    status = "SOURCE LINE OUT OF RANGE";
+                    if (referenceOpen) referenceStatus = "REFUSED // SOURCE LINE OUT OF RANGE";
                 }
             }
         }
@@ -262,6 +307,7 @@ Item {
             body = "";
             rawSource = false;
             outlineOpen = false;
+            referenceOpen = false; referenceLine = 0; referenceField.text = "";
             searchOpen = false; searchResults = []; requestedQuery = ""; pendingSearchLine = 0;
             searchField.text = ""; searchStatus = "ENTER QUERY // SEARCH";
             selectedId = "";
@@ -356,6 +402,7 @@ Item {
                     library.revision = "";
                     library.rawSource = false;
                     library.outlineOpen = false;
+                    library.referenceOpen = false; library.referenceLine = 0; referenceField.text = "";
                     library.searchOpen = false; library.searchResults = []; library.requestedQuery = ""; library.pendingSearchLine = 0;
                     searchField.text = ""; library.searchStatus = "ENTER QUERY // SEARCH";
                     library.start("list", []);
@@ -387,6 +434,47 @@ Item {
             ActionButton {
                 width: choices.width; height: 32
                 visible: library.catalog.length > 0
+                label: library.referenceOpen ? "DOCUMENTS" : "REFERENCE"
+                accentColor: Colors.magenta
+                enabled: !library.busy
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.toggleReference()
+            }
+            Rectangle {
+                width: choices.width; height: 64
+                visible: library.referenceOpen
+                color: Colors.dark; border.color: Colors.magenta
+                TextInput {
+                    id: referenceField
+                    anchors.fill: parent; anchors.margins: 4
+                    color: Colors.white; font.family: "GohuFont 11 Nerd Font Mono"; font.pixelSize: 10
+                    maximumLength: 401; selectByMouse: true; clip: true; enabled: !library.busy
+                    Accessible.name: "Portable source reference"
+                }
+            }
+            ActionButton {
+                width: choices.width; height: 32
+                visible: library.referenceOpen
+                label: "SELECT TO COPY"; labelPixelSize: 10
+                enabled: !library.busy && library.currentReference !== ""
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.selectReferenceText()
+            }
+            ActionButton {
+                width: choices.width; height: 32
+                visible: library.referenceOpen
+                label: "OPEN REFERENCE"; labelPixelSize: 10
+                enabled: !library.busy && referenceField.text.length > 0 && referenceField.text.length <= 400
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.openReference()
+            }
+            GohuText {
+                width: choices.width; visible: library.referenceOpen
+                text: library.referenceStatus; color: Colors.orange; font.pixelSize: 10; wrapMode: Text.Wrap
+            }
+            ActionButton {
+                width: choices.width; height: 32
+                visible: !library.referenceOpen && library.catalog.length > 0
                 label: library.searchOpen ? "DOCUMENTS" : "SEARCH"
                 accentColor: Colors.cyan
                 enabled: !library.busy
@@ -433,7 +521,7 @@ Item {
             ActionButton {
                 width: choices.width
                 height: 32
-                visible: !library.searchOpen && library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
+                visible: !library.referenceOpen && !library.searchOpen && library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
                 label: library.outlineOpen ? "DOCUMENTS" : "TREE OF FILE"
                 labelPixelSize: 10
                 labelFontSizeMode: Text.HorizontalFit
@@ -468,7 +556,7 @@ Item {
                 }
             }
             Repeater {
-                model: library.outlineOpen || library.searchOpen ? [] : library.documents
+                model: library.outlineOpen || library.searchOpen || library.referenceOpen ? [] : library.documents
                 delegate: ActionButton {
                     required property var modelData
                     width: choices.width

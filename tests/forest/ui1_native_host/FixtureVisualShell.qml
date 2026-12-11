@@ -24,7 +24,8 @@ ShellRoot {
         }
         return null;
     }
-    Widgets.ForestW { id: forest; fixtureOnly: true; menuOpen: true }
+    Widgets.ForestW { id: forest; fixtureOnly: true; menuOpen: true
+        managedHeaderCandidate: Quickshell.env("FOREST_MANAGED_HEADER_CANDIDATE") === "1" }
     Timer {
         interval: 350
         repeat: true

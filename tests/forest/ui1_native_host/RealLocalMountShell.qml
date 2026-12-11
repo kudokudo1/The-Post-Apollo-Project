@@ -59,7 +59,8 @@ ShellRoot {
         function stop(c) { stops++; return c === correlation; }
         function withdraw(c) { withdrawals++; return c === correlation; }
     }
-    Widgets.ForestW { id: forest; menuOpen: true }
+    Widgets.ForestW { id: forest; menuOpen: true
+        managedHeaderCandidate: Quickshell.env("FOREST_MANAGED_HEADER_CANDIDATE") === "1" }
     Timer {
         interval: 250
         running: true

@@ -548,7 +548,10 @@ ShellRoot {
         timer.stop();
         Qt.quit();
     }
-    Widgets.ForestW { id: forest }
+    Widgets.ForestW {
+        id: forest
+        managedHeaderCandidate: Quickshell.env("FOREST_MANAGED_HEADER_CANDIDATE") === "1"
+    }
     Component { id: parentType; ParentProcess {} }
     function startJoined() {
         const item = parts.loader.item;
@@ -1607,6 +1610,25 @@ ShellRoot {
             case 1:
                 witness.geometry(false);
                 if (witness.failed) return;
+                const legacy = witness.find(forest.contentItem,"forestLegacyHeader");
+                const chrome = witness.find(forest.contentItem,"managedWidgetChrome");
+                witness.check(legacy && legacy.height === 56
+                    && legacy.visible === !forest.managedHeaderCandidate,
+                    "legacy header selection and body anchor");
+                if (forest.managedHeaderCandidate) {
+                    const extras = witness.find(forest.contentItem,"forestCandidateExtras");
+                    witness.check(chrome && chrome.visible && chrome.bodyTop === 56
+                        && chrome.sizeOptions.length === 4 && chrome.currentSize === "0"
+                        && extras && witness.find(extras,"forestCandidateWorkshop")
+                        && witness.find(extras,"forestCandidateDiagnostics")
+                        && witness.find(extras,"forestCandidateResidency"),
+                        "candidate actual shared header and specialist controls");
+                    witness.check(!forest.requestHeaderSize("invalid")
+                        && forest.chassisLevel === 0,
+                        "candidate rejects invalid size request");
+                } else witness.check(!chrome,"legacy does not instantiate shared chrome");
+                if (witness.failed) return;
+                console.info("FOREST_HOST_HEADER_MODE_PASS " + (forest.managedHeaderCandidate ? "managed" : "legacy"));
                 // One measured baseline per private output, independent of
                 // the existing phase counters. Geometry also runs on resizes.
                 console.info("FOREST_HOST_CHAT_RAIL_BASELINE_PASS " + forest.frameWidth

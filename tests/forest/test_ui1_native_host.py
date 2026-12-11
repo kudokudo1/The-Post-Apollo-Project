@@ -257,6 +257,10 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
             "LIBGL_ALWAYS_SOFTWARE": "1",
             "QT_LOGGING_RULES": "qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true",
         }
+        header_mode = os.environ.get("FOREST_MANAGED_HEADER_CANDIDATE", "0")
+        if header_mode not in ("0", "1"):
+            raise AssertionError("INVALID_HEADER_TEST_MODE")
+        env["FOREST_MANAGED_HEADER_CANDIDATE"] = header_mode
         compositor = qs = None
         sway_log = work / "sway.log"
         try:
@@ -296,6 +300,10 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
                         or (work / "data" / "post-apollo" / "forest" / "ui-preferences").exists()):
                     raise AssertionError("FIXTURE_VISUAL_INCOMPLETE")
                 return
+            header_markers = [line.split("FOREST_HOST_HEADER_MODE_PASS ", 1)[1].strip()
+                              for line in output.splitlines() if "FOREST_HOST_HEADER_MODE_PASS " in line]
+            if header_markers != ["managed" if header_mode == "1" else "legacy"]:
+                raise AssertionError("FOREST_HEADER_MODE_MISMATCH")
             phases = [line.split("FOREST_HOST_PHASE_PASS ", 1)[1].strip()
                       for line in output.splitlines() if "FOREST_HOST_PHASE_PASS " in line]
             negative = [line.split("FOREST_HOST_HISTORY_NEGATIVE_PASS ", 1)[1].strip()

@@ -425,3 +425,12 @@ test("TM7i manual intervals require same owner lifetime and increasing time",()=
     assert.equal(context.executionInterval(null,b).status,"no-pair");
     assert.doesNotMatch(read("widgets/TomographExecutionInterval.qml"),/Timer\s*\{|Process\s*\{|readTelemetry\(/);
 });
+
+test("TM7i interval pane does not shadow QQuickItem final baseline property",()=>{
+    const pane=read("widgets/TomographTelemetryResourcePane.qml");
+    assert.doesNotMatch(pane,/\bproperty\s+\w+\s+baseline\s*:/);
+    assert.match(pane,/property var accountingBaseline: null/);
+    assert.match(pane,/Accounting\.executionInterval\(accountingBaseline,accountingCurrent\)/);
+    assert.match(pane,/onBaselineRequested: root\.accountingBaseline=root\.accountingCurrent/);
+    assert.match(pane,/onClearRequested: root\.accountingBaseline=null/);
+});

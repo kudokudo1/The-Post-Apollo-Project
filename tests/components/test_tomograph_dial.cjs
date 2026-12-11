@@ -168,7 +168,7 @@ test("stationary and unknown tracks do not request new paint frames on each tick
     const t=read("widgets/TomographActivityTimeline.qml");
     const shared=read("widgets/appcontrol/ProcessMiniGraph.qml");
     assert.match(shared,/onExplicitPaintFrameChanged\(\)/);
-    assert.match(t,/explicitPaintFrame: History.paintFrame/);
+    assert.match(t,/explicitPaintFrame: \{[\s\S]*?History\.paintFrame/);
     assert.doesNotMatch(t,/onModelChanged\(\)|onChannelChanged\(\)/);
     assert.match(shared,/JSON.parse\(root.geometry.segmentTimeFrame\(root.explicitPaintFrame,root.width,root.historyLimit\)\)/);
 });
@@ -462,4 +462,32 @@ test("TM7j self accounting retains scalar observation evidence without mutating 
     assert.equal(second.readTiming.count,1);
     assert.match(read("widgets/TomographW.qml"),/History\.accountReport\(selfAccounting,accepted,startedMs,Date.now\(\)\)/);
     assert.match(read("widgets/TomographW.qml"),/selfReader: function\(\) \{ return root.readSelfAccounting\(\); \}/);
+});
+
+test("TM7k presentation timing remains bounded and separate from observation",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
+    const a=context.createSelfAccounting();
+    context.accountElapsed(a.projectionTiming,10,12);
+    context.accountElapsed(a.frameTiming,20,25);
+    context.accountElapsed(a.frameTiming,30,30);
+    context.accountElapsed(a.paintTiming,40,43);
+    context.accountElapsed(a.paintTiming,50,49);
+    const first=context.selfAccountingReport(a);
+    assert.equal(first.projectionTiming.totalMs,2);
+    assert.equal(first.frameTiming.count,2);
+    assert.equal(first.frameTiming.maxMs,5);
+    assert.equal(first.paintTiming.totalMs,3);
+    assert.equal(first.paintTiming.clockRejects,1);
+    assert.equal(first.paintTiming.lastMs,null);
+    assert.equal(first.reportTiming.count,0);
+    assert.equal(first.readTiming.count,0);
+    context.accountElapsed(a.paintTiming,60,65);
+    assert.equal(first.paintTiming.totalMs,3);
+    assert.equal(context.selfAccountingReport(a).paintTiming.totalMs,8);
+    const timeline=read("widgets/TomographActivityTimeline.qml");
+    const shared=read("widgets/appcontrol/ProcessMiniGraph.qml");
+    assert.match(timeline,/explicitPaintObserver: function\(startedMs\)/);
+    assert.match(shared,/property var explicitPaintObserver: null/);
+    assert.match(shared,/if\(startedMs!==null\) observer\(startedMs\)/);
 });

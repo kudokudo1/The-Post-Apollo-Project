@@ -557,6 +557,7 @@ PanelWindow {
                             height: Math.max(0,parent.height-110)
                             sourceComponent: TomographActivityTimeline {
                                 bank: root.activityBank
+                                presentationAccounting: root.selfAccounting
                                 revision: root.historySequence
                                 filter: root.historyFilter
                                 selectedSequence: root.selectedEvent ? root.selectedEvent.sequence : 0

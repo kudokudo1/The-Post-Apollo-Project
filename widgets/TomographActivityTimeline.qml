@@ -10,6 +10,11 @@ import Qt5Compat.GraphicalEffects
 Item {
     id: root
     property var bank: null
+    property var presentationAccounting: null
+    function measurePresentation(kind, startedMs) {
+        const a=presentationAccounting;
+        if(a) History.accountElapsed(a[kind],startedMs,Date.now());
+    }
     property double revision: 0
     property string filter: "ALL"
     property double selectedSequence: 0
@@ -23,7 +28,9 @@ Item {
         // A newly received report must not be rejected as future-dated
         // merely because the display clock has not ticked yet.
         const displayTick = nowMs;
-        return History.timeHistory(bank,filter,Date.now(),windowMs);
+        const startedMs=Date.now();
+        try { return History.timeHistory(bank,filter,Date.now(),windowMs); }
+        finally { measurePresentation("projectionTiming",startedMs); }
     }
     readonly property var channelIds: History.channelIds(filter)
     Timer {
@@ -124,7 +131,12 @@ Item {
                             anchors.margins: 4
                             geometry: graphGeometry
                             explicitTimeMode: true
-                            explicitPaintFrame: History.paintFrame(root.model,track.modelData,width,height,root.selectedSequence)
+                            explicitPaintFrame: {
+                                const startedMs=Date.now();
+                                try { return History.paintFrame(root.model,track.modelData,width,height,root.selectedSequence); }
+                                finally { root.measurePresentation("frameTiming",startedMs); }
+                            }
+                            explicitPaintObserver: function(startedMs) { root.measurePresentation("paintTiming",startedMs); }
                             accent: track.accent
                             readHistory: function() { return []; }
                             readMetricHistory: function(key) { return []; }

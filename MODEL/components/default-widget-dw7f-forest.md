@@ -19,3 +19,7 @@ At 5498ca55, 12/13 PR workflows passed, including Forest native host, shared nat
 ## DW7f.2 C2 — scope close assertion to workspace
 
 C1 head a8e50a41 passed 12/13 workflows again. Both source jobs failed solely on the newly introduced blanket CrossCloseButton prohibition. Forest retains three legitimate descendant controls: model selector, diagnostics and Workshop. Assert their exact identities and respective local state callbacks, one shared workspace close, and no direct workspace close callback. Preflight against pinned actual source passed. No production changes; source rerun required.
+
+## DW7f.2 C3 — downstream observation contracts
+
+At 08bb77aa both source jobs cleared all 27 launcher tests, session read-only and session list tests, then failed model residency UI's historical direct onReloadRequested assertion. Inspected every Python suite in the workflow for old header-specific identifiers; observation freshness contains the same stale assertion. Reconcile both in one commit, verify shared chrome/frame/owner callback chain, explicit open and scan guards and no session or generation authority. All new positive/negative source predicates preflighted against pinned actual files. No production changes. Full sequential suite rerun required; this preflight is not a substitute for running all tests.

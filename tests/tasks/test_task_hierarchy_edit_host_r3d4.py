@@ -15,6 +15,7 @@ os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QObject,Slot,QUrl,QPoint,QPointF,Qt,QMetaObject
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent,QQmlEngine
+from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 
 class Bridge(QObject):
@@ -74,6 +75,7 @@ def qt_test():
         component=QQmlComponent(engine,QUrl.fromLocalFile(str((Path(__file__).parent/"fixtures/HierarchyR3d4Harness.qml").resolve())))
         root=component.create()
         assert root is not None,"\n".join(map(str,component.errors()))
+        assert isinstance(root,QQuickWindow),type(root)
         def settle():app.processEvents();QTest.qWait(80);app.processEvents()
         def find(name):
             def walk(item):

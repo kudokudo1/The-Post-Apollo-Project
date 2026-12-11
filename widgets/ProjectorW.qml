@@ -581,7 +581,10 @@ PanelWindow {
             observationBusy: root.outputObserver ? root.outputObserver.busy : false
             observationReadout: root.observationReadout
             onObservationRequested: {
-                if (root.menuOpen && root.tesseractOpen && !descendantOpen && root.outputObserver)
+                // Preserve the existing owner path and recheck the same
+                // availability contract used by the future managed port.
+                if (root.menuOpen && root.tesseractOpen && ownerControlsActive
+                        && !observationBusy && root.outputObserver)
                     root.outputObserver.refresh();
             }
             ownerGeometryReady: root.geometryReady

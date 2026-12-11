@@ -27,6 +27,13 @@ Item {
     property bool reloadSupported: false
     property bool reloadAvailable: true
     property bool geometryReady: true
+    // DW7d: opt-in, owner-supplied read-only observation. Never owns IPC.
+    property bool observationSupported: false
+    property bool observationBusy: false
+    property string observationReadout: ""
+    readonly property bool observationRequestAvailable: tesseract.ownerControlsActive
+        && observationSupported && !observationBusy
+    signal observationRequested()
     property bool dimensionLocked: false
     property bool positionLocked: false
     property bool lockSupported: false
@@ -280,6 +287,11 @@ Item {
                     root.geometrySaveRequested(replaceOtherOutput);
             }
             ownerGeometryReady: root.geometryReady
+            observationSupported: root.observationSupported
+            observationBusy: root.observationBusy
+            observationReadout: root.observationReadout
+            onObservationRequested: if (root.observationRequestAvailable)
+                root.observationRequested()
             dimensionLocked: root.dimensionLocked
             positionLocked: root.positionLocked
             lockSupported: root.lockSupported

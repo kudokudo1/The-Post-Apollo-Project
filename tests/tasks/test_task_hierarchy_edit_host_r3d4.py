@@ -63,6 +63,24 @@ class HostTests(unittest.TestCase):
         with self.assertRaisesRegex(Error,"CHILDREN_PRESENT"):self.host.apply()
         self.assertEqual(read(self.host.file),old)
 
+    def test_remaining_operations(self):
+        def apply(q):
+            self.host.review(preview(self.host,q))
+            return self.host.apply()
+        old=read(self.host.file)["state"]
+        result=apply({"action":"renameTask","id":"t1","title":"New title"})
+        self.assertTrue(any(r["id"]=="t1" and r["title"]=="New title" for r in result["rows"]))
+        result=apply({"action":"complete","id":"t3","done":True})
+        self.assertTrue(next(r for r in result["rows"] if r["id"]=="t3")["done"])
+        result=apply({"action":"detachLastSubtask","id":"t3","confirmed":True,"parentDone":False})
+        self.assertEqual(next(r for r in result["rows"] if r["id"]=="t3")["parentId"],"b1")
+        result=apply({"action":"move","id":"t3","parentId":"b2","position":0})
+        self.assertEqual(next(r for r in result["rows"] if r["id"]=="t3")["parentId"],"b2")
+        new=read(self.host.file)["state"]
+        self.assertEqual(new["revision"],old["revision"]+4)
+        self.assertEqual(new["origins"],old["origins"])
+        self.assertEqual(new["model"]["operations"],old["model"]["operations"])
+
 def qt_test():
     app=QGuiApplication.instance() or QGuiApplication([])
     host=Host(baseline())
@@ -107,7 +125,14 @@ def qt_test():
             assert root.property("armed") is True
             click("select-b1")
             assert root.property("armed") is False and host.pending is None
-            print("R3d4 real Qt review/apply SQLite readback and selection cancellation: PASS")
+            click("select-t1");click("edit-renameTask")
+            entry=find("hierarchyEditTitle")
+            entry.setProperty("text","Native task title");settle()
+            click("reviewHierarchyEdit");assert root.property("armed") is True
+            click("applyFixture")
+            assert root.property("status")=="FIXTURE VERIFIED"
+            assert any(r["id"]=="t1" and r["title"]=="Native task title" for r in host.snapshot()["rows"])
+            print("R3d4/R3d5 real Qt review/apply SQLite readback and selection cancellation: PASS")
         finally:
             root.close();root.deleteLater();engine.deleteLater();app.processEvents();host.close()
 

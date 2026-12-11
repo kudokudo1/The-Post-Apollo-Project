@@ -14,6 +14,7 @@ Item {
     // Optional explicit time geometry. Default fixed-cadence callers are unchanged.
     property bool explicitTimeMode: false
     property string explicitPaintFrame: ""
+    property var explicitPaintObserver: null
     property bool showingTask: true
     property string taskIdentity: ""
     property int historyRevision: -1
@@ -200,14 +201,20 @@ Item {
                 ctx.translate(bleed, bleed)
                 if (root.explicitTimeMode) {
                     if (!root.explicitPaintFrame) return;
-                    const frame=JSON.parse(root.geometry.segmentTimeFrame(root.explicitPaintFrame,root.width,root.historyLimit));
-                    for (const run of frame.runs) {
-                        const color=run.value===false ? "#888888" : root.accent;
-                        root.drawNormalTrace(ctx,run.points,root.width,root.height,color);
-                    }
-                    for (const mark of frame.marks) {
-                        ctx.fillStyle=mark.selected ? Colors.yellow : Colors.white;
-                        ctx.fillRect(mark.x,2,1,16);
+                    const observer=root.explicitPaintObserver;
+                    const startedMs=typeof observer==="function" ? Date.now() : null;
+                    try {
+                        const frame=JSON.parse(root.geometry.segmentTimeFrame(root.explicitPaintFrame,root.width,root.historyLimit));
+                        for (const run of frame.runs) {
+                            const color=run.value===false ? "#888888" : root.accent;
+                            root.drawNormalTrace(ctx,run.points,root.width,root.height,color);
+                        }
+                        for (const mark of frame.marks) {
+                            ctx.fillStyle=mark.selected ? Colors.yellow : Colors.white;
+                            ctx.fillRect(mark.x,2,1,16);
+                        }
+                    } finally {
+                        if(startedMs!==null) observer(startedMs);
                     }
                 } else if (root.combiView) {
                     const series = root.combiPoints

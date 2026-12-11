@@ -11,3 +11,7 @@ Both native matrix jobs passed (150304306007 legacy, 150304306422 managed; run 4
 ## DW7f.2 — permanent enrollment
 
 #3623 merged, 4/4 workflows passed including both independent native modes. Remove construction-only flag and legacy controls; retain nonvisual 56px body anchor and exact existing body siblings. Add optional fixed visual status slot and opt-in cube placement after extras, before reload. Forest opts in to original WORK / diagnostics / cube / rescan / residency / close order, contextual pair before extras. Projector and default order remain unchanged. Single owner callbacks, no new service or admission. Native five-trial suite now runs production configuration only, still all original phases and deadlines; verifies actual shared controls and their mapped order. Small-output fit audit deferred by operator. Native acceptance pending. No direct main change.
+
+## DW7f.2 C1 — final legacy assertion reconciliation
+
+At 5498ca55, 12/13 PR workflows passed, including Forest native host, shared native title, universal resize and Projector contracts. PR and push source jobs failed the same two legacy assertions (150343751431 and 150343713364): direct close signal and count of locally declared green horizontal dividers. Verify the full managed close and divider forwarding paths, retaining two local green horizontal dividers plus the single shared green header divider. No production or native fixture edits; source rerun required. Screen geometry remains deferred.

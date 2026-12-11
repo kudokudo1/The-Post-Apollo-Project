@@ -22,10 +22,16 @@ class ForestLauncherContract(unittest.TestCase):
                        "root.menuOpen ? root.frameWidth : 0",
                        "root.menuOpen ? root.frameHeight : 0",
                        "WlrKeyboardFocus.OnDemand",
-                       "onCloseRequested: root.menuOpen = false"):
+                       "onManagedCloseRequested: root.menuOpen = false"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
         self.assertNotIn("WlrKeyboardFocus.Exclusive", text)
+        self.assertIn("managed: true", text)
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("onCloseRequested: panelFrame.managedCloseRequested()", frame)
+        self.assertIn("onCloseRequested: root.closeRequested()", chrome)
+        self.assertNotIn("CrossCloseButton {", text)
 
     def test_no_active_ai_or_host_mutation_in_scaffold(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
@@ -589,7 +595,14 @@ class ForestLauncherContract(unittest.TestCase):
         rail = (ROOT / "widgets/ForestChatList.qml").read_text()
         # Only 1px section dividers change; individual status colors and
         # product-specific button borders retain their established grammar.
-        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 3)
+        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 2)
+        # The third horizontal divider now belongs to the shared header.
+        self.assertIn("managed: true", view)
+        self.assertIn("managedDividerColor: Colors.green", view)
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("dividerColor: panelFrame.managedDividerColor", frame)
+        self.assertRegex(chrome, r"id: divider\s+x: root.inset\s+y: header.y \+ header.height \+ root.dividerTopGap\s+width: header.width\s+height: 1\s+color: root.dividerColor")
         self.assertEqual(view.count("width: 1\n                color: Colors.green"), 1)
         self.assertNotIn("height: 1\n                color: Colors.cyan", view)
         self.assertNotIn("width: 1\n                color: Colors.cyan", view)

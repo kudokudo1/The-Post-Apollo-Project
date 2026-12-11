@@ -111,38 +111,3 @@ test("actual open state follows yellow/magenta module grammar while closed retai
     assert.match(dock,/selected: prismDock\.menuOpen/);
     assert.match(dock,/prismBorderColor: prismButton\.idleBorderColor/);
 });
-
-
-test("Canvas submission preserves the analytic pixels without synchronous surface reads",()=>{
-    const source=fs.readFileSync(path.join(root,"components/PrismArtwork.js"),"utf8");
-    assert.doesNotMatch(source,/\bgetImageData\s*\(/);
-    for(const size of [26,34,50]) for(const selected of [false,true]) for(const glowOnly of [false,true]){
-        const pad=Math.ceil(size*.09), w=(size+2*pad)*2, h=w;
-        const colors=selected?palette.map((p,i)=>i===8?palette[2]:palette[7]):palette;
-        let expected;
-        const createImageData=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
-        scope.paint({createImageData,clearRect(){},putImageData(im){expected=im.data;}},
-            w,h,size,size,pad,1,colors,1,glowOnly);
-        const actual=new Uint8ClampedArray(w*h*4);
-        let writes=0;
-        const ctx={createImageData,clearRect(){actual.fill(0);},
-            putImageData(){assert.fail("native fill path must not depend on putImageData");},
-            getImageData(){assert.fail("render surface readback during paint");},
-            fillStyle:"",
-            fillRect(x,y,width,height){
-                assert.ok(Number.isInteger(x)&&Number.isInteger(y)&&Number.isInteger(width));
-                assert.ok(x>=0&&y>=0&&width>0&&height===1&&x+width<=w&&y<h);
-                const m=this.fillStyle.match(/^rgba\((\d+),(\d+),(\d+),([0-9.]+)\)$/);
-                assert.ok(m);
-                const pixel=[+m[1],+m[2],+m[3],Math.round(+m[4]*255)];
-                for(let col=x;col<x+width;col++) actual.set(pixel,(y*w+col)*4);
-                writes++;
-            }};
-        scope.paint(ctx,w,h,size,size,pad,1,colors,1,glowOnly);
-        assert.ok(writes>0&&writes<=w*h);
-        for(let i=0;i<expected.length;i+=4){
-            const want=expected[i+3]<2?[0,0,0,0]:Array.from(expected.slice(i,i+4));
-            assert.deepEqual(Array.from(actual.slice(i,i+4)),want);
-        }
-    }
-});

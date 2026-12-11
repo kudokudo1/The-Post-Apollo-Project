@@ -491,3 +491,37 @@ test("TM7k presentation timing remains bounded and separate from observation",()
     assert.match(shared,/property var explicitPaintObserver: null/);
     assert.match(shared,/if\(startedMs!==null\) observer\(startedMs\)/);
 });
+
+test("TM7l self interval compares resident owner snapshots without inventing measurements",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
+    const a=context.createSelfAccounting();
+    context.accountReport(a,true,100,103);
+    const first={atMs:1000,observation:context.selfAccountingReport(a)};
+    context.accountReport(a,false,110,115);
+    context.accountRead(a,120,122);
+    context.accountElapsed(a.projectionTiming,130,134);
+    context.accountElapsed(a.paintTiming,140,139);
+    const next={atMs:3000,observation:context.selfAccountingReport(a)};
+    const result=context.selfInterval(first,next);
+    assert.equal(result.status,"observed");
+    assert.equal(result.elapsedMs,2000);
+    assert.equal(result.counts.reports,1);
+    assert.equal(result.counts.accepted,0);
+    assert.equal(result.counts.ignored,1);
+    assert.equal(result.counts.reads,1);
+    assert.equal(result.rows.length,5);
+    assert.equal(result.rows[0].totalMs,5);
+    assert.equal(result.rows[2].rate,0.5);
+    assert.equal(result.rows[3].totalMs,null);
+    assert.equal(result.rows[3].rate,0);
+    assert.equal(result.rows[4].clockRejects,1);
+    assert.equal(result.rows[4].totalMs,null);
+    assert.equal(context.selfInterval(first,first).status,"invalid-clock");
+    assert.equal(context.selfInterval(next,{...first,atMs:4000}).status,"counter-reset");
+    assert.equal(context.selfInterval(null,next).status,"no-pair");
+    const owner=read("widgets/TomographW.qml");
+    assert.match(owner,/property var selfIntervalBaseline: null/);
+    assert.match(owner,/onSelfBaselineRequested: root\.selfIntervalBaseline=root\.selfIntervalCurrent/);
+    assert.match(owner,/onSelfBaselineCleared: root\.selfIntervalBaseline=null/);
+});

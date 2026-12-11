@@ -153,7 +153,7 @@ function timelinePick(model,lane,fraction,tolerance) {
 // Constant-time structural read. No event copies, no heap-byte estimate.
 // Fixed scalar accounting for existing observation boundaries, never a new poll.
 function createSelfAccounting() {
-    return {reports:0,accepted:0,ignored:0,reads:0,reportTiming:newTiming(),readTiming:newTiming()};
+    return {reports:0,accepted:0,ignored:0,reads:0,reportTiming:newTiming(),readTiming:newTiming(),projectionTiming:newTiming(),frameTiming:newTiming(),paintTiming:newTiming()};
 }
 function newTiming() {
     return {count:0,totalMs:0,maxMs:null,lastMs:null,clockRejects:0};
@@ -183,7 +183,8 @@ function accountRead(accounting, startedMs, endedMs) {
 function selfAccountingReport(accounting) {
     const copy=t=>({count:t.count,totalMs:t.totalMs,maxMs:t.maxMs,lastMs:t.lastMs,clockRejects:t.clockRejects});
     return {reports:accounting.reports,accepted:accounting.accepted,ignored:accounting.ignored,
-        reads:accounting.reads,reportTiming:copy(accounting.reportTiming),readTiming:copy(accounting.readTiming)};
+        reads:accounting.reads,reportTiming:copy(accounting.reportTiming),readTiming:copy(accounting.readTiming),
+        projectionTiming:copy(accounting.projectionTiming),frameTiming:copy(accounting.frameTiming),paintTiming:copy(accounting.paintTiming)};
 }
 function resourceUsage(bank) {
     if (!bank) return {status:"not-initialized",usage:null};

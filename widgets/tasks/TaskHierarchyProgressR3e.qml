@@ -10,7 +10,7 @@ Item {
         && progress.done >= 0 && progress.total >= progress.done
     readonly property real fraction: known && progress.total > 0 ? progress.done / progress.total : 0
     readonly property string displayText: !known ? "UNVERIFIED" : progress.total === 0 ? "EMPTY" :
-        progress.done + "/" + progress.total + " // " + Math.round(fraction*100) + "%"
+        progress.done + "/" + progress.total + " // " + Math.floor(fraction*100) + "%"
     implicitHeight: 16
     TaskGlowText {
         id: counts
@@ -37,10 +37,8 @@ Item {
     }
     Rectangle {
         id: rail
-        anchors.left: label.right
-        anchors.leftMargin: root.caption.length ? 4 : 0
-        anchors.right: counts.left
-        anchors.rightMargin: 4
+        x: label.width + (root.caption.length ? 4 : 0)
+        width: Math.max(0,counts.x-x-4)
         anchors.verticalCenter: parent.verticalCenter
         height: 8
         color: Colors.dark

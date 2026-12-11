@@ -171,5 +171,117 @@ class NativePairTests(unittest.TestCase):
         self.assertIn("adoptSocialGeometry(socialRect)",fn[native:legacy])
 
 
+# DW7c: proposed asymmetric geometry, fixture only. Never passed to IPC.
+# A new protocol must acknowledge this geometry before production may use it.
+HEADER_HEIGHT = 56
+
+
+def header_geometry_fixture(host, rail=110, inset=1):
+    """Exact integral, output-local projection; deny rather than clamp."""
+    if (set(host) != {"x", "y", "width", "height"}
+            or any(type(v) is not int for v in host.values())
+            or type(rail) is not int or not 40 <= rail <= 500
+            or type(inset) is not int or not 0 <= inset <= 20
+            or host["width"] < rail + 260
+            or host["height"] < max(260, HEADER_HEIGHT + 2 * inset + 200)):
+        return None
+    return {
+        "guest": {"x": host["x"] + rail + inset,
+                  "y": host["y"] + HEADER_HEIGHT + inset,
+                  "width": host["width"] - rail - 2 * inset,
+                  "height": host["height"] - HEADER_HEIGHT - 2 * inset},
+        "host_input": [
+            {"x": 0, "y": 0, "width": host["width"], "height": HEADER_HEIGHT},
+            {"x": 0, "y": HEADER_HEIGHT, "width": rail,
+             "height": host["height"] - HEADER_HEIGHT},
+        ],
+    }
+
+
+def inverse_header_geometry_fixture(guest, rail=110, inset=1):
+    host = {"x": guest["x"] - rail - inset,
+            "y": guest["y"] - HEADER_HEIGHT - inset,
+            "width": guest["width"] + rail + 2 * inset,
+            "height": guest["height"] + HEADER_HEIGHT + 2 * inset}
+    projection = header_geometry_fixture(host, rail, inset)
+    return host if projection and projection["guest"] == guest else None
+
+
+def overlaps(a, b):
+    return (a["x"] < b["x"] + b["width"]
+            and b["x"] < a["x"] + a["width"]
+            and a["y"] < b["y"] + b["height"]
+            and b["y"] < a["y"] + a["height"])
+
+
+class ProposedHeaderGeometryTests(unittest.TestCase):
+    def test_round_trip_and_input_exclusion_across_outputs(self):
+        for rail in (40, 110, 500):
+            for inset in (0, 1, 20):
+                for x, y in ((0, 0), (-1920, 100), (1920, -500)):
+                    for w, h in ((rail + 260, max(260, 256 + 2 * inset)),
+                                 (rail + 700, 900)):
+                        with self.subTest(rail=rail, inset=inset, x=x, y=y, w=w, h=h):
+                            host = dict(x=x, y=y, width=w, height=h)
+                            proposed = header_geometry_fixture(host, rail, inset)
+                            self.assertIsNotNone(proposed)
+                            guest = proposed["guest"]
+                            self.assertEqual(inverse_header_geometry_fixture(
+                                guest, rail, inset), host)
+                            local_guest = dict(guest, x=guest["x"] - x,
+                                               y=guest["y"] - y)
+                            for region in proposed["host_input"]:
+                                self.assertFalse(overlaps(region, local_guest))
+                                self.assertGreaterEqual(region["x"], 0)
+                                self.assertGreaterEqual(region["y"], 0)
+                                self.assertLessEqual(region["x"] + region["width"], w)
+                                self.assertLessEqual(region["y"] + region["height"], h)
+                            self.assertLessEqual(local_guest["x"] + guest["width"], w)
+                            self.assertLessEqual(local_guest["y"] + guest["height"], h)
+
+    def test_refuse_insufficient_or_nonintegral_geometry(self):
+        host = dict(x=0, y=0, width=370, height=260)
+        self.assertIsNotNone(header_geometry_fixture(host))
+        for bad in (dict(host, width=369), dict(host, height=259),
+                    dict(host, width=370.5), dict(host, x=True)):
+            self.assertIsNone(header_geometry_fixture(bad))
+        self.assertIsNone(header_geometry_fixture(host, rail=39))
+        self.assertIsNone(header_geometry_fixture(host, inset=21))
+        self.assertIsNone(header_geometry_fixture(host, inset=20))
+
+    def test_real_v1_bridge_cannot_admit_header_offset(self):
+        bridge = g.Bridge(0.008)
+        bridge.discord_selected = bridge.discord_ready = bridge.discord_docked = True
+        bridge.discord_kind = "main"
+        bridge.native_pair_ipc = Commands()
+        snap = pair_snapshot()
+        host = snap["social"]["rect"]
+        v1 = bridge.discord_from_shared(host)
+        proposed = header_geometry_fixture(host)["guest"]
+        self.assertEqual(proposed["y"] - v1["y"], HEADER_HEIGHT)
+        self.assertEqual(v1["height"] - proposed["height"], HEADER_HEIGHT)
+        self.assertNotEqual(bridge.shared_from_discord(proposed), host)
+        snap["discord"]["rect"] = proposed
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands, [])
+        self.assertIsNone(bridge.native_pair_key)
+        # The verified legacy layout still admits the existing pair.
+        snap["discord"]["rect"] = v1
+        self.assertTrue(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands,
+                         ["stage_director_social pair 81 92 110 1"])
+
+    def test_production_header_stays_out_of_external_actor(self):
+        qml = (ROOT / "widgets/messanger/MessagingW.qml").read_text()
+        gate = qml.split("readonly property bool nativeChromeActive:", 1)[1].split(
+            "readonly property int nativeHeaderHeight:", 1)[0]
+        self.assertIn("!messagingWindow.externalSelected", gate)
+        self.assertIn("!appSelector.phoneOpen", gate)
+        self.assertIn("discordY: sharedPanelY + discordInset", qml)
+        self.assertIn("discordHeight: Math.max(1, sharedPanelHeight - (discordInset * 2))", qml)
+        self.assertIn("y: phonePane.stageHoleY", qml)
+        self.assertIn("? messagingWindow.appSelectorWidth : socialWindow.width", qml)
+
+
 if __name__=="__main__":
     unittest.main()

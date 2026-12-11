@@ -475,6 +475,25 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("MouseArea {", name)
         self.assertNotIn("Process {", name)
 
+    def assert_candidate_diagnostics_only(self, view):
+        diagnostic_toggle = "onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen"
+        self.assertEqual(view.count(diagnostic_toggle), 2)
+        self.assertNotRegex(view.replace(diagnostic_toggle, ""), r"(?m)^\s*onToggleRequested\s*:")
+        self.assertIn("property bool managedHeaderCandidate: false", view)
+        self.assertIn("managed: root.managedHeaderCandidate", view)
+        self.assertIn("managedHeaderExtras: root.managedHeaderCandidate ? forestCandidateExtras : null", view)
+        legacy = view.split("id: header\n", 1)[1].split("id: forestCandidateExtras", 1)[0]
+        candidate = view.split("id: forestCandidateExtras", 1)[1].split("id: treePane", 1)[0]
+        self.assertIn("visible: !root.managedHeaderCandidate", legacy)
+        for block, name in ((legacy, "forestDiagnosticsButton"), (candidate, "candidateDiagnosticsButton")):
+            self.assertEqual(block.count(diagnostic_toggle), 1)
+            self.assertEqual(block.count("DiagnosticsDockButton {"), 1)
+            self.assertIn("id: " + name, block)
+            self.assertIn("enabled: !root.fixtureOnly", block)
+            self.assertIn("diagnosticsOpen: root.diagnosticsOpen", block)
+        shell = (ROOT / "shell.qml").read_text()
+        self.assertNotIn("managedHeaderCandidate:", shell)
+
     def test_header_rescan_reuses_reload_without_host_activation(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
         reload_button = (ROOT / "components/ReloadButton.qml").read_text()
@@ -493,12 +512,21 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertLess(cluster.index("id: headerRescanButton"),
                         cluster.index("id: liveIndicator"))
         self.assertIn("interactive: root.menuOpen && !localInventory.scanning", view)
-        self.assertIn("onReloadRequested: {", view)
-        block = view.split("id: headerRescanButton", 1)[1].split(
-            "// One last P0 /api/ps observation for selected Tree model.", 1)[0]
-        self.assertIn("root.refreshLocalModelEvidence();", block)
-        self.assertIn('root.pendingModelScan = "";', block)
-        self.assertNotIn("session", block.lower().replace("model inventory scan in progress", ""))
+        self.assertIn("onReloadRequested: root.requestHeaderRescan()", view)
+        self.assertIn("onManagedReloadRequested: if (root.managedHeaderCandidate) root.requestHeaderRescan()", view)
+        block = view.split("function requestHeaderRescan() {", 1)[1].split(
+            "function requestHeaderSize(", 1)[0]
+        self.assertIn("refreshLocalModelEvidence();", block)
+        self.assertIn('pendingModelScan = "";', block)
+        self.assertIn('lastScannedModel = "";', block)
+        self.assertIn('lastModelScanResult = "";', block)
+        self.assertIn("if (!menuOpen || fixtureOnly || localInventory.scanning || modelResidency.scanning)", block)
+        self.assertNotRegex(block, r"(?i)session|submit|attach|generation|voice|Process")
+        self.assertEqual(view.count("function requestHeaderRescan()"), 1)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        self.assertIn("onReloadRequested: root.reloadRequested()", chrome)
+        self.assertIn("onReloadRequested: panelFrame.managedReloadRequested()", frame)
         self.assertIn('label: "⟳"', reload_button)
 
     def test_tree_chat_header_shows_active_icon_and_glow(self):
@@ -660,10 +688,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")
-        # The only permitted toggle signal is the shared diagnostics button.
-        diagnostic_toggle = "onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen"
-        self.assertEqual(view.count(diagnostic_toggle), 1)
-        self.assertNotRegex(view.replace(diagnostic_toggle, "", 1), r"(?m)^\s*onToggleRequested\s*:")
+        # Two mutually exclusive header presentations, one diagnostics state.
+        self.assert_candidate_diagnostics_only(view)
 
         # These markers come from the real SelectorSlider implementation.
         for source in (
@@ -919,10 +945,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")
-        # The only permitted toggle signal is the shared diagnostics button.
-        diagnostic_toggle = "onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen"
-        self.assertEqual(view.count(diagnostic_toggle), 1)
-        self.assertNotRegex(view.replace(diagnostic_toggle, "", 1), r"(?m)^\s*onToggleRequested\s*:")
+        # Two mutually exclusive header presentations, one diagnostics state.
+        self.assert_candidate_diagnostics_only(view)
 
     def test_forest_prompt_reuses_voice_and_ask_send_without_permissions(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
@@ -1014,10 +1038,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("SEND LOCKED // TRUSTED FOREST CHAT HOST NOT CONNECTED", view)
         self.assertIn("SEND LOCKED // HOST NOT CONNECTED", view)
         self.assertIn("SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED", view)
-        # The only permitted toggle signal is the shared diagnostics button.
-        diagnostic_toggle = "onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen"
-        self.assertEqual(view.count(diagnostic_toggle), 1)
-        self.assertNotRegex(view.replace(diagnostic_toggle, "", 1), r"(?m)^\s*onToggleRequested\s*:")
+        # Two mutually exclusive header presentations, one diagnostics state.
+        self.assert_candidate_diagnostics_only(view)
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")

@@ -548,10 +548,7 @@ ShellRoot {
         timer.stop();
         Qt.quit();
     }
-    Widgets.ForestW {
-        id: forest
-        managedHeaderCandidate: Quickshell.env("FOREST_MANAGED_HEADER_CANDIDATE") === "1"
-    }
+    Widgets.ForestW { id: forest }
     Component { id: parentType; ParentProcess {} }
     function startJoined() {
         const item = parts.loader.item;
@@ -1610,25 +1607,28 @@ ShellRoot {
             case 1:
                 witness.geometry(false);
                 if (witness.failed) return;
-                const legacy = witness.find(forest.contentItem,"forestLegacyHeader");
+                const boundary = witness.find(forest.contentItem,"forestHeaderBoundary");
                 const chrome = witness.find(forest.contentItem,"managedWidgetChrome");
-                witness.check(legacy && legacy.height === 56
-                    && legacy.visible === !forest.managedHeaderCandidate,
-                    "legacy header selection and body anchor");
-                if (forest.managedHeaderCandidate) {
-                    const extras = witness.find(forest.contentItem,"forestCandidateExtras");
-                    witness.check(chrome && chrome.visible && chrome.bodyTop === 56
-                        && chrome.sizeOptions.length === 4 && chrome.currentSize === "0"
-                        && extras && witness.find(extras,"forestCandidateWorkshop")
-                        && witness.find(extras,"forestCandidateDiagnostics")
-                        && witness.find(extras,"forestCandidateResidency"),
-                        "candidate actual shared header and specialist controls");
-                    witness.check(!forest.requestHeaderSize("invalid")
-                        && forest.chassisLevel === 0,
-                        "candidate rejects invalid size request");
-                } else witness.check(!chrome,"legacy does not instantiate shared chrome");
+                const extras = witness.find(forest.contentItem,"forestHeaderExtras");
+                const cube = witness.find(chrome,"managedHeaderCube");
+                const reload = witness.find(chrome,"managedHeaderReload");
+                const status = witness.find(chrome,"managedHeaderStatus");
+                const close = witness.find(chrome,"managedHeaderClose");
+                witness.check(boundary && boundary.height === 56 && !boundary.visible
+                    && chrome && chrome.visible && chrome.bodyTop === 56
+                    && chrome.sizeOptions.length === 4 && chrome.currentSize === "0"
+                    && extras && witness.find(extras,"forestHeaderWorkshop")
+                    && witness.find(extras,"forestHeaderDiagnostics")
+                    && status && witness.find(status,"forestHeaderResidency")
+                    && cube && reload && close
+                    && cube.mapToItem(chrome,0,0).x < reload.mapToItem(chrome,0,0).x
+                    && reload.mapToItem(chrome,0,0).x < status.mapToItem(chrome,0,0).x
+                    && status.mapToItem(chrome,0,0).x < close.mapToItem(chrome,0,0).x,
+                    "permanent shared header, specialist controls and status order");
+                witness.check(!forest.requestHeaderSize("invalid") && forest.chassisLevel === 0,
+                    "invalid size request rejected");
                 if (witness.failed) return;
-                console.info("FOREST_HOST_HEADER_MODE_PASS " + (forest.managedHeaderCandidate ? "managed" : "legacy"));
+                console.info("FOREST_HOST_HEADER_MODE_PASS managed");
                 // One measured baseline per private output, independent of
                 // the existing phase counters. Geometry also runs on resizes.
                 console.info("FOREST_HOST_CHAT_RAIL_BASELINE_PASS " + forest.frameWidth

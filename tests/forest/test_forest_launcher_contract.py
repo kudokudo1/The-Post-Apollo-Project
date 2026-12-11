@@ -475,45 +475,26 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("MouseArea {", name)
         self.assertNotIn("Process {", name)
 
-    def assert_candidate_diagnostics_only(self, view):
+    def assert_managed_diagnostics_only(self, view):
         diagnostic_toggle = "onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen"
-        self.assertEqual(view.count(diagnostic_toggle), 2)
+        self.assertEqual(view.count(diagnostic_toggle), 1)
         self.assertNotRegex(view.replace(diagnostic_toggle, ""), r"(?m)^\s*onToggleRequested\s*:")
-        self.assertIn("property bool managedHeaderCandidate: false", view)
-        self.assertIn("managed: root.managedHeaderCandidate", view)
-        self.assertIn("managedHeaderExtras: root.managedHeaderCandidate ? forestCandidateExtras : null", view)
-        legacy = view.split("id: header\n", 1)[1].split("id: forestCandidateExtras", 1)[0]
-        candidate = view.split("id: forestCandidateExtras", 1)[1].split("id: treePane", 1)[0]
-        self.assertIn("visible: !root.managedHeaderCandidate", legacy)
-        for block, name in ((legacy, "forestDiagnosticsButton"), (candidate, "candidateDiagnosticsButton")):
-            self.assertEqual(block.count(diagnostic_toggle), 1)
-            self.assertEqual(block.count("DiagnosticsDockButton {"), 1)
-            self.assertIn("id: " + name, block)
-            self.assertIn("enabled: !root.fixtureOnly", block)
-            self.assertIn("diagnosticsOpen: root.diagnosticsOpen", block)
-        shell = (ROOT / "shell.qml").read_text()
-        self.assertNotIn("managedHeaderCandidate:", shell)
+        self.assertIn("managed: true", view)
+        self.assertNotIn("managedHeaderCandidate", view)
+        self.assertIn("managedHeaderExtras: forestHeaderExtras", view)
+        block = view.split("id: forestHeaderExtras", 1)[1].split("id: forestResidencyStatus", 1)[0]
+        self.assertEqual(block.count("DiagnosticsDockButton {"), 1)
+        self.assertIn("id: forestDiagnosticsButton", block)
+        self.assertIn("enabled: !root.fixtureOnly", block)
+        self.assertIn("diagnosticsOpen: root.diagnosticsOpen", block)
 
     def test_header_rescan_reuses_reload_without_host_activation(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
         reload_button = (ROOT / "components/ReloadButton.qml").read_text()
-        self.assertIn("ReloadButton {", view)
-        self.assertIn("id: headerRescanButton", view)
-        self.assertIn("id: headerStatusControls", view)
-        self.assertIn("anchors.right: headerStatusControls.left", view)
-        self.assertIn("anchors.right: closeButton.left", view)
-        self.assertIn("width: headerRescanButton.width + 7 + liveIndicator.width", view)
-        self.assertIn("anchors.left: parent.left", view)
-        self.assertIn("anchors.left: headerRescanButton.right", view)
-        self.assertIn("anchors.leftMargin: 7", view)
-        # The two controls occupy a single cluster with explicit left-to-right order.
-        cluster = view.split("id: headerStatusControls", 1)[1].split(
-            "id: closeButton", 1)[0]
-        self.assertLess(cluster.index("id: headerRescanButton"),
-                        cluster.index("id: liveIndicator"))
-        self.assertIn("interactive: root.menuOpen && !localInventory.scanning", view)
-        self.assertIn("onReloadRequested: root.requestHeaderRescan()", view)
-        self.assertIn("onManagedReloadRequested: if (root.managedHeaderCandidate) root.requestHeaderRescan()", view)
+        self.assertNotIn("ReloadButton {", view)
+        self.assertIn("reloadSupported: true", view)
+        self.assertIn("reloadAvailable: root.menuOpen && !root.fixtureOnly && !localInventory.scanning && !modelResidency.scanning", view)
+        self.assertIn("onManagedReloadRequested: root.requestHeaderRescan()", view)
         block = view.split("function requestHeaderRescan() {", 1)[1].split(
             "function requestHeaderSize(", 1)[0]
         self.assertIn("refreshLocalModelEvidence();", block)
@@ -688,8 +669,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")
-        # Two mutually exclusive header presentations, one diagnostics state.
-        self.assert_candidate_diagnostics_only(view)
+        # The sole mounted diagnostics control owns only the existing diagnostics state.
+        self.assert_managed_diagnostics_only(view)
 
         # These markers come from the real SelectorSlider implementation.
         for source in (
@@ -945,8 +926,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")
-        # Two mutually exclusive header presentations, one diagnostics state.
-        self.assert_candidate_diagnostics_only(view)
+        # The sole mounted diagnostics control owns only the existing diagnostics state.
+        self.assert_managed_diagnostics_only(view)
 
     def test_forest_prompt_reuses_voice_and_ask_send_without_permissions(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
@@ -1038,8 +1019,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("SEND LOCKED // TRUSTED FOREST CHAT HOST NOT CONNECTED", view)
         self.assertIn("SEND LOCKED // HOST NOT CONNECTED", view)
         self.assertIn("SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED", view)
-        # Two mutually exclusive header presentations, one diagnostics state.
-        self.assert_candidate_diagnostics_only(view)
+        # The sole mounted diagnostics control owns only the existing diagnostics state.
+        self.assert_managed_diagnostics_only(view)
         self.assertEqual(view.count("onPrimaryRequested: root.requestComposerAction()"), 1)
         self.assertNotRegex(view.replace("onPrimaryRequested: root.requestComposerAction()", "", 1),
                             r"(?m)^\s*onPrimaryRequested\s*:")
@@ -1279,7 +1260,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("boundsBehavior: Flickable.StopAtBounds", view)
         self.assertIn('text: "FOREST // MODELS"', view)
         self.assertIn("DiagnosticsDockButton {", view)
-        self.assertIn("anchors.right: forestDiagnosticsButton.left", view)
+        self.assertIn("managedHeaderExtras: forestHeaderExtras", view)
         self.assertIn("onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen", view)
         self.assertIn("visible: root.diagnosticsOpen", view)
         self.assertNotIn("hardwareViewOpen", view)
@@ -1306,14 +1287,17 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
 
     def test_live_status_is_between_resize_and_close(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
-        first = text.index("id: forestResizeCube")
-        middle = text.index("id: liveIndicator")
-        last = text.index("id: closeButton")
-        self.assertLess(first, middle)
-        self.assertLess(middle, last)
-        self.assertIn("anchors.right: headerStatusControls.left", text)
-        self.assertIn("anchors.left: headerRescanButton.right", text)
-        self.assertIn("anchors.right: closeButton.left", text)
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("managedStatusHeaderOrder: true", text)
+        self.assertIn("managedHeaderStatus: forestResidencyStatus", text)
+        self.assertIn("managedHeaderStatusWidth: 60", text)
+        first = chrome.index("id: statusCubeHost")
+        reload = chrome.index("id: reload", first)
+        middle = chrome.index("id: statusSlot", reload)
+        last = chrome.index("id: close", middle)
+        self.assertTrue(first < reload < middle < last)
+        self.assertIn("parent: root.statusHeaderOrder ? statusCubeHost", chrome)
+        self.assertIn("id: liveIndicator", text)
         self.assertIn('root.selectedModelLoadState === "LOADED" ? "LOAD"', text)
         self.assertIn("border.color: Colors.green", text)
         # Header reflects only last explicit P0 model residency observation.

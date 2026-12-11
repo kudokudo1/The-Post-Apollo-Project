@@ -7,3 +7,7 @@ Native workflow runs the existing five trials in two independent modes (legacy a
 ## C1 — source contract reconciliation
 
 Both native matrix jobs passed (150304306007 legacy, 150304306422 managed; run 48875875907). Both source jobs failed the same four assertions: three counts of the diagnostics handler, one relocated rescan body. Update tests to assert exactly one diagnostics control per mutually exclusive presentation, no other toggle handlers, default-off shell, and the full shared/legacy rescan signal path through the single guarded owner function. No production changes, no native gate changes. Source rerun required before merge; activation remains separate.
+
+## DW7f.2 — permanent enrollment
+
+#3623 merged, 4/4 workflows passed including both independent native modes. Remove construction-only flag and legacy controls; retain nonvisual 56px body anchor and exact existing body siblings. Add optional fixed visual status slot and opt-in cube placement after extras, before reload. Forest opts in to original WORK / diagnostics / cube / rescan / residency / close order, contextual pair before extras. Projector and default order remain unchanged. Single owner callbacks, no new service or admission. Native five-trial suite now runs production configuration only, still all original phases and deadlines; verifies actual shared controls and their mapped order. Small-output fit audit deferred by operator. Native acceptance pending. No direct main change.

@@ -82,7 +82,7 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\b(?:width|height|iconScale)\s*:/);
     assert.match(cube,/managementEnabled: true/);
     assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
-    assert.match(cube,/parent: root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost/);
+    assert.match(cube,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);
     assert.match(chrome,/function stepSize\(delta\) \{[\s\S]*?tesseract.descendantOpen[\s\S]*?sizeIndex \+ \(delta > 0 \? 1 : -1\)[\s\S]*?requestSize\(sizeOptions\[next\].id\)/);
     assert.match(frame,/onSizeRequested: level => panelFrame.managedSizeRequested\(level\)/);
     assert.match(panel,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);

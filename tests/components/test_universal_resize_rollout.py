@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (source, cube id, shrink limit, grow limit, shrink callback, grow callback)
 CONTROLS = (
-    ("widgets/ForestW.qml", "forestResizeCube", "root.chassisLevel > 0", "root.chassisLevel < ForestSizing.stages.length - 1", "root.collapseChassis();", "root.expandChassis();"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "infoResizeCube", "root.infoSizeLevel > 0", "root.infoSizeLevel < 2", "root.infoSizeLevel -= 1;", "root.infoSizeLevel += 1;"),
 )
 # Trash keeps its compact 28px cube; every other host uses the stock 34px.
@@ -212,3 +211,13 @@ assert "managed: true" in cpu
 assert "ResizeCubeButton {" not in cpu
 assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in cpu
 assert "managedSizeIds.indexOf(level)" in cpu
+
+forest = (ROOT / "widgets/ForestW.qml").read_text(encoding="utf-8")
+assert "managed: true" in forest
+assert "ResizeCubeButton {" not in forest
+assert "currentSize: String(root.chassisLevel)" in forest
+assert "onManagedSizeRequested: level => root.requestHeaderSize(level)" in forest
+assert '!/^[0-3]$/.test(level)' in forest
+assert "index >= ForestSizing.stages.length" in forest
+assert "chassisLevel = index;" in forest
+assert all(f'{{ id: "{n}", label:' in forest for n in range(4))

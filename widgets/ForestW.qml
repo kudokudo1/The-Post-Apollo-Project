@@ -18,9 +18,6 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
-    // DW7f.1 construction-only candidate; production shell does not opt in.
-    // Not a runtime switch, admission grant, or conversation authority.
-    property bool managedHeaderCandidate: false
     // Explicit separate fixture host construction only; never a trust grant.
     // The normal shell leaves this false. No operator runtime toggle.
     property bool fixtureOnly: false
@@ -442,7 +439,7 @@ PanelWindow {
         return true;
     }
     function requestHeaderSize(level) {
-        if (!menuOpen || !managedHeaderCandidate || typeof level !== "string"
+        if (!menuOpen || typeof level !== "string"
                 || !/^[0-3]$/.test(level)) return false;
         const index = Number(level);
         if (index >= ForestSizing.stages.length) return false;
@@ -503,7 +500,7 @@ PanelWindow {
         glowVisible: root.menuOpen
         // Existing body siblings and anchors remain intact. Only header
         // presentation is opted in; no second SurfaceFrame or reparented body.
-        managed: root.managedHeaderCandidate
+        managed: true
         managedChrome.z: 10
         widgetName: "FOREST"
         widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
@@ -514,7 +511,10 @@ PanelWindow {
         managedBodyGap: 0
         managedPopupCompactTop: 56
         managedHeaderTitleReserve: 64
-        managedHeaderExtras: root.managedHeaderCandidate ? forestCandidateExtras : null
+        managedHeaderExtras: forestHeaderExtras
+        managedStatusHeaderOrder: true
+        managedHeaderStatus: forestResidencyStatus
+        managedHeaderStatusWidth: 60
         managedCloseAccessibleName: "Close Forest workspace"
         managedReloadAccessibleName: localInventory.scanning
             ? "Forest model inventory scan in progress"
@@ -530,11 +530,11 @@ PanelWindow {
         ]
         soulExplanation: "Forest owns the AI workspace, Tree selection and local conversation presentation."
         prismExplanation: "Forest uses green structural framing and magenta heading text. Model residency is an observation, not generation or access authority."
-        onManagedCloseRequested: if (root.managedHeaderCandidate) root.menuOpen = false
-        onManagedReloadRequested: if (root.managedHeaderCandidate) root.requestHeaderRescan()
+        onManagedCloseRequested: root.menuOpen = false
+        onManagedReloadRequested: root.requestHeaderRescan()
         onManagedSizeRequested: level => root.requestHeaderSize(level)
         Keys.onEscapePressed: function(event) {
-            if (root.managedHeaderCandidate && forestFrame.dismissMenus()) {
+            if (forestFrame.dismissMenus()) {
                 event.accepted = true;
                 return;
             }
@@ -549,181 +549,23 @@ PanelWindow {
             event.accepted = true;
         }
 
-        Rectangle {
+        // Stable nonvisual body anchor: no body reparenting or duplicate header.
+        Item {
             id: header
-            objectName: "forestLegacyHeader"
-            visible: !root.managedHeaderCandidate
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+            objectName: "forestHeaderBoundary"
+            width: parent.width
             height: 56
-            color: "transparent"
-
-            GohuText {
-                anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: workshopButton.left
-                anchors.rightMargin: 8
-                text: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
-                font.pixelSize: 16
-                font.bold: true
-                color: Colors.magenta
-                elide: Text.ElideRight
-            }
-            Rectangle {
-                id: workshopButton
-                enabled: !root.fixtureOnly
-                anchors.right: forestDiagnosticsButton.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                width: 54
-                height: 32
-                color: root.workshopOpen ? Colors.yellow : Colors.black
-                border.width: 1
-                border.color: root.workshopOpen ? Colors.magenta : Colors.cyan
-                Accessible.name: "Open Forest Workshop capability reference"
-                GohuText {
-                    anchors.centerIn: parent
-                    text: "WORK"
-                    font.pixelSize: 10
-                    color: root.workshopOpen ? Colors.magenta : Colors.cyan
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.workshopOpen = !root.workshopOpen
-                }
-            }
-            DiagnosticsDockButton {
-                id: forestDiagnosticsButton
-                enabled: !root.fixtureOnly
-                anchors.right: forestResizeCube.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                diagnosticsOpen: root.diagnosticsOpen
-                onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
-            }
-            // Tesseract replaces the former down/up (or narrow/widen) pair:
-            // left click / wheel up = grow (+1), right click / wheel down =
-            // shrink (-1), each gated by that direction's former limit.
-            ResizeCubeButton {
-                id: forestResizeCube
-                anchors.right: headerStatusControls.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                managementEnabled: true
-                readonly property bool canShrink: root.chassisLevel > 0
-                readonly property bool canGrow: root.chassisLevel < ForestSizing.stages.length - 1
-                available: canShrink || canGrow
-                onResizeStepRequested: (delta) => {
-                    if (delta > 0 && canGrow) {
-                        root.expandChassis();
-                    } else if (delta < 0 && canShrink) {
-                        root.collapseChassis();
-                    }
-                }
-            }
-
-            // Keep Rescan and LIVE in one anchored status cluster. Unlike
-            // two independent header anchors, this makes their left-to-right
-            // order and fixed 7px separation explicit across all sizes.
-            Item {
-                id: headerStatusControls
-                anchors.right: closeButton.left
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                width: headerRescanButton.width + 7 + liveIndicator.width
-                height: 32
-
-                // Shared ordinary reload control. One deliberate click makes
-                // a read-only B0 local model inventory refresh. No chat/audio
-                // host, session creation or recurring timer is activated.
-                ReloadButton {
-                    id: headerRescanButton
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    interactive: root.menuOpen && !localInventory.scanning && !modelResidency.scanning
-                        && !root.fixtureOnly
-                    Accessible.name: localInventory.scanning
-                        ? "Forest model inventory scan in progress"
-                        : "Rescan local Ollama model inventory (read-only)"
-                    onReloadRequested: root.requestHeaderRescan()
-                }
-
-                // One last P0 /api/ps observation for selected Tree model.
-                // Residency is not proof of active token generation or C5 access.
-                Rectangle {
-                    id: liveIndicator
-                    anchors.left: headerRescanButton.right
-                    anchors.leftMargin: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 60
-                    height: 25
-                    color: Colors.black
-                    border.width: 1
-                    readonly property color modelStatusColor:
-                        root.selectedModelLoadState === "LOADED" ? Colors.green
-                        : root.selectedModelLoadState === "NOT_LOADED"
-                            ? Colors.orange : Colors.cyan
-                    border.color: modelStatusColor
-                    Accessible.name: root.selectedLocalModel
-                        ? ("Selected model " + root.selectedLocalModel
-                            + " // " + root.selectedModelLoadState
-                            + " // P0 "
-                            + (modelResidency.status === "STALE" ? "STALE" :
-                               modelResidency.status === "OBSERVED"
-                                   ? "observed locally at " + modelResidency.lastObservedLocalTime
-                                   : "UNVERIFIED")
-                            + " // last Ollama residency scan, not active inference")
-                        : "No selected local model // model residency unknown"
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 6
-                        height: 6
-                        radius: 3
-                        color: liveIndicator.modelStatusColor
-                    }
-                    GohuText {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.selectedModelLoadState === "LOADED" ? "LOAD"
-                            : root.selectedModelLoadState === "NOT_LOADED" ? "IDLE" : "?"
-                        font.pixelSize: 11
-                        color: liveIndicator.modelStatusColor
-                    }
-                }
-            }
-
-            CrossCloseButton {
-                id: closeButton
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: "Close Forest workspace"
-                onCloseRequested: root.menuOpen = false
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: Colors.green
-            }
+            visible: false
         }
 
         Component {
-            id: forestCandidateExtras
+            id: forestHeaderExtras
             Row {
-                objectName: "forestCandidateExtras"
+                objectName: "forestHeaderExtras"
                 spacing: 7
                 Rectangle {
-                    id: candidateWorkshopButton
-                    objectName: "forestCandidateWorkshop"
+                    id: workshopButton
+                    objectName: "forestHeaderWorkshop"
                     enabled: !root.fixtureOnly
                     anchors.verticalCenter: parent.verticalCenter
                     width: 54
@@ -745,17 +587,22 @@ PanelWindow {
                     }
                 }
                 DiagnosticsDockButton {
-                    id: candidateDiagnosticsButton
-                    objectName: "forestCandidateDiagnostics"
+                    id: forestDiagnosticsButton
+                    objectName: "forestHeaderDiagnostics"
                     enabled: !root.fixtureOnly
                     anchors.verticalCenter: parent.verticalCenter
                     diagnosticsOpen: root.diagnosticsOpen
                     onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
                 }
-                    Rectangle {
-                    id: candidateLiveIndicator
-                    objectName: "forestCandidateResidency"
-                    anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+        Component {
+            id: forestResidencyStatus
+            Item {
+                Rectangle {
+                    id: liveIndicator
+                    objectName: "forestHeaderResidency"
+                    anchors.centerIn: parent
                     width: 60
                     height: 25
                     color: Colors.black
@@ -783,7 +630,7 @@ PanelWindow {
                         width: 6
                         height: 6
                         radius: 3
-                        color: candidateLiveIndicator.modelStatusColor
+                        color: liveIndicator.modelStatusColor
                     }
                     GohuText {
                         anchors.right: parent.right
@@ -792,9 +639,10 @@ PanelWindow {
                         text: root.selectedModelLoadState === "LOADED" ? "LOAD"
                             : root.selectedModelLoadState === "NOT_LOADED" ? "IDLE" : "?"
                         font.pixelSize: 11
-                        color: candidateLiveIndicator.modelStatusColor
+                        color: liveIndicator.modelStatusColor
                     }
                 }
+
             }
         }
 

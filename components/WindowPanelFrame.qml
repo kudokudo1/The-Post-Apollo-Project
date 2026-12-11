@@ -22,6 +22,9 @@ Item {
     property string widgetHeading: widgetName + " //"
     // Optional owner-supplied visual fragments; no additional action authority.
     property bool managedSpecialistHeaderOrder: false
+    property bool managedStatusHeaderOrder: false
+    property Component managedHeaderStatus
+    property int managedHeaderStatusWidth: 0
     property real managedReloadUnavailableOpacity: 0.34
     property int managedHeaderGap: 7
     property int managedHeaderTop: 12
@@ -160,6 +163,9 @@ Item {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
                 specialistHeaderOrder: panelFrame.managedSpecialistHeaderOrder
+                statusHeaderOrder: panelFrame.managedStatusHeaderOrder
+                headerStatusComponent: panelFrame.managedHeaderStatus
+                headerStatusWidth: panelFrame.managedHeaderStatusWidth
                 reloadUnavailableOpacity: panelFrame.managedReloadUnavailableOpacity
                 headerGap: panelFrame.managedHeaderGap
                 headerTop: panelFrame.managedHeaderTop

@@ -7,6 +7,9 @@ Item {
     property var reader: null
     property var snapshot: ({status:"not-read",usage:null})
     property string readTime: ""
+    property bool overviewMode: true
+    property string overviewOrder: "handler"
+    readonly property var overviewRows: overviewMode ? Accounting.executionOverview(snapshot,overviewOrder) : []
     function refresh() {
         snapshot=Accounting.readTelemetry(reader)
         readTime=new Date().toLocaleTimeString()
@@ -17,7 +20,7 @@ Item {
         spacing: 4
         GohuText {
             width: parent.width
-            text: "PROCESS TELEMETRY // STRUCTURAL COUNTS"
+            text: "PROCESS TELEMETRY // RESOURCE ACCOUNTING"
             color: Colors.orange
             font.pixelSize: 12
             wrapMode: Text.Wrap
@@ -42,12 +45,43 @@ Item {
                 wrapMode: Text.Wrap
             }
         }
+        Row {
+            width: parent.width
+            height: 26
+            spacing: 4
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "OVERVIEW"; selected: root.overviewMode
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.overviewMode=true
+            }
+            ActionButton {
+                width: (parent.width-4)/2; height: 26
+                label: "DETAIL"; selected: !root.overviewMode
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.overviewMode=false
+            }
+        }
+    }
+    Loader {
+        anchors.top: header.bottom
+        anchors.topMargin: 5
+        anchors.bottom: parent.bottom
+        width: parent.width
+        active: root.overviewMode
+        visible: active
+        sourceComponent: TomographExecutionOverview {
+            rows: root.overviewRows
+            order: root.overviewOrder
+            onOrderRequested: function(value) { root.overviewOrder=value }
+        }
     }
     NeonScrollPaneV2 {
         anchors.top: header.bottom
         anchors.topMargin: 5
         anchors.bottom: parent.bottom
         width: parent.width
+        visible: !root.overviewMode
         contentExtent: body.implicitHeight
         Column {
             id: body

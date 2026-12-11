@@ -386,3 +386,17 @@ test("TM7g measures post-settlement handling independently",()=>{
     counts.snapshot.completionTiming.count=4;
     assert.equal(context.readTelemetry(()=>input).status,"unavailable");
 });
+
+test("TM7h overview compares six paths without fabricating missing timing",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const mk=(attempts,total,max,count)=>({attempts,settled:attempts,completionTiming:{count,totalMs:total,maxMs:max,clockRejects:0},timing:{durationMaxMs:100}});
+    const snapshot={status:"observed",usage:{primary:{acquisitionCounts:{snapshot:mk(10,20,5,10),mini:mk(20,100,10,20),detail:mk(0,0,null,0)}},cpuDetail:{acquisitionCounts:{snapshot:mk(0,0,null,0),mini:mk(0,0,null,0),detail:mk(5,80,30,5)}}}};
+    assert.equal(context.executionOverview(snapshot,"handler")[0].id,"primary/mini");
+    assert.equal(context.executionOverview(snapshot,"max")[0].id,"cpuDetail/detail");
+    assert.equal(context.executionOverview(snapshot,"attempts")[0].attempts,20);
+    assert.equal(context.executionOverview(snapshot,"handler").length,6);
+    assert.equal(context.executionOverview(snapshot,"handler")[5].handlerMs,null);
+    assert.equal(context.executionOverview({status:"not-read"}).length,0);
+    assert.doesNotMatch(read("widgets/TomographExecutionOverview.qml"),/Timer\s*\{|Process\s*\{|readTelemetry\(/);
+});

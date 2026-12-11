@@ -147,3 +147,31 @@ function readDetailHistory(reader) {
     try{return typeof reader==="function"?normalizeDetailHistory(reader()):{status:"unavailable",usage:null};}
     catch(error){return {status:"unavailable",usage:null};}
 }
+
+ // Six fixed paths from a single normalized manual snapshot. No owner calls.
+function executionOverview(snapshot, order) {
+    if(!snapshot || snapshot.status!=="observed" || !snapshot.usage)return [];
+    const rows=[];
+    for(const id of ["primary","cpuDetail"]) {
+        const u=snapshot.usage[id];
+        for(const kind of ["snapshot","mini","detail"]) {
+            const c=u && u.acquisitionCounts ? u.acquisitionCounts[kind] : null;
+            const h=c ? c.completionTiming : null;
+            const t=c ? c.timing : null;
+            rows.push({id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
+                attempts:c ? c.attempts : null,
+                settled:c ? c.settled : null,
+                handlerMs:h && h.count>0 ? h.totalMs : null,
+                handlerSamples:h ? h.count : null,
+                handlerRejected:h ? h.clockRejects : null,
+                handlerMaxMs:h ? h.maxMs : null,
+                settlementMaxMs:t ? t.durationMaxMs : null});
+        }
+    }
+    const key=order==="attempts"?"attempts":order==="max"?"handlerMaxMs":"handlerMs";
+    return rows.sort((a,b)=>{
+        if(a[key]===null && b[key]!==null)return 1;
+        if(b[key]===null && a[key]!==null)return -1;
+        return a[key]===b[key] ? 0 : b[key]-a[key];
+    });
+}

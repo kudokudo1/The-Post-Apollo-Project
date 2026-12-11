@@ -54,6 +54,14 @@ ShellRoot {
                 }
             }
         }
+        Component {
+            id: badgeArt
+            Rectangle {
+                objectName: "fixtureAccessory"
+                color: Colors.black
+                border.color: Colors.white
+            }
+        }
         WindowPanelFrame {
             id: frame
             width: 560
@@ -132,6 +140,46 @@ ShellRoot {
                                      && ordinary.width === lab.standardWidth
                                      && ordinary.x === lab.standardX && !frame.managedTitleInteractionAvailable,
                                      "custom release restores original heading")) return;
+                    frame.managedHeaderTitle = artwork;
+                    frame.managedHeaderTitleReserve = 64;
+                    frame.managedHeaderAccessory = badgeArt;
+                    frame.reloadSupported = true;
+                    frame.reloadAvailable = false;
+                    frame.width = 560;
+                    lab.stage++;
+                } else if (lab.stage === 9) {
+                    const accessory = lab.find(chrome,"managedHeaderAccessory");
+                    const soul = lab.find(chrome,"managedHeaderSoul");
+                    const prism = lab.find(chrome,"managedHeaderPrism");
+                    if (!accessory || !accessory.item || !gesture) return;
+                    if (!lab.require(frame.managedHeaderMinimumFits && slot.width >= 64
+                                     && soul.visible && prism.visible && accessory.width === 94
+                                     && soul.width === 32 && prism.width === 34,
+                                     "wide responsive layout preserves artwork widths")) return;
+                    chrome.prismOpen = true;
+                    frame.width = 225;
+                    lab.stage++;
+                } else if (lab.stage === 10) {
+                    const accessory = lab.find(chrome,"managedHeaderAccessory");
+                    const soul = lab.find(chrome,"managedHeaderSoul");
+                    const prism = lab.find(chrome,"managedHeaderPrism");
+                    if (!lab.require(frame.managedHeaderMinimumFits && slot.width >= 64
+                                     && !soul.visible && !prism.visible && !chrome.prismOpen
+                                     && !accessory.active && gesture.enabled,
+                                     "narrow layout dismisses contextual pair and reserves title")) return;
+                    frame.width = 160;
+                    lab.stage++;
+                } else if (lab.stage === 11) {
+                    if (!lab.require(!frame.managedHeaderMinimumFits && !gesture.enabled,
+                                     "insufficient width explicitly denies drag")) return;
+                    frame.width = 560;
+                    lab.stage++;
+                } else if (lab.stage === 12) {
+                    const accessory = lab.find(chrome,"managedHeaderAccessory");
+                    if (!accessory || !accessory.item) return;
+                    if (!lab.require(frame.managedHeaderMinimumFits && slot.width >= 64
+                                     && gesture.enabled && accessory.width === 94,
+                                     "widening restores title and accessory")) return;
                     console.info("MANAGED_TITLE_NATIVE_PASS");
                     clock.stop();
                     Qt.quit();

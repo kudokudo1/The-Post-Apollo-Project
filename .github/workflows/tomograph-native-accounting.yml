@@ -1,0 +1,41 @@
+name: Tomograph native accounting
+on:
+  pull_request:
+    paths:
+      - 'widgets/Tomograph*.qml'
+      - 'services/tomograph/**'
+      - 'services/system/ProcessTelemetry.qml'
+      - 'components/**'
+      - 'tests/components/test_tomograph_accounting_native.py'
+      - '.github/workflows/tomograph-native-accounting.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'widgets/Tomograph*.qml'
+      - 'services/tomograph/**'
+      - 'services/system/ProcessTelemetry.qml'
+      - 'components/**'
+      - 'tests/components/test_tomograph_accounting_native.py'
+      - '.github/workflows/tomograph-native-accounting.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:44
+    steps:
+      - name: Install native Qt and Quickshell
+        run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtbase-gui qt6-qtsvg python3 git
+          quickshell --version
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual accounting pane and all three views
+        env:
+          POST_APOLLO_TOMOGRAPH_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/components/test_tomograph_accounting_native.py

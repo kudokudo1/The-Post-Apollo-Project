@@ -1,6 +1,6 @@
 # Knowledge integration // milestone tracker
 
-Updated 2026-12-10. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 7/15 milestones native-accepted or complete (46.7% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
+Updated 2026-12-11. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 7/15 milestones native-accepted or complete (46.7% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
 
 | ID | State | Scope / completion gate | Evidence / next |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Updated 2026-12-10. Status is evidence-based; completed means the stated milesto
 | K4a | COMPLETE (source audit) | Reconcile Notes, Projector/Prism/Soul/Atlas, Tomograph and shared components | Findings in PLAN; Forest/Trash follow-up source reviews recorded. |
 | K4b | COMPLETE (merged/CI) | Shared inert formatter; unchanged Notes limits/output, separate knowledge bound | [#3530](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3530), merge e839e992e2ec27bac8dc6a63b49ae462441c52ea; 3/3 workflows passed. No UI change. |
 | K4c | COMPLETE (native accepted; later CI green) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | [#3546](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3546), merged; native 6/6. Original CI 4/5; subsequent K4d.1 Soul contract green. Historical exception retained below. |
-| K4d | IN PROGRESS (K4d.1 accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 #3583 merged, CI 5/5; native acceptance not separately reported; K4d.3 local search implemented on branch, CI/native pending and K4d.4 stable references pending. Preserve full source, heading identity and query scope; no silent indexing. |
+| K4d | IN PROGRESS (K4d.1–3 accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 [#3583](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3583) and K4d.3 [#3588](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3588) merged, CI 5/5 each, combined native 6/6; K4d.4 stable references next. Preserve full source, heading identity and query scope; no silent indexing. |
 | K4e | PLANNED | Verified local SVG resolution | No arbitrary files/network; validate asset safety, identity and bounds. |
 | K5 | PLANNED | Shared owner-mediated knowledge retrieval service | Audit Forest/Connections contracts; explicit request lifecycle, cancellation, stale responses, access/retention/learning separation; no always-on poll. |
 | K6 | PLANNED | Tomograph observations | Coordinate owner, scalar state/history; measured resource evidence only. |
@@ -44,6 +44,15 @@ Operator reported native 5/5 PASS: returning to a document restores its position
 
 K4d.1 accepted; K4d remains in progress until outline, search and stable-reference gates complete. No change to 15-milestone denominator.
 
+## K4d.2 / K4d.3 native acceptance
+
+Operator reported combined native 6/6 PASS on 2026-12-11: TREE OF FILE displays hierarchical headings and navigates correctly; search returns relevant matching document lines; result selection opens exact source location; search remains within selected library; unmatched query returns zero results; existing reading memory and diagnostics still work.
+
+- K4d.2 #3583 merged at `ce95d99a2c214144f6568cb57f1152c56f918320`; head `df8b212bcb83e14c2cd2093640b8d1714a201305`, CI 5/5 successful: [snapshot](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48637608772), [Soul](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48637608799), [Atlas](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48637609136), [grammar](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48637608812), [TASKS inventory](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48637608735).
+- K4d.3 #3588 merged at `5814dfd089284aaf93bbab32949a1fe1474409ad`; head `f5981c5016272f83b6e7245212e3879adf517e37`, CI 5/5 successful: [snapshot](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48639280572), [Soul](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48639280462), [Atlas](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48639280341), [grammar](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48639280381), [TASKS inventory](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48639280519).
+
+Outline: ATX headings, 512-row cap, exact raw source jumps. Search: explicit scoped literal queries, 120-character limit, 100 matching lines, verified source reread. No persistent index or new learning permissions. K4d.1–3 accepted; K4d.4 remains outstanding.
+
 ## Cross-system audit gates (not extra completed milestones)
 
 | Area | State | Remaining |
@@ -61,4 +70,4 @@ K4d.1 accepted; K4d remains in progress until outline, search and stable-referen
 
 At every boundary: record IMPLEMENTATION, HOW TO USE, VERIFY, WATCH OUT FOR, CHECKLIST, NEXT, DECISIONS as applicable. Distinguish source readback, CI, native verification and operator acceptance. Recheck latest main, concurrent work, scope and canonical Syntagma instructions. Never infer Hospital registration or permission. Keep unfinished work visible.
 
-Next checkpoint: K4d.3 search CI and native verification; K4d.2 native acceptance still outstanding. Search is explicit, scoped, literal, verifies all selected documents, returns at most 100 matching lines, and rereads selected sources before jumping. No persistent index. Native-accepted/complete count 7/15; K4d.1 accepted, historical CI exception resolved on subsequent branch. Documentation itself does not authorize additional integration or source mutation.
+Next checkpoint: K4d.4 stable source references. K4d.1–3 accepted; major milestone count remains 7/15 until K4d.4 completes. Documentation itself does not authorize additional integration or source mutation.

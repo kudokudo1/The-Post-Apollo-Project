@@ -1,0 +1,31 @@
+name: TASKS R3f standalone acceptance preview
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/tools/launch_task_hierarchy_r3f.py'
+      - 'tests/tasks/fixtures/TaskHierarchyQtBridgeR3f.py'
+      - 'tests/tasks/fixtures/HierarchyR3d4Harness.qml'
+      - 'tests/tasks/fixtures/TaskHierarchyEditHostR3d4.py'
+      - 'tests/tasks/test_task_hierarchy_edit_host_r3d4.py'
+      - 'widgets/tasks/TaskHierarchy*'
+      - '.github/workflows/tasks-hierarchy-r3f.yml'
+      - 'docs/tasks-hierarchy-acceptance-r3f.md'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: python -m pip install 'PySide6>=6.10,<6.12'
+      - run: python tests/tasks/tools/launch_task_hierarchy_r3f.py --smoke
+      - run: python tests/tasks/test_task_hierarchy_edit_host_r3d4.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

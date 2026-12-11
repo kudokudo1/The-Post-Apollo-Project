@@ -19,6 +19,13 @@ Item {
     property string closeAccessibleName: "Close " + widgetName
     property string reloadAccessibleName: "Reload " + widgetName
     property Component identityComponent
+    // Optional replacement for the allocated heading, never another row.
+    // The owner supplies artwork and its own gesture handler, if any.
+    property Component titleComponent
+    readonly property bool titleInteractionAvailable: contextActive && geometryReady
+        && positionSupported && positionAvailable && !positionLocked
+        && !tesseractOpen && !prismOpen && !soul.informationOpen
+        && titleSlot.visible && titleSlot.width > 0
     property Component extrasComponent
     property Item externalExtras
     readonly property Item extrasItem: externalExtrasHost
@@ -119,6 +126,9 @@ Item {
                 height: header.height
             }
             GohuText {
+                id: defaultHeading
+                objectName: "managedDefaultHeading"
+                visible: !titleSlot.visible
                 width: Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
@@ -131,6 +141,16 @@ Item {
                 text: root.heading
                 color: root.headingColor
                 font.pixelSize: 16
+            }
+            Loader {
+                id: titleSlot
+                objectName: "managedTitleSlot"
+                sourceComponent: root.titleComponent
+                active: !!root.titleComponent
+                visible: active && status === Loader.Ready && !!item
+                width: defaultHeading.width
+                height: header.height
+                clip: true
             }
             SoulButton {
                 id: soul

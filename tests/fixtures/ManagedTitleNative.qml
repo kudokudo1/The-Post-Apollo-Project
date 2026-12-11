@@ -1,0 +1,142 @@
+import QtQuick
+import QtQuick.Window
+import Quickshell
+import qs.components
+
+ShellRoot {
+    Window {
+        id: lab
+        width: 760
+        height: 480
+        visible: true
+        color: Colors.black
+        property int stage: 0
+        property int attempts: 0
+        property real standardWidth: 0
+        property real standardX: 0
+        function find(item, name) {
+            if (!item) return null;
+            if (item.objectName === name) return item;
+            for (const child of item.children || []) {
+                const found = find(child, name);
+                if (found) return found;
+            }
+            return null;
+        }
+        function require(ok, detail) {
+            if (!ok) {
+                console.error("MANAGED_TITLE_NATIVE_FAIL " + detail);
+                clock.stop();
+                Qt.quit();
+            }
+            return ok;
+        }
+        Component {
+            id: artwork
+            Item {
+                objectName: "fixtureCustomTitle"
+                PrismTextGlow { labelItem: label }
+                GohuText {
+                    id: label
+                    anchors.fill: parent
+                    text: "PROJECTOR // FIXTURE"
+                    color: Colors.white
+                    font.bold: true
+                    font.pixelSize: 17
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                MouseArea {
+                    objectName: "fixtureOwnerGesture"
+                    anchors.fill: parent
+                    enabled: frame.managedTitleInteractionAvailable
+                    // No actual movement or service calls in this fixture.
+                }
+            }
+        }
+        WindowPanelFrame {
+            id: frame
+            width: 560
+            height: 400
+            managed: true
+            glowVisible: false
+            widgetName: "TITLE FIXTURE"
+            positionSupported: true
+            geometryOutputName: "FIXTURE"
+            geometryOutput: ({x:0,y:0,width:1000,height:800})
+            geometryArea: geometryOutput
+            geometryFootprint: ({width:frame.width,height:frame.height})
+        }
+        Timer {
+            id: clock
+            interval: 100
+            repeat: true
+            running: true
+            onTriggered: {
+                if (++lab.attempts > 60) { lab.require(false,"bounded initialization"); return; }
+                const chrome = frame.managedChrome.item;
+                const ordinary = lab.find(chrome,"managedDefaultHeading");
+                const slot = lab.find(chrome,"managedTitleSlot");
+                if (!ordinary || !slot) return;
+                const gesture = lab.find(slot,"fixtureOwnerGesture");
+                if (lab.stage === 0) {
+                    if (!lab.require(!slot.active && !slot.item && ordinary.visible
+                                     && ordinary.width > 0 && !frame.managedTitleInteractionAvailable,
+                                     "legacy heading and no custom instances")) return;
+                    lab.standardWidth = ordinary.width;
+                    lab.standardX = ordinary.x;
+                    frame.managedHeaderTitle = artwork;
+                    lab.stage++;
+                } else if (lab.stage === 1) {
+                    if (!gesture || slot.status !== Loader.Ready) return;
+                    if (!lab.require(slot.visible && !ordinary.visible && slot.clip
+                                     && slot.x === lab.standardX && slot.width === lab.standardWidth
+                                     && slot.item.width === slot.width && gesture.enabled,
+                                     "replacement occupies exactly existing title allocation")) return;
+                    frame.positionLocked = true;
+                    lab.stage++;
+                } else if (lab.stage === 2) {
+                    if (!lab.require(!gesture.enabled,"position lock disables owner gesture")) return;
+                    frame.positionLocked = false;
+                    chrome.tesseractOpen = true;
+                    lab.stage++;
+                } else if (lab.stage === 3) {
+                    if (!lab.require(!gesture.enabled,"Tesseract disables owner gesture")) return;
+                    chrome.dismissMenus();
+                    chrome.prismOpen = true;
+                    lab.stage++;
+                } else if (lab.stage === 4) {
+                    if (!lab.require(!gesture.enabled,"Prism disables owner gesture")) return;
+                    chrome.dismissMenus();
+                    frame.width = 300;
+                    lab.stage++;
+                } else if (lab.stage === 5) {
+                    if (!lab.require(slot.width === ordinary.width && slot.width < lab.standardWidth
+                                     && slot.item.width === slot.width && gesture.enabled,
+                                     "responsive allocation and gesture recovery")) return;
+                    frame.geometryReady = false;
+                    lab.stage++;
+                } else if (lab.stage === 6) {
+                    if (!lab.require(!gesture.enabled,"unready geometry disables gesture")) return;
+                    frame.geometryReady = true;
+                    frame.visible = false;
+                    lab.stage++;
+                } else if (lab.stage === 7) {
+                    if (!lab.require(!frame.managedTitleInteractionAvailable,"closed frame denies gesture")) return;
+                    frame.visible = true;
+                    frame.width = 560;
+                    frame.managedHeaderTitle = null;
+                    lab.stage++;
+                } else if (lab.stage === 8) {
+                    if (!lab.require(!slot.active && !slot.item && ordinary.visible
+                                     && ordinary.width === lab.standardWidth
+                                     && ordinary.x === lab.standardX && !frame.managedTitleInteractionAvailable,
+                                     "custom release restores original heading")) return;
+                    console.info("MANAGED_TITLE_NATIVE_PASS");
+                    clock.stop();
+                    Qt.quit();
+                }
+            }
+        }
+    }
+}

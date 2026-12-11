@@ -4,6 +4,8 @@ import Quickshell.Io
 
 Scope {
     id: processTelemetry
+    // Ephemeral comparison identity, not a security credential or persistent ID.
+    readonly property string accountingLifetime: Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)
 
 
     // Optional diagnostic of QProcess completion-induced QML allocations.
@@ -349,6 +351,7 @@ Scope {
             executionEvidence:{historyTicketsIssued:historyRequestSequence,
                 completionProbeEnabled:processCompletionProbeEnabled,
                 completionCallbacksObserved:processCompletionProbeEnabled ? processCompletionProbeSequence : null},
+            accountingLifetime:accountingLifetime,
             acquisitionCounts:acquisitionCountReport(),
             heapBytes:null, collectorBufferBytes:null
         };

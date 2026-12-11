@@ -302,3 +302,24 @@ test("knowledge search is explicit, scoped and reopens verified source", () => {
     assert.match(library, /onAccepted: library\.submitSearch\(\)/);
     assert.doesNotMatch(library, /onTextChanged:\s*library\.submitSearch/);
 });
+
+
+test("portable knowledge references bind exact identity, revision, blob and optional line", () => {
+    const p = Function(read("services/knowledge/SourceReference.js").replace(/^\.pragma library\s*/, "") + "\nreturn {encode, decode, resolve};")();
+    const doc = {kind:"document",id:"Meta-Apollo-Logos-Syntagma/OPERATE/README.md",revision:"a".repeat(40),blob:"b".repeat(40)};
+    const ref = p.encode(doc.id,doc.revision,doc.blob,42);
+    assert.equal(p.decode(ref).line,42);
+    assert.equal(p.resolve(ref,[doc]).document,doc);
+    assert.equal(p.decode(p.encode(doc.id,doc.revision,doc.blob,0)).line,0);
+    for (const invalid of [ref+"x",ref+"\n",ref.replace("#L42","#L042"),ref.replace("OPERATE/","../"),ref.replace("knowledge:v1:","file:")]) assert.equal(p.decode(invalid),null);
+    assert.equal(p.resolve(ref,[{...doc,revision:"c".repeat(40)}]),null);
+    assert.equal(p.resolve(ref,[{...doc,blob:"c".repeat(40)}]),null);
+    assert.equal(p.resolve(ref,[]),null);
+    assert.equal(p.resolve(ref,[doc,doc]),null);
+    assert.equal(p.encode(doc.id,doc.revision,doc.blob,2097154),"");
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library,/Reference\.resolve\(referenceField\.text\.trim\(\), documents\)/);
+    assert.match(library,/openDocument\(target\.document, target\.line\)/);
+    assert.match(library,/referenceField\.selectAll\(\)/);
+    assert.match(library,/REFUSED \/\/ SOURCE LINE OUT OF RANGE/);
+});

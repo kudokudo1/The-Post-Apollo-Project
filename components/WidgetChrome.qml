@@ -26,7 +26,7 @@ Item {
         && positionSupported && positionAvailable && !positionLocked
         && !tesseractOpen && !prismOpen && !soul.informationOpen
         && titleSlot.visible && titleSlot.width > 0
-        && (!responsiveHeader || responsiveAllocation.minimumFits)
+        && (!responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits))
     property Component extrasComponent
     property Item externalExtras
     // DW7d.3 opt-in: fixed controls first, title reserve, contextual pair,
@@ -49,17 +49,15 @@ Item {
             accessoryWidth: accessoryWidth,
             titleWidth: Math.max(0, remainder - (accessoryWidth > 0 ? accessoryWidth + gap : 0)) };
     }
-    readonly property var responsiveAllocation: responsiveHeader
-        ? allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
+    readonly property var responsiveAllocation: allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
             [cube.width, close.width].concat(reload.visible ? [reload.width] : [],
                 identitySlot.visible ? [identitySlot.width] : [],
                 extrasSlot.visible ? [extrasSlot.width] : [],
                 externalExtrasHost.visible ? [externalExtrasHost.width] : []),
             [soul.width, prism.width], headerAccessoryMinimum,
             headerAccessoryComponent ? Math.max(0, headerAccessoryMaximum) : 0)
-        : null
-    readonly property bool headerMinimumFits: !responsiveHeader || responsiveAllocation.minimumFits
-    readonly property bool contextualControlsFit: !responsiveHeader || responsiveAllocation.contextFit
+    readonly property bool headerMinimumFits: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits)
+    readonly property bool contextualControlsFit: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.contextFit)
     onContextualControlsFitChanged: if (!contextualControlsFit) {
         prismOpen = false;
         soul.dismissInformation();
@@ -165,7 +163,7 @@ Item {
                 id: defaultHeading
                 objectName: "managedDefaultHeading"
                 visible: !titleSlot.visible
-                width: root.responsiveHeader ? root.responsiveAllocation.titleWidth
+                width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)
                     : Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
@@ -233,9 +231,9 @@ Item {
                 objectName: "managedHeaderAccessory"
                 sourceComponent: root.headerAccessoryComponent
                 active: root.responsiveHeader && !!root.headerAccessoryComponent
-                    && root.responsiveAllocation.accessoryWidth > 0
+                    && !!root.responsiveAllocation && root.responsiveAllocation.accessoryWidth > 0
                 visible: active && status === Loader.Ready && !!item
-                width: root.responsiveHeader ? root.responsiveAllocation.accessoryWidth : 0
+                width: root.responsiveHeader && root.responsiveAllocation ? root.responsiveAllocation.accessoryWidth : 0
                 height: header.height
                 clip: true
             }

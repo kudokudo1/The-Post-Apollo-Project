@@ -292,7 +292,7 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     assert.match(c,/property Component titleComponent/);
     assert.match(c,/id: defaultHeading\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
     assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
-    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !soul.informationOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| responsiveAllocation.minimumFits\)/);
+    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !soul.informationOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
     assert.doesNotMatch(c,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     assert.doesNotMatch(f,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     const expr=c.match(/readonly property bool titleInteractionAvailable: ([\s\S]*?)\n    property Component extrasComponent/);
@@ -303,6 +303,8 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
         for(const width of [0,64,180]){
             const expected=b[0]&&b[1]&&b[2]&&b[3]&&!b[4]&&!b[5]&&!b[6]&&!b[7]&&b[8]&&width>0;
             assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},false,null),expected);
+            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,null),false);
+            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,undefined),false);
             assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,{minimumFits:false}),false);
             assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,{minimumFits:true}),expected);
         }
@@ -318,7 +320,19 @@ test("DW7d.3 opt-in width allocation preserves fixed controls, title reserve and
     assert.match(c,/responsiveHeader: headerTitleReserve > 0/);
     assert.match(c,/visible: root.contextualControlsFit/);
     assert.match(c,/onContextualControlsFitChanged: if \(!contextualControlsFit\)/);
-    assert.match(c,/width: root.responsiveHeader \? root.responsiveAllocation.titleWidth\s*: Math.max/);
+    assert.match(c,/width: root.responsiveHeader \? \(root.responsiveAllocation \? root.responsiveAllocation.titleWidth : 0\)\s*: Math.max/);
+    assert.match(c,/readonly property var responsiveAllocation: allocateResponsiveHeader\(/);
+    for(const name of ["headerMinimumFits","contextualControlsFit"]){
+        const expression=c.match(new RegExp("readonly property bool "+name+": ([^\\n]+)"));
+        assert.ok(expression);
+        const evaluate=new Function("responsiveHeader","responsiveAllocation","return !!("+expression[1]+")");
+        for(const value of [null,undefined]){
+            assert.equal(evaluate(false,value),true);
+            assert.equal(evaluate(true,value),false);
+        }
+        assert.equal(evaluate(true,{minimumFits:true,contextFit:true}),true);
+        assert.equal(evaluate(true,{minimumFits:false,contextFit:false}),false);
+    }
     const body=c.match(/function allocateResponsiveHeader\([^)]*\) \{([\s\S]*?)\n    \}/);
     assert.ok(body);
     const allocate=new Function("available","gap","reserve","mandatoryWidths","contextWidths","accessoryMin","accessoryMax",body[1]);

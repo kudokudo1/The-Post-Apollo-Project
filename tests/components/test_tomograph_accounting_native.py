@@ -50,6 +50,7 @@ ShellRoot {
     function activate(label) {
         const button=findButton(pane,label)
         if (!button) return false
+        console.log("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
         // The pane handlers ignore event data; invoke the real signal with null.
         button.leftClicked(null)
@@ -133,10 +134,11 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
         d = base/key
         d.mkdir(mode=0o700)
         env[key] = str(d)
-    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QS_DISABLE_FILE_WATCHER="1",
+    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QT_LOGGING_RULES="*.debug=false;qt.qml.*.debug=false", QS_DISABLE_FILE_WATCHER="1",
                WAYLAND_DISPLAY="", DISPLAY="")
     result = subprocess.run(["qs","-p",str(qml),"--no-color"], cwd=base, env=env,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=25)
-    print(result.stdout)
+    print("Quickshell return code:", result.returncode, flush=True)
+    print(result.stdout, flush=True)
     if result.returncode or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

@@ -28,12 +28,7 @@ PanelWindow {
     // The owning shell binds this to the new Projector dock border color.
     property color projectorBorderColor: Colors.white
     property bool indexOpen: false
-    property bool tesseractOpen: false
-    property bool contextualPrismOpen: false
-    onTesseractOpenChanged: if (tesseractOpen) {
-        contextualPrismOpen = false;
-        projectorContextSoul.dismissInformation();
-    }
+    readonly property bool tesseractOpen: prismFrame.managedManagementOpen
     property string helpPage: "overview"
     property string prismHelpPage: "syntagma"
     property string soulSubPage: "creator"
@@ -58,9 +53,7 @@ PanelWindow {
     readonly property var registeredLocations: PrismIndex.registered()
     onMenuOpenChanged: if (!menuOpen) {
         indexOpen = false;
-        tesseractOpen = false;
-        contextualPrismOpen = false;
-        projectorContextSoul.dismissInformation();
+        // The shared chrome revokes its local menu state when hidden.
     }
     // The shell binds this to trashWindow.fullHeightReserve. This fallback
     // keeps standalone previews safe before the parent supplies a Trash owner.
@@ -325,13 +318,8 @@ PanelWindow {
         focus: root.menuOpen
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen) return;
-            if (root.tesseractOpen) {
-                if (!prismTesseractMenu.closeDescendant()) root.tesseractOpen = false;
-            } else if (root.contextualPrismOpen) {
-                root.contextualPrismOpen = false;
-            } else if (projectorContextSoul.informationOpen) {
-                projectorContextSoul.dismissInformation();
-            } else if (!prismHelpContent.closeDescendant()) root.requestClose(false);
+            if (!prismFrame.dismissMenus() && !prismHelpContent.closeDescendant())
+                root.requestClose(false);
             event.accepted = true;
         }
 
@@ -357,112 +345,144 @@ PanelWindow {
             z: 3
         }
 
-        Rectangle {
-            id: prismHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 56
-            color: "transparent"
+        managed: true
+        widgetName: "PROJECTOR"
+        managedSpecialistHeaderOrder: true
+        managedHeaderGap: 4
+        managedHeaderTop: 11
+        managedDividerTopGap: 11
+        managedBodyGap: 8
+        managedPopupCompactTop: 62
+        managedPopupExpandedTop: 6
+        managedHeaderTitleReserve: 64
+        managedHeaderTitle: projectorTitle
+        managedHeaderExtras: root.helpPage === "prism" ? projectorIndexControl : null
+        managedHeaderAccessory: root.helpPage === "prism" ? projectorSourceBadge : null
+        managedHeaderAccessoryMinimum: 48
+        managedHeaderAccessoryMaximum: 94
+        managedDividerDecoration: projectorDividerArt
+        managedHeadingColor: root.projectorBorderColor
+        managedDividerColor: root.projectorBorderColor
+        managedReloadColor: Colors.yellow
+        managedReloadUnavailableOpacity: 0.80
+        managedCloseAccessibleName: "Close Prism widget"
+        managedReloadAccessibleName: "Reload Prism index not yet available"
+        reloadSupported: true
+        reloadAvailable: false
+        soulExplanation: "Projector is the system-wide presentation workspace. Its global SOUL section retains the creator and visual references."
+        prismExplanation: "The fixed white edge and rainbow glow identify Projector. Its global PRISM section remains the visual-language reference."
+        currentSize: root.chassisLevel
+        sizeOptions: [
+            { id: "compact", label: "COMPACT" },
+            { id: "expanded", label: "EXPANDED" },
+            { id: "large", label: "LARGE" }
+        ]
+        geometryReady: root.geometryReady
+        lockSupported: true
+        positionLocked: root.positionLocked
+        dimensionLocked: root.dimensionLocked
+        positionSupported: true
+        geometryOutputName: root.screen ? root.screen.name : ""
+        geometryOutput: root.positionOutput
+        geometryArea: root.positionArea
+        geometryFootprint: root.positionFootprint
+        positionCustom: root.requestedPosition !== null
+        positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
+            : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")
+              + " // X " + root.positionLeft + " / Y "
+              + (root.usableScreenHeight - root.positionBottom - root.implicitHeight)
+        managedSemanticPresets: true
+        lifecycleSupported: true
+        keepOpen: root.keepOpen
+        startupReopen: root.startupReopen
+        persistenceSupported: true
+        persistenceAvailable: root.geometrySaveAvailable
+        persistenceDeferred: root.geometryDeferred
+        persistenceReadout: root.geometryStorageReadout
+        observationSupported: !!root.outputObserver
+        observationBusy: root.outputObserver ? root.outputObserver.busy : false
+        observationReadout: root.observationReadout
+        onManagedCloseRequested: root.requestClose(true)
+        onManagedSizeRequested: level => root.submitSpatial("size", {level: level})
+        onManagedPresetRequested: (output, horizontal, vertical) => {
+            if (prismFrame.managedManagementOwnerActive && root.screen && output === root.screen.name)
+                root.submitSpatial("preset", {output: output, horizontal: horizontal, vertical: vertical});
+        }
+        onManagedPositionResetRequested: {
+            if (prismFrame.managedManagementOwnerActive) root.submitSpatial("reset", {});
+        }
+        onManagedLifecycleRequested: (keep, reopen) => {
+            if (prismFrame.managedManagementOwnerActive) root.setLifecyclePreferences(keep, reopen);
+        }
+        onManagedGeometrySaveRequested: replaceOtherOutput => {
+            if (prismFrame.managedManagementOwnerActive) root.saveGeometry(replaceOtherOutput);
+        }
+        onManagedLocksRequested: (lockPosition, lockDimensions) => {
+            if (prismFrame.managedManagementOwnerActive) root.setGeometryLocks(lockPosition, lockDimensions);
+        }
+        onManagedObservationRequested: {
+            if (root.menuOpen && root.tesseractOpen && prismFrame.managedManagementOwnerActive
+                    && !observationBusy && root.outputObserver)
+                root.outputObserver.refresh();
+        }
 
-            PrismTextGlow { labelItem: prismTitleText }
-            GohuText {
-                id: prismTitleText
-                anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.right: prismToolbar.left
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                text: width >= 210 ? "PROJECTOR // POST APOLLO" : "PROJECTOR"
-                font.pixelSize: 17
-                font.bold: true
-                color: root.projectorBorderColor
-                elide: Text.ElideRight
-            }
-
-            // Only the title's unused control-free area owns movement.
-            // The panel stays still until release; toolbar and popup retain input.
-            MouseArea {
-                id: prismPositionDrag
-                objectName: "prismPositionDrag"
-                anchors.fill: prismTitleText
-                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked && root.geometryReady
-                    && !root.contextualPrismOpen && !projectorContextSoul.informationOpen
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape: pressed && pressedButtons === Qt.LeftButton
-                    ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                property var start: null
-                property real pressX: 0
-                property real pressY: 0
-                onPressed: function(mouse) {
-                    start = root.positionDragSnapshot();
-                    pressX = mouse.x;
-                    pressY = mouse.y;
+        Component {
+            id: projectorTitle
+            Item {
+                PrismTextGlow { labelItem: prismTitleText }
+                GohuText {
+                    id: prismTitleText
+                    anchors.fill: parent
+                    text: width >= 210 ? "PROJECTOR // POST APOLLO" : "PROJECTOR"
+                    font.pixelSize: 17
+                    font.bold: true
+                    verticalAlignment: Text.AlignVCenter
+                    color: root.projectorBorderColor
+                    elide: Text.ElideRight
                 }
-                onCanceled: start = null
-                onEnabledChanged: if (!enabled) start = null
-                onReleased: function(mouse) {
-                    var captured = start;
-                    start = null;
-                    if (!root.positionDragStillCurrent(captured)) return;
-                    var dx = mouse.x - pressX;
-                    var dy = mouse.y - pressY;
-                    var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
-                    if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
-                    else if (mouse.button === Qt.LeftButton && moved)
-                        root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
-                            y: captured.screenHeight - captured.bottom - captured.height + dy});
+                MouseArea {
+                    id: prismPositionDrag
+                    objectName: "prismPositionDrag"
+                    anchors.fill: prismTitleText
+                    enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: pressed && pressedButtons === Qt.LeftButton
+                        ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    property var start: null
+                    property real pressX: 0
+                    property real pressY: 0
+                    onPressed: function(mouse) {
+                        start = root.positionDragSnapshot();
+                        pressX = mouse.x;
+                        pressY = mouse.y;
+                    }
+                    onCanceled: start = null
+                    onEnabledChanged: if (!enabled) start = null
+                    onReleased: function(mouse) {
+                        var captured = start;
+                        start = null;
+                        if (!root.positionDragStillCurrent(captured)) return;
+                        var dx = mouse.x - pressX;
+                        var dy = mouse.y - pressY;
+                        var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
+                        if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
+                        else if (mouse.button === Qt.LeftButton && moved)
+                            root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
+                                y: captured.screenHeight - captured.bottom - captured.height + dy});
+                    }
                 }
-            }
-
-            // Exact operator order, starting at the right edge.
-            Row {
-                id: prismToolbar
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                layoutDirection: Qt.RightToLeft
-                spacing: 4
-                // Keep shared controls at their native footprints. Give up
-                // badge space before shrinking buttons or their artwork.
-                readonly property real legacyControlsWidth: closePrismButton.width
-                    + prismReloadButton.width + prismIndexButton.width + prismResizeButton.width
-                readonly property real titleReserve: 64
-                // Keep the original controls and drag target at narrow sizes.
-                // The full-width Projector modes still expose SOUL and PRISM.
-                readonly property bool contextControlsFit: prismHeader.width >= legacyControlsWidth
-                    + 32 + 34 + spacing * 6 + anchors.rightMargin
-                    + prismTitleText.anchors.leftMargin + prismTitleText.anchors.rightMargin + titleReserve
-                readonly property real fixedControlsWidth: legacyControlsWidth
-                    + (contextControlsFit ? 32 + 34 : 0)
-                onContextControlsFitChanged: if (!contextControlsFit) {
-                    root.contextualPrismOpen = false;
-                    projectorContextSoul.dismissInformation();
+    
                 }
-
-                CrossCloseButton {
-                    id: closePrismButton
-                    Accessible.name: "Close Prism widget"
-                    onCloseRequested: root.requestClose(true)
-                }
-                ReloadButton {
-                    id: prismReloadButton
-                    objectName: "prismReloadButton"
-                    available: false
-                    unavailableOpacity: 0.80
-                    semanticColor: Colors.yellow
-                    hoverSurfaceColor: Colors.orange
-                    Accessible.name: "Reload Prism index not yet available"
-                }
+        }
+        Component {
+            id: projectorSourceBadge
+            Item {
                 Rectangle {
                     id: prismSourceIndicator
                     objectName: "prismSourceIndicator"
-                    width: Math.max(0, Math.min(94, prismHeader.width
-                        - prismToolbar.fixedControlsWidth - prismToolbar.spacing * (prismToolbar.contextControlsFit ? 6 : 4)
-                        - prismToolbar.anchors.rightMargin - prismTitleText.anchors.leftMargin
-                        - prismTitleText.anchors.rightMargin - prismToolbar.titleReserve))
-                    visible: root.helpPage === "prism" && width >= 48
-                    height: closePrismButton.height
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 32
                     radius: 0
                     color: Colors.dark
                     border.width: 1
@@ -483,172 +503,36 @@ PanelWindow {
                         elide: Text.ElideRight
                     }
                 }
+            }
+        }
+        Component {
+            id: projectorIndexControl
                 DiagnosticsDockButton {
                     id: prismIndexButton
                     objectName: "prismIndexButton"
-                    visible: root.helpPage === "prism"
                     diagnosticsOpen: root.indexOpen
                     Accessible.description: "Registered Prism locations index"
                     onToggleRequested: root.indexOpen = !root.indexOpen
                 }
-                ResizeCubeButton {
-                    id: prismResizeButton
-                    objectName: "prismResizeButton"
-                    Accessible.name: "Projector Tesseract"
-                    Accessible.description: "Left increases, right decreases, middle or hold opens controls"
-                    managementEnabled: true
-                    selected: root.tesseractOpen
-                    onResizeStepRequested: function(delta) {
-                        if (delta > 0) root.expandChassis();
-                        else if (delta < 0) root.collapseChassis();
-                    }
-                    onMenuRequested: root.tesseractOpen = !root.tesseractOpen
-                }
-                PrismButton {
-                    id: projectorContextPrism
-                    objectName: "projectorContextPrism"
-                    visible: prismToolbar.contextControlsFit
-                    width: 34
-                    height: 32
-                    available: root.menuOpen && !root.tesseractOpen
-                    selected: root.contextualPrismOpen
-                    onLeftClicked: {
-                        root.contextualPrismOpen = !root.contextualPrismOpen;
-                        projectorContextSoul.dismissInformation();
-                    }
-                }
-                SoulButton {
-                    id: projectorContextSoul
-                    objectName: "projectorContextSoul"
-                    visible: prismToolbar.contextControlsFit
-                    width: 32
-                    height: 32
-                    contextId: "projector"
-                    available: root.menuOpen
-                    informationEnabled: !root.tesseractOpen && !root.contextualPrismOpen
-                }
-            }
         }
-
-        SoulPopup {
-            id: projectorContextSoulPopup
-            open: projectorContextSoul.informationOpen
-            contextActive: root.menuOpen && prismToolbar.contextControlsFit && !root.tesseractOpen
-            title: "SOUL // PROJECTOR"
-            width: Math.max(0, Math.min(310, prismFrame.width - 24))
-            x: Math.max(0, prismFrame.width - width - 12)
-            compactTop: prismHeader.height + 6
-            expandedTop: 6
-            maximumHeight: prismFrame.height
-            onCloseRequested: projectorContextSoul.dismissInformation()
-            SoulPopupText {
-                width: parent.width
-                text: "Projector is the system-wide presentation workspace. Its global SOUL section retains the creator and visual references."
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Colors.white
-            }
-        }
-        SoulPopup {
-            id: projectorContextPrismPopup
-            open: root.contextualPrismOpen
-            contextActive: root.menuOpen && prismToolbar.contextControlsFit && !root.tesseractOpen
-            title: "PRISM // PROJECTOR"
-            prismContextLabel: "PROJECTOR"
-            prismContextExplanation: "The fixed white edge and rainbow glow identify Projector. Its global PRISM section remains the visual-language reference."
-            width: Math.max(0, Math.min(310, prismFrame.width - 24))
-            x: Math.max(0, prismFrame.width - width - 12)
-            compactTop: prismHeader.height + 6
-            expandedTop: 6
-            maximumHeight: prismFrame.height
-            naturalHeight: 320
-            onOpenChanged: if (open) prismHelpOpen = true
-            onPrismHelpOpenChanged: if (!prismHelpOpen) root.contextualPrismOpen = false
-            onCloseRequested: root.contextualPrismOpen = false
-        }
-
-        TesseractMenu {
-            id: prismTesseractMenu
-            open: root.tesseractOpen
-            contextActive: root.menuOpen
-            widgetName: "PROJECTOR"
-            hostWidth: prismFrame.width
-            hostHeight: prismFrame.height
-            compactTop: prismHeader.height + 6
-            expandedTop: 6
-            currentSize: root.chassisLevel
-            observationSupported: !!root.outputObserver
-            observationBusy: root.outputObserver ? root.outputObserver.busy : false
-            observationReadout: root.observationReadout
-            onObservationRequested: {
-                // Preserve the existing owner path and recheck the same
-                // availability contract used by the future managed port.
-                if (root.menuOpen && root.tesseractOpen && ownerControlsActive
-                        && !observationBusy && root.outputObserver)
-                    root.outputObserver.refresh();
-            }
-            ownerGeometryReady: root.geometryReady
-            lifecycleSupported: true
-            keepOpen: root.keepOpen
-            startupReopen: root.startupReopen
-            onLifecycleRequested: function(keep, reopen) {
-                if (!descendantOpen) root.setLifecyclePreferences(keep, reopen);
-            }
-            persistenceSupported: true
-            persistenceAvailable: root.geometrySaveAvailable
-            persistenceDeferred: root.geometryDeferred
-            persistenceReadout: root.geometryStorageReadout
-            onGeometrySaveRequested: function(replaceOtherOutput) {
-                if (!descendantOpen) root.saveGeometry(replaceOtherOutput);
-            }
-            lockSupported: true
-            positionLocked: root.positionLocked
-            dimensionLocked: root.dimensionLocked
-            onLocksRequested: function(lockPosition, lockDimensions) {
-                if (!descendantOpen) root.setGeometryLocks(lockPosition, lockDimensions);
-            }
-            positionSupported: true
-            positionAvailable: root.positionPresetAvailable
-            positionCustom: root.requestedPosition !== null
-            positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
-                : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")
-                  + " // X " + root.positionLeft + " / Y "
-                  + (root.usableScreenHeight - root.positionBottom - root.implicitHeight)
-            onPositionRequested: function(horizontal, vertical) {
-                if (!descendantOpen && root.screen) root.submitSpatial("preset", {
-                    output: root.screen.name, horizontal: horizontal, vertical: vertical});
-            }
-            onPositionResetRequested: {
-                if (root.menuOpen && root.tesseractOpen && !descendantOpen) root.submitSpatial("reset", {});
-            }
-            sizeOptions: [
-                { id: "compact", label: "COMPACT" },
-                { id: "expanded", label: "EXPANDED" },
-                { id: "large", label: "LARGE" }
-            ]
-            onSizeRequested: function(level) {
-                if (!descendantOpen) root.submitSpatial("size", {level: level});
-            }
-            onCloseRequested: root.tesseractOpen = false
-        }
-
-        Rectangle {
-            id: prismDivider
-            anchors.top: prismHeader.bottom
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            height: 1
-            color: root.projectorBorderColor
+        Component {
+            id: projectorDividerArt
             PrismBorderGlow { anchors.fill: parent; divider: true }
         }
 
+        // The existing body retains its lexical owner and full-width content.
+        // It sits below the single shared header and below shared popups.
+        Item {
+            id: projectorBody
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            y: prismFrame.managedBodyTop
+            z: -0.5
         // Ordinary main-mode buttons; no Prism overrides on controls.
         Row {
             id: prismMainModes
-            anchors.top: prismDivider.bottom
-            anchors.topMargin: 8
+            anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: 12
@@ -923,6 +807,7 @@ PanelWindow {
                 }
             }
 
+        }
         }
     }
 }

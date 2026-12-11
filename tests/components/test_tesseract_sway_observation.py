@@ -123,7 +123,7 @@ class ObservationTest(unittest.TestCase):
         self.assertIn("NOT PLACEMENT PROOF", prism)
         self.assertIn("NOT PLACEMENT PROOF", projector)
         self.assertIn("root.outputObserver.refresh();", projector)
-        self.assertIn("ownerControlsActive", projector)
+        self.assertIn("managedManagementOwnerActive", projector)
         self.assertIn("&& !observationBusy && root.outputObserver", projector)
         self.assertIn("property bool observationSupported: false", frame)
         self.assertIn("property bool observationSupported: false", chrome)

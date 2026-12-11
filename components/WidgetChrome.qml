@@ -92,6 +92,8 @@ Item {
     ]
     property string currentSize: "compact"
     property int inset: 12
+    property bool specialistHeaderOrder: false
+    property real reloadUnavailableOpacity: 0.34
     property int headerGap: 7
     property int headerTop: inset
     property int dividerTopGap: 6
@@ -220,6 +222,12 @@ Item {
                     root.prismOpen = next;
                 }
             }
+            Item {
+                id: specialistCubeHost
+                visible: root.specialistHeaderOrder
+                width: cube.width
+                height: cube.height
+            }
             Loader {
                 id: extrasSlot
                 sourceComponent: root.extrasComponent
@@ -249,13 +257,21 @@ Item {
                 washSafePerimeter: root.washSafePerimeter
                 id: reload
                 semanticColor: root.reloadColor
+                unavailableOpacity: root.reloadUnavailableOpacity
                 Accessible.name: root.reloadAccessibleName
                 visible: root.reloadSupported
                 available: root.contextActive && root.reloadSupported && root.reloadAvailable
                 onReloadRequested: root.reloadRequested()
             }
+            Item {
+                id: standardCubeHost
+                visible: !root.specialistHeaderOrder
+                width: cube.width
+                height: cube.height
+            }
             ResizeCubeButton {
                 id: cube
+                parent: root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost
                 managementEnabled: true
                 selected: root.tesseractOpen
                 available: root.contextActive

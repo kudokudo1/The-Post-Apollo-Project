@@ -28,35 +28,27 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
     assert.doesNotMatch(widget,/borderColor: Colors\.cyan/);
 });
 
-test("header preserves the requested right-to-left single-row control order",()=>{
-    const header=widget.slice(widget.indexOf("id: prismHeader"),widget.indexOf("id: prismDivider"));
-    assert.match(header,/height: 56/);
-    assert.match(header,/font.pixelSize: 17/);
-    assert.match(header,/layoutDirection: Qt.RightToLeft/);
-    assert.match(header,/spacing: 4/);
-    const ids=["closePrismButton","prismReloadButton","prismSourceIndicator","prismIndexButton","prismResizeButton"];
-    let last=-1;
-    for(const id of ids) {
-        const at=header.indexOf("id: "+id);
-        assert.ok(at>last,id+" follows the preceding right-to-left control");
-        last=at;
+test("managed header preserves original right-edge order and fixed control sizes",()=>{
+    const chrome=file("components/WidgetChrome.qml");
+    assert.match(widget,/managedSpecialistHeaderOrder: true/);
+    assert.match(widget,/managedHeaderGap: 4/);
+    assert.match(widget,/managedHeaderTop: 11/);
+    assert.match(widget,/managedDividerTopGap: 11/);
+    assert.match(widget,/managedHeaderTitleReserve: 64/);
+    assert.match(widget,/font.pixelSize: 17/);
+    assert.match(widget,/managedHeaderAccessoryMinimum: 48/);
+    assert.match(widget,/managedHeaderAccessoryMaximum: 94/);
+    assert.match(widget,/managedHeaderAccessory: root.helpPage === "prism" \? projectorSourceBadge : null/);
+    assert.match(widget,/managedHeaderExtras: root.helpPage === "prism" \? projectorIndexControl : null/);
+    for(const id of ["specialistCubeHost","extrasSlot","accessorySlot","reload","close"]){
+        assert.ok(chrome.indexOf("id: "+id)>=0);
     }
-    assert.doesNotMatch(header,/controlWidth|expandPrismButton|collapsePrismButton/);
-    for(const type of ["CrossCloseButton","ReloadButton","DiagnosticsDockButton","ResizeCubeButton"]) {
-        const block=header.match(new RegExp("\\b"+type+"\\s*\\{([\\s\\S]*?)\\n\\s*\\}"));
-        assert.ok(block,type);
-        assert.doesNotMatch(block[1],/\b(?:width|height|iconScale)\s*:/);
-    }
-    assert.match(header,/Math.min\(94,/);
-    assert.match(header,/visible: root.helpPage === "prism" && width >= 48/);
-    assert.match(header,/PROJECTOR \/\//);
-    assert.match(header,/titleReserve: 64/);
-    const fixed=34+35+38+34, insets=10+14+8, gap=4, reserve=64;
-    for(const frameWidth of [260,300,349,432,560,760]) {
-        const badge=Math.max(0,Math.min(94,frameWidth-fixed-4*gap-insets-reserve));
-        const visible=badge>=48;
-        const remaining=frameWidth-fixed-insets-(visible?4:3)*gap-(visible?badge:0);
-        assert.ok(remaining>=reserve,frameWidth+"px keeps title and native controls");
+    const order=["specialistCubeHost","extrasSlot","accessorySlot","reload","close"].map(id=>chrome.indexOf("id: "+id));
+    assert.deepEqual(order,[...order].sort((a,b)=>a-b));
+    assert.match(chrome,/parent: root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost/);
+    for(const type of ["CrossCloseButton","ReloadButton","ResizeCubeButton"]){
+        assert.equal((chrome.match(new RegExp("\\b"+type+"\\s*\\{","g"))||[]).length,1);
+        assert.doesNotMatch(widget,new RegExp("\\b"+type+"\\s*\\{"));
     }
     const cube=file("components/ResizeCubeButton.qml");
     assert.match(cube,/implicitWidth: 34/);
@@ -89,10 +81,10 @@ test("structural glows reuse the Prism button spectrum",()=>{
 });
 
 test("ordinary buttons keep their own glow rules; only structure and text use Prism",()=>{
-    const header=widget.slice(widget.indexOf("id: prismHeader"),widget.indexOf("id: prismDivider"));
+    const header=widget.slice(widget.indexOf("id: projectorTitle"),widget.indexOf("id: projectorBody"));
     assert.doesNotMatch(header,/(?:softGlowEnabled|wideGlowEnabled|perimeterGlowEnabled)\s*:/);
-    assert.equal((header.match(/PrismBorderGlow\s*\{/g)||[]).length,1);
-    const badge=header.slice(header.indexOf("id: prismSourceIndicator"),header.indexOf("DiagnosticsDockButton {"));
+    assert.equal((header.match(/PrismBorderGlow\s*\{/g)||[]).length,2);
+    const badge=header.slice(header.indexOf("id: prismSourceIndicator"),header.indexOf("id: projectorIndexControl"));
     assert.match(badge,/border.width: 1/);
     assert.match(badge,/border.color: Colors.white/);
     assert.match(badge,/PrismBorderGlow \{ anchors.fill: parent \}/);
@@ -125,11 +117,11 @@ test("Prism grows upward from Trash's shared bottom baseline",()=>{
 });
 
 test("reload is a visible disabled shared control with no fake refresh",()=>{
-    const reload=widget.match(/ReloadButton\s*\{([\s\S]*?)\n\s*\}/);
-    assert.ok(reload,"standard ReloadButton exists");
-    assert.match(reload[1],/objectName: "prismReloadButton"/);
-    assert.match(reload[1],/available: false/);
-    assert.match(reload[1],/Reload Prism index not yet available/);
+    assert.match(widget,/reloadSupported: true/);
+    assert.match(widget,/reloadAvailable: false/);
+    assert.match(widget,/managedReloadUnavailableOpacity: 0.80/);
+    assert.match(widget,/Reload Prism index not yet available/);
+    assert.doesNotMatch(widget,/onManagedReloadRequested\s*:/);
     assert.doesNotMatch(widget,/onReloadRequested\s*:/);
     assert.doesNotMatch(widget,/\b(?:Process|FileView|Http|Timer)\s*\{/);
 });
@@ -140,7 +132,7 @@ test("diagnostics button opens and closes an actual index within this widget",()
     assert.match(widget,/onToggleRequested: root\.indexOpen = !root\.indexOpen/);
     assert.match(widget,/objectName: "prismPlacementIndex"/);
     assert.match(widget,/visible: root\.helpPage === "prism" && root\.indexOpen/);
-    assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) \{\s*indexOpen = false;\s*tesseractOpen = false;/);
+    assert.match(widget,/onMenuOpenChanged: if \(!menuOpen\) \{\s*indexOpen = false;/);
     assert.match(widget,/model: root\.registeredLocations/);
     assert.match(widget,/text: modelData\.name/);
     assert.match(widget,/text: modelData\.location/);
@@ -290,26 +282,29 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
 });
 
 
-test("DW6q mounted Projector keeps geometry authority and adds bounded contextual controls",()=>{
+test("DW7d.4b mounted Projector has one shared header and keeps spatial authority",()=>{
     assert.match(shell,/\bProjectorW\s*\{/);
     assert.doesNotMatch(shell,/\bPrismW\s*\{/);
-    assert.match(widget,/id: projectorContextPrism/);
-    assert.match(widget,/id: projectorContextSoul/);
-    assert.match(widget,/id: projectorContextSoulPopup/);
-    assert.match(widget,/id: projectorContextPrismPopup/);
-    assert.match(widget,/visible: prismToolbar.contextControlsFit/);
-    assert.match(widget,/contextControlsFit: prismHeader.width >= legacyControlsWidth/);
-    assert.match(widget,/onTesseractOpenChanged: if \(tesseractOpen\)/);
-    assert.match(widget,/onCloseRequested: root.requestClose\(true\)/);
-    assert.match(widget,/onObservationRequested: \{/);
-    assert.match(widget,/onGeometrySaveRequested: function\(replaceOtherOutput\)/);
-    const legacy=34+35+38+34, extra=32+34, insets=10+14+8, gap=4, reserve=64;
-    for(const width of [260,300,349,432,560,760]){
-        const fit=width>=legacy+extra+6*gap+insets+reserve;
-        const fixed=legacy+(fit?extra:0);
-        const gaps=fit?6:4;
-        const badge=Math.max(0,Math.min(94,width-fixed-gaps*gap-insets-reserve));
-        const available=width-fixed-(badge>=48?gaps:gaps-1)*gap-insets-(badge>=48?badge:0);
-        assert.ok(available>=reserve, width+" preserves title/drag space");
+    assert.equal((widget.match(/\bWindowPanelFrame\s*\{/g)||[]).length,1);
+    assert.match(widget,/managed: true/);
+    assert.match(widget,/readonly property bool tesseractOpen: prismFrame.managedManagementOpen/);
+    assert.match(widget,/onManagedCloseRequested: root.requestClose\(true\)/);
+    assert.match(widget,/onManagedObservationRequested: \{/);
+    assert.match(widget,/onManagedGeometrySaveRequested: replaceOtherOutput =>/);
+    assert.match(widget,/enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable/);
+    assert.match(widget,/positionDragStillCurrent\(captured\)/);
+    assert.match(widget,/root.submitSpatial\("preset", \{output: output, horizontal: horizontal, vertical: vertical\}\)/);
+    assert.match(widget,/geometryStore.save\("prism",/);
+    assert.match(widget,/if \(!prismFrame.dismissMenus\(\) && !prismHelpContent.closeDescendant\(\)\)/);
+    assert.match(widget,/y: prismFrame.managedBodyTop/);
+    assert.doesNotMatch(widget,/\b(?:TesseractMenu|SoulPopup|SoulButton|PrismButton)\s*\{/);
+    const chrome=file("components/WidgetChrome.qml");
+    const body=chrome.match(/function allocateResponsiveHeader\([^)]*\) \{([\s\S]*?)\n    \}/);
+    assert.ok(body);
+    const allocate=new Function("available","gap","reserve","mandatoryWidths","contextWidths","accessoryMin","accessoryMax",body[1]);
+    for(const width of [260,300,349,432,560,760])for(const index of [false,true]){
+        const result=allocate(width-24,4,64,index?[34,35,38,34]:[34,35,34],[32,34],48,index?94:0);
+        assert.ok(result.minimumFits&&result.titleWidth>=64);
+        assert.ok(result.accessoryWidth===0||result.accessoryWidth>=48&&result.accessoryWidth<=94);
     }
 });

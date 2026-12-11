@@ -21,6 +21,8 @@ Item {
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
     // Optional owner-supplied visual fragments; no additional action authority.
+    property bool managedSpecialistHeaderOrder: false
+    property real managedReloadUnavailableOpacity: 0.34
     property int managedHeaderGap: 7
     property int managedHeaderTop: 12
     property int managedDividerTopGap: 6
@@ -157,6 +159,8 @@ Item {
             WidgetChrome {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
+                specialistHeaderOrder: panelFrame.managedSpecialistHeaderOrder
+                reloadUnavailableOpacity: panelFrame.managedReloadUnavailableOpacity
                 headerGap: panelFrame.managedHeaderGap
                 headerTop: panelFrame.managedHeaderTop
                 dividerTopGap: panelFrame.managedDividerTopGap

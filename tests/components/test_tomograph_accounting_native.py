@@ -50,7 +50,9 @@ ShellRoot {
     function activate(label) {
         const button=findButton(pane,label)
         if (!button) return false
-        button.leftClicked()
+        // ActionButton.leftClicked requires one mouseEvent argument.
+        // The pane handlers ignore event data; invoke the real signal with null.
+        button.leftClicked(null)
         return true
     }
     Window {
@@ -136,5 +138,5 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     result = subprocess.run(["qs","-p",str(qml),"--no-color"], cwd=base, env=env,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=25)
     print(result.stdout)
-    if result.returncode or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout:
+    if result.returncode or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

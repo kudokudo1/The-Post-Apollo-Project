@@ -38,7 +38,7 @@ class Host:
               and proposal["ok"] is True and proposal["writeReady"] is False
               and type(proposal["revision"]) is int and proposal["revision"]==snap["revision"],"STALE_OR_INVALID_PREVIEW")
         q=proposal["request"]
-        check(type(q) is dict and q.get("action") in ("createBucket","create","renameBucket","deleteBucket","delete"),"UNSUPPORTED_PREVIEW")
+        check(type(q) is dict and q.get("action") in ("createBucket","create","renameBucket","deleteBucket","delete","move","complete","renameTask","detachLastSubtask"),"UNSUPPORTED_PREVIEW")
         # Preview is not a permission. Actual policy validation runs inside transaction.
         self.pending=(snap["revision"],snap["digest"],copy.deepcopy(q))
         return {"status":"REVIEWED_FIXTURE_ONLY","writeReady":False}
@@ -48,7 +48,7 @@ class Host:
         check(self.pending is not None,"NO_REVIEWED_REQUEST")
         rev,digest,q=self.pending
         self.pending=None
-        if q["action"] in ("create","delete"):
+        if q["action"] in ("create","delete","complete","renameTask","detachLastSubtask"):
             current=read(self.file)["state"]
             q["nowMs"]=max([1800000000000]+[t["updatedAtMs"] for t in current["model"]["tasks"]])+1
             result=task(self.file,rev,digest,q)

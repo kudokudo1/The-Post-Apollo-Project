@@ -71,7 +71,13 @@ test("recursive header controls manage only the immediate Soul surface", () => {
     assert.match(reader, /enabled: !reader\.tesseractOpen/);
     assert.doesNotMatch(reader, /submitSpatial|geometryStore|positionRequested|screen\.width/);
     assert.match(help, /page === "soul" && soulReader\.closeDescendant\(\)/);
-    assert.match(prism, /else if \(!prismHelpContent\.closeDescendant\(\)\) root\.requestClose\(false\)/);
+    assert.match(prism, /if \(!prismFrame\.dismissMenus\(\) && !prismHelpContent\.closeDescendant\(\)\)\s*root\.requestClose\(false\)/);
+    const frame = read("components/WindowPanelFrame.qml");
+    const chrome = read("components/WidgetChrome.qml");
+    assert.match(frame, /function dismissMenus\(\) \{\s*return managedChrome.item \? managedChrome.item.dismissMenus\(\) : false/);
+    assert.match(chrome, /if \(tesseractOpen\) \{\s*if \(!tesseract.closeDescendant\(\)\) tesseractOpen = false;\s*return true;/);
+    assert.match(chrome, /if \(prismOpen\) \{ prismOpen = false; return true; \}/);
+    assert.match(chrome, /if \(soul.informationOpen\) \{\s*soul.dismissInformation\(\);\s*return true;/);
     assert.match(reader, /height: Origins.surfaceHeight\(reader.height, reader.navigationReserve, reader.sizeLevel === 1\)/);
     for (const h of [0, 20, 200, 360, 420, 650, 1000, 1300]) {
         assert.equal(policy.surfaceHeight(h, 43, false), Math.max(0, h-43));

@@ -7,6 +7,8 @@ const vm=require("node:vm");
 const base=path.resolve(__dirname,"../..");
 const dock=fs.readFileSync(path.join(base,"modules/ProjectorDock.qml"),"utf8");
 const panel=fs.readFileSync(path.join(base,"widgets/ProjectorW.qml"),"utf8");
+const chrome=fs.readFileSync(path.join(base,"components/WidgetChrome.qml"),"utf8");
+const frame=fs.readFileSync(path.join(base,"components/WindowPanelFrame.qml"),"utf8");
 const shell=fs.readFileSync(path.join(base,"shell.qml"),"utf8");
 const tomograph=fs.readFileSync(path.join(base,"modules/TomographDock.qml"),"utf8");
 const trash=fs.readFileSync(path.join(base,"modules/Trash.qml"),"utf8");
@@ -26,7 +28,9 @@ test("Projector dock binds its open state to one real widget, not a cosmetic pre
     assert.match(shell,/ProjectorW\s*\{/);
     assert.ok(shell.indexOf("ProjectorW {")>shell.indexOf("ProjectorDock {"));
     assert.match(panel,/function toggle\(\) \{[\s\S]*?if \(menuOpen && keepOpen\) return false;\s*menuOpen = !menuOpen;/);
-    assert.match(panel,/onCloseRequested: root\.requestClose\(true\)/);
+    assert.match(panel,/onManagedCloseRequested: root\.requestClose\(true\)/);
+    assert.match(frame,/onCloseRequested: panelFrame.managedCloseRequested\(\)/);
+    assert.match(chrome,/onCloseRequested: root.closeRequested\(\)/);
     assert.match(panel,/Keys\.onEscapePressed/);
 });
 
@@ -70,20 +74,28 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
         assert.equal(target.width,w,level+" width");
         assert.equal(target.height,h,level+" height");
     }
-    assert.equal((panel.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
-    assert.doesNotMatch(panel,/\bResizeButton\s*\{/);
-    const cube=panel.slice(panel.indexOf("ResizeCubeButton {"),panel.indexOf("ResizeCubeButton {")+650);
+    assert.match(panel,/managed: true/);
+    assert.match(panel,/managedSpecialistHeaderOrder: true/);
+    assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|ResizeButton)\s*\{/);
+    const cube=chrome.slice(chrome.indexOf("ResizeCubeButton {"),chrome.indexOf("CrossCloseButton {"));
     assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\b(?:width|height|iconScale)\s*:/);
     assert.match(cube,/managementEnabled: true/);
-    assert.match(cube,/onResizeStepRequested:\s*function\(delta\)\s*\{/);
-    assert.match(cube,/root\.expandChassis\(\)/);
-    assert.match(cube,/root\.collapseChassis\(\)/);
+    assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    assert.match(cube,/parent: root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost/);
+    assert.match(chrome,/function stepSize\(delta\) \{[\s\S]*?tesseract.descendantOpen[\s\S]*?sizeIndex \+ \(delta > 0 \? 1 : -1\)[\s\S]*?requestSize\(sizeOptions\[next\].id\)/);
+    assert.match(frame,/onSizeRequested: level => panelFrame.managedSizeRequested\(level\)/);
+    assert.match(panel,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
     assert.deepEqual(Array.from(policy.levels).map(level => policy.step(level,1)),["expanded","large","large"]);
     assert.deepEqual(Array.from(policy.levels).map(level => policy.step(level,-1)),["compact","compact","expanded"]);
-    assert.match(panel,/TesseractMenu\s*\{/);
-    assert.match(panel,/onMenuRequested: root\.tesseractOpen = !root\.tesseractOpen/);
+    assert.equal((chrome.match(/\bTesseractMenu\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(panel,/\bTesseractMenu\s*\{/);
+    assert.match(cube,/onMenuRequested: if \(root.contextActive\) \{[\s\S]*?root.tesseractOpen = !root.tesseractOpen/);
     assert.match(panel,/currentSize: root\.chassisLevel/);
-    assert.match(panel,/onCloseRequested: root\.tesseractOpen = false/);
+    assert.match(frame,/currentSize: panelFrame.currentSize/);
+    assert.match(chrome,/currentSize: root.currentSize/);
+    assert.match(chrome,/onCloseRequested: root\.tesseractOpen = false/);
+    assert.match(panel,/readonly property bool tesseractOpen: prismFrame.managedManagementOpen/);
 });
 
 test("Projector inherits Trash's actual 165-pixel vertical reserve",()=>{
@@ -105,8 +117,11 @@ test("Projector inherits Trash's actual 165-pixel vertical reserve",()=>{
 
 test("Full Projector uses standard controls and source-backed help navigation",()=>{
     assert.match(panel,/WindowPanelFrame\s*\{/);
-    assert.match(panel,/ResizeCubeButton\s*\{/);
-    assert.match(panel,/CloseButton\s*\{/);
+    assert.match(panel,/managed: true/);
+    assert.equal((panel.match(/\bWindowPanelFrame\s*\{/g)||[]).length,1);
+    assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
+    assert.equal((chrome.match(/\bCrossCloseButton\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|CrossCloseButton|CloseButton)\s*\{/);
     assert.match(panel,/borderWidth: 1/);
     assert.match(panel,/PrismHelpContent\s*\{/);
     const help=fs.readFileSync(path.join(base,"widgets/PrismHelpContent.qml"),"utf8");

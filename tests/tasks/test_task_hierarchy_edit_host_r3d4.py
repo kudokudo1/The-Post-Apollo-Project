@@ -81,6 +81,37 @@ class HostTests(unittest.TestCase):
         self.assertEqual(new["origins"],old["origins"])
         self.assertEqual(new["model"]["operations"],old["model"]["operations"])
 
+    def test_progress_leaf_only_and_transfer(self):
+        def apply(q):
+            self.host.review(preview(self.host,q))
+            return self.host.apply()
+        def counts(s,id):
+            p=next(r["progress"] for r in s["rows"] if r["id"]==id)
+            return (p["done"],p["total"])
+        initial=self.host.snapshot()
+        self.assertEqual(counts(initial,"b1"),(0,2))
+        self.assertEqual(counts(initial,"t2"),(0,1))
+        self.assertEqual(counts(initial,"b2"),(0,0))
+        self.assertIsNone(next(r["progress"]["percent"] for r in initial["rows"] if r["id"]=="b2"))
+        self.assertEqual(initial["overall"]["total"],3)
+        completed=apply({"action":"complete","id":"t3","done":True})
+        self.assertEqual(counts(completed,"t2"),(1,1))
+        self.assertEqual(counts(completed,"b1"),(1,2))
+        self.assertEqual(completed["overall"]["done"],1)
+        self.assertEqual(completed["projects"][1]["done"],1)
+        reopened=apply({"action":"complete","id":"t3","done":False})
+        self.assertEqual(counts(reopened,"b1"),(0,2))
+        apply({"action":"complete","id":"t1","done":True})
+        grouped=apply({"action":"create","projectId":"p1","parentId":"t1","position":0,
+                       "title":"New child","confirmFirstChild":True})
+        self.assertEqual(counts(grouped,"t1"),(0,1))
+        self.assertEqual(grouped["overall"]["done"],0)
+        moved=apply({"action":"move","id":"t2","parentId":"b2","position":0})
+        self.assertEqual(counts(moved,"b1"),(0,1))
+        self.assertEqual(counts(moved,"b2"),(0,1))
+        self.assertEqual(moved["overall"]["total"],3)
+        self.assertEqual(self.host.snapshot(),moved)
+
 def qt_test():
     app=QGuiApplication.instance() or QGuiApplication([])
     host=Host(baseline())
@@ -132,7 +163,21 @@ def qt_test():
             click("applyFixture")
             assert root.property("status")=="FIXTURE VERIFIED"
             assert any(r["id"]=="t1" and r["title"]=="Native task title" for r in host.snapshot()["rows"])
-            print("R3d4/R3d5 real Qt review/apply SQLite readback and selection cancellation: PASS")
+            assert find("workspaceProgress").property("displayText")=="0/3 // 0%"
+            click("select-t3")
+            click("edit-complete");click("reviewHierarchyEdit")
+            assert root.property("armed") is True
+            assert find("workspaceProgress").property("displayText")=="0/3 // 0%"
+            click("applyFixture")
+            assert root.property("status")=="FIXTURE VERIFIED"
+            assert find("workspaceProgress").property("displayText")=="1/3 // 33%"
+            assert find("projectProgress").property("displayText")=="1/2 // 50%"
+            assert find("progress-b1").property("displayText")=="1/2 // 50%"
+            assert find("progress-t2").property("displayText")=="1/1 // 100%"
+            click("expand-b1")
+            assert find("progress-b1").property("displayText")=="1/2 // 50%"
+            assert find("workspaceProgress").property("displayText")=="1/3 // 33%"
+            print("R3d4/R3d5/R3e real Qt editing, readback and progress propagation: PASS")
         finally:
             root.close();root.deleteLater();engine.deleteLater();app.processEvents();host.close()
 

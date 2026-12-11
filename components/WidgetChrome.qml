@@ -93,7 +93,15 @@ Item {
     property string currentSize: "compact"
     property int inset: 12
     property int headerGap: 7
+    property int headerTop: inset
+    property int dividerTopGap: 6
     property int bodyGap: 10
+    property int popupCompactTop: body.y
+    property int popupExpandedTop: inset
+    property Component dividerDecoration
+    readonly property real bodyTop: body.y
+    readonly property bool managementOpen: contextActive && tesseractOpen
+    readonly property bool managementOwnerActive: tesseract.ownerControlsActive
     property bool tesseractOpen: false
     readonly property int sizeIndex: sizeOptions.findIndex(option => option.id === currentSize)
     readonly property Item bodyItem: body
@@ -147,7 +155,7 @@ Item {
         Row {
             id: header
             x: root.inset
-            y: root.inset
+            y: root.headerTop
             width: Math.max(0, root.width - 2 * root.inset)
             height: 34
             spacing: root.headerGap
@@ -269,10 +277,16 @@ Item {
         Rectangle {
             id: divider
             x: root.inset
-            y: header.y + header.height + 6
+            y: header.y + header.height + root.dividerTopGap
             width: header.width
             height: 1
             color: root.dividerColor
+            Loader {
+                objectName: "managedDividerDecoration"
+                anchors.fill: parent
+                active: !!root.dividerDecoration
+                sourceComponent: root.dividerDecoration
+            }
         },
         Item {
             id: body
@@ -289,8 +303,8 @@ Item {
             title: "SOUL // " + root.widgetName
             width: Math.max(0, Math.min(310, root.width - 2 * root.inset))
             x: Math.max(0, root.width - width - root.inset)
-            compactTop: body.y
-            expandedTop: root.inset
+            compactTop: root.popupCompactTop
+            expandedTop: root.popupExpandedTop
             maximumHeight: root.height
             onCloseRequested: soul.dismissInformation()
             SoulPopupText {
@@ -310,8 +324,8 @@ Item {
             prismContextExplanation: root.prismExplanation
             width: Math.max(0, Math.min(310, root.width - 2 * root.inset))
             x: Math.max(0, root.width - width - root.inset)
-            compactTop: body.y
-            expandedTop: root.inset
+            compactTop: root.popupCompactTop
+            expandedTop: root.popupExpandedTop
             maximumHeight: root.height
             naturalHeight: 320
             onOpenChanged: if (open) prismHelpOpen = true
@@ -325,8 +339,8 @@ Item {
             widgetName: root.widgetName
             hostWidth: root.width
             hostHeight: root.height
-            compactTop: body.y
-            expandedTop: root.inset
+            compactTop: root.popupCompactTop
+            expandedTop: root.popupExpandedTop
             currentSize: root.currentSize
             sizeOptions: root.sizeOptions
             positionSupported: root.positionSupported

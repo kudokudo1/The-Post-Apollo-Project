@@ -53,7 +53,7 @@ jobs:
           assert log.count("MANAGED_TITLE_NATIVE_PASS") == 1
           import re
           phases = re.findall(r"MANAGED_TITLE_NATIVE_PHASE_COMPLETED (\d+)\b", log)
-          assert phases == [str(n) for n in range(13)], phases
+          assert phases == [str(n) for n in range(16)], phases
           for marker in ("MANAGED_TITLE_NATIVE_FAIL", "ReferenceError:", "TypeError:", "SyntaxError:", "Binding loop detected", "Failed to load configuration"):
               assert marker not in log, marker
           PY

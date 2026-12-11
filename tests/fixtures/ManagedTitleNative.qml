@@ -13,6 +13,8 @@ ShellRoot {
         property int stage: 0
         property int attempts: 0
         property int lastReportedStage: -1
+        property int semanticRequests: 0
+        property int moveRequests: 0
         onStageChanged: console.info("MANAGED_TITLE_NATIVE_PHASE_COMPLETED " + (stage - 1))
         property real standardWidth: 0
         property real standardX: 0
@@ -60,6 +62,10 @@ ShellRoot {
             }
         }
         Component {
+            id: dividerArt
+            Rectangle { objectName: "fixtureDividerArt"; color: Colors.cyan }
+        }
+        Component {
             id: badgeArt
             Rectangle {
                 objectName: "fixtureAccessory"
@@ -79,6 +85,12 @@ ShellRoot {
             geometryOutput: ({x:0,y:0,width:1000,height:800})
             geometryArea: geometryOutput
             geometryFootprint: ({width:frame.width,height:frame.height})
+            onManagedPresetRequested: (output, horizontal, vertical) => {
+                if (output !== "FIXTURE" || horizontal !== 0.5 || vertical !== 1)
+                    lab.require(false, "semantic preset payload");
+                lab.semanticRequests++;
+            }
+            onManagedPositionRequested: (output, x, y) => { lab.moveRequests++; }
         }
         Timer {
             id: clock
@@ -199,7 +211,39 @@ ShellRoot {
                     if (!lab.require(frame.managedHeaderMinimumFits && slot.width >= 64
                                      && gesture.enabled && accessory.width === 94,
                                      "widening restores title and accessory")) return;
-                    console.info("MANAGED_TITLE_NATIVE_PHASE_COMPLETED 12");
+                    if (!lab.require(frame.managedBodyTop === 63
+                                     && !frame.managedManagementOpen
+                                     && frame.requestPreset(0.5,1) && lab.moveRequests === 1,
+                                     "default geometry and legacy coordinate request")) return;
+                    frame.managedHeaderGap = 4;
+                    frame.managedHeaderTop = 11;
+                    frame.managedDividerTopGap = 11;
+                    frame.managedBodyGap = 8;
+                    frame.managedPopupCompactTop = 62;
+                    frame.managedPopupExpandedTop = 6;
+                    frame.managedDividerDecoration = dividerArt;
+                    frame.managedSemanticPresets = true;
+                    lab.stage++;
+                } else if (lab.stage === 13) {
+                    const decoration = lab.find(chrome,"managedDividerDecoration");
+                    if (!lab.require(frame.managedBodyTop === 65 && decoration && decoration.item
+                                     && decoration.item.width === decoration.width
+                                     && !frame.requestPreset(0.5,1) && lab.semanticRequests === 0,
+                                     "specialized header geometry and closed preset denial")) return;
+                    chrome.tesseractOpen = true;
+                    lab.stage++;
+                } else if (lab.stage === 14) {
+                    if (!lab.require(frame.managedManagementOpen && frame.managedManagementOwnerActive
+                                     && frame.requestPreset(0.5,1) && lab.semanticRequests === 1
+                                     && lab.moveRequests === 1,
+                                     "semantic preset emitted once without coordinate move")) return;
+                    chrome.dismissMenus();
+                    lab.stage++;
+                } else if (lab.stage === 15) {
+                    if (!lab.require(!frame.managedManagementOpen && !frame.managedManagementOwnerActive
+                                     && !frame.requestPreset(0.5,1) && lab.semanticRequests === 1,
+                                     "menu close revokes preset authority")) return;
+                    console.info("MANAGED_TITLE_NATIVE_PHASE_COMPLETED 15");
                     console.info("MANAGED_TITLE_NATIVE_PASS");
                     clock.stop();
                     Qt.quit();

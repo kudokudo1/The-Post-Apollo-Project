@@ -21,6 +21,18 @@ Item {
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
     // Optional owner-supplied visual fragments; no additional action authority.
+    property int managedHeaderGap: 7
+    property int managedHeaderTop: 12
+    property int managedDividerTopGap: 6
+    property int managedBodyGap: 10
+    property int managedPopupCompactTop: -1
+    property int managedPopupExpandedTop: 12
+    property Component managedDividerDecoration
+    readonly property real managedBodyTop: managedChrome.item ? managedChrome.item.bodyTop : 0
+    readonly property bool managedManagementOpen: managed && visible && !!managedChrome.item
+        && managedChrome.item.managementOpen
+    readonly property bool managedManagementOwnerActive: managed && visible && !!managedChrome.item
+        && managedChrome.item.managementOwnerActive
     property Component managedHeaderIdentity
     property Component managedHeaderTitle
     property int managedHeaderTitleReserve: 0
@@ -90,13 +102,20 @@ Item {
         if (!target.ok) return target;
         return PositionPolicy.leftBottomMargins(geometryOutput, geometryArea, geometryFootprint, target);
     }
+    // Some owners route semantic preset intent through a spatial dispatcher.
+    // Preserve that operation rather than silently substitute a move.
+    property bool managedSemanticPresets: false
+    signal managedPresetRequested(string output, real horizontal, real vertical)
     signal managedPositionRequested(string output, real x, real y)
     signal managedPositionResetRequested()
     function requestPreset(horizontal, vertical) {
         if (!managed || !visible || !positionAvailable || positionLocked) return false;
         const target = presetTarget(horizontal, vertical);
         if (!target.ok) return false;
-        managedPositionRequested(geometryOutputName, target.x, target.y);
+        if (managedSemanticPresets) {
+            if (!managedManagementOwnerActive) return false;
+            managedPresetRequested(geometryOutputName, horizontal, vertical);
+        } else managedPositionRequested(geometryOutputName, target.x, target.y);
         return true;
     }
     // DW4: owner-acknowledged preferences and storage status only.
@@ -138,6 +157,13 @@ Item {
             WidgetChrome {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
+                headerGap: panelFrame.managedHeaderGap
+                headerTop: panelFrame.managedHeaderTop
+                dividerTopGap: panelFrame.managedDividerTopGap
+                bodyGap: panelFrame.managedBodyGap
+                popupCompactTop: panelFrame.managedPopupCompactTop >= 0 ? panelFrame.managedPopupCompactTop : bodyTop
+                popupExpandedTop: panelFrame.managedPopupExpandedTop
+                dividerDecoration: panelFrame.managedDividerDecoration
                 identityComponent: panelFrame.managedHeaderIdentity
                 titleComponent: panelFrame.managedHeaderTitle
                 headerTitleReserve: panelFrame.managedHeaderTitleReserve

@@ -351,3 +351,31 @@ test("DW7d.3 opt-in width allocation preserves fixed controls, title reserve and
         }
     }
 });
+
+
+test("DW7d.4a semantic presets retain owner operation and header geometry defaults",()=>{
+    const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    assert.match(f,/property bool managedSemanticPresets: false/);
+    assert.match(f,/managedManagementOwnerActive: managed && visible && !!managedChrome.item\s*&& managedChrome.item.managementOwnerActive/);
+    assert.match(c,/managementOwnerActive: tesseract.ownerControlsActive/);
+    const body=f.match(/function requestPreset\(horizontal, vertical\) \{([\s\S]*?)\n    \}/);
+    assert.ok(body);
+    const execute=new Function("managed","visible","positionAvailable","positionLocked","presetTarget","managedSemanticPresets","managedManagementOwnerActive","geometryOutputName","managedPresetRequested","managedPositionRequested","horizontal","vertical",body[1]);
+    for(let bits=0;bits<128;bits++){
+        const [managed,visible,available,locked,valid,semantic,owner]=Array.from({length:7},(_,i)=>!!(bits&(1<<i)));
+        const calls=[];
+        const result=execute(managed,visible,available,locked,()=>({ok:valid,x:120,y:240}),semantic,owner,"OUT",(...a)=>calls.push(["preset",...a]),(...a)=>calls.push(["move",...a]),.5,1);
+        const ok=managed&&visible&&available&&!locked&&valid&&(!semantic||owner);
+        assert.equal(result,ok);
+        assert.deepEqual(calls,ok?[semantic?["preset","OUT",.5,1]:["move","OUT",120,240]]:[]);
+    }
+    for(const [name,defaultValue] of [["Gap",7],["Top",12],["DividerTopGap",6],["BodyGap",10],["PopupCompactTop",-1],["PopupExpandedTop",12]]){
+        const prop=name==="Gap"||name==="Top"?"managedHeader"+name:"managed"+name;
+        assert.ok(f.includes("property int "+prop+": "+defaultValue));
+    }
+    assert.match(c,/y: root.headerTop/);
+    assert.match(c,/y: header.y \+ header.height \+ root.dividerTopGap/);
+    assert.equal((c.match(/compactTop: root.popupCompactTop/g)||[]).length,3);
+    assert.equal((c.match(/expandedTop: root.popupExpandedTop/g)||[]).length,3);
+    assert.match(c,/objectName: "managedDividerDecoration"\s*anchors.fill: parent\s*active: !!root.dividerDecoration/);
+});

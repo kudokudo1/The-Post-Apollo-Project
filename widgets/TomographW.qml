@@ -202,6 +202,9 @@ PanelWindow {
         selectionExpired=false;
     }
     property var selfAccounting: null
+    property var selfIntervalBaseline: null
+    property var selfIntervalCurrent: null
+    readonly property var selfIntervalReport: History.selfInterval(selfIntervalBaseline,selfIntervalCurrent)
     function recordActivity(id, value) {
         if (!activityBank || !selfAccounting) return;
         const startedMs=Date.now();
@@ -226,6 +229,7 @@ PanelWindow {
         if (!selfAccounting || !result.usage) return result;
         // Include previous completed reads only; no recursive accounting.
         result.usage.observation=History.selfAccountingReport(selfAccounting);
+        selfIntervalCurrent={atMs:startedMs,observation:result.usage.observation};
         History.accountRead(selfAccounting,startedMs,Date.now());
         return result;
     }
@@ -484,6 +488,11 @@ PanelWindow {
                             selfView: root.selectedServiceId === "tomograph-self"
                             subjectLocked: true
                             selfReader: function() { return root.readSelfAccounting(); }
+                            selfIntervalReport: root.selfIntervalReport
+                            selfBaselineTime: root.selfIntervalBaseline ? new Date(root.selfIntervalBaseline.atMs).toLocaleTimeString() : ""
+                            selfCanSetBaseline: !!root.selfIntervalCurrent
+                            onSelfBaselineRequested: root.selfIntervalBaseline=root.selfIntervalCurrent
+                            onSelfBaselineCleared: root.selfIntervalBaseline=null
                         }
                     }
                     Loader {

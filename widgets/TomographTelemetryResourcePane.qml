@@ -9,15 +9,15 @@ Item {
     property string readTime: ""
     property string viewMode: "overview"
     readonly property bool overviewMode: viewMode==="overview"
-    property var baseline: null
-    property var current: null
-    readonly property var intervalReport: viewMode==="interval" ? Accounting.executionInterval(baseline,current) : null
+    property var accountingBaseline: null
+    property var accountingCurrent: null
+    readonly property var intervalReport: viewMode==="interval" ? Accounting.executionInterval(accountingBaseline,accountingCurrent) : null
     property string overviewOrder: "handler"
     readonly property var overviewRows: overviewMode ? Accounting.executionOverview(snapshot,overviewOrder) : []
     function refresh() {
         snapshot=Accounting.readTelemetry(reader)
         const atMs=Date.now()
-        current={snapshot:snapshot,atMs:atMs}
+        accountingCurrent={snapshot:snapshot,atMs:atMs}
         readTime=new Date(atMs).toLocaleTimeString()
     }
     Column {
@@ -97,10 +97,10 @@ Item {
         visible: active
         sourceComponent: TomographExecutionInterval {
             report: root.intervalReport
-            baselineTime: root.baseline ? new Date(root.baseline.atMs).toLocaleTimeString() : ""
-            canSetBaseline: !!root.current && root.current.snapshot.status==="observed"
-            onBaselineRequested: root.baseline=root.current
-            onClearRequested: root.baseline=null
+            baselineTime: root.accountingBaseline ? new Date(root.accountingBaseline.atMs).toLocaleTimeString() : ""
+            canSetBaseline: !!root.accountingCurrent && root.accountingCurrent.snapshot.status==="observed"
+            onBaselineRequested: root.accountingBaseline=root.accountingCurrent
+            onClearRequested: root.accountingBaseline=null
         }
     }
     NeonScrollPaneV2 {

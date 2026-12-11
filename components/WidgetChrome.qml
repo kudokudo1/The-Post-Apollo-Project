@@ -26,8 +26,42 @@ Item {
         && positionSupported && positionAvailable && !positionLocked
         && !tesseractOpen && !prismOpen && !soul.informationOpen
         && titleSlot.visible && titleSlot.width > 0
+        && (!responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits))
     property Component extrasComponent
     property Item externalExtras
+    // DW7d.3 opt-in: fixed controls first, title reserve, contextual pair,
+    // then an optional elastic visual accessory. Defaults retain DW6 layout.
+    property int headerTitleReserve: 0
+    property Component headerAccessoryComponent
+    property int headerAccessoryMinimum: 48
+    property int headerAccessoryMaximum: 94
+    readonly property bool responsiveHeader: headerTitleReserve > 0
+    function allocateResponsiveHeader(available, gap, reserve, mandatoryWidths, contextWidths, accessoryMin, accessoryMax) {
+        const cost = widths => widths.reduce((sum, width) => sum + width + gap, 0);
+        const fixedCost = cost(mandatoryWidths);
+        const minimumFits = available >= fixedCost + reserve;
+        const contextCost = cost(contextWidths);
+        const contextFit = minimumFits && available >= fixedCost + reserve + contextCost;
+        const remainder = Math.max(0, available - fixedCost - (contextFit ? contextCost : 0));
+        const candidate = Math.max(0, Math.min(accessoryMax, remainder - reserve - gap));
+        const accessoryWidth = candidate > 0 && candidate >= accessoryMin ? candidate : 0;
+        return { minimumFits: minimumFits, contextFit: contextFit,
+            accessoryWidth: accessoryWidth,
+            titleWidth: Math.max(0, remainder - (accessoryWidth > 0 ? accessoryWidth + gap : 0)) };
+    }
+    readonly property var responsiveAllocation: allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
+            [cube.width, close.width].concat(reload.visible ? [reload.width] : [],
+                identitySlot.visible ? [identitySlot.width] : [],
+                extrasSlot.visible ? [extrasSlot.width] : [],
+                externalExtrasHost.visible ? [externalExtrasHost.width] : []),
+            [soul.width, prism.width], headerAccessoryMinimum,
+            headerAccessoryComponent ? Math.max(0, headerAccessoryMaximum) : 0)
+    readonly property bool headerMinimumFits: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits)
+    readonly property bool contextualControlsFit: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.contextFit)
+    onContextualControlsFitChanged: if (!contextualControlsFit) {
+        prismOpen = false;
+        soul.dismissInformation();
+    }
     readonly property Item extrasItem: externalExtrasHost
     property string soulExplanation: ""
     property bool contextActive: visible
@@ -129,7 +163,8 @@ Item {
                 id: defaultHeading
                 objectName: "managedDefaultHeading"
                 visible: !titleSlot.visible
-                width: Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
+                width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)
+                    : Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
                     - (extrasSlot.visible ? extrasSlot.width + header.spacing : 0)
@@ -154,6 +189,8 @@ Item {
             }
             SoulButton {
                 id: soul
+                objectName: "managedHeaderSoul"
+                visible: root.contextualControlsFit
                 width: 32
                 contextId: root.widgetName
                 available: root.contextActive
@@ -161,11 +198,14 @@ Item {
             }
             PrismButton {
                 id: prism
+                objectName: "managedHeaderPrism"
+                visible: root.contextualControlsFit
                 width: 34
                 height: 32
                 available: root.contextActive
                 selected: root.prismOpen
                 onLeftClicked: {
+                    if (!root.contextActive || !root.contextualControlsFit) return;
                     const next = !root.prismOpen;
                     root.tesseractOpen = false;
                     soul.dismissInformation();
@@ -185,6 +225,17 @@ Item {
                 visible: !!root.externalExtras
                 width: root.externalExtras ? Math.max(0, root.externalExtras.implicitWidth) : 0
                 height: header.height
+            }
+            Loader {
+                id: accessorySlot
+                objectName: "managedHeaderAccessory"
+                sourceComponent: root.headerAccessoryComponent
+                active: root.responsiveHeader && !!root.headerAccessoryComponent
+                    && !!root.responsiveAllocation && root.responsiveAllocation.accessoryWidth > 0
+                visible: active && status === Loader.Ready && !!item
+                width: root.responsiveHeader && root.responsiveAllocation ? root.responsiveAllocation.accessoryWidth : 0
+                height: header.height
+                clip: true
             }
             ReloadButton {
                 washSafePerimeter: root.washSafePerimeter
@@ -253,7 +304,7 @@ Item {
         SoulPopup {
             id: prismInformation
             open: root.prismOpen
-            contextActive: root.contextActive
+            contextActive: root.contextActive && root.contextualControlsFit
             title: "PRISM // " + root.widgetName
             prismContextLabel: root.widgetName
             prismContextExplanation: root.prismExplanation

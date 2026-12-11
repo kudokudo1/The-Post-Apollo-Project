@@ -6,6 +6,11 @@ on:
       - 'components/WindowPanelFrame.qml'
       - 'components/PrismTextGlow.qml'
       - 'tests/fixtures/ManagedTitleNative.qml'
+      - 'tests/fixtures/ManagedPrismIsolationNative.qml'
+      - 'tests/components/diagnose_managed_prism_stall.py'
+      - 'components/SoulPopup.qml'
+      - 'components/PrismButton.qml'
+      - 'components/PrismArtwork.js'
       - '.github/workflows/managed-title-native.yml'
 permissions:
   contents: read
@@ -19,11 +24,12 @@ jobs:
         run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon git python3
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libGL mesa-libEGL dbus-daemon git python3 dejavu-sans-fonts fontconfig gdb
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Exercise real managed frame title and lifecycle
+        id: candidate-title
         shell: bash
         run: |
           set -euo pipefail
@@ -33,13 +39,116 @@ jobs:
           cp -a components assets services widgets "$work/scene/"
           cp tests/fixtures/ManagedTitleNative.qml "$work/scene/shell.qml"
           export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
-          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_LOGGING_RULES=qml.debug=true
+          # The software scene graph stalled after opening Prism's layered
+          # popup. Exercise actual Qt RHI shader effects with CPU Mesa GL,
+          # not a physical GPU, and retain the same complete phase contract.
+          unset QT_QUICK_BACKEND
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QSG_INFO=1 QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true;qt.scenegraph.general=true'
+          fc-match 'DejaVu Sans'
           timeout --kill-after=3s 30s xvfb-run -a quickshell --no-color -p "$work/scene/shell.qml" 2>&1 | tee "$work/native.log"
           python3 - "$work/native.log" <<'PY'
           import sys
           from pathlib import Path
           log = Path(sys.argv[1]).read_text(errors="replace")
           assert log.count("MANAGED_TITLE_NATIVE_PASS") == 1
+          import re
+          phases = re.findall(r"MANAGED_TITLE_NATIVE_PHASE_COMPLETED (\d+)\b", log)
+          assert phases == [str(n) for n in range(13)], phases
           for marker in ("MANAGED_TITLE_NATIVE_FAIL", "ReferenceError:", "TypeError:", "SyntaxError:", "Binding loop detected", "Failed to load configuration"):
               assert marker not in log, marker
           PY
+
+      # Diagnostic only. A failed candidate remains a failed job even if
+      # all smaller probes pass. No continue-on-error on the candidate.
+      - name: Checkout pinned pre-title baseline after candidate failure
+        if: ${{ failure() && steps.candidate-title.outcome == 'failure' }}
+        uses: actions/checkout@v4
+        with:
+          ref: 20c012090a2c4fbc474ce95444f785c2899a223b
+          path: dw7d-pre-title
+          persist-credentials: false
+      - name: Isolate selected artwork, help popup and managed menu transitions
+        if: ${{ failure() && steps.candidate-title.outcome == 'failure' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          unset QT_QUICK_BACKEND
+          work="$(mktemp -d -t prism-isolate.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          for version in candidate baseline; do
+            source_root="$GITHUB_WORKSPACE"
+            if [ "$version" = baseline ]; then source_root="$GITHUB_WORKSPACE/dw7d-pre-title"; fi
+            for mode in button popup managed sequence; do
+              scene="$work/$version-$mode"
+              mkdir -p "$scene"
+              cp -a "$source_root/components" "$source_root/assets" "$source_root/services" "$source_root/widgets" "$scene/"
+              python3 - "$GITHUB_WORKSPACE/tests/fixtures/ManagedPrismIsolationNative.qml" "$scene/shell.qml" "$mode" <<'PY'
+          import sys
+          from pathlib import Path
+          src, dest, mode = sys.argv[1:]
+          content = Path(src).read_text()
+          assert content.count("FIXTURE_MODE") == 1
+          Path(dest).write_text(content.replace("FIXTURE_MODE", mode))
+          PY
+              export HOME="$scene/home" XDG_RUNTIME_DIR="$scene/run" XDG_DATA_HOME="$scene/data" XDG_CACHE_HOME="$scene/cache" XDG_CONFIG_HOME="$scene/config"
+              mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+              printf '\nPRISM_ISOLATION_CASE %s %s\n' "$version" "$mode"
+              set +e
+              timeout --kill-after=3s 15s xvfb-run -a quickshell --no-color -p "$scene/shell.qml" 2>&1 | tee "$scene/native.log"
+              rc=${PIPESTATUS[0]}
+              set -e
+              python3 - "$scene/native.log" "$version" "$mode" "$rc" <<'PY'
+          import sys
+          from pathlib import Path
+          path, version, mode, rc = sys.argv[1:]
+          log = Path(path).read_text(errors="replace")
+          passed = rc == "0" and log.count("PRISM_ISOLATION_PASS " + mode) == 1 and not any(
+              marker in log for marker in ("PRISM_ISOLATION_FAIL", "ReferenceError:", "TypeError:", "SyntaxError:", "Binding loop detected", "Failed to load configuration"))
+          print(f"PRISM_ISOLATION_RESULT {version} {mode} {'PASS' if passed else 'FAIL'} exit={rc}", flush=True)
+          PY
+            done
+          done
+
+      - name: Localize managed popup composition and collect native stack
+        if: ${{ failure() && steps.candidate-title.outcome == 'failure' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          unset QT_QUICK_BACKEND
+          work="$(mktemp -d -t prism-composition.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          for mode in outer-selection-off inner-selection-off both-selection-off ancestor-clip-off text-glow-off stack; do
+            scene="$work/$mode"
+            mkdir -p "$scene"
+            cp -a components assets services widgets "$scene/"
+            python3 - "$scene/shell.qml" <<'PY'
+          import sys
+          from pathlib import Path
+          text = Path("tests/fixtures/ManagedPrismIsolationNative.qml").read_text()
+          assert text.count("FIXTURE_MODE") == 1
+          Path(sys.argv[1]).write_text(text.replace("FIXTURE_MODE", "managed"))
+          PY
+            export HOME="$scene/home" XDG_RUNTIME_DIR="$scene/run" XDG_DATA_HOME="$scene/data" XDG_CACHE_HOME="$scene/cache" XDG_CONFIG_HOME="$scene/config"
+            mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+            printf '\nPRISM_COMPOSITION_CASE %s\n' "$mode"
+            if [ "$mode" = stack ]; then
+              xvfb-run -a python3 "$GITHUB_WORKSPACE/tests/components/diagnose_managed_prism_stall.py" "$scene" stack
+              continue
+            fi
+            python3 "$GITHUB_WORKSPACE/tests/components/diagnose_managed_prism_stall.py" "$scene" "$mode"
+            set +e
+            timeout --kill-after=3s 15s xvfb-run -a quickshell --no-color -p "$scene/shell.qml" 2>&1 | tee "$scene/native.log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            python3 - "$scene/native.log" "$mode" "$rc" <<'PY'
+          import sys
+          from pathlib import Path
+          path, mode, rc = sys.argv[1:]
+          log = Path(path).read_text(errors="replace")
+          passed = rc == "0" and log.count("PRISM_ISOLATION_PASS managed") == 1 and not any(
+              marker in log for marker in ("PRISM_ISOLATION_FAIL", "ReferenceError:", "TypeError:", "SyntaxError:", "Binding loop detected", "Failed to load configuration"))
+          print(f"PRISM_COMPOSITION_RESULT {mode} {'PASS' if passed else 'FAIL'} exit={rc}", flush=True)
+          PY
+          done

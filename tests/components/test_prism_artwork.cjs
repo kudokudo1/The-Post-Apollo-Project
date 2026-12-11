@@ -111,3 +111,40 @@ test("actual open state follows yellow/magenta module grammar while closed retai
     assert.match(dock,/selected: prismDock\.menuOpen/);
     assert.match(dock,/prismBorderColor: prismButton\.idleBorderColor/);
 });
+
+
+test("native Prism paint uses typed storage, bounded scratch and original pixel output",()=>{
+    const reference=vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(__dirname,"fixtures/PrismArtworkBaseline.js"),"utf8"),reference);
+    for(const size of [26,34,50,96]) for(const selected of [false,true]) for(const glow of [false,true]){
+        const pad=Math.ceil(size*.09), w=(size+2*pad)*2;
+        const colors=selected?palette.map((v,i)=>i===8?palette[2]:palette[7]):palette;
+        function buffer(renderer){
+            let pixels;
+            renderer.paint({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+                clearRect(){},putImageData(im){pixels=im.data;}},w,w,size,size,pad,1,colors,1,glow);
+            return pixels;
+        }
+        const expected=buffer(reference), pixels=buffer(scope);
+        assert.deepEqual(pixels,expected,"same-runtime original pixel buffer "+[size,selected,glow].join("/"));
+        const actual=new Uint8ClampedArray(w*w*4);
+        let writes=0;
+        scope.paint({createImageData(){assert.fail("native Canvas ImageData allocation");},
+            putImageData(){assert.fail("native Canvas ImageData upload");},
+            getImageData(){assert.fail("synchronous native readback");},
+            clearRect(){actual.fill(0);},fillStyle:"",
+            fillRect(x,y,width,height){
+                assert.ok(x>=0&&y>=0&&width>0&&height===1&&x+width<=w&&y<w);
+                const match=this.fillStyle.match(/^rgba\((\d+),(\d+),(\d+),([0-9.]+)\)$/);
+                assert.ok(match);
+                const rgba=[+match[1],+match[2],+match[3],Math.round(+match[4]*255)];
+                for(let col=x;col<x+width;col++) actual.set(rgba,(y*w+col)*4);
+                writes++;
+            }},w,w,size,size,pad,1,colors,1,glow);
+        assert.ok(writes>0&&writes<=w*w);
+        for(let i=0;i<pixels.length;i+=4){
+            const want=pixels[i+3]<2?[0,0,0,0]:Array.from(pixels.slice(i,i+4));
+            assert.deepEqual(Array.from(actual.slice(i,i+4)),want);
+        }
+    }
+});

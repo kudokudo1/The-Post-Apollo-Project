@@ -21,7 +21,16 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
     const spectral=[orange,yellow,green,cyan,blue,purple,magenta];
     const clamp=v=>Math.max(0,Math.min(1,v));
     const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
-    const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+    // Separate scratch colors for nested blends; no transient array per pixel.
+    const spectrumColor=[0,0,0], nodeColor=[0,0,0], triangleInk=[0,0,0];
+    const washBase=[0,0,0], washInk=[0,0,0], pairInk=[0,0,0], nucleusInk=[0,0,0];
+    const mix=(out,a,b,t)=>{
+        out[0]=a[0]+(b[0]-a[0])*t;
+        out[1]=a[1]+(b[1]-a[1])*t;
+        out[2]=a[2]+(b[2]-a[2])*t;
+        return out;
+    };
+    mix(washBase,black,white,.035);
     const gaussian=(d,s)=>Math.exp(-0.5*(d/s)*(d/s));
     const dist=(x,y,a,b)=>{
         const dx=b[0]-a[0],dy=b[1]-a[1];
@@ -35,12 +44,23 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
     const beamColors=[white,magenta,cyan,orange];
     const spectrum=t=>{
         for(let i=1;i<g.spectrumStops.length;i++) if(t<=g.spectrumStops[i])
-            return mix(spectral[g.spectrumIndices[i-1]],spectral[g.spectrumIndices[i]],
+            return mix(spectrumColor,spectral[g.spectrumIndices[i-1]],spectral[g.spectrumIndices[i]],
                 clamp((t-g.spectrumStops[i-1])/(g.spectrumStops[i]-g.spectrumStops[i-1])));
         return magenta;
     };
-    const nodeSpectrum=dy=>dy<-.6?mix(magenta,cyan,smooth(-3.4,-.6,dy)):mix(cyan,orange,smooth(.1,3.5,dy));
-    const image=ctx.createImageData(w,h), data=image.data;
+    const nodeSpectrum=dy=>dy<-.6?mix(nodeColor,magenta,cyan,smooth(-3.4,-.6,dy)):mix(nodeColor,cyan,orange,smooth(.1,3.5,dy));
+    // QML Canvas ImageData.data may be a JS array with expensive element
+    // insertion and GC. Native drawing never materializes that array.
+    const nativeFill=typeof ctx.fillRect==="function";
+    const image=nativeFill?null:ctx.createImageData(w,h);
+    const data=nativeFill?new Uint8ClampedArray(w*h*4):image.data;
+    const distances=[0,0,0,0];
+    function cover(i,x,y) {
+        const normal=Math.abs(-(x-j[0])*sines[i]+(y-j[1])*cosines[i]);
+        const widthCoverage=1-smooth(g.coreWidth/2-aa/2,g.coreWidth/2+aa/2,normal);
+        const min=i===0?g.startX:j[0], max=i===0?j[0]:g.endX;
+        return widthCoverage*smooth(min-aa/2,min+aa/2,x)*(1-smooth(max-aa/2,max+aa/2,x));
+    }
     const p=[0,0,0,0];
     function over(c,a) {
         a=clamp(a);
@@ -77,14 +97,15 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
             const sd=Math.min(lx,rx,65-y);
             const td=Math.min(dist(x,y,ts[0],ts[1]),dist(x,y,ts[1],ts[2]),dist(x,y,ts[2],ts[0]));
             const triCover=smooth(-aa/2,aa/2,sd);
-            const triangleColor=mix(white,nodeSpectrum((y-40)/4),smooth(33,66,x));
+            const triangleColor=mix(triangleInk,white,nodeSpectrum((y-40)/4),smooth(33,66,x));
             // A noticeable but subordinate triangle halo. It never colors the glass fill.
             over(triangleColor,glow*(1-triCover)*(.12*gaussian(td,8)+.14*gaussian(td,3)));
             // White wash is the dominant material identity, not a spectral fill.
             const wash=.48+(.12-.48)*clamp((y-14)/51);
-            if (!glowOnly) over(mix(mix(black,white,.035),white,wash),triCover);
+            if (!glowOnly) over(mix(washInk,washBase,white,wash),triCover);
             // Full white beam luminosity on BOTH sides of the entrance; only its core is interrupted.
-            const distances=[dist(x,y,incoming,j),...ends.map(e=>dist(x,y,j,e))];
+            distances[0]=dist(x,y,incoming,j);
+            for(let k=0;k<3;k++) distances[k+1]=dist(x,y,j,ends[k]);
             for(let i=1;i<4;i++) {
                 const d=distances[i];
                 over(beamColors[i],glow*(.23*gaussian(d,10)+.32*gaussian(d,3.4)));
@@ -93,23 +114,18 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
             if (!glowOnly) {
                 over(white,1-smooth(g.outlineWidth/2-aa/2,g.outlineWidth/2+aa/2,td));
             // Vertical start/end clipping; surface gap parallel to the left face.
-            const cover=i=>{
-                const normal=Math.abs(-(x-j[0])*sines[i]+(y-j[1])*cosines[i]);
-                const widthCoverage=1-smooth(g.coreWidth/2-aa/2,g.coreWidth/2+aa/2,normal);
-                const min=i===0?g.startX:j[0], max=i===0?j[0]:g.endX;
-                return widthCoverage*smooth(min-aa/2,min+aa/2,x)*(1-smooth(max-aa/2,max+aa/2,x));
-            };
+
             // Shared coverage for the close pair removes stack-order color slivers.
-            const m=cover(1),c=cover(2);
-            if(m+c>0) over(mix(magenta,cyan,c/(m+c)),.9*Math.max(m,c));
-            over(orange,.9*cover(3));
+            const m=cover(1,x,y),c=cover(2,x,y);
+            if(m+c>0) over(mix(pairInk,magenta,cyan,c/(m+c)),.9*Math.max(m,c));
+            over(orange,.9*cover(3,x,y));
             const entryClear=1-smooth(-gap-aa/2,-gap+aa/2,lx)+smooth(gap-aa/2,gap+aa/2,lx);
-            over(white,.9*cover(0)*clamp(entryClear));
+            over(white,.9*cover(0,x,y)*clamp(entryClear));
             // Compact directional nucleus: a solid color mask, not more diffuse blur.
             // White left, spectrum right; the short central transition blends them.
             const dx=x-j[0],dy=y-j[1],d=Math.hypot(dx,dy);
             if(d<g.nodeRadius+aa) {
-                const nucleus=mix(white,nodeSpectrum(dy),smooth(-1.7,2.2,dx));
+                const nucleus=mix(nucleusInk,white,nodeSpectrum(dy),smooth(-1.7,2.2,dx));
                 over(nucleus,.98*(1-smooth(g.nodeRadius-1.1-aa/2,g.nodeRadius+aa/2,d)));
             }
             } // Original glass, cores, and nucleus are painted only once.
@@ -121,28 +137,26 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
         data[at+3]=Math.round(clamp(a)*255);
     }
     ctx.clearRect(0,0,w,h);
-    ctx.putImageData(image,0,0);
-
-    // Qt 6 QuickShell Canvas.Image may silently discard putImageData() even
-    // when the RGBA buffer is populated. The independent native probe tests
-    // the actual Canvas center, not the input array. If its opaque nucleus
-    // was lost, reproduce the SAME pixels through Context2D's working fill
-    // path. This is a static repaint only; no timers or second artwork recipe.
-    const x0=Math.floor(w/2), y0=Math.floor(h/2);
-    const middle=(y0*w+x0)*4;
-    if (data[middle+3]>0 && typeof ctx.getImageData==="function"
-            && typeof ctx.fillRect==="function") {
-        const result=ctx.getImageData(x0,y0,1,1).data;
-        if (result[3]===0) {
-            ctx.clearRect(0,0,w,h);
-            let previous="";
-            for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
-                const at=(y*w+x)*4, alpha=data[at+3];
-                if (alpha<2) continue;
-                const face="rgba("+data[at]+","+data[at+1]+","+data[at+2]+","+(alpha/255)+")";
-                if (face!==previous) { ctx.fillStyle=face; previous=face; }
-                ctx.fillRect(x,y,1,1);
+    if (!nativeFill) { ctx.putImageData(image,0,0); return; }
+    // Use the original working fill fallback, without Canvas ImageData or
+    // synchronous readback. Coalesce identical adjacent pixels.
+    let previous="";
+    for(let y=0;y<h;y++) {
+        let x=0;
+        while(x<w) {
+            const at=(y*w+x)*4, alpha=data[at+3];
+            if(alpha<2) { x++; continue; }
+            let end=x+1;
+            while(end<w) {
+                const next=(y*w+end)*4;
+                if(data[next]!==data[at] || data[next+1]!==data[at+1]
+                        || data[next+2]!==data[at+2] || data[next+3]!==alpha) break;
+                end++;
             }
+            const color="rgba("+data[at]+","+data[at+1]+","+data[at+2]+","+(alpha/255)+")";
+            if(color!==previous) { ctx.fillStyle=color; previous=color; }
+            ctx.fillRect(x,y,end-x,1);
+            x=end;
         }
     }
 }

@@ -23,6 +23,12 @@ Item {
     // Optional owner-supplied visual fragments; no additional action authority.
     property Component managedHeaderIdentity
     property Component managedHeaderTitle
+    property int managedHeaderTitleReserve: 0
+    property Component managedHeaderAccessory
+    property int managedHeaderAccessoryMinimum: 48
+    property int managedHeaderAccessoryMaximum: 94
+    readonly property bool managedHeaderMinimumFits: !!managedChrome.item
+        && managedChrome.item.headerMinimumFits
     readonly property bool managedTitleInteractionAvailable: managed && visible
         && !!managedChrome.item && managedChrome.item.titleInteractionAvailable
     property Component managedHeaderExtras
@@ -134,6 +140,10 @@ Item {
                 heading: panelFrame.widgetHeading
                 identityComponent: panelFrame.managedHeaderIdentity
                 titleComponent: panelFrame.managedHeaderTitle
+                headerTitleReserve: panelFrame.managedHeaderTitleReserve
+                headerAccessoryComponent: panelFrame.managedHeaderAccessory
+                headerAccessoryMinimum: panelFrame.managedHeaderAccessoryMinimum
+                headerAccessoryMaximum: panelFrame.managedHeaderAccessoryMaximum
                 extrasComponent: panelFrame.managedHeaderExtras
                 externalExtras: panelFrame.managedHeaderExtrasItem
                 headingColor: panelFrame.managedHeadingColor

@@ -15,12 +15,27 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets" as Widgets
+import "services/tomograph/ActivityHistory.js" as History
 
 ShellRoot {
     id: host
     property int reads: 0
     property int phase: 0
     property int ticks: 0
+    property var selfBank: History.create()
+    property var selfAccounting: History.createSelfAccounting()
+    property var selfIntervalBaseline: null
+    property var selfIntervalCurrent: null
+    property bool selfMounted: false
+    property int selfReads: 0
+    function readSelfAccounting() {
+        const result=History.resourceUsage(selfBank)
+        result.usage.observation=History.selfAccountingReport(selfAccounting)
+        selfIntervalCurrent={atMs:1000+1000*selfReads,observation:result.usage.observation}
+        selfReads++
+        History.accountRead(selfAccounting,0,2)
+        return result
+    }
     function check(ok, message) {
         if (!ok) {
             console.error("TOMOGRAPH_NATIVE_FAIL " + message)
@@ -48,7 +63,7 @@ ShellRoot {
         return null
     }
     function activate(label) {
-        const button=findButton(pane,label)
+        const button=findButton(host.phase>=8 ? selfLoader.item : pane,label)
         if (!button) return false
         console.warn("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
@@ -60,8 +75,24 @@ ShellRoot {
         visible: true
         width: 560
         height: 460
+        Loader {
+            id: selfLoader
+            anchors.fill: parent
+            active: host.selfMounted
+            sourceComponent: Widgets.TomographResourcePane {
+                selfView: true
+                subjectLocked: true
+                selfReader: function() { return host.readSelfAccounting() }
+                selfIntervalReport: History.selfInterval(host.selfIntervalBaseline,host.selfIntervalCurrent)
+                selfBaselineTime: host.selfIntervalBaseline ? String(host.selfIntervalBaseline.atMs) : ""
+                selfCanSetBaseline: !!host.selfIntervalCurrent
+                onSelfBaselineRequested: host.selfIntervalBaseline=host.selfIntervalCurrent
+                onSelfBaselineCleared: host.selfIntervalBaseline=null
+            }
+        }
         Widgets.TomographTelemetryResourcePane {
             id: pane
+            visible: host.phase<8
             anchors.fill: parent
             reader: function() { return host.report() }
         }
@@ -111,6 +142,47 @@ ShellRoot {
                 return
             case 7:
                 if (!host.check(pane.viewMode==="overview" && pane.overviewRows.length===6 && host.reads===2,"return to overview")) return
+                host.selfMounted=true
+                host.phase=8
+                return
+            case 8:
+                if (!selfLoader.item) return
+                if (!host.check(host.selfReads===0,"self mount without read")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                if (!host.check(host.selfReads===1 && selfLoader.item.selfSnapshot.status==="observed","self manual read")) return
+                host.phase=9
+                return
+            case 9:
+                if (!host.activate("SET BASELINE")) return
+                if (!host.check(host.selfIntervalBaseline!==null && host.selfReads===1,"self baseline capture")) return
+                host.selfMounted=false
+                host.phase=10
+                return
+            case 10:
+                if (selfLoader.item) return
+                if (!host.check(host.selfIntervalBaseline!==null,"baseline survives pane destruction")) return
+                History.append(host.selfBank,"soundBusy",true,1500)
+                History.accountReport(host.selfAccounting,true,0,3)
+                History.accountElapsed(host.selfAccounting.projectionTiming,0,4)
+                host.selfMounted=true
+                host.phase=11
+                return
+            case 11:
+                if (!selfLoader.item) return
+                if (!host.check(host.selfReads===1 && selfLoader.item.selfBaselineTime==="1000","baseline restored without read")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                host.phase=12
+                return
+            case 12: {
+                const result=selfLoader.item.selfIntervalReport
+                if (!host.check(result.status==="observed" && result.elapsedMs===1000 && result.counts.reports===1 && result.counts.reads===1,"self interval counts")) return
+                if (!host.check(result.rows[2].totalMs===4 && result.rows[2].rate===1 && result.rows[4].totalMs===null,"self interval timing")) return
+                if (!host.activate("CLEAR")) return
+                host.phase=13
+                return
+            }
+            case 13:
+                if (!host.check(host.selfIntervalBaseline===null && host.selfReads===2 && selfLoader.item.selfIntervalReport.status==="no-pair","self clear without read")) return
                 console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
@@ -124,9 +196,10 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copytree(ROOT/"components", base/"components")
     (base/"widgets").mkdir()
     (base/"services/tomograph").mkdir(parents=True)
-    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml"):
+    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
         shutil.copyfile(ROOT/"widgets"/name, base/"widgets"/name)
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
+    shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
     qml = base/"smoke.qml"
     qml.write_text(SCENE)
     env = os.environ.copy()
@@ -143,6 +216,8 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     expected_steps = ("phase=0 button=READ ACCOUNTING", "phase=1 button=DETAIL",
                       "phase=2 button=INTERVAL", "phase=3 button=SET BASELINE",
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
-                      "phase=6 button=OVERVIEW")
+                      "phase=6 button=OVERVIEW", "phase=8 button=READ ACCOUNTING",
+                      "phase=9 button=SET BASELINE", "phase=11 button=READ ACCOUNTING",
+                      "phase=12 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

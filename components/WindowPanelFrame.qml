@@ -22,6 +22,9 @@ Item {
     property string widgetHeading: widgetName + " //"
     // Optional owner-supplied visual fragments; no additional action authority.
     property Component managedHeaderIdentity
+    property Component managedHeaderTitle
+    readonly property bool managedTitleInteractionAvailable: managed && visible
+        && !!managedChrome.item && managedChrome.item.titleInteractionAvailable
     property Component managedHeaderExtras
     property Item managedHeaderExtrasItem
     readonly property Item managedHeaderExtrasHost: managedChrome.item ? managedChrome.item.extrasItem : null
@@ -130,6 +133,7 @@ Item {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
                 identityComponent: panelFrame.managedHeaderIdentity
+                titleComponent: panelFrame.managedHeaderTitle
                 extrasComponent: panelFrame.managedHeaderExtras
                 externalExtras: panelFrame.managedHeaderExtrasItem
                 headingColor: panelFrame.managedHeadingColor

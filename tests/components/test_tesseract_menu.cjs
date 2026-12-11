@@ -282,3 +282,27 @@ test("DW7d observation is opt-in and cannot issue requests from closed, busy or 
         assert.equal(calls-before,expected?1:0);
     }
 });
+
+
+test("DW7d.2 optional title replaces only the allocated heading and adds no move authority",()=>{
+    const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    assert.match(f,/property Component managedHeaderTitle/);
+    assert.match(f,/titleComponent: panelFrame.managedHeaderTitle/);
+    assert.match(f,/managedTitleInteractionAvailable: managed && visible\s*&& !!managedChrome.item && managedChrome.item.titleInteractionAvailable/);
+    assert.match(c,/property Component titleComponent/);
+    assert.match(c,/id: defaultHeading\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
+    assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
+    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !soul.informationOpen\s*&& titleSlot.visible && titleSlot.width > 0/);
+    assert.doesNotMatch(c,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
+    assert.doesNotMatch(f,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
+    const expr=c.match(/readonly property bool titleInteractionAvailable: ([\s\S]*?)\n    property Component extrasComponent/);
+    assert.ok(expr,"actual title gate expression");
+    const fn=new Function("contextActive","geometryReady","positionSupported","positionAvailable","positionLocked","tesseractOpen","prismOpen","soul","titleSlot","return !!("+expr[1]+")");
+    for(let bits=0;bits<512;bits++){
+        const b=Array.from({length:9},(_,i)=>!!(bits&(1<<i)));
+        for(const width of [0,64,180]){
+            const expected=b[0]&&b[1]&&b[2]&&b[3]&&!b[4]&&!b[5]&&!b[6]&&!b[7]&&b[8]&&width>0;
+            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width}),expected);
+        }
+    }
+});

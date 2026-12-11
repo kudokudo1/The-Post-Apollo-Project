@@ -6,6 +6,12 @@ import "TaskHierarchyPreviewPolicyR3d1.js" as Navigation
 FocusScope {
     id: root
     property var rows: []
+    property var overallProgress: null
+    property var projectProgress: []
+    readonly property var selectedProjectProgress: {
+        const row = rows.find(r=>r.id===selectedId)
+        return row ? projectProgress.find(p=>p.id===row.projectId) || null : null
+    }
     property var collapsedIds: []
     property string selectedId: ""
     readonly property var visibleRows: Navigation.visibleRows(rows, collapsedIds)
@@ -64,10 +70,35 @@ FocusScope {
         font.pixelSize: 12
         elide: Text.ElideRight
     }
+    Column {
+        id: summary
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 8
+        anchors.rightMargin: 20
+        spacing: 2
+        TaskHierarchyProgressR3e {
+            objectName: "workspaceProgress"
+            width: parent.width
+            height: visible ? 18 : 0
+            visible: root.overallProgress !== null
+            progress: root.overallProgress
+            caption: "WORKSPACE"
+        }
+        TaskHierarchyProgressR3e {
+            objectName: "projectProgress"
+            width: parent.width
+            height: visible ? 18 : 0
+            visible: root.selectedProjectProgress !== null
+            progress: root.selectedProjectProgress
+            caption: root.selectedProjectProgress ? root.selectedProjectProgress.name : ""
+        }
+    }
     ListView {
         id: list
         objectName: "hierarchyList"
-        anchors.top: header.bottom
+        anchors.top: summary.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -80,7 +111,8 @@ FocusScope {
             id: slot
             required property var modelData
             width: list.width
-            height: 30
+            height: hasProgress ? 48 : 30
+            readonly property bool hasProgress: !!modelData.progress
             readonly property bool expandable: Navigation.hasChildren(root.rows, modelData.id)
             readonly property int indent: Math.min(modelData.depth * 12, Math.max(0, width - 112))
             ActionButton {
@@ -89,7 +121,7 @@ FocusScope {
                 x: 8 + slot.indent
                 width: 24
                 height: 26
-                anchors.verticalCenter: parent.verticalCenter
+                y: 2
                 label: root.collapsedIds.indexOf(slot.modelData.id) >= 0 ? "+" : "−"
                 accentColor: Colors.yellow
                 contentPadding: 2
@@ -102,7 +134,7 @@ FocusScope {
                 x: expand.x + expand.width + 4
                 width: Math.max(0, slot.width - x - 8)
                 height: 26
-                anchors.verticalCenter: parent.verticalCenter
+                y: 2
                 label: (slot.modelData.kind === "bucket" ? "□ " : slot.expandable ? "◇ " : "· ")
                        + String(slot.modelData.title || slot.modelData.id)
                 accentColor: slot.modelData.kind === "bucket" ? Colors.magenta : Colors.cyan
@@ -110,6 +142,15 @@ FocusScope {
                 labelHorizontalAlignment: Text.AlignLeft
                 labelPixelSize: 11
                 onLeftClicked: { root.forceActiveFocus(); root.select(slot.modelData.id) }
+            }
+            TaskHierarchyProgressR3e {
+                objectName: "progress-" + slot.modelData.id
+                x: expand.x + expand.width + 4
+                y: 29
+                width: Math.max(0,slot.width-x-8)
+                height: 16
+                visible: slot.hasProgress
+                progress: slot.modelData.progress || null
             }
             Rectangle {
                 anchors.bottom: parent.bottom

@@ -434,3 +434,32 @@ test("TM7i interval pane does not shadow QQuickItem final baseline property",()=
     assert.match(pane,/onBaselineRequested: root\.accountingBaseline=root\.accountingCurrent/);
     assert.match(pane,/onClearRequested: root\.accountingBaseline=null/);
 });
+
+test("TM7j self accounting retains scalar observation evidence without mutating prior snapshots",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
+    const a=context.createSelfAccounting();
+    context.accountReport(a,true,100,104);
+    context.accountReport(a,false,105,107);
+    context.accountReport(a,false,110,109);
+    const first=context.selfAccountingReport(a);
+    assert.equal(first.reports,3);
+    assert.equal(first.accepted,1);
+    assert.equal(first.ignored,2);
+    assert.equal(first.reportTiming.count,2);
+    assert.equal(first.reportTiming.totalMs,6);
+    assert.equal(first.reportTiming.maxMs,4);
+    assert.equal(first.reportTiming.lastMs,null);
+    assert.equal(first.reportTiming.clockRejects,1);
+    context.accountRead(a,120,123);
+    const second=context.selfAccountingReport(a);
+    assert.equal(first.reads,0);
+    assert.equal(first.readTiming.count,0);
+    assert.equal(second.reads,1);
+    assert.equal(second.readTiming.totalMs,3);
+    context.accountRead(a,130,130);
+    assert.equal(context.selfAccountingReport(a).readTiming.count,2);
+    assert.equal(second.readTiming.count,1);
+    assert.match(read("widgets/TomographW.qml"),/History\.accountReport\(selfAccounting,accepted,startedMs,Date.now\(\)\)/);
+    assert.match(read("widgets/TomographW.qml"),/selfReader: function\(\) \{ return root.readSelfAccounting\(\); \}/);
+});

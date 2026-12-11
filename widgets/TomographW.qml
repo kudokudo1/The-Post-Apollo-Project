@@ -201,15 +201,33 @@ PanelWindow {
         if (selectedEvent && !History.matches(selectedEvent,filter)) selectedEvent=null;
         selectionExpired=false;
     }
+    property var selfAccounting: null
     function recordActivity(id, value) {
-        if (activityBank && History.append(activityBank, id, value, Date.now())) {
-            historyCount = activityBank.size;
-            historySequence = activityBank.sequence;
-            if (selectedEvent && selectedEvent.sequence < oldestSequence) {
-                selectedEvent = null;
-                selectionExpired = true;
+        if (!activityBank || !selfAccounting) return;
+        const startedMs=Date.now();
+        let accepted=false;
+        try {
+            accepted=History.append(activityBank,id,value,startedMs);
+            if (accepted) {
+                historyCount = activityBank.size;
+                historySequence = activityBank.sequence;
+                if (selectedEvent && selectedEvent.sequence < oldestSequence) {
+                    selectedEvent = null;
+                    selectionExpired = true;
+                }
             }
+        } finally {
+            History.accountReport(selfAccounting,accepted,startedMs,Date.now());
         }
+    }
+    function readSelfAccounting() {
+        const startedMs=Date.now();
+        const result=History.resourceUsage(activityBank);
+        if (!selfAccounting || !result.usage) return result;
+        // Include previous completed reads only; no recursive accounting.
+        result.usage.observation=History.selfAccountingReport(selfAccounting);
+        History.accountRead(selfAccounting,startedMs,Date.now());
+        return result;
     }
     function selectHistoryGroup(group) {
         selectedEvent = activityBank ? History.filteredGroup(activityBank, group, historyFilter) : null;
@@ -225,6 +243,7 @@ PanelWindow {
     }
     Component.onCompleted: {
         Qt.callLater(root.recoverGeometry);
+        selfAccounting = History.createSelfAccounting();
         activityBank = History.create();
         recordActivity("voiceState", root.voiceState);
         recordActivity("voiceBusy", root.voiceBusy);
@@ -464,7 +483,7 @@ PanelWindow {
                             detailReader: root.detailResourceReader
                             selfView: root.selectedServiceId === "tomograph-self"
                             subjectLocked: true
-                            selfReader: function() { return History.resourceUsage(root.activityBank); }
+                            selfReader: function() { return root.readSelfAccounting(); }
                         }
                     }
                     Loader {

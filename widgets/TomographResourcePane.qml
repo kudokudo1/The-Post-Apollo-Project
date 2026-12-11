@@ -280,6 +280,57 @@ Item {
                 }
                 GohuText {
                     width: parent.width
+                    text: "OBSERVATION OVERHEAD // OWNER LIFETIME"
+                    color: Colors.magenta
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                Repeater {
+                    model: ["reports","accepted","ignored","reads"]
+                    delegate: GohuText {
+                        required property string modelData
+                        width: selfContents.width
+                        readonly property var evidence: root.selfUsage ? root.selfUsage.observation : null
+                        text: (modelData==="reads"?"PREVIOUS SELF READS":modelData.toUpperCase())+" // "+(evidence?evidence[modelData]:"--")
+                        color: Colors.cyan
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Repeater {
+                    model: ["reportTiming","readTiming"]
+                    delegate: Column {
+                        id: timingRow
+                        required property string modelData
+                        readonly property var evidence: root.selfUsage ? root.selfUsage.observation : null
+                        readonly property var timing: evidence ? evidence[modelData] : null
+                        width: selfContents.width
+                        spacing: 2
+                        GohuText {
+                            width: parent.width
+                            text: (timingRow.modelData==="reportTiming"?"REPORT HANDLER":"SELF REPORT BUILD")+" // LAST "+(!timingRow.timing||timingRow.timing.lastMs===null?"--":timingRow.timing.lastMs)+" / AVG "+(timingRow.timing&&timingRow.timing.count?(timingRow.timing.totalMs/timingRow.timing.count).toFixed(1):"--")+" / MAX "+(!timingRow.timing||timingRow.timing.maxMs===null?"--":timingRow.timing.maxMs)+" ms"
+                            color: Colors.white
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        GohuText {
+                            width: parent.width
+                            text: "TOTAL "+(!timingRow.timing||!timingRow.timing.count?"--":timingRow.timing.totalMs)+" ms / TIMED "+(timingRow.timing?timingRow.timing.count:"--")+" / CLOCK REJECTS "+(timingRow.timing?timingRow.timing.clockRejects:"--")
+                            color: Colors.white
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                GohuText {
+                    width: parent.width
+                    text: "WALL-CLOCK ESTIMATES // PREVIOUS COMPLETED SELF READS ONLY; EXCLUDES DEFERRED PAINT AND OTHER PANELS"
+                    color: Colors.white
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+                GohuText {
+                    width: parent.width
                     text: "SESSION-LOCAL BANK ONLY // NOT TOTAL WIDGET MEMORY"
                     color: Colors.white
                     font.pixelSize: 10

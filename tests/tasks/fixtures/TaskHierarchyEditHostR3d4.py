@@ -23,14 +23,31 @@ class Host:
         for p in s["placements"]:
             groups.setdefault((nodes[p["id"]][0],p["parentId"]),[]).append(p)
         rows=[]
+        def progress(done,total):
+            return {"done":done,"total":total,"percent":done*100/total if total else None,
+                    "complete":total>0 and done==total}
         def visit(p,depth):
             ident=p["id"];pid,kind=nodes[ident]
-            rows.append({**p,"kind":kind,"projectId":pid,"depth":depth,
-                         "title":records[ident]["title"],"done":records[ident].get("done",False)})
-            for c in sorted(groups.get((pid,ident),[]),key=lambda x:x["position"]):visit(c,depth+1)
-        for pid in [None]+[p["id"] for p in s["model"]["projects"]]:
-            for p in sorted(groups.get((pid,None),[]),key=lambda x:x["position"]):visit(p,0)
-        return {"revision":s["revision"],"digest":result["digest"],"rows":rows,"writeReady":False}
+            row={**p,"kind":kind,"projectId":pid,"depth":depth,
+                 "title":records[ident]["title"],"done":records[ident].get("done",False)}
+            rows.append(row)
+            children=sorted(groups.get((pid,ident),[]),key=lambda x:x["position"])
+            done=total=0
+            if kind=="task" and not children:
+                done=int(row["done"]);total=1
+            for child in children:
+                d,t=visit(child,depth+1);done+=d;total+=t
+            row["progress"]=progress(done,total)
+            return done,total
+        summaries=[];done=total=0
+        for project in [{"id":None,"name":"UNASSIGNED"}]+s["model"]["projects"]:
+            pid=project["id"];pd=pt=0
+            for p in sorted(groups.get((pid,None),[]),key=lambda x:x["position"]):
+                d,t=visit(p,0);pd+=d;pt+=t
+            summaries.append({"id":pid,"name":project["name"],**progress(pd,pt)})
+            done+=pd;total+=pt
+        return {"revision":s["revision"],"digest":result["digest"],"rows":rows,
+                "projects":summaries,"overall":progress(done,total),"writeReady":False}
     def review(self, proposal):
         self.pending=None
         snap=self.snapshot()

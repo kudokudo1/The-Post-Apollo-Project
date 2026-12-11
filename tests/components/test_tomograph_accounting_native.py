@@ -50,7 +50,7 @@ ShellRoot {
     function activate(label) {
         const button=findButton(pane,label)
         if (!button) return false
-        console.log("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
+        console.warn("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
         // The pane handlers ignore event data; invoke the real signal with null.
         button.leftClicked(null)
@@ -111,7 +111,7 @@ ShellRoot {
                 return
             case 7:
                 if (!host.check(pane.viewMode==="overview" && pane.overviewRows.length===6 && host.reads===2,"return to overview")) return
-                console.log("TOMOGRAPH_NATIVE_PASS")
+                console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
             }
@@ -134,11 +134,15 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
         d = base/key
         d.mkdir(mode=0o700)
         env[key] = str(d)
-    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QT_LOGGING_RULES="*.debug=false;qt.qml.*.debug=false", QS_DISABLE_FILE_WATCHER="1",
+    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QS_DISABLE_FILE_WATCHER="1",
                WAYLAND_DISPLAY="", DISPLAY="")
     result = subprocess.run(["qs","-p",str(qml),"--no-color"], cwd=base, env=env,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=25)
     print("Quickshell return code:", result.returncode, flush=True)
     print(result.stdout, flush=True)
-    if result.returncode or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
+    expected_steps = ("phase=0 button=READ ACCOUNTING", "phase=1 button=DETAIL",
+                      "phase=2 button=INTERVAL", "phase=3 button=SET BASELINE",
+                      "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
+                      "phase=6 button=OVERVIEW")
+    if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

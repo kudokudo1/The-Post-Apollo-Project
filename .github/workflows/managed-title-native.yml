@@ -19,7 +19,7 @@ jobs:
         run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon git python3
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon git python3 dejavu-sans-fonts fontconfig
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -33,13 +33,19 @@ jobs:
           cp -a components assets services widgets "$work/scene/"
           cp tests/fixtures/ManagedTitleNative.qml "$work/scene/shell.qml"
           export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
-          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_LOGGING_RULES=qml.debug=true
+          # Match the existing native Prism Canvas probe's software backend.
+          # Basic rendering keeps Canvas.Immediate on the GUI thread.
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          fc-match 'DejaVu Sans'
           timeout --kill-after=3s 30s xvfb-run -a quickshell --no-color -p "$work/scene/shell.qml" 2>&1 | tee "$work/native.log"
           python3 - "$work/native.log" <<'PY'
           import sys
           from pathlib import Path
           log = Path(sys.argv[1]).read_text(errors="replace")
           assert log.count("MANAGED_TITLE_NATIVE_PASS") == 1
+          import re
+          phases = re.findall(r"MANAGED_TITLE_NATIVE_PHASE_COMPLETED (\d+)\b", log)
+          assert phases == [str(n) for n in range(13)], phases
           for marker in ("MANAGED_TITLE_NATIVE_FAIL", "ReferenceError:", "TypeError:", "SyntaxError:", "Binding loop detected", "Failed to load configuration"):
               assert marker not in log, marker
           PY

@@ -12,6 +12,8 @@ ShellRoot {
         color: Colors.black
         property int stage: 0
         property int attempts: 0
+        property int lastReportedStage: -1
+        onStageChanged: console.info("MANAGED_TITLE_NATIVE_PHASE_COMPLETED " + (stage - 1))
         property real standardWidth: 0
         property real standardX: 0
         function find(item, name) {
@@ -41,6 +43,9 @@ ShellRoot {
                     anchors.fill: parent
                     text: "PROJECTOR // FIXTURE"
                     color: Colors.white
+                    // The disposable runner installs this exact family.
+                    // The title slot still exercises the real PrismTextGlow.
+                    font.family: "DejaVu Sans"
                     font.bold: true
                     font.pixelSize: 17
                     elide: Text.ElideRight
@@ -81,7 +86,15 @@ ShellRoot {
             repeat: true
             running: true
             onTriggered: {
-                if (++lab.attempts > 60) { lab.require(false,"bounded initialization"); return; }
+                if (++lab.attempts > 60) {
+                    lab.require(false,"bounded initialization at phase " + lab.stage);
+                    return;
+                }
+                if (lab.lastReportedStage !== lab.stage) {
+                    lab.lastReportedStage = lab.stage;
+                    console.info("MANAGED_TITLE_NATIVE_PHASE_BEGIN " + lab.stage);
+                }
+                try {
                 const chrome = frame.managedChrome.item;
                 const ordinary = lab.find(chrome,"managedDefaultHeading");
                 const slot = lab.find(chrome,"managedTitleSlot");
@@ -93,7 +106,9 @@ ShellRoot {
                                      "legacy heading and no custom instances")) return;
                     lab.standardWidth = ordinary.width;
                     lab.standardX = ordinary.x;
+                    console.info("MANAGED_TITLE_NATIVE_LOAD_BEGIN");
                     frame.managedHeaderTitle = artwork;
+                    console.info("MANAGED_TITLE_NATIVE_LOAD_RETURNED");
                     lab.stage++;
                 } else if (lab.stage === 1) {
                     if (!gesture || slot.status !== Loader.Ready) return;
@@ -106,12 +121,16 @@ ShellRoot {
                 } else if (lab.stage === 2) {
                     if (!lab.require(!gesture.enabled,"position lock disables owner gesture")) return;
                     frame.positionLocked = false;
+                    console.info("MANAGED_TITLE_NATIVE_TESSERACT_BEGIN");
                     chrome.tesseractOpen = true;
+                    console.info("MANAGED_TITLE_NATIVE_TESSERACT_RETURNED");
                     lab.stage++;
                 } else if (lab.stage === 3) {
                     if (!lab.require(!gesture.enabled,"Tesseract disables owner gesture")) return;
                     chrome.dismissMenus();
+                    console.info("MANAGED_TITLE_NATIVE_PRISM_BEGIN");
                     chrome.prismOpen = true;
+                    console.info("MANAGED_TITLE_NATIVE_PRISM_RETURNED");
                     lab.stage++;
                 } else if (lab.stage === 4) {
                     if (!lab.require(!gesture.enabled,"Prism disables owner gesture")) return;
@@ -180,9 +199,13 @@ ShellRoot {
                     if (!lab.require(frame.managedHeaderMinimumFits && slot.width >= 64
                                      && gesture.enabled && accessory.width === 94,
                                      "widening restores title and accessory")) return;
+                    console.info("MANAGED_TITLE_NATIVE_PHASE_COMPLETED 12");
                     console.info("MANAGED_TITLE_NATIVE_PASS");
                     clock.stop();
                     Qt.quit();
+                }
+                } catch (error) {
+                    lab.require(false, "phase " + lab.stage + " exception: " + String(error));
                 }
             }
         }

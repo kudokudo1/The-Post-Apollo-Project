@@ -20,6 +20,8 @@ Window {
         anchors.right: parent.right
         anchors.bottom: editor.top
         rows: root.snapshot.rows
+        overallProgress: root.snapshot.overall || null
+        projectProgress: root.snapshot.projects || []
     }
     Tasks.TaskHierarchyEditPaneR3d3 {
         id: editor

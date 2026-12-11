@@ -38,6 +38,10 @@ permissions:
 jobs:
   isolated-wayland-host:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        header: ["0", "1"]
     timeout-minutes: 20
     container:
       image: fedora:44
@@ -58,4 +62,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Actual ForestW on fresh private headless Wayland outputs
-        run: runuser -u forest-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true python3 -B "$GITHUB_WORKSPACE/tests/forest/test_ui1_native_host.py"
+        run: runuser -u forest-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true FOREST_MANAGED_HEADER_CANDIDATE=${{ matrix.header }} python3 -B "$GITHUB_WORKSPACE/tests/forest/test_ui1_native_host.py"

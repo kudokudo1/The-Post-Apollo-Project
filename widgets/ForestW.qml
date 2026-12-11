@@ -18,6 +18,9 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    // DW7f.1 construction-only candidate; production shell does not opt in.
+    // Not a runtime switch, admission grant, or conversation authority.
+    property bool managedHeaderCandidate: false
     // Explicit separate fixture host construction only; never a trust grant.
     // The normal shell leaves this false. No operator runtime toggle.
     property bool fixtureOnly: false
@@ -429,6 +432,23 @@ PanelWindow {
         frameWidth >= 800 ? 184 : frameWidth >= 680 ? 148 : 0
 
     function toggle() { menuOpen = !menuOpen; }
+    function requestHeaderRescan() {
+        if (!menuOpen || fixtureOnly || localInventory.scanning || modelResidency.scanning)
+            return false;
+        pendingModelScan = "";
+        lastScannedModel = "";
+        lastModelScanResult = "";
+        refreshLocalModelEvidence();
+        return true;
+    }
+    function requestHeaderSize(level) {
+        if (!menuOpen || !managedHeaderCandidate || typeof level !== "string"
+                || !/^[0-3]$/.test(level)) return false;
+        const index = Number(level);
+        if (index >= ForestSizing.stages.length) return false;
+        chassisLevel = index;
+        return true;
+    }
     function expandChassis() { chassisLevel = ForestSizing.step(chassisLevel, 1); }
     function collapseChassis() { chassisLevel = ForestSizing.step(chassisLevel, -1); }
 
@@ -466,6 +486,7 @@ PanelWindow {
 
     WindowPanelFrame {
         id: forestFrame
+        objectName: "forestWorkspaceFrame"
         anchors.fill: parent
         anchors.leftMargin: root.glowGutter
         anchors.rightMargin: root.glowGutter
@@ -480,7 +501,43 @@ PanelWindow {
         radius: 0
         glowColor: Colors.green
         glowVisible: root.menuOpen
+        // Existing body siblings and anchors remain intact. Only header
+        // presentation is opted in; no second SurfaceFrame or reparented body.
+        managed: root.managedHeaderCandidate
+        managedChrome.z: 10
+        widgetName: "FOREST"
+        widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
+        managedHeadingColor: Colors.magenta
+        managedDividerColor: Colors.green
+        managedHeaderTop: 11
+        managedDividerTopGap: 10
+        managedBodyGap: 0
+        managedPopupCompactTop: 56
+        managedHeaderTitleReserve: 64
+        managedHeaderExtras: root.managedHeaderCandidate ? forestCandidateExtras : null
+        managedCloseAccessibleName: "Close Forest workspace"
+        managedReloadAccessibleName: localInventory.scanning
+            ? "Forest model inventory scan in progress"
+            : "Rescan local Ollama model inventory (read-only)"
+        reloadSupported: true
+        reloadAvailable: root.menuOpen && !root.fixtureOnly && !localInventory.scanning && !modelResidency.scanning
+        currentSize: String(root.chassisLevel)
+        sizeOptions: [
+            { id: "0", label: "COMPACT" },
+            { id: "1", label: "TALL" },
+            { id: "2", label: "FULL HEIGHT" },
+            { id: "3", label: "FULL WIDTH" }
+        ]
+        soulExplanation: "Forest owns the AI workspace, Tree selection and local conversation presentation."
+        prismExplanation: "Forest uses green structural framing and magenta heading text. Model residency is an observation, not generation or access authority."
+        onManagedCloseRequested: if (root.managedHeaderCandidate) root.menuOpen = false
+        onManagedReloadRequested: if (root.managedHeaderCandidate) root.requestHeaderRescan()
+        onManagedSizeRequested: level => root.requestHeaderSize(level)
         Keys.onEscapePressed: function(event) {
+            if (root.managedHeaderCandidate && forestFrame.dismissMenus()) {
+                event.accepted = true;
+                return;
+            }
             if (root.modelPopupOpen)
                 root.modelPopupOpen = false;
             else if (root.diagnosticsOpen)
@@ -494,6 +551,8 @@ PanelWindow {
 
         Rectangle {
             id: header
+            objectName: "forestLegacyHeader"
+            visible: !root.managedHeaderCandidate
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -589,14 +648,7 @@ PanelWindow {
                     Accessible.name: localInventory.scanning
                         ? "Forest model inventory scan in progress"
                         : "Rescan local Ollama model inventory (read-only)"
-                    onReloadRequested: {
-                        if (!root.menuOpen || localInventory.scanning)
-                            return;
-                        root.pendingModelScan = "";
-                        root.lastScannedModel = "";
-                        root.lastModelScanResult = "";
-                        root.refreshLocalModelEvidence();
-                    }
+                    onReloadRequested: root.requestHeaderRescan()
                 }
 
                 // One last P0 /api/ps observation for selected Tree model.
@@ -661,6 +713,88 @@ PanelWindow {
                 anchors.right: parent.right
                 height: 1
                 color: Colors.green
+            }
+        }
+
+        Component {
+            id: forestCandidateExtras
+            Row {
+                objectName: "forestCandidateExtras"
+                spacing: 7
+                Rectangle {
+                    id: candidateWorkshopButton
+                    objectName: "forestCandidateWorkshop"
+                    enabled: !root.fixtureOnly
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 54
+                    height: 32
+                    color: root.workshopOpen ? Colors.yellow : Colors.black
+                    border.width: 1
+                    border.color: root.workshopOpen ? Colors.magenta : Colors.cyan
+                    Accessible.name: "Open Forest Workshop capability reference"
+                    GohuText {
+                        anchors.centerIn: parent
+                        text: "WORK"
+                        font.pixelSize: 10
+                        color: root.workshopOpen ? Colors.magenta : Colors.cyan
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.workshopOpen = !root.workshopOpen
+                    }
+                }
+                DiagnosticsDockButton {
+                    id: candidateDiagnosticsButton
+                    objectName: "forestCandidateDiagnostics"
+                    enabled: !root.fixtureOnly
+                    anchors.verticalCenter: parent.verticalCenter
+                    diagnosticsOpen: root.diagnosticsOpen
+                    onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen
+                }
+                    Rectangle {
+                    id: candidateLiveIndicator
+                    objectName: "forestCandidateResidency"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 60
+                    height: 25
+                    color: Colors.black
+                    border.width: 1
+                    readonly property color modelStatusColor:
+                        root.selectedModelLoadState === "LOADED" ? Colors.green
+                        : root.selectedModelLoadState === "NOT_LOADED"
+                            ? Colors.orange : Colors.cyan
+                    border.color: modelStatusColor
+                    Accessible.name: root.selectedLocalModel
+                        ? ("Selected model " + root.selectedLocalModel
+                            + " // " + root.selectedModelLoadState
+                            + " // P0 "
+                            + (modelResidency.status === "STALE" ? "STALE" :
+                               modelResidency.status === "OBSERVED"
+                                   ? "observed locally at " + modelResidency.lastObservedLocalTime
+                                   : "UNVERIFIED")
+                            + " // last Ollama residency scan, not active inference")
+                        : "No selected local model // model residency unknown"
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: candidateLiveIndicator.modelStatusColor
+                    }
+                    GohuText {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.selectedModelLoadState === "LOADED" ? "LOAD"
+                            : root.selectedModelLoadState === "NOT_LOADED" ? "IDLE" : "?"
+                        font.pixelSize: 11
+                        color: candidateLiveIndicator.modelStatusColor
+                    }
+                }
             }
         }
 

@@ -298,3 +298,28 @@ function paintFrame(model,id,width,height,selectedSequence) {
     }));
     return JSON.stringify({runs,marks});
 }
+
+ // Both snapshots belong to the same resident Tomograph owner.
+function selfInterval(before, after) {
+    const invalid=status=>({status:status,elapsedMs:null,rows:[]});
+    if(!before||!after||!before.observation||!after.observation)return invalid("no-pair");
+    const elapsed=after.atMs-before.atMs;
+    if(!Number.isSafeInteger(before.atMs)||!Number.isSafeInteger(after.atMs)||!Number.isSafeInteger(elapsed)||elapsed<=0)return invalid("invalid-clock");
+    const delta=(a,b,k)=>Number.isSafeInteger(a[k])&&Number.isSafeInteger(b[k])&&a[k]>=0&&b[k]>=a[k]?b[k]-a[k]:null;
+    const a=before.observation,b=after.observation;
+    const counts={};
+    for(const k of ["reports","accepted","ignored","reads"]) {
+        counts[k]=delta(a,b,k);
+        if(counts[k]===null)return invalid("counter-reset");
+    }
+    if(counts.accepted+counts.ignored!==counts.reports)return invalid("counter-reset");
+    const rows=[];
+    for(const k of ["reportTiming","readTiming","projectionTiming","frameTiming","paintTiming"]) {
+        const x=a[k],y=b[k];
+        if(!x||!y){rows.push({id:k,count:null,totalMs:null,clockRejects:null,rate:null});continue;}
+        const count=delta(x,y,"count"), total=delta(x,y,"totalMs"), rejects=delta(x,y,"clockRejects");
+        if(count===null||total===null||rejects===null||(count===0&&total!==0))return invalid("counter-reset");
+        rows.push({id:k,count:count,totalMs:count>0?total:null,clockRejects:rejects,rate:(count+rejects)*1000/elapsed});
+    }
+    return {status:"observed",elapsedMs:elapsed,counts:counts,rows:rows};
+}

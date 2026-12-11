@@ -11,15 +11,20 @@ Item {
     property var context: null
     property string action: ""
     property bool confirmed: false
+    property int destinationIndex: 0
+    property var parentDone: null
+    readonly property var destinations: Edit.destinations(rows, context)
     property var proposal: null
     readonly property var selection: Edit.view(rows, revision, selectedId)
     readonly property bool writeReady: false
     signal previewRequested(var request)
-    implicitHeight: 146
+    implicitHeight: 206
     function reset() {
         context = null
         action = ""
         confirmed = false
+        destinationIndex = 0
+        parentDone = null
         proposal = null
         titleInput.text = ""
     }
@@ -28,11 +33,12 @@ Item {
         reset()
         context = selection
         action = kind
-        if (kind === "renameBucket") titleInput.text = context.title
+        if (kind === "renameBucket" || kind === "renameTask") titleInput.text = context.title
     }
     function review() {
         if (!context || context.id !== selectedId) return
-        proposal = Edit.build(rows,revision,context,action,titleInput.text,confirmed)
+        proposal = Edit.build(rows,revision,context,action,titleInput.text,confirmed,
+            destinations.length > destinationIndex ? destinations[destinationIndex].id : undefined, parentDone)
         if (proposal.ok) previewRequested(proposal)
     }
     onSelectedIdChanged: reset()
@@ -56,7 +62,7 @@ Item {
                 model: [
                     {id:"createBucket",label:"BUCKET",color:Colors.green,enabled:root.selection && root.selection.canBucket},
                     {id:"create",label:"TASK",color:Colors.green,enabled:root.selection && root.selection.canTask},
-                    {id:"renameBucket",label:"RENAME",color:Colors.yellow,enabled:root.selection && root.selection.canRename},
+                    {id:root.selection && root.selection.canRenameTask ? "renameTask" : "renameBucket",label:"RENAME",color:Colors.yellow,enabled:root.selection && (root.selection.canRename || root.selection.canRenameTask)},
                     {id:"delete",label:"DELETE",color:Colors.red,enabled:root.selection && root.selection.canDelete}
                 ]
                 ActionButton {
@@ -73,10 +79,75 @@ Item {
                 }
             }
         }
+        Row {
+            width: parent.width
+            height: 26
+            spacing: 3
+            Repeater {
+                model: [
+                    {id:"move",label:"MOVE",enabled:!!root.selection},
+                    {id:"up",label:"↑",enabled:!!root.selection},
+                    {id:"down",label:"↓",enabled:!!root.selection},
+                    {id:"complete",label:root.selection && root.selection.done ? "REOPEN" : "DONE",enabled:root.selection && root.selection.canComplete},
+                    {id:"detachLastSubtask",label:"DETACH",enabled:root.selection && root.selection.canDetach}
+                ]
+                ActionButton {
+                    required property var modelData
+                    objectName: "edit-" + modelData.id
+                    width: Math.max(0,(parent.width-12)/5)
+                    height: 26
+                    label: modelData.label
+                    labelPixelSize: 9
+                    contentPadding: 2
+                    accentColor: modelData.id === "complete" ? Colors.green : Colors.yellow
+                    available: !!modelData.enabled
+                    selected: root.action === modelData.id
+                    onLeftClicked: root.begin(modelData.id)
+                }
+            }
+        }
+        Row {
+            width: parent.width
+            height: 26
+            visible: root.action === "move"
+            spacing: 3
+            ActionButton {
+                width: 26; height: 26; label: "‹"; accentColor: Colors.yellow
+                available: root.destinationIndex > 0
+                onLeftClicked: { root.destinationIndex--; root.proposal = null }
+            }
+            TaskGlowText {
+                width: Math.max(0,parent.width-58); height: 26
+                text: root.destinations.length ? root.destinations[root.destinationIndex].title
+                    + " // " + (root.destinations[root.destinationIndex].id || "ROOT") : "NO DESTINATION"
+                color: Colors.magenta; elide: Text.ElideRight
+            }
+            ActionButton {
+                width: 26; height: 26; label: "›"; accentColor: Colors.yellow
+                available: root.destinationIndex+1 < root.destinations.length
+                onLeftClicked: { root.destinationIndex++; root.proposal = null }
+            }
+        }
+        Row {
+            width: parent.width
+            height: 26
+            visible: root.action === "detachLastSubtask"
+            spacing: 4
+            ActionButton {
+                width: (parent.width-4)/2; height: 26; label: "PARENT OPEN"
+                accentColor: Colors.yellow; selected: root.parentDone === false
+                onLeftClicked: { root.parentDone = false; root.proposal = null }
+            }
+            ActionButton {
+                width: (parent.width-4)/2; height: 26; label: "PARENT DONE"
+                accentColor: Colors.green; selected: root.parentDone === true
+                onLeftClicked: { root.parentDone = true; root.proposal = null }
+            }
+        }
         Rectangle {
             width: parent.width
             height: 26
-            visible: root.context !== null && root.action !== "delete"
+            visible: root.context !== null && ["create","createBucket","renameTask","renameBucket"].indexOf(root.action)>=0
             color: Colors.black
             border.color: titleInput.activeFocus ? Colors.magenta : Colors.cyan
             TextInput {
@@ -102,8 +173,8 @@ Item {
             ActionButton {
                 width: Math.max(0,parent.width-116)
                 height: 26
-                visible: root.context !== null && (root.action === "delete" || (root.action === "create" && root.context.firstChild))
-                label: root.confirmed ? "CONFIRMED" : root.action === "delete" ? "CONFIRM DELETE" : "CONFIRM GROUP"
+                visible: root.context !== null && (root.action === "delete" || root.action === "detachLastSubtask" || (root.action === "create" && root.context.firstChild))
+                label: root.confirmed ? "CONFIRMED" : root.action === "delete" ? "CONFIRM DELETE" : root.action === "detachLastSubtask" ? "CONFIRM DETACH" : "CONFIRM GROUP"
                 accentColor: Colors.yellow
                 selected: root.confirmed
                 onLeftClicked: { root.confirmed = !root.confirmed; root.proposal = null }

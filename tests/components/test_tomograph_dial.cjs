@@ -400,3 +400,28 @@ test("TM7h overview compares six paths without fabricating missing timing",()=>{
     assert.equal(context.executionOverview({status:"not-read"}).length,0);
     assert.doesNotMatch(read("widgets/TomographExecutionOverview.qml"),/Timer\s*\{|Process\s*\{|readTelemetry\(/);
 });
+
+test("TM7i manual intervals require same owner lifetime and increasing time",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),context);
+    const make=(attempts,total,count,lifetime="a")=>{
+        const c={attempts,settled:attempts,successful:attempts,failed:0,expired:0,completionTiming:{count,totalMs:total,clockRejects:0}};
+        const u={accountingLifetime:lifetime,acquisitionCounts:{snapshot:c,mini:c,detail:c}};
+        return {status:"observed",usage:{primary:u,cpuDetail:u}};
+    };
+    const a={atMs:1000,snapshot:make(10,50,10)};
+    const b={atMs:3000,snapshot:make(14,80,14)};
+    let result=context.executionInterval(a,b);
+    assert.equal(result.elapsedMs,2000);
+    assert.equal(result.rows.length,6);
+    assert.equal(result.rows[0].attempts,4);
+    assert.equal(result.rows[0].attemptRate,2);
+    assert.equal(result.rows[0].handlerMs,30);
+    assert.equal(result.rows[0].handlerSamples,4);
+    assert.equal(context.executionInterval(a,a).status,"invalid-clock");
+    assert.equal(context.executionInterval(a,{atMs:3000,snapshot:make(14,80,14,"b")}).rows[0].status,"lifetime-unknown-or-changed");
+    assert.equal(context.executionInterval(a,{atMs:3000,snapshot:make(9,40,9)}).rows[0].status,"counter-reset");
+    assert.equal(context.executionInterval(a,{atMs:3000,snapshot:a.snapshot}).rows[0].handlerMs,null);
+    assert.equal(context.executionInterval(null,b).status,"no-pair");
+    assert.doesNotMatch(read("widgets/TomographExecutionInterval.qml"),/Timer\s*\{|Process\s*\{|readTelemetry\(/);
+});

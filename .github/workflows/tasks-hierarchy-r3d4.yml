@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/tasks/TaskHierarchyEdit*'
+      - 'widgets/tasks/TaskHierarchyPreview*'
+      - 'widgets/tasks/TaskHierarchyProgressR3e.qml'
       - 'tests/tasks/fixtures/TaskHierarchyEditHostR3d4.py'
       - 'tests/tasks/fixtures/HierarchyR3d4Harness.qml'
       - 'tests/tasks/test_task_hierarchy_edit_host_r3d4.py'

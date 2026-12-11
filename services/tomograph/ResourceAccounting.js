@@ -38,6 +38,7 @@ function normalizeTelemetry(result) {
         }
         if(typeof u.detailBaselinePresent!=="boolean")return unavailable;
         row.detailBaselinePresent=u.detailBaselinePresent;
+        row.accountingLifetime=typeof u.accountingLifetime==="string" && u.accountingLifetime.length>0 && u.accountingLifetime.length<=128 ? u.accountingLifetime : null;
         row.acquisitionCounts=null;
         if(u.acquisitionCounts!==undefined && u.acquisitionCounts!==null) {
             const counts={};
@@ -174,4 +175,42 @@ function executionOverview(snapshot, order) {
         if(b[key]===null && a[key]!==null)return -1;
         return a[key]===b[key] ? 0 : b[key]-a[key];
     });
+}
+
+ // Compare only normalized reports from the same ephemeral owner lifetime.
+function executionInterval(baseline, current) {
+    const invalid=status=>({status:status,elapsedMs:null,rows:[]});
+    if(!baseline || !current || !baseline.snapshot || !current.snapshot ||
+        baseline.snapshot.status!=="observed" || current.snapshot.status!=="observed")return invalid("no-pair");
+    const elapsed=current.atMs-baseline.atMs;
+    if(!Number.isSafeInteger(baseline.atMs)||!Number.isSafeInteger(current.atMs)||!Number.isSafeInteger(elapsed)||elapsed<=0)return invalid("invalid-clock");
+    const rows=[];
+    const delta=(a,b,key)=>Number.isSafeInteger(a[key]) && Number.isSafeInteger(b[key]) && b[key]>=a[key] ? b[key]-a[key] : null;
+    for(const id of ["primary","cpuDetail"]) {
+        const a=baseline.snapshot.usage[id], b=current.snapshot.usage[id];
+        const same=!!(a&&b&&a.accountingLifetime&&a.accountingLifetime===b.accountingLifetime);
+        for(const kind of ["snapshot","mini","detail"]) {
+            const x=a&&a.acquisitionCounts?a.acquisitionCounts[kind]:null;
+            const y=b&&b.acquisitionCounts?b.acquisitionCounts[kind]:null;
+            const row={id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),status:"unavailable",attempts:null,settled:null,attemptRate:null,handlerMs:null,handlerSamples:null,handlerRejected:null};
+            rows.push(row);
+            if(!same) {row.status="lifetime-unknown-or-changed";continue;}
+            if(!x||!y)continue;
+            const keys=["attempts","settled","successful","failed","expired"];
+            if(keys.some(k=>delta(x,y,k)===null)){row.status="counter-reset";continue;}
+            row.status="observed";
+            row.attempts=delta(x,y,"attempts");
+            row.settled=delta(x,y,"settled");
+            row.attemptRate=row.attempts*1000/elapsed;
+            const h=x.completionTiming,j=y.completionTiming;
+            if(!h||!j)continue;
+            const samples=delta(h,j,"count"), rejected=delta(h,j,"clockRejects"), total=delta(h,j,"totalMs");
+            if(samples===null||rejected===null||total===null)continue;
+            row.handlerSamples=samples;
+            row.handlerRejected=rejected;
+            // Zero samples is no measured duration, not evidence of zero work.
+            row.handlerMs=samples>0?total:null;
+        }
+    }
+    return {status:"observed",elapsedMs:elapsed,rows:rows};
 }

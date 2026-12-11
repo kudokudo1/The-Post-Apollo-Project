@@ -25,9 +25,9 @@ test("Tesseract menu inherits process-information chassis without invented state
     assert.match(m,/root.sizeRequested\(root.sizeOptions\[index\].id\)/);
     assert.match(m,/not connected for this widget yet/);
     assert.doesNotMatch(m,/\b(?:Process|FileView|PanelWindow)\s*\{/);
-    assert.match(p,/contextActive: root.menuOpen/);
-    assert.match(p,/selected: root.tesseractOpen/);
-    assert.match(p,/if \(!prismTesseractMenu.closeDescendant\(\)\) root.tesseractOpen = false/);
+    assert.match(p,/visible: root.menuOpen/);
+    assert.match(p,/readonly property bool tesseractOpen: prismFrame.managedManagementOpen/);
+    assert.match(p,/if \(!prismFrame.dismissMenus\(\) && !prismHelpContent.closeDescendant\(\)\)/);
     assert.match(p,/TasksChassisPolicy.levels.indexOf\(level\) >= 0/);
     assert.match(file("components/qmldir"),/TesseractMenu 1.0 TesseractMenu.qml/);
 });
@@ -60,8 +60,8 @@ test("nested menus load lazily, manage their immediate owner and fill that surfa
     assert.match(s,/sizeLevel === 2 \? availableHeight/);
     assert.match(m,/nestedLoader.item.closeDescendant\(\)/);
     assert.match(m,/onVisibleChanged: if \(!visible\) descendantOpen = false/);
-    assert.match(p,/hostWidth: prismFrame.width/);
-    assert.match(p,/hostHeight: prismFrame.height/);
+    assert.match(p,/width: root.frameWidth/);
+    assert.match(p,/height: root.frameHeight/);
 });
 
 test("position controls are opt-in and route only to the immediate owner",()=>{
@@ -74,10 +74,10 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
     assert.match(m,/label: "RESET TO DOCK"/);
     assert.doesNotMatch(m,/child\.position(?:Supported|Available|Requested|ResetRequested)/);
     assert.match(p,/positionSupported: true/);
-    assert.match(p,/positionAvailable: root.positionPresetAvailable/);
+    assert.match(p,/geometryArea: root.positionArea/);
     assert.match(p,/root.submitSpatial\("preset", \{/);
     assert.match(p,/target.ok && requestPosition\(target.x, target.y\)/);
-    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && !descendantOpen\) root.submitSpatial\("reset", \{\}\)/);
+    assert.match(p,/if \(prismFrame.managedManagementOwnerActive\) root.submitSpatial\("reset", \{\}\)/);
 });
 
 test("lock controls reflect owner state and leave nested management independent",()=>{
@@ -93,9 +93,9 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/lockSupported: true/);
     assert.match(p,/positionLocked: root.positionLocked/);
     assert.match(p,/dimensionLocked: root.dimensionLocked/);
-    assert.match(p,/if \(!descendantOpen\) root.setGeometryLocks\(lockPosition, lockDimensions\)/);
-    assert.match(p,/if \(!descendantOpen\) root.submitSpatial\("size", \{level: level\}\)/);
-    assert.match(p,/enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked/);
+    assert.match(p,/if \(prismFrame.managedManagementOwnerActive\) root.setGeometryLocks\(lockPosition, lockDimensions\)/);
+    assert.match(p,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
+    assert.match(p,/enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable/);
 });
 
 test("DW1 extends canonical frame and lazily composes shared controls",()=>{
@@ -264,7 +264,7 @@ test("DW7d observation is opt-in and cannot issue requests from closed, busy or 
     assert.match(m,/ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady/);
     assert.match(c,/onObservationRequested: if \(root.observationRequestAvailable\)\s*root.observationRequested\(\)/);
     assert.match(f,/onObservationRequested: panelFrame.requestObservation\(\)/);
-    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && ownerControlsActive\s*&& !observationBusy && root.outputObserver\)\s*root.outputObserver.refresh\(\)/);
+    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && prismFrame.managedManagementOwnerActive\s*&& !observationBusy && root.outputObserver\)\s*root.outputObserver.refresh\(\)/);
     const body=f.match(/function requestObservation\(\) \{([\s\S]*?)\n    \}/);
     assert.ok(body,"actual frame guard found");
     const run=new Function("managed","visible","geometryReady","observationSupported",

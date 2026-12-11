@@ -7,12 +7,18 @@ Item {
     property var reader: null
     property var snapshot: ({status:"not-read",usage:null})
     property string readTime: ""
-    property bool overviewMode: true
+    property string viewMode: "overview"
+    readonly property bool overviewMode: viewMode==="overview"
+    property var baseline: null
+    property var current: null
+    readonly property var intervalReport: viewMode==="interval" ? Accounting.executionInterval(baseline,current) : null
     property string overviewOrder: "handler"
     readonly property var overviewRows: overviewMode ? Accounting.executionOverview(snapshot,overviewOrder) : []
     function refresh() {
         snapshot=Accounting.readTelemetry(reader)
-        readTime=new Date().toLocaleTimeString()
+        const atMs=Date.now()
+        current={snapshot:snapshot,atMs:atMs}
+        readTime=new Date(atMs).toLocaleTimeString()
     }
     Column {
         id: header
@@ -50,16 +56,22 @@ Item {
             height: 26
             spacing: 4
             ActionButton {
-                width: (parent.width-4)/2; height: 26
+                width: (parent.width-8)/3; height: 26
                 label: "OVERVIEW"; selected: root.overviewMode
                 acceptedButtons: Qt.LeftButton
-                onLeftClicked: root.overviewMode=true
+                onLeftClicked: root.viewMode="overview"
             }
             ActionButton {
-                width: (parent.width-4)/2; height: 26
-                label: "DETAIL"; selected: !root.overviewMode
+                width: (parent.width-8)/3; height: 26
+                label: "DETAIL"; selected: root.viewMode==="detail"
                 acceptedButtons: Qt.LeftButton
-                onLeftClicked: root.overviewMode=false
+                onLeftClicked: root.viewMode="detail"
+            }
+            ActionButton {
+                width: (parent.width-8)/3; height: 26
+                label: "INTERVAL"; selected: root.viewMode==="interval"
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.viewMode="interval"
             }
         }
     }
@@ -76,12 +88,27 @@ Item {
             onOrderRequested: function(value) { root.overviewOrder=value }
         }
     }
+    Loader {
+        anchors.top: header.bottom
+        anchors.topMargin: 5
+        anchors.bottom: parent.bottom
+        width: parent.width
+        active: root.viewMode==="interval"
+        visible: active
+        sourceComponent: TomographExecutionInterval {
+            report: root.intervalReport
+            baselineTime: root.baseline ? new Date(root.baseline.atMs).toLocaleTimeString() : ""
+            canSetBaseline: !!root.current && root.current.snapshot.status==="observed"
+            onBaselineRequested: root.baseline=root.current
+            onClearRequested: root.baseline=null
+        }
+    }
     NeonScrollPaneV2 {
         anchors.top: header.bottom
         anchors.topMargin: 5
         anchors.bottom: parent.bottom
         width: parent.width
-        visible: !root.overviewMode
+        visible: root.viewMode==="detail"
         contentExtent: body.implicitHeight
         Column {
             id: body

@@ -31,7 +31,18 @@ class ForestLauncherContract(unittest.TestCase):
         chrome = (ROOT / "components/WidgetChrome.qml").read_text()
         self.assertIn("onCloseRequested: panelFrame.managedCloseRequested()", frame)
         self.assertIn("onCloseRequested: root.closeRequested()", chrome)
-        self.assertNotIn("CrossCloseButton {", text)
+        # Descendant surfaces retain their own close controls; only the
+        # workspace-level close is delegated to the shared header.
+        self.assertNotIn("onCloseRequested: root.menuOpen = false", text)
+        self.assertEqual(chrome.count("CrossCloseButton {"), 1)
+        import re
+        local_closes = re.findall(r"CrossCloseButton\s*\{\s*id:\s*(\w+)([^{}]*)\}", text)
+        self.assertEqual([name for name, _ in local_closes],
+                         ["closeModelPopupButton", "diagnosticsClose", "workshopClose"])
+        for (_, block), state in zip(local_closes,
+                                     ("modelPopupOpen", "diagnosticsOpen", "workshopOpen")):
+            self.assertIn("onCloseRequested: root." + state + " = false", block)
+            self.assertNotIn("root.menuOpen", block)
 
     def test_no_active_ai_or_host_mutation_in_scaffold(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()

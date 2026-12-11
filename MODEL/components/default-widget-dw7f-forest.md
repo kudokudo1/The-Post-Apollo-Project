@@ -15,3 +15,7 @@ Both native matrix jobs passed (150304306007 legacy, 150304306422 managed; run 4
 ## DW7f.2 C1 — final legacy assertion reconciliation
 
 At 5498ca55, 12/13 PR workflows passed, including Forest native host, shared native title, universal resize and Projector contracts. PR and push source jobs failed the same two legacy assertions (150343751431 and 150343713364): direct close signal and count of locally declared green horizontal dividers. Verify the full managed close and divider forwarding paths, retaining two local green horizontal dividers plus the single shared green header divider. No production or native fixture edits; source rerun required. Screen geometry remains deferred.
+
+## DW7f.2 C2 — scope close assertion to workspace
+
+C1 head a8e50a41 passed 12/13 workflows again. Both source jobs failed solely on the newly introduced blanket CrossCloseButton prohibition. Forest retains three legitimate descendant controls: model selector, diagnostics and Workshop. Assert their exact identities and respective local state callbacks, one shared workspace close, and no direct workspace close callback. Preflight against pinned actual source passed. No production changes; source rerun required.

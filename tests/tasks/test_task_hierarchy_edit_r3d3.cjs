@@ -28,3 +28,19 @@ test("stale revision and changed context refuse",()=>{
  const changed=rows.map(r=>r.id==="b1"?{...r,title:"Changed"}:r);
  assert.equal(c.build(changed,4,ctx,"create","X",true).reason,"STALE_CONTEXT");
 });
+
+test("remaining controls shape narrow operations and refuse invalid targets",()=>{
+ const ordered=rows.map((r,i)=>({...r,position:i===3?1:0,done:false}));
+ const build=(id,action,title="",confirmed=false,destination=undefined,parentDone=null)=>
+  c.build(ordered,4,c.view(ordered,4,id),action,title,confirmed,destination,parentDone);
+ assert.equal(build("t1","renameTask","Renamed").request.title,"Renamed");
+ assert.equal(build("t1","complete").reason,"ACTION_UNAVAILABLE");
+ assert.equal(build("t2","complete").request.done,true);
+ assert.equal(build("t2","detachLastSubtask","",true).reason,"CONFIRM_PARENT_STATE");
+ assert.equal(build("t2","detachLastSubtask","",true,undefined,false).request.parentDone,false);
+ assert.equal(build("t2","move","",false,"b2").reason,"INVALID_DESTINATION");
+ assert.equal(build("t1","move","",false,"t2").reason,"INVALID_DESTINATION");
+ assert.equal(build("t1","move","",false,"b2").request.parentId,"b2");
+ assert.equal(build("t1","down").request.position,1);
+ assert.equal(build("t1","up").reason,"INVALID_POSITION");
+});

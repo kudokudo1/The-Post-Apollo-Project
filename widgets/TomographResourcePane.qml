@@ -6,6 +6,11 @@ Item {
     id: root
     property var reader: null
     property var selfReader: null
+    property var selfIntervalReport: null
+    property string selfBaselineTime: ""
+    property bool selfCanSetBaseline: false
+    signal selfBaselineRequested()
+    signal selfBaselineCleared()
     property var detailReader: null
     property bool detailView: false
     property var detailSnapshot: ({status:"not-read",usage:null})
@@ -277,6 +282,79 @@ Item {
                     text: "HEAP BYTES // UNKNOWN"
                     color: Colors.white
                     font.pixelSize: 12
+                }
+                GohuText {
+                    width: parent.width
+                    text: "OBSERVATION INTERVAL"
+                    color: Colors.magenta
+                    font.pixelSize: 12
+                }
+                Row {
+                    width: parent.width
+                    height: 26
+                    spacing: 4
+                    ActionButton {
+                        width: (parent.width-4)/2; height: 26
+                        label: "SET BASELINE"
+                        available: root.selfCanSetBaseline
+                        acceptedButtons: Qt.LeftButton
+                        onLeftClicked: root.selfBaselineRequested()
+                    }
+                    ActionButton {
+                        width: (parent.width-4)/2; height: 26
+                        label: "CLEAR"
+                        available: root.selfBaselineTime!==""
+                        acceptedButtons: Qt.LeftButton
+                        onLeftClicked: root.selfBaselineCleared()
+                    }
+                }
+                GohuText {
+                    width: parent.width
+                    text: "BASELINE // "+(root.selfBaselineTime||"NOT SET")
+                    color: Colors.cyan
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                GohuText {
+                    width: parent.width
+                    readonly property var result: root.selfIntervalReport
+                    text: !result||result.status==="no-pair" ? "READ ACCOUNTING / SET BASELINE / READ AGAIN" :
+                        result.status==="invalid-clock" ? "NEED A LATER VALID READING" :
+                        result.status!=="observed" ? result.status.toUpperCase() :
+                        "WINDOW "+(result.elapsedMs/1000).toFixed(3)+" s // REPORTS "+result.counts.reports+" / ACCEPTED "+result.counts.accepted+" / IGNORED "+result.counts.ignored+" / SELF READS "+result.counts.reads
+                    color: Colors.white
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                Repeater {
+                    model: root.selfIntervalReport && root.selfIntervalReport.status==="observed" ? root.selfIntervalReport.rows : []
+                    delegate: Column {
+                        id: intervalRow
+                        required property var modelData
+                        width: selfContents.width
+                        spacing: 2
+                        GohuText {
+                            width: parent.width
+                            text: ({"reportTiming":"REPORT HANDLER","readTiming":"SELF REPORT BUILD","projectionTiming":"TIMELINE PROJECTION","frameTiming":"GRAPH FRAME BUILD","paintTiming":"EXPLICIT TRACE PAINT"})[intervalRow.modelData.id]
+                            color: Colors.magenta
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        GohuText {
+                            width: parent.width
+                            text: "TOTAL "+(intervalRow.modelData.totalMs===null?"--":intervalRow.modelData.totalMs)+" ms / TIMED "+(intervalRow.modelData.count===null?"--":intervalRow.modelData.count)+" / CLOCK REJECTS "+(intervalRow.modelData.clockRejects===null?"--":intervalRow.modelData.clockRejects)+" / CALLS/s "+(intervalRow.modelData.rate===null?"--":intervalRow.modelData.rate.toFixed(2))
+                            color: Colors.white
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                GohuText {
+                    width: parent.width
+                    text: "MANUAL WINDOW // BASELINE SURVIVES VIEW CHANGES; INCLUDES TRANSITIONS AND PRIOR COMPLETED READS. TIMINGS MAY OVERLAP, NOT CPU TIME."
+                    color: Colors.white
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
                 }
                 GohuText {
                     width: parent.width

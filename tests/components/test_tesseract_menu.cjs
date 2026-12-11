@@ -245,3 +245,40 @@ test("DW6c external header extras retain Finance owner-scoped diagnostics anchor
     assert.match(q,/onManagedReloadRequested: root.refreshFinanceVisibleSource\(\)/);
     assert.doesNotMatch(q,/\b(?:ResizeCubeButton|CrossCloseButton|ReloadButton|TesseractMenu)\s*\{/);
 });
+
+
+test("DW7d observation is opt-in and cannot issue requests from closed, busy or descendant contexts",()=>{
+    const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
+    const p=file("widgets/ProjectorW.qml"), m=file("components/TesseractMenu.qml");
+    for (const source of [f,c]) {
+        assert.match(source,/property bool observationSupported: false/);
+        assert.match(source,/property bool observationBusy: false/);
+        assert.match(source,/property string observationReadout: ""/);
+        assert.doesNotMatch(source,/\b(?:SwayOutputObserver|Process|Timer|FileView)\s*\{/);
+    }
+    for (const name of ["observationSupported","observationBusy","observationReadout"]) {
+        assert.match(f,new RegExp(name+": panelFrame\\."+name));
+        assert.match(c,new RegExp(name+": root\\."+name));
+    }
+    assert.match(c,/observationRequestAvailable: tesseract.ownerControlsActive\s*&& observationSupported && !observationBusy/);
+    assert.match(m,/ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady/);
+    assert.match(c,/onObservationRequested: if \(root.observationRequestAvailable\)\s*root.observationRequested\(\)/);
+    assert.match(f,/onObservationRequested: panelFrame.requestObservation\(\)/);
+    assert.match(p,/if \(root.menuOpen && root.tesseractOpen && ownerControlsActive\s*&& !observationBusy && root.outputObserver\)\s*root.outputObserver.refresh\(\)/);
+    const body=f.match(/function requestObservation\(\) \{([\s\S]*?)\n    \}/);
+    assert.ok(body,"actual frame guard found");
+    const run=new Function("managed","visible","geometryReady","observationSupported",
+        "observationBusy","managedChrome","managedObservationRequested",body[1]);
+    let calls=0;
+    for(const managed of [false,true])
+    for(const visible of [false,true])
+    for(const ready of [false,true])
+    for(const supported of [false,true])
+    for(const busy of [false,true])
+    for(const item of [null,{observationRequestAvailable:false},{observationRequestAvailable:true}]){
+        const expected=!!(managed && visible && ready && supported && !busy && item && item.observationRequestAvailable);
+        const before=calls;
+        assert.equal(run(managed,visible,ready,supported,busy,{item},()=>{calls++}),expected);
+        assert.equal(calls-before,expected?1:0);
+    }
+});

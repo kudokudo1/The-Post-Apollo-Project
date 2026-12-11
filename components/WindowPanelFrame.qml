@@ -36,6 +36,17 @@ Item {
     property bool reloadSupported: false
     property bool reloadAvailable: true
     property bool geometryReady: true
+    property bool observationSupported: false
+    property bool observationBusy: false
+    property string observationReadout: ""
+    signal managedObservationRequested()
+    function requestObservation() {
+        if (!managed || !visible || !geometryReady || !observationSupported
+                || observationBusy || !managedChrome.item
+                || !managedChrome.item.observationRequestAvailable) return false;
+        managedObservationRequested();
+        return true;
+    }
     property bool dimensionLocked: false
     property bool positionLocked: false
     property bool lockSupported: false
@@ -134,6 +145,10 @@ Item {
                 reloadSupported: panelFrame.reloadSupported
                 reloadAvailable: panelFrame.reloadAvailable
                 geometryReady: panelFrame.geometryReady
+                observationSupported: panelFrame.observationSupported
+                observationBusy: panelFrame.observationBusy
+                observationReadout: panelFrame.observationReadout
+                onObservationRequested: panelFrame.requestObservation()
                 dimensionLocked: panelFrame.dimensionLocked
                 positionLocked: panelFrame.positionLocked
                 lockSupported: panelFrame.lockSupported

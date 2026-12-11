@@ -298,7 +298,7 @@ Item {
                     }
                 }
                 Repeater {
-                    model: ["reportTiming","readTiming"]
+                    model: ["reportTiming","readTiming","projectionTiming","frameTiming","paintTiming"]
                     delegate: Column {
                         id: timingRow
                         required property string modelData
@@ -308,7 +308,7 @@ Item {
                         spacing: 2
                         GohuText {
                             width: parent.width
-                            text: (timingRow.modelData==="reportTiming"?"REPORT HANDLER":"SELF REPORT BUILD")+" // LAST "+(!timingRow.timing||timingRow.timing.lastMs===null?"--":timingRow.timing.lastMs)+" / AVG "+(timingRow.timing&&timingRow.timing.count?(timingRow.timing.totalMs/timingRow.timing.count).toFixed(1):"--")+" / MAX "+(!timingRow.timing||timingRow.timing.maxMs===null?"--":timingRow.timing.maxMs)+" ms"
+                            text: ({"reportTiming":"REPORT HANDLER","readTiming":"SELF REPORT BUILD","projectionTiming":"TIMELINE PROJECTION","frameTiming":"GRAPH FRAME BUILD","paintTiming":"EXPLICIT TRACE PAINT"})[timingRow.modelData]+" // LAST "+(!timingRow.timing||timingRow.timing.lastMs===null?"--":timingRow.timing.lastMs)+" / AVG "+(timingRow.timing&&timingRow.timing.count?(timingRow.timing.totalMs/timingRow.timing.count).toFixed(1):"--")+" / MAX "+(!timingRow.timing||timingRow.timing.maxMs===null?"--":timingRow.timing.maxMs)+" ms"
                             color: Colors.white
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -324,7 +324,7 @@ Item {
                 }
                 GohuText {
                     width: parent.width
-                    text: "WALL-CLOCK ESTIMATES // PREVIOUS COMPLETED SELF READS ONLY; EXCLUDES DEFERRED PAINT AND OTHER PANELS"
+                    text: "WALL-CLOCK ESTIMATES // PREVIOUS COMPLETED SELF READS ONLY; TRACE PAINT IS JS DRAW COMMAND TIME, NOT GPU OR COMPOSITOR TIME; OTHER PANELS EXCLUDED"
                     color: Colors.white
                     font.pixelSize: 10
                     wrapMode: Text.Wrap

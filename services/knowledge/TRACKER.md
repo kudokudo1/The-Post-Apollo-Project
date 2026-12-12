@@ -1,6 +1,6 @@
 # Knowledge integration // milestone tracker
 
-Updated 2026-12-12. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 7/15 milestones native-accepted or complete (46.7% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
+Updated 2026-12-12. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 8/15 milestones native-accepted or complete (53.3% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
 
 | ID | State | Scope / completion gate | Evidence / next |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Updated 2026-12-12. Status is evidence-based; completed means the stated milesto
 | K4a | COMPLETE (source audit) | Reconcile Notes, Projector/Prism/Soul/Atlas, Tomograph and shared components | Findings in PLAN; Forest/Trash follow-up source reviews recorded. |
 | K4b | COMPLETE (merged/CI) | Shared inert formatter; unchanged Notes limits/output, separate knowledge bound | [#3530](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3530), merge e839e992e2ec27bac8dc6a63b49ae462441c52ea; 3/3 workflows passed. No UI change. |
 | K4c | COMPLETE (native accepted; later CI green) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | [#3546](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3546), merged; native 6/6. Original CI 4/5; subsequent K4d.1 Soul contract green. Historical exception retained below. |
-| K4d | IN PROGRESS (K4d.1–3 accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 [#3583](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3583) and K4d.3 [#3588](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3588) merged, CI 5/5 each, combined native 6/6; K4d.4 [#3618](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3618) merged, CI 5/5, native acceptance pending; Projector repair accepted. Preserve full source, heading identity and query scope; no silent indexing. |
+| K4d | COMPLETE (K4d.1–4 native accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 [#3583](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3583) and K4d.3 [#3588](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3588) merged, CI 5/5 each, combined native 6/6; K4d.4 [#3618](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3618) merged, CI 5/5, native 6/6; Projector repair accepted. Preserve full source, heading identity and query scope; no silent indexing. |
 | K4e | PLANNED | Verified local SVG resolution | No arbitrary files/network; validate asset safety, identity and bounds. |
 | K5 | PLANNED | Shared owner-mediated knowledge retrieval service | Audit Forest/Connections contracts; explicit request lifecycle, cancellation, stale responses, access/retention/learning separation; no always-on poll. |
 | K6 | PLANNED | Tomograph observations | Coordinate owner, scalar state/history; measured resource evidence only. |
@@ -57,7 +57,13 @@ Outline: ATX headings, 512-row cap, exact raw source jumps. Search: explicit sco
 
 K4d.4 #3618 merged at `383c6a1802f6ee85ec41dc4786fe7852202916b5`, head `7b80f22ad6986038141e0f33d884084d2acdd271`, CI 5/5 successful. Native verification was interrupted by a blank Projector body after shared header enrollment #3621. Operator explicitly authorized incident repair. #3634 mounts existing Projector body in canonical managed host without shared component changes or reversal of header migration. Initial PR/push source contract runs each passed 55/56; corrected obsolete test_prism_index assertion rather than disabling tests. Repair merged at `e7080e71fa2ebf8489ffb803ac0f8cf7782b0a0d`, head `f1202c278037afb83c39033799a419bd649eceb3`, CI 6/6 successful, including [Projector contract](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48948295183), [Soul contract](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48948295207) and [Atlas](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48948295103).
 
-Operator native recovery 5/5 PASS on 2026-12-12: Projector contents visible, five main navigation modes work, Syntagma displays documents, Creator Soul displays artwork, Tesseract resizing works. Incident closed at operator verification level. K4d.4 reference-specific acceptance remains outstanding; do not infer it from successful recovery. No knowledge runtime changes in incident repair.
+Operator native recovery 5/5 PASS on 2026-12-12: Projector contents visible, five main navigation modes work, Syntagma displays documents, Creator Soul displays artwork, Tesseract resizing works. Incident closed at operator verification level. Reference-specific acceptance was independently reported afterward, as recorded below. No knowledge runtime changes in incident repair.
+
+## K4d.4 native acceptance
+
+Operator reported native 6/6 PASS on 2026-12-12: REFERENCE displays verified document locator; SELECT TO COPY permits copying; valid pasted reference reopens document; heading reference returns to exact source line; changing revision or blob causes refusal; existing search, outline and reading memory remain functional.
+
+PR #3618 CI evidence: [snapshot](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48766133476), [Soul](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48766133316), [Atlas](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48766133551), [grammar](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48766133379), [TASKS inventory](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/48766133315), all successful. All K4d substeps accepted. Reference locators do not grant authority or enroll future consumers; optional line identifies last explicit navigation target, not scroll position.
 
 ## Cross-system audit gates (not extra completed milestones)
 
@@ -76,4 +82,4 @@ Operator native recovery 5/5 PASS on 2026-12-12: Projector contents visible, fiv
 
 At every boundary: record IMPLEMENTATION, HOW TO USE, VERIFY, WATCH OUT FOR, CHECKLIST, NEXT, DECISIONS as applicable. Distinguish source readback, CI, native verification and operator acceptance. Recheck latest main, concurrent work, scope and canonical Syntagma instructions. Never infer Hospital registration or permission. Keep unfinished work visible.
 
-Next checkpoint: K4d.4 native reference verification, then K4e verified SVG assets. K4d.1–3 accepted; major milestone count remains 7/15 until K4d.4 completes. Documentation itself does not authorize additional integration or source mutation.
+Next checkpoint: K4e verified local SVG assets. K4d complete; 8/15 major milestones accepted or complete. Documentation itself does not authorize additional integration or source mutation.

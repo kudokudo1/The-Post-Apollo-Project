@@ -2,7 +2,6 @@
 import copy
 from TaskHierarchySqliteR3c2 import connect,load,read,validate,check,m10l,MAX_AUTHORITY_REVISION
 
-DDL="CREATE TABLE direct_history (singleton INTEGER PRIMARY KEY CHECK(singleton=1), anchor TEXT NOT NULL, undo_json TEXT NOT NULL, redo_json TEXT NOT NULL, digest TEXT NOT NULL)"
 LIMIT=50
 MAX_BYTES=16*1024*1024
 

@@ -62,7 +62,7 @@ function edit(s,id,action,value) {
 function rows(s,closed) {
     let out=[];
     function visit(n,d,hidden) {
-        let kids=children(s,n.id),row={...n,depth:d,hasChildren:kids.length>0,doneCount:0,total:0};
+        let kids=children(s,n.id),row=Object.assign({},n,{depth:d,hasChildren:kids.length>0,doneCount:0,total:0});
         if(!hidden)out.push(row);
         if(n.kind==="task"&&!kids.length){row.total=1;row.doneCount=n.done?1:0;}
         for(let k of kids){let c=visit(k,d+1,hidden||closed.includes(n.id));row.doneCount+=c.doneCount;row.total+=c.total;}

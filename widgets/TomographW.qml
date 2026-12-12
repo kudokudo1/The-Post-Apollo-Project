@@ -175,6 +175,10 @@ PanelWindow {
     property var resourceReader: null
     property var telemetryResourceReader: null
     property var systemResourceReader: null
+    property var spaceResourceReader: null
+    property var spaceLatestReading: null
+    property var spaceSavedReference: null
+    property var spaceLoading: null
     property var weatherResourceReader: null
     property var weatherLatestReading: null
     property var weatherSavedReference: null
@@ -291,6 +295,7 @@ PanelWindow {
         recordActivity("soundBusy", root.soundBusy);
         recordActivity("soundLoaded", root.soundLoaded);
         recordActivity("systemLoading", root.systemLoading);
+        recordActivity("spaceLoading",root.spaceLoading);
         recordActivity("weatherLoading",root.weatherLoading);
         recordActivity("weatherAqiLoading",root.weatherAqiLoading);
     }
@@ -327,6 +332,7 @@ PanelWindow {
     onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
     onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
     onSystemLoadingChanged: recordActivity("systemLoading",root.systemLoading)
+    onSpaceLoadingChanged: recordActivity("spaceLoading",root.spaceLoading)
     onWeatherLoadingChanged: recordActivity("weatherLoading",root.weatherLoading)
     onWeatherAqiLoadingChanged: recordActivity("weatherAqiLoading",root.weatherAqiLoading)
     property string selectedServiceId: ""
@@ -334,6 +340,7 @@ PanelWindow {
     readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
     readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
     function observationText(modelData) {
+        if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded);
@@ -550,10 +557,24 @@ PanelWindow {
                             onClearRequested: root.weatherSavedReference=null
                         }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: root.menuOpen && root.resourcesView && root.selectedServiceId === "space-service"
+                        visible: active
+                        sourceComponent: TomographWeatherResourcePane {
+                            spaceView: true
+                            reader: root.spaceResourceReader
+                            latestReading: root.spaceLatestReading
+                            savedReference: root.spaceSavedReference
+                            onCaptured: snapshot => root.spaceLatestReading=snapshot
+                            onBaselineRequested: root.spaceSavedReference=root.spaceLatestReading
+                            onClearRequested: root.spaceSavedReference=null
+                        }
+                    }
                     GohuText {
                         width: parent.width
-                        visible: root.resourcesView && root.selectedServiceId !== "weather-service" && root.selectedServiceId !== "system-telemetry" && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
-                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry, System Telemetry, Weather Service or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
+                        visible: root.resourcesView && root.selectedServiceId !== "space-service" && root.selectedServiceId !== "weather-service" && root.selectedServiceId !== "system-telemetry" && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
+                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry, System Telemetry, Weather Service, Space Weather or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
                         color: Colors.white
                         wrapMode: Text.Wrap
                     }

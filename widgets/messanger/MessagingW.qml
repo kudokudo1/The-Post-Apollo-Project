@@ -8,6 +8,7 @@ import "../publisher" as PublisherUi
 import qs.services.social
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
+import "SocialExternalHeaderPolicy.js" as HeaderPolicy
 
 PanelWindow {
     id: messagingWindow
@@ -56,7 +57,7 @@ PanelWindow {
         target: "messaging"
 
         function closeMenu(): void {
-            messagingWindow.menuOpen = false;
+            messagingWindow.requestSocialClose();
         }
 
         // Tray activation must enter the Social controller, not Vesktop's
@@ -217,6 +218,10 @@ PanelWindow {
 
                 try {
                     var packet = JSON.parse(raw);
+                    if (packet.event === "headerOwnerReply") {
+                        headerOwner.reply(packet);
+                        return;
+                    }
                     if (packet.event === "externalDiscordFocus")
                         messagingWindow.openDiscordFromExternal(Number(packet.conId));
                     else
@@ -236,6 +241,9 @@ PanelWindow {
             }
         }
 
+        onExited: function(exitCode,exitStatus) {
+            if (messagingWindow.headerBusy) headerOwner.invalidate("geometry helper exited");
+        }
         onStarted: {
             messagingWindow.configureGeometryHelper();
             messagingWindow.updateGeometryHelperMode();
@@ -346,6 +354,79 @@ PanelWindow {
     // ============================================================
 
     property bool menuOpen: false
+    // Explicit opt-in while actual desktop lifecycle is being accepted.
+    property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") === "1"
+    property var deferredHeaderAction: null
+    property double headerRequest: 0
+    property bool headerAttempted: false
+    property bool headerClosing: false
+    property bool headerContextReady: menuOpen && discordSelected && discordReady && discordDocked
+        && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
+        && !providerWebOpen && !providerDesktopManaged
+    readonly property bool externalHeaderVisible: headerContextReady && headerOwner.layout.state === "V2"
+    readonly property bool headerBusy: !headerOwner.maySwitch
+    onHeaderContextReadyChanged: {
+        if (!headerContextReady) {
+            if (!menuOpen && headerBusy) return;
+            headerAttempted = false;
+            if (headerBusy) headerOwner.invalidate("external context changed");
+        }
+    }
+
+    function afterHeader(action) {
+        if (!headerBusy) return false;
+        if (headerOwner.phase === "HOLD") return true;
+        if (deferredHeaderAction === null) deferredHeaderAction = action;
+        headerOwner.leave();
+        return true;
+    }
+
+    function requestSocialClose() {
+        if (afterHeader(function() { messagingWindow.menuOpen = false; })) return;
+        menuOpen = false;
+    }
+
+    function maybeStartExternalHeader(payload) {
+        if (!externalHeaderEnabled || !headerContextReady || headerAttempted || headerBusy
+                || payload.ownedLegacyState !== "OWNED") return;
+        const h=payload.social, g=payload.discord;
+        if (!h || !g || g.conId!==discordWindowConId || discordGap!==0) return;
+        const s={open:true,external:true,epoch:1,requestId:++headerRequest,
+            hostId:h.conId,guestId:g.conId,hostVisible:h.visible,guestVisible:g.visible,
+            hostShell:h.shell,guestShell:g.shell,rail:appSelectorWidth,inset:discordInset,
+            host:h.rect,guest:g.rect,requested:false,ack:null};
+        if (HeaderPolicy.layout(s).state!=="V1" || !HeaderPolicy.project(s.host,s.rail,s.inset,56)) return;
+        headerAttempted=true;
+        discordRaiseDelay.stop();
+        headerOwner.begin(s);
+    }
+
+    SocialExternalHeaderOwner {
+        id: headerOwner
+        deadlineMs: 3000
+        receiptLeaseMs: 800
+        onOperationRequested: function(op,e) {
+            if (!messagingWindow.sendGeometryHelper({op:"headerOwner",operation:op,envelope:e}))
+                invalidate("helper unavailable");
+        }
+        onRecoveryRequired: function(reason) {
+            console.warn("SOCIAL HEADER HOLD: "+reason);
+            messagingWindow.deferredHeaderAction=null;
+        }
+        onPhaseChanged: {
+            if (phase==="IDLE" && messagingWindow.deferredHeaderAction!==null) {
+                const action=messagingWindow.deferredHeaderAction;
+                messagingWindow.deferredHeaderAction=null;
+                Qt.callLater(action);
+            }
+        }
+    }
+    Timer {
+        interval: 150
+        repeat: true
+        running: headerOwner.phase==="ACTIVE"
+        onTriggered: headerOwner.requestHeartbeat()
+    }
     // Tab navigation belongs to the Social selector, not the external
     // Discord window. Only set while a keyboard Main Mode transition opens it.
     property bool restoreSelectorAfterDiscordShow: false
@@ -670,6 +751,7 @@ PanelWindow {
     // of the current shared/private identity scope, process and login wizard.
     // This is navigation + the existing provider health probe, NOT pairing.
     function openTelegramFromConnections() {
+        if (afterHeader(function() { messagingWindow.openTelegramFromConnections(); })) return false;
         if (browserConnectionNavigationPending)
             return false;
         menuOpen = true;
@@ -982,7 +1064,7 @@ PanelWindow {
 
         minimumSize: Qt.size(messagingWindow.minimumSharedWidth, messagingWindow.minimumSharedHeight)
 
-        visible: messagingWindow.menuOpen
+        visible: messagingWindow.menuOpen || messagingWindow.headerBusy
 
         color: "transparent"
         surfaceFormat.opaque: false
@@ -1001,6 +1083,13 @@ PanelWindow {
                    : 0
 
             height: messagingWindow.menuOpen ? socialWindow.height : 0
+
+            Region {
+                x: 0; y: 0
+                width: messagingWindow.externalHeaderVisible ? socialWindow.width : 0
+                height: messagingWindow.externalHeaderVisible ? 56 : 0
+                intersection: Intersection.Combine
+            }
 
             // Weather Station's Stage Director pattern: an actual, verified
             // foot actor receives input through ONLY the PHONE bay.
@@ -1092,6 +1181,8 @@ PanelWindow {
 
     function sendGeometryHelper(payload) {
         if (!groupGeometryHelper.running)
+            return false;
+        if (headerBusy && payload.op!=="headerOwner" && payload.op!=="watch" && payload.op!=="sample")
             return false;
 
         groupGeometryHelper.write(JSON.stringify(payload) + "\n");
@@ -1202,6 +1293,16 @@ PanelWindow {
         var discordNode = payload.discord;
         var socialRect = socialNode ? socialNode.rect : null;
         var discordConId = discordNode ? Number(discordNode.conId || 0) : 0;
+        if (headerBusy) {
+            if (payload.ownedLegacyState==="HOLD" || !socialNode || !discordNode
+                    || !socialNode.visible || !discordNode.visible
+                    || discordConId!==discordWindowConId)
+                headerOwner.invalidate("native owner context lost");
+            else if (socialRect) adoptSocialGeometry(socialRect);
+            return;
+        }
+        maybeStartExternalHeader(payload);
+        if (headerBusy) return;
 
         // Never carry docking authority from one Vesktop BrowserWindow to
         // another. This is the critical splash -> main handoff guard.
@@ -1573,6 +1674,7 @@ PanelWindow {
     }
 
     function hideDiscord() {
+        if (afterHeader(function() { messagingWindow.hideDiscord(); })) return;
         restoreSelectorAfterDiscordShow = false;
         discordRaiseDelay.stop();
         discordReady = false;
@@ -1691,6 +1793,7 @@ PanelWindow {
     }
 
     function activateApp(index, retainSelectorFocus) {
+        if (afterHeader(function() { messagingWindow.activateApp(index,retainSelectorFocus); })) return;
         // Phone and Publisher are companion workspaces, never app indices.
         appSelector.phoneOpen = false;
         appSelector.publisherOpen = false;
@@ -1810,7 +1913,7 @@ PanelWindow {
             && !appSelector.settingsOpen && !appSelector.phoneOpen
             && (appSelector.publisherOpen || messagingWindow.nativeChatSelected
                 || (messagingWindow.providerAccessSelected && !messagingWindow.providerWebOpen))
-        readonly property int nativeHeaderHeight: nativeChromeActive ? 56 : 0
+        readonly property int nativeHeaderHeight: (nativeChromeActive || messagingWindow.externalHeaderVisible) ? 56 : 0
         onNativeChromeActiveChanged: if (!nativeChromeActive) {
             // A hidden contextual menu must not reappear on returning from
             // an external actor. Do not destroy the managed loader.
@@ -1819,11 +1922,12 @@ PanelWindow {
             }
         }
         managed: true
-        managedChrome.visible: nativeChromeActive
+        managedChrome.visible: nativeChromeActive || messagingWindow.externalHeaderVisible
         managedChrome.z: 20
         widgetName: "Messaging"
         widgetHeading: "SOCIAL // " + (appSelector.publisherOpen ? "PUBLISHER"
             : messagingWindow.providerAccessSelected ? "PROVIDER ACCESS"
+            : messagingWindow.discordSelected ? "DISCORD"
             : messagingWindow.activeAppIndex === 2 ? "TELEGRAM" : "SESSIONS")
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.cyan
@@ -1832,14 +1936,14 @@ PanelWindow {
         prismExplanation: "The shared header belongs to locally owned surfaces. External windows and PHONE retain compositor-owned geometry."
         currentSize: "sway"
         sizeOptions: [{ id: "sway", label: "SWAY MANAGED" }]
-        onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false
+        onManagedCloseRequested: if (nativeChromeActive || messagingWindow.externalHeaderVisible) messagingWindow.requestSocialClose()
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             height: messagingContent.nativeHeaderHeight
-            visible: messagingContent.nativeChromeActive
+            visible: messagingContent.nativeChromeActive || messagingWindow.externalHeaderVisible
             color: Colors.black
             z: 10
         }
@@ -1948,10 +2052,7 @@ PanelWindow {
                     }
 
                     if (event.key === Qt.Key_Escape) {
-                        if (messagingWindow.discordSelected)
-                            messagingWindow.hideDiscord();
-
-                        messagingWindow.menuOpen = false;
+                        messagingWindow.requestSocialClose();
 
                         event.accepted = true;
                         return;
@@ -2018,6 +2119,7 @@ PanelWindow {
 
         AppSelector {
             id: appSelector
+            companionTransitionGuard: function(action) { return messagingWindow.afterHeader(action); }
             activeAppIndex: messagingWindow.activeAppIndex
             backgroundOpenServiceIds: messagingWindow.openProviderServiceIds
             sharedTelegramActive: messageRouter.telegramBackend.active
@@ -2394,6 +2496,16 @@ PanelWindow {
     // ============================================================
 
     onMenuOpenChanged: {
+        // BAR and other callers still assign menuOpen directly. Keep the
+        // mapped host until the owned transport returns V1.
+        if (!menuOpen && headerBusy && !headerClosing) {
+            headerClosing=true;
+            menuOpen=true;
+            headerClosing=false;
+            requestSocialClose();
+            return;
+        }
+        if (headerClosing) return;
         if (!menuOpen) {
             discordExternalActivationPending = false;
             hideProviderDesktop();

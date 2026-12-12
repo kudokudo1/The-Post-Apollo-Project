@@ -2532,6 +2532,24 @@ Rectangle {
         }
     }
 
+    property var companionTransitionGuard: null
+    function toggleCompanion(name) {
+        if (companionTransitionGuard && companionTransitionGuard(function() { appSelector.toggleCompanion(name); })) return;
+        if (name==="settings") {
+            appSelector.settingsOpen = !appSelector.settingsOpen;
+        } else if (name==="phone") {
+            const next = !appSelector.phoneOpen;
+            appSelector.settingsOpen = false;
+            appSelector.publisherOpen = false;
+            appSelector.phoneOpen = next;
+        } else if (name==="publisher") {
+            const next = !appSelector.publisherOpen;
+            appSelector.settingsOpen = false;
+            appSelector.phoneOpen = false;
+            appSelector.publisherOpen = next;
+        }
+    }
+
     // P1 Publisher stays in the SAME Social window, never in provider IDs.
     ActionButton {
         id: publisherFooter
@@ -2545,12 +2563,7 @@ Rectangle {
         contentPadding: 2
         accentColor: Colors.magenta
         selected: appSelector.publisherOpen
-        onTriggered: {
-            const next = !appSelector.publisherOpen;
-            appSelector.settingsOpen = false;
-            appSelector.phoneOpen = false;
-            appSelector.publisherOpen = next;
-        }
+        onTriggered: appSelector.toggleCompanion("publisher")
     }
 
     // A companion Phone control, separate from provider app IDs and local
@@ -2567,12 +2580,7 @@ Rectangle {
         contentPadding: 2
         accentColor: Colors.green
         selected: appSelector.phoneOpen
-        onTriggered: {
-            const next = !appSelector.phoneOpen;
-            appSelector.settingsOpen = false;
-            appSelector.publisherOpen = false;
-            appSelector.phoneOpen = next;
-        }
+        onTriggered: appSelector.toggleCompanion("phone")
     }
 
     // This entry point is always visible, independently of app scrolling and
@@ -2590,7 +2598,7 @@ Rectangle {
         contentPadding: 2
         accentColor: Colors.cyan
         selected: appSelector.settingsOpen
-        onTriggered: appSelector.settingsOpen = !appSelector.settingsOpen
+        onTriggered: appSelector.toggleCompanion("settings")
     }
 
     // Keep launch errors visible in the selector even when the external

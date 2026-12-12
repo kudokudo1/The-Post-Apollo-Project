@@ -235,7 +235,7 @@ test("knowledge presentation uses shared inert formatter and preserves exact sou
 });
 
 
-test("User Soul and CPU++ mount one staged cursor settings authority", () => {
+test("User Soul and CPU++ mount one direct cursor settings authority", () => {
     const projector = read("widgets/ProjectorW.qml");
     const mouse = read("widgets/cpuplus/CpuPlusSettingsMouseScrollPane.qml");
     const pane = read("components/CursorSettingsPane.qml");
@@ -248,17 +248,20 @@ test("User Soul and CPU++ mount one staged cursor settings authority", () => {
     assert.match(mouse, /mousePane\.area === "factor"\s*&& mousePane\.cursorControlsOpen/);
     assert.match(mouse, /sourceComponent: CursorSettingsPane/);
     assert.match(read("services/input/qmldir"), /singleton CursorSettings 1\.0 CursorSettings\.qml/);
-    assert.match(pane, /CursorSettings\.selectTheme\(modelData\)/);
-    assert.match(pane, /CursorSettings\.selectSize\(modelData\)/);
+    assert.match(pane, /snapMode: Slider\.SnapAlways/);
+    assert.match(pane, /CursorSettings\.selectSize\(CursorSettings\.sizes\[Math\.round\(value\)\]\)/);
     assert.match(pane, /CursorSettings\.setAnimation\(!CursorSettings\.animationEnabled\)/);
     assert.match(settings, /property int intensity: 75/);
     assert.match(settings, /property bool runtimeAvailable: false/);
-    assert.match(pane, /label: "INSPECT LIVE CURSOR"/);
-    assert.match(pane, /CursorSettings\.prepare\("apply"\)/);
-    assert.match(pane, /CursorSettings\.prepare\("restore"\)/);
-    assert.match(pane, /CursorSettings\.confirm\(\)/);
+    assert.match(pane, /onVisibleChanged: if \(visible\) CursorSettings\.inspect\(\)/);
+    assert.match(pane, /onLeftClicked: CursorSettings\.applySelection\(\)/);
+    assert.match(pane, /onLeftClicked: CursorSettings\.restoreOriginal\(\)/);
+    assert.doesNotMatch(pane, /CONFIRM APPLY|REVIEW APPLY|RESET DRAFT/);
     assert.match(settings, /Quickshell\.shellPath\("services\/input\/SwayCursorControl\.py"\)/);
-    assert.match(settings, /if \(busy \|\| !review\) return false/);
+    assert.match(settings, /if \(busy \|\| !observation \|\| !runtimeAvailable \|\| !canApply\) return false/);
+    assert.match(settings, /if \(busy \|\| !observation \|\| !runtimeAvailable \|\| !canRestore\) return false/);
+    assert.match(settings, /launch\("apply", \[JSON\.stringify\(observation\)/);
+    assert.match(settings, /launch\("restore", \[JSON\.stringify\(observation\)/);
     assert.doesNotMatch(settings, /Component\.onCompleted|FileView\s*\{|Timer\s*\{|XMLHttpRequest/);
 });
 

@@ -16,9 +16,26 @@ Rectangle {
     // Consumers may register actual local color roles; never infer widget
     // semantics from its hue alone.
     property var prismContextRows: []
+    // A Prism surface presents its own page. Its header Prism owns a
+    // separate child, never the visibility of this surface.
+    property bool prismContextSurface: false
+    property var prismPage: null
+    property int prismDepth: prismContextSurface ? 1 : 0
+    readonly property var displayedPrismPage: prismPage || (prismContextSurface
+        ? PrismContext.initial(prismContextLabel, prismContextExplanation,
+                               headerManagementEnabled, prismContextRows) : null)
+    property Item prismStackHost: null
+    property Item prismStackViewport: null
+    property real prismStackLeft: 0
+    property real prismStackTop: 0
+    readonly property real prismHeaderClearance: inset + headerHeight + bodyGap
+    readonly property real prismButtonCenterX: header.x + prism.x + prism.width / 2
+    readonly property real prismDescendantExtent: prismHelpLoader.item
+        ? Math.max(prismHelpLoader.y + prismHelpLoader.height,
+                   prismHelpLoader.item.prismDescendantExtent) : 0
     function closePrismHelp() {
         if (!prismHelpOpen) return false;
-        if (visible && prismHelpLoader.item && prismHelpLoader.item.back()) return true;
+        if (visible && prismHelpLoader.item && prismHelpLoader.item.closePrismHelp()) return true;
         prismHelpOpen = false;
         return true;
     }
@@ -82,8 +99,8 @@ Rectangle {
             SoulPopupText {
                 width: Math.max(0, parent.width - prism.width - cube.width - close.width - 3 * parent.spacing)
                 height: parent.height
-                text: root.prismHelpOpen ? "PRISM // VISUAL LANGUAGE" : root.title
-                textFormat: root.prismHelpOpen ? Text.PlainText : root.titleFormat
+                text: root.title
+                textFormat: root.titleFormat
                 color: root.titleColor
                 font.pixelSize: 12
                 verticalAlignment: Text.AlignVCenter
@@ -146,146 +163,176 @@ Rectangle {
             y: headerDivider.y + headerDivider.height + root.bodyGap
             width: Math.max(0, root.width - 2 * root.inset)
             spacing: root.gap
-            visible: !root.prismHelpOpen
+            visible: !root.prismHelpOpen && !root.displayedPrismPage
             enabled: visible
         },
+        // The existing header belongs to this surface. Keep its content
+        // allocated while a child is open so closing a child restores it.
         Loader {
-            id: prismHelpLoader
-            objectName: "contextualPrismHelp"
+            id: prismReadingLoader
+            objectName: "prismReadingBody"
             x: root.inset
             y: headerDivider.y + headerDivider.height + root.bodyGap
             width: Math.max(0, root.width - 2 * root.inset)
             height: Math.max(0, root.height - y - root.inset)
-            active: root.visible && root.prismHelpOpen
+            active: root.visible && !!root.displayedPrismPage
+            visible: active && !root.prismHelpOpen
             sourceComponent: Component {
-                Item {
-                    id: reader
-                    // The path grows only on an explicit click. Reuse one
-                    // viewport instead of allocating another overlapping popup.
-                    property var frames: []
-                    readonly property var firstPage: PrismContext.initial(
-                        root.prismContextLabel, root.prismContextExplanation,
-                        root.headerManagementEnabled, root.prismContextRows)
-                    readonly property var page: frames.length ? frames[frames.length - 1] : firstPage
-                    function deeper() {
-                        frames = PrismContext.push(frames, firstPage);
-                        reading.contentY = 0;
-                    }
-                    function back() {
-                        if (!frames.length) return false;
-                        frames = PrismContext.pop(frames);
-                        reading.contentY = 0;
-                        return true;
-                    }
-
-                    Row {
-                        id: contextHeader
+                Flickable {
+                    id: reading
+                    clip: true
+                    contentWidth: width
+                    contentHeight: helpColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickableDirection: Flickable.VerticalFlick
+                Column {
+                    id: helpColumn
+                    width: reading.width
+                    spacing: root.gap
+                    SoulPopupText {
                         width: parent.width
-                        height: 34
-                        spacing: 4
-                        SoulPopupText {
-                            width: Math.max(0, parent.width - contextPrism.width - contextBack.width - 2 * parent.spacing)
-                            height: parent.height
-                            text: "PRISM // " + (reader.frames.length + 1)
-                            color: Colors.cyan
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                        }
-                        PrismButton {
-                            id: contextPrism
-                            objectName: "recursiveContextPrism"
-                            width: 32
-                            height: 32
-                            Accessible.name: "Explain the colors of this Prism layer"
-                            onLeftClicked: reader.deeper()
-                        }
-                        CrossCloseButton {
-                            id: contextBack
-                            objectName: "recursiveContextBack"
-                            width: 32
-                            available: reader.frames.length > 0
-                            Accessible.name: "Return to previous Prism explanation"
-                            onCloseRequested: reader.back()
-                        }
-                    }
-                    Rectangle {
-                        id: contextDivider
-                        anchors.top: contextHeader.bottom
-                        width: parent.width
-                        height: 1
+                        text: root.displayedPrismPage.title
                         color: Colors.cyan
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
                     }
-                    Flickable {
-                        id: reading
-                        anchors.top: contextDivider.bottom
-                        anchors.topMargin: root.gap
-                        anchors.bottom: parent.bottom
+                    SoulPopupText {
                         width: parent.width
-                        clip: true
-                        contentWidth: width
-                        contentHeight: helpColumn.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickableDirection: Flickable.VerticalFlick
-                        Column {
-                            id: helpColumn
-                            width: reading.width
-                            spacing: root.gap
-                            SoulPopupText {
+                        text: root.displayedPrismPage.text
+                        textFormat: Text.PlainText
+                        color: Colors.white
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    Repeater {
+                        model: root.displayedPrismPage.rows
+                        delegate: Column {
+                            required property var modelData
+                            width: helpColumn.width
+                            spacing: 3
+                            Row {
                                 width: parent.width
-                                text: reader.page.title
-                                color: Colors.cyan
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                            }
-                            SoulPopupText {
-                                width: parent.width
-                                text: reader.page.text
-                                textFormat: Text.PlainText
-                                color: Colors.white
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                            Repeater {
-                                model: reader.page.rows
-                                delegate: Column {
-                                    required property var modelData
-                                    width: helpColumn.width
-                                    spacing: 3
-                                    Row {
-                                        width: parent.width
-                                        spacing: 6
-                                        Rectangle {
-                                            width: 12
-                                            height: 12
-                                            color: Colors[modelData.token]
-                                            border.color: Colors.white
-                                            border.width: 1
-                                        }
-                                        SoulPopupText {
-                                            width: Math.max(0, parent.width - 18)
-                                            text: modelData.token.toUpperCase() + " // " + modelData.role
-                                            color: modelData.token === "black" ? Colors.white : Colors[modelData.token]
-                                            wrapMode: Text.Wrap
-                                        }
-                                    }
-                                    SoulPopupText {
-                                        width: parent.width
-                                        text: modelData.detail
-                                        color: Colors.white
-                                        wrapMode: Text.Wrap
-                                    }
+                                spacing: 6
+                                Rectangle {
+                                    width: 12
+                                    height: 12
+                                    color: Colors[modelData.token]
+                                    border.color: Colors.white
+                                    border.width: 1
+                                }
+                                SoulPopupText {
+                                    width: Math.max(0, parent.width - 18)
+                                    text: modelData.token.toUpperCase() + " // " + modelData.role
+                                    color: modelData.token === "black" ? Colors.white : Colors[modelData.token]
+                                    wrapMode: Text.Wrap
                                 }
                             }
                             SoulPopupText {
                                 width: parent.width
-                                text: reader.page.note
+                                text: modelData.detail
                                 color: Colors.white
                                 wrapMode: Text.Wrap
                             }
                         }
                     }
+                    SoulPopupText {
+                        width: parent.width
+                        text: root.displayedPrismPage.note
+                        color: Colors.white
+                        wrapMode: Text.Wrap
+                    }
+                }
                 }
             }
+        },
+        // One bounded overflow viewport for the whole visible chain. Child
+        // loaders retain logical ownership but are visually mounted here,
+        // so each header is a real sibling below the preceding header.
+        Item {
+            id: prismStackLayer
+            x: 0
+            y: root.prismHeaderClearance
+            width: root.width
+            height: Math.max(0, root.height - y)
+            visible: root.prismHelpOpen && !root.prismStackHost
+            z: 600
+            Flickable {
+                id: stackViewport
+                objectName: "prismRecursiveViewport"
+                anchors.fill: parent
+                anchors.leftMargin: 18
+                clip: true
+                contentWidth: width
+                contentHeight: Math.max(height, root.prismDescendantExtent)
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                function clampPosition() {
+                    contentY = Math.max(0, Math.min(contentY, contentHeight - height));
+                }
+                function revealHeader(top, clearance) {
+                    if (top < contentY) contentY = top;
+                    else if (top + clearance > contentY + height)
+                        contentY = Math.max(0, top + clearance - height);
+                    clampPosition();
+                }
+                onContentHeightChanged: clampPosition()
+                onHeightChanged: clampPosition()
+            }
+            NeonScrollBar {
+                flickable: stackViewport
+                geometryMode: "box"
+                geometryHost: prismStackLayer
+                placement: "left"
+                visible: stackViewport.contentHeight > stackViewport.height
+                autoHide: false
+                railColor: Colors.cyan
+                handleColor: Colors.magenta
+                wheelEnabled: false
+            }
+        },
+        Loader {
+            id: prismHelpLoader
+            objectName: "contextualPrismHelp"
+            parent: root.prismStackHost ? root.prismStackHost : stackViewport.contentItem
+            z: root.prismDepth + 1
+            active: root.visible && root.prismHelpOpen
+            source: active ? Qt.resolvedUrl("SoulPopup.qml") : ""
+            readonly property real ownerLeft: root.prismStackHost ? root.prismStackLeft : 0
+            readonly property real ownerWidth: root.prismStackHost ? root.width : stackViewport.width
+            readonly property real ownerCenter: root.prismButtonCenterX
+                - (root.prismStackHost ? 0 : stackViewport.x)
+            readonly property var allocation: PrismContext.childGeometry(
+                ownerWidth, ownerLeft, ownerCenter, item ? item.sizeLevel : 0)
+            readonly property real viewportHeight: root.prismStackViewport
+                ? root.prismStackViewport.height : stackViewport.height
+            x: allocation.x
+            y: root.prismStackHost ? root.prismStackTop + root.prismHeaderClearance : 0
+            width: allocation.width
+            height: PrismContext.childHeight(viewportHeight, item ? item.sizeLevel : 0)
+            onLoaded: {
+                const child = item;
+                child.prismContextSurface = true;
+                child.prismDepth = root.prismDepth + 1;
+                child.prismPage = Qt.binding(() => root.displayedPrismPage
+                    ? PrismContext.next(root.displayedPrismPage)
+                    : PrismContext.initial(root.prismContextLabel, root.prismContextExplanation,
+                                           root.headerManagementEnabled, root.prismContextRows));
+                child.title = Qt.binding(() => "PRISM // " + child.prismDepth);
+                child.titleColor = Colors.cyan;
+                child.prismStackHost = Qt.binding(() => root.prismStackHost || stackViewport.contentItem);
+                child.prismStackViewport = Qt.binding(() => root.prismStackViewport || stackViewport);
+                child.prismStackLeft = Qt.binding(() => prismHelpLoader.x);
+                child.prismStackTop = Qt.binding(() => prismHelpLoader.y);
+                child.maximumHeight = Qt.binding(() => prismHelpLoader.height);
+                child.contextActive = Qt.binding(() => root.visible);
+                child.open = true;
+                child.prismStackViewport.revealHeader(prismHelpLoader.y, child.prismHeaderClearance);
+            }
+            onStatusChanged: if (status === Loader.Error) root.prismHelpOpen = false
+        },
+        Connections {
+            target: prismHelpLoader.item
+            function onCloseRequested() { root.prismHelpOpen = false }
         }
     ]
 }

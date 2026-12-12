@@ -8,6 +8,8 @@ Item {
     id: projectsPane
 
     property bool folderDraftOpen: false
+    // Explicit fixture injection only; TasksW does not supply a host.
+    property var folderPersistentHost: null
     property var todoStore: null
     property var todoSnapshot: null
     property string selectedProjectId: ""
@@ -231,6 +233,7 @@ Item {
     }
     TaskProjectFolderDraft {
         objectName: "projectFolderDraft"
+        persistentHost: projectsPane.folderPersistentHost
         anchors.top: draftToggle.bottom
         anchors.topMargin: 4
         anchors.left: parent.left

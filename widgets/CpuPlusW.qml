@@ -1104,11 +1104,11 @@ PanelWindow {
             height: 34
             spacing: 5
             DiagnosticsDockButton {
+                id: cpuPlusScanDiagnosticsButton
                 anchors.verticalCenter: parent.verticalCenter
                 washSafePerimeter: true
                 perimeterGlowEnabled: available
                 perimeterGlowOpacity: available ? 0.48 : 0
-                id: cpuPlusScanDiagnosticsButton
                 available: !!cpuPlusWindow.activeMemoryPane
                 diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
                 onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen

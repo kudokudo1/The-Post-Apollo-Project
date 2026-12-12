@@ -238,7 +238,7 @@ function relationshipText(row) {
 // Explicit navigation capabilities, not inferred from service names.
 function evidenceLinks(id) {
     const activity = {
-        "system-telemetry":"SYSTEM","hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
+        "weather-service":"WEATHER","system-telemetry":"SYSTEM","hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
         "cpuplus-diagnostics":"DIAG", "kill-store":"KILL",
         "memory-operation":"MEMORY", "notifications-service":"NOTIFY", "alarm-service":"ALARM", "apollo-hub-todo-store":"TODO", "apollo-hub-notes-store":"NOTES", "place-registry":"PLACE", "spatial-widget-registry":"SPATIAL", "favorites-service":"FAVORITES", "apollo-hub-store":"HUB", "connections-registry":"CONNECT", "sound-library-service":"SOUND"
     };
@@ -255,7 +255,7 @@ function orderedEntries(rows) {
 function coverage(id) {
     if(id==="tomograph-self")return {activity:true,resources:true,comparison:true};
     const links=evidenceLinks(id);
-    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"||id==="system-telemetry"};
+    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"||id==="system-telemetry"||id==="weather-service"};
 }
 function coverageSummary(rows) {
     return {catalogued:rows.length,activity:rows.filter(r=>coverage(r.id).activity).length,

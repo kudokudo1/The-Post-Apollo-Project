@@ -9,7 +9,7 @@ SOURCE = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 class InputCategoryNavigation(unittest.TestCase):
     def test_existing_and_new_settings_routes(self):
         for key in ("LOCATION", "TIME", "CONNECTIONS",
-                    "KEYBOARD", "MOUSE", "ACCESSIBILITY", "LIGHTING"):
+                    "KEYBOARD", "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO"):
             self.assertIn('key: "' + key + '"', SOURCE)
         self.assertIn('function selectSettingsSubMode(key)', SOURCE)
         self.assertIn('cpuPlusWindow.selectSettingsSubMode(modelData.key)', SOURCE)
@@ -27,7 +27,7 @@ class InputCategoryNavigation(unittest.TestCase):
         for forbidden in ("setxkbmap", "numlockx", "OpenRGB", "libinput", "swaymsg"):
             self.assertNotIn(forbidden, model)
 
-    def test_settings_strip_has_room_for_seven_buttons(self):
+    def test_settings_strip_has_room_for_eight_buttons(self):
         self.assertIn("? 88 : 0", SOURCE)
         self.assertIn("(targetSubModeStrip.width - 12) / 4", SOURCE)
         self.assertIn('settingsInputPreviewTitle + " // SELECT"', SOURCE)
@@ -37,6 +37,12 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn("visible: cpuPlusWindow.selectedModeIndex !== 6", SOURCE)
         self.assertIn('=== "LOCATION"', SOURCE)
         self.assertIn('=== "KEYBOARD"', SOURCE)
+
+    def test_audio_inventory_mounts(self):
+        self.assertEqual(SOURCE.count('category: "audio-candidate"'), 3)
+        for area in ("overview", "subjects", "details"):
+            self.assertIn('CpuPlusHardwareInventoryPane {\n            area: "' + area + '"', SOURCE)
+        self.assertEqual(SOURCE.count('settingsSubMode !== "AUDIO"'), 2)
 
 
 if __name__ == "__main__":

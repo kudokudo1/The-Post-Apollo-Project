@@ -339,15 +339,18 @@ PanelWindow {
         { name: "KEYBOARD", key: "KEYBOARD", symbol: "⌨" },
         { name: "MOUSE", key: "MOUSE", symbol: "🖱" },
         { name: "ACCESSIBILITY", key: "ACCESSIBILITY", symbol: "♿" },
-        { name: "LIGHTING", key: "LIGHTING", symbol: "✦" }
+        { name: "LIGHTING", key: "LIGHTING", symbol: "✦" },
+        { name: "AUDIO", key: "AUDIO", symbol: "♫" }
     ]
     readonly property bool settingsInputPreviewSelected:
         settingsSubMode === "KEYBOARD"
         || settingsSubMode === "MOUSE"
         || settingsSubMode === "ACCESSIBILITY"
         || settingsSubMode === "LIGHTING"
+        || settingsSubMode === "AUDIO"
     readonly property string settingsInputPreviewTitle:
         settingsSubMode === "MOUSE" ? "MOUSE & TOUCHPAD"
+        : settingsSubMode === "AUDIO" ? "AUDIO"
         : settingsSubMode === "LIGHTING" ? "LIGHTING / RGB"
         : settingsSubMode === "ACCESSIBILITY" ? "ACCESSIBILITY"
         : "KEYBOARD"
@@ -1985,6 +1988,20 @@ PanelWindow {
 
         // Mouse scroll factor lives in the left/overview bay. No scrollbar
         // host or unrelated Settings mode changes are introduced here.
+        CpuPlusHardwareInventoryPane {
+            area: "overview"
+            category: "audio-candidate"
+            visible: cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "AUDIO"
+            panelVisible: cpuPlusWindow.menuOpen && visible
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: sharedStateHeader.bottom
+            anchors.bottom: parent.bottom
+            anchors.margins: 10
+            anchors.topMargin: 9
+        }
+
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollFactorPane
             area: "factor"
@@ -2477,6 +2494,7 @@ PanelWindow {
                      && cpuPlusWindow.settingsInputPreviewSelected
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
+                     && cpuPlusWindow.settingsSubMode !== "AUDIO"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: targetSubModeStrip.bottom
             anchors.topMargin: 27
@@ -2490,6 +2508,7 @@ PanelWindow {
                      && cpuPlusWindow.settingsInputPreviewSelected
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
+                     && cpuPlusWindow.settingsSubMode !== "AUDIO"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: targetSubModeStrip.bottom
             anchors.topMargin: 50
@@ -2499,6 +2518,20 @@ PanelWindow {
         }
 
         // Device list and live observed scroll factor use middle/select bay.
+        CpuPlusHardwareInventoryPane {
+            area: "subjects"
+            category: "audio-candidate"
+            visible: cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "AUDIO"
+            panelVisible: cpuPlusWindow.menuOpen && visible
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: targetSubModeStrip.bottom
+            anchors.bottom: parent.bottom
+            anchors.margins: 10
+            anchors.topMargin: 10
+        }
+
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollDevicePane
             area: "devices"
@@ -3136,6 +3169,20 @@ PanelWindow {
 
         // All live Sway input mutations remain behind this exact-device
         // two-click confirmation in the right/control bay.
+        CpuPlusHardwareInventoryPane {
+            area: "details"
+            category: "audio-candidate"
+            visible: cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "AUDIO"
+            panelVisible: cpuPlusWindow.menuOpen && visible
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: actuatorHeader.bottom
+            anchors.bottom: parent.bottom
+            anchors.margins: 10
+            anchors.topMargin: 20
+        }
+
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollApplyPane
             area: "apply"

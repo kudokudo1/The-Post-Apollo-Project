@@ -11,16 +11,17 @@ Item {
     readonly property real fraction: known && progress.total > 0 ? progress.done / progress.total : 0
     readonly property string displayText: !known ? "UNVERIFIED" : progress.total === 0 ? "EMPTY" :
         progress.done + "/" + progress.total + " // " + Math.floor(fraction*100) + "%"
-    implicitHeight: 16
+    implicitHeight: 20
     TaskGlowText {
         id: counts
-        anchors.right: parent.right
+        objectName: "progressCounts"
+        x: Math.min(Math.max(0,parent.width-width),rail.x+rail.width+4)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(parent.width,Math.max(78,implicitWidth))
+        width: Math.min(parent.width,Math.max(104,implicitWidth))
         height: parent.height
         text: root.displayText
         color: Colors.white
-        font.pixelSize: 9
+        font.pixelSize: 12
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideRight
     }
@@ -28,19 +29,20 @@ Item {
         id: label
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: root.caption.length ? Math.min(92,Math.max(0,parent.width-counts.width-30)) : 0
+        width: root.caption.length ? Math.min(108,Math.max(0,parent.width-counts.width-30)) : 0
         height: parent.height
         text: root.caption
         color: Colors.magenta
-        font.pixelSize: 9
+        font.pixelSize: 12
         elide: Text.ElideRight
     }
     Rectangle {
         id: rail
         x: label.width + (root.caption.length ? 4 : 0)
-        width: Math.max(0,counts.x-x-4)
+        objectName: "progressRail"
+        width: Math.max(0,Math.min(240,root.width-x-counts.width-4))
         anchors.verticalCenter: parent.verticalCenter
-        height: 8
+        height: 10
         color: Colors.dark
         border.color: Colors.cyan
         clip: true
@@ -48,7 +50,7 @@ Item {
             objectName: "progressFill"
             x: 1; y: 1
             width: Math.max(0,rail.width-2)*root.fraction
-            height: 6
+            height: 8
             color: root.known && root.progress.total>0 && root.progress.done===root.progress.total
                 ? Colors.omnitrix : Colors.green
         }

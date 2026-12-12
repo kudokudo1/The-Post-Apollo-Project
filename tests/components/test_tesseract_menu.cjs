@@ -21,8 +21,9 @@ test("Tesseract menu inherits process-information chassis without invented state
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/^SoulPopup\s*\{/m);
     assert.match(m,/SoulPopupText\s*\{/);
-    assert.match(m,/currentValue: Math.max\(0, root.ownerIndex\)/);
-    assert.match(m,/root.sizeRequested\(root.sizeOptions\[index\].id\)/);
+    assert.match(m,/currentValue: root.sizeLevel/);
+    assert.match(m,/root.setLocalSize\(index\)/);
+    assert.doesNotMatch(m,/root.sizeRequested\(/);
     assert.match(m,/not connected for this widget yet/);
     assert.doesNotMatch(m,/\b(?:Process|FileView|PanelWindow)\s*\{/);
     assert.match(p,/visible: root.menuOpen/);
@@ -60,10 +61,9 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.match(file("components/WidgetChrome.qml"),/if \(!delta \|\| sizeIndex < 0\) return false/);
     assert.match(s,/selectedFillColor: root.headerManagementEnabled \? Colors.black : Colors.yellow/);
     assert.match(s,/wideGlowEnabled: !root.headerManagementEnabled && redActionFace/);
-    assert.match(m,/child.currentSize = Qt.binding\(\(\) => root.surfaceSizes\[root.sizeLevel\].id\)/);
-    assert.match(m,/if \(index >= 0\) root.sizeLevel = index/);
-    assert.match(m,/width: sizeLevel === 2 \? Math.max\(0, hostWidth\)/);
-    assert.match(m,/x: sizeLevel === 2 \? 0/);
+    assert.doesNotMatch(m,/child\.(?:currentSize|sizeOptions) =/);
+    assert.match(m,/width: Math.max\(0, Math.min\(hostWidth, sizeLevel === 0 \? 400 : sizeLevel === 1 \? 560 : hostWidth\)\)/);
+    assert.match(m,/^\s*x: 0$/m);
     assert.match(m,/fullTop: compactTop/);
     assert.match(m,/maximumHeight: Math.max\(0, hostHeight - \(stackHost \? 0 : fullTop\)\)/);
     assert.match(m,/y: Math.max\(compactTop, sizeLevel === 2 \? fullTop/);
@@ -93,7 +93,7 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
 test("lock controls reflect owner state and leave nested management independent",()=>{
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool lockSupported: false/);
-    assert.match(m,/enabledSlider: .* !root.dimensionLocked && root.ownerControlsActive/);
+    assert.match(m,/enabledSlider: validStepDomain && root.contextActive && root.open/);
     assert.match(m,/available: root.positionAvailable .* !root.positionLocked/);
     assert.match(m,/available: root.positionCustom .* !root.positionLocked/);
     assert.match(m,/root.locksRequested\(!root.positionLocked, root.dimensionLocked\)/);
@@ -388,4 +388,26 @@ test("DW7d.4a semantic presets retain owner operation and header geometry defaul
     assert.equal((c.match(/compactTop: root.popupCompactTop/g)||[]).length,3);
     assert.equal((c.match(/expandedTop: root.popupExpandedTop/g)||[]).length,3);
     assert.match(c,/objectName: "managedDividerDecoration"\s*anchors.fill: parent\s*active: !!root.dividerDecoration/);
+});
+
+test("each menu slider changes its own size, not the widget or adjacent layers",()=>{
+    const m=file("components/TesseractMenu.qml");
+    const body=m.match(/function setLocalSize\(index\) \{([\s\S]*?)\n    \}/);
+    assert.ok(body);
+    const run=new Function("index","contextActive","open","surfaceSizes","sizeLevel",body[1]+"\n");
+    const simulate=new Function("state","index","contextActive","open","surfaceSizes","with (state) {"+body[1]+"}");
+    const sizes=[{id:"compact"},{id:"expanded"},{id:"full"}];
+    const widget={sizeLevel:2}, layers=Array.from({length:8},()=>({sizeLevel:0}));
+    for(const layer of layers){
+        assert.equal(simulate(layer,1,true,true,sizes),true);
+        assert.equal(layer.sizeLevel,1);
+        assert.equal(widget.sizeLevel,2);
+        assert.equal(simulate(layer,2,false,true,sizes),false);
+        assert.equal(simulate(layer,2,true,false,sizes),false);
+        assert.equal(simulate(layer,3,true,true,sizes),false);
+        assert.equal(simulate(layer,1.5,true,true,sizes),false);
+        assert.equal(layer.sizeLevel,1);
+    }
+    assert.match(m,/model: root.surfaceSizes/);
+    assert.match(m,/maximumValue: root.surfaceSizes.length - 1/);
 });

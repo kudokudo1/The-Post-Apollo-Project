@@ -1,0 +1,31 @@
+name: AI Connections III.5b permission preview
+on:
+  pull_request:
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_note_permission_fixture.py'
+      - 'widgets/cpuplus/CpuPlusSettingsAi*Pane.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsAiPermissionPreview.qml'
+      - 'tests/components/test_ai_permission_preview.cjs'
+      - '.github/workflows/ai-permission-preview.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_note_permission_fixture.py'
+      - 'widgets/cpuplus/CpuPlusSettingsAi*Pane.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsAiPermissionPreview.qml'
+      - 'tests/components/test_ai_permission_preview.cjs'
+      - '.github/workflows/ai-permission-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Local draft and review contract
+        run: node tests/components/test_ai_permission_preview.cjs

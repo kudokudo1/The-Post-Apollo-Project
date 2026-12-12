@@ -2,6 +2,7 @@
 // Catalog IDs are Tomograph identifiers, not claims of existing runtime object IDs.
 function entries() {
     return [
+    {"id":"space-service","label":"Space Weather","domain":"Weather","source":"services/weather/SpaceService.qml","kind":"Shell-owned collector","owner":"shell.qml / spaceService","detail":"Shared four NOAA acquisition streams; shared cache and history stores excluded.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"SpaceService {"}]},
     {"id":"weather-service","label":"Weather Service","domain":"Weather","source":"services/weather/WeatherService.qml","kind":"Shell-owned collector","owner":"shell.qml / weatherService","detail":"Shared weather, fallback and air-quality acquisition; shared cache and history stores are separate.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"WeatherService {"}]},
     {"id":"system-telemetry","label":"System Telemetry","domain":"System","source":"services/system/SystemTelemetry.qml","kind":"Shell-owned collector","owner":"shell.qml / sharedSystemTelemetry","detail":"Shared system and thermal acquisition. Resource accounting measures collector work, not total system utilization.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"SystemTelemetry {"}]},
     {
@@ -238,13 +239,13 @@ function relationshipText(row) {
 // Explicit navigation capabilities, not inferred from service names.
 function evidenceLinks(id) {
     const activity = {
-        "weather-service":"WEATHER","system-telemetry":"SYSTEM","hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
+        "space-service":"SPACE","weather-service":"WEATHER","system-telemetry":"SYSTEM","hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
         "cpuplus-diagnostics":"DIAG", "kill-store":"KILL",
         "memory-operation":"MEMORY", "notifications-service":"NOTIFY", "alarm-service":"ALARM", "apollo-hub-todo-store":"TODO", "apollo-hub-notes-store":"NOTES", "place-registry":"PLACE", "spatial-widget-registry":"SPATIAL", "favorites-service":"FAVORITES", "apollo-hub-store":"HUB", "connections-registry":"CONNECT", "sound-library-service":"SOUND"
     };
     return {
         activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",
-        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : id==="weather-service" ? "weather-service" : ""
+        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : id==="weather-service" ? "weather-service" : id==="space-service" ? "space-service" : ""
     };
 }
 
@@ -255,7 +256,7 @@ function orderedEntries(rows) {
 function coverage(id) {
     if(id==="tomograph-self")return {activity:true,resources:true,comparison:true};
     const links=evidenceLinks(id);
-    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"||id==="system-telemetry"||id==="weather-service"};
+    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"||id==="system-telemetry"||id==="weather-service"||id==="space-service"};
 }
 function coverageSummary(rows) {
     return {catalogued:rows.length,activity:rows.filter(r=>coverage(r.id).activity).length,

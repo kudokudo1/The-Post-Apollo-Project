@@ -3,6 +3,8 @@ import importlib.util
 import itertools
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -123,6 +125,60 @@ class OwnerProjection(unittest.TestCase):
         result=self.read()
         result["body"]="Changed locally"
         self.assertEqual(self.read()["body"],self.doc["notes"][0]["body"])
+
+
+    def wire_check(self, scope, expected=None, raw=None):
+        frame={"id":"1","op":"ai_scope_check","expected":self.hash if expected is None else expected,
+               "source":scope}
+        if raw is None:
+            raw=json.dumps(frame).encode()+b"\n"
+        result=subprocess.run([sys.executable,"-I","-B",str(SCRIPT),str(self.root)],
+                              input=raw,capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        reply=json.loads(result.stdout)
+        self.assertEqual(reply["id"],"1")
+        self.assertEqual(reply["op"],"ai_scope_check")
+        return reply
+
+    def test_local_wire_check_metadata_only(self):
+        self.initialize()
+        before=snapshot(self.root)
+        for fields in (["body"],list(FIELDS),["id","revision"]):
+            scope={"note":"n1","revision":1,"fields":fields}
+            reply=self.wire_check(scope)
+            self.assertEqual(reply,{"id":"1","op":"ai_scope_check","ok":True,"error":"",
+                                    "data":{"sourceHash":self.hash,**scope}})
+            self.assertNotIn("Unicode",json.dumps(reply))
+            self.assertNotIn("Saved lantern",json.dumps(reply))
+        self.assertEqual(snapshot(self.root),before)
+
+    def test_local_wire_check_refuses_changed_or_widened_scope(self):
+        self.initialize()
+        scope={"note":"n1","revision":1,"fields":["body"]}
+        before=snapshot(self.root)
+        for bad in ({**scope,"revision":2},{**scope,"fields":["body","tags"]},
+                    {**scope,"grant":True},{**scope,"note":"n3"}):
+            reply=self.wire_check(bad)
+            self.assertFalse(reply["ok"])
+            self.assertIsNone(reply["data"])
+        reply=self.wire_check(scope,expected="a"*64)
+        self.assertFalse(reply["ok"])
+        self.assertIsNone(reply["data"])
+        raw=(json.dumps({"id":"1","op":"ai_scope_check","expected":self.hash,
+                         "source":scope})[:-1]+',"source":'+json.dumps(scope)+'}\n').encode()
+        reply=self.wire_check(scope,raw=raw)
+        self.assertFalse(reply["ok"])
+        self.assertIsNone(reply["data"])
+        self.assertEqual(snapshot(self.root),before)
+
+    def test_local_wire_check_respects_writer_lock(self):
+        self.initialize()
+        scope={"note":"n1","revision":1,"fields":["body"]}
+        with owner.ownership(self.root):
+            reply=self.wire_check(scope)
+            self.assertFalse(reply["ok"])
+            self.assertIsNone(reply["data"])
+        self.assertTrue(self.wire_check(scope)["ok"])
 
 
 if __name__=="__main__":

@@ -91,8 +91,21 @@ assert.equal(p.savedReview(saved,{sourceHash:hash,notes:[{id:"n1",title:"Real no
 assert.equal(JSON.stringify(real).includes("DO NOT PROJECT"),false);
 assert.equal(JSON.stringify(real).includes("fixture-audience"),false);
 assert.ok(pane.includes("expanded && visible ? ApolloHubNotesStore.aiSelection() : null"));
-assert.match(pane,/onSelectionChanged:\s*\{\s*selectedId = "";\s*reviewedScope = null;\s*draft = PreviewPolicy.blank\(\);/);
+assert.match(pane,/onSelectionChanged:\s*\{[\s\S]*?selectedId = "";\s*reviewedScope = null;\s*draft = PreviewPolicy.blank\(\);/);
 assert.ok(pane.includes("onSelectedIdChanged: reviewedScope = null"));
 assert.ok(!pane.includes("SYNTHETIC LANTERN"));
 assert.ok(!pane.includes(".getNote("));
 console.log("III.5g real local owner selection and nonauthorizing review PASS");
+
+assert.ok(pane.includes("onReviewedScopeChanged: resetCheck()"));
+assert.ok(pane.includes("preview.checkId !== requestId"));
+assert.ok(pane.includes("if (key === lastSelectionKey) return"));
+assert.ok(pane.includes("ApolloHubNotesStore.requestAiScopeCheck(preview.reviewedScope)"));
+assert.ok(pane.includes("SAVED SCOPE CHECKED // NOT A GRANT"));
+const bridge=fs.readFileSync(path.join(root,"services/hub/NotesJsonWriterBridge.qml"),"utf8");
+const store=fs.readFileSync(path.join(root,"services/hub/ApolloHubNotesStore.qml"),"utf8");
+assert.ok(bridge.includes('Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"'));
+assert.ok(bridge.includes("data.fields.every((f,i)=>f===requestRef.fields[i])"));
+assert.ok(store.includes('authority.request("ai_scope_check",selection.sourceHash'));
+assert.ok(store.includes("authority.busy && !aiScopeCheckBusy"));
+console.log("III.5h local scope check source contracts PASS");

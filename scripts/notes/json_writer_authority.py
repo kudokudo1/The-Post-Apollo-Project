@@ -182,6 +182,16 @@ def acquire_note_projection(root, expected, note_id, revision, fields):
         return {f:note[f] for f in fields}
 
 
+def check_note_scope(root, expected, scope):
+    """Local verification only. Never return the acquired values or issue a grant."""
+    if (type(scope) is not dict or set(scope)!={"note","revision","fields"}
+            or type(scope["fields"]) is not list or not 1<=len(scope["fields"])<=4):
+        raise Rejected("INVALID_NOTE_SCOPE")
+    acquire_note_projection(root,expected,scope["note"],scope["revision"],tuple(scope["fields"]))
+    return {"sourceHash":expected,"note":scope["note"],"revision":scope["revision"],
+            "fields":list(scope["fields"])}
+
+
 def save(root,expected,text,*,attachment_candidate=False):
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
         raise Rejected("INVALID_SOURCE_HASH")
@@ -500,12 +510,16 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
+        if op not in ("load","save","ai_scope_check","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
                 data=load(root,include_policy=True)
             elif op=="save": data=save(root,req["expected"],req["source"])
+            elif op=="ai_scope_check":
+                # The local check uses the canonical duplicate-key rejecting decoder.
+                strict=migration.decode(frame)
+                data=check_note_scope(root,strict["expected"],strict["source"])
             else:
                 # Preserve the disposable fixture path; production release is
                 # independent and must be explicitly authorized.

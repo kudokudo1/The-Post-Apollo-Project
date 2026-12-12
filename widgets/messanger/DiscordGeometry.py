@@ -584,7 +584,7 @@ class OwnedHeaderTransaction:
             f"{action}_owned_v2 {self.host_id} {self.guest_id} "
             f"{self.rail} {self.inset} {SOCIAL_HEADER_RESERVE} {self._token}")
 
-    def _geometry(self):
+    def _geometry(self, *, reserve=SOCIAL_HEADER_RESERVE):
         tree = self.ipc.request(IPC_GET_TREE)
         if not isinstance(tree, dict) or tree.get("type") != "root":
             raise ValueError("Invalid owner tree")
@@ -602,9 +602,17 @@ class OwnedHeaderTransaction:
                 or h.get("shell") != "xdg_shell" or g.get("shell") != "xdg_shell"):
             return None
         host, guest = h.get("rect"), g.get("rect")
+        # Use the same strict validation/minimum extents in both projections.
         projected = header_pair_rect(host, self.rail, self.inset)
-        if (projected is None or guest != projected
-                or header_pair_rect(guest, self.rail, self.inset, inverse=True) != host):
+        if projected is None:
+            return None
+        if reserve == 0:
+            projected = dict(projected, y=projected["y"]-SOCIAL_HEADER_RESERVE,
+                             height=projected["height"]+SOCIAL_HEADER_RESERVE)
+        elif reserve != SOCIAL_HEADER_RESERVE:
+            return None
+        if (not isinstance(guest, dict) or
+                any(type(guest.get(k)) is not int for k in projected) or guest != projected):
             return None
         return dict(host), dict(guest)
 
@@ -615,12 +623,13 @@ class OwnedHeaderTransaction:
         self.state = "UNCERTAIN" if self._may_own else "HOLD"
         self.ipc.close()
 
-    def begin(self):
+    def begin(self, *, connected=False):
         if self.state != "NEW":
             return None
         self._hold()
         try:
-            self.ipc.connect()
+            if not connected:
+                self.ipc.connect()
             if not self._command("supports header-owner-v2") or self._geometry() is None:
                 self.ipc.close()
                 return None
@@ -656,7 +665,7 @@ class OwnedHeaderTransaction:
             self._lost()
             return None
 
-    def clear(self) -> bool:
+    def clear(self, *, keep_connection=False) -> bool:
         # Only the original connection may clear. Never clear globally or
         # silently replace a transaction after transport loss.
         if self.state not in ("ACTIVE", "HOLD") or not self._may_own:
@@ -665,7 +674,8 @@ class OwnedHeaderTransaction:
             cleared = self._owned("clear")
             self.state = "CLOSED" if cleared else "HOLD"
             self._may_own = False
-            self.ipc.close()
+            if not cleared or not keep_connection:
+                self.ipc.close()
             return cleared
         except (OSError, ValueError, ConnectionError):
             self._lost()

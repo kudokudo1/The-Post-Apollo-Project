@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "widgets/messanger/DiscordGeometry.py"
+      - "widgets/messanger/SocialExternalHeaderTransport.py"
       - "widgets/messanger/MessagingW.qml"
       - "tests/messaging/test_social_native_stage_director_bridge.py"
       - ".github/workflows/social-native-stage-director-bridge.yml"
@@ -27,6 +28,7 @@ jobs:
           import ast
           from pathlib import Path
           for path in ("widgets/messanger/DiscordGeometry.py",
+                       "widgets/messanger/SocialExternalHeaderTransport.py",
                        "tests/messaging/test_social_native_stage_director_bridge.py"):
               ast.parse(Path(path).read_text(), filename=path)
           print("SD_SOCIAL_NATIVE_BRIDGE_SYNTAX result=PASS")

@@ -90,8 +90,31 @@ assert clock.count("color: clockButton.foregroundColor") == 3
 icon_start = clock.index("id: clockIcon\n")
 icon_end = clock.index("SafeDropShadow", icon_start)
 icon_region = clock[icon_start:icon_end]
-assert 'source: clockButton.open ? "../assets/time/clock-s14-open.svg"' in icon_region
-assert ': "../assets/time/clock-s14.svg"' in icon_region
+for part in ("face", "hour", "minute", "second", "hub"):
+    assert f'source: clockButton.open ? "../assets/time/clock-s14-{part}-open.svg"' in icon_region
+    assert f': "../assets/time/clock-s14-{part}.svg"' in icon_region
+    normal = (ROOT / f"assets/time/clock-s14-{part}.svg").read_text()
+    opened = (ROOT / f"assets/time/clock-s14-{part}-open.svg").read_text()
+    for original_color in ("#ffffff", "#22d3ee", "#ef53c8", "#ff9e25"):
+        normal = normal.replace(original_color, "#C74EC7")
+    assert opened == normal
+assert "readonly property var analogAngles: handAngles(adjustedDate)" in clock
+assert "const seconds = date.getSeconds();" in clock
+assert "const minutes = date.getMinutes() + seconds / 60;" in clock
+assert "const hours = (date.getHours() % 12) + minutes / 60;" in clock
+assert "return { hour: hours * 30, minute: minutes * 6, second: seconds * 6 };" in clock
+assert clock.count("SystemClock {") == 1
+assert icon_region.count("transform: Rotation {") == 3
+for hand in ("hour", "minute", "second"):
+    hand_id = "clock" + hand.title() + "Hand"
+    assert f"origin.x: {hand_id}.width * 0.5" in icon_region
+    assert f"origin.y: {hand_id}.height * 0.405" in icon_region
+    assert f"angle: clockArea.analogAngles.{hand}" in icon_region
+assert icon_region.index("id: clockHub") > icon_region.index("id: clockSecondHand")
+face = (ROOT / "assets/time/clock-s14-face.svg").read_text()
+assert all(f'id="{part}-hand"' not in face for part in ("hour", "minute", "second"))
+assert 'id="center-star"' not in face
+assert 'id="center-star"' in (ROOT / "assets/time/clock-s14-hub.svg").read_text()
 closed_svg = (ROOT / "assets/time/clock-s14.svg").read_text()
 open_svg = (ROOT / "assets/time/clock-s14-open.svg").read_text()
 expected_open_svg = closed_svg

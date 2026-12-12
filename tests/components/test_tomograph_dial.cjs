@@ -648,7 +648,7 @@ test("GUI11b system responsibility review covers all system definitions",()=>{
     const system=rows.find(x=>x.domain==="system");
     assert.equal(system.paths.length,13);
     assert.equal(system.paths.filter(x=>x.classification).length,13);
-    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,35);
+    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,49);
     assert.equal(system.paths.find(x=>x.path.endsWith("/GraphHistory.qml")).classification.kind,"Presentation helper");
     assert.equal(system.paths.find(x=>x.path.endsWith("/BaselinePilotOwner.qml")).classification.kind,"Experimental collector");
     assert.equal(system.paths.find(x=>x.path.endsWith("/SystemTelemetry.qml")).classification.kind,"Collector");
@@ -662,8 +662,8 @@ test("GUI11c owner grouping preserves reviewed definitions without double counti
     assert.equal(rows.find(x=>x.domain==="kill").paths.filter(x=>x.classification).length,7);
     const groups=c.ownerGroups();
     const paths=groups.flatMap(g=>g.paths.map(p=>p.path));
-    assert.equal(paths.length,35);
-    assert.equal(new Set(paths).size,35);
+    assert.equal(paths.length,49);
+    assert.equal(new Set(paths).size,49);
     assert.equal(groups[0].paths.length,14);
     assert.equal(groups[1].paths.length,3);
     assert.equal(groups[2].paths.length,3);
@@ -683,9 +683,26 @@ test("GUI11d weather and audio ownership distinguishes shared stores, demand and
     assert.equal(groups[3].paths.length,7);
     assert.equal(groups[4].paths.length,6);
     assert.equal(groups[5].paths.length,1);
-    assert.equal(groups[6].paths.length,1);
+    assert.equal(groups[6].paths.length,2);
     assert.equal(groups[3].paths.filter(x=>x.kind==="Collector").length,2);
     assert.equal(groups[4].paths.filter(x=>x.kind==="Demand-driven collector").length,4);
-    assert.equal(groups[6].paths[0].kind,"Standalone verification");
+    assert.equal(groups[6].paths.some(x=>x.kind==="Standalone verification"),true);
     assert.equal(groups[3].paths.filter(x=>x.kind==="Persistent cache").length,2);
+});
+
+test("GUI11e separates Hub storage, shared projections, Hospital control and fixture ownership",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    const rows=c.domainRows(c.audit(),[]);
+    assert.equal(rows.find(x=>x.domain==="hub").paths.filter(x=>x.classification).length,8);
+    assert.equal(rows.find(x=>x.domain==="hospital").paths.filter(x=>x.classification).length,6);
+    const groups=c.ownerGroups();
+    assert.equal(groups[7].paths.length,7);
+    assert.equal(groups[8].paths.length,6);
+    assert.equal(groups[7].paths.find(x=>x.path.endsWith("/ApolloHubLiveBridge.qml")).kind,"Read-only bridge");
+    assert.equal(groups[7].paths.find(x=>x.path.endsWith("/NotesJsonWriterBridge.qml")).kind,"Storage worker bridge");
+    assert.equal(groups[8].paths.find(x=>x.path.endsWith("/HospitalRemoteWatcher.qml")).kind,"Demand-driven collector");
+    assert.equal(groups[8].paths.find(x=>x.path.endsWith("/HospitalDoctorRuntimeService.qml")).kind,"Runtime control bridge");
+    assert.equal(groups[6].paths.some(x=>x.kind==="Experimental adapter"),true);
+    assert.equal(new Set(groups.flatMap(g=>g.paths.map(p=>p.path))).size,49);
 });

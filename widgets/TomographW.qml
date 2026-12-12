@@ -176,6 +176,10 @@ PanelWindow {
     property var telemetryResourceReader: null
     property var systemResourceReader: null
     property var weatherResourceReader: null
+    property var weatherLatestReading: null
+    property var weatherSavedReference: null
+    property var weatherLoading: null
+    property var weatherAqiLoading: null
     property var systemLatestReading: null
     property var systemSavedReference: null
     property var systemLoading: null
@@ -287,6 +291,8 @@ PanelWindow {
         recordActivity("soundBusy", root.soundBusy);
         recordActivity("soundLoaded", root.soundLoaded);
         recordActivity("systemLoading", root.systemLoading);
+        recordActivity("weatherLoading",root.weatherLoading);
+        recordActivity("weatherAqiLoading",root.weatherAqiLoading);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -321,11 +327,14 @@ PanelWindow {
     onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
     onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
     onSystemLoadingChanged: recordActivity("systemLoading",root.systemLoading)
+    onWeatherLoadingChanged: recordActivity("weatherLoading",root.weatherLoading)
+    onWeatherAqiLoadingChanged: recordActivity("weatherAqiLoading",root.weatherAqiLoading)
     property string selectedServiceId: ""
     readonly property var selectedService: Catalog.find(selectedServiceId)
     readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
     readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
     function observationText(modelData) {
+        if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded);
     }
@@ -532,7 +541,14 @@ PanelWindow {
                         anchors.fill: parent
                         active: root.menuOpen && root.resourcesView && root.selectedServiceId === "weather-service"
                         visible: active
-                        sourceComponent: TomographWeatherResourcePane { reader: root.weatherResourceReader }
+                        sourceComponent: TomographWeatherResourcePane {
+                            reader: root.weatherResourceReader
+                            latestReading: root.weatherLatestReading
+                            savedReference: root.weatherSavedReference
+                            onCaptured: snapshot => root.weatherLatestReading=snapshot
+                            onBaselineRequested: root.weatherSavedReference=root.weatherLatestReading
+                            onClearRequested: root.weatherSavedReference=null
+                        }
                     }
                     GohuText {
                         width: parent.width

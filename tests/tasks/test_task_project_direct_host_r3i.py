@@ -43,7 +43,7 @@ class DirectTests(unittest.TestCase):
         with self.assertRaisesRegex(Error,"STALE_BASELINE"):
             self.host.execute(old["revision"],old["digest"],{"action":"done","id":"t1"})
         for q in [{"action":"move","id":"b1","target":"t1","zone":"inside"},
-                  {"action":"done","id":"t4"},{"action":"remove","id":"b1"},
+                  {"action":"done","id":"t4"},{"action":"remove","id":"t4"},
                   {"action":"move","id":"t2","target":"t3","zone":"inside"}]:
             with self.assertRaises(Error):self.apply(**q)
             self.assertEqual(read(self.file),before)
@@ -100,6 +100,51 @@ class DirectTests(unittest.TestCase):
             self.host.execute(old["revision"],old["digest"],{"action":"progress","id":"b1"})
         with self.assertRaises(Error):self.apply(action="progress",id="t1")
         self.assertEqual(read(self.file),after)
+    def test_durable_remove_undo_redo(self):
+        self.apply(action="progress",id="b1")
+        before=read(self.file)["state"]
+        self.apply(action="remove",id="b1")
+        self.host=DirectHost(self.file,"p1")
+        self.assertEqual(self.host.history_status(),{"undo":2,"redo":0})
+        self.assertEqual([n["id"] for n in self.host.snapshot()["state"]["nodes"]],["b2"])
+        self.apply(action="undo")
+        restored=read(self.file)["state"]
+        for key in ("buckets","origins","placements"):self.assertEqual(restored[key],before[key])
+        self.assertEqual(restored["model"]["tasks"],before["model"]["tasks"])
+        self.assertEqual(restored["model"]["operations"],before["model"]["operations"])
+        self.apply(action="undo")
+        self.assertTrue(next(n for n in self.host.snapshot()["state"]["nodes"] if n["id"]=="b1")["showProgress"])
+        self.apply(action="redo");self.apply(action="redo")
+        self.assertEqual([n["id"] for n in self.host.snapshot()["state"]["nodes"]],["b2"])
+        self.apply(action="undo")
+        self.apply(action="rename",id="b1",title="New branch")
+        self.assertEqual(self.host.history_status()["redo"],0)
+    def test_history_ids_and_external_change(self):
+        from TaskHierarchyTransactionsR3c2b import mutate
+        self.apply(action="create",kind="folder",parent=None,title="New")
+        self.apply(action="undo")
+        self.apply(action="create",kind="folder",parent=None,title="Newer")
+        ids=[n["id"] for n in self.host.snapshot()["state"]["nodes"]]
+        self.assertIn("b4",ids);self.assertNotIn("b3",ids)
+        old=self.host.snapshot()
+        mutate(self.file,old["revision"],old["digest"],{"action":"renameBucket","id":"b1","title":"External"})
+        before=read(self.file)
+        with self.assertRaisesRegex(Error,"HISTORY_BASELINE_CHANGED"):self.apply(action="undo")
+        self.assertEqual(read(self.file),before)
+    def test_history_atomic_fault(self):
+        from TaskHierarchyHistoryR3i4 import recover
+        from TaskHierarchySqliteR3c2 import m10l
+        self.apply(action="progress",id="b1")
+        old=self.host.snapshot();before=read(self.file);h=self.host.history_status()
+        with self.assertRaises(m10l.InterruptedCommit):
+            recover(self.file,old["revision"],old["digest"],"p1","remove","b1","before_commit")
+        self.assertEqual(read(self.file),before)
+        self.assertEqual(self.host.history_status(),h)
+        with self.assertRaises(m10l.InterruptedCommit):
+            recover(self.file,old["revision"],old["digest"],"p1","remove","b1","after_commit")
+        self.assertEqual(self.host.history_status()["undo"],2)
+        self.apply(action="undo")
+        self.assertEqual(read(self.file)["state"]["origins"],before["state"]["origins"])
     def test_remote_scope_refused(self):
         with self.assertRaisesRegex(Error,"LOCAL_PROJECT_REQUIRED"):DirectHost(self.file,"p2").snapshot()
 

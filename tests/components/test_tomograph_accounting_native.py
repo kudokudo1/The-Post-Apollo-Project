@@ -30,11 +30,14 @@ ShellRoot {
     property int selfReads: 0
     property int weatherReads: 0
     property bool weatherMounted: false
+    property var weatherLatest: null
+    property var weatherReference: null
     function weatherReport() {
         weatherReads++
-        const a={attempts:2,exits:2,zeroExits:1,nonzeroExits:1,streamCallbacks:2,acceptedStreams:1,discardedStreams:1,handlerTimed:1,handlerMs:5,clockRejects:0}
+        const n=weatherReads
+        const a={attempts:2*n,exits:2*n,zeroExits:n,nonzeroExits:n,streamCallbacks:2*n,acceptedStreams:n,discardedStreams:n,handlerTimed:n,handlerMs:5*n,clockRejects:0}
         const empty={attempts:0,exits:0,zeroExits:0,nonzeroExits:0,streamCallbacks:0,acceptedStreams:0,discardedStreams:0,handlerTimed:0,handlerMs:0,clockRejects:0}
-        return {paths:{primary:a,fallback:empty,airQuality:empty},hourlyRows:3,dailyRows:2,aqiRows:0,weatherLoading:false,aqiLoading:false}
+        return {lifetime:"fixture",paths:{primary:a,fallback:empty,airQuality:empty},hourlyRows:4-weatherReads,dailyRows:2,aqiRows:0,weatherLoading:false,aqiLoading:false}
     }
     property int systemReads: 0
     property var systemLatest: null
@@ -113,7 +116,14 @@ ShellRoot {
             id: weatherLoader
             anchors.fill: parent
             active: host.weatherMounted
-            sourceComponent: Widgets.TomographWeatherResourcePane { reader: function() { return host.weatherReport() } }
+            sourceComponent: Widgets.TomographWeatherResourcePane {
+                reader: function() { return host.weatherReport() }
+                latestReading: host.weatherLatest
+                savedReference: host.weatherReference
+                onCaptured: snapshot => host.weatherLatest=snapshot
+                onBaselineRequested: host.weatherReference=host.weatherLatest
+                onClearRequested: host.weatherReference=null
+            }
         }
         Loader {
             id: systemLoader
@@ -269,6 +279,28 @@ ShellRoot {
                 if (!host.check(host.weatherReads===0,"weather mount without read")) return
                 if (!host.activate("READ ACCOUNTING")) return
                 if (!host.check(host.weatherReads===1 && weatherLoader.item.reading && weatherLoader.item.reading.paths.primary.nonzeroExits===1 && weatherLoader.item.reading.paths.fallback.attempts===0 && weatherLoader.item.reading.hourlyRows===3,"weather manual accounting")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.activate("SET BASELINE")) return
+                if (!host.check(host.weatherReads===1 && host.weatherReference!==null,"weather baseline without extra read")) return
+                host.weatherMounted=false
+                host.phase=19
+                return
+            case 19:
+                if (weatherLoader.item) return
+                host.weatherMounted=true
+                host.phase=20
+                return
+            case 20:
+                if (!weatherLoader.item) return
+                if (!host.check(host.weatherReads===1 && weatherLoader.item.savedReference!==null,"weather baseline survives pane destruction")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                host.phase=21
+                return
+            case 21:
+                if (!host.check(weatherLoader.item.interval.status==="observed" && weatherLoader.item.interval.rows[0].metrics[0].difference===2 && weatherLoader.item.interval.rows[3].metrics[0].difference===-1,"weather interval")) return
+                if (!host.activate("CLEAR")) return
+                if (!host.check(host.weatherReference===null && host.weatherReads===2,"weather clear without read")) return
                 console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
@@ -287,6 +319,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
     shutil.copyfile(ROOT/"services/tomograph/SystemAccounting.js", base/"services/tomograph/SystemAccounting.js")
+    shutil.copyfile(ROOT/"services/tomograph/WeatherAccounting.js", base/"services/tomograph/WeatherAccounting.js")
     qml = base/"smoke.qml"
     qml.write_text(SCENE)
     env = os.environ.copy()
@@ -305,6 +338,6 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
                       "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
                       "phase=9 button=EXECUTION", "phase=9 button=COMPARE", "phase=9 button=SET BASELINE", "phase=11 button=COMPARE", "phase=11 button=READ ACCOUNTING",
-                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR", "phase=18 button=READ ACCOUNTING")
+                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR", "phase=18 button=READ ACCOUNTING", "phase=18 button=COMPARE", "phase=18 button=SET BASELINE", "phase=20 button=COMPARE", "phase=20 button=READ ACCOUNTING", "phase=21 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

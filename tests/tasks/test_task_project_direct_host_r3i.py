@@ -67,6 +67,39 @@ class DirectTests(unittest.TestCase):
         with self.assertRaises(Error):
             self.apply(action="move",id="t2",target="t3",zone="inside")
         self.assertEqual(read(self.file),before)
+    def test_progress_preference_persists_and_is_independent(self):
+        before=read(self.file)["state"]
+        result=self.apply(action="progress",id="b1")
+        self.assertEqual(DirectHost(self.file,"p1").snapshot(),result)
+        nodes={n["id"]:n for n in result["state"]["nodes"]}
+        self.assertFalse(nodes["b1"]["showProgress"])
+        self.assertTrue(nodes["b2"]["showProgress"])
+        new=read(self.file)["state"]
+        self.assertEqual(new["model"]["tasks"],before["model"]["tasks"])
+        self.assertEqual(new["placements"],before["placements"])
+        self.assertEqual(new["origins"],before["origins"])
+        self.apply(action="rename",id="b1",title="Renamed")
+        self.apply(action="create",kind="folder",parent="b1",title="New")
+        self.apply(action="move",id="b1",target="b2",zone="inside")
+        nodes={n["id"]:n for n in self.host.snapshot()["state"]["nodes"]}
+        self.assertFalse(nodes["b1"]["showProgress"])
+        self.assertTrue(nodes["b3"]["showProgress"])
+        self.apply(action="progress",id="b1")
+        self.assertTrue(next(n for n in self.host.snapshot()["state"]["nodes"] if n["id"]=="b1")["showProgress"])
+        self.assertNotIn("showProgress",next(b for b in read(self.file)["state"]["buckets"] if b["id"]=="b1"))
+    def test_progress_stale_and_fault(self):
+        from TaskHierarchyTransactionsR3c2b import mutate
+        from TaskHierarchySqliteR3c2 import m10l
+        old=self.host.snapshot();before=read(self.file)
+        with self.assertRaises(m10l.InterruptedCommit):
+            mutate(self.file,old["revision"],old["digest"],{"action":"folderProgress","id":"b1","showProgress":False},"before_commit")
+        self.assertEqual(read(self.file),before)
+        self.apply(action="progress",id="b1")
+        after=read(self.file)
+        with self.assertRaisesRegex(Error,"STALE_BASELINE"):
+            self.host.execute(old["revision"],old["digest"],{"action":"progress","id":"b1"})
+        with self.assertRaises(Error):self.apply(action="progress",id="t1")
+        self.assertEqual(read(self.file),after)
     def test_remote_scope_refused(self):
         with self.assertRaisesRegex(Error,"LOCAL_PROJECT_REQUIRED"):DirectHost(self.file,"p2").snapshot()
 

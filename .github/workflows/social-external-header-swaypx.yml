@@ -46,6 +46,8 @@ jobs:
           mesa="$(nix eval --raw --impure --expr "$pkgs.mesa.outPath")"
           qs="$(nix build --impure --expr "$pkgs.quickshell" --no-link --print-out-paths | tail -n1)"
           compat="$(nix build --impure --expr "$pkgs.qt6.qt5compat" --no-link --print-out-paths | tail -n1)"
+          pointer="$(nix build --impure --file tests/stage_director/ci_virtual_input_event.nix --no-link --print-out-paths | tail -n1)"
+          test -x "$pointer/bin/sd-ci-virtual-input-event"
           test -x "$qs/bin/quickshell"
           "$qs/bin/quickshell" --version
           echo "SD_SOCIAL_CI_SWAY=$compositor/bin/sway" >> "$GITHUB_ENV"
@@ -54,6 +56,7 @@ jobs:
           echo "SD_SOCIAL_CI_GRIM=$grim/bin/grim" >> "$GITHUB_ENV"
           echo "SD_SOCIAL_CI_MESA=$mesa" >> "$GITHUB_ENV"
           echo "SOCIAL_CI_QUICKSHELL=$qs/bin/quickshell" >> "$GITHUB_ENV"
+          echo "SOCIAL_CI_VIRTUAL_INPUT=$pointer/bin/sd-ci-virtual-input-event" >> "$GITHUB_ENV"
           echo "QML_IMPORT_PATH=$compat/lib/qt-6/qml" >> "$GITHUB_ENV"
           echo "QML2_IMPORT_PATH=$compat/lib/qt-6/qml" >> "$GITHUB_ENV"
       - name: Private headless Wayland witness with scoped runner device access

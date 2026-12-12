@@ -19,8 +19,10 @@ import ci_social_production_fixture as b
 def main():
     sway,swaymsg,foot,grim,mesa=b.guard()
     qs=Path(os.environ["SOCIAL_CI_QUICKSHELL"])
-    if not str(qs).startswith("/nix/store/") or not qs.is_file():
-        raise RuntimeError("unverified Quickshell")
+    pointer=Path(os.environ["SOCIAL_CI_VIRTUAL_INPUT"])
+    for binary in (qs,pointer):
+        if not str(binary).startswith("/nix/store/") or not binary.is_file() or not os.access(binary,os.X_OK):
+            raise RuntimeError("unverified native client")
     if b.run("git","-C",str(SWAY_SRC),"rev-parse","HEAD")!=PIN:
         raise RuntimeError("SwayPX pin mismatch")
     runtime=Path(tempfile.mkdtemp(prefix="social-wayland-",dir=os.environ["RUNNER_TEMP"]))
@@ -92,9 +94,16 @@ def main():
         return text
 
     def click(x,y):
-        command(f"seat - cursor set {x} {y}")
-        command("seat - cursor press button1")
-        command("seat - cursor release button1")
+        # Cursor IPC alone does not attach a pointer to the headless seat.
+        # Use the pinned compositor's real Wayland virtual pointer client:
+        # attaches a device, sends motion and framed press/release while
+        # that same device is alive, then destroys it. No handler bypass.
+        assert env["WAYLAND_DISPLAY"] == display.name
+        assert display.parent == runtime and display.is_socket()
+        result=b.run(str(pointer),"button",str(x),str(y),
+                     env=dict(env,STAGE_DIRECTOR_CI_CHROME_REAL_INPUT="1"),timeout=8)
+        assert "kind=BUTTON" in result and "actual_wayland_protocol=1" in result
+        print(result,flush=True)
 
     try:
         with slog.open("wb") as log:
@@ -146,14 +155,16 @@ def main():
         wait(lambda:"SOCIAL_WAYLAND_ACTIVE" in read_log(),"owner active and renewed",20)
         wait(lambda:rect(hc)==outer and rect(gc)==v2,"actual V2 geometry")
         command("stage_director_social status")
-        # Check native routing via ordinary Sway cursor commands, not a
-        # direct call to QML's click handler or a simulated Region test.
+        # Capture before attempting input so failure retains actual pixels.
+        b.capture(grim,runtime/"active.ppm",env,[])
+        print("SOCIAL_WAYLAND_ACTIVE_GEOMETRY PASS renewal=PASS",flush=True)
+        # Real virtual pointer protocol, not a direct call to a QML handler.
         click(410,137)
         wait(lambda:"SOCIAL_WAYLAND_HEADER_CLICK 1" in read_log(),"header click delivered")
         click(520,380)
         wait(lambda:exact(gc).get("focused") is True,"guest receives click focus")
         assert read_log().count("SOCIAL_WAYLAND_HEADER_CLICK ")==1
-        b.capture(grim,runtime/"active.ppm",env,[])
+        b.capture(grim,runtime/"after-clicks.ppm",env,[])
         leave.touch()
         wait(lambda:"SOCIAL_WAYLAND_RESTORED" in read_log(),"verified restoration and helper exit",20)
         wait(lambda:rect(hc)==outer and rect(gc)==legacy,"actual restored V1 geometry")
@@ -167,7 +178,7 @@ def main():
     finally:
         for proc in (guest,host,compositor):
             b.quiet_stop(proc)
-        for p in (qlog,slog,runtime/"active.ppm"):
+        for p in (qlog,slog,runtime/"active.ppm",runtime/"after-clicks.ppm"):
             if p.is_file(): shutil.copyfile(p,evidence/p.name)
         shutil.rmtree(runtime)
 

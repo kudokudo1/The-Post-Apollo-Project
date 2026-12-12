@@ -323,3 +323,70 @@ function selfInterval(before, after) {
     }
     return {status:"observed",elapsedMs:elapsed,counts:counts,rows:rows};
 }
+
+ // Selection depends on fixed channel identity, never on report arrival.
+function selectedChannel(ids, requested) {
+    return ids.includes(requested) ? requested : ids.length ? ids[0] : "";
+}
+function displayChannels(ids, requested, showAll) {
+    if(showAll)return ids;
+    const selected=selectedChannel(ids,requested);
+    return selected?[selected]:[];
+}
+function channelDescription(id) {
+    const descriptions={
+        voiceState:"Speech synthesis lifecycle reported by Hyper Voice.",
+        voiceBusy:"Whether the speech owner reports work in progress.",
+        killEnabled:"Whether process collection is admitted; not proof that a collector is running.",
+        snapshotLoading:"Whether the primary process census reports a collection in progress.",
+        miniLoading:"Whether the primary short-history sampler reports collection in progress.",
+        diagnosticBusy:"Whether the CPU++ diagnostic capture reports work in progress.",
+        diagnosticFaulted:"Whether the diagnostic owner reports a fault.",
+        archiveBusy:"Whether diagnostic archive work is reported in progress.",
+        workflowBusy:"Whether workflow catalog work is reported in progress.",
+        memoryBusy:"Whether a memory operation is reported in progress.",
+        memoryWaiting:"Whether a memory operation reports waiting for authorization.",
+        notificationActive:"Whether active notifications are reported present.",
+        notificationHistoryEnabled:"Whether notification history is enabled.",
+        notificationStorage:"Reported notification history storage state.",
+        alarmEnabled:"Whether the alarm is armed.",
+        alarmRinging:"Whether the alarm owner reports ringing.",
+        alarmStorage:"Reported alarm storage state.",
+        todoStorage:"Reported checklist storage state.",
+        notesStorage:"Reported notes storage state.",
+        notesAttachmentBusy:"Whether a notes attachment operation reports work in progress.",
+        placeStorage:"Reported location-context storage state.",
+        spatialRegistrations:"Number of registered widget entries, not running processes.",
+        favoriteMemberships:"Number of general favorite memberships.",
+        favoriteDetailMemberships:"Number of detail favorite memberships.",
+        favoriteMonitorMemberships:"Number of monitor favorite memberships.",
+        favoriteTaskMemberships:"Number of task favorite memberships.",
+        hubLayoutIssue:"Reported Hub layout validation issue; empty means no issue reported.",
+        connectionsPublicSources:"Count of registered public connection sources.",
+        connectionsKeyRequired:"Count of connection entries requiring keys.",
+        connectionsUnverifiedAccounts:"Count of accounts reported as unverified.",
+        soundBusy:"Whether the sound library reports work in progress.",
+        soundLoaded:"Whether the sound catalog is reported loaded."
+    };
+    return descriptions[id]||"No channel description available.";
+}
+function channelValueText(id, value) {
+    if(value===undefined||value===null)return "No report in this window";
+    if(typeof value==="number")return String(value)+" entries";
+    if(typeof value==="string")return value||"No issue reported";
+    if(typeof value==="boolean"){
+        const labels={
+            voiceBusy:["Not busy","Busy"],killEnabled:["Collection disabled","Collection enabled"],
+            snapshotLoading:["Not loading","Loading"],miniLoading:["Not loading","Loading"],
+            diagnosticBusy:["Not busy","Busy"],diagnosticFaulted:["No fault reported","Fault reported"],
+            archiveBusy:["Not busy","Busy"],workflowBusy:["Not busy","Busy"],
+            memoryBusy:["Not busy","Busy"],memoryWaiting:["Not waiting","Waiting"],
+            notificationActive:["None reported","Present"],notificationHistoryEnabled:["Disabled","Enabled"],
+            alarmEnabled:["Disarmed","Armed"],alarmRinging:["Not ringing","Ringing"],
+            notesAttachmentBusy:["Not busy","Busy"],soundBusy:["Not busy","Busy"],soundLoaded:["Not loaded","Loaded"]
+        };
+        const pair=labels[id]||["False","True"];
+        return pair[value?1:0];
+    }
+    return "Unsupported report";
+}

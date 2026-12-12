@@ -1,0 +1,97 @@
+name: Social external header combined SwayPX Wayland
+on:
+  pull_request:
+    paths:
+      - 'widgets/messanger/SocialExternalHeader*.qml'
+      - 'widgets/messanger/SocialExternalHeader*.js'
+      - 'widgets/messanger/SocialExternalInputRegion.qml'
+      - 'widgets/messanger/SocialExternalHeaderTransport.py'
+      - 'widgets/messanger/DiscordGeometry.py'
+      - 'tests/fixtures/SocialExternalHeaderWayland.qml'
+      - 'tests/messaging/test_social_external_header_wayland.py'
+      - '.github/workflows/social-external-header-swaypx.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-swaypx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STAGE_DIRECTOR_CI_SOCIAL_REAL_PAIR: '1'
+      STAGE_DIRECTOR_CI_SOCIAL_NATIVE_MOVE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kudokudo1/Post-Apollo-SwayPx
+          ref: ccfb713770336ca71e9f7d4ea8932b5e9abc2ba5
+          path: swaypx-source
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            max-jobs = 2
+            cores = 2
+      - name: Build pinned production compositor and native Qt clients
+        working-directory: swaypx-source
+        run: |
+          set -euo pipefail
+          compositor="$(nix build .#swayfx-unwrapped-git --no-link --print-out-paths | tail -n1)"
+          pkgs='(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux'
+          foot="$(nix build --impure --expr "$pkgs.foot" --no-link --print-out-paths | tail -n1)"
+          grim="$(nix build --impure --expr "$pkgs.grim" --no-link --print-out-paths | tail -n1)"
+          mesa="$(nix eval --raw --impure --expr "$pkgs.mesa.outPath")"
+          qs="$(nix build --impure --expr "$pkgs.quickshell" --no-link --print-out-paths | tail -n1)"
+          compat="$(nix build --impure --expr "$pkgs.qt6.qt5compat" --no-link --print-out-paths | tail -n1)"
+          test -x "$qs/bin/quickshell"
+          "$qs/bin/quickshell" --version
+          echo "SD_SOCIAL_CI_SWAY=$compositor/bin/sway" >> "$GITHUB_ENV"
+          echo "SD_SOCIAL_CI_SWAYMSG=$compositor/bin/swaymsg" >> "$GITHUB_ENV"
+          echo "SD_SOCIAL_CI_FOOT=$foot/bin/foot" >> "$GITHUB_ENV"
+          echo "SD_SOCIAL_CI_GRIM=$grim/bin/grim" >> "$GITHUB_ENV"
+          echo "SD_SOCIAL_CI_MESA=$mesa" >> "$GITHUB_ENV"
+          echo "SOCIAL_CI_QUICKSHELL=$qs/bin/quickshell" >> "$GITHUB_ENV"
+          echo "QML_IMPORT_PATH=$compat/lib/qt-6/qml" >> "$GITHUB_ENV"
+          echo "QML2_IMPORT_PATH=$compat/lib/qt-6/qml" >> "$GITHUB_ENV"
+      - name: Private headless Wayland witness with scoped runner device access
+        run: |
+          set -euo pipefail
+          uid="$(id -u)"
+          device=/dev/udmabuf
+          [[ "${CI:-}" == true && "${GITHUB_ACTIONS:-}" == true && "$RUNNER_TEMP" == /home/runner/work/_temp && "$uid" != 0 ]]
+          [[ -c "$device" && "$(stat -Lc '%u' "$device")" == 0 && "$SD_SOCIAL_CI_SWAY" == /nix/store/* ]]
+          snapshot=""
+          changed=0
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if [[ "$changed" == 1 ]]; then
+              sudo -n setfacl --restore="$snapshot" || rc=3
+            fi
+            if [[ -n "$snapshot" ]]; then rm -f -- "$snapshot"; fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          can_open() { python3 -c 'import os; f=os.open("/dev/udmabuf",os.O_RDWR|os.O_CLOEXEC); os.close(f)' >/dev/null 2>&1; }
+          if ! can_open; then
+            command -v setfacl >/dev/null
+            command -v getfacl >/dev/null
+            if getfacl -cp "$device" | /usr/bin/python3 -c 'import sys; uid=sys.argv[1]; sys.exit(0 if any(l.startswith("user:"+uid+":") for l in sys.stdin) else 1)' "$uid"; then exit 2; fi
+            snapshot="$(mktemp "$RUNNER_TEMP/social-wayland-acl.XXXXXXXX")"
+            getfacl -p "$device" > "$snapshot"
+            changed=1
+            sudo -n setfacl -m "u:$uid:rw" "$device"
+            can_open
+          fi
+          python3 -B tests/messaging/test_social_external_header_wayland.py
+      - name: Retain isolated compositor and QML evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-header-native-wayland
+          path: ${{ runner.temp }}/social-wayland-evidence/
+          if-no-files-found: warn
+          retention-days: 7

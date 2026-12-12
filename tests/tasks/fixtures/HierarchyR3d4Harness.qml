@@ -8,17 +8,26 @@ Window {
     width: 360
     height: 560
     visible: true
+    color: Colors.black
     property var snapshot: ({rows:[],revision:-1})
     property string status: "FIXTURE ONLY"
     property bool applying: false
     property bool armed: false
+    Item {
+        id: surface
+        objectName: "previewSurface"
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.max(0,Math.min(680,root.width-16))
+        height: Math.max(0,root.height-16)
     Tasks.TaskHierarchyPreviewPaneR3d1 {
         id: tree
         objectName: "hierarchyTree"
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: editor.top
+        height: Math.max(0,Math.min(preferredHeight,surface.height-editor.height-footer.height-12))
         rows: root.snapshot.rows
         overallProgress: root.snapshot.overall || null
         projectProgress: root.snapshot.projects || []
@@ -28,7 +37,8 @@ Window {
         objectName: "hierarchyEditor"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: footer.top
+        anchors.top: tree.bottom
+        anchors.topMargin: 6
         height: implicitHeight
         rows: root.snapshot.rows
         revision: root.snapshot.revision
@@ -45,27 +55,32 @@ Window {
     }
     Row {
         id: footer
-        anchors.bottom: parent.bottom
+        objectName: "fixtureFooter"
+        anchors.top: editor.bottom
+        anchors.topMargin: 6
         anchors.left: parent.left
         anchors.right: parent.right
         height: 32
         spacing: 4
         ActionButton {
             objectName: "applyFixture"
-            width: 110
-            height: 28
+            width: 138
+            height: 32
+            labelPixelSize: 12
             label: "APPLY FIXTURE"
             accentColor: Colors.green
             available: root.armed && !root.applying
             onLeftClicked: root.applyFixture()
         }
         Tasks.TaskGlowText {
-            width: Math.max(0,parent.width-114)
+            width: Math.max(0,parent.width-142)
             height: 28
             color: Colors.cyan
+            font.pixelSize: 12
             text: root.status
             elide: Text.ElideRight
         }
+    }
     }
     function applyFixture() {
         if (!armed || applying) return

@@ -129,6 +129,38 @@ class Activation(unittest.TestCase):
                     self.assertEqual(self.current, self.original)
                     self.assertFalse(self.journal.exists())
 
+    def test_repeated_real_packages_are_reused(self):
+        icons = self.journal.parent / "icons"
+        with patch.dict(cursor.os.environ, {"XCURSOR_PATH": str(icons)}):
+            names = {}
+            for size in cursor.SIZES:
+                for animated in (False, True):
+                    value = cursor.package(icons, self.original, size, animated)
+                    names[size, animated] = value
+            self.assertEqual(len(set(v["name"] for v in names.values())), 10)
+            self.assertEqual(len(list(icons.iterdir())), 10)
+            stamps = {p.name: (p.stat().st_ino, (p / "cursors/left_ptr").stat().st_mtime_ns)
+                      for p in icons.iterdir()}
+            for _ in range(2):
+                for (size, animated), value in names.items():
+                    self.assertEqual(cursor.package(icons, self.original, size, animated), value)
+            self.assertEqual(stamps, {p.name: (p.stat().st_ino, (p / "cursors/left_ptr").stat().st_mtime_ns)
+                                      for p in icons.iterdir()})
+            # At the allocation cap, a known variant is still reusable.
+            for i in range(6):
+                (icons / (cursor.PREFIX + "legacy-" + str(i))).mkdir()
+            self.assertEqual(cursor.package(icons, self.original, 48, True), names[48, True])
+            with self.assertRaisesRegex(ValueError, "CURSOR_PACKAGE_LIMIT"):
+                cursor.package(icons, {"name": "Breeze", "size": 24}, 48, True)
+
+    def test_same_variant_does_not_write_ipc_again(self):
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change) as change:
+            self.run_action("apply", [self.review(), "48", "on"])
+            before = self.journal.read_bytes()
+            self.run_action("apply", [self.review(), "48", "on"])
+            self.assertEqual(change.call_count, 1)
+            self.assertEqual(self.journal.read_bytes(), before)
+
     def test_actual_command_requires_matching_readback(self):
         with patch.object(cursor, "observe", side_effect=[self.original, self.target]), patch.object(cursor, "ipc", return_value=[{"success": True}]) as ipc:
             cursor.set_cursor(self.identity, self.original, self.target)

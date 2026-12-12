@@ -14,9 +14,21 @@ class MouseScrollContracts(unittest.TestCase):
         for area in ('"devices"','"factor"','"apply"'):
             self.assertIn(area,PANE)
         self.assertIn("SwayScrollSettings.selectDevice(",PANE)
-        self.assertIn("SwayScrollSettings.stageFactor(modelData)",PANE)
+        self.assertIn("SwayScrollSettings.stageFactor(value)",PANE)
         self.assertIn("SwayScrollSettings.devices",PANE)
         self.assertIn("singleton SwayScrollSettings 1.0",DIR)
+
+    def test_shared_slider_and_numeric_input(self):
+        self.assertIn("SelectorSlider {", PANE)
+        self.assertIn('selectorProfile: "step"', PANE)
+        self.assertIn("horizontalStepPresentation: true", PANE)
+        self.assertIn("minimumValue: 0.25", PANE)
+        self.assertIn("maximumValue: 6", PANE)
+        self.assertIn("valueStep: 0.01", PANE)
+        self.assertIn("currentValue: SwayScrollSettings.stagedFactor", PANE)
+        self.assertIn("SwayScrollSettings.stageFactor(Number(text))", PANE)
+        self.assertIn("editDevice === SwayScrollSettings.selectedId", PANE)
+        self.assertNotIn("id: factorFlow", PANE)
 
     def test_real_effect_only_after_second_confirmation(self):
         self.assertIn("function prepareApply()",SERVICE)

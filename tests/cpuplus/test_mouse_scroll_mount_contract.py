@@ -51,7 +51,7 @@ class MouseSettingsMount(unittest.TestCase):
     def test_real_scroll_controls_not_replaced_with_fake_widgets(self):
         self.assertIn("import qs.services.input", MOUSE)
         self.assertIn("SwayScrollSettings.selectDevice(", MOUSE)
-        self.assertIn("SwayScrollSettings.stageFactor(modelData)", MOUSE)
+        self.assertIn("SwayScrollSettings.stageFactor(value)", MOUSE)
         self.assertIn("SwayScrollSettings.prepareApply()", MOUSE)
         self.assertIn("SwayScrollSettings.confirmApply()", MOUSE)
         self.assertIn("SwayScrollSettings.stageRestore()", MOUSE)

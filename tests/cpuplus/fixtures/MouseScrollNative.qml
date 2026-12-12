@@ -53,6 +53,14 @@ ShellRoot {
             }
         }
     }
+    function findNamed(item, name) {
+        if (item.objectName === name) return item;
+        for (const child of (item.children || [])) {
+            const found = findNamed(child, name);
+            if (found) return found;
+        }
+        return null;
+    }
     function fail(reason) {
         if (done) return;
         done = true;
@@ -195,9 +203,36 @@ ShellRoot {
                 {identifier:"111:222:Test_Mouse",name:"Test Mouse",
                  kind:"pointer",factor:1.0}
             ];
-            if (!SwayScrollSettings.selectDevice("111:222:Test_Mouse")
-                    || !SwayScrollSettings.stageFactor(2.0)
-                    || !SwayScrollSettings.prepareApply()) {
+            if (!SwayScrollSettings.selectDevice("111:222:Test_Mouse")) {
+                root.fail("DEVICE_SELECTION_REFUSED");return;
+            }
+            const slider = root.findNamed(factorPane, "mouseScrollFactorSlider");
+            const entry = root.findNamed(factorPane, "mouseScrollFactorInput");
+            if (!slider || !entry || !slider.visible || !entry.visible
+                    || slider.handleTravel() <= 0 || slider.rotation !== 90) {
+                root.fail("SHARED_SLIDER_OR_INPUT_MISSING");return;
+            }
+            slider.valueRequested(2.37);
+            if (Math.abs(SwayScrollSettings.stagedFactor - 2.37) > 0.001
+                    || entry.text !== "2.37") {
+                root.fail("SLIDER_TO_INPUT_SYNC");return;
+            }
+            entry.text = "3.14";
+            entry.editDevice = SwayScrollSettings.selectedId;
+            entry.dirty = true;
+            entry.commitValue();
+            if (Math.abs(slider.currentValue - 3.14) > 0.001 || entry.text !== "3.14") {
+                root.fail("INPUT_TO_SLIDER_SYNC");return;
+            }
+            entry.text = "9.99";
+            entry.editDevice = SwayScrollSettings.selectedId;
+            entry.dirty = true;
+            entry.commitValue();
+            if (Math.abs(slider.currentValue - 3.14) > 0.001 || entry.text !== "3.14"
+                    || SwayScrollSettings.applying || SwayScrollSettings.confirmationRequired) {
+                root.fail("INVALID_FACTOR_OR_UNAUTHORIZED_APPLY");return;
+            }
+            if (!SwayScrollSettings.prepareApply()) {
                 root.fail("STAGE_REFUSED");return;
             }
             if (!SwayScrollSettings.confirmationRequired) {

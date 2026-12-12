@@ -248,7 +248,10 @@ test("User Soul and CPU++ mount one direct cursor settings authority", () => {
     assert.match(mouse, /mousePane\.area === "factor"\s*&& mousePane\.cursorControlsOpen/);
     assert.match(mouse, /sourceComponent: CursorSettingsPane/);
     assert.match(read("services/input/qmldir"), /singleton CursorSettings 1\.0 CursorSettings\.qml/);
-    assert.match(pane, /snapMode: Slider\.SnapAlways/);
+    assert.match(pane, /SelectorSlider\s*\{/);
+    assert.match(pane, /selectorProfile: "step"/);
+    assert.match(pane, /horizontalStepPresentation: true/);
+    assert.match(pane, /valueStep: 1/);
     assert.match(pane, /CursorSettings\.selectSize\(CursorSettings\.sizes\[Math\.round\(value\)\]\)/);
     assert.match(pane, /CursorSettings\.setAnimation\(!CursorSettings\.animationEnabled\)/);
     assert.match(settings, /property int intensity: 75/);

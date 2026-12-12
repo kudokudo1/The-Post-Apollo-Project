@@ -63,9 +63,15 @@ SoulPopup {
     headerManagementEnabled: true
     headerManagementOpen: descendantOpen
     onHeaderManagementRequested: descendantOpen = !descendantOpen
-    width: sizeLevel === 2 ? Math.max(0, hostWidth)
-        : Math.max(0, Math.min(310, hostWidth - (hostWidth > 330 ? 20 : 0)))
-    x: sizeLevel === 2 ? 0 : Math.max(0, hostWidth - width - (hostWidth > 330 ? 10 : 0))
+    // Stable left edge: wider levels extend rightward, never outside the host.
+    width: Math.max(0, Math.min(hostWidth, sizeLevel === 0 ? 400 : sizeLevel === 1 ? 560 : hostWidth))
+    x: 0
+    function setLocalSize(index) {
+        if (!contextActive || !open || index < 0 || index >= surfaceSizes.length || index % 1 !== 0)
+            return false;
+        sizeLevel = index;
+        return true;
+    }
     // All size modes preserve the owner header. Nested coordinates are
     // absolute within the shared scroll content, not the shrinking parent.
     fullTop: compactTop
@@ -141,8 +147,6 @@ SoulPopup {
                 child.hostHeight = Qt.binding(() => Math.max(child.headerClearance + 64, child.stackHeight));
                 child.compactTop = Qt.binding(() => root.stackHost ? root.y + root.headerClearance : 0);
                 child.expandedTop = Qt.binding(() => child.compactTop);
-                child.sizeOptions = root.surfaceSizes;
-                child.currentSize = Qt.binding(() => root.surfaceSizes[root.sizeLevel].id);
                 child.contextActive = Qt.binding(() => root.visible);
                 child.open = true;
             }
@@ -150,10 +154,6 @@ SoulPopup {
         }
         Connections {
             target: nestedLoader.item
-            function onSizeRequested(level) {
-                const index = root.surfaceSizes.findIndex(option => option.id === level);
-                if (index >= 0) root.sizeLevel = index;
-            }
             function onCloseRequested() { root.descendantOpen = false }
         }
     }
@@ -186,7 +186,7 @@ SoulPopup {
                 }
                 SoulPopupText {
                     width: parent.width
-                    text: root.ownerIndex >= 0 ? root.sizeOptions[root.ownerIndex].label : "UNAVAILABLE"
+                    text: root.surfaceSizes[root.sizeLevel].label
                     color: Colors.magenta
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -203,10 +203,10 @@ SoulPopup {
                         horizontalStepPresentation: true
                         selectorProfile: "step"
                         minimumValue: 0
-                        maximumValue: Math.max(0, root.sizeOptions.length - 1)
+                        maximumValue: root.surfaceSizes.length - 1
                         valueStep: 1
-                        currentValue: Math.max(0, root.ownerIndex)
-                        enabledSlider: root.ownerIndex >= 0 && validStepDomain && !root.dimensionLocked && root.ownerControlsActive
+                        currentValue: root.sizeLevel
+                        enabledSlider: validStepDomain && root.contextActive && root.open
                         responsiveHardware: true
                         energizedValueFill: true
                         frameColor: Colors.white
@@ -217,20 +217,19 @@ SoulPopup {
                         focusBorderColor: Colors.magenta
                         onValueRequested: function(value) {
                             const index = Math.round(value);
-                            if (!root.dimensionLocked && root.ownerControlsActive && index >= 0 && index < root.sizeOptions.length)
-                                root.sizeRequested(root.sizeOptions[index].id);
+                            root.setLocalSize(index);
                         }
                     }
                 }
                 Row {
                     width: parent.width
                     Repeater {
-                        model: root.sizeOptions
+                        model: root.surfaceSizes
                         delegate: SoulPopupText {
                             required property var modelData
-                            width: controls.width / Math.max(1, root.sizeOptions.length)
+                            width: controls.width / root.surfaceSizes.length
                             text: String(modelData.label)
-                            color: root.currentSize === modelData.id ? Colors.magenta : Colors.white
+                            color: root.surfaceSizes[root.sizeLevel].id === modelData.id ? Colors.magenta : Colors.white
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -257,7 +256,7 @@ SoulPopup {
                 SoulPopupText {
                     visible: help.informationOpen
                     width: parent.width
-                    text: "Slide to a fixed size. Left / right click or scroll the Tesseract to resize its owner. Middle click or hold left to open its management menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
+                    text: "This slider changes this menu only. Use the widget header Tesseract to resize the widget. Left / right click or scroll this menu's Tesseract to change its size; middle click or hold left to open another menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
                     color: Colors.white
                     wrapMode: Text.Wrap
                     font.pixelSize: 11

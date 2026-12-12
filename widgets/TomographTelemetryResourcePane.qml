@@ -62,13 +62,20 @@ Item {
                 onLeftClicked: root.viewMode="overview"
             }
             ActionButton {
-                width: (parent.width-8)/3; height: 26
+                width: (parent.width-12)/4; height: 26
+                label: "MEMORY"; selected: root.viewMode==="memory"
+                accentColor: Colors.magenta
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: root.viewMode="memory"
+            }
+            ActionButton {
+                width: (parent.width-12)/4; height: 26
                 label: "EVIDENCE"; selected: root.viewMode==="detail"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="detail"
             }
             ActionButton {
-                width: (parent.width-8)/3; height: 26
+                width: (parent.width-12)/4; height: 26
                 label: "COMPARE"; selected: root.viewMode==="interval"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="interval"

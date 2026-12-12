@@ -6,6 +6,7 @@ os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QUrl,QPoint,QPointF,Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlEngine,QQmlComponent
+from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 app=QGuiApplication([])
 with tempfile.TemporaryDirectory() as temp:
@@ -16,6 +17,7 @@ with tempfile.TemporaryDirectory() as temp:
     component=QQmlComponent(engine,QUrl.fromLocalFile(str((Path(__file__).parent/"fixtures/ProjectFolderDraftHarness.qml").resolve())))
     window=component.create()
     assert window is not None,"\n".join(map(str,component.errors()))
+    assert isinstance(window,QQuickWindow),type(window)
     def settle():app.processEvents();QTest.qWait(100);app.processEvents()
     def find(name):
         def walk(item):

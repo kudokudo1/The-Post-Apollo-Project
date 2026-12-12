@@ -125,6 +125,22 @@ def qt_test():
             QTest.mouseClick(root,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(round(p.x()),round(p.y())));settle()
         try:
             root.show();settle()
+            assert root.color().name().lower()=="#1b0623"
+            for width,height in [(280,440),(1600,1000),(360,560)]:
+                root.resize(width,height);settle()
+                surface=find("previewSurface");tree=find("hierarchyTree")
+                editor=find("hierarchyEditor");footer=find("fixtureFooter")
+                assert 0<surface.width()<=680
+                assert abs(surface.x()+(surface.width()-width)/2)<1
+                assert tree.height()<=tree.property("preferredHeight")+0.01
+                assert abs(editor.y()-tree.height()-6)<1
+                assert abs(footer.y()-editor.y()-editor.height()-6)<1
+                assert footer.y()+footer.height()<=surface.height()+0.01
+                assert 0<=find("progressRail").width()<=240
+                assert find("progressCounts").property("font").pixelSize()==12
+                if width==1600:
+                    assert footer.y()+footer.height()<height-100
+            print("R3f2 dark surface, bounded width, compact controls and readable progress: PASS")
             click("select-b2");click("edit-renameBucket")
             entry=find("hierarchyEditTitle");assert entry is not None
             entry.setProperty("text","Native rename");settle()

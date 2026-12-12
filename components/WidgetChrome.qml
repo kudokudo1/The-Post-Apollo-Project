@@ -143,8 +143,12 @@ Item {
             if (!tesseract.closeDescendant()) tesseractOpen = false;
             return true;
         }
-        if (prismOpen) { prismOpen = false; return true; }
+        if (prismOpen) {
+            if (!prismInformation.closePrismHelp()) prismOpen = false;
+            return true;
+        }
         if (soul.informationOpen) {
+            if (information.closePrismHelp()) return true;
             soul.dismissInformation();
             return true;
         }

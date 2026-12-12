@@ -1,4 +1,5 @@
 import QtQuick
+import "PrismContext.js" as PrismContext
 
 // Common information chassis. Consumers own content, context and authority.
 // Body slot supports fixed sections and independent scroll bodies.
@@ -12,8 +13,12 @@ Rectangle {
     property bool prismHelpOpen: false
     property string prismContextLabel: titleFormat === Text.PlainText ? title : "CURRENT INFORMATION"
     property string prismContextExplanation: ""
+    // Consumers may register actual local color roles; never infer widget
+    // semantics from its hue alone.
+    property var prismContextRows: []
     function closePrismHelp() {
         if (!prismHelpOpen) return false;
+        if (visible && prismHelpLoader.item && prismHelpLoader.item.back()) return true;
         prismHelpOpen = false;
         return true;
     }
@@ -153,31 +158,130 @@ Rectangle {
             height: Math.max(0, root.height - y - root.inset)
             active: root.visible && root.prismHelpOpen
             sourceComponent: Component {
-                Flickable {
-                    clip: true
-                    contentWidth: width
-                    contentHeight: helpColumn.implicitHeight
-                    flickableDirection: Flickable.VerticalFlick
-                    Column {
-                        id: helpColumn
+                Item {
+                    id: reader
+                    // The path grows only on an explicit click. Reuse one
+                    // viewport instead of allocating another overlapping popup.
+                    property var frames: []
+                    readonly property var firstPage: PrismContext.initial(
+                        root.prismContextLabel, root.prismContextExplanation,
+                        root.headerManagementEnabled, root.prismContextRows)
+                    readonly property var page: frames.length ? frames[frames.length - 1] : firstPage
+                    function deeper() {
+                        frames = PrismContext.push(frames, firstPage);
+                        reading.contentY = 0;
+                    }
+                    function back() {
+                        if (!frames.length) return false;
+                        frames = PrismContext.pop(frames);
+                        reading.contentY = 0;
+                        return true;
+                    }
+
+                    Row {
+                        id: contextHeader
                         width: parent.width
-                        spacing: root.gap
+                        height: 34
+                        spacing: 4
                         SoulPopupText {
-                            width: parent.width
-                            text: root.prismContextLabel
+                            width: Math.max(0, parent.width - contextPrism.width - contextBack.width - 2 * parent.spacing)
+                            height: parent.height
+                            text: "PRISM // " + (reader.frames.length + 1)
                             color: Colors.cyan
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
                         }
-                        SoulPopupText {
-                            width: parent.width
-                            text: root.prismContextExplanation.length > 0
-                                ? root.prismContextExplanation
-                                : "NO CONTEXT-SPECIFIC DEFINITIONS YET"
-                            textFormat: Text.PlainText
-                            color: Colors.white
-                            font.pixelSize: 11
-                            wrapMode: Text.Wrap
+                        PrismButton {
+                            id: contextPrism
+                            objectName: "recursiveContextPrism"
+                            width: 32
+                            height: 32
+                            Accessible.name: "Explain the colors of this Prism layer"
+                            onLeftClicked: reader.deeper()
+                        }
+                        CrossCloseButton {
+                            id: contextBack
+                            objectName: "recursiveContextBack"
+                            width: 32
+                            available: reader.frames.length > 0
+                            Accessible.name: "Return to previous Prism explanation"
+                            onCloseRequested: reader.back()
+                        }
+                    }
+                    Rectangle {
+                        id: contextDivider
+                        anchors.top: contextHeader.bottom
+                        width: parent.width
+                        height: 1
+                        color: Colors.cyan
+                    }
+                    Flickable {
+                        id: reading
+                        anchors.top: contextDivider.bottom
+                        anchors.topMargin: root.gap
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        clip: true
+                        contentWidth: width
+                        contentHeight: helpColumn.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+                        Column {
+                            id: helpColumn
+                            width: reading.width
+                            spacing: root.gap
+                            SoulPopupText {
+                                width: parent.width
+                                text: reader.page.title
+                                color: Colors.cyan
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                            }
+                            SoulPopupText {
+                                width: parent.width
+                                text: reader.page.text
+                                textFormat: Text.PlainText
+                                color: Colors.white
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            Repeater {
+                                model: reader.page.rows
+                                delegate: Column {
+                                    required property var modelData
+                                    width: helpColumn.width
+                                    spacing: 3
+                                    Row {
+                                        width: parent.width
+                                        spacing: 6
+                                        Rectangle {
+                                            width: 12
+                                            height: 12
+                                            color: Colors[modelData.token]
+                                            border.color: Colors.white
+                                            border.width: 1
+                                        }
+                                        SoulPopupText {
+                                            width: Math.max(0, parent.width - 18)
+                                            text: modelData.token.toUpperCase() + " // " + modelData.role
+                                            color: modelData.token === "black" ? Colors.white : Colors[modelData.token]
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                    SoulPopupText {
+                                        width: parent.width
+                                        text: modelData.detail
+                                        color: Colors.white
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                            SoulPopupText {
+                                width: parent.width
+                                text: reader.page.note
+                                color: Colors.white
+                                wrapMode: Text.Wrap
+                            }
                         }
                     }
                 }

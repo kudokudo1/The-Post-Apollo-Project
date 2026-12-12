@@ -599,5 +599,97 @@ class OwnerTransportTests(unittest.TestCase):
             self.assertEqual(p.moves,0)
 
 
+class OwnedLegacyTransferTests(OwnerTransportTests):
+    # Reuse the command/tree fixture, extending only the owned V1 commands.
+    class LegacyPeer(OwnerTransportTests.Peer):
+        def __init__(self):
+            super().__init__()
+            self.version=None
+
+        def request(self,typ,command=""):
+            if typ==g.IPC_COMMAND and "_owned_v" in command:
+                if not self.connected:
+                    raise ConnectionError("closed")
+                self.commands.append(command)
+                _,op,hid,gid,rail,inset,reserve,token=command.split()
+                version=int(op[-1])
+                if self.fail==op:
+                    raise ConnectionError("lost")
+                if op.startswith("pair_"):
+                    ok=(self.token is None or (self.token==token and self.version==version))
+                    ok=ok and (hid,gid,rail,inset,reserve)==("81","92","110","1","0" if version==1 else "56")
+                    if ok:
+                        self.token=token
+                        self.version=version
+                else:
+                    ok=self.token==token and self.version==version
+                    if ok and op.startswith("clear_"):
+                        self.token=None
+                        self.version=None
+                return [{"success":ok}]
+            return super().request(typ,command)
+
+    def owned(self):
+        p=self.LegacyPeer()
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        b.discord_selected=b.discord_ready=b.discord_docked=True
+        b.discord_kind="main"
+        ack=b.establish_owned_legacy(1,1,81,92,ipc=p)
+        self.assertIsNotNone(ack)
+        self.assertEqual(ack["protocol"],"legacy-v1")
+        first=p.token
+        legacy=b.take_owned_legacy()
+        self.assertIsNotNone(legacy)
+        self.assertIsNone(b.take_owned_legacy())
+        t=self.transport.OwnerTransport(legacy_owner=legacy,settle_seconds=.01)
+        e=dict(epoch=1,requestId=2,hostId=81,guestId=92,rail=110,inset=1,sequence=0)
+        return p,b,t,e,first
+
+    def test_owned_round_trip_and_fresh_restore(self):
+        p,b,t,e,first=self.owned()
+        for op in ("probe","releaseLegacy","redockV2","admit","heartbeat","revoke","restoreLegacy"):
+            self.assertTrue(self.step(p,t,e,op)["ok"],op)
+        self.assertEqual(p.version,1)
+        self.assertNotEqual(p.token,first)
+        self.assertEqual(p.moves,2)
+        ack=b.accept_restored_legacy(t)
+        self.assertIsNotNone(ack)
+        self.assertIsNone(t.take_restored_legacy())
+        self.assertEqual(b.legacy_owner_phase,"OWNED")
+        self.assertFalse(any(x=="stage_director_social clear" for x in p.commands))
+        self.assertTrue(p.connected)
+        self.assertTrue(b.legacy_owner.clear())
+
+    def test_cancel_before_and_after_release(self):
+        for released in (False,True):
+            p,b,t,e,first=self.owned()
+            self.assertTrue(self.step(p,t,e,"probe")["ok"])
+            if released:
+                self.assertTrue(self.step(p,t,e,"releaseLegacy")["ok"])
+            self.assertTrue(self.step(p,t,e,"cancelLegacy")["ok"])
+            self.assertIsNotNone(b.accept_restored_legacy(t))
+            self.assertEqual(p.token==first,not released)
+            self.assertEqual(p.moves,0)
+
+    def test_stale_owned_legacy_never_releases_replacement(self):
+        p,b,t,e,first=self.owned()
+        self.assertTrue(self.step(p,t,e,"probe")["ok"])
+        p.token="f"*32
+        self.assertFalse(self.step(p,t,e,"releaseLegacy")["ok"])
+        self.assertEqual(t.phase,"HOLD")
+        self.assertEqual(p.token,"f"*32)
+        self.assertEqual(p.moves,0)
+        self.assertIsNone(b.accept_restored_legacy(t))
+
+    def test_candidate_launch_and_follower_remain_disabled(self):
+        p,b,t,e,first=self.owned()
+        self.assertFalse(b.update_native_pair(pair_snapshot()))
+        b.fast_follow(pair_snapshot())
+        self.assertEqual(b.pending_sync,{})
+        with self.assertRaisesRegex(RuntimeError,"coordinated owner activation"):
+            b.run()
+        self.assertIsNone(g.Bridge(.008).establish_owned_legacy(1,1,81,92,ipc=p))
+
+
 if __name__=="__main__":
     unittest.main()

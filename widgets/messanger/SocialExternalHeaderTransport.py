@@ -2,7 +2,8 @@
 """DW7c.3b.3b: opt-in, one-session Social header transport.
 
 No production caller yet. Exact native IPC only; never launches a provider,
-clears a global pair, or replays a mutation. An unpaired V1 slot is required.
+clears a global pair, or replays a mutation. Accepts an unpaired V1 slot or
+an exact in-process owned legacy transaction; CLI remains unpaired only.
 The QML owner remains responsible for context, exclusion and recovery.
 """
 from __future__ import annotations
@@ -21,13 +22,19 @@ from DiscordGeometry import (
 
 class OwnerTransport:
     OPS = {
-        "NEW": "probe", "PROBED": "releaseLegacy",
-        "RELEASED": "redockV2", "REDOCKED": ("admit", "restoreLegacy"),
+        "NEW": "probe", "PROBED": ("releaseLegacy", "cancelLegacy"),
+        "RELEASED": ("redockV2", "cancelLegacy"), "REDOCKED": ("admit", "restoreLegacy"),
         "ACTIVE": ("heartbeat", "revoke"), "REVOKED": "restoreLegacy",
     }
 
-    def __init__(self, *, ipc=None, settle_seconds=.65):
-        self.ipc = ipc if ipc is not None else OwnedHeaderIPC()
+    def __init__(self, *, ipc=None, settle_seconds=.65, legacy_owner=None):
+        if legacy_owner is not None and (legacy_owner.reserve != 0 or legacy_owner.state != "ACTIVE"
+                                        or (ipc is not None and ipc is not legacy_owner.ipc)):
+            raise ValueError("Invalid legacy owner transfer")
+        self.legacy_owner = legacy_owner
+        self.restored_legacy = None
+        self.ipc = (legacy_owner.ipc if legacy_owner is not None else
+                    ipc if ipc is not None else OwnedHeaderIPC())
         self.settle_seconds = settle_seconds
         self.tx = None
         self.key = None
@@ -109,21 +116,63 @@ class OwnerTransport:
             if op == "probe":
                 self.tx = OwnedHeaderTransaction(*key, ipc=self.ipc)
                 self.key = key
-                self.ipc.connect()
+                if self.legacy_owner is None:
+                    self.ipc.connect()
+                else:
+                    legacy = self.legacy_owner
+                    if (legacy.host_id, legacy.guest_id, legacy.rail, legacy.inset) != key[2:]:
+                        raise ValueError("legacy identity mismatch")
+                    if legacy.receipt() is None:
+                        raise ValueError("legacy ownership lost")
                 s = self._at_envelope(envelope, 0)
                 if s is None:
                     raise ValueError("initial geometry")
                 if not self.tx._command("supports header-owner-v2"):
                     self.phase = "CLOSED"
-                    self.ipc.close()
+                    if self.legacy_owner is None:
+                        self.ipc.close()
+                    else:
+                        # No mutation: return the still-owned original V1.
+                        self.restored_legacy = self.legacy_owner
+                        self.legacy_owner = None
                     return dict(reply, sample=s, unchanged=True)
                 self.phase = "PROBED"
             elif op == "releaseLegacy":
-                # No conditional V1 release exists. Never use global clear.
                 s = self._at_envelope(envelope, 0)
-                if s is None or not self._no_pair():
+                if s is None:
+                    raise ValueError("legacy geometry changed")
+                if self.legacy_owner is not None:
+                    ack = self.legacy_owner.receipt()
+                    if (ack is None or ack["host"] != s["host"] or ack["guest"] != s["guest"]
+                            or not self.legacy_owner.clear(keep_connection=True)):
+                        raise ValueError("conditional legacy release uncertain")
+                if not self._no_pair():
                     raise ValueError("legacy pair still active or unknown")
                 self.phase = "RELEASED"
+            elif op == "cancelLegacy":
+                s = self._at_envelope(envelope, 0)
+                if s is None:
+                    raise ValueError("cancel geometry uncertain")
+                if self.legacy_owner is not None:
+                    if self.phase == "PROBED":
+                        ack = self.legacy_owner.receipt()
+                        if ack is None or ack["host"] != s["host"] or ack["guest"] != s["guest"]:
+                            raise ValueError("cancel ownership uncertain")
+                        self.restored_legacy = self.legacy_owner
+                    else:
+                        if not self._no_pair():
+                            raise ValueError("cancel pair uncertain")
+                        fresh = OwnedHeaderTransaction(*self.key, ipc=self.ipc, reserve=0)
+                        ack = fresh.begin(connected=True)
+                        if ack is None or ack["host"] != s["host"] or ack["guest"] != s["guest"]:
+                            raise ValueError("cancel restoration uncertain")
+                        self.restored_legacy = fresh
+                    self.legacy_owner = None
+                else:
+                    if not self._no_pair():
+                        raise ValueError("cancel pair uncertain")
+                    self.ipc.close()
+                self.phase = "CLOSED"
             elif op == "redockV2":
                 s = self._move(envelope,0,SOCIAL_HEADER_RESERVE)
                 self.phase = "REDOCKED"
@@ -156,8 +205,18 @@ class OwnerTransport:
                 self.phase = "REVOKED"
             elif op == "restoreLegacy":
                 s = self._move(envelope,SOCIAL_HEADER_RESERVE,0)
+                if s is None:
+                    raise ValueError("legacy restoration uncertain")
+                if self.legacy_owner is not None:
+                    fresh = OwnedHeaderTransaction(*self.key, ipc=self.ipc, reserve=0)
+                    ack = fresh.begin(connected=True)
+                    if ack is None or ack["host"] != s["host"] or ack["guest"] != s["guest"]:
+                        raise ValueError("restored legacy admission uncertain")
+                    self.restored_legacy = fresh
+                    self.legacy_owner = None
+                else:
+                    self.ipc.close()
                 self.phase = "CLOSED"
-                self.ipc.close()
             else:
                 raise ValueError("unexpected operation")
             if s is None:
@@ -170,8 +229,17 @@ class OwnerTransport:
             self.ipc.close()
             return reply
 
+    def take_restored_legacy(self):
+        if self.phase != "CLOSED":
+            return None
+        tx = self.restored_legacy
+        self.restored_legacy = None
+        return tx
+
     def close(self):
-        # EOF does not authorize a mutation or a broad cleanup.
+        # A completed owned transfer hands the connection to the bridge.
+        # The caller must not close the returned transaction's connection.
+        # EOF in the standalone unowned lane authorizes no mutation.
         self.ipc.close()
 
 

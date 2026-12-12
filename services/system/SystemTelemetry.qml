@@ -88,6 +88,27 @@ Scope {
         }
     }
 
+    // Fixed-size owner-local counters; no additional acquisition or history.
+    property var acquisitionAccounting: ({attempts:0,successful:0,failed:0,expired:0,
+        timed:0,totalMs:0,maxMs:null,lastMs:null,clockRejects:0})
+    function accountMonitorOutcome(state,outcome,now) {
+        const a=acquisitionAccounting;
+        a[outcome]+=1;
+        const elapsed=now-state.accountingStartedAt;
+        if (!Number.isSafeInteger(elapsed)||elapsed<0) { a.clockRejects+=1; return; }
+        a.timed+=1;
+        a.totalMs+=elapsed;
+        a.lastMs=elapsed;
+        a.maxMs=a.maxMs===null?elapsed:Math.max(a.maxMs,elapsed);
+    }
+    function readAcquisitionAccounting() {
+        const a=acquisitionAccounting;
+        return {attempts:a.attempts,successful:a.successful,failed:a.failed,expired:a.expired,
+            timed:a.timed,totalMs:a.totalMs,maxMs:a.maxMs,lastMs:a.lastMs,clockRejects:a.clockRejects,
+            loading:loading,custodyPending:!!monitorSettlement,
+            thermalRows:thermalRows.length,fanRows:fanRows.length,systemRows:systemRows.length};
+    }
+
     property var monitorSettlement: null
     property bool loading: false
     property string errorText: ""
@@ -141,10 +162,11 @@ Scope {
             return;
 
         monitorSettlement = {stdoutDone:false, stderrDone:false, exited:false,
-            stdout:"", stderr:"", code:-1, status:-1, expired:false, reported:false};
+            stdout:"", stderr:"", code:-1, status:-1, expired:false, reported:false, accountingStartedAt:Date.now()};
         loading = true;
         errorText = "";
 
+        systemTelemetry.acquisitionAccounting.attempts+=1;
         monitorProcess.exec([
             "/usr/bin/python3",
             "-c",
@@ -209,6 +231,7 @@ Scope {
         }
         systemTelemetry.recordHistoryOutcome(historyPayload,
             systemTelemetry.errorText === "" ? "success" : "failure");
+        systemTelemetry.accountMonitorOutcome(state,systemTelemetry.errorText===""?"successful":"failed",Date.now());
         // Keep custody through synchronous publication callbacks.
         reportMonitorOutcome();
         monitorSettlement = null;
@@ -234,6 +257,7 @@ Scope {
         systemTelemetry.publishObservationRows({});
         systemTelemetry.errorText = "MONITOR: acquisition timed out";
         systemTelemetry.recordHistoryOutcome(null, "timeout");
+        systemTelemetry.accountMonitorOutcome(state,"expired",Date.now());
         reportMonitorOutcome();
         if (monitorProcess.running) monitorProcess.running = false;
     }

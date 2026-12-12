@@ -264,7 +264,7 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
     assert.match(popup,/onLeftClicked: root\.prismHelpOpen = !root\.prismHelpOpen/);
     assert.match(popup,/active: root\.visible && root\.prismHelpOpen/);
     assert.match(popup,/objectName: "contextualPrismHelp"/);
-    assert.match(popup,/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
+    assert.match(file("services/prism/PrismContext.js"),/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
     assert.match(popup,/onVisibleChanged: if \(!visible\) closePrismHelp\(\)/);
     assert.match(popup,/onCloseRequested: if \(!root\.closePrismHelp\(\)\) root\.closeRequested\(\)/);
     assert.doesNotMatch(popup,/PrismPopupRoute/);
@@ -316,4 +316,38 @@ test("DW7d.4b mounted Projector has one shared header and keeps spatial authorit
         assert.ok(result.minimumFits&&result.titleWidth>=64);
         assert.ok(result.accessoryWidth===0||result.accessoryWidth>=48&&result.accessoryWidth<=94);
     }
+});
+
+test("contextual Prism recursively explains its preceding page in one local viewport",()=>{
+    const popup=file("components/SoulPopup.qml");
+    const chrome=file("components/WidgetChrome.qml");
+    const ctx=vm.createContext({});
+    vm.runInContext(file("services/prism/PrismContext.js").replace(/^\s*\.pragma library\s*/,""),ctx);
+    const first=ctx.initial("PROJECTOR","White edge identifies Projector.",false,[]);
+    assert.equal(first.title,"PROJECTOR");
+    assert.equal(first.text,"White edge identifies Projector.");
+    assert.equal(first.rows.length,0);
+    assert.equal(ctx.initial("UNKNOWN","",false,[]).text,"NO CONTEXT-SPECIFIC DEFINITIONS YET");
+    assert.ok(ctx.initial("TESSERACT","",true,[]).rows.some(r=>r.token==="magenta"));
+    let frames=[];
+    for(const key of ["reader","palette","relationships","limits"]){
+        const prior=frames;
+        frames=ctx.push(frames,first);
+        assert.equal(frames.length,prior.length+1);
+        assert.equal(frames[frames.length-1].key,key);
+        assert.ok(frames[frames.length-1].rows.length>0);
+    }
+    for(let i=0;i<64;i++)frames=ctx.push(frames,first);
+    assert.equal(frames.length,68);
+    assert.match(frames[67].text,/No further distinct authored definition/);
+    while(frames.length)frames=ctx.pop(frames);
+    assert.equal(frames.length,0);
+    assert.match(popup,/objectName: "recursiveContextPrism"/);
+    assert.match(popup,/onLeftClicked: reader.deeper\(\)/);
+    assert.match(popup,/frames = PrismContext.push\(frames, firstPage\)/);
+    assert.match(popup,/frames = PrismContext.pop\(frames\)/);
+    assert.match(popup,/if \(visible && prismHelpLoader.item && prismHelpLoader.item.back\(\)\) return true/);
+    assert.match(chrome,/if \(!prismInformation.closePrismHelp\(\)\) prismOpen = false/);
+    assert.match(chrome,/if \(information.closePrismHelp\(\)\) return true/);
+    assert.doesNotMatch(popup,/\b(?:PanelWindow|Process|Timer)\s*\{/);
 });

@@ -64,7 +64,7 @@ Item {
             }
         }
         Row {
-            width: parent.width
+            width: Math.min(parent.width,root.wideLayout?600:420)
             height: root.selfView ? 0 : 26
             visible: !root.selfView
             spacing: 4
@@ -111,14 +111,15 @@ Item {
             height: 26
             spacing: 5
             ActionButton {
-                width: 136; height: 26
+                width: root.wideLayout?190:136; height: 26
+                labelPixelSize: root.wideLayout?14:11
                 label: "READ ACCOUNTING"
                 accentColor: Colors.orange
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.refresh()
             }
             GohuText {
-                width: Math.max(0,parent.width-141)
+                width: Math.max(0,parent.width-(root.wideLayout?195:141))
                 height: 26
                 text: root.selfView ? root.selfSnapshot.status.toUpperCase() + (root.selfReadTime ? " // "+root.selfReadTime : "") : root.detailView ? root.detailSnapshot.status.toUpperCase() + (root.detailReadTime ? " // "+root.detailReadTime : "") : root.snapshot.status.toUpperCase() + (root.readTime ? " // "+root.readTime : "")
                 color: Colors.white
@@ -180,30 +181,29 @@ Item {
                         }
                     }
                 }
+                GohuText {
+                    width: parent.width
+                    text: "RETAINED DATA • NOT RAM USAGE"
+                    color: Colors.magenta
+                    font.pixelSize: root.wideLayout ? 18 : 13
+                    wrapMode: Text.Wrap
+                }
                 Repeater {
-                    model: [
-                        ["PROCESS RECORDS","processRecords",Colors.magenta],
-                        ["DISCONTINUOUS RECORDS","discontinuousRecords",Colors.orange],
-                        ["FAVORITE RECORDS","favoriteRecords",Colors.magenta],
-                        ["NUMERIC BUFFERS","numericBuffers",Colors.cyan],
-                        ["OBSERVATION BUFFERS","observationBuffers",Colors.cyan],
-                        ["RETAINED OBJECTS","retainedObservationObjects",Colors.magenta]
-                    ]
-                    delegate: Row {
+                    model: [["PROCESS RECORDS","processRecords","Retained process-history records."],["DISCONTINUOUS RECORDS","discontinuousRecords","Records marked with a break in measurement continuity. Zero means none are marked."],["FAVORITE RECORDS","favoriteRecords","Retained history records associated with favorites."],["NUMERIC BUFFERS","numericBuffers","Containers holding numeric history samples."],["OBSERVATION BUFFERS","observationBuffers","Containers holding observation history."],["RETAINED OBJECTS","retainedObservationObjects","Observation objects still retained in history."]]
+                    delegate: SectionFrame {
                         required property var modelData
                         width: contents.width
-                        GohuText {
-                            width: parent.width*0.65
-                            text: modelData[0]
-                            color: modelData[2]
-                            font.pixelSize: root.wideLayout ? 14 : 11
-                        }
-                        GohuText {
-                            width: parent.width*0.35
-                            text: root.usage ? String(root.usage[modelData[1]]) : "--"
-                            color: modelData[2]
-                            font.pixelSize: root.wideLayout ? 16 : 12
-                            horizontalAlignment: Text.AlignRight
+                        height: metricBody.implicitHeight+16
+                        inset: 8
+                        borderColor: Colors.magenta
+                        fillColor: Colors.black
+                        Column {
+                            id: metricBody
+                            width: parent.width
+                            spacing: 6
+                            GohuText { width: parent.width; text: modelData[0]; color: Colors.magenta; font.pixelSize: root.wideLayout ? 16 : 12; wrapMode: Text.Wrap }
+                            GohuText { width: parent.width; text: root.usage ? String(root.usage[modelData[1]]) : "Not read"; color: Colors.white; font.pixelSize: root.wideLayout ? 26 : 18; wrapMode: Text.Wrap }
+                            GohuText { width: parent.width; text: modelData[2]; color: Colors.white; font.pixelSize: root.wideLayout ? 14 : 11; wrapMode: Text.Wrap }
                         }
                     }
                 }
@@ -274,27 +274,29 @@ Item {
                         }
                     }
                 }
+                GohuText {
+                    width: parent.width
+                    text: "RETAINED DATA • NOT RAM USAGE"
+                    color: Colors.magenta
+                    font.pixelSize: root.wideLayout ? 18 : 13
+                    wrapMode: Text.Wrap
+                }
                 Repeater {
-                    model: [
-                        ["TOTAL RECORDED","totalRecorded",Colors.cyan],
-                        ["OVERWRITTEN EVENTS","overwrittenEvents",Colors.orange],
-                        ["OBSERVED CHANNELS","observedChannels",Colors.magenta]
-                    ]
-                    delegate: Row {
+                    model: [["TOTAL RECORDED","totalRecorded","Reports retained or previously overwritten since this bank was created."],["OVERWRITTEN EVENTS","overwrittenEvents","Old reports replaced when the bounded activity bank fills."],["OBSERVED CHANNELS","observedChannels","Distinct channels that have reported a value."]]
+                    delegate: SectionFrame {
                         required property var modelData
                         width: selfContents.width
-                        GohuText {
-                            width: parent.width*0.65
-                            text: modelData[0]
-                            color: modelData[2]
-                            font.pixelSize: root.wideLayout ? 14 : 11
-                        }
-                        GohuText {
-                            width: parent.width*0.35
-                            text: root.selfUsage ? String(root.selfUsage[modelData[1]]) : "--"
-                            color: modelData[2]
-                            font.pixelSize: root.wideLayout ? 16 : 12
-                            horizontalAlignment: Text.AlignRight
+                        height: metricBody.implicitHeight+16
+                        inset: 8
+                        borderColor: Colors.magenta
+                        fillColor: Colors.black
+                        Column {
+                            id: metricBody
+                            width: parent.width
+                            spacing: 6
+                            GohuText { width: parent.width; text: modelData[0]; color: Colors.magenta; font.pixelSize: root.wideLayout ? 16 : 12; wrapMode: Text.Wrap }
+                            GohuText { width: parent.width; text: root.selfUsage ? String(root.selfUsage[modelData[1]]) : "Not read"; color: Colors.white; font.pixelSize: root.wideLayout ? 26 : 18; wrapMode: Text.Wrap }
+                            GohuText { width: parent.width; text: modelData[2]; color: Colors.white; font.pixelSize: root.wideLayout ? 14 : 11; wrapMode: Text.Wrap }
                         }
                     }
                 }

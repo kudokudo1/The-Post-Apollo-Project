@@ -85,9 +85,25 @@ Item {
     }
     function submit(command) {
         if(!persistent||!canEdit)return false
+        const host=persistentHost
+        const revision=receipt.revision
+        const digest=receipt.digest
+        const wire=JSON.stringify(command)
         pendingCommand=command
         message="SAVING // TEST DATABASE"
-        persistentHost.requestEdit(receipt.revision,receipt.digest,JSON.stringify(command))
+        // Dispatch after the pointer callback and busy-state bindings settle.
+        Qt.callLater(function(){
+            if(!root.componentReady || root.persistentHost!==host || !root.pendingCommand)return
+            try {
+                if(!host.requestEdit(revision,digest,wire)) {
+                    root.pendingCommand=null;root.receipt=null
+                    root.message="NOT CONFIRMED // HOST BUSY"
+                }
+            } catch(e) {
+                root.pendingCommand=null;root.receipt=null
+                root.message="NOT CONFIRMED // DISPATCH FAILED"
+            }
+        })
         return true
     }
     function renameCurrent() {

@@ -135,16 +135,20 @@ Item {
                 Item {
                     id: clockIconCoreContainer
 
-                    width: clockIcon.implicitWidth
+                    width: clockIcon.width
                     height: 20
 
-                    Text {
+                    Image {
                         id: clockIcon
                         anchors.centerIn: parent
 
-                        text: "🕰"
-                        color: clockButton.foregroundColor
-                        font.pixelSize: 20
+                        source: "../assets/time/clock-s14.svg"
+                        sourceSize.width: 80
+                        sourceSize.height: 80
+                        width: 20
+                        height: 20
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
                     }
 
                     SafeDropShadow {

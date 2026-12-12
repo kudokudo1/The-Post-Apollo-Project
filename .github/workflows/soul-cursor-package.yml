@@ -4,6 +4,9 @@ on:
     paths:
       - 'services/input/SoulCursorTheme.py'
       - 'services/input/CompileSoulCursorBundle.py'
+      - 'services/input/InstallSoulCursorBundle.py'
+      - 'assets/prism/soul-cursor-bundle.zip'
+      - 'tests/input/test_install_soul_cursor_bundle.py'
       - 'services/input/SwayCursorControl.py'
       - 'tests/input/test_sway_cursor_control.py'
       - 'services/input/CursorSettings.qml'
@@ -26,6 +29,8 @@ jobs:
         run: python3 -B tests/input/test_soul_cursor_theme.py
       - name: Verify guarded cursor activation and recovery
         run: python3 -B tests/input/test_sway_cursor_control.py
+      - name: Verify checked-in prebuilt bundle without runtime compilers
+        run: python3 -B tests/input/test_install_soul_cursor_bundle.py
       - name: Compile portable cursor payloads
         run: python3 -B services/input/CompileSoulCursorBundle.py "${RUNNER_TEMP}/soul-cursor-bundle"
       - uses: actions/upload-artifact@v4

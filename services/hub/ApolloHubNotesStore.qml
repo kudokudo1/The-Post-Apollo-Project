@@ -69,6 +69,12 @@ Scope {
     readonly property var snapshot:
         NotesPolicy.displayList(storageState,document,errorCode)
 
+    // Operator-only metadata projection of the loaded saved document.
+    // No reload, acquisition or release is requested by this function.
+    function aiSelection() {
+        return NotesPolicy.aiSelection(storageState,document,sourceHash,authority.busy);
+    }
+
     // The caller reads a detached copy (not the backing document) when
     // opening a note editor and passes its revision back on explicit SAVE.
     function searchNotes(query) {

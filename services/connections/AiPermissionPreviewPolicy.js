@@ -64,3 +64,29 @@ function review(draft) {
         operation: "notes.read", fields: value.fields.slice(), seconds: value.seconds,
         uses: 1, grantsEnabled: false, externalReleaseEnabled: false};
 }
+
+
+// Real local review is separate from the historical synthetic wire vectors.
+// A loaded owner snapshot is NOT proof that the disk or recipient is current.
+function savedReview(draft, selection, selectedId) {
+    var value = canonical(draft);
+    if (!value || !value.noteSelected || value.fields.length === 0
+            || !selection || typeof selection.sourceHash !== "string"
+            || !/^[0-9a-f]{64}$/.test(selection.sourceHash)
+            || !Array.isArray(selection.notes) || selection.notes.length > 100
+            || typeof selectedId !== "string") return null;
+    var matches = selection.notes.filter(function(n) {
+        return n && n.id === selectedId;
+    });
+    if (matches.length !== 1) return null;
+    var n = matches[0];
+    if (!/^n[1-9][0-9]{0,9}$/.test(n.id) || Number(n.id.slice(1)) > 1000000000
+            || !Number.isInteger(n.revision) || n.revision < 1 || n.revision > 1000000000
+            || typeof n.title !== "string" || !n.title.length || n.title.length > 120)
+        return null;
+    return {reviewOnly:true, recipient:"CLAUDE CODE // UNVERIFIED",
+        audience:"UNVERIFIED", purpose:"PROPOSED NOTE RETRIEVAL",
+        note:n.id,title:n.title,revision:n.revision,sourceHash:selection.sourceHash,
+        operation:"notes.read",fields:value.fields.slice(),seconds:value.seconds,
+        uses:1,grantsEnabled:false,externalReleaseEnabled:false};
+}

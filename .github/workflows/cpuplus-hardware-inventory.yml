@@ -4,6 +4,10 @@ on:
     paths:
       - 'services/input/HardwareInventory.py'
       - 'tests/input/test_hardware_inventory.py'
+      - 'tests/input/test_hardware_presentation_contract.py'
+      - 'services/input/HardwareInventory.qml'
+      - 'services/input/qmldir'
+      - 'widgets/cpuplus/CpuPlusHardwareInventoryPane.qml'
       - '.github/workflows/cpuplus-hardware-inventory.yml'
   workflow_dispatch:
 permissions:
@@ -16,3 +20,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tests/input/test_hardware_inventory.py
+      - run: python3 -B tests/input/test_hardware_presentation_contract.py

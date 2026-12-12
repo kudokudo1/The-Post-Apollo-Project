@@ -240,35 +240,101 @@ Item {
                 }
                 GohuText {
                     width: parent.width
-                    text: "STAGED // " + SwayScrollSettings.stagedFactor.toFixed(2) + "×"
+                    text: "SELECTED // " + SwayScrollSettings.stagedFactor.toFixed(2) + "×"
                     font.pixelSize: 15
                     color: Colors.yellow
                 }
                 GohuText {
                     width: parent.width
-                    text: "Choose a scroll factor. Nothing changes until you confirm it in the right panel."
+                    text: "Drag or enter a multiplier. Apply in the right panel."
                     color: Colors.white
                     font.pixelSize: 9
                     wrapMode: Text.WordWrap
                 }
-                Flow {
-                    id: factorFlow
+                Item {
+                    width: parent.width
+                    height: 40
+                    SelectorSlider {
+                        id: factorSlider
+                        objectName: "mouseScrollFactorSlider"
+                        anchors.centerIn: parent
+                        width: parent.height
+                        height: parent.width
+                        rotation: 90
+                        selectorProfile: "step"
+                        horizontalStepPresentation: true
+                        responsiveHardware: true
+                        minimumValue: 0.25
+                        maximumValue: 6
+                        valueStep: 0.01
+                        valueDecimals: 2
+                        currentValue: SwayScrollSettings.stagedFactor
+                        enabledSlider: SwayScrollSettings.selectedDevice !== null && !SwayScrollSettings.busy
+                        onValueRequested: function(value) { SwayScrollSettings.stageFactor(value); }
+                    }
+                }
+                Row {
+                    width: parent.width
+                    GohuText { width: parent.width / 2; text: "0.25×"; color: Colors.white; font.pixelSize: 10 }
+                    GohuText { width: parent.width / 2; horizontalAlignment: Text.AlignRight; text: "6.00×"; color: Colors.white; font.pixelSize: 10 }
+                }
+                Row {
                     width: parent.width
                     spacing: 6
-                    Repeater {
-                        model: [0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,4,5,6]
-                        ActionButton {
-                            required property real modelData
-                            width: (factorFlow.width - factorFlow.spacing * 2) / 3
-                            height: 33
-                            label: modelData.toFixed(2) + "×"
-                            labelPixelSize: 10
-                            selected: Math.abs(SwayScrollSettings.stagedFactor
-                                               - modelData) < 0.001
-                            available: SwayScrollSettings.selectedDevice !== null
-                                       && !SwayScrollSettings.busy
-                            onLeftClicked: SwayScrollSettings.stageFactor(modelData)
+                    Rectangle {
+                        width: Math.max(0, parent.width - multiplierSuffix.implicitWidth - parent.spacing)
+                        height: 32
+                        color: Colors.black
+                        border.color: factorInput.activeFocus ? Colors.magenta : Colors.cyan
+                        TextInput {
+                            id: factorInput
+                            objectName: "mouseScrollFactorInput"
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            color: Colors.white
+                            font.family: "GohuFont 11 Nerd Font Mono"
+                            font.pixelSize: 14
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
+                            clip: true
+                            enabled: factorSlider.enabledSlider
+                            maximumLength: 4
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            property bool dirty: false
+                            property string editDevice: ""
+                            function syncValue() {
+                                dirty = false;
+                                text = SwayScrollSettings.stagedFactor.toFixed(2);
+                            }
+                            function commitValue() {
+                                if (dirty && enabled && editDevice === SwayScrollSettings.selectedId
+                                        && /^[0-9](\.[0-9]{1,2})?$/.test(text))
+                                    SwayScrollSettings.stageFactor(Number(text));
+                                syncValue();
+                            }
+                            Component.onCompleted: syncValue()
+                            onTextEdited: {
+                                if (!dirty) editDevice = SwayScrollSettings.selectedId;
+                                dirty = true;
+                            }
+                            onAccepted: commitValue()
+                            onActiveFocusChanged: if (!activeFocus && dirty) commitValue()
+                            onEnabledChanged: if (!enabled) syncValue()
+                            Keys.onEscapePressed: syncValue()
+                            Connections {
+                                target: SwayScrollSettings
+                                function onStagedFactorChanged() { factorInput.syncValue(); }
+                                function onSelectedIdChanged() { factorInput.syncValue(); }
+                            }
                         }
+                    }
+                    GohuText {
+                        id: multiplierSuffix
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "×"
+                        color: Colors.cyan
+                        font.pixelSize: 15
                     }
                 }
                 GohuText {

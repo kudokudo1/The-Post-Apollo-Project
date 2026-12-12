@@ -7,6 +7,8 @@ Item {
     property var reader: null
     property var selfReader: null
     property var selfIntervalReport: null
+    property var selfComparisonRows: []
+    property string selfLatestTime: ""
     property string selfBaselineTime: ""
     property bool selfCanSetBaseline: false
     signal selfBaselineRequested()
@@ -443,28 +445,12 @@ Item {
                     font.pixelSize: root.wideLayout ? 14 : 11
                     wrapMode: Text.Wrap
                 }
-                Repeater {
-                    model: root.selfIntervalReport && root.selfIntervalReport.status==="observed" ? root.selfIntervalReport.rows : []
-                    delegate: Column {
-                        id: intervalRow
-                        required property var modelData
-                        width: compareContents.width
-                        spacing: 2
-                        GohuText {
-                            width: parent.width
-                            text: ({"reportTiming":"REPORT HANDLER","readTiming":"SELF REPORT BUILD","projectionTiming":"TIMELINE PROJECTION","frameTiming":"GRAPH FRAME BUILD","paintTiming":"EXPLICIT TRACE PAINT"})[intervalRow.modelData.id]
-                            color: Colors.magenta
-                            font.pixelSize: root.wideLayout ? 14 : 11
-                            wrapMode: Text.Wrap
-                        }
-                        GohuText {
-                            width: parent.width
-                            text: "TOTAL "+(intervalRow.modelData.totalMs===null?"--":intervalRow.modelData.totalMs)+" ms / TIMED "+(intervalRow.modelData.count===null?"--":intervalRow.modelData.count)+" / CLOCK REJECTS "+(intervalRow.modelData.clockRejects===null?"--":intervalRow.modelData.clockRejects)+" / CALLS/s "+(intervalRow.modelData.rate===null?"--":intervalRow.modelData.rate.toFixed(2))
-                            color: Colors.white
-                            font.pixelSize: root.wideLayout ? 14 : 11
-                            wrapMode: Text.Wrap
-                        }
-                    }
+                TomographComparisonReadings {
+                    width: compareContents.width
+                    height: implicitHeight
+                    comparisonRows: root.selfComparisonRows
+                    referenceTime: root.selfBaselineTime
+                    latestTime: root.selfLatestTime
                 }
                 GohuText {
                     width: parent.width

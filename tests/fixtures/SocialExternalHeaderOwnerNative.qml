@@ -32,7 +32,8 @@ ShellRoot {
             if (!check(operation===op,"expected "+op+" got "+operation)) return false;
             const s=fixture(v2,envelope.requestId);
             return owner.reply(Object.assign({operation:op,ok:ok,sample:s,ack:ack(s),
-                epoch:envelope.epoch,requestId:envelope.requestId,sequence:envelope.sequence},extra||{}));
+                epoch:envelope.epoch,requestId:envelope.requestId,sequence:envelope.sequence,
+                legacyReturned:op==="restoreLegacy"||op==="cancelLegacy"||op==="probe"&&!ok},extra||{}));
         }
         function check(ok,detail) {
             if (!ok) {
@@ -109,23 +110,28 @@ ShellRoot {
                     if(!lab.check(!owner.leave(),"leave mid redock"))return;
                     if(!lab.check(lab.reply("redockV2",true,true) && owner.phase==="RESTORING","no admit after leave"))return;
                     if(!lab.check(lab.reply("restoreLegacy",false,true) && owner.maySwitch,"cancel restore"))return;
-                    if(!lab.active(4))return;
+                    if(!lab.check(owner.begin(lab.fixture(false,4)),"early cancel"))return;
+                    if(!lab.check(!owner.leave(),"leave during probe"))return;
+                    if(!lab.check(lab.reply("probe",false,true) && owner.phase==="RESTORING" && !owner.maySwitch,"cancel pending"))return;
+                    if(!lab.check(lab.reply("cancelLegacy",false,true) && owner.maySwitch,"cancel returned"))return;
+                    if(!lab.active(5))return;
                     break;
                 case 2:
                     if(!lab.check(owner.phase==="ACTIVE","active for refresh"))return;
-                    let moved=lab.fixture(true,4);
+                    let moved=lab.fixture(true,5);
                     moved.host.x+=30;moved.guest.x+=30;
-                    if(!lab.check(!owner.refresh(moved,lab.ack(moved),lab.envelope.sequence),"stale heartbeat"))return;
-                    if(!lab.check(owner.refresh(moved,lab.ack(moved),lab.envelope.sequence+1),"fresh heartbeat"))return;
+                    if(!lab.check(owner.requestHeartbeat(),"heartbeat request"))return;
+                    if(!lab.check(!lab.reply("heartbeat",true,true,{sequence:lab.envelope.sequence-1}),"stale heartbeat"))return;
+                    if(!lab.check(lab.reply("heartbeat",true,true,{sample:moved,ack:lab.ack(moved)}),"fresh heartbeat"))return;
                     break;
                 case 3:
                     if(!lab.check(owner.phase==="ACTIVE" && owner.layout.guest.x===-1779,"moved layout"))return;
                     owner.invalidate("provider disappeared");
                     if(!lab.check(owner.phase==="HOLD" && !owner.maySwitch,"forced hold"))return;
-                    if(!lab.check(!owner.recover(lab.fixture(true,4),true),"reject wrong restore"))return;
-                    if(!lab.check(!owner.recover(lab.fixture(false,4),false),"reject unknown pair"))return;
-                    if(!lab.check(owner.recover(lab.fixture(false,4),true),"explicit recovery"))return;
-                    if(!lab.active(5))return;
+                    if(!lab.check(!owner.recover(lab.fixture(true,5),true),"reject wrong restore"))return;
+                    if(!lab.check(!owner.recover(lab.fixture(false,5),false),"reject unknown pair"))return;
+                    if(!lab.check(owner.recover(lab.fixture(false,5),true),"explicit recovery"))return;
+                    if(!lab.active(6))return;
                     break;
                 case 4:
                 case 5:
@@ -134,7 +140,7 @@ ShellRoot {
                     if(!lab.check(owner.phase==="HOLD" && !owner.maySwitch &&
                         !frame.managedChrome.visible && region.headerRegion.width===0 &&
                         region.width===0 && lab.failures===2,"expired receipt"))return;
-                    if(!lab.check(owner.recover(lab.fixture(false,5),true),"expiry recovery"))return;
+                    if(!lab.check(owner.recover(lab.fixture(false,6),true),"expiry recovery"))return;
                     console.info("SOCIAL_EXTERNAL_OWNER_PHASE 6");
                     console.info("SOCIAL_EXTERNAL_OWNER_PASS");clock.stop();Qt.quit();return;
                 }

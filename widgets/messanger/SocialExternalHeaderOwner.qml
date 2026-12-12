@@ -21,8 +21,8 @@ Item {
     property var receipt: null
     property var presentationSample: null
     property bool leaving: false
-    property int serial: 0
-    property int pendingSerial: 0
+    property double serial: 0
+    property double pendingSerial: 0
     property string pendingOperation: ""
     property double lastRequest: 0
     property double lastEpoch: 0
@@ -105,7 +105,7 @@ Item {
         if (machinePhase === "HOLD") return false;
         leaving = true;
         hide();
-        if (machinePhase === "ACTIVE")
+        if (machinePhase === "ACTIVE" && pendingOperation === "")
             send("revoke","REVOKING");
         return false;
     }
@@ -126,18 +126,18 @@ Item {
         pendingOperation = "";
         if (r.ok !== true || !sameContext(r.sample)) {
             if (op === "probe" && r.ok === false && r.unchanged === true
-                    && exactSlot(r.sample,false)) idle();
+                    && r.legacyReturned === true && exactSlot(r.sample,false)) idle();
             else fail("unverified " + op);
             return false;
         }
         observation = clone(r.sample);
         if (op === "probe") {
             if (!exactSlot(observation,false)) { fail("legacy slot changed"); return false; }
-            if (leaving) idle();
+            if (leaving) send("cancelLegacy","RESTORING");
             else send("releaseLegacy","RELEASING");
         } else if (op === "releaseLegacy") {
             if (!exactSlot(observation,false)) { fail("legacy release geometry"); return false; }
-            if (leaving) idle();
+            if (leaving) send("cancelLegacy","RESTORING");
             else send("redockV2","REDOCKING");
         } else if (op === "redockV2") {
             if (!exactSlot(observation,true)) { fail("v2 redock geometry"); return false; }
@@ -157,19 +157,44 @@ Item {
         } else if (op === "revoke") {
             if (!exactSlot(observation,true)) { fail("revocation geometry"); return false; }
             send("restoreLegacy","RESTORING");
-        } else if (op === "restoreLegacy") {
-            if (!exactSlot(observation,false)) { fail("legacy restore geometry"); return false; }
+        } else if (op === "heartbeat") {
+            if (Policy.layout(sampleFor(observation,true,r.ack)).state !== "V2") {
+                fail("invalid heartbeat receipt"); return false;
+            }
+            if (leaving) send("revoke","REVOKING");
+            else {
+                receipt = clone(r.ack);
+                presentationSample = sampleFor(observation,true,receipt);
+                lease.restart();
+            }
+        } else if (op === "restoreLegacy" || op === "cancelLegacy") {
+            if (!exactSlot(observation,false) || r.legacyReturned !== true) {
+                fail("legacy restoration not returned"); return false;
+            }
             idle();
         } else {
             fail("unknown operation"); return false;
         }
         return true;
     }
+    function requestHeartbeat() {
+        if (machinePhase !== "ACTIVE" || leaving || pendingOperation !== "") return false;
+        pendingOperation = "heartbeat";
+        pendingSerial = ++serial;
+        deadline.restart();
+        operationRequested("heartbeat", {
+            epoch:transaction.epoch, requestId:transaction.requestId,
+            sequence:pendingSerial, hostId:transaction.hostId, guestId:transaction.guestId,
+            rail:transaction.rail, inset:transaction.inset,
+            host:clone(observation.host), guest:clone(observation.guest)
+        });
+        return true;
+    }
     // A heartbeat must be produced by a NEW exact native status/tree/status
     // verification. A changed rectangle needs a matching fresh receipt.
     // Do not feed a cached receipt back as a heartbeat.
     function refresh(s, ack, sequence) {
-        if (machinePhase !== "ACTIVE" || leaving) return false;
+        if (machinePhase !== "ACTIVE" || leaving || pendingOperation !== "") return false;
         if (!validId(sequence) || sequence <= serial) return false;
         if (!sameContext(s) || Policy.layout(sampleFor(s,true,ack)).state !== "V2") {
             fail("invalid heartbeat"); return false;

@@ -1,0 +1,57 @@
+name: Social external header candidate geometry
+on:
+  pull_request:
+    paths:
+      - 'widgets/messanger/SocialExternalHeaderPolicy.js'
+      - 'widgets/messanger/SocialExternalInputRegion.qml'
+      - 'tests/messaging/test_social_external_header_policy.cjs'
+      - 'tests/fixtures/SocialExternalHeaderNative.qml'
+      - 'components/WidgetChrome.qml'
+      - 'components/WindowPanelFrame.qml'
+      - '.github/workflows/social-external-header-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/messaging/test_social_external_header_policy.cjs
+  native-presentation:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - name: Install disposable native runtime
+        run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtsvg xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libGL mesa-libEGL dbus-daemon git python3 dejavu-sans-fonts fontconfig
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Witness native frame and region bindings
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d -t social-header.XXXXXXXX)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/run" "$work/data" "$work/cache" "$work/config" "$work/scene"
+          cp -a components assets services widgets "$work/scene/"
+          cp tests/fixtures/SocialExternalHeaderNative.qml "$work/scene/shell.qml"
+          export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
+          unset QT_QUICK_BACKEND
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          timeout --kill-after=3s 30s xvfb-run -a quickshell --no-color -p "$work/scene/shell.qml" 2>&1 | tee "$work/native.log"
+          python3 - "$work/native.log" <<'PY'
+          import re,sys
+          from pathlib import Path
+          log=Path(sys.argv[1]).read_text(errors="replace")
+          assert log.count("SOCIAL_EXTERNAL_HEADER_NATIVE_PASS")==1
+          assert re.findall(r"SOCIAL_EXTERNAL_HEADER_NATIVE_PHASE (\d+)\b",log)==[str(n) for n in range(7)]
+          for marker in ("SOCIAL_EXTERNAL_HEADER_NATIVE_FAIL","ReferenceError:","TypeError:","SyntaxError:","Binding loop detected","Failed to load configuration"):
+              assert marker not in log, marker
+          PY

@@ -883,5 +883,64 @@ class OwnerSessionTests(unittest.TestCase):
             g.OwnerSession(g.Bridge(.008))
 
 
+class LiveOwnedLegacyTests(unittest.TestCase):
+    def make(self):
+        p=OwnedLegacyTransferTests.LegacyPeer()
+        b=g.Bridge(.008,prefer_owned_legacy=True)
+        b.discord_selected=b.discord_ready=b.discord_docked=True
+        b.discord_kind="main"
+        b.native_pair_ipc=Commands()
+        b.new_live_owner_ipc=lambda:p
+        return b,p
+
+    def test_live_owned_admission_status_and_release(self):
+        b,p=self.make()
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"OWNED")
+        self.assertEqual(p.version,1)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+        b.live_owner_probe_at=0
+        self.assertTrue(b.update_native_pair(s))
+        b.discord_docked=False
+        self.assertFalse(b.update_native_pair(s))
+        self.assertIsNone(p.token)
+        self.assertIsNone(b.live_owner)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+    def test_old_compositor_compatibility(self):
+        b,p=self.make()
+        p.supported=False
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"LEGACY")
+        self.assertEqual(b.native_pair_ipc.commands,["stage_director_social pair 81 92 110 1"])
+        self.assertFalse(p.connected)
+
+    def test_status_loss_never_runs_global_follower(self):
+        b,p=self.make()
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        p.token="f"*32
+        b.live_owner_probe_at=0
+        self.assertFalse(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"HOLD")
+        s["nativeStageDirector"]=False
+        b.fast_follow(s)
+        b.queue_command("forbidden")
+        self.assertEqual(list(b.immediate_commands),[])
+        self.assertEqual(b.pending_sync,{})
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+    def test_no_claim_of_existing_pair(self):
+        b,p=self.make()
+        p.token="f"*32
+        p.version=1
+        self.assertFalse(b.update_native_pair(pair_snapshot()))
+        self.assertTrue(b.live_owner_hold)
+        self.assertEqual(p.token,"f"*32)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+
 if __name__=="__main__":
     unittest.main()

@@ -203,7 +203,7 @@ PanelWindow {
     Process {
         id: groupGeometryHelper
 
-        command: ["python3", Quickshell.shellPath("widgets/messanger/DiscordGeometry.py"), "--interval-ms", String(messagingWindow.geometryPollIntervalMs)]
+        command: ["python3", Quickshell.shellPath("widgets/messanger/DiscordGeometry.py"), "--interval-ms", String(messagingWindow.geometryPollIntervalMs), "--prefer-owned-legacy"]
 
         running: true
         stdinEnabled: true
@@ -1366,6 +1366,10 @@ PanelWindow {
         // A confirmed native Stage Director pair updates both Sway windows
         // before one compositor transaction. Observe the shared outer frame,
         // but NEVER send a second QML/Python follower command during a drag.
+        if (payload.ownedLegacyState === "HOLD") {
+            // Uncertain ownership: do not send an independent follower.
+            return;
+        }
         if (payload.nativeStageDirector === true) {
             if (socialChanged)
                 adoptSocialGeometry(socialRect);

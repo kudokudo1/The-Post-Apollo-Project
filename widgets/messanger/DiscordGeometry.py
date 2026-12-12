@@ -689,10 +689,20 @@ class OwnedHeaderTransaction:
 
 class Bridge:
     def __init__(self, interval_seconds: float, *, header_candidate: bool = False,
-                 owned_legacy_candidate: bool = False) -> None:
+                 owned_legacy_candidate: bool = False,
+                 prefer_owned_legacy: bool = False) -> None:
         if (type(header_candidate) is not bool or type(owned_legacy_candidate) is not bool
                 or (header_candidate and owned_legacy_candidate)):
             raise ValueError("Invalid Social header candidate")
+        if type(prefer_owned_legacy) is not bool or (prefer_owned_legacy and (header_candidate or owned_legacy_candidate)):
+            raise ValueError("Invalid live ownership mode")
+        self.prefer_owned_legacy = prefer_owned_legacy
+        self.live_owner = None
+        self.live_owner_key = None
+        self.live_owner_hold = False
+        self.live_owner_serial = 0
+        self.live_owner_retry_at = 0.0
+        self.live_owner_probe_at = 0.0
         self.owned_legacy_candidate = owned_legacy_candidate
         self.legacy_owner = None
         self.legacy_owner_phase = "IDLE"
@@ -968,6 +978,125 @@ class Bridge:
             self.native_pair_ipc.close()
             return False
 
+    def new_live_owner_ipc(self):
+        return OwnedHeaderIPC()
+
+    def release_live_owner(self):
+        tx = self.live_owner
+        if tx is None:
+            return not self.live_owner_hold
+        # Exact conditional release on the original connection only.
+        # If the view disappeared, native revocation may already have
+        # happened. Prove absence before allowing legacy work again.
+        try:
+            if tx.clear(keep_connection=True):
+                tx.ipc.close()
+                self.live_owner = self.live_owner_key = None
+                self.live_owner_hold = False
+                return True
+            # clear() closes on refusal; use a new read-only connection,
+            # never a replayed clear. A different current pair is HOLD.
+            probe = self.new_live_owner_ipc()
+            try:
+                probe.connect()
+                reply = probe.request(IPC_COMMAND, "stage_director_social status")
+                absent = (isinstance(reply,list) and len(reply)==1
+                          and isinstance(reply[0],dict)
+                          and reply[0].get("success") is False
+                          and reply[0].get("error")=="Stage Director Social has no current native pair")
+            finally:
+                probe.close()
+            if absent:
+                self.live_owner = self.live_owner_key = None
+                self.live_owner_hold = False
+                return True
+        except (OSError, ConnectionError, ValueError, TypeError, KeyError):
+            pass
+        self.live_owner_hold = True
+        return False
+
+    def update_live_owned_legacy(self, key, snapshot, now):
+        """Return True/False for owned lane, None only for pre-admission legacy compatibility."""
+        if self.live_owner is not None:
+            if key != self.live_owner_key:
+                if not self.release_live_owner():
+                    return False
+            else:
+                if self.live_owner_hold:
+                    return False
+                if now >= self.live_owner_probe_at:
+                    self.live_owner_probe_at = now + .15
+                    try:
+                        # During native motion V1 rectangles can be sampled
+                        # between commits. Status, not a geometry mismatch,
+                        # governs the established legacy pairing.
+                        if not self.live_owner._owned("status"):
+                            self.live_owner_hold = True
+                            return False
+                    except (OSError, ConnectionError, ValueError, TypeError):
+                        self.live_owner_hold = True
+                        return False
+                return True
+        if self.live_owner_hold:
+            return False
+        if key is None:
+            return None
+        if self.native_pair_key is not None:
+            # Already admitted via legacy compatibility; never claim it.
+            return None
+        if now < self.live_owner_retry_at:
+            return False
+        hid,gid,rail,inset = key
+        host = (snapshot.get("social") or {}).get("rect")
+        guest = (snapshot.get("discord") or {}).get("rect")
+        expected = header_pair_rect(host,rail,inset)
+        # Small legacy layouts remain supported without owned admission.
+        if expected is None:
+            return None
+        expected = dict(expected,y=expected["y"]-SOCIAL_HEADER_RESERVE,
+                        height=expected["height"]+SOCIAL_HEADER_RESERVE)
+        if guest != expected:
+            return False
+        ipc = self.new_live_owner_ipc()
+        try:
+            ipc.connect()
+            reply = ipc.request(IPC_COMMAND,"stage_director_social supports legacy-owner-v1")
+            if not (isinstance(reply,list) and len(reply)==1 and isinstance(reply[0],dict)):
+                raise ValueError("invalid capability reply")
+            if reply[0].get("success") is False:
+                # Older compositor explicitly rejects the read-only probe.
+                ipc.close()
+                return None
+            if reply[0].get("success") is not True:
+                raise ValueError("invalid capability result")
+            self.live_owner_serial += 1
+            tx = OwnedHeaderTransaction(1,self.live_owner_serial,hid,gid,rail,inset,ipc=ipc,reserve=0)
+            # Drain the ordinary queue before the first owned mutation.
+            # Serialize with command execution, discard stale geometry.
+            if not self.command_execution_lock.acquire(timeout=1.0):
+                ipc.close()
+                self.live_owner_retry_at = now + .35
+                return False
+            try:
+                with self.command_lock:
+                    self.pending_sync.pop("social",None)
+                    self.pending_sync.pop("discord",None)
+                self.live_owner,self.live_owner_key = tx,key
+                ack=tx.begin(connected=True)
+            finally:
+                self.command_execution_lock.release()
+            if ack is None:
+                self.live_owner_hold=True
+                return False
+            self.live_owner_probe_at=now+.15
+            return True
+        except (OSError, ConnectionError, ValueError, TypeError, KeyError):
+            ipc.close()
+            self.live_owner_retry_at=now+.35
+            if self.live_owner is not None:
+                self.live_owner_hold=True
+            return False
+
     def update_native_pair(self, snapshot: dict[str, Any]) -> bool:
         """Only native-pair an already verified, visible, docked XDG main."""
         if self.owned_legacy_candidate:
@@ -992,6 +1121,13 @@ class Bridge:
         # established shape. Candidate is never negotiated from app identity.
         key = ((hid, gid, rail, inset, SOCIAL_HEADER_RESERVE)
                if self.header_candidate else (hid, gid, rail, inset)) if ready else None
+        if self.prefer_owned_legacy:
+            owned = self.update_live_owned_legacy(key,snapshot,time.monotonic())
+            if owned is not None:
+                snapshot["ownedLegacyState"] = ("HOLD" if self.live_owner_hold else
+                    "OWNED" if owned else "WAIT")
+                return owned
+            snapshot["ownedLegacyState"] = "LEGACY"
         if self.native_pair_key is not None and key != self.native_pair_key:
             self.native_command("stage_director_social clear")
             self.native_pair_key = None
@@ -1057,7 +1193,8 @@ class Bridge:
         snapshot["shared"] = None
         # Candidate geometry must not fall back to the v1 follower.
         # Coordinated redock/downgrade belongs to the future owner transaction.
-        if self.header_candidate or self.owned_legacy_candidate or snapshot.get("nativeStageDirector") is True:
+        if (self.header_candidate or self.owned_legacy_candidate
+                or self.live_owner_hold or snapshot.get("nativeStageDirector") is True):
             return snapshot
 
         # Only one external app is selected at a time. Keep the Vesktop
@@ -1177,7 +1314,7 @@ class Bridge:
             message["conId"] = self.discord_con_id
 
         with self.command_lock:
-            if self.command_frozen.is_set():
+            if self.command_frozen.is_set() or self.live_owner_hold:
                 return
             previous = self.pending_sync.get(target)
 
@@ -1204,7 +1341,7 @@ class Bridge:
 
     def queue_command(self, command: str) -> None:
         with self.command_lock:
-            if self.command_frozen.is_set():
+            if self.command_frozen.is_set() or self.live_owner_hold:
                 return
             self.immediate_commands.append(command)
 
@@ -1393,7 +1530,7 @@ class Bridge:
             command: str | None = None
 
             with self.command_lock:
-                if self.command_frozen.is_set():
+                if self.command_frozen.is_set() or self.live_owner_hold:
                     return False
                 if self.immediate_commands:
                     command = self.immediate_commands.popleft()
@@ -1428,7 +1565,7 @@ class Bridge:
                         return True
                     command = build_sync_command(message)
 
-            if command is None or self.command_frozen.is_set():
+            if command is None or self.command_frozen.is_set() or self.live_owner_hold:
                 return False
 
             try:
@@ -1673,6 +1810,8 @@ class Bridge:
             self.command_ipc.close()
             self.event_ipc.close()
             self.focus_verify_ipc.close()
+            if self.live_owner is not None:
+                self.release_live_owner()
             if self.native_pair_key is not None:
                 self.native_command("stage_director_social clear")
                 self.native_pair_key = None
@@ -1808,6 +1947,8 @@ def main() -> int:
     )
     parser.add_argument("--owner-session", action="store_true",
                         help="Isolated already-docked owner protocol candidate.")
+    parser.add_argument("--prefer-owned-legacy", action="store_true",
+                        help="Negotiate owned V1 in the normal live helper.")
     args = parser.parse_args()
 
     if args.owner_session:
@@ -1815,7 +1956,8 @@ def main() -> int:
             return 2
         return run_owner_session(Bridge(max(1.0, args.interval_ms) / 1000.0,
                                         owned_legacy_candidate=True))
-    bridge = Bridge(max(1.0, args.interval_ms) / 1000.0)
+    bridge = Bridge(max(1.0, args.interval_ms) / 1000.0,
+                    prefer_owned_legacy=args.prefer_owned_legacy)
 
     try:
         bridge.run()

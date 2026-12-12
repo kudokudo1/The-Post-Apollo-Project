@@ -17,7 +17,7 @@ MAX = 9007199254740991
 MAX_AUTHORITY_REVISION = 1000000000
 DDL = (
     "CREATE TABLE hierarchy_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), revision INTEGER NOT NULL, next_bucket_id INTEGER NOT NULL, digest TEXT NOT NULL)",
-    "CREATE TABLE buckets (id TEXT PRIMARY KEY, position INTEGER NOT NULL UNIQUE, project_id TEXT REFERENCES projects(id), title TEXT NOT NULL)",
+    "CREATE TABLE buckets (id TEXT PRIMARY KEY, position INTEGER NOT NULL UNIQUE, project_id TEXT REFERENCES projects(id), title TEXT NOT NULL, show_progress INTEGER NOT NULL DEFAULT 1 CHECK(show_progress IN (0,1)))",
     "CREATE TABLE origins (task_id TEXT PRIMARY KEY REFERENCES tasks(id), note_id TEXT NOT NULL, title TEXT NOT NULL, occurrence INTEGER NOT NULL)",
     "CREATE TABLE placements (id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), parent_id TEXT REFERENCES placements(id) DEFERRABLE INITIALLY DEFERRED, position INTEGER NOT NULL CHECK(position>=0))",
     "CREATE INDEX placement_parent_idx ON placements(project_id,parent_id,position)",
@@ -36,7 +36,7 @@ def validate(s):
     tasks={t["id"]:t for t in model["tasks"]}
     nodes={t["id"]:(t["projectId"],"task") for t in model["tasks"]}
     for b in s["buckets"]:
-        check(type(b) is dict and set(b)=={"id","projectId","title"} and type(b["id"]) is str and re.fullmatch(r"b[1-9][0-9]*",b["id"]) and len(b["id"])<=17 and int(b["id"][1:])<s["nextBucketId"] and b["id"] not in nodes and b["projectId"] in projects and m10l._validator._text(b["title"],160,True),"INVALID_BUCKET")
+        check(type(b) is dict and (set(b)=={"id","projectId","title"} or (set(b)=={"id","projectId","title","showProgress"} and b["showProgress"] is False)) and type(b["id"]) is str and re.fullmatch(r"b[1-9][0-9]*",b["id"]) and len(b["id"])<=17 and int(b["id"][1:])<s["nextBucketId"] and b["id"] not in nodes and b["projectId"] in projects and m10l._validator._text(b["title"],160,True),"INVALID_BUCKET")
         nodes[b["id"]]=(b["projectId"],"bucket")
     seen=set()
     for o in s["origins"]:
@@ -96,6 +96,14 @@ def load(con):
        "buckets":[{"id":r["id"],"projectId":r["project_id"],"title":r["title"]} for r in con.execute("SELECT * FROM buckets ORDER BY position")],
        "origins":[{"taskId":r["task_id"],"noteId":r["note_id"],"title":r["title"],"occurrence":r["occurrence"]} for r in con.execute("SELECT * FROM origins ORDER BY task_id")],
        "placements":[{"id":r["id"],"parentId":r["parent_id"],"position":r["position"]} for r in con.execute("SELECT * FROM placements ORDER BY id")]}
+    # Default-visible folders retain their original canonical record shape.
+    # Old disposable schema-3 files can still be read, without auto-upgrading.
+    columns={r["name"] for r in con.execute("PRAGMA table_info(buckets)")}
+    if "show_progress" in columns:
+        preferences={r["id"]:r["show_progress"] for r in con.execute("SELECT id,show_progress FROM buckets")}
+        for b in s["buckets"]:
+            check(preferences[b["id"]] in (0,1),"INVALID_FOLDER_PREFERENCE")
+            if preferences[b["id"]]==0:b["showProgress"]=False
     nodes=validate(s)
     for r in con.execute("SELECT id,project_id FROM placements"):
         check(r["project_id"]==nodes[r["id"]][0],"PLACEMENT_PROJECT_MISMATCH")
@@ -124,7 +132,7 @@ def initialize(file,s):
         for i,t in enumerate(model["tasks"]): m10l._insert_task(con,t,i)
         for i,o in enumerate(model["operations"]): m10l._insert_operation(con,o,i)
         for i,b in enumerate(s["buckets"]):
-            con.execute("INSERT INTO buckets VALUES(?,?,?,?)",(b["id"],i,b["projectId"],b["title"]))
+            con.execute("INSERT INTO buckets(id,position,project_id,title,show_progress) VALUES(?,?,?,?,?)",(b["id"],i,b["projectId"],b["title"],int(b.get("showProgress",True))))
         for o in s["origins"]:
             con.execute("INSERT INTO origins VALUES(?,?,?,?)",(o["taskId"],o["noteId"],o["title"],o["occurrence"]))
         for p in s["placements"]:

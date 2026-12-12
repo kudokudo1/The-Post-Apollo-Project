@@ -174,6 +174,7 @@ PanelWindow {
     property bool resourcesView: false
     property var resourceReader: null
     property var telemetryResourceReader: null
+    property var systemResourceReader: null
     property var detailResourceReader: null
     property bool resourceStartSelf: false
     function chooseSubject(id) {
@@ -507,10 +508,16 @@ PanelWindow {
                         visible: active
                         sourceComponent: TomographTelemetryResourcePane { reader: root.telemetryResourceReader }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: root.menuOpen && root.resourcesView && root.selectedServiceId === "system-telemetry"
+                        visible: active
+                        sourceComponent: TomographSystemResourcePane { reader: root.systemResourceReader }
+                    }
                     GohuText {
                         width: parent.width
-                        visible: root.resourcesView && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
-                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
+                        visible: root.resourcesView && root.selectedServiceId !== "system-telemetry" && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
+                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry, System Telemetry or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
                         color: Colors.white
                         wrapMode: Text.Wrap
                     }

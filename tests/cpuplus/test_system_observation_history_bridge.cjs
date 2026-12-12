@@ -6,7 +6,7 @@ const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const Ring=new Function(read("CircularHistory.js")+"\nreturn {create,append,snapshot};")();
 const History=new Function("Ring",read("SystemObservationHistory.js").replace(/^\.import[^\n]*\n/m,"")+"\nreturn {create,append,snapshot};")(Ring);
 const src=read("SystemTelemetry.qml");
-const a=src.indexOf("    function configureObservationHistory("),z=src.indexOf("    property var monitorSettlement",a);
+const a=src.indexOf("    function configureObservationHistory("),z=src.indexOf("    // Fixed-size owner-local counters",a);
 assert.ok(a>=0&&z>a);
 function fixture(){
     return new Function("ObservationHistory",`let observationHistoryBank=null,observationHistorySequence=0,observationHistoryUnrecorded=0,

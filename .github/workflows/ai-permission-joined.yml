@@ -1,0 +1,33 @@
+name: AI Connections III.5c joined synthetic rehearsal
+on:
+  pull_request:
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_*fixture.py'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/fixtures/ai_permission_review_vectors.cjs'
+      - 'tests/components/test_ai_permission_joined.py'
+      - 'MODEL/contracts/ai-permission-joined-v0.md'
+      - '.github/workflows/ai-permission-joined.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_*fixture.py'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/fixtures/ai_permission_review_vectors.cjs'
+      - 'tests/components/test_ai_permission_joined.py'
+      - 'MODEL/contracts/ai-permission-joined-v0.md'
+      - '.github/workflows/ai-permission-joined.yml'
+permissions:
+  contents: read
+jobs:
+  joined-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Joined JavaScript and Python policy rehearsal
+        run: python3 -I -B tests/components/test_ai_permission_joined.py

@@ -18,7 +18,7 @@ Item {
     readonly property var selection: Edit.view(rows, revision, selectedId)
     readonly property bool writeReady: false
     signal previewRequested(var request)
-    implicitHeight: 206
+    implicitHeight: content.implicitHeight + 16
     function reset() {
         context = null
         action = ""
@@ -44,19 +44,29 @@ Item {
     onSelectedIdChanged: reset()
     onRevisionChanged: reset()
     onRowsChanged: reset()
-    Column {
+    Rectangle {
         anchors.fill: parent
+        color: Colors.dark
+        border.color: Colors.cyan
+    }
+    Column {
+        id: content
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 8
         spacing: 4
         TaskGlowText {
             width: parent.width
-            height: 20
+            height: 22
+            font.pixelSize: 13
             text: root.selection ? root.selection.title + " // PREVIEW" : "SELECT ITEM"
             color: Colors.magenta
             elide: Text.ElideRight
         }
         Row {
             width: parent.width
-            height: 26
+            height: 30
             spacing: 3
             Repeater {
                 model: [
@@ -69,19 +79,20 @@ Item {
                     required property var modelData
                     objectName: "edit-" + modelData.id
                     width: Math.max(0,(parent.width-9)/4)
-                    height: 26
+                    height: 30
                     label: modelData.label
                     accentColor: modelData.color
                     available: !!modelData.enabled
                     selected: root.action === modelData.id
                     contentPadding: 2
+                    labelPixelSize: 12
                     onLeftClicked: root.begin(modelData.id)
                 }
             }
         }
         Row {
             width: parent.width
-            height: 26
+            height: 30
             spacing: 3
             Repeater {
                 model: [
@@ -95,9 +106,9 @@ Item {
                     required property var modelData
                     objectName: "edit-" + modelData.id
                     width: Math.max(0,(parent.width-12)/5)
-                    height: 26
+                    height: 30
                     label: modelData.label
-                    labelPixelSize: 9
+                    labelPixelSize: 12
                     contentPadding: 2
                     accentColor: modelData.id === "complete" ? Colors.green : Colors.yellow
                     available: !!modelData.enabled
@@ -108,45 +119,45 @@ Item {
         }
         Row {
             width: parent.width
-            height: 26
+            height: 30
             visible: root.action === "move"
             spacing: 3
             ActionButton {
-                width: 26; height: 26; label: "‹"; accentColor: Colors.yellow
+                width: 26; height: 30; label: "‹"; accentColor: Colors.yellow
                 available: root.destinationIndex > 0
                 onLeftClicked: { root.destinationIndex--; root.proposal = null }
             }
             TaskGlowText {
-                width: Math.max(0,parent.width-58); height: 26
+                width: Math.max(0,parent.width-58); height: 30
                 text: root.destinations.length ? root.destinations[root.destinationIndex].title
                     + " // " + (root.destinations[root.destinationIndex].id || "ROOT") : "NO DESTINATION"
                 color: Colors.magenta; elide: Text.ElideRight
             }
             ActionButton {
-                width: 26; height: 26; label: "›"; accentColor: Colors.yellow
+                width: 26; height: 30; label: "›"; accentColor: Colors.yellow
                 available: root.destinationIndex+1 < root.destinations.length
                 onLeftClicked: { root.destinationIndex++; root.proposal = null }
             }
         }
         Row {
             width: parent.width
-            height: 26
+            height: 30
             visible: root.action === "detachLastSubtask"
             spacing: 4
             ActionButton {
-                width: (parent.width-4)/2; height: 26; label: "PARENT OPEN"
+                width: (parent.width-4)/2; height: 30; label: "PARENT OPEN"
                 accentColor: Colors.yellow; selected: root.parentDone === false
                 onLeftClicked: { root.parentDone = false; root.proposal = null }
             }
             ActionButton {
-                width: (parent.width-4)/2; height: 26; label: "PARENT DONE"
+                width: (parent.width-4)/2; height: 30; label: "PARENT DONE"
                 accentColor: Colors.green; selected: root.parentDone === true
                 onLeftClicked: { root.parentDone = true; root.proposal = null }
             }
         }
         Rectangle {
             width: parent.width
-            height: 26
+            height: 30
             visible: root.context !== null && ["create","createBucket","renameTask","renameBucket"].indexOf(root.action)>=0
             color: Colors.black
             border.color: titleInput.activeFocus ? Colors.magenta : Colors.cyan
@@ -157,7 +168,7 @@ Item {
                 anchors.margins: 4
                 color: Colors.magenta
                 font.family: "GohuFont 11 Nerd Font Mono"
-                font.pixelSize: 11
+                font.pixelSize: 14
                 maximumLength: 160
                 clip: true
                 selectByMouse: true
@@ -168,21 +179,23 @@ Item {
         }
         Row {
             width: parent.width
-            height: 26
+            height: 30
             spacing: 4
             ActionButton {
-                width: Math.max(0,parent.width-116)
-                height: 26
+                width: Math.max(0,parent.width-128)
+                height: 30
                 visible: root.context !== null && (root.action === "delete" || root.action === "detachLastSubtask" || (root.action === "create" && root.context.firstChild))
+                labelPixelSize: 12
                 label: root.confirmed ? "CONFIRMED" : root.action === "delete" ? "CONFIRM DELETE" : root.action === "detachLastSubtask" ? "CONFIRM DETACH" : "CONFIRM GROUP"
                 accentColor: Colors.yellow
                 selected: root.confirmed
                 onLeftClicked: { root.confirmed = !root.confirmed; root.proposal = null }
             }
             ActionButton {
-                width: 70
-                height: 26
+                width: 82
+                height: 30
                 objectName: "reviewHierarchyEdit"
+                labelPixelSize: 12
                 label: "REVIEW"
                 accentColor: Colors.yellow
                 available: root.context !== null
@@ -190,7 +203,7 @@ Item {
             }
             ActionButton {
                 width: 38
-                height: 26
+                height: 30
                 label: "×"
                 accentColor: Colors.red
                 onLeftClicked: root.reset()
@@ -198,7 +211,8 @@ Item {
         }
         TaskGlowText {
             width: parent.width
-            height: 18
+            height: 20
+            font.pixelSize: 12
             color: root.proposal && !root.proposal.ok ? Colors.orange : Colors.cyan
             text: root.proposal ? root.proposal.ok ? "REQUEST PREVIEW // NO WRITE" : root.proposal.reason : "FIXTURE ONLY // NO SAVE"
             elide: Text.ElideRight

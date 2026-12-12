@@ -111,6 +111,8 @@ Item {
         visible: active
         sourceComponent: TomographExecutionInterval {
             report: root.intervalReport
+            comparisonRows: Accounting.comparisonReadings(root.accountingBaseline,root.accountingCurrent)
+            latestTime: root.accountingCurrent ? new Date(root.accountingCurrent.atMs).toLocaleTimeString() : ""
             baselineTime: root.accountingBaseline ? new Date(root.accountingBaseline.atMs).toLocaleTimeString() : ""
             canSetBaseline: !!root.accountingCurrent && root.accountingCurrent.snapshot.status==="observed"
             onBaselineRequested: root.accountingBaseline=root.accountingCurrent

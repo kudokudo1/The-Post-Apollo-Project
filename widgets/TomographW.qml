@@ -493,6 +493,8 @@ PanelWindow {
                             subjectLocked: true
                             selfReader: function() { return root.readSelfAccounting(); }
                             selfIntervalReport: root.selfIntervalReport
+                            selfComparisonRows: History.selfComparisonReadings(root.selfIntervalBaseline,root.selfIntervalCurrent)
+                            selfLatestTime: root.selfIntervalCurrent ? new Date(root.selfIntervalCurrent.atMs).toLocaleTimeString() : ""
                             selfBaselineTime: root.selfIntervalBaseline ? new Date(root.selfIntervalBaseline.atMs).toLocaleTimeString() : ""
                             selfCanSetBaseline: !!root.selfIntervalCurrent
                             onSelfBaselineRequested: root.selfIntervalBaseline=root.selfIntervalCurrent

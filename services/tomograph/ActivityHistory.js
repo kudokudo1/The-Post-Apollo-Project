@@ -390,3 +390,23 @@ function channelValueText(id, value) {
     }
     return "Unsupported report";
 }
+
+function selfComparisonReadings(reference,latest) {
+    const a=reference&&reference.observation,b=latest&&latest.observation;
+    const interval=selfInterval(reference,latest);
+    const valid=interval.status==="observed";
+    const value=(o,k)=>o&&Number.isSafeInteger(o[k])?o[k]:null;
+    const rows=[{label:"REPORT COUNTS",status:interval.status,rate:null,metrics:
+        [["Reports received","reports"],["Recorded reports","accepted"],["Ignored reports","ignored"],["Completed accounting reads","reads"]].map(pair=>({label:pair[0],unit:"",reference:value(a,pair[1]),latest:value(b,pair[1]),difference:valid?interval.counts[pair[1]]:null}))}];
+    const time=t=>t&&t.count>0?t.totalMs:null;
+    const labels={reportTiming:"REPORT HANDLER",readTiming:"ACCOUNTING READ",projectionTiming:"TIMELINE PROJECTION",frameTiming:"GRAPH FRAME BUILD",paintTiming:"TRACE PAINT"};
+    for(const k of Object.keys(labels)){
+        const x=a&&a[k],y=b&&b[k],d=interval.rows.find(row=>row.id===k);
+        rows.push({label:labels[k],status:interval.status,rate:d?d.rate:null,metrics:[
+            {label:"Timed calls",unit:"",reference:value(x,"count"),latest:value(y,"count"),difference:d?d.count:null},
+            {label:"Measured duration",unit:"ms",reference:time(x),latest:time(y),difference:d?d.totalMs:null},
+            {label:"Rejected clock samples",unit:"",reference:value(x,"clockRejects"),latest:value(y,"clockRejects"),difference:d?d.clockRejects:null}
+        ]});
+    }
+    return rows;
+}

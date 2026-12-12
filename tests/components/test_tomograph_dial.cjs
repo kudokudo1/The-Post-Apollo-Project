@@ -584,3 +584,37 @@ test("GUI9 responsive instruments use bounded rails and multi-column wide layout
     }
     assert.match(telemetry,/Math.min\(parent.width,root.wideLayout \? 720 : 520\)/);
 });
+
+test("GUI10 comparison exposes readings without inventing invalid differences",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ActivityHistory.js"),c);
+    const a=c.createSelfAccounting();
+    const first={atMs:1000,observation:c.selfAccountingReport(a)};
+    c.accountReport(a,true,0,3);
+    const second={atMs:2000,observation:c.selfAccountingReport(a)};
+    const rows=c.selfComparisonReadings(first,second);
+    assert.equal(rows.length,6);
+    assert.equal(rows[0].metrics[0].reference,0);
+    assert.equal(rows[0].metrics[0].latest,1);
+    assert.equal(rows[0].metrics[0].difference,1);
+    assert.equal(rows[1].metrics[1].reference,null);
+    assert.equal(rows[1].metrics[1].latest,3);
+    assert.equal(rows[1].metrics[1].difference,3);
+    assert.equal(c.selfComparisonReadings(null,second)[0].metrics[0].difference,null);
+    assert.equal(c.selfComparisonReadings(first,first)[0].metrics[0].difference,null);
+    const t=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ResourceAccounting.js"),t);
+    const sample=(n,lifetime)=>({accountingLifetime:lifetime,acquisitionCounts:{snapshot:{attempts:n,settled:n,successful:n,failed:0,expired:0,completionTiming:{count:n,totalMs:n*5,clockRejects:0}}}});
+    const wrap=(n,atMs,lifetime)=>({atMs,snapshot:{status:"observed",usage:{primary:sample(n,lifetime),cpuDetail:null}}});
+    const ref=wrap(2,1000,"fixture"), latest=wrap(4,2000,"fixture");
+    const pairs=t.comparisonReadings(ref,latest);
+    assert.equal(pairs.length,6);
+    assert.equal(pairs[0].metrics[0].reference,2);
+    assert.equal(pairs[0].metrics[0].latest,4);
+    assert.equal(pairs[0].metrics[0].difference,2);
+    assert.equal(pairs[0].metrics[2].difference,10);
+    assert.equal(t.comparisonReadings(ref,wrap(4,2000,"new"))[0].metrics[0].difference,null);
+    assert.equal(t.comparisonReadings(ref,wrap(4,2000,"new"))[0].metrics[0].latest,4);
+    assert.equal(t.comparisonReadings(null,latest)[0].metrics[0].reference,null);
+    assert.equal(t.comparisonReadings(null,latest)[0].metrics[0].latest,4);
+});

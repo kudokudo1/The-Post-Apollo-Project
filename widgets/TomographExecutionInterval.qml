@@ -4,6 +4,8 @@ import "../components"
 Item {
     id: root
     property var report: null
+    property var comparisonRows: []
+    property string latestTime: ""
     property string baselineTime: ""
     property bool canSetBaseline: false
     signal baselineRequested()
@@ -14,7 +16,7 @@ Item {
         Column {
             id: body
             width: Math.max(0,parent.width-24)
-            spacing: 5
+            spacing: 10
             Row {
                 width: parent.width
                 height: 26
@@ -50,37 +52,12 @@ Item {
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
             }
-            Repeater {
-                model: root.report ? root.report.rows : []
-                delegate: Column {
-                    id: entry
-                    required property var modelData
-                    width: body.width
-                    spacing: 3
-                    GohuText {
-                        width: parent.width
-                        text: entry.modelData.label
-                        color: Colors.magenta
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                    }
-                    GohuText {
-                        width: parent.width
-                        text: entry.modelData.status!=="observed" ? entry.modelData.status.toUpperCase() :
-                            "ATTEMPTS "+entry.modelData.attempts+" / SETTLED "+entry.modelData.settled+" / "+entry.modelData.attemptRate.toFixed(2)+" attempts/s"
-                        color: Colors.cyan
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
-                    }
-                    GohuText {
-                        width: parent.width
-                        text: "HANDLER TOTAL "+(entry.modelData.handlerMs===null?"--":entry.modelData.handlerMs)+" ms / TIMED "+(entry.modelData.handlerSamples===null?"--":entry.modelData.handlerSamples)+" / CLOCK REJECTS "+(entry.modelData.handlerRejected===null?"--":entry.modelData.handlerRejected)
-                        color: Colors.white
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
-                    }
-                    Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.5 }
-                }
+            TomographComparisonReadings {
+                width: body.width
+                height: implicitHeight
+                comparisonRows: root.comparisonRows
+                referenceTime: root.baselineTime
+                latestTime: root.latestTime
             }
             GohuText {
                 width: parent.width

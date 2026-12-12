@@ -817,5 +817,71 @@ class CommandOwnershipBarrierTests(unittest.TestCase):
         self.assertEqual(p.commands,["legacy"])
 
 
+class OwnerSessionTests(unittest.TestCase):
+    def make(self):
+        sys.path.insert(0,str(SOURCE.parent))
+        from SocialExternalHeaderTransport import OwnerTransport
+        p=OwnedLegacyTransferTests.LegacyPeer()
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        s=g.OwnerSession(b,ipc=p,transport_factory=OwnerTransport)
+        e=dict(epoch=1,requestId=2,hostId=81,guestId=92,rail=110,inset=1,sequence=0)
+        return p,b,s,e
+
+    def step(self,p,s,e,op,sequence=None):
+        e["host"]=dict(p.tree["nodes"][0]["rect"])
+        e["guest"]=dict(p.tree["nodes"][1]["rect"])
+        e["sequence"]=e["sequence"]+1 if sequence is None else sequence
+        import json
+        packet=json.loads(json.dumps(dict(op="headerOwner",operation=op,envelope=e)))
+        return json.loads(json.dumps(s.dispatch(packet)))
+
+    def test_session_full_roundtrip_and_explicit_finish(self):
+        p,b,s,e=self.make()
+        self.assertIsNone(s.dispatch({"op":"sync"}))
+        for op in ("establish","probe","releaseLegacy","redockV2","admit","heartbeat","revoke","restoreLegacy"):
+            r=self.step(p,s,e,op)
+            self.assertTrue(r["ok"],op)
+            self.assertEqual(r["event"],"headerOwnerReply")
+            self.assertNotIn(p.token or "not-a-token",str(r))
+        self.assertTrue(r["legacyReturned"])
+        self.assertEqual(s.phase,"RESTORED")
+        self.assertFalse(b.command_frozen.is_set())
+        self.assertEqual(p.version,1)
+        self.assertTrue(self.step(p,s,e,"finish")["ok"])
+        self.assertEqual(s.phase,"FINISHED")
+        self.assertIsNone(p.token)
+        self.assertNotIn("stage_director_social clear",p.commands)
+
+    def test_cancel_and_duplicate_messages(self):
+        p,b,s,e=self.make()
+        for op in ("establish","probe","releaseLegacy"):
+            self.assertTrue(self.step(p,s,e,op)["ok"])
+        count=len(p.commands)
+        self.assertFalse(self.step(p,s,e,"redockV2",sequence=e["sequence"])["ok"])
+        self.assertEqual(len(p.commands),count)
+        r=self.step(p,s,e,"cancelLegacy")
+        self.assertTrue(r["ok"] and r["legacyReturned"])
+        self.assertEqual(p.moves,0)
+        self.assertTrue(self.step(p,s,e,"finish")["ok"])
+
+    def test_uncertain_mutation_stops_session_and_no_eof_clear(self):
+        p,b,s,e=self.make()
+        for op in ("establish","probe","releaseLegacy"):
+            self.assertTrue(self.step(p,s,e,op)["ok"])
+        p.drop_move=True
+        self.assertFalse(self.step(p,s,e,"redockV2")["ok"])
+        self.assertEqual(s.phase,"HOLD")
+        self.assertTrue(b.command_frozen.is_set())
+        count=len(p.commands)
+        self.assertFalse(self.step(p,s,e,"finish")["ok"])
+        s.close()
+        self.assertEqual(len(p.commands),count)
+        self.assertEqual(p.moves,1)
+
+    def test_default_helper_refuses_owner_session(self):
+        with self.assertRaises(ValueError):
+            g.OwnerSession(g.Bridge(.008))
+
+
 if __name__=="__main__":
     unittest.main()

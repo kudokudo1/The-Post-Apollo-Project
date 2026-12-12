@@ -1679,6 +1679,125 @@ class Bridge:
             self.native_pair_ipc.close()
 
 
+class OwnerSession:
+    """Explicit serial candidate lane on the existing helper executable.
+
+    No normal poll, event or command threads. Expected window IDs are
+    independently checked by native transaction admission and tree reads.
+    Only an already-docked exact V1 slot can enter this candidate.
+    """
+    def __init__(self, bridge, *, ipc=None, transport_factory=None):
+        if not bridge.owned_legacy_candidate:
+            raise ValueError("Owner session requires candidate bridge")
+        self.bridge = bridge
+        self.ipc = ipc
+        self.transport_factory = transport_factory
+        self.transport = None
+        self.key = None
+        self.sequence = 0
+        self.phase = "NEW"
+
+    def dispatch(self, message):
+        if not isinstance(message, dict) or message.get("op") != "headerOwner":
+            return None
+        operation, e = message.get("operation"), message.get("envelope")
+        if not isinstance(operation, str) or not isinstance(e, dict):
+            return None
+        key = tuple(e.get(k) for k in ("epoch","requestId","hostId","guestId","rail","inset"))
+        sequence = e.get("sequence")
+        reply = dict(event="headerOwnerReply", operation=operation, ok=False,
+                     **{k:e.get(k) for k in ("epoch","requestId","sequence")})
+        if (any(type(v) is not int for v in key)
+                or any(not 0 < v < 2**53 for v in key[:4])
+                or key[2] == key[3] or not 40 <= key[4] <= 500 or not 0 <= key[5] <= 20
+                or type(sequence) is not int or not self.sequence < sequence < 2**53
+                or (self.key is not None and key != self.key)
+                or self.phase in ("HOLD","FINISHED")):
+            return reply
+        self.sequence = sequence
+        try:
+            if operation == "establish" and self.phase == "NEW":
+                b = self.bridge
+                if not b.freeze_geometry_commands():
+                    raise ValueError("geometry barrier unavailable")
+                # Explicit candidate intent, not geometry evidence.
+                b.discord_selected = b.discord_ready = b.discord_docked = True
+                b.discord_kind = "main"
+                b.app_selector_width, b.discord_inset = key[4:]
+                ack = b.establish_owned_legacy(*key[:4], ipc=self.ipc)
+                if ack is None:
+                    raise ValueError("legacy admission refused")
+                self.key = key
+                self.phase = "READY"
+                return dict(reply, ok=True, sample=self._sample(ack))
+            if operation == "probe" and self.phase == "READY":
+                legacy = self.bridge.take_owned_legacy()
+                if legacy is None:
+                    raise ValueError("legacy transfer refused")
+                if self.transport_factory is None:
+                    from SocialExternalHeaderTransport import OwnerTransport
+                    self.transport_factory = OwnerTransport
+                self.transport = self.transport_factory(legacy_owner=legacy)
+                self.phase = "TRANSFERRED"
+            if self.phase == "TRANSFERRED" and self.transport is not None:
+                result = self.transport.dispatch(operation, e)
+                if self.transport.phase == "CLOSED":
+                    ack = self.bridge.accept_restored_legacy(self.transport)
+                    if ack is None or not self.bridge.resume_geometry_commands():
+                        raise ValueError("legacy return refused")
+                    self.transport = None
+                    self.phase = "RESTORED"
+                    result["legacyReturned"] = True
+                elif self.transport.phase == "HOLD" or result.get("ok") is not True:
+                    self.phase = "HOLD"
+                return dict(result, event="headerOwnerReply")
+            if operation == "finish" and self.phase in ("READY","RESTORED"):
+                tx = self.bridge.legacy_owner
+                if tx is None or tx.receipt() is None or not tx.clear():
+                    raise ValueError("candidate teardown refused")
+                self.bridge.legacy_owner = None
+                self.phase = "FINISHED"
+                return dict(reply, ok=True)
+            return reply
+        except (ValueError, RuntimeError, OSError, ConnectionError, TypeError, KeyError):
+            self.phase = "HOLD"
+            return reply
+
+    @staticmethod
+    def _sample(ack):
+        return dict(open=True, external=True, hostVisible=True, guestVisible=True,
+                    hostShell="xdg_shell", guestShell="xdg_shell",
+                    **{k:ack[k] for k in ("epoch","requestId","hostId","guestId",
+                                          "rail","inset","host","guest")})
+
+    def close(self):
+        # No automatic mutation on EOF or uncertain process death.
+        if self.transport is not None:
+            self.transport.close()
+        elif self.bridge.legacy_owner is not None:
+            self.bridge.legacy_owner.ipc.close()
+
+
+def run_owner_session(bridge) -> int:
+    session = OwnerSession(bridge)
+    try:
+        for raw in sys.stdin:
+            if len(raw) > 65536:
+                return 2
+            try:
+                reply = session.dispatch(json.loads(raw))
+            except (ValueError, TypeError):
+                return 2
+            if reply is None:
+                return 2
+            print(json.dumps(reply,separators=(",",":")),flush=True)
+            if session.phase in ("HOLD","FINISHED"):
+                return 0 if session.phase == "FINISHED" else 2
+    finally:
+        session.close()
+    return 0 if session.phase in ("NEW","FINISHED") else 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -1687,8 +1806,15 @@ def main() -> int:
         default=8.0,
         help="Geometry sample interval while watch mode is active.",
     )
+    parser.add_argument("--owner-session", action="store_true",
+                        help="Isolated already-docked owner protocol candidate.")
     args = parser.parse_args()
 
+    if args.owner_session:
+        if not (os.environ.get("SWAYSOCK") or os.environ.get("I3SOCK")):
+            return 2
+        return run_owner_session(Bridge(max(1.0, args.interval_ms) / 1000.0,
+                                        owned_legacy_candidate=True))
     bridge = Bridge(max(1.0, args.interval_ms) / 1000.0)
 
     try:

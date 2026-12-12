@@ -1,5 +1,7 @@
 """Explicit, offline snapshot preparation. No network, daemon, or Notes mutation."""
 import argparse
+import base64
+import xml.etree.ElementTree as ET
 import hashlib
 import json
 import os
@@ -88,10 +90,10 @@ def build(manifest, source_root, destination):
             shutil.rmtree(stage)
     return len(records)
 
-def read_document(manifest, snapshot, key):
-    record = next((r for k, _, r in entries(manifest) if k == key and r["kind"] == "document"), None)
+def read_pinned(manifest, snapshot, key, kind):
+    record = next((r for k, _, r in entries(manifest) if k == key and r["kind"] == kind), None)
     if record is None:
-        raise ValueError("Unknown document")
+        raise ValueError("Unknown source")
     root = Path(snapshot).resolve(strict=True)
     target = root / key
     if target.resolve(strict=True) != target:
@@ -100,7 +102,84 @@ def read_document(manifest, snapshot, key):
         raw = handle.read(LIMIT + 1)
     if len(raw) > LIMIT or blob_id(raw) != record["blob"]:
         raise ValueError("Snapshot integrity mismatch")
-    return raw.decode("utf-8", errors="strict")
+    return raw
+
+def read_document(manifest, snapshot, key):
+    return read_pinned(manifest, snapshot, key, "document").decode("utf-8", errors="strict")
+
+SVG_NS = "{http://www.w3.org/2000/svg}"
+SVG_LIMIT = 65536
+SVG_TAGS = {"svg", "defs", "filter", "feGaussianBlur", "feMerge", "feMergeNode",
+            "path", "circle", "title", "rect", "g", "text"}
+SVG_ATTRS = {"width", "height", "viewBox", "id", "x", "y", "stdDeviation", "result", "in",
+             "d", "fill", "stroke", "stroke-width", "stroke-linecap", "filter", "cx", "cy",
+             "r", "rx", "transform", "text-anchor", "font-family", "font-size", "font-weight",
+             "letter-spacing", "opacity", "stroke-dasharray"}
+
+def validate_svg(raw):
+    """Narrow static SVG profile for the pinned artwork, not a general sanitizer."""
+    if not 1 <= len(raw) <= SVG_LIMIT:
+        raise ValueError("SVG size exceeds bound")
+    text = raw.decode("utf-8", errors="strict")
+    # No declarations, entities, processing instructions, comments or CSS.
+    if "<!" in text or "<?" in text:
+        raise ValueError("SVG declarations refused")
+    root = ET.fromstring(text)
+    if root.tag != SVG_NS + "svg":
+        raise ValueError("Invalid SVG root")
+    dims = [root.get(k, "") for k in ("width", "height")]
+    if any(not re.fullmatch(r"[1-9][0-9]{0,3}", n) for n in dims):
+        raise ValueError("SVG dimensions refused")
+    width, height = map(int, dims)
+    if width > 2048 or height > 2048 or root.get("viewBox") != f"0 0 {width} {height}":
+        raise ValueError("SVG geometry refused")
+    nodes = list(root.iter())
+    if len(nodes) > 512:
+        raise ValueError("SVG complexity refused")
+    ids = set()
+    filters = set()
+    for node in nodes:
+        if not node.tag.startswith(SVG_NS) or node.tag[len(SVG_NS):] not in SVG_TAGS:
+            raise ValueError("Unsupported SVG element")
+        if node is not root and node.tag == SVG_NS + "svg":
+            raise ValueError("Nested SVG refused")
+        for name, value in node.attrib.items():
+            if name not in SVG_ATTRS or len(value) > 8192:
+                raise ValueError("Unsupported SVG attribute")
+            if name == "filter":
+                if not re.fullmatch(r"url\(#[A-Za-z][A-Za-z0-9_-]{0,63}\)", value):
+                    raise ValueError("External SVG filter refused")
+                filters.add(value[5:-1])
+            elif name in ("fill", "stroke"):
+                if not re.fullmatch(r"none|#[0-9A-Fa-f]{6}", value):
+                    raise ValueError("Unsupported SVG paint")
+            elif re.search(r"url\s*\(|[:;\\]", value, re.IGNORECASE):
+                raise ValueError("Unsupported SVG attribute value")
+            if name == "id":
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", value) or value in ids:
+                    raise ValueError("Invalid SVG identity")
+                ids.add(value)
+    if not filters <= {n.get("id") for n in nodes if n.tag == SVG_NS + "filter"}:
+        raise ValueError("Unresolved SVG filter")
+    return width, height
+
+def asset_catalog(manifest, scope):
+    if scope not in ("rules", "soul"):
+        raise ValueError("Invalid asset scope")
+    return [{"id": k, "revision": v, **r} for k, v, r in entries(manifest)
+            if r["kind"] == "asset" and r["classification"] == "presentation"
+            and k.startswith("Meta-Apollo-Logos-Syntagma/") == (scope == "rules")]
+
+def read_asset(manifest, snapshot, scope, key, revision, blob):
+    record = next((r for r in asset_catalog(manifest, scope)
+                   if r["id"] == key and r["revision"] == revision and r["blob"] == blob), None)
+    if record is None:
+        raise ValueError("Unknown or stale asset")
+    raw = read_pinned(manifest, snapshot, key, "asset")
+    width, height = validate_svg(raw)
+    return {"kind": "knowledge-svg-v1", "id": key, "revision": revision, "blob": blob,
+            "bytes": len(raw), "width": width, "height": height,
+            "base64": base64.b64encode(raw).decode("ascii")}
 
 def search_documents(manifest, snapshot, scope, query):
     """Explicit literal line search; verify every scoped document before returning results."""
@@ -151,12 +230,24 @@ def main():
     search.add_argument("--snapshot", required=True, type=Path)
     search.add_argument("--scope", required=True, choices=("rules", "soul"))
     search.add_argument("--query", required=True)
+    assets = sub.add_parser("assets")
+    assets.add_argument("--scope", required=True, choices=("rules", "soul"))
+    asset = sub.add_parser("asset")
+    asset.add_argument("--snapshot", required=True, type=Path)
+    asset.add_argument("--scope", required=True, choices=("rules", "soul"))
+    asset.add_argument("id")
+    asset.add_argument("revision")
+    asset.add_argument("blob")
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if args.operation == "build":
         print(json.dumps({"files": build(manifest, args.source_root, args.destination)}))
     elif args.operation == "list":
         print(json.dumps([{"id": k, "revision": v, **r} for k, v, r in entries(manifest) if r["kind"] == "document"], ensure_ascii=False))
+    elif args.operation == "assets":
+        print(json.dumps(asset_catalog(manifest, args.scope)))
+    elif args.operation == "asset":
+        print(json.dumps(read_asset(manifest, args.snapshot, args.scope, args.id, args.revision, args.blob)))
     elif args.operation == "search":
         print(json.dumps(search_documents(manifest, args.snapshot, args.scope, args.query), ensure_ascii=False))
     else:

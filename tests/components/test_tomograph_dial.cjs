@@ -731,3 +731,38 @@ test("GUI12b system comparison guards lifetime and time and preserves signed row
     assert.equal(p.append(bank,"systemLoading",false,2000),true);
     assert.equal(p.timeline(bank,"SYSTEM").marks.length,2);
 });
+
+test("GUI13a Weather owner counts separate transport and context-gated handler work",()=>{
+    const s=read("services/weather/WeatherService.qml");
+    const first=s.indexOf("    function newProviderAccounting()");
+    const boundary=s.indexOf("    property var cacheStore:",first);
+    const body=s.slice(first,boundary).replace(/    property var providerAccounting:/,"    const providerAccounting=");
+    const A=new Function("let loading=false,aqiLoading=false,hourlyForecast=[1,2],dailyForecast=[1],airQualityForecast=[];"+body+";return {providerAccounting,accountProviderExit,accountProviderStream,readProviderAccounting};")();
+    A.providerAccounting.primary.attempts++;
+    A.accountProviderExit("primary",0);
+    A.accountProviderStream("primary",true,100,105);
+    A.providerAccounting.fallback.attempts++;
+    A.accountProviderExit("fallback",22);
+    A.accountProviderStream("fallback",false,100,110);
+    A.accountProviderStream("airQuality",true,110,100);
+    const x=A.readProviderAccounting();
+    assert.equal(x.paths.primary.attempts,1);
+    assert.equal(x.paths.primary.zeroExits,1);
+    assert.equal(x.paths.primary.handlerMs,5);
+    assert.equal(x.paths.primary.handlerTimed,1);
+    assert.equal(x.paths.fallback.nonzeroExits,1);
+    assert.equal(x.paths.fallback.discardedStreams,1);
+    assert.equal(x.paths.fallback.handlerTimed,0);
+    assert.equal(x.paths.airQuality.clockRejects,1);
+    assert.equal(x.paths.airQuality.handlerTimed,0);
+    assert.equal(x.hourlyRows,2);
+    assert.equal(x.dailyRows,1);
+    assert.equal(x.aqiRows,0);
+    x.paths.primary.attempts=99;
+    assert.equal(A.readProviderAccounting().paths.primary.attempts,1);
+    assert.equal((s.match(/^    Process \{/gm)||[]).length,3);
+    assert.equal((s.match(/^    Timer \{/gm)||[]).length,1);
+    assert.equal((s.match(/weatherService\.accountProviderExit\(/g)||[]).length,3);
+    assert.equal((s.match(/weatherService\.accountProviderStream\(/g)||[]).length,3);
+    assert.equal((s.match(/weatherService\.providerAccounting\.\w+\.attempts\+\+/g)||[]).length,3);
+});

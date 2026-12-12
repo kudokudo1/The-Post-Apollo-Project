@@ -95,6 +95,40 @@ class Activation(unittest.TestCase):
                 cursor.set_cursor(self.identity, self.target, default)
             ipc.assert_not_called()
 
+    def test_reconfigure_preserves_original(self):
+        second = {"name": cursor.PREFIX + "second", "size": 64}
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", side_effect=[self.target, second]) as package, patch.object(cursor, "set_cursor", side_effect=self.change):
+            self.run_action("apply", [self.review(), "48", "on"])
+            reply = self.run_action("apply", [self.review(), "64", "off"])
+            self.assertTrue(reply["can_apply"])
+            self.assertEqual(self.current, second)
+            self.assertEqual(package.call_args.args[1], self.original)
+            self.assertEqual(cursor.load_journal(self.journal)["original"], self.original)
+            self.run_action("restore", [self.review()])
+            self.assertEqual(self.current, self.original)
+
+    def test_interrupted_reconfiguration_restores_either_live_state(self):
+        second = {"name": cursor.PREFIX + "second", "size": 64}
+        for switched in (False, True):
+            with self.subTest(switched=switched):
+                self.current = self.original.copy()
+                with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", side_effect=[self.target, second]), patch.object(cursor, "set_cursor", side_effect=self.change):
+                    self.run_action("apply", [self.review(), "48", "on"])
+                    def interrupted(identity, expected, target):
+                        if switched:
+                            self.current = target.copy()
+                        raise ValueError("INTERRUPTED")
+                    with patch.object(cursor, "set_cursor", side_effect=interrupted):
+                        with self.assertRaisesRegex(ValueError, "INTERRUPTED"):
+                            self.run_action("apply", [self.review(), "64", "off"])
+                    saved = cursor.load_journal(self.journal)
+                    self.assertEqual(saved["version"], 2)
+                    self.assertEqual(saved["original"], self.original)
+                    self.assertTrue(self.run_action("inspect", [])["can_restore"])
+                    self.run_action("restore", [self.review()])
+                    self.assertEqual(self.current, self.original)
+                    self.assertFalse(self.journal.exists())
+
     def test_actual_command_requires_matching_readback(self):
         with patch.object(cursor, "observe", side_effect=[self.original, self.target]), patch.object(cursor, "ipc", return_value=[{"success": True}]) as ipc:
             cursor.set_cursor(self.identity, self.original, self.target)

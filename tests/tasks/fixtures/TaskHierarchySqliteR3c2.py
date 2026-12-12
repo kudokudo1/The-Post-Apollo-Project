@@ -21,6 +21,7 @@ DDL = (
     "CREATE TABLE origins (task_id TEXT PRIMARY KEY REFERENCES tasks(id), note_id TEXT NOT NULL, title TEXT NOT NULL, occurrence INTEGER NOT NULL)",
     "CREATE TABLE placements (id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), parent_id TEXT REFERENCES placements(id) DEFERRABLE INITIALLY DEFERRED, position INTEGER NOT NULL CHECK(position>=0))",
     "CREATE INDEX placement_parent_idx ON placements(project_id,parent_id,position)",
+    "CREATE TABLE direct_history (singleton INTEGER PRIMARY KEY CHECK(singleton=1), anchor TEXT NOT NULL, undo_json TEXT NOT NULL, redo_json TEXT NOT NULL, digest TEXT NOT NULL)",
 )
 def check(condition, reason):
     if not condition:
@@ -125,8 +126,7 @@ def initialize(file,s):
     con=connect(file,create=True)
     try:
         con.execute("BEGIN IMMEDIATE")
-        from TaskHierarchyHistoryR3i4 import DDL as history_ddl
-        for ddl in m10l.DDL+DDL+(history_ddl,): con.execute(ddl)
+        for ddl in m10l.DDL+DDL: con.execute(ddl)
         model=s["model"]
         con.execute("INSERT INTO meta VALUES(1,?,?,?,?,?,?)",(model["version"],model["revision"],model["nextId"],model["nextProjectId"],model["nextOperationId"],m10l._hash(model)))
         for i,p in enumerate(model["projects"]): m10l._insert_project(con,p,i)

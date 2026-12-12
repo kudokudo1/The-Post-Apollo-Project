@@ -914,6 +914,9 @@ class LiveOwnedLegacyTests(unittest.TestCase):
         s=pair_snapshot()
         self.assertTrue(b.update_native_pair(s))
         self.assertEqual(s["ownedLegacyState"],"LEGACY")
+        self.assertEqual(s["ownedLegacyReason"],"COMPOSITOR_UNSUPPORTED")
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyReason"],"COMPOSITOR_UNSUPPORTED")
         self.assertEqual(b.native_pair_ipc.commands,["stage_director_social pair 81 92 110 1"])
         self.assertFalse(p.connected)
 
@@ -1005,9 +1008,13 @@ class LiveHeaderLaneTests(LiveOwnedLegacyTests):
 
 
 class LiveHeaderQmlContracts(unittest.TestCase):
-    def test_production_activation_uses_existing_helper_and_opt_in(self):
+    def test_production_activation_uses_existing_helper_and_default(self):
         q=(ROOT/"widgets/messanger/MessagingW.qml").read_text()
-        self.assertIn('POST_APOLLO_SOCIAL_HEADER',q)
+        self.assertIn('Quickshell.env("POST_APOLLO_SOCIAL_HEADER") !== "0"',q)
+        self.assertIn('HEADER // UPDATE SWAYPX',q)
+        self.assertIn('HEADER // WAYLAND REQUIRED',q)
+        self.assertIn('HEADER // HOLD',q)
+        self.assertIn('messagingWindow.discordSelected ? messagingWindow.externalHeaderStatus',q)
         self.assertIn('packet.event === "headerOwnerReply"',q)
         self.assertIn('headerOwner.reply(packet)',q)
         self.assertIn('headerOwner.begin(s)',q)

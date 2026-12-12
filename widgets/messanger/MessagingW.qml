@@ -219,7 +219,17 @@ PanelWindow {
                 try {
                     var packet = JSON.parse(raw);
                     if (packet.event === "headerOwnerReply") {
+                        const matched = headerOwner.pendingOperation === "probe"
+                            && headerOwner.transaction
+                            && packet.operation === "probe"
+                            && packet.epoch === headerOwner.transaction.epoch
+                            && packet.requestId === headerOwner.transaction.requestId
+                            && packet.sequence === headerOwner.pendingSerial;
                         headerOwner.reply(packet);
+                        if (matched && packet.unchanged === true && packet.legacyReturned === true
+                                && headerOwner.phase === "IDLE") {
+                            messagingWindow.externalHeaderStatus = "HEADER // UPDATE SWAYPX";
+                        }
                         return;
                     }
                     if (packet.event === "externalDiscordFocus")
@@ -354,8 +364,10 @@ PanelWindow {
     // ============================================================
 
     property bool menuOpen: false
-    // Explicit opt-in while actual desktop lifecycle is being accepted.
-    property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") === "1"
+    // Normal desktop activation: capability and exact ownership gate the
+    // header, not a diagnostic launch profile. Explicit 0 is rollback only.
+    property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") !== "0"
+    property string externalHeaderStatus: ""
     property var deferredHeaderAction: null
     property double headerRequest: 0
     property bool headerAttempted: false
@@ -369,6 +381,7 @@ PanelWindow {
         if (!headerContextReady) {
             if (!menuOpen && headerBusy) return;
             headerAttempted = false;
+            externalHeaderStatus = "";
             if (headerBusy) headerOwner.invalidate("external context changed");
         }
     }
@@ -387,18 +400,46 @@ PanelWindow {
     }
 
     function maybeStartExternalHeader(payload) {
-        if (!externalHeaderEnabled || !headerContextReady || headerAttempted || headerBusy
-                || payload.ownedLegacyState !== "OWNED") return;
+        if (!discordSelected) return;
+        if (!externalHeaderEnabled) {
+            externalHeaderStatus = "HEADER // DISABLED";
+            return;
+        }
+        if (headerAttempted || headerBusy) return;
+        if (!headerContextReady) {
+            externalHeaderStatus = "HEADER // WAITING FOR DOCK";
+            return;
+        }
+        if (payload.ownedLegacyState !== "OWNED") {
+            const reason = payload.ownedLegacyReason;
+            externalHeaderStatus = reason === "COMPOSITOR_UNSUPPORTED" ? "HEADER // UPDATE SWAYPX"
+                : reason === "XDG_REQUIRED" ? "HEADER // WAYLAND REQUIRED"
+                : reason === "SLOT_TOO_SMALL" ? "HEADER // ENLARGE WINDOW"
+                : reason === "LEGACY_PAIR" ? "HEADER // REOPEN DISCORD"
+                : payload.ownedLegacyState === "HOLD" ? "HEADER // OWNERSHIP HOLD"
+                : "HEADER // WAITING FOR OWNER";
+            return;
+        }
         const h=payload.social, g=payload.discord;
-        if (!h || !g || g.conId!==discordWindowConId || discordGap!==0) return;
+        if (!h || !g || g.conId!==discordWindowConId || discordGap!==0) {
+            externalHeaderStatus = "HEADER // WAITING FOR PAIR";
+            return;
+        }
         const s={open:true,external:true,epoch:1,requestId:++headerRequest,
             hostId:h.conId,guestId:g.conId,hostVisible:h.visible,guestVisible:g.visible,
             hostShell:h.shell,guestShell:g.shell,rail:appSelectorWidth,inset:discordInset,
             host:h.rect,guest:g.rect,requested:false,ack:null};
-        if (HeaderPolicy.layout(s).state!=="V1" || !HeaderPolicy.project(s.host,s.rail,s.inset,56)) return;
+        if (HeaderPolicy.layout(s).state!=="V1" || !HeaderPolicy.project(s.host,s.rail,s.inset,56)) {
+            externalHeaderStatus = "HEADER // WAITING FOR GEOMETRY";
+            return;
+        }
         headerAttempted=true;
+        externalHeaderStatus = "HEADER // CONNECTING";
         discordRaiseDelay.stop();
-        headerOwner.begin(s);
+        if (!headerOwner.begin(s)) {
+            headerAttempted=false;
+            externalHeaderStatus = "HEADER // WAITING FOR GEOMETRY";
+        }
     }
 
     SocialExternalHeaderOwner {
@@ -411,9 +452,11 @@ PanelWindow {
         }
         onRecoveryRequired: function(reason) {
             console.warn("SOCIAL HEADER HOLD: "+reason);
+            messagingWindow.externalHeaderStatus = "HEADER // HOLD";
             messagingWindow.deferredHeaderAction=null;
         }
         onPhaseChanged: {
+            if (phase==="ACTIVE") messagingWindow.externalHeaderStatus = "";
             if (phase==="IDLE" && messagingWindow.deferredHeaderAction!==null) {
                 const action=messagingWindow.deferredHeaderAction;
                 messagingWindow.deferredHeaderAction=null;
@@ -2172,6 +2215,7 @@ PanelWindow {
             // WhatsApp and Messenger are reserved for future Session-style adapters.
             // Do not show fake contacts or launch external browser windows.
             statusText: messagingWindow.xSelected ? messagingWindow.xError
+                       : messagingWindow.discordSelected ? messagingWindow.externalHeaderStatus
                        : messagingWindow.activeAppIndex === 2 ? messageRouter.telegramStatus
                        : messagingWindow.providerAccessSelected
                            ? "NATIVE // " + messageRouter.accessBackendMode

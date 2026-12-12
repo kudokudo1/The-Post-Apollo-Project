@@ -125,7 +125,7 @@ test("graph identities are independent of report arrivals and display clock",()=
     p.append(b,"soundLoaded",true,1000);
     assert.deepEqual(Array.from(p.channelIds("ALL")),ids);
     const t=read("widgets/TomographActivityTimeline.qml");
-    assert.match(t,/model: root.channelIds/);
+    assert.match(t,/model: root.displayedChannels/);
     assert.match(t,/channelIds: History.channelIds\(filter\)/);
     assert.doesNotMatch(t,/model: root.tracks/);
     const shared=read("widgets/appcontrol/ProcessMiniGraph.qml");
@@ -543,4 +543,27 @@ test("GUI7 curated inventory is sorted and coverage never implies complete disco
     assert.equal(context.coverage("tomograph-self").comparison,true);
     assert.equal(context.coverage("sound-library-service").resources,false);
     assert.match(read("widgets/TomographW.qml"),/sourceComponent: TomographSubjectOverview/);
+});
+
+test("GUI8 selected channel is stable and all channels remain explicitly available",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
+    const ids=context.channelIds("ALL");
+    assert.equal(ids.length,32);
+    assert.equal(context.displayChannels(ids,"",false).length,1);
+    assert.equal(context.selectedChannel(ids,"soundLoaded"),"soundLoaded");
+    assert.equal(context.displayChannels(ids,"soundLoaded",false)[0],"soundLoaded");
+    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,32);
+    const filtered=context.channelIds("SOUND");
+    assert.equal(context.selectedChannel(filtered,"miniLoading"),"soundBusy");
+    assert.equal(context.displayChannels([],"",false).length,0);
+    assert.equal(context.channelValueText("soundBusy",false),"Not busy");
+    assert.equal(context.channelValueText("soundLoaded",null),"No report in this window");
+    assert.equal(context.channelValueText("connectionsPublicSources",0),"0 entries");
+    assert.equal(context.channelValueText("hubLayoutIssue",""),"No issue reported");
+    for(const id of ids) assert.notEqual(context.channelDescription(id),"No channel description available.");
+    const t=read("widgets/TomographActivityTimeline.qml");
+    assert.match(t,/property bool showAllChannels: false/);
+    assert.match(t,/model: root.displayedChannels/);
+    assert.match(t,/History\.channelDescription\(root.selectedChannel\)/);
 });

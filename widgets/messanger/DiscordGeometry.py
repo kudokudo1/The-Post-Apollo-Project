@@ -703,6 +703,12 @@ class Bridge:
         self.live_owner_serial = 0
         self.live_owner_retry_at = 0.0
         self.live_owner_probe_at = 0.0
+        self.live_header_transport = None
+        self.live_header_pending = deque()
+        self.live_header_lock = threading.Lock()
+        self.live_header_sequence = 0
+        self.live_header_request = 0
+        self.live_header_context_lost = threading.Event()
         self.owned_legacy_candidate = owned_legacy_candidate
         self.legacy_owner = None
         self.legacy_owner_phase = "IDLE"
@@ -978,6 +984,96 @@ class Bridge:
             self.native_pair_ipc.close()
             return False
 
+    def enqueue_live_header(self, message):
+        """Only the poll thread executes native owner operations."""
+        if not self.prefer_owned_legacy:
+            return False
+        operation, envelope = message.get("operation"), message.get("envelope")
+        if (operation not in ("probe","releaseLegacy","redockV2","admit",
+                             "heartbeat","revoke","restoreLegacy","cancelLegacy")
+                or not isinstance(envelope,dict)):
+            return False
+        with self.live_header_lock:
+            if self.live_header_pending:
+                return False
+            self.live_header_pending.append((operation,envelope))
+        self.sample_event.set()
+        return True
+
+    def dispatch_live_header(self, operation, envelope):
+        """Poll-thread-only transaction; retain the existing V1 owner socket."""
+        reply=dict(event="headerOwnerReply",operation=operation,ok=False,
+                   **{k:envelope.get(k) for k in ("epoch","requestId","sequence")})
+        key=tuple(envelope.get(k) for k in ("hostId","guestId","rail","inset"))
+        seq,request,epoch=(envelope.get(k) for k in ("sequence","requestId","epoch"))
+        if (not self.prefer_owned_legacy or self.live_owner_hold
+                or self.live_header_context_lost.is_set()
+                or any(type(v) is not int or not 0<v<2**53 for v in (seq,request,epoch))
+                or seq<=self.live_header_sequence
+                or any(type(v) is not int for v in key)
+                or key!=self.live_owner_key):
+            return reply
+        self.live_header_sequence=seq
+        try:
+            if operation=="probe":
+                if (self.live_header_transport is not None or request<=self.live_header_request
+                        or self.live_owner is None or not self.discord_selected
+                        or not self.discord_ready or not self.discord_docked
+                        or self.discord_kind!="main" or self.x_selected):
+                    return reply
+                self.command_frozen.set()
+                if not self.command_execution_lock.acquire(timeout=1.0):
+                    raise ValueError("live command barrier timeout")
+                try:
+                    with self.command_lock:
+                        self.pending_sync.clear()
+                        self.immediate_commands.clear()
+                    ack=self.live_owner.receipt()
+                    if (ack is None or ack["host"]!=envelope.get("host")
+                            or ack["guest"]!=envelope.get("guest")):
+                        raise ValueError("stale legacy receipt")
+                    from SocialExternalHeaderTransport import OwnerTransport
+                    self.live_header_transport=OwnerTransport(legacy_owner=self.live_owner)
+                    self.live_owner=None
+                    self.live_header_request=request
+                finally:
+                    self.command_execution_lock.release()
+            t=self.live_header_transport
+            if t is None:
+                return reply
+            result=t.dispatch(operation,envelope)
+            if self.live_header_context_lost.is_set():
+                raise ValueError("owner context lost")
+            if t.phase=="CLOSED":
+                tx=t.take_restored_legacy()
+                ack=tx.receipt() if tx is not None else None
+                if (ack is None or tx.reserve!=0
+                        or (tx.host_id,tx.guest_id,tx.rail,tx.inset)!=key):
+                    raise ValueError("restored owner refused")
+                self.live_owner=tx
+                self.live_header_transport=None
+                self.live_owner_probe_at=time.monotonic()+.15
+                with self.command_lock:
+                    self.pending_sync.clear()
+                    self.immediate_commands.clear()
+                    self.command_frozen.clear()
+                result["legacyReturned"]=True
+            elif t.phase=="HOLD" or result.get("ok") is not True:
+                raise ValueError("live owner operation refused")
+            return dict(result,event="headerOwnerReply")
+        except (OSError,ConnectionError,ValueError,TypeError,KeyError,RuntimeError):
+            self.live_owner_hold=True
+            self.command_frozen.set()
+            return reply
+
+    def service_live_header(self):
+        with self.live_header_lock:
+            item=self.live_header_pending.popleft() if self.live_header_pending else None
+        if item is not None:
+            reply=self.dispatch_live_header(*item)
+            with self.stdout_lock:
+                print(json.dumps(reply,separators=(",",":")),flush=True)
+
     def new_live_owner_ipc(self):
         return OwnedHeaderIPC()
 
@@ -1122,6 +1218,12 @@ class Bridge:
         key = ((hid, gid, rail, inset, SOCIAL_HEADER_RESERVE)
                if self.header_candidate else (hid, gid, rail, inset)) if ready else None
         if self.prefer_owned_legacy:
+            if self.live_header_transport is not None or self.live_header_context_lost.is_set():
+                if self.live_header_context_lost.is_set() or key!=self.live_owner_key:
+                    self.live_owner_hold=True
+                    self.command_frozen.set()
+                snapshot["ownedLegacyState"]="HOLD" if self.live_owner_hold else "TRANSITION"
+                return not self.live_owner_hold
             owned = self.update_live_owned_legacy(key,snapshot,time.monotonic())
             if owned is not None:
                 snapshot["ownedLegacyState"] = ("HOLD" if self.live_owner_hold else
@@ -1194,7 +1296,8 @@ class Bridge:
         # Candidate geometry must not fall back to the v1 follower.
         # Coordinated redock/downgrade belongs to the future owner transaction.
         if (self.header_candidate or self.owned_legacy_candidate
-                or self.live_owner_hold or snapshot.get("nativeStageDirector") is True):
+                or self.live_owner_hold or self.live_header_transport is not None
+                or snapshot.get("nativeStageDirector") is True):
             return snapshot
 
         # Only one external app is selected at a time. Keep the Vesktop
@@ -1379,6 +1482,20 @@ class Bridge:
                 continue
 
             op = message.get("op")
+
+            if op == "headerOwner" and self.prefer_owned_legacy:
+                if not self.enqueue_live_header(message):
+                    self.live_header_context_lost.set()
+                continue
+
+            # The owner must defer context changes, not assume that a
+            # rejected provider operation took effect.
+            if self.prefer_owned_legacy and (self.live_header_transport is not None
+                    or self.command_frozen.is_set()):
+                if op not in ("watch","sample"):
+                    self.live_header_context_lost.set()
+                    self.sample_event.set()
+                    continue
 
             if op == "watch":
                 if bool(message.get("enabled", False)):
@@ -1745,6 +1862,8 @@ class Bridge:
         next_sample = time.monotonic()
 
         while not self.stop_event.is_set():
+            if self.prefer_owned_legacy:
+                self.service_live_header()
             watching = self.watch_event.is_set()
             forced = self.sample_event.is_set()
 
@@ -1810,7 +1929,9 @@ class Bridge:
             self.command_ipc.close()
             self.event_ipc.close()
             self.focus_verify_ipc.close()
-            if self.live_owner is not None:
+            if self.live_header_transport is not None:
+                self.live_header_transport.close()
+            elif self.live_owner is not None:
                 self.release_live_owner()
             if self.native_pair_key is not None:
                 self.native_command("stage_director_social clear")

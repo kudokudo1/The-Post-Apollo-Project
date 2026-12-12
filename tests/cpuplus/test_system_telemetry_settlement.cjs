@@ -13,6 +13,7 @@ function fixture(){
     const monitorProcess={running:false,exec(){launches++;this.running=true;}};
     const contributorDemand=[], observationHistoryBank=null;
     function monitorScript(){return "fixture";}
+    const accountingLifetime="fixture";
     const acquisitionAccounting={attempts:0,successful:0,failed:0,expired:0,timed:0,totalMs:0,maxMs:null,lastMs:null,clockRejects:0};
     const systemTelemetry={
         acquisitionAccounting,

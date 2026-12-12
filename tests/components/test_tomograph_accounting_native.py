@@ -28,6 +28,14 @@ ShellRoot {
     property var selfIntervalCurrent: null
     property bool selfMounted: false
     property int selfReads: 0
+    property int weatherReads: 0
+    property bool weatherMounted: false
+    function weatherReport() {
+        weatherReads++
+        const a={attempts:2,exits:2,zeroExits:1,nonzeroExits:1,streamCallbacks:2,acceptedStreams:1,discardedStreams:1,handlerTimed:1,handlerMs:5,clockRejects:0}
+        const empty={attempts:0,exits:0,zeroExits:0,nonzeroExits:0,streamCallbacks:0,acceptedStreams:0,discardedStreams:0,handlerTimed:0,handlerMs:0,clockRejects:0}
+        return {paths:{primary:a,fallback:empty,airQuality:empty},hourlyRows:3,dailyRows:2,aqiRows:0,weatherLoading:false,aqiLoading:false}
+    }
     property int systemReads: 0
     property var systemLatest: null
     property var systemReference: null
@@ -72,7 +80,7 @@ ShellRoot {
         return null
     }
     function activate(label) {
-        const button=findButton(host.phase>=14 ? systemLoader.item : host.phase>=8 ? selfLoader.item : pane,label)
+        const button=findButton(host.phase>=18 ? weatherLoader.item : host.phase>=14 ? systemLoader.item : host.phase>=8 ? selfLoader.item : pane,label)
         if (!button) return false
         console.warn("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
@@ -100,6 +108,12 @@ ShellRoot {
                 onSelfBaselineRequested: host.selfIntervalBaseline=host.selfIntervalCurrent
                 onSelfBaselineCleared: host.selfIntervalBaseline=null
             }
+        }
+        Loader {
+            id: weatherLoader
+            anchors.fill: parent
+            active: host.weatherMounted
+            sourceComponent: Widgets.TomographWeatherResourcePane { reader: function() { return host.weatherReport() } }
         }
         Loader {
             id: systemLoader
@@ -246,6 +260,15 @@ ShellRoot {
                 if (!host.check(systemLoader.item.interval.status==="observed" && systemLoader.item.interval.rows[0].metrics[0].difference===2 && systemLoader.item.interval.rows[2].metrics[0].difference===-1,"system comparison")) return
                 if (!host.activate("CLEAR")) return
                 if (!host.check(host.systemReference===null && host.systemReads===2,"system clear without read")) return
+                host.systemMounted=false
+                host.weatherMounted=true
+                host.phase=18
+                return
+            case 18:
+                if (!weatherLoader.item) return
+                if (!host.check(host.weatherReads===0,"weather mount without read")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                if (!host.check(host.weatherReads===1 && weatherLoader.item.reading && weatherLoader.item.reading.paths.primary.nonzeroExits===1 && weatherLoader.item.reading.paths.fallback.attempts===0 && weatherLoader.item.reading.hourlyRows===3,"weather manual accounting")) return
                 console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
@@ -259,7 +282,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copytree(ROOT/"components", base/"components")
     (base/"widgets").mkdir()
     (base/"services/tomograph").mkdir(parents=True)
-    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographComparisonReadings.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml","TomographSystemResourcePane.qml"):
+    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographComparisonReadings.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml","TomographSystemResourcePane.qml","TomographWeatherResourcePane.qml"):
         shutil.copyfile(ROOT/"widgets"/name, base/"widgets"/name)
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
@@ -282,6 +305,6 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
                       "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
                       "phase=9 button=EXECUTION", "phase=9 button=COMPARE", "phase=9 button=SET BASELINE", "phase=11 button=COMPARE", "phase=11 button=READ ACCOUNTING",
-                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR")
+                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR", "phase=18 button=READ ACCOUNTING")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

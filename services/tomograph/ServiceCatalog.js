@@ -2,6 +2,7 @@
 // Catalog IDs are Tomograph identifiers, not claims of existing runtime object IDs.
 function entries() {
     return [
+    {"id":"weather-service","label":"Weather Service","domain":"Weather","source":"services/weather/WeatherService.qml","kind":"Shell-owned collector","owner":"shell.qml / weatherService","detail":"Shared weather, fallback and air-quality acquisition; shared cache and history stores are separate.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"WeatherService {"}]},
     {"id":"system-telemetry","label":"System Telemetry","domain":"System","source":"services/system/SystemTelemetry.qml","kind":"Shell-owned collector","owner":"shell.qml / sharedSystemTelemetry","detail":"Shared system and thermal acquisition. Resource accounting measures collector work, not total system utilization.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"SystemTelemetry {"}]},
     {
         "id": "hyper-voice",
@@ -243,7 +244,7 @@ function evidenceLinks(id) {
     };
     return {
         activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",
-        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : ""
+        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : id==="weather-service" ? "weather-service" : ""
     };
 }
 

@@ -175,6 +175,7 @@ PanelWindow {
     property var resourceReader: null
     property var telemetryResourceReader: null
     property var systemResourceReader: null
+    property var weatherResourceReader: null
     property var systemLatestReading: null
     property var systemSavedReference: null
     property var systemLoading: null
@@ -527,10 +528,16 @@ PanelWindow {
                             onClearRequested: root.systemSavedReference=null
                         }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: root.menuOpen && root.resourcesView && root.selectedServiceId === "weather-service"
+                        visible: active
+                        sourceComponent: TomographWeatherResourcePane { reader: root.weatherResourceReader }
+                    }
                     GohuText {
                         width: parent.width
-                        visible: root.resourcesView && root.selectedServiceId !== "system-telemetry" && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
-                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry, System Telemetry or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
+                        visible: root.resourcesView && root.selectedServiceId !== "weather-service" && root.selectedServiceId !== "system-telemetry" && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
+                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry, System Telemetry, Weather Service or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
                         color: Colors.white
                         wrapMode: Text.Wrap
                     }

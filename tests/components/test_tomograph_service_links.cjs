@@ -5,7 +5,7 @@ const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {fil
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,16);
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,3);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,4);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
         if(e.activity)assert.ok(H.filters().includes(e.activity));

@@ -8,6 +8,37 @@ import "../location/WeatherLocationPolicy.js" as LocationPolicy
 Scope {
     id: weatherService
 
+    // Fixed-size aggregate accounting at existing request and callback boundaries.
+    // No payload, endpoint, place, or request identity is exported.
+    function newProviderAccounting() {
+        return {attempts:0,exits:0,zeroExits:0,nonzeroExits:0,streamCallbacks:0,
+            acceptedStreams:0,discardedStreams:0,handlerTimed:0,handlerMs:0,clockRejects:0};
+    }
+    property var providerAccounting: ({primary:newProviderAccounting(),
+        fallback:newProviderAccounting(),airQuality:newProviderAccounting()})
+    function accountProviderExit(key,code) {
+        const a=providerAccounting[key];
+        a.exits++;
+        if(code===0) a.zeroExits++; else a.nonzeroExits++;
+    }
+    function accountProviderStream(key,accepted,started,finished) {
+        const a=providerAccounting[key];
+        a.streamCallbacks++;
+        if(!accepted) { a.discardedStreams++; return; }
+        a.acceptedStreams++;
+        const elapsed=finished-started;
+        if(!Number.isSafeInteger(elapsed)||elapsed<0) { a.clockRejects++; return; }
+        a.handlerTimed++;
+        a.handlerMs+=elapsed;
+    }
+    function readProviderAccounting() {
+        const paths={};
+        for(const key of ["primary","fallback","airQuality"])
+            paths[key]=Object.assign({},providerAccounting[key]);
+        return {paths,weatherLoading:loading,aqiLoading:aqiLoading,
+            hourlyRows:hourlyForecast.length,dailyRows:dailyForecast.length,aqiRows:airQualityForecast.length};
+    }
+
     property var cacheStore: null
     property var locationCacheStore: null
     property var historyStore: null
@@ -204,13 +235,19 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                if (weatherService.weatherRequestContextKey
-                        === weatherService.requestContextKey)
-                    weatherService.parseWeather(text);
+                const accepted = weatherService.weatherRequestContextKey
+                        === weatherService.requestContextKey;
+                const started = Date.now();
+                try {
+                    if (accepted) weatherService.parseWeather(text);
+                } finally {
+                    weatherService.accountProviderStream("primary",accepted,started,Date.now());
+                }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            weatherService.accountProviderExit("primary",exitCode);
             // Give StdioCollector a chance to settle before deciding whether
             // the completed request needs a fallback.
             Qt.callLater(function() {
@@ -241,14 +278,20 @@ Scope {
         ]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (weatherService.fallbackRequestContextKey
+                const accepted = weatherService.fallbackRequestContextKey
                         === weatherService.requestContextKey
                         && weatherService.fallbackGeneration
-                           === weatherService.weatherGeneration)
-                    weatherService.parseFallbackWeather(text);
+                           === weatherService.weatherGeneration;
+                const started = Date.now();
+                try {
+                    if (accepted) weatherService.parseFallbackWeather(text);
+                } finally {
+                    weatherService.accountProviderStream("fallback",accepted,started,Date.now());
+                }
             }
         }
         onExited: function(exitCode, exitStatus) {
+            weatherService.accountProviderExit("fallback",exitCode);
             Qt.callLater(function() {
                 if (weatherService.fallbackRequestContextKey
                         !== weatherService.requestContextKey
@@ -286,13 +329,19 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                if (weatherService.aqiRequestContextKey
-                        === weatherService.requestContextKey)
-                    weatherService.parseAirQuality(text);
+                const accepted = weatherService.aqiRequestContextKey
+                        === weatherService.requestContextKey;
+                const started = Date.now();
+                try {
+                    if (accepted) weatherService.parseAirQuality(text);
+                } finally {
+                    weatherService.accountProviderStream("airQuality",accepted,started,Date.now());
+                }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            weatherService.accountProviderExit("airQuality",exitCode);
             if (weatherService.aqiRequestContextKey
                     !== weatherService.requestContextKey) {
                 Qt.callLater(weatherService.refreshAirQuality);
@@ -726,6 +775,7 @@ Scope {
             weatherRequestContextKey = requestContextKey;
             primaryParseSucceeded = false;
             primaryWeatherStatus = "FETCHING";
+            weatherService.providerAccounting.primary.attempts++;
             weatherFetch.running = true;
         }
     }
@@ -742,7 +792,8 @@ Scope {
         fallbackParseSucceeded = false;
         fallbackWeatherStatus = "FETCHING";
         fallbackWeatherError = "";
-        fallbackWeatherFetch.running = true;
+        weatherService.providerAccounting.fallback.attempts++;
+            fallbackWeatherFetch.running = true;
         return true;
     }
 
@@ -751,6 +802,7 @@ Scope {
             return;
         if (!airQualityFetch.running) {
             aqiRequestContextKey = requestContextKey;
+            weatherService.providerAccounting.airQuality.attempts++;
             airQualityFetch.running = true;
         }
     }

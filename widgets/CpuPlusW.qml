@@ -2004,6 +2004,7 @@ PanelWindow {
 
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollFactorPane
+            cursorControlsOpen: settingsMouseScrollDevicePane.cursorControlsOpen
             area: "factor"
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "MOUSE"
@@ -3185,6 +3186,7 @@ PanelWindow {
 
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollApplyPane
+            cursorControlsOpen: settingsMouseScrollDevicePane.cursorControlsOpen
             area: "apply"
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "MOUSE"

@@ -16,6 +16,7 @@ Item {
     property var telegramObservation: null
     readonly property var telegramStatus: TelegramStatus.project(telegramObservation)
     property string selectedId: "social"
+    readonly property bool aiSelected: selectedId === "ai-connections"
     property bool guideOpen: false
     property bool permissionReviewOpen: false
     property string reviewFeedback: ""
@@ -42,8 +43,15 @@ Item {
         connectedAccountNamesEditor.resetEditor();
     }
 
+    CpuPlusSettingsAiConnectionsPane {
+        anchors.fill: parent
+        visible: details.aiSelected
+    }
+
     Flickable {
         id: scroll
+        visible: !details.aiSelected
+        enabled: !details.aiSelected
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds

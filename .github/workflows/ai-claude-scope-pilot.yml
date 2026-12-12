@@ -1,0 +1,45 @@
+name: AI Connections III.5d synthetic MCP wire
+on:
+  pull_request:
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_*fixture.py'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/fixtures/ai_*'
+      - 'tests/components/test_ai_permission_joined.py'
+      - 'MODEL/contracts/ai-claude-scope-pilot-v0.md'
+      - '.github/workflows/ai-claude-scope-pilot.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/AiPermissionPreviewPolicy.js'
+      - 'services/connections/ai_*fixture.py'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/fixtures/ai_*'
+      - 'tests/components/test_ai_permission_joined.py'
+      - 'MODEL/contracts/ai-claude-scope-pilot-v0.md'
+      - '.github/workflows/ai-claude-scope-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  local-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -I -B tests/components/fixtures/ai_claude_scope_pilot.py --self-test
+  sdk-wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Isolated SDK test dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ai-scope-sdk"
+          "$RUNNER_TEMP/ai-scope-sdk/bin/python" -m pip install --disable-pip-version-check 'mcp==1.28.1'
+      - name: Local stdio only
+        run: '"$RUNNER_TEMP/ai-scope-sdk/bin/python" -I -B tests/components/fixtures/ai_claude_scope_pilot.py --smoke'

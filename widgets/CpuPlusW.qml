@@ -1080,6 +1080,7 @@ PanelWindow {
             widgetName: "CPU++"
             widgetHeading: "CPU++"
             managedHeadingColor: Colors.magenta
+            managedWashSafePerimeter: true
             managedDividerColor: Colors.cyan
             managedCloseAccessibleName: "Close CPU++ window"
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
@@ -1100,16 +1101,21 @@ PanelWindow {
             parent: cpuChrome.managedHeaderExtrasHost
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             width: implicitWidth
-            height: 32
+            height: 34
             spacing: 5
             DiagnosticsDockButton {
                 id: cpuPlusScanDiagnosticsButton
+                anchors.verticalCenter: parent.verticalCenter
+                washSafePerimeter: true
+                perimeterGlowEnabled: available
+                perimeterGlowOpacity: available ? 0.48 : 0
                 available: !!cpuPlusWindow.activeMemoryPane
                 diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
                 onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
             }
             Rectangle {
                 id: cpuPlusInternetIndicator
+                anchors.verticalCenter: parent.verticalCenter
                 width: cpuPlusWindow.selectedModeIndex === 1 ? Math.max(156, cpuPlusInternetText.implicitWidth + 14) : 156
                 height: 22
                 color: Colors.black
@@ -1124,9 +1130,11 @@ PanelWindow {
                 }
                 GohuText {
                     id: cpuPlusInternetText
-                    anchors.centerIn: parent
-                    width: parent.width-8
+                    anchors.fill: parent
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 4
                     horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     visible: cpuPlusWindow.showCpuObservation
                     text: "CPU++ // "+cpuPlusWindow.cpuHeaderStatus
                     textFormat: Text.PlainText
@@ -1136,9 +1144,11 @@ PanelWindow {
                 }
                 GohuText {
                     id: networkHeaderText
-                    anchors.centerIn: parent
-                    width: parent.width-8
+                    anchors.fill: parent
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 4
                     horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     visible: !cpuPlusWindow.showCpuObservation
                     text: "LIVE // NET // "+cpuPlusWindow.internetStatus.label
                     textFormat: Text.PlainText
@@ -1146,19 +1156,7 @@ PanelWindow {
                     elide: Text.ElideRight
                     color: cpuPlusWindow.internetStatusColor
                 }
-                SafeDropShadow {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    safeSource: cpuPlusWindow.showCpuObservation ? cpuPlusInternetText : networkHeaderText
-                    requestedVisible: cpuPlusWindow.menuOpen
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 6
-                    samples: 9
-                    opacity: 0.72
-                    color: cpuPlusWindow.cpuHeaderColor
-                    transparentBorder: true
-                }
+
             }
         }
 
@@ -2347,7 +2345,7 @@ PanelWindow {
                                           || String(subModeButton.modelData.key) === "KEYBOARD")
                                     ? 36 : 28
 
-                                height: parent.height
+                                height: subModeButton.height
 
                                 Loader {
                                     anchors.centerIn: parent
@@ -2375,11 +2373,23 @@ PanelWindow {
                                     }
                                 }
 
+                                CpuPlusSettingsCategoryIcon {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width, subModeButton.width)
+                                    height: subModeButton.height
+                                    visible: cpuPlusWindow.selectedModeIndex === 6
+                                    category: String(subModeButton.modelData.key)
+                                    ink: subModeButton.isPressed ? Colors.black
+                                         : subModeButton.isSelected ? Colors.magenta
+                                         : subModeButton.isHovered ? Colors.orange : Colors.cyan
+                                }
+
                                 GohuText {
                                     anchors.centerIn: parent
 
                                     visible:
-                                        !(cpuPlusWindow.selectedModeIndex === 2
+                                        cpuPlusWindow.selectedModeIndex !== 6
+                                        && !(cpuPlusWindow.selectedModeIndex === 2
                                           && Number(subModeButton.modelData.key) === 0)
 
                                     text: String(subModeButton.modelData.symbol || "")

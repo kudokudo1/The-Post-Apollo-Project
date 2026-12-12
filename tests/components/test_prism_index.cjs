@@ -45,7 +45,7 @@ test("managed header preserves original right-edge order and fixed control sizes
     }
     const order=["specialistCubeHost","extrasSlot","accessorySlot","reload","close"].map(id=>chrome.indexOf("id: "+id));
     assert.deepEqual(order,[...order].sort((a,b)=>a-b));
-    assert.match(chrome,/parent: root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost/);
+    assert.match(chrome,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);
     for(const type of ["CrossCloseButton","ReloadButton","ResizeCubeButton"]){
         assert.equal((chrome.match(new RegExp("\\b"+type+"\\s*\\{","g"))||[]).length,1);
         assert.doesNotMatch(widget,new RegExp("\\b"+type+"\\s*\\{"));

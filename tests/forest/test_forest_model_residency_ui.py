@@ -27,7 +27,18 @@ class ForestModelResidencyUITests(unittest.TestCase):
         self.assertIn("modelResidency.scanResidency()", view)
         self.assertIn("root.refreshLocalModelEvidence();", view)
         self.assertIn("onModelPopupOpenChanged:", view)
-        self.assertIn("onReloadRequested:", view)
+        # Header rescan is delegated through the shared chrome to the same owner.
+        self.assertIn("onManagedReloadRequested: root.requestHeaderRescan()", view)
+        self.assertIn("reloadAvailable: root.menuOpen && !root.fixtureOnly && !localInventory.scanning && !modelResidency.scanning", view)
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+        self.assertIn("onReloadRequested: panelFrame.managedReloadRequested()", frame)
+        self.assertIn("onReloadRequested: root.reloadRequested()", chrome)
+        rescan = view.split("function requestHeaderRescan() {", 1)[1].split(
+            "function requestHeaderSize(", 1)[0]
+        self.assertIn("if (!menuOpen || fixtureOnly || localInventory.scanning || modelResidency.scanning)", rescan)
+        self.assertIn("refreshLocalModelEvidence();", rescan)
+        self.assertNotRegex(rescan, r"(?i)session|submit|attach|generation|voice|Process")
         self.assertIn("onClicked: root.scanModel(modelEntry.modelName)", view)
         self.assertIn("Quickshell.shellPath(\"scripts/forest/performance_snapshot_p0.py\")", adapter)
         self.assertIn('"snapshot"', adapter)

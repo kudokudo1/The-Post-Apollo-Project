@@ -7,3 +7,19 @@ Native workflow runs the existing five trials in two independent modes (legacy a
 ## C1 — source contract reconciliation
 
 Both native matrix jobs passed (150304306007 legacy, 150304306422 managed; run 48875875907). Both source jobs failed the same four assertions: three counts of the diagnostics handler, one relocated rescan body. Update tests to assert exactly one diagnostics control per mutually exclusive presentation, no other toggle handlers, default-off shell, and the full shared/legacy rescan signal path through the single guarded owner function. No production changes, no native gate changes. Source rerun required before merge; activation remains separate.
+
+## DW7f.2 — permanent enrollment
+
+#3623 merged, 4/4 workflows passed including both independent native modes. Remove construction-only flag and legacy controls; retain nonvisual 56px body anchor and exact existing body siblings. Add optional fixed visual status slot and opt-in cube placement after extras, before reload. Forest opts in to original WORK / diagnostics / cube / rescan / residency / close order, contextual pair before extras. Projector and default order remain unchanged. Single owner callbacks, no new service or admission. Native five-trial suite now runs production configuration only, still all original phases and deadlines; verifies actual shared controls and their mapped order. Small-output fit audit deferred by operator. Native acceptance pending. No direct main change.
+
+## DW7f.2 C1 — final legacy assertion reconciliation
+
+At 5498ca55, 12/13 PR workflows passed, including Forest native host, shared native title, universal resize and Projector contracts. PR and push source jobs failed the same two legacy assertions (150343751431 and 150343713364): direct close signal and count of locally declared green horizontal dividers. Verify the full managed close and divider forwarding paths, retaining two local green horizontal dividers plus the single shared green header divider. No production or native fixture edits; source rerun required. Screen geometry remains deferred.
+
+## DW7f.2 C2 — scope close assertion to workspace
+
+C1 head a8e50a41 passed 12/13 workflows again. Both source jobs failed solely on the newly introduced blanket CrossCloseButton prohibition. Forest retains three legitimate descendant controls: model selector, diagnostics and Workshop. Assert their exact identities and respective local state callbacks, one shared workspace close, and no direct workspace close callback. Preflight against pinned actual source passed. No production changes; source rerun required.
+
+## DW7f.2 C3 — downstream observation contracts
+
+At 08bb77aa both source jobs cleared all 27 launcher tests, session read-only and session list tests, then failed model residency UI's historical direct onReloadRequested assertion. Inspected every Python suite in the workflow for old header-specific identifiers; observation freshness contains the same stale assertion. Reconcile both in one commit, verify shared chrome/frame/owner callback chain, explicit open and scan guards and no session or generation authority. All new positive/negative source predicates preflighted against pinned actual files. No production changes. Full sequential suite rerun required; this preflight is not a substitute for running all tests.

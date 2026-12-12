@@ -53,7 +53,8 @@ Item {
             [cube.width, close.width].concat(reload.visible ? [reload.width] : [],
                 identitySlot.visible ? [identitySlot.width] : [],
                 extrasSlot.visible ? [extrasSlot.width] : [],
-                externalExtrasHost.visible ? [externalExtrasHost.width] : []),
+                externalExtrasHost.visible ? [externalExtrasHost.width] : [],
+                statusSlot.visible ? [statusSlot.width] : []),
             [soul.width, prism.width], headerAccessoryMinimum,
             headerAccessoryComponent ? Math.max(0, headerAccessoryMaximum) : 0)
     readonly property bool headerMinimumFits: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits)
@@ -93,6 +94,9 @@ Item {
     property string currentSize: "compact"
     property int inset: 12
     property bool specialistHeaderOrder: false
+    property bool statusHeaderOrder: false
+    property Component headerStatusComponent
+    property int headerStatusWidth: 0
     property real reloadUnavailableOpacity: 0.34
     property int headerGap: 7
     property int headerTop: inset
@@ -179,6 +183,7 @@ Item {
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
                     - (extrasSlot.visible ? extrasSlot.width + header.spacing : 0)
                     - (externalExtrasHost.visible ? externalExtrasHost.width + header.spacing : 0)
+                    - (statusSlot.visible ? statusSlot.width + header.spacing : 0)
                     - header.spacing * 4)
                 height: header.height
                 verticalAlignment: Text.AlignVCenter
@@ -224,7 +229,7 @@ Item {
             }
             Item {
                 id: specialistCubeHost
-                visible: root.specialistHeaderOrder
+                visible: root.specialistHeaderOrder && !root.statusHeaderOrder
                 width: cube.width
                 height: cube.height
             }
@@ -253,9 +258,16 @@ Item {
                 height: header.height
                 clip: true
             }
+            Item {
+                id: statusCubeHost
+                visible: root.statusHeaderOrder
+                width: cube.width
+                height: cube.height
+            }
             ReloadButton {
                 washSafePerimeter: root.washSafePerimeter
                 id: reload
+                objectName: "managedHeaderReload"
                 semanticColor: root.reloadColor
                 unavailableOpacity: root.reloadUnavailableOpacity
                 Accessible.name: root.reloadAccessibleName
@@ -263,15 +275,27 @@ Item {
                 available: root.contextActive && root.reloadSupported && root.reloadAvailable
                 onReloadRequested: root.reloadRequested()
             }
+            Loader {
+                id: statusSlot
+                objectName: "managedHeaderStatus"
+                sourceComponent: root.headerStatusComponent
+                active: !!root.headerStatusComponent && root.headerStatusWidth > 0
+                visible: active && status === Loader.Ready && !!item
+                width: root.headerStatusWidth
+                height: header.height
+                clip: true
+            }
             Item {
                 id: standardCubeHost
-                visible: !root.specialistHeaderOrder
+                visible: !root.specialistHeaderOrder && !root.statusHeaderOrder
                 width: cube.width
                 height: cube.height
             }
             ResizeCubeButton {
                 id: cube
-                parent: root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost
+                parent: root.statusHeaderOrder ? statusCubeHost
+                    : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost)
+                objectName: "managedHeaderCube"
                 managementEnabled: true
                 selected: root.tesseractOpen
                 available: root.contextActive
@@ -285,6 +309,7 @@ Item {
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter
                 id: close
+                objectName: "managedHeaderClose"
                 Accessible.name: root.closeAccessibleName
                 available: root.contextActive
                 onCloseRequested: root.closeRequested()

@@ -245,7 +245,7 @@ test("User Soul and CPU++ mount one staged cursor settings authority", () => {
     assert.match(projector, /root\.menuOpen && root\.helpPage === "soul" && root\.soulSubPage === "user"/);
     assert.match(projector, /root\.soulSubPage === "creator"/);
     assert.match(projector, /CursorSettingsPane\s*\{/);
-    assert.match(mouse, /mousePane\.area === "devices"\s*&& mousePane\.cursorControlsOpen/);
+    assert.match(mouse, /mousePane\.area === "factor"\s*&& mousePane\.cursorControlsOpen/);
     assert.match(mouse, /sourceComponent: CursorSettingsPane/);
     assert.match(read("services/input/qmldir"), /singleton CursorSettings 1\.0 CursorSettings\.qml/);
     assert.match(pane, /CursorSettings\.selectTheme\(modelData\)/);

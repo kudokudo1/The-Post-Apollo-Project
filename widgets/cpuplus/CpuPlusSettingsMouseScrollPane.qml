@@ -21,7 +21,7 @@ Item {
     }
 
     onPanelVisibleChanged: {
-        if (!panelVisible) cursorControlsOpen = false;
+        if (!panelVisible && area === "devices") cursorControlsOpen = false;
         if (panelVisible && area === "devices"
                 && !KittyScrollSettings.terminalMode) {
             HardwareInventory.refresh();
@@ -50,26 +50,26 @@ Item {
                 width: parent.width
                 spacing: 10
 
+                GohuText {
+                    width: parent.width
+                    text: "DESKTOP APPEARANCE"
+                    color: Colors.cyan
+                    font.pixelSize: 12
+                }
                 ActionButton {
                     objectName: "cpuPlusCursorSettingsButton"
                     width: parent.width
                     height: 34
-                    label: mousePane.cursorControlsOpen ? "CURSOR // CLOSE" : "CURSOR // APPEARANCE"
+                    label: "CURSOR // APPEARANCE"
                     selected: mousePane.cursorControlsOpen
                     accentColor: Colors.orange
                     onLeftClicked: mousePane.cursorControlsOpen = !mousePane.cursorControlsOpen
                 }
-                Loader {
-                    width: parent.width
-                    active: mousePane.panelVisible && mousePane.area === "devices"
-                            && mousePane.cursorControlsOpen
-                    visible: active
-                    sourceComponent: CursorSettingsPane { width: parent.width }
-                }
+
 
                 GohuText {
                     width: parent.width
-                    text: "CONNECTED HARDWARE"
+                    text: "HARDWARE"
                     font.pixelSize: 12
                     color: Colors.cyan
                     wrapMode: Text.WordWrap
@@ -80,15 +80,10 @@ Item {
                     label: "MIDDLE-CLICK // SCROLL MODES"
                     labelPixelSize: 10
                     available: !SwayScrollSettings.busy
-                    onLeftClicked: ScrollModeSettings.openModePage()
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 34
-                    label: "KITTY // TERMINAL SCROLL"
-                    labelPixelSize: 10
-                    available: !SwayScrollSettings.busy
-                    onLeftClicked: KittyScrollSettings.chooseMode(true)
+                    onLeftClicked: {
+                        mousePane.cursorControlsOpen = false;
+                        ScrollModeSettings.openModePage();
+                    }
                 }
                 GohuText {
                     width: parent.width
@@ -152,8 +147,10 @@ Item {
                                         labelMinimumPixelSize: 7
                                         selected: SwayScrollSettings.selectedId === itemRow.modelData.identifier
                                         available: !SwayScrollSettings.busy
-                                        onLeftClicked: SwayScrollSettings.selectDevice(
-                                            itemRow.modelData.identifier)
+                                        onLeftClicked: {
+                                            mousePane.cursorControlsOpen = false;
+                                            SwayScrollSettings.selectDevice(itemRow.modelData.identifier);
+                                        }
                                     }
                                     GohuText {
                                         width: parent.width
@@ -186,10 +183,35 @@ Item {
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
                 }
+                GohuText {
+                    width: parent.width
+                    text: "APPLICATIONS"
+                    color: Colors.cyan
+                    font.pixelSize: 12
+                }
+                ActionButton {
+                    width: parent.width
+                    height: 34
+                    label: "KITTY // TERMINAL SCROLL"
+                    labelPixelSize: 10
+                    available: !SwayScrollSettings.busy
+                    onLeftClicked: {
+                        mousePane.cursorControlsOpen = false;
+                        KittyScrollSettings.chooseMode(true);
+                    }
+                }
+
             }
 
+            Loader {
+                width: parent.width
+                active: mousePane.panelVisible && mousePane.area === "factor"
+                        && mousePane.cursorControlsOpen
+                visible: active
+                sourceComponent: CursorSettingsPane { width: parent.width }
+            }
             Column {
-                visible: mousePane.area === "factor"
+                visible: mousePane.area === "factor" && !mousePane.cursorControlsOpen
                 width: parent.width
                 spacing: 11
                 GohuText {
@@ -258,8 +280,15 @@ Item {
                 }
             }
 
+            GohuText {
+                visible: mousePane.area === "apply" && mousePane.cursorControlsOpen
+                width: parent.width
+                text: "DESKTOP CURSOR // " + CursorSettings.liveLabel
+                color: Colors.cyan
+                wrapMode: Text.WordWrap
+            }
             Column {
-                visible: mousePane.area === "apply"
+                visible: mousePane.area === "apply" && !mousePane.cursorControlsOpen
                 width: parent.width
                 spacing: 12
                 GohuText {

@@ -120,11 +120,48 @@ def qt_test():
                     if got is not None:return got
             return walk(root.contentItem())
         def click(name):
+            # A cached ListView delegate can exist outside its clipped viewport.
+            # Scroll to the intended row without changing selection or review.
+            row_click=name.startswith(("select-","expand-"))
+            if row_click:
+                ident=name.split("-",1)[1]
+                tree=find("hierarchyTree");view=find("hierarchyList")
+                rows=tree.property("visibleRows").toVariant()
+                index=next(i for i,row in enumerate(rows) if row["id"]==ident)
+                start=sum((54 if row.get("progress") else 34)+view.property("spacing")
+                          for row in rows[:index])
+                origin=view.property("originY")
+                end=origin+max(0,view.property("contentHeight")-view.height())
+                view.setProperty("contentY",min(end,max(origin,origin+start)))
+                settle()
             item=find(name);assert item is not None,name
+            assert item.isVisible() and item.width()>0 and item.height()>0,name
             p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+            if row_click:
+                local=view.mapFromScene(p)
+                assert 0<=local.x()<view.width() and 0<=local.y()<view.height(),(
+                    name,local,view.property("contentY"),view.height())
             QTest.mouseClick(root,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(round(p.x()),round(p.y())));settle()
+            if name.startswith("select-"):
+                assert tree.property("selectedId")==ident,(name,tree.property("selectedId"))
         try:
             root.show();settle()
+            assert root.color().name().lower()=="#1b0623"
+            for width,height in [(280,440),(1600,1000),(360,560)]:
+                root.resize(width,height);settle()
+                surface=find("previewSurface");tree=find("hierarchyTree")
+                editor=find("hierarchyEditor");footer=find("fixtureFooter")
+                assert 0<surface.width()<=680
+                assert abs(surface.x()+(surface.width()-width)/2)<1
+                assert tree.height()<=tree.property("preferredHeight")+0.01
+                assert abs(editor.y()-tree.height()-6)<1
+                assert abs(footer.y()-editor.y()-editor.height()-6)<1
+                assert footer.y()+footer.height()<=surface.height()+0.01
+                assert 0<=find("progressRail").width()<=240
+                assert find("progressCounts").property("font").pixelSize()==12
+                if width==1600:
+                    assert footer.y()+footer.height()<height-100
+            print("R3f2 dark surface, bounded width, compact controls and readable progress: PASS")
             click("select-b2");click("edit-renameBucket")
             entry=find("hierarchyEditTitle");assert entry is not None
             entry.setProperty("text","Native rename");settle()
@@ -140,8 +177,10 @@ def qt_test():
             entry.setProperty("text","Canceled rename");settle()
             click("reviewHierarchyEdit")
             assert root.property("armed") is True
+            before_cancel=read(host.file)
             click("select-b1")
             assert root.property("armed") is False and host.pending is None
+            assert read(host.file)==before_cancel
             click("select-t1");click("edit-renameTask")
             entry=find("hierarchyEditTitle")
             entry.setProperty("text","Native task title");settle()

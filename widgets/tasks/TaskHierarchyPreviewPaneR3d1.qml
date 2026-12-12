@@ -16,6 +16,9 @@ FocusScope {
     property string selectedId: ""
     readonly property var visibleRows: Navigation.visibleRows(rows, collapsedIds)
     readonly property bool writeReady: false
+    readonly property real preferredHeight: header.height + summary.implicitHeight
+        + visibleRows.reduce((sum,row)=>sum+(row.progress ? 54 : 34),0)
+        + Math.max(0,visibleRows.length-1)*list.spacing + 4
     function revealSelection() {
         const index = visibleRows.findIndex(function(row) { return row.id === selectedId })
         if (index >= 0) list.positionViewAtIndex(index, ListView.Contain)
@@ -64,10 +67,10 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 24
+        height: 28
         text: "HIERARCHY // PREVIEW ONLY"
         color: Colors.magenta
-        font.pixelSize: 12
+        font.pixelSize: 14
         elide: Text.ElideRight
     }
     Column {
@@ -81,7 +84,7 @@ FocusScope {
         TaskHierarchyProgressR3e {
             objectName: "workspaceProgress"
             width: parent.width
-            height: visible ? 18 : 0
+            height: visible ? 22 : 0
             visible: root.overallProgress !== null
             progress: root.overallProgress
             caption: "WORKSPACE"
@@ -89,7 +92,7 @@ FocusScope {
         TaskHierarchyProgressR3e {
             objectName: "projectProgress"
             width: parent.width
-            height: visible ? 18 : 0
+            height: visible ? 22 : 0
             visible: root.selectedProjectProgress !== null
             progress: root.selectedProjectProgress
             caption: root.selectedProjectProgress ? root.selectedProjectProgress.name : ""
@@ -104,6 +107,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.rightMargin: 20
         clip: true
+        onHeightChanged: Qt.callLater(root.revealSelection)
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         model: root.visibleRows
@@ -111,7 +115,7 @@ FocusScope {
             id: slot
             required property var modelData
             width: list.width
-            height: hasProgress ? 48 : 30
+            height: hasProgress ? 54 : 34
             readonly property bool hasProgress: !!modelData.progress
             readonly property bool expandable: Navigation.hasChildren(root.rows, modelData.id)
             readonly property int indent: Math.min(modelData.depth * 12, Math.max(0, width - 112))
@@ -120,11 +124,12 @@ FocusScope {
                 objectName: "expand-" + slot.modelData.id
                 x: 8 + slot.indent
                 width: 24
-                height: 26
+                height: 30
                 y: 2
                 label: root.collapsedIds.indexOf(slot.modelData.id) >= 0 ? "+" : "−"
                 accentColor: Colors.yellow
                 contentPadding: 2
+                labelPixelSize: 14
                 available: slot.expandable
                 visible: slot.expandable
                 onLeftClicked: { root.forceActiveFocus(); root.toggle(slot.modelData.id) }
@@ -133,22 +138,22 @@ FocusScope {
                 objectName: "select-" + slot.modelData.id
                 x: expand.x + expand.width + 4
                 width: Math.max(0, slot.width - x - 8)
-                height: 26
+                height: 30
                 y: 2
                 label: (slot.modelData.kind === "bucket" ? "□ " : slot.expandable ? "◇ " : "· ")
                        + String(slot.modelData.title || slot.modelData.id)
                 accentColor: slot.modelData.kind === "bucket" ? Colors.magenta : Colors.cyan
                 selected: root.selectedId === slot.modelData.id
                 labelHorizontalAlignment: Text.AlignLeft
-                labelPixelSize: 11
+                labelPixelSize: 14
                 onLeftClicked: { root.forceActiveFocus(); root.select(slot.modelData.id) }
             }
             TaskHierarchyProgressR3e {
                 objectName: "progress-" + slot.modelData.id
                 x: expand.x + expand.width + 4
-                y: 29
+                y: 33
                 width: Math.max(0,slot.width-x-8)
-                height: 16
+                height: 20
                 visible: slot.hasProgress
                 progress: slot.modelData.progress || null
             }

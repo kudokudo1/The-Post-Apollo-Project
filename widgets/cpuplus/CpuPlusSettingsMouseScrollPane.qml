@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.services.input
 import "../../components"
+import "../../services/input/MouseHardwareBuckets.js" as Buckets
 
 // Three-bay Mouse & Touchpad view for CPU++ SETTINGS.
 // Currently only guarded, real Sway scroll_factor controls are activated.
@@ -11,12 +12,21 @@ Item {
     property string area: "devices" // devices | factor | apply
     property bool panelVisible: visible
     property bool cursorControlsOpen: false
+    property var expandedBuckets: ({})
+    readonly property var hardwareBuckets: Buckets.buckets(HardwareInventory.groups, SwayScrollSettings.devices, HardwareInventory.status)
+    function toggleBucket(key) {
+        const next = Object.assign({}, expandedBuckets);
+        next[key] = !next[key];
+        expandedBuckets = next;
+    }
 
     onPanelVisibleChanged: {
         if (!panelVisible) cursorControlsOpen = false;
         if (panelVisible && area === "devices"
-                && !KittyScrollSettings.terminalMode)
+                && !KittyScrollSettings.terminalMode) {
+            HardwareInventory.refresh();
             SwayScrollSettings.refresh();
+        }
     }
 
     Flickable {
@@ -59,7 +69,7 @@ Item {
 
                 GohuText {
                     width: parent.width
-                    text: "SWAY // CONNECTED POINTERS"
+                    text: "CONNECTED HARDWARE"
                     font.pixelSize: 12
                     color: Colors.cyan
                     wrapMode: Text.WordWrap
@@ -82,7 +92,7 @@ Item {
                 }
                 GohuText {
                     width: parent.width
-                    text: "Select an exact device. A touchpad and a mouse can have different scroll factors."
+                    text: "Expand a hardware group to select its exact scrolling interface."
                     font.pixelSize: 9
                     color: Colors.white
                     wrapMode: Text.WordWrap
@@ -93,33 +103,78 @@ Item {
                     label: SwayScrollSettings.querying ? "READING DEVICES" : "REFRESH SWAY INPUTS"
                     labelPixelSize: 10
                     available: !SwayScrollSettings.busy
-                    onLeftClicked: SwayScrollSettings.refresh()
+                    onLeftClicked: {
+                        HardwareInventory.refresh();
+                        SwayScrollSettings.refresh();
+                    }
                 }
                 Repeater {
-                    model: SwayScrollSettings.devices
+                    model: mousePane.hardwareBuckets
                     delegate: Column {
-                        id: itemRow
+                        id: bucketRow
                         required property var modelData
                         width: body.width
                         spacing: 4
                         ActionButton {
                             width: parent.width
                             height: 38
-                            label: (itemRow.modelData.kind === "touchpad"
-                                    ? "TOUCHPAD // " : "MOUSE // ")
-                                   + itemRow.modelData.name
+                            label: (mousePane.expandedBuckets[bucketRow.modelData.id] ? "− " : "+ ")
+                                   + bucketRow.modelData.name
                             labelPixelSize: 10
                             labelMinimumPixelSize: 7
-                            selected: SwayScrollSettings.selectedId === itemRow.modelData.identifier
-                            available: !SwayScrollSettings.busy
-                            onLeftClicked: SwayScrollSettings.selectDevice(
-                                itemRow.modelData.identifier)
+                            onLeftClicked: mousePane.toggleBucket(bucketRow.modelData.id)
                         }
-                        GohuText {
+                        Column {
+                            visible: !!mousePane.expandedBuckets[bucketRow.modelData.id]
                             width: parent.width
-                            text: "CURRENT // " + Number(itemRow.modelData.factor).toFixed(2) + "×"
-                            font.pixelSize: 9
-                            color: Colors.white
+                            spacing: 4
+                            GohuText {
+                                width: parent.width
+                                color: Colors.white
+                                font.pixelSize: 9
+                                wrapMode: Text.WordWrap
+                                text: bucketRow.modelData.id
+                                    ? bucketRow.modelData.endpoints.length + " input endpoints"
+                                    : "Physical association unverified"
+                            }
+                            Repeater {
+                                model: bucketRow.modelData.devices
+                                delegate: Column {
+                                    id: itemRow
+                                    required property var modelData
+                                    width: bucketRow.width
+                                    spacing: 4
+                                    ActionButton {
+                                        width: parent.width
+                                        height: 38
+                                        label: itemRow.modelData.name
+                                        labelPixelSize: 10
+                                        labelMinimumPixelSize: 7
+                                        selected: SwayScrollSettings.selectedId === itemRow.modelData.identifier
+                                        available: !SwayScrollSettings.busy
+                                        onLeftClicked: SwayScrollSettings.selectDevice(
+                                            itemRow.modelData.identifier)
+                                    }
+                                    GohuText {
+                                        width: parent.width
+                                        text: "CURRENT // " + Number(itemRow.modelData.factor).toFixed(2) + "×"
+                                        font.pixelSize: 9
+                                        color: Colors.white
+                                    }
+                                }
+                            }
+            
+                            Repeater {
+                                model: bucketRow.modelData.endpoints
+                                delegate: GohuText {
+                                    required property var modelData
+                                    width: bucketRow.width
+                                    color: Colors.white
+                                    font.pixelSize: 9
+                                    wrapMode: Text.WordWrap
+                                    text: modelData.event + " // " + modelData.name
+                                }
+                            }
                         }
                     }
                 }

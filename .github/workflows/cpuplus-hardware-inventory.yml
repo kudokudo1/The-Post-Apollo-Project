@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'services/input/HardwareInventory.py'
+      - 'services/input/MouseHardwareBuckets.js'
+      - 'tests/input/test_mouse_hardware_buckets.cjs'
       - 'tests/input/test_hardware_inventory.py'
       - 'tests/input/test_hardware_presentation_contract.py'
       - 'services/input/HardwareInventory.qml'
@@ -21,3 +23,4 @@ jobs:
           persist-credentials: false
       - run: python3 -B tests/input/test_hardware_inventory.py
       - run: python3 -B tests/input/test_hardware_presentation_contract.py
+      - run: node tests/input/test_mouse_hardware_buckets.cjs

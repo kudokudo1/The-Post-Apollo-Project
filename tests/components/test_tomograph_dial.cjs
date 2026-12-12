@@ -118,8 +118,8 @@ test("time view is demand loaded and its clock does not sample owners",()=>{
 
 test("graph identities are independent of report arrivals and display clock",()=>{
     const b=p.create(), ids=Array.from(p.channelIds("ALL"));
-    assert.equal(ids.length,33);
-    assert.equal(new Set(ids).size,33);
+    assert.equal(ids.length,35);
+    assert.equal(new Set(ids).size,35);
     assert.deepEqual(Array.from(p.channelIds("SOUND")),["soundBusy","soundLoaded"]);
     assert.equal(p.graphTrack(p.timeHistory(b,"SOUND",5000,5000),"soundLoaded").segments.length,0);
     p.append(b,"soundLoaded",true,1000);
@@ -536,9 +536,9 @@ test("GUI7 curated inventory is sorted and coverage never implies complete disco
     assert.equal(original[0].label,"Weather Service");
     const totals=context.coverageSummary(sorted);
     assert.equal(totals.catalogued,17);
-    assert.equal(totals.activity,16);
+    assert.equal(totals.activity,17);
     assert.equal(totals.resources,4);
-    assert.equal(totals.comparison,2);
+    assert.equal(totals.comparison,3);
     assert.equal(totals.totalServices,null);
     assert.equal(context.coverage("tomograph-self").comparison,true);
     assert.equal(context.coverage("sound-library-service").resources,false);
@@ -549,11 +549,11 @@ test("GUI8 selected channel is stable and all channels remain explicitly availab
     const context=vm.createContext({});
     vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
     const ids=context.channelIds("ALL");
-    assert.equal(ids.length,33);
+    assert.equal(ids.length,35);
     assert.equal(context.displayChannels(ids,"",false).length,1);
     assert.equal(context.selectedChannel(ids,"soundLoaded"),"soundLoaded");
     assert.equal(context.displayChannels(ids,"soundLoaded",false)[0],"soundLoaded");
-    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,33);
+    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,35);
     const filtered=context.channelIds("SOUND");
     assert.equal(context.selectedChannel(filtered,"miniLoading"),"soundBusy");
     assert.equal(context.displayChannels([],"",false).length,0);
@@ -736,7 +736,7 @@ test("GUI13a Weather owner counts separate transport and context-gated handler w
     const s=read("services/weather/WeatherService.qml");
     const first=s.indexOf("    function newProviderAccounting()");
     const boundary=s.indexOf("    property var cacheStore:",first);
-    const body=s.slice(first,boundary).replace(/    property var providerAccounting:/,"    const providerAccounting=");
+    const body=s.slice(first,boundary).replace(/    readonly property string accountingLifetime:[^\n]*/,"    const accountingLifetime=\"fixture\";").replace(/    property var providerAccounting:/,"    const providerAccounting=");
     const A=new Function("let loading=false,aqiLoading=false,hourlyForecast=[1,2],dailyForecast=[1],airQualityForecast=[];"+body+";return {providerAccounting,accountProviderExit,accountProviderStream,readProviderAccounting};")();
     A.providerAccounting.primary.attempts++;
     A.accountProviderExit("primary",0);
@@ -765,4 +765,31 @@ test("GUI13a Weather owner counts separate transport and context-gated handler w
     assert.equal((s.match(/weatherService\.accountProviderExit\(/g)||[]).length,3);
     assert.equal((s.match(/weatherService\.accountProviderStream\(/g)||[]).length,3);
     assert.equal((s.match(/weatherService\.providerAccounting\.\w+\.attempts\+\+/g)||[]).length,3);
+});
+
+test("GUI13b compares independent weather paths and admits only boolean activity",()=>{
+    const A=new Function(read("services/tomograph/WeatherAccounting.js")+";return {normalize,compare};")();
+    const path=n=>({attempts:n,exits:n,zeroExits:n,nonzeroExits:0,streamCallbacks:n,acceptedStreams:n,discardedStreams:0,handlerTimed:n,handlerMs:n*5,clockRejects:0});
+    const reading=(n,rows,lifetime="fixture")=>({lifetime,paths:{primary:path(n),fallback:path(0),airQuality:path(n+1)},hourlyRows:rows,dailyRows:2,aqiRows:3,weatherLoading:false,aqiLoading:false});
+    const a={atMs:1000,reading:reading(2,8)},b={atMs:2000,reading:reading(4,5)};
+    const result=A.compare(a,b);
+    assert.equal(result.status,"observed");
+    assert.equal(result.elapsedMs,1000);
+    assert.equal(result.rows[0].metrics[0].difference,2);
+    assert.equal(result.rows[0].metrics[8].difference,10);
+    assert.equal(result.rows[1].metrics[8].difference,null);
+    assert.equal(result.rows[2].rate,2);
+    assert.equal(result.rows[3].metrics[0].difference,-3);
+    assert.equal(A.compare(a,a).status,"invalid-clock");
+    assert.equal(A.compare(a,{...b,reading:reading(4,5,"other")}).status,"lifetime-unknown-or-changed");
+    assert.equal(A.compare(a,{...b,reading:reading(1,5)}).status,"counter-reset");
+    assert.equal(A.compare(null,b).rows[0].metrics[0].latest,4);
+    assert.equal(A.normalize({...b.reading,lifetime:null}),null);
+    const malformed=reading(2,8);malformed.paths.fallback.handlerMs=1;
+    assert.equal(A.normalize(malformed),null);
+    const bank=p.create();
+    assert.equal(p.append(bank,"weatherLoading","private",1000),false);
+    assert.equal(p.append(bank,"weatherLoading",true,1000),true);
+    assert.equal(p.append(bank,"weatherAqiLoading",false,1000),true);
+    assert.equal(p.timeline(bank,"WEATHER").marks.length,2);
 });

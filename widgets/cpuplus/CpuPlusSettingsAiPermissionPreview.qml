@@ -11,6 +11,24 @@ Column {
     property var draft: PreviewPolicy.blank()
     property var reviewedScope: null
     property string selectedId: ""
+    property string lastSelectionKey: ""
+    property int checkId: 0
+    property string checkStatus: ""
+    function resetCheck() {
+        checkId = 0;
+        checkStatus = "";
+    }
+    onReviewedScopeChanged: resetCheck()
+    Connections {
+        target: preview.expanded && preview.visible ? ApolloHubNotesStore : null
+        function onAiScopeChecked(requestId, confirmed) {
+            if (preview.checkId !== requestId || !preview.reviewedScope
+                    || !preview.expanded || !preview.visible) return;
+            preview.checkId = 0;
+            preview.checkStatus = confirmed ? "SAVED SCOPE CHECKED // NOT A GRANT"
+                : "SAVED SCOPE NOT CONFIRMED // REVIEW AGAIN";
+        }
+    }
     readonly property var selection: expanded && visible ? ApolloHubNotesStore.aiSelection() : null
     readonly property var candidate: PreviewPolicy.savedReview(draft, selection, selectedId)
 
@@ -23,6 +41,9 @@ Column {
     }
 
     onSelectionChanged: {
+        const key = selection ? JSON.stringify(selection) : "";
+        if (key === lastSelectionKey) return;
+        lastSelectionKey = key;
         selectedId = "";
         reviewedScope = null;
         draft = PreviewPolicy.blank();
@@ -200,6 +221,29 @@ Column {
                     + "\nDURATION // " + preview.reviewedScope.seconds + " S"
                     + "\nUSES // " + preview.reviewedScope.uses : ""
             }
+        }
+        ActionButton {
+            visible: preview.reviewedScope !== null
+            width: parent.width
+            height: 32
+            label: preview.checkId !== 0 ? "CHECKING SAVED SCOPE..." : "CHECK SAVED SCOPE"
+            labelPixelSize: 10
+            accentColor: Colors.cyan
+            available: preview.reviewedScope !== null && preview.checkId === 0
+                && !ApolloHubNotesStore.aiScopeCheckBusy
+            onClicked: {
+                preview.checkId = ApolloHubNotesStore.requestAiScopeCheck(preview.reviewedScope);
+                preview.checkStatus = preview.checkId !== 0 ? "CHECKING..."
+                    : "SAVED SCOPE NOT CONFIRMED // REVIEW AGAIN";
+            }
+        }
+        QuietText {
+            visible: preview.reviewedScope !== null && preview.checkStatus !== ""
+            width: parent.width
+            text: preview.checkStatus
+            color: Colors.white
+            quietOpacity: 1
+            wrapMode: Text.WordWrap
         }
         ActionButton {
             width: parent.width

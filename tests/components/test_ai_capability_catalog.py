@@ -119,6 +119,26 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(catalog.inspect_request(raw), "INVALID_SHAPE")
             self.assertEqual(catalog.decide(raw), DENIED)
 
+    def test_nesting_is_explicit_and_string_aware(self):
+        self.assertEqual(catalog.MAX_NESTING, 8)
+        for depth in (8, 9, 1800):
+            for left, right in ((b"[", b"]"), (b'{"x":', b"}")):
+                if depth == 1800 and left != b"[":
+                    continue  # exercise nesting independently of the frame byte bound
+                raw = left * depth + b"0" + right * depth
+                with self.subTest(depth=depth, left=left):
+                    self.assertEqual(catalog.inspect_request(raw),
+                                     "INVALID_SHAPE" if depth == 8 else "INVALID_FRAME")
+                    self.assertEqual(catalog.decide(raw), DENIED)
+        for query in ("[" * 20, "}" * 20, '"' + "[" * 20,
+                      '\\' + '"' + "{" * 20, "\\\\" + "}" * 20):
+            raw = frame("notes.search", {"query": query})
+            self.assertEqual(catalog.inspect_request(raw), "VALID_SHAPE")
+            self.assertEqual(catalog.decide(raw), DENIED)
+        for raw in (b"]", b"{]", b'{"x":"unterminated}', b'{"x":['):
+            self.assertEqual(catalog.inspect_request(raw), "INVALID_FRAME")
+            self.assertEqual(catalog.decide(raw), DENIED)
+
     def test_no_owner_io(self):
         # Preload source and standard imports before guarding module execution.
         # This tests application I/O, not Python's normal module-loading reads.

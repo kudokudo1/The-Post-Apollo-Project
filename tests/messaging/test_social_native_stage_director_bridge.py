@@ -373,5 +373,110 @@ class ProposedHeaderGeometryTests(unittest.TestCase):
         self.assertIn("? messagingWindow.appSelectorWidth : socialWindow.width", qml)
 
 
+class OwnedReceiptTests(unittest.TestCase):
+    class Peer:
+        def __init__(self):
+            self.commands=[]
+            self.connected=False
+            self.supported=True
+            self.token=None
+            self.fail=None
+            host=pair_snapshot()["social"]["rect"]
+            self.tree={"type":"root","nodes":[
+                {"id":81,"name":"QS_SOCIAL_MENU","visible":True,
+                 "shell":"xdg_shell","rect":host},
+                {"id":92,"name":"Discord","app_id":"vesktop","visible":True,
+                 "shell":"xdg_shell","rect":g.header_pair_rect(host,110,1)}]}
+        def connect(self):
+            self.connected=True
+        def close(self):
+            self.connected=False
+        def request(self,typ,command=""):
+            if not self.connected:
+                raise ConnectionError("closed")
+            if typ==g.IPC_GET_TREE:
+                return self.tree
+            self.commands.append(command)
+            parts=command.split()
+            op=parts[1]
+            if self.fail==op:
+                raise ConnectionError("lost")
+            if op=="supports":
+                ok=self.supported
+            elif op=="pair_owned_v2":
+                ok=self.token is None or self.token==parts[-1]
+                if ok: self.token=parts[-1]
+            elif op in ("status_owned_v2","clear_owned_v2"):
+                ok=self.token==parts[-1]
+                if ok and op=="clear_owned_v2": self.token=None
+            else:
+                raise AssertionError("unowned operation")
+            return [{"success":ok}]
+
+    def make(self):
+        peer=self.Peer()
+        bridge=g.Bridge(.008,header_candidate=True)
+        bridge.discord_selected=bridge.discord_ready=bridge.discord_docked=True
+        bridge.discord_kind="main"
+        return peer,bridge.new_owned_header_transaction(1,2,81,92,ipc=peer)
+
+    def test_receipt_matches_policy_and_tracks_geometry(self):
+        peer,t=self.make()
+        ack=t.begin()
+        self.assertIsNotNone(ack)
+        self.assertEqual(set(ack),{"protocol","active","epoch","requestId","hostId",
+                         "guestId","rail","inset","reserve","host","guest"})
+        self.assertEqual((ack["epoch"],ack["requestId"],ack["hostId"],ack["guestId"],
+                          ack["reserve"]),(1,2,81,92,56))
+        self.assertEqual(len(peer.token),32)
+        self.assertNotIn(peer.token,str(ack))
+        for node in peer.tree["nodes"]: node["rect"]["x"]-=1920
+        updated=t.receipt()
+        self.assertEqual(updated["host"]["x"],ack["host"]["x"]-1920)
+        self.assertTrue(t.clear())
+        self.assertIsNone(t.receipt())
+        self.assertIsNone(t.begin())
+
+    def test_unsupported_wrong_slot_ambiguous_and_replaced(self):
+        for change in ("unsupported","slot","ambiguous","replacement","shell"):
+            peer,t=self.make()
+            if change=="unsupported": peer.supported=False
+            if change=="slot": peer.tree["nodes"][1]["rect"]["y"]-=56
+            if change=="ambiguous": peer.tree["nodes"].append(dict(peer.tree["nodes"][0],id=82))
+            if change=="replacement": peer.tree["nodes"][1]["id"]=93
+            if change=="shell": peer.tree["nodes"][1]["shell"]="xwayland"
+            self.assertIsNone(t.begin(),change)
+            self.assertEqual(len(peer.commands),1)
+            self.assertIsNone(t.begin())
+
+    def test_status_loss_wrong_geometry_and_transport(self):
+        for change in ("replacement","geometry","disconnect","token"):
+            peer,t=self.make()
+            self.assertIsNotNone(t.begin())
+            if change=="replacement": peer.tree["nodes"][1]["id"]=93
+            if change=="geometry": peer.tree["nodes"][1]["rect"]["height"]-=1
+            if change=="disconnect": peer.fail="status_owned_v2"
+            if change=="token": peer.token="f"*32
+            self.assertIsNone(t.receipt(),change)
+            self.assertIsNone(t.receipt())
+            if change in ("disconnect","token"):
+                self.assertFalse(t.clear())
+                if change=="disconnect": self.assertEqual(t.state,"UNCERTAIN")
+            else:
+                self.assertTrue(t.clear())
+
+    def test_lost_admission_never_replayed_and_legacy_gate(self):
+        peer,t=self.make()
+        peer.fail="pair_owned_v2"
+        self.assertIsNone(t.begin())
+        self.assertEqual(t.state,"UNCERTAIN")
+        count=len(peer.commands)
+        self.assertIsNone(t.begin())
+        self.assertFalse(t.clear())
+        self.assertEqual(len(peer.commands),count)
+        with self.assertRaises(RuntimeError):
+            g.Bridge(.008).new_owned_header_transaction(1,2,81,92,ipc=peer)
+
+
 if __name__=="__main__":
     unittest.main()

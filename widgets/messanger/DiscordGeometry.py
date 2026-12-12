@@ -31,6 +31,7 @@ import json
 import os
 import re
 import socket
+import secrets
 import struct
 import sys
 import threading
@@ -522,6 +523,155 @@ def header_pair_rect(rect: Any, rail: int, inset: int, *,
     return dict(zip(keys, host if inverse else guest))
 
 
+class OwnedHeaderIPC(SwayIPC):
+    """Single connection; never replay a mutation on reconnect."""
+    def connect(self) -> None:
+        if self.sock is not None:
+            raise ConnectionError("Owner connection already established")
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(1.0)
+            sock.connect(self.socket_path())
+        except BaseException:
+            sock.close()
+            raise
+        self.sock = sock
+
+    def request(self, message_type: int, payload: str = "") -> Any:
+        if self.sock is None:
+            raise ConnectionError("Owner connection lost")
+        try:
+            encoded = payload.encode("utf-8")
+            self.sock.sendall(HEADER.pack(MAGIC, len(encoded), message_type) + encoded)
+            magic, length, response_type = HEADER.unpack(self._recv_exact(HEADER.size))
+            if magic != MAGIC or response_type != message_type or length > 16 * 1024 * 1024:
+                raise ConnectionError("Invalid owner IPC response")
+            return json.loads(self._recv_exact(length).decode("utf-8"))
+        except (OSError, ValueError, ConnectionError):
+            self.close()
+            raise
+
+
+class OwnedHeaderTransaction:
+    """One explicit already-docked Discord transaction, not a redock owner.
+
+    The future QML owner owns epoch/request IDs and placement. Never return
+    an acknowledgement from cached data or a generic compositor status.
+    A failed/uncertain transaction cannot be automatically retried.
+    """
+    def __init__(self, epoch: int, request_id: int, host_id: int, guest_id: int,
+                 rail: int, inset: int, *, ipc=None) -> None:
+        if (any(type(v) is not int or not 0 < v < 2**53
+                for v in (epoch, request_id, host_id, guest_id))
+                or host_id == guest_id or type(rail) is not int or not 40 <= rail <= 500
+                or type(inset) is not int or not 0 <= inset <= 20):
+            raise ValueError("Invalid owner transaction")
+        self.epoch, self.request_id = epoch, request_id
+        self.host_id, self.guest_id = host_id, guest_id
+        self.rail, self.inset = rail, inset
+        self.ipc = ipc if ipc is not None else OwnedHeaderIPC()
+        self._token = secrets.token_hex(16)
+        self.state = "NEW"
+        self._may_own = False
+
+    def _command(self, command: str) -> bool:
+        reply = self.ipc.request(IPC_COMMAND, "stage_director_social " + command)
+        return (isinstance(reply, list) and len(reply) == 1
+                and isinstance(reply[0], dict) and reply[0].get("success") is True)
+
+    def _owned(self, action: str) -> bool:
+        return self._command(
+            f"{action}_owned_v2 {self.host_id} {self.guest_id} "
+            f"{self.rail} {self.inset} {SOCIAL_HEADER_RESERVE} {self._token}")
+
+    def _geometry(self):
+        tree = self.ipc.request(IPC_GET_TREE)
+        if not isinstance(tree, dict) or tree.get("type") != "root":
+            raise ValueError("Invalid owner tree")
+        nodes = list(walk_tree(tree))
+        hosts = [n for n in nodes if n.get("name") == "QS_SOCIAL_MENU"
+                 and n.get("visible") is True]
+        guests = [n for n in nodes if is_vesktop_node(n) and n.get("visible") is True
+                  and isinstance(n.get("rect"), dict)
+                  and vesktop_window_kind(n["rect"], n.get("name")) == "main"]
+        if len(hosts) != 1 or len(guests) != 1:
+            return None
+        h, g = hosts[0], guests[0]
+        if (type(h.get("id")) is not int or h["id"] != self.host_id
+                or type(g.get("id")) is not int or g["id"] != self.guest_id
+                or h.get("shell") != "xdg_shell" or g.get("shell") != "xdg_shell"):
+            return None
+        host, guest = h.get("rect"), g.get("rect")
+        projected = header_pair_rect(host, self.rail, self.inset)
+        if (projected is None or guest != projected
+                or header_pair_rect(guest, self.rail, self.inset, inverse=True) != host):
+            return None
+        return dict(host), dict(guest)
+
+    def _hold(self) -> None:
+        self.state = "HOLD"
+
+    def _lost(self) -> None:
+        self.state = "UNCERTAIN" if self._may_own else "HOLD"
+        self.ipc.close()
+
+    def begin(self):
+        if self.state != "NEW":
+            return None
+        self._hold()
+        try:
+            self.ipc.connect()
+            if not self._command("supports header-owner-v2") or self._geometry() is None:
+                self.ipc.close()
+                return None
+            # An interrupted reply may conceal a successful admission.
+            self._may_own = True
+            if not self._owned("pair"):
+                self._may_own = False
+                self.ipc.close()
+                return None
+            self.state = "ACTIVE"
+            return self.receipt()
+        except (OSError, ValueError, ConnectionError, TypeError, KeyError):
+            self._lost()
+            return None
+
+    def receipt(self):
+        if self.state != "ACTIVE":
+            return None
+        try:
+            if not self._owned("status"):
+                self._hold()
+                return None
+            geometry = self._geometry()
+            if geometry is None or not self._owned("status"):
+                self._hold()
+                return None
+            host, guest = geometry
+            return dict(protocol="header-v2", active=True, epoch=self.epoch,
+                        requestId=self.request_id, hostId=self.host_id,
+                        guestId=self.guest_id, rail=self.rail, inset=self.inset,
+                        reserve=SOCIAL_HEADER_RESERVE, host=host, guest=guest)
+        except (OSError, ValueError, ConnectionError, TypeError, KeyError):
+            self._lost()
+            return None
+
+    def clear(self) -> bool:
+        # Only the original connection may clear. Never clear globally or
+        # silently replace a transaction after transport loss.
+        if self.state not in ("ACTIVE", "HOLD") or not self._may_own:
+            return False
+        try:
+            cleared = self._owned("clear")
+            self.state = "CLOSED" if cleared else "HOLD"
+            self._may_own = False
+            self.ipc.close()
+            return cleared
+        except (OSError, ValueError, ConnectionError):
+            self._lost()
+            return False
+
+
 class Bridge:
     def __init__(self, interval_seconds: float, *, header_candidate: bool = False) -> None:
         if type(header_candidate) is not bool:
@@ -591,6 +741,18 @@ class Bridge:
         # startup Vesktop creates the main window hidden before appLoaded.
         self.discord_main_seen_visible: set[int] = set()
         self.discord_reveal_attempted_con_id: int | None = None
+
+    def new_owned_header_transaction(self, epoch: int, request_id: int,
+                                     host_id: int, guest_id: int, *, ipc=None):
+        # Construction-only candidate entry point, never exposed on stdin
+        # or invoked by the production polling/legacy follower.
+        if (not self.header_candidate or not self.discord_selected
+                or not self.discord_ready or not self.discord_docked
+                or self.discord_kind != "main" or self.x_selected):
+            raise RuntimeError("No coordinated Discord header candidate")
+        return OwnedHeaderTransaction(epoch, request_id, host_id, guest_id,
+                                      self.app_selector_width + self.discord_gap,
+                                      self.discord_inset, ipc=ipc)
 
     def select_browser_scope(
         self, site: str, identity_id: str | None,

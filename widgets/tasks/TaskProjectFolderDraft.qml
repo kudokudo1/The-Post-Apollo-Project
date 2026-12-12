@@ -8,22 +8,34 @@ Item {
     property var persistentHost: null
     property var receipt: null
     property var pendingCommand: null
-    readonly property bool persistent: persistentHost !== null
+    property bool componentReady: false
+    readonly property bool persistent: persistentHost !== null && persistentHost !== undefined
     readonly property bool busy: pendingCommand !== null
-    readonly property bool canEdit: !persistent || (!!receipt && !busy)
+    readonly property bool canEdit: componentReady && (!persistent || (!!receipt && !busy))
     readonly property int undoCount: persistent ? (receipt ? receipt.undo : 0) : undoStack.length
     readonly property int redoCount: persistent ? (receipt ? receipt.redo : 0) : redoStack.length
     property var state: Folder.seed()
-    onPersistentHostChanged: {
+    Component.onCompleted: {
+        componentReady=true
+        resetHost()
+    }
+    Component.onDestruction: componentReady=false
+    onPersistentHostChanged: if(componentReady)resetHost()
+    function resetHost() {
+        const host=persistentHost
+        const attached=host!==null && host!==undefined
         receipt=null;pendingCommand=null;selected="";editing="";closed=[]
-        state=persistent?({nextId:1,nodes:[]}):Folder.seed()
+        state=attached?({nextId:1,nodes:[]}):Folder.seed()
         undoStack=[];redoStack=[]
-        message=persistent?"LOADING // TEST DATABASE":"DRAFT // CHANGES NOT SAVED"
-        if(persistent)persistentHost.requestSnapshot()
+        message=attached?"LOADING // TEST DATABASE":"DRAFT // CHANGES NOT SAVED"
+        if(attached)Qt.callLater(function(){
+            if(root.componentReady && root.persistentHost===host && host)host.requestSnapshot()
+        })
     }
     Connections {
         target: root.persistentHost
         function onCompleted(payload) {
+            if(!root.componentReady || !root.persistentHost)return
             const p=root.pendingCommand
             root.pendingCommand=null
             if(!payload.ok) {

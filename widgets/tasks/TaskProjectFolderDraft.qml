@@ -34,18 +34,25 @@ Item {
     }
     Connections {
         target: root.persistentHost
-        function onCompleted(payload) {
+        function onCompleted(wire) {
             if(!root.componentReady || !root.persistentHost)return
             const p=root.pendingCommand
             root.pendingCommand=null
+            let payload
+            try { payload=JSON.parse(wire) }
+            catch(e) {root.receipt=null;root.message="NOT CONFIRMED // INVALID RESPONSE";return}
+            if(!payload || (payload.ok && !payload.snapshot)) {
+                root.receipt=null;root.message="NOT CONFIRMED // MISSING SNAPSHOT";return
+            }
             if(!payload.ok) {
                 root.message="NOT CONFIRMED // "+payload.error
-                if(payload.snapshot)root.acceptSnapshot(payload.snapshot)
-                else root.receipt=null
+                if(!root.acceptSnapshot(payload.snapshot))root.receipt=null
                 return
             }
             const before=root.state
-            root.acceptSnapshot(payload.snapshot)
+            if(!root.acceptSnapshot(payload.snapshot)) {
+                root.receipt=null;root.message="NOT CONFIRMED // INVALID SNAPSHOT";return
+            }
             if(p) {
                 if(p.action==="create"){
                     const added=root.state.nodes.find(n=>!Folder.find(before,n.id))
@@ -65,11 +72,16 @@ Item {
         }
     }
     function acceptSnapshot(s) {
-        receipt=s
+        if(!s || !s.state || !Array.isArray(s.state.nodes) || !Number.isInteger(s.revision)
+                || typeof s.digest!=="string" || !Number.isInteger(s.undo) || !Number.isInteger(s.redo))return false
+        const projected=Folder.rows(s.state,[])
+        if(projected.length!==s.state.nodes.length)return false
         state=s.state
+        receipt=s
         closed=closed.filter(id=>!!Folder.find(state,id))
         if(!Folder.find(state,selected))selected=""
         if(editing&&!Folder.find(state,editing)){editing="";entry.text=""}
+        return true
     }
     function submit(command) {
         if(!persistent||!canEdit)return false

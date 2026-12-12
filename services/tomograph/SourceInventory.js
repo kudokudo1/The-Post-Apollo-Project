@@ -511,5 +511,76 @@ function audit() { return {
 
 function domainRows(snapshot,catalog) {
     const registered=new Set(catalog.map(row=>row.source));
-    return snapshot.domains.map(group=>({domain:group.domain,files:group.files,definitions:group.definitions.length,registered:group.definitions.filter(path=>registered.has(path)).length,paths:group.definitions.map(path=>({path,catalogued:registered.has(path)}))}));
+    const reviewed=systemClassification();
+    return snapshot.domains.map(group=>({domain:group.domain,files:group.files,definitions:group.definitions.length,registered:group.definitions.filter(path=>registered.has(path)).length,paths:group.definitions.map(path=>({path,catalogued:registered.has(path),classification:reviewed[path]||null}))}));
 }
+
+// Reviewed responsibilities from source bodies and shell/KillStore declarations.
+// Ownership is a source reference, never a live-instance claim.
+function systemClassification() { return {
+  "services/system/SystemTelemetry.qml": {
+    "kind": "Collector",
+    "owner": "Shell / sharedSystemTelemetry",
+    "purpose": "Reads system and thermal measurements; owns acquisition process and timer."
+  },
+  "services/system/ProcessTelemetry.qml": {
+    "kind": "Collector",
+    "owner": "Kill Store / two declared samplers",
+    "purpose": "Collects process census, mini and selected-detail measurements."
+  },
+  "services/system/FanControl.qml": {
+    "kind": "Actuator",
+    "owner": "Shell / sharedFanControl",
+    "purpose": "Owns guarded PWM writes and read-back reconciliation."
+  },
+  "services/system/ProcessControl.qml": {
+    "kind": "Mutation helper",
+    "owner": "Kill Store / controlBackend",
+    "purpose": "Builds low-level process mutation commands; not a collector."
+  },
+  "services/system/ProcessLimits.qml": {
+    "kind": "Actuator",
+    "owner": "Kill Store",
+    "purpose": "Owns resource-limit mutation queue and kernel readbacks."
+  },
+  "services/system/ProcessPresentationState.qml": {
+    "kind": "History store",
+    "owner": "Kill Store / two declared states",
+    "purpose": "Retains rolling measurement histories and presentation revisions."
+  },
+  "services/system/ProcessPresentationController.qml": {
+    "kind": "Controller",
+    "owner": "Kill Store",
+    "purpose": "Coordinates process operations and confirmation requests."
+  },
+  "services/system/TaskSafety.qml": {
+    "kind": "Safety state",
+    "owner": "Kill Store / safetyState",
+    "purpose": "Retains runtime action-unlock state; does not send signals."
+  },
+  "services/system/HunterExecutor.qml": {
+    "kind": "Execution engine",
+    "owner": "Kill Store",
+    "purpose": "Runs admitted Hunter operations and reports completion."
+  },
+  "services/system/HunterPresentation.qml": {
+    "kind": "Interpretation helper",
+    "owner": "Kill Store / two declared instances",
+    "purpose": "Interprets retained measurements for presentation."
+  },
+  "services/system/GraphHistory.qml": {
+    "kind": "Presentation helper",
+    "owner": "Consumer mapping not audited",
+    "purpose": "Shared graph geometry and history helpers; owns no telemetry source."
+  },
+  "services/system/BaselinePilotOwner.qml": {
+    "kind": "Experimental collector",
+    "owner": "Disposable pilot; not declared by shell",
+    "purpose": "Explicitly gated disposable observation owner."
+  },
+  "services/system/SwayWidgetHotkeyBootstrap.qml": {
+    "kind": "One-shot initializer",
+    "owner": "Shell",
+    "purpose": "Bounded startup hotkey installation helper; not periodic collection."
+  }
+}; }

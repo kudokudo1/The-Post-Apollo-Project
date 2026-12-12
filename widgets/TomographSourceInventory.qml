@@ -34,7 +34,7 @@ SectionFrame {
         }
         GohuText {
             width: parent.width
-            text: "Audited revision "+root.audited.revision.slice(0,12)+". These are source files, not running services. Uncatalogued definitions have not been classified; some may be helpers or experimental code."
+            text: "Audited revision "+root.audited.revision.slice(0,12)+". These are source files, not running services. Classification is shown where reviewed. Remaining definitions may be helpers or experimental code."
             color: Colors.white
             font.pixelSize: root.wideLayout?14:11
             wrapMode: Text.Wrap
@@ -97,11 +97,20 @@ SectionFrame {
                                         }
                                         GohuText {
                                             width: parent.width
-                                            text: modelData.catalogued?"CATALOGUED":"NOT CATALOGUED / NOT CLASSIFIED"
+                                            text: (modelData.catalogued?"CATALOGUED":"NOT CATALOGUED")+(modelData.classification?" / "+modelData.classification.kind.toUpperCase():" / NOT CLASSIFIED")
                                             color: modelData.catalogued?Colors.cyan:Colors.white
                                             font.pixelSize: 11
                                             wrapMode: Text.Wrap
                                         }
+                                        GohuText {
+                                            width: parent.width
+                                            visible: !!modelData.classification
+                                            text: modelData.classification ? modelData.classification.purpose+"\nSource owner: "+modelData.classification.owner : ""
+                                            color: Colors.white
+                                            font.pixelSize: 11
+                                            wrapMode: Text.Wrap
+                                        }
+                                        Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.3 }
                                     }
                                 }
                                 GohuText {

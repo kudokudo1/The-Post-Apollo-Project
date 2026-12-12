@@ -33,6 +33,15 @@ Item {
         finally { measurePresentation("projectionTiming",startedMs); }
     }
     readonly property var channelIds: History.channelIds(filter)
+    property string requestedChannel: ""
+    property bool showAllChannels: false
+    readonly property string selectedChannel: History.selectedChannel(channelIds,requestedChannel)
+    readonly property var displayedChannels: History.displayChannels(channelIds,requestedChannel,showAllChannels)
+    function stepChannel(direction) {
+        const index=channelIds.indexOf(selectedChannel);
+        if(index>=0 && index+direction>=0 && index+direction<channelIds.length)
+            requestedChannel=channelIds[index+direction];
+    }
     Timer {
         interval: 1000
         repeat: true
@@ -56,13 +65,65 @@ Item {
             }
         }
     }
+    Row {
+        id: channelMode
+        anchors.top: range.bottom
+        anchors.topMargin: 4
+        width: parent.width
+        height: 26
+        spacing: 4
+        ActionButton {
+            width: (parent.width-4)/2; height: parent.height
+            label: "SELECTED"
+            selected: !root.showAllChannels
+            onLeftClicked: root.showAllChannels=false
+        }
+        ActionButton {
+            width: (parent.width-4)/2; height: parent.height
+            label: "ALL ("+root.channelIds.length+")"
+            selected: root.showAllChannels
+            onLeftClicked: root.showAllChannels=true
+        }
+    }
+    Row {
+        id: channelPicker
+        anchors.top: channelMode.bottom
+        anchors.topMargin: root.showAllChannels ? 0 : 4
+        width: parent.width
+        height: root.showAllChannels ? 0 : 30
+        visible: !root.showAllChannels
+        spacing: 4
+        ActionButton {
+            width: 28; height: parent.height
+            label: "<"
+            available: root.channelIds.indexOf(root.selectedChannel)>0
+            onLeftClicked: root.stepChannel(-1)
+        }
+        GohuText {
+            width: Math.max(0,parent.width-64)
+            height: parent.height
+            text: root.selectedChannel ? (root.channelIds.indexOf(root.selectedChannel)+1)+"/"+root.channelIds.length+"  "+History.channelLabel(root.selectedChannel) : "NO CHANNEL"
+            color: Colors.white
+            font.pixelSize: 11
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.Wrap
+        }
+        ActionButton {
+            width: 28; height: parent.height
+            label: ">"
+            available: root.channelIds.indexOf(root.selectedChannel)<root.channelIds.length-1
+            onLeftClicked: root.stepChannel(1)
+        }
+    }
     GohuText {
         id: legend
-        anchors.top: range.bottom
+        anchors.top: channelPicker.bottom
+        anchors.topMargin: 4
         width: parent.width
-        height: 29
-        text: root.model.clockDiscontinuity ? "CLOCK CHANGED // NEW EPOCH" : "LAST REPORTED // NOT CPU USAGE"
-        color: root.model.clockDiscontinuity ? Colors.yellow : Colors.cyan
+        height: implicitHeight+6
+        text: (root.model.clockDiscontinuity ? "Clock changed; earlier epoch excluded. " : "")+(root.showAllChannels ? "Reported states and counts, not CPU usage." : History.channelDescription(root.selectedChannel))
+        color: Colors.white
         font.pixelSize: 10
         wrapMode: Text.Wrap
     }
@@ -77,6 +138,7 @@ Item {
         elide: Text.ElideRight
     }
     NeonScrollPaneV2 {
+        id: graphScroll
         anchors.top: legend.bottom
         anchors.bottom: axis.top
         width: parent.width
@@ -86,19 +148,19 @@ Item {
             width: Math.max(0,parent.width-22)
             spacing: 3
             Repeater {
-                model: root.channelIds
+                model: root.displayedChannels
                 delegate: Item {
                     id: track
                     required property string modelData
                     readonly property var channel: History.graphTrack(root.model,modelData)
                     width: rows.width
-                    height: 90
-                    readonly property color accent: track.channel.segments.length && typeof track.channel.segments[track.channel.segments.length-1].value === "boolean" ? Colors.magenta : Colors.cyan
+                    height: root.showAllChannels ? 116 : Math.max(130,graphScroll.height-4)
+                    readonly property color accent: Colors.cyan
                     GohuText {
                         id: title
                         anchors.top: parent.top
                         width: parent.width
-                        text: History.channelLabel(track.modelData) + " HISTORY  " + (track.channel.segments.length ? String(track.channel.segments[track.channel.segments.length-1].value) || "NO ISSUE" : "UNKNOWN")
+                        text: History.channelLabel(track.modelData)
                         font.pixelSize: 12
                         color: track.accent
                         elide: Text.ElideRight
@@ -108,8 +170,17 @@ Item {
                             color: track.accent; transparentBorder: true
                         }
                     }
-                    Rectangle {
+                    GohuText {
+                        id: valueReadout
                         anchors.top: title.bottom
+                        width: parent.width
+                        text: History.channelValueText(track.modelData,track.channel.segments.length ? track.channel.segments[track.channel.segments.length-1].value : null)
+                        color: Colors.white
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    Rectangle {
+                        anchors.top: valueReadout.bottom
                         anchors.topMargin: 5
                         anchors.left: parent.left
                         anchors.right: parent.right

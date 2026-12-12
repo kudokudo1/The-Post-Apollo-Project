@@ -478,5 +478,126 @@ class OwnedReceiptTests(unittest.TestCase):
             g.Bridge(.008).new_owned_header_transaction(1,2,81,92,ipc=peer)
 
 
+class OwnerTransportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0,str(SOURCE.parent))
+        import SocialExternalHeaderTransport as transport
+        cls.transport=transport
+
+    class Peer(OwnedReceiptTests.Peer):
+        def __init__(self):
+            super().__init__()
+            self.tree["nodes"][1]["rect"]=pair_snapshot()["discord"]["rect"]
+            self.legacy=False
+            self.moves=0
+            self.bad_status=False
+            self.drop_move=False
+
+        def request(self,typ,command=""):
+            if not self.connected:
+                raise ConnectionError("closed")
+            if typ==g.IPC_COMMAND and command=="stage_director_social status":
+                self.commands.append(command)
+                if self.legacy or self.token:
+                    return [{"success":True}]
+                return [{"success":False,"error":"unknown" if self.bad_status else
+                         "Stage Director Social has no current native pair"}]
+            if typ==g.IPC_COMMAND and command.startswith('[con_id='):
+                self.commands.append(command)
+                self.moves+=1
+                import re
+                m=re.fullmatch(r'\[con_id="92"\] resize set width (\d+) px height (\d+) px; \[con_id="92"\] move absolute position (-?\d+) px (-?\d+) px',command)
+                if not m:
+                    raise AssertionError("not exact guest resize/move")
+                w,h,x,y=map(int,m.groups())
+                self.tree["nodes"][1]["rect"]=dict(x=x,y=y,width=w,height=h)
+                if self.drop_move:
+                    raise ConnectionError("lost after mutation")
+                return [{"success":True},{"success":True}]
+            return super().request(typ,command)
+
+    def make(self):
+        p=self.Peer()
+        t=self.transport.OwnerTransport(ipc=p,settle_seconds=.01)
+        e=dict(epoch=1,requestId=2,hostId=81,guestId=92,rail=110,inset=1,sequence=0)
+        return p,t,e
+
+    def step(self,p,t,e,op,*,sequence=None):
+        e["host"]=dict(p.tree["nodes"][0]["rect"])
+        e["guest"]=dict(p.tree["nodes"][1]["rect"])
+        e["sequence"]=e["sequence"]+1 if sequence is None else sequence
+        return t.dispatch(op,dict(e))
+
+    def test_actual_command_sequence_and_receipt(self):
+        p,t,e=self.make()
+        for op in ("probe","releaseLegacy","redockV2","admit"):
+            self.assertTrue(self.step(p,t,e,op)["ok"],op)
+        self.assertEqual(p.moves,1)
+        self.assertEqual(t.phase,"ACTIVE")
+        self.assertEqual(p.tree["nodes"][1]["rect"]["y"],167)
+        r=self.step(p,t,e,"heartbeat")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["ack"]["guest"],r["sample"]["guest"])
+        self.assertEqual(r["ack"]["reserve"],56)
+        self.assertNotIn(p.token,str(r))
+        self.assertFalse(self.step(p,t,e,"heartbeat",sequence=e["sequence"])["ok"])
+        for op in ("revoke","restoreLegacy"):
+            self.assertTrue(self.step(p,t,e,op)["ok"],op)
+        self.assertEqual(p.moves,2)
+        self.assertEqual(p.tree["nodes"][1]["rect"],pair_snapshot()["discord"]["rect"])
+        self.assertEqual(t.phase,"CLOSED")
+        self.assertFalse(p.connected)
+        self.assertNotIn("stage_director_social clear",p.commands)
+
+    def test_existing_pair_unknown_status_and_unsupported(self):
+        for reason in ("legacy","unknown","unsupported"):
+            p,t,e=self.make()
+            p.legacy=reason=="legacy"
+            p.bad_status=reason=="unknown"
+            p.supported=reason!="unsupported"
+            result=self.step(p,t,e,"probe")
+            if reason=="unsupported":
+                self.assertFalse(result["ok"])
+                self.assertTrue(result["unchanged"])
+            else:
+                self.assertTrue(result["ok"])
+                self.assertFalse(self.step(p,t,e,"releaseLegacy")["ok"])
+                self.assertEqual(t.phase,"HOLD")
+            self.assertEqual(p.moves,0)
+            self.assertNotIn("stage_director_social clear",p.commands)
+
+    def test_cancel_after_redock_and_lost_mutation(self):
+        for drop in (False,True):
+            p,t,e=self.make()
+            self.assertTrue(self.step(p,t,e,"probe")["ok"])
+            self.assertTrue(self.step(p,t,e,"releaseLegacy")["ok"])
+            p.drop_move=drop
+            result=self.step(p,t,e,"redockV2")
+            self.assertEqual(result["ok"],not drop)
+            if drop:
+                self.assertEqual(t.phase,"HOLD")
+                self.assertFalse(self.step(p,t,e,"redockV2")["ok"])
+                self.assertFalse(self.step(p,t,e,"restoreLegacy")["ok"])
+                self.assertEqual(p.moves,1)
+            else:
+                self.assertTrue(self.step(p,t,e,"restoreLegacy")["ok"])
+                self.assertEqual(p.moves,2)
+            self.assertFalse(any("pair_owned_v2" in x for x in p.commands))
+
+    def test_changed_identity_and_stale_envelope_do_not_move(self):
+        for mutation in ("identity","rect","request"):
+            p,t,e=self.make()
+            self.assertTrue(self.step(p,t,e,"probe")["ok"])
+            self.assertTrue(self.step(p,t,e,"releaseLegacy")["ok"])
+            e.update(host=dict(p.tree["nodes"][0]["rect"]),
+                     guest=dict(p.tree["nodes"][1]["rect"]),sequence=3)
+            if mutation=="identity": p.tree["nodes"][1]["id"]=93
+            if mutation=="rect": e["guest"]["y"]+=1
+            if mutation=="request": e["requestId"]+=1
+            self.assertFalse(t.dispatch("redockV2",e)["ok"])
+            self.assertEqual(p.moves,0)
+
+
 if __name__=="__main__":
     unittest.main()

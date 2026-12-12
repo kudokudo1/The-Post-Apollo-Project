@@ -84,7 +84,21 @@ assert "&& clockArea.timeWindow.menuOpen === true" in clock
 assert "clockArea.is24Hour ? Colors.orange : Colors.cyan" in clock
 assert "normalDockGlowColor: normalForegroundColor" in clock
 assert "normalContentGlowColor: normalDockGlowColor" in clock
-assert clock.count("color: clockButton.foregroundColor") == 4
+# Three digital readout glyphs inherit the dock foreground; the S.14
+# clock artwork retains its independent vector palette.
+assert clock.count("color: clockButton.foregroundColor") == 3
+icon_start = clock.index("id: clockIcon\n")
+icon_end = clock.index("SafeDropShadow", icon_start)
+icon_region = clock[icon_start:icon_end]
+assert 'source: "../assets/time/clock-s14.svg"' in icon_region
+assert "width: 20" in icon_region and "height: 20" in icon_region
+assert "fillMode: Image.PreserveAspectFit" in icon_region
+assert "safeSource: clockIcon" in clock
+assert (ROOT / "assets/time/clock-s14.svg").is_file()
+for readout_id in ("clockHour", "clockMinute", "clockPeriod"):
+    start = clock.index(f"id: {readout_id}\n")
+    end = clock.index("SafeDropShadow", start)
+    assert "color: clockButton.foregroundColor" in clock[start:end]
 assert clock.count("color: clockButton.contentGlowColor") == 8
 assert 'Qt.formatDateTime(clockArea.adjustedDate, "hh AP").split(" ")[0]' in clock
 assert 'Qt.formatDateTime(clockArea.adjustedDate, "HH")' in clock

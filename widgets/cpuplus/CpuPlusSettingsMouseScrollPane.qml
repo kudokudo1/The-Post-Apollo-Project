@@ -21,7 +21,7 @@ Item {
     }
 
     onPanelVisibleChanged: {
-        if (!panelVisible) cursorControlsOpen = false;
+        if (!panelVisible && area === "devices") cursorControlsOpen = false;
         if (panelVisible && area === "devices"
                 && !KittyScrollSettings.terminalMode) {
             HardwareInventory.refresh();

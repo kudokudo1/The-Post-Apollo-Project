@@ -142,7 +142,8 @@ Item {
                         id: clockIcon
                         anchors.centerIn: parent
 
-                        source: "../assets/time/clock-s14.svg"
+                        source: clockButton.open ? "../assets/time/clock-s14-open.svg"
+                                                 : "../assets/time/clock-s14.svg"
                         sourceSize.width: 184
                         sourceSize.height: 184
                         width: 46

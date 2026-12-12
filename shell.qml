@@ -1795,6 +1795,8 @@ PanelWindow {
         systemResourceReader: function() { return sharedSystemTelemetry.readAcquisitionAccounting(); }
         systemLoading: sharedSystemTelemetry.loading
         weatherResourceReader: function() { return weatherService.readProviderAccounting(); }
+        weatherLoading: weatherService.loading
+        weatherAqiLoading: weatherService.aqiLoading
         detailResourceReader: function() { return KillBackend.KillStore.detailHistoryResourceUsage(); }
         notificationActive: NotificationsService.activeNotifications.count > 0
         notificationHistoryEnabled: NotificationsService.historyEnabled

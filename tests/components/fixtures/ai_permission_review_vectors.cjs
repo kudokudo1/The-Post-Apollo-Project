@@ -9,6 +9,7 @@ vm.runInContext(source.replace(/^\.pragma library\s*/m, ""), policy);
 const fields = Array.from(policy.fieldNames());
 const durations = Array.from(policy.durations());
 const vectors = [];
+const savedIntents = [];
 for (const seconds of durations) {
     for (let mask = 1; mask < 2 ** fields.length; mask++) {
         let draft = policy.selectNote(policy.blank());
@@ -18,8 +19,11 @@ for (const seconds of durations) {
         }
         draft = policy.setDuration(draft, seconds);
         vectors.push({mask, seconds, review: policy.review(draft)});
+        const saved = policy.savedReview(draft, {sourceHash:"a".repeat(64),
+            notes:[{id:"n7",title:"LOCAL PRIVATE TITLE",revision:4}]},"n7");
+        savedIntents.push({mask,seconds,intent:policy.releaseIntent(saved)});
     }
 }
 const empty = policy.review(policy.blank());
 const noFields = policy.review(policy.selectNote(policy.blank()));
-process.stdout.write(JSON.stringify({vectors, empty, noFields}));
+process.stdout.write(JSON.stringify({vectors, empty, noFields, savedIntents}));

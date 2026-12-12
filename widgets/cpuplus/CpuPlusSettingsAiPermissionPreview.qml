@@ -13,9 +13,12 @@ Column {
     property string selectedId: ""
     property string lastSelectionKey: ""
     property int checkId: 0
+    property string pendingIntent: ""
+    readonly property var releaseIntent: PreviewPolicy.releaseIntent(reviewedScope)
     property string checkStatus: ""
     function resetCheck() {
         checkId = 0;
+        pendingIntent = "";
         checkStatus = "";
     }
     onReviewedScopeChanged: resetCheck()
@@ -23,8 +26,10 @@ Column {
         target: preview.expanded && preview.visible ? ApolloHubNotesStore : null
         function onAiScopeChecked(requestId, confirmed) {
             if (preview.checkId !== requestId || !preview.reviewedScope
-                    || !preview.expanded || !preview.visible) return;
+                    || !preview.expanded || !preview.visible
+                    || preview.pendingIntent !== JSON.stringify(preview.releaseIntent)) return;
             preview.checkId = 0;
+            preview.pendingIntent = "";
             preview.checkStatus = confirmed ? "SAVED SCOPE CHECKED // NOT A GRANT"
                 : "SAVED SCOPE NOT CONFIRMED // REVIEW AGAIN";
         }
@@ -229,10 +234,12 @@ Column {
             label: preview.checkId !== 0 ? "CHECKING SAVED SCOPE..." : "CHECK SAVED SCOPE"
             labelPixelSize: 10
             accentColor: Colors.cyan
-            available: preview.reviewedScope !== null && preview.checkId === 0
+            available: preview.releaseIntent !== null && preview.checkId === 0
                 && !ApolloHubNotesStore.aiScopeCheckBusy
             onClicked: {
+                preview.pendingIntent = JSON.stringify(preview.releaseIntent);
                 preview.checkId = ApolloHubNotesStore.requestAiScopeCheck(preview.reviewedScope);
+                if (preview.checkId === 0) preview.pendingIntent = "";
                 preview.checkStatus = preview.checkId !== 0 ? "CHECKING..."
                     : "SAVED SCOPE NOT CONFIRMED // REVIEW AGAIN";
             }

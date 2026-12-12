@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/input/SoulCursorTheme.py'
+      - 'services/input/CompileSoulCursorBundle.py'
       - 'services/input/SwayCursorControl.py'
       - 'tests/input/test_sway_cursor_control.py'
       - 'services/input/CursorSettings.qml'
@@ -16,7 +17,7 @@ jobs:
   native-package:
     runs-on: ubuntu-latest
     container: fedora:44
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: Install native compiler and renderer
         run: dnf install -y --setopt=install_weak_deps=False git python3 /usr/bin/rsvg-convert /usr/bin/xcursorgen
@@ -25,3 +26,11 @@ jobs:
         run: python3 -B tests/input/test_soul_cursor_theme.py
       - name: Verify guarded cursor activation and recovery
         run: python3 -B tests/input/test_sway_cursor_control.py
+      - name: Compile portable cursor payloads
+        run: python3 -B services/input/CompileSoulCursorBundle.py "${RUNNER_TEMP}/soul-cursor-bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soul-sc10j-cursor-bundle
+          path: ${{ runner.temp }}/soul-cursor-bundle/
+          if-no-files-found: error
+          retention-days: 30

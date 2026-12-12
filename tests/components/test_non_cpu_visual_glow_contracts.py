@@ -91,7 +91,7 @@ icon_start = clock.index("id: clockIcon\n")
 icon_end = clock.index("SafeDropShadow", icon_start)
 icon_region = clock[icon_start:icon_end]
 assert 'source: "../assets/time/clock-s14.svg"' in icon_region
-assert "width: 20" in icon_region and "height: 20" in icon_region
+assert "width: 32" in icon_region and "height: 32" in icon_region
 assert "fillMode: Image.PreserveAspectFit" in icon_region
 assert "safeSource: clockIcon" in clock
 assert (ROOT / "assets/time/clock-s14.svg").is_file()

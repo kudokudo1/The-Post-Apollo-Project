@@ -11,7 +11,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import uuid
 import zipfile
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
@@ -98,11 +97,14 @@ def load_journal(path):
         require(stat.S_ISREG(meta.st_mode) and meta.st_uid == os.getuid()
                 and meta.st_nlink == 1 and meta.st_size <= 4096, "UNSAFE_JOURNAL")
         value = json.load(file)
-    require(isinstance(value, dict) and value.get("version") == 1
+    require(isinstance(value, dict) and value.get("version") in (1, 2)
             and valid_cursor(value.get("original")) and valid_cursor(value.get("target"))
             and not is_soul(value["original"])
             and is_soul(value["target"])
-            and isinstance(value.get("session"), list), "INVALID_JOURNAL")
+            and isinstance(value.get("session"), list)
+            and (value["version"] == 1 and "pending" not in value or
+                 value["version"] == 2 and valid_cursor(value.get("pending"))
+                 and is_soul(value["pending"])), "INVALID_JOURNAL")
     return value
 
 
@@ -113,6 +115,28 @@ def save_journal(path, value):
         file.flush()
         os.fsync(file.fileno())
     sync_directory(path.parent)
+
+
+def replace_journal(path, previous, value):
+    # All writers hold the existing session lock. Preserve the old journal
+    # until the replacement is fully written and fsynced.
+    require(load_journal(path) == previous, "RECOVERY_CHANGED")
+    fd, filename = tempfile.mkstemp(prefix=".cursor-recovery-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as file:
+            json.dump(value, file)
+            file.flush()
+            os.fsync(file.fileno())
+        require(load_journal(path) == previous, "RECOVERY_CHANGED")
+        os.replace(filename, path)
+        sync_directory(path.parent)
+    finally:
+        Path(filename).unlink(missing_ok=True)
+
+
+def recovery_states(saved):
+    return [saved["original"], saved["target"]] + (
+        [saved["pending"]] if saved["version"] == 2 else [])
 
 
 def sync_directory(path):
@@ -159,15 +183,19 @@ def package(icons, original, size, animated):
         paths = [Path(os.path.expanduser(p)).resolve()
                  for p in configured.split(":") if p]
         require(icons.resolve() in paths, "CURSOR_PATH_EXCLUDES_USER_ICONS")
-    require(sum(1 for p in icons.iterdir() if p.name.startswith(PREFIX)) < 16,
-            "CURSOR_PACKAGE_LIMIT")
-    name = PREFIX + uuid.uuid4().hex
+    installer = bundle_installer()
+    fallback = original["name"] or "default"
+    name = installer.package_name(fallback, size, animated)
+    output = icons / name
+    # The cap bounds new allocations only. Existing verified variants remain usable.
+    if not output.exists() and not output.is_symlink():
+        require(sum(1 for p in icons.iterdir() if p.name.startswith(PREFIX)) < 16,
+                "CURSOR_PACKAGE_LIMIT")
     spec = importlib.util.spec_from_file_location(
         "soul_theme", Path(__file__).with_name("SoulCursorTheme.py"))
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
-    installer = bundle_installer()
-    installer.install(icons / name, original["name"] or "default", size, animated, builder)
+    installer.install(output, fallback, size, animated, builder, reuse=True)
     return {"name": name, "size": size}
 
 
@@ -176,35 +204,55 @@ def operate(action, args, identity, journal, icons):
     saved = load_journal(journal)
     if action == "inspect":
         same = saved is not None and saved["session"] == identity
-        restorable = same and current in (saved["original"], saved["target"])
+        restorable = same and current in recovery_states(saved)
         return {"status": "observed", "current": current,
                 "session": identity, "recovery": saved is not None,
                 "can_restore": restorable,
-                "can_apply": saved is None and not is_soul(current)
-                and bundle_available(),
+                "can_apply": ((saved is None and not is_soul(current)) or
+                              (restorable and is_soul(current))) and bundle_available(),
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
         expected = json.loads(args[0])
         require(expected == {"current": current, "session": identity}, "STALE_REVIEW")
-        require(saved is None and not is_soul(current),
-                "RESTORE_BEFORE_APPLY")
+        if saved is None:
+            require(not is_soul(current), "UNOWNED_SOUL_CURSOR")
+            original = current
+        else:
+            require(saved["session"] == identity, "RECOVERY_SESSION_MISMATCH")
+            require(current in recovery_states(saved) and is_soul(current),
+                    "RESTORE_BEFORE_APPLY")
+            original = saved["original"]
         size = int(args[1])
         require(size in SIZES and args[2] in ("on", "off"), "INVALID_DRAFT")
-        target = package(icons, current, size, args[2] == "on")
+        target = package(icons, original, size, args[2] == "on")
         require(observe(identity) == current, "STALE_CURSOR_STATE")
-        save_journal(journal, {"version": 1, "session": identity,
-                               "original": current, "target": target})
-        set_cursor(identity, current, target)
+        committed = {"version": 1, "session": identity,
+                     "original": original, "target": target}
+        if saved is not None and target == current:
+            # Same verified package: no compositor write. Normalize any pending journal.
+            if saved != committed:
+                replace_journal(journal, saved, committed)
+        elif saved is None:
+            save_journal(journal, committed)
+            set_cursor(identity, current, target)
+        else:
+            # Both possible live states remain recoverable across a crash,
+            # timeout or failed readback. Never replace the original baseline.
+            pending = {"version": 2, "session": identity,
+                       "original": original, "target": current, "pending": target}
+            replace_journal(journal, saved, pending)
+            set_cursor(identity, current, target)
+            replace_journal(journal, pending, committed)
         return {"status": "applied", "current": target, "recovery": True,
-                "can_restore": True, "can_apply": False, "session": identity}
+                "can_restore": True, "can_apply": bundle_available(), "session": identity}
     if action == "restore":
         require(len(args) == 1 and json.loads(args[0]) ==
                 {"current": current, "session": identity}, "STALE_REVIEW")
         require(saved is not None and saved["session"] == identity,
                 "RECOVERY_SESSION_MISMATCH")
-        require(current in (saved["original"], saved["target"]), "EXTERNAL_CURSOR_CHANGE")
-        if current == saved["target"]:
+        require(current in recovery_states(saved), "EXTERNAL_CURSOR_CHANGE")
+        if current != saved["original"]:
             set_cursor(identity, current, saved["original"])
         journal.unlink()
         sync_directory(journal.parent)

@@ -27,6 +27,31 @@ class Bundle(unittest.TestCase):
                     self.assertEqual((output / "cursors/left_ptr").read_bytes(), installer.payload(size, animated))
                     self.assertTrue((output / "cursors/default").is_symlink())
                     self.assertIn("Inherits=default", (output / "index.theme").read_text())
+    def test_reuse_refuses_modified_or_redirected_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / installer.package_name("default", 24, False)
+            self.assertNotEqual(output.name, installer.package_name("Adwaita", 24, False))
+            installer.install(output, "default", 24, False, builder, reuse=True)
+            target = output / "cursors/left_ptr"
+            data = target.read_bytes()
+            changed = bytes([data[0] ^ 1]) + data[1:]
+            target.write_bytes(changed)
+            with self.assertRaisesRegex(ValueError, "EXISTING_CURSOR_PACKAGE_MISMATCH"):
+                installer.install(output, "default", 24, False, builder, reuse=True)
+            self.assertEqual(target.read_bytes(), changed)
+            target.write_bytes(data)
+            alias = output / "cursors/default"
+            alias.unlink()
+            alias.symlink_to("/tmp/other")
+            with self.assertRaisesRegex(ValueError, "EXISTING_CURSOR_PACKAGE_MISMATCH"):
+                installer.install(output, "default", 24, False, builder, reuse=True)
+            self.assertEqual(str(alias.readlink()), "/tmp/other")
+            redirected = root / "redirected"
+            redirected.symlink_to(output, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "UNSAFE_EXISTING_CURSOR_PACKAGE"):
+                installer.install(redirected, "default", 24, False, builder, reuse=True)
+
     def test_tampering_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "bad.zip"

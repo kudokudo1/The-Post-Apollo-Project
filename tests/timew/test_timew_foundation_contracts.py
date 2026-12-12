@@ -65,7 +65,21 @@ assert "normalContentGlowColor: normalDockGlowColor" in clock
 assert "hoverContentGlowColor: normalDockGlowColor" in clock
 assert "pressedContentGlowColor: normalDockGlowColor" in clock
 assert "contentGlowEnabled: false" in clock
-assert clock.count("color: clockButton.foregroundColor") == 4
+# Three digital readout glyphs inherit the dock foreground; the S.14
+# clock artwork retains its independent vector palette.
+assert clock.count("color: clockButton.foregroundColor") == 3
+icon_start = clock.index("id: clockIcon\n")
+icon_end = clock.index("SafeDropShadow", icon_start)
+icon_region = clock[icon_start:icon_end]
+assert 'source: "../assets/time/clock-s14.svg"' in icon_region
+assert "width: 20" in icon_region and "height: 20" in icon_region
+assert "fillMode: Image.PreserveAspectFit" in icon_region
+assert "safeSource: clockIcon" in clock
+assert (ROOT / "assets/time/clock-s14.svg").is_file()
+for readout_id in ("clockHour", "clockMinute", "clockPeriod"):
+    start = clock.index(f"id: {readout_id}\n")
+    end = clock.index("SafeDropShadow", start)
+    assert "color: clockButton.foregroundColor" in clock[start:end]
 assert clock.count("color: clockButton.contentGlowColor") == 8
 assert clock.count("? clockButton.openForegroundColor : Colors.white") == 4
 assert clock.count("opacity: clockButton.open ? 1.0 : 0.6") == 4

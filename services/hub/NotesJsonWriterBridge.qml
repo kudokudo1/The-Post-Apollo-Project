@@ -27,9 +27,10 @@ Scope {
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);
         if (activationOp) {
             if (!activationCandidateEnabled) return false;
-        } else if (op!=="load" && op!=="save" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
         requestExpected=expected;
-        requestRef=(op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate")?source:null;
+        requestRef=op==="ai_scope_check" ? JSON.parse(JSON.stringify(source)) :
+            (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate")?source:null;
         token=String(++serial);
         operation=op;
         frame=JSON.stringify({id:token,op:op,expected:expected,source:source})+"\n";
@@ -46,6 +47,13 @@ Scope {
         const ref=/^asset:[0-9a-f]{64}\.(png|svg)$/;
         const bounded=(v,max)=>Number.isInteger(v) && v>=0 && v<=max;
         const digest=v=>typeof v==="string" && /^[0-9a-f]{64}$/.test(v);
+        if (op==="ai_scope_check")
+            return !!requestRef && Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"
+                && digest(data.sourceHash) && data.sourceHash===requestExpected
+                && data.note===requestRef.note && data.revision===requestRef.revision
+                && Array.isArray(data.fields) && Array.isArray(requestRef.fields)
+                && data.fields.length===requestRef.fields.length
+                && data.fields.every((f,i)=>f===requestRef.fields[i]);
         if (op==="attachment_preflight")
             return data.sourceHash===requestExpected && hash.test(data.sourceHash) &&
                 ["legacy","strict"].includes(data.attachmentPolicy) &&

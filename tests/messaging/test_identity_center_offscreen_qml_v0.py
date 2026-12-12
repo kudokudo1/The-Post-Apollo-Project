@@ -936,7 +936,7 @@ class RealQtOrganizationsSettingsPaneSmoke(unittest.TestCase):
             self.assertEqual(QColor(button.property("selectedBorderColor")),
                              QColor("#d16041" if role == "danger" else "#c74ec7"), name)
             self.assertEqual(QColor(button.property("selectedFillColor")),
-                             QColor("#000000" if role == "danger" else "#f2be4e"), name)
+                             QColor("#1B0623" if role == "danger" else "#f2be4e"), name)
             self.assertEqual(QColor(button.property("selectedForegroundColor")),
                              QColor("#d16041" if role == "danger" else "#c74ec7"), name)
             self.assertEqual(QColor(button.property("pressedFillColor")),

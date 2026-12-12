@@ -133,7 +133,7 @@ Item {
         return true;
     }
     function stepSize(delta) {
-        if (!delta || sizeIndex < 0 || tesseract.descendantOpen) return false;
+        if (!delta || sizeIndex < 0) return false;
         const next = Math.max(0, Math.min(sizeOptions.length - 1,
                     sizeIndex + (delta > 0 ? 1 : -1)));
         return next !== sizeIndex && requestSize(sizeOptions[next].id);

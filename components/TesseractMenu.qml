@@ -11,6 +11,16 @@ SoulPopup {
     property real hostWidth: 0
     property real hostHeight: 0
     property bool descendantOpen: false
+    // Descendants share the first menu's scrollable coordinate space instead
+    // of recursively shrinking the available height. Their logical owner
+    // remains the Loader that created them.
+    property Item stackHost: null
+    property real stackHeight: 0
+    property int stackDepth: 0
+    readonly property real headerClearance: inset + headerHeight + bodyGap
+    readonly property real descendantExtent: nestedLoader.item
+        ? Math.max(nestedLoader.item.y + nestedLoader.item.height,
+                   nestedLoader.item.descendantExtent) : 0
     readonly property var surfaceSizes: [
         { id: "compact", label: "COMPACT" },
         { id: "expanded", label: "EXPANDED" },
@@ -56,8 +66,11 @@ SoulPopup {
     width: sizeLevel === 2 ? Math.max(0, hostWidth)
         : Math.max(0, Math.min(310, hostWidth - (hostWidth > 330 ? 20 : 0)))
     x: sizeLevel === 2 ? 0 : Math.max(0, hostWidth - width - (hostWidth > 330 ? 10 : 0))
-    fullTop: 0
-    maximumHeight: Math.max(0, hostHeight)
+    // All size modes preserve the owner header. Nested coordinates are
+    // absolute within the shared scroll content, not the shrinking parent.
+    fullTop: compactTop
+    y: Math.max(compactTop, sizeLevel === 2 ? fullTop : sizeLevel === 1 ? expandedTop : compactTop)
+    maximumHeight: Math.max(0, hostHeight - (stackHost ? 0 : fullTop))
     naturalHeight: 2 * inset + headerHeight + bodyGap + controls.implicitHeight
     minimumReadableHeight: naturalHeight
     onOpenChanged: {
@@ -75,29 +88,59 @@ SoulPopup {
         return true;
     }
 
-    // A separate layer inside the immediate surface, outside the body column.
-    // Loader has no explicit dimensions: the loaded item's own geometry wins.
+    // One scrolling viewport per open chain. Each subsequent Loader is
+    // visually mounted in its contentItem, but retains its immediate owner.
     property Item descendantLayer: Item {
         parent: root
-        // Explicit local geometry avoids resolving an anchor before the
-        // property-owned item has been attached to its visual parent.
         x: 0
-        y: 0
+        y: root.headerClearance
         width: root.width
-        height: root.height
+        height: Math.max(0, root.height - y)
+        visible: root.descendantOpen && !root.stackHost
         z: 500
+        Flickable {
+            id: stackViewport
+            objectName: "tesseractRecursiveViewport"
+            anchors.fill: parent
+            anchors.rightMargin: 18
+            clip: true
+            contentWidth: width
+            contentHeight: Math.max(height, root.descendantExtent)
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            onContentHeightChanged: {
+                // Reveal newly opened depth; earlier headers remain reachable
+                // using the persistent rail. Clamp on closure or resize.
+                contentY = Math.max(0, contentHeight - height);
+            }
+            onHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+        }
+        NeonScrollBar {
+            flickable: stackViewport
+            geometryMode: "box"
+            geometryHost: root.descendantLayer
+            visible: stackViewport.contentHeight > stackViewport.height
+            autoHide: false
+            railColor: Colors.cyan
+            handleColor: Colors.magenta
+            wheelEnabled: false
+        }
         Loader {
             id: nestedLoader
+            parent: root.stackHost ? root.stackHost : stackViewport.contentItem
+            z: root.stackDepth + 1
             active: root.visible && root.descendantOpen
             source: active ? Qt.resolvedUrl("TesseractMenu.qml") : ""
             onLoaded: {
                 const child = item;
                 child.widgetName = "TESSERACT";
-                child.hostWidth = Qt.binding(() => root.width);
-                child.hostHeight = Qt.binding(() => root.height);
-                child.compactTop = Qt.binding(() => root.height >= 360
-                    ? root.inset + root.headerHeight + root.bodyGap : 0);
-                child.expandedTop = 0;
+                child.stackHost = Qt.binding(() => root.stackHost ? root.stackHost : stackViewport.contentItem);
+                child.stackDepth = root.stackDepth + 1;
+                child.stackHeight = Qt.binding(() => root.stackHost ? root.stackHeight : stackViewport.height);
+                child.hostWidth = Qt.binding(() => root.stackHost ? root.hostWidth : stackViewport.width);
+                child.hostHeight = Qt.binding(() => Math.max(child.headerClearance + 64, child.stackHeight));
+                child.compactTop = Qt.binding(() => root.stackHost ? root.y + root.headerClearance : 0);
+                child.expandedTop = Qt.binding(() => child.compactTop);
                 child.sizeOptions = root.surfaceSizes;
                 child.currentSize = Qt.binding(() => root.surfaceSizes[root.sizeLevel].id);
                 child.contextActive = Qt.binding(() => root.visible);
@@ -214,7 +257,7 @@ SoulPopup {
                 SoulPopupText {
                     visible: help.informationOpen
                     width: parent.width
-                    text: "Slide to a fixed size. Left / right click or scroll the Tesseract to resize its owner. Middle click or hold left to open its management menu. Full fills the immediate containing surface."
+                    text: "Slide to a fixed size. Left / right click or scroll the Tesseract to resize its owner. Middle click or hold left to open its management menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
                     color: Colors.white
                     wrapMode: Text.Wrap
                     font.pixelSize: 11

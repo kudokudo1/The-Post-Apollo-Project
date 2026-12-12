@@ -1,0 +1,122 @@
+import QtQuick
+import "../components"
+import "../services/tomograph/SourceInventory.js" as Inventory
+
+SectionFrame {
+    id: root
+    property var catalog: []
+    property bool expanded: false
+    property string selectedDomain: ""
+    readonly property var audited: Inventory.audit()
+    readonly property var domains: Inventory.domainRows(audited,catalog)
+    readonly property var selectedGroup: domains.find(row=>row.domain===selectedDomain) || null
+    readonly property bool wideLayout: width>=420
+    implicitHeight: body.implicitHeight+16
+    inset: 8
+    fillColor: Colors.black
+    borderColor: Colors.cyan
+    Column {
+        id: body
+        width: parent.width
+        spacing: 9
+        GohuText {
+            width: parent.width
+            text: "SOURCE INVENTORY"
+            color: Colors.cyan
+            font.pixelSize: root.wideLayout?18:13
+        }
+        GohuText {
+            width: parent.width
+            text: root.audited.definitions+" QML definitions across "+root.domains.length+" source domains"
+            color: Colors.white
+            font.pixelSize: root.wideLayout?17:12
+            wrapMode: Text.Wrap
+        }
+        GohuText {
+            width: parent.width
+            text: "Audited revision "+root.audited.revision.slice(0,12)+". These are source files, not running services. Uncatalogued definitions have not been classified; some may be helpers or experimental code."
+            color: Colors.white
+            font.pixelSize: root.wideLayout?14:11
+            wrapMode: Text.Wrap
+        }
+        ActionButton {
+            width: parent.width
+            height: 32
+            label: root.expanded?"HIDE SOURCE DOMAINS":"INSPECT SOURCE DOMAINS"
+            accentColor: Colors.cyan
+            onLeftClicked: root.expanded=!root.expanded
+        }
+        Loader {
+            width: parent.width
+            active: root.expanded
+            visible: active
+            height: active && item ? item.implicitHeight : 0
+            sourceComponent: Column {
+                width: parent.width
+                spacing: 8
+                GohuText {
+                    width: parent.width
+                    text: "Catalogued / QML definitions"
+                    color: Colors.white
+                    font.pixelSize: 12
+                }
+                Repeater {
+                    model: root.domains
+                    delegate: Column {
+                        required property var modelData
+                        width: parent.width
+                        spacing: 4
+                        ActionButton {
+                            width: parent.width
+                            height: 30
+                            label: modelData.domain.toUpperCase()+"  "+modelData.registered+" / "+modelData.definitions
+                            selected: root.selectedDomain===modelData.domain
+                            accentColor: Colors.cyan
+                            onLeftClicked: root.selectedDomain=root.selectedDomain===modelData.domain?"":modelData.domain
+                        }
+                        Loader {
+                            width: parent.width
+                            active: root.selectedDomain===modelData.domain
+                            visible: active
+                            height: active && item ? item.implicitHeight : 0
+                            sourceComponent: Column {
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: root.selectedGroup ? root.selectedGroup.paths : []
+                                    delegate: Column {
+                                        required property var modelData
+                                        width: parent.width
+                                        spacing: 3
+                                        GohuText {
+                                            width: parent.width
+                                            text: modelData.path
+                                            color: Colors.white
+                                            font.pixelSize: 11
+                                            wrapMode: Text.WrapAnywhere
+                                        }
+                                        GohuText {
+                                            width: parent.width
+                                            text: modelData.catalogued?"CATALOGUED":"NOT CATALOGUED / NOT CLASSIFIED"
+                                            color: modelData.catalogued?Colors.cyan:Colors.white
+                                            font.pixelSize: 11
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                }
+                                GohuText {
+                                    width: parent.width
+                                    visible: root.selectedGroup && root.selectedGroup.definitions===0
+                                    text: "No QML definitions in this source domain. Non-QML files are not classified here."
+                                    color: Colors.white
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

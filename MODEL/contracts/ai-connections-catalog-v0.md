@@ -19,7 +19,7 @@ All six entries are HOLD, enabled=false, read-only intent. The names identify pr
 
 ## Candidate boundary
 
-Untrusted JSON bytes, maximum 4096 bytes, strict UTF-8, no duplicate keys or nonfinite constants, exact contract/capability/arguments fields. All caller-supplied identity, grant, session, purpose, audience, policy and scope overrides fail validation. No provider/model/session/connection is authenticated or inferred. A future authenticated host must supply admission separately and cannot rely on this fixture as an authorization engine.
+Untrusted JSON bytes, maximum 4096 bytes and eight nested JSON containers (counted outside strings before parsing), strict UTF-8, no duplicate keys or nonfinite constants, exact contract/capability/arguments fields. All caller-supplied identity, grant, session, purpose, audience, policy and scope overrides fail validation. No provider/model/session/connection is authenticated or inferred. A future authenticated host must supply admission separately and cannot rely on this fixture as an authorization engine.
 
 Internal inspect_request returns only a shape classification, not caller text or identifiers. decide returns the same detached object for every input: contract pa.ai-capability.v0, allowed false, status REFUSED. No lookup, side effect, I/O, source inspection or dispatch is implemented. Python module import may read normal interpreter modules; no application data access is intended. No claim of hostile process isolation or timing-side-channel resistance.
 
@@ -28,7 +28,7 @@ No changes to ConnectionsRegistry.qml, ConnectionsBrokerPolicy.js, existing coun
 ## Verification
 
 Run from a disposable checkout with Python 3: python3 -I -B tests/components/test_ai_capability_catalog.py.
-The dedicated workflow executes the offline suite. It covers detached catalog, all six syntactically valid requests still denied, exact schema and caller authority overrides, unknown effects, input bounds, duplicate/invalid frames and guarded application I/O. Tests do not contact clients, providers or the local notebook. CI and operator review are separate from production verification.
+The dedicated workflow executes the offline suite. It covers detached catalog, all six syntactically valid requests still denied, exact schema and caller authority overrides, unknown effects, input bounds, duplicate/invalid frames, explicit nesting limits with quoted delimiter regression, and guarded application I/O. Tests do not contact clients, providers or the local notebook. CI and operator review are separate from production verification.
 
 ## Next
 

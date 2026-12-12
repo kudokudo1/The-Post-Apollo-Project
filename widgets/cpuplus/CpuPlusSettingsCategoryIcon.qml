@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../../components"
 
 // Settings glyphs use geometry, not font fallback or sampled texture effects.
 // The fixed 24-unit artboard scales down on narrow buttons without changing

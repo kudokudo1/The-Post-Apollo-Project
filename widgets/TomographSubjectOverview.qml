@@ -48,7 +48,7 @@ Item {
                         width: parent.width
                         text: root.subject ? root.subject.detail : root.subjectId==="tomograph-self"
                             ? "Records reported service activity and measures selected diagnostic operations."
-                            : "A curated list of Post Apollo services. The full service population has not been audited."
+                            : "A curated list of monitored subjects. Open Source Inventory to inspect the audited source definitions and missing catalog coverage."
                         color: Colors.white
                         font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
@@ -62,6 +62,13 @@ Item {
                         wrapMode: Text.Wrap
                     }
                 }
+            }
+            Loader {
+                width: body.cardWidth
+                active: root.subjectId===""
+                visible: active
+                height: active && item ? item.implicitHeight : 0
+                sourceComponent: TomographSourceInventory { catalog: root.catalog }
             }
             SectionFrame {
                 width: body.cardWidth

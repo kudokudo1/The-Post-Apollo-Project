@@ -5,8 +5,8 @@ from PySide6.QtCore import QObject, Signal, Slot, Qt
 from TaskProjectDirectHostR3i import DirectHost
 
 class Bridge(QObject):
-    completed=Signal("QVariantMap")
-    delivered=Signal("QVariantMap")
+    completed=Signal(str)
+    delivered=Signal(str)
     def __init__(self,file,project):
         super().__init__()
         self.host=DirectHost(file,project)
@@ -31,9 +31,9 @@ class Bridge(QObject):
                 # A failed or interrupted edit must be reconciled, never replayed.
                 try:result["snapshot"]=self.snapshot()
                 except Exception:pass
-            self.delivered.emit(result)
+            self.delivered.emit(json.dumps(result,ensure_ascii=True,allow_nan=False))
         self.pool.submit(run)
-    @Slot("QVariantMap")
+    @Slot(str)
     def finish(self,result):
         self.pending=False
         if not self.closed:self.completed.emit(result)

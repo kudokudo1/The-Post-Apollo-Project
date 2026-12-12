@@ -65,6 +65,36 @@ class Activation(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     cursor.observe(self.identity)
 
+    def test_default_requires_explicit_capability(self):
+        state = {"name": None, "size": 24}
+        seat = {"name": "seat0", "cursor_theme": state}
+        for capability in (False, "true", True):
+            with patch.object(cursor, "ipc", return_value=[dict(seat, cursor_default_reset_supported=capability)]):
+                if capability is True:
+                    self.assertEqual(cursor.observe(self.identity), state)
+                else:
+                    with self.assertRaisesRegex(ValueError, "DEFAULT_CURSOR_RESET_REQUIRES_SWAYPX_UPDATE"):
+                        cursor.observe(self.identity)
+
+    def test_default_journal_roundtrip(self):
+        self.original = self.current = {"name": None, "size": 24}
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change):
+            self.run_action("apply", [self.review(), "48", "on"])
+            self.assertEqual(cursor.load_journal(self.journal)["original"], self.original)
+            self.run_action("restore", [self.review()])
+            self.assertEqual(self.current, self.original)
+            self.assertFalse(self.journal.exists())
+
+    def test_default_reset_command_and_capability_refusal(self):
+        default = {"name": None, "size": 24}
+        with patch.object(cursor, "observe", side_effect=[self.target, default]), patch.object(cursor, "seat_state", return_value=(self.target, True)), patch.object(cursor, "ipc", return_value=[{"success": True}]) as ipc:
+            cursor.set_cursor(self.identity, self.target, default)
+            ipc.assert_called_once_with(self.identity, ["seat", "seat0", "xcursor_theme_reset", "24"])
+        with patch.object(cursor, "observe", return_value=self.target), patch.object(cursor, "seat_state", return_value=(self.target, False)), patch.object(cursor, "ipc") as ipc:
+            with self.assertRaisesRegex(ValueError, "DEFAULT_CURSOR_RESET_REQUIRES_SWAYPX_UPDATE"):
+                cursor.set_cursor(self.identity, self.target, default)
+            ipc.assert_not_called()
+
     def test_actual_command_requires_matching_readback(self):
         with patch.object(cursor, "observe", side_effect=[self.original, self.target]), patch.object(cursor, "ipc", return_value=[{"success": True}]) as ipc:
             cursor.set_cursor(self.identity, self.original, self.target)

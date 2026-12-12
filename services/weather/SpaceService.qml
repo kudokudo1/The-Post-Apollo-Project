@@ -6,6 +6,32 @@ import "SpaceHistoryPolicy.js" as SpaceHistoryPolicy
 Scope {
     id: spaceService
 
+    // Fixed-size accounting of existing acquisition boundaries only.
+    readonly property string accountingLifetime: Date.now().toString()+":"+Math.random().toString(36)
+    function newAccounting() {
+        return {attempts:0,exits:0,zeroExits:0,nonzeroExits:0,streamCallbacks:0,handlerTimed:0,handlerMs:0,clockRejects:0};
+    }
+    property var acquisitionAccounting: ({kp:newAccounting(),solarWind:newAccounting(),magneticField:newAccounting(),solarFlux:newAccounting()})
+    function accountExit(key,code) {
+        const a=acquisitionAccounting[key];
+        a.exits++;
+        if(code===0)a.zeroExits++;else a.nonzeroExits++;
+    }
+    function accountStream(key,started,finished) {
+        const a=acquisitionAccounting[key];
+        a.streamCallbacks++;
+        const elapsed=finished-started;
+        if(!Number.isSafeInteger(elapsed)||elapsed<0){a.clockRejects++;return;}
+        a.handlerTimed++;
+        a.handlerMs+=elapsed;
+    }
+    function readAcquisitionAccounting() {
+        const paths={};
+        for(const key of ["kp","solarWind","magneticField","solarFlux"])
+            paths[key]=Object.assign({},acquisitionAccounting[key]);
+        return {lifetime:accountingLifetime,paths,kpRows:kpHistory.length};
+    }
+
     property var cacheStore: null
     property var historyStore: null
     property bool usingPersistentKpCache: false
@@ -188,11 +214,14 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                spaceService.parseKp(text);
+                const started=Date.now();
+                try { spaceService.parseKp(text); }
+                finally { spaceService.accountStream("kp",started,Date.now()); }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            spaceService.accountExit("kp",exitCode);
             if (exitCode !== 0) {
                 spaceService.kpErrorText = "Kp request failed";
             }
@@ -210,11 +239,14 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                spaceService.parseSolarWind(text);
+                const started=Date.now();
+                try { spaceService.parseSolarWind(text); }
+                finally { spaceService.accountStream("solarWind",started,Date.now()); }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            spaceService.accountExit("solarWind",exitCode);
             if (exitCode !== 0) {
                 spaceService.solarWindErrorText = "solar wind request failed";
             }
@@ -232,11 +264,14 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                spaceService.parseMagneticField(text);
+                const started=Date.now();
+                try { spaceService.parseMagneticField(text); }
+                finally { spaceService.accountStream("magneticField",started,Date.now()); }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            spaceService.accountExit("magneticField",exitCode);
             if (exitCode !== 0) {
                 spaceService.magneticFieldErrorText = "magnetic field request failed";
             }
@@ -254,11 +289,14 @@ Scope {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                spaceService.parseSolarFlux(text);
+                const started=Date.now();
+                try { spaceService.parseSolarFlux(text); }
+                finally { spaceService.accountStream("solarFlux",started,Date.now()); }
             }
         }
 
         onExited: function (exitCode, exitStatus) {
+            spaceService.accountExit("solarFlux",exitCode);
             if (exitCode !== 0) {
                 spaceService.solarFluxErrorText = "solar flux request failed";
             }
@@ -578,17 +616,25 @@ Scope {
     // ─────────────────────────────────────────────
 
     function refresh() {
-        if (!kpFetch.running)
+        if (!kpFetch.running) {
+            spaceService.acquisitionAccounting.kp.attempts++;
             kpFetch.running = true;
+        }
 
-        if (!solarWindFetch.running)
+        if (!solarWindFetch.running) {
+            spaceService.acquisitionAccounting.solarWind.attempts++;
             solarWindFetch.running = true;
+        }
 
-        if (!magneticFieldFetch.running)
+        if (!magneticFieldFetch.running) {
+            spaceService.acquisitionAccounting.magneticField.attempts++;
             magneticFieldFetch.running = true;
+        }
 
-        if (!solarFluxFetch.running)
+        if (!solarFluxFetch.running) {
+            spaceService.acquisitionAccounting.solarFlux.attempts++;
             solarFluxFetch.running = true;
+        }
     }
 
     // Refresh every five minutes.

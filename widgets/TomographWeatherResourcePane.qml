@@ -1,15 +1,18 @@
 import QtQuick
 import "../components"
-import "../services/tomograph/WeatherAccounting.js" as Accounting
+import "../services/tomograph/WeatherAccounting.js" as WeatherAccounting
+import "../services/tomograph/SpaceAccounting.js" as SpaceAccounting
 
 Item {
     id: root
     property var reader: null
+    property bool spaceView: false
+    readonly property var providerRows: spaceView ? [{id:"kp",label:"GEOMAGNETIC KP"},{id:"solarWind",label:"SOLAR WIND"},{id:"magneticField",label:"MAGNETIC FIELD"},{id:"solarFlux",label:"SOLAR RADIO FLUX"}] : [{id:"primary",label:"PRIMARY / WTTR"},{id:"fallback",label:"FALLBACK / OPEN-METEO"},{id:"airQuality",label:"AIR QUALITY / OPEN-METEO"}]
     property var latestReading: null
     property var savedReference: null
     property bool compareView: false
     readonly property var reading: latestReading ? latestReading.reading : null
-    readonly property var interval: Accounting.compare(savedReference,latestReading)
+    readonly property var interval: spaceView ? SpaceAccounting.compare(savedReference,latestReading) : WeatherAccounting.compare(savedReference,latestReading)
     signal captured(var snapshot)
     signal baselineRequested()
     signal clearRequested()
@@ -17,7 +20,8 @@ Item {
     readonly property bool wideLayout: width >= 760
     function refresh() {
         try {
-            const x=Accounting.normalize(typeof reader==="function"?reader():null);
+            const raw=typeof reader==="function"?reader():null;
+            const x=spaceView?SpaceAccounting.normalize(raw):WeatherAccounting.normalize(raw);
             if(!x) throw new Error("Invalid accounting");
             captured({atMs:Date.now(),reading:x});
             statusText="Captured "+new Date().toLocaleTimeString();
@@ -30,7 +34,7 @@ Item {
             id: body
             width: Math.max(0,parent.width-24)
             spacing: 10
-            GohuText { width: parent.width; text: "WEATHER SERVICE // PROVIDER WORK"; color: Colors.orange; font.pixelSize: root.wideLayout?18:13; wrapMode: Text.Wrap }
+            GohuText { width: parent.width; text: root.spaceView?"SPACE WEATHER // PROVIDER WORK":"WEATHER SERVICE // PROVIDER WORK"; color: Colors.orange; font.pixelSize: root.wideLayout?18:13; wrapMode: Text.Wrap }
             ActionButton { width: Math.min(parent.width,190); height: 32; label: "READ ACCOUNTING"; accentColor: Colors.orange; onLeftClicked: root.refresh() }
             Row {
                 width: Math.min(parent.width,420)
@@ -39,9 +43,9 @@ Item {
                 ActionButton { width: (parent.width-4)/2; height: 32; label: "COMPARE"; selected: root.compareView; accentColor: Colors.cyan; onLeftClicked: root.compareView=true }
             }
             GohuText { width: parent.width; text: root.statusText; color: Colors.white; font.pixelSize: 12 }
-            GohuText { width: parent.width; text: "Lifetime counters. Exit code zero is not proof of valid data. Accepted streams pass the existing context gate, not necessarily parsing. Handler duration includes synchronous parsing, publication and store requests, not deferred work or CPU time."; color: Colors.white; font.pixelSize: root.wideLayout?16:12; wrapMode: Text.Wrap }
+            GohuText { width: parent.width; text: "Lifetime counters. Exit code zero is not proof of valid data. "+(root.spaceView?"Stream callbacks do not establish successful parsing. ":"Accepted streams pass the existing context gate, not necessarily parsing. ")+"Handler duration includes synchronous parsing, publication and store requests, not deferred work or CPU time."; color: Colors.white; font.pixelSize: root.wideLayout?16:12; wrapMode: Text.Wrap }
             Repeater {
-                model: [{id:"primary",label:"PRIMARY / WTTR"},{id:"fallback",label:"FALLBACK / OPEN-METEO"},{id:"airQuality",label:"AIR QUALITY / OPEN-METEO"}]
+                model: root.providerRows
                 delegate: SectionFrame {
                     id: section
                     required property var modelData
@@ -63,7 +67,7 @@ Item {
                             columns: root.wideLayout?3:2
                             spacing: 8
                             Repeater {
-                                model: [["Attempts","attempts"],["Exit callbacks","exits"],["Zero exit code","zeroExits"],["Nonzero exit code","nonzeroExits"],["Stream callbacks","streamCallbacks"],["Context accepted","acceptedStreams"],["Context discarded","discardedStreams"],["Timed handlers","handlerTimed"],["Handler elapsed","handlerMs"],["Clock rejects","clockRejects"]]
+                                model: [["Attempts","attempts"],["Exit callbacks","exits"],["Zero exit code","zeroExits"],["Nonzero exit code","nonzeroExits"],["Stream callbacks","streamCallbacks"]].concat(root.spaceView?[]:[["Context accepted","acceptedStreams"],["Context discarded","discardedStreams"]],[["Timed handlers","handlerTimed"],["Handler elapsed","handlerMs"],["Clock rejects","clockRejects"]])
                                 delegate: Column {
                                     required property var modelData
                                     width: Math.max(0,(grid.width-grid.spacing*(grid.columns-1))/grid.columns)
@@ -87,9 +91,9 @@ Item {
                     id: retained
                     width: parent.width
                     spacing: 6
-                    GohuText { width: parent.width; text: "RETAINED FORECAST RECORDS"; color: Colors.magenta; font.pixelSize: 14; wrapMode: Text.Wrap }
+                    GohuText { width: parent.width; text: root.spaceView?"RETAINED KP RECORDS":"RETAINED FORECAST RECORDS"; color: Colors.magenta; font.pixelSize: 14; wrapMode: Text.Wrap }
                     Repeater {
-                        model: [["Hourly forecast","hourlyRows"],["Daily forecast","dailyRows"],["Air quality forecast","aqiRows"]]
+                        model: root.spaceView?[["Kp history rows","kpRows"]]:[["Hourly forecast","hourlyRows"],["Daily forecast","dailyRows"],["Air quality forecast","aqiRows"]]
                         delegate: GohuText {
                             required property var modelData
                             width: parent.width

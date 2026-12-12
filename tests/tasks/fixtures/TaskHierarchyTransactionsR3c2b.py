@@ -28,7 +28,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
         def title(value):
             check(type(value) is str and m10l._validator._text(value,160,True),"INVALID_TITLE")
             return value
-        if action=="move":
+        if action in ("move","moveDirect"):
             check(set(request)=={"action","id","parentId","position"} and ident in nodes,"INVALID_REQUEST")
             pid,kind=nodes[ident];local(pid)
             target=placements[ident];parent=request["parentId"];previous=target["parentId"]
@@ -36,7 +36,10 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
             if parent is not None:
                 check(parent in nodes and nodes[parent][0]==pid,"INVALID_PARENT")
                 check(not(kind=="bucket" and nodes[parent][1]=="task"),"BUCKET_UNDER_TASK")
-            if previous!=parent:
+            # Direct UI policy retains the original stored leaf completion bit.
+            # While children exist, completion is derived; when the last leaves,
+            # the original leaf bit becomes visible again. No extra write.
+            if previous!=parent and action=="move":
                 if parent is not None and nodes[parent][1]=="task":
                     check(bool(siblings(pid,parent)),"GROUP_CONVERSION_REVIEW")
                 if previous is not None and nodes[previous][1]=="task":

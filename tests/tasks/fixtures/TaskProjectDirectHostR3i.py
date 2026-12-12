@@ -79,7 +79,7 @@ class DirectHost:
             parent=target if zone=="inside" else nodes[target]["parent"]
             siblings=children(parent,ident)
             pos=len(siblings) if zone=="inside" else next(i for i,n in enumerate(siblings) if n["id"]==target)+(zone=="after")
-            result=bucket(self.file,revision,digest,{"action":"move","id":ident,"parentId":parent,"position":pos})
+            result=bucket(self.file,revision,digest,{"action":"moveDirect","id":ident,"parentId":parent,"position":pos})
         else:check(False,"UNSUPPORTED_COMMAND")
         confirmed=self.snapshot()
         check(confirmed["revision"]==revision+1 and confirmed["digest"]==result["digest"],"READBACK_MISMATCH")

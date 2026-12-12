@@ -378,6 +378,7 @@ Item {
             open: root.tesseractOpen
             contextActive: root.contextActive
             widgetName: root.widgetName
+            launchCenterX: header.x + cube.parent.x + cube.x + cube.width / 2
             hostWidth: root.width
             hostHeight: root.height
             compactTop: root.popupCompactTop

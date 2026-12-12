@@ -90,7 +90,14 @@ assert clock.count("color: clockButton.foregroundColor") == 3
 icon_start = clock.index("id: clockIcon\n")
 icon_end = clock.index("SafeDropShadow", icon_start)
 icon_region = clock[icon_start:icon_end]
-assert 'source: "../assets/time/clock-s14.svg"' in icon_region
+assert 'source: clockButton.open ? "../assets/time/clock-s14-open.svg"' in icon_region
+assert ': "../assets/time/clock-s14.svg"' in icon_region
+closed_svg = (ROOT / "assets/time/clock-s14.svg").read_text()
+open_svg = (ROOT / "assets/time/clock-s14-open.svg").read_text()
+expected_open_svg = closed_svg
+for original_color in ("#ffffff", "#22d3ee", "#ef53c8", "#ff9e25"):
+    expected_open_svg = expected_open_svg.replace(original_color, "#C74EC7")
+assert open_svg == expected_open_svg
 assert "width: 46" in icon_region and "height: 46" in icon_region
 assert "fillMode: Image.PreserveAspectFit" in icon_region
 assert "safeSource: clockIcon" in clock

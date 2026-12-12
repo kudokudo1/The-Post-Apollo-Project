@@ -105,6 +105,8 @@ Item {
         outlineOpen = false;
         navigation.flickable.cancelFlick();
         navigation.flickable.contentY = 0;
+        if (searchOpen) searchField.forceActiveFocus();
+        else searchField.focus = false;
     }
     function submitSearch() {
         const query = searchField.text.trim();
@@ -421,6 +423,11 @@ Item {
                 elide: Text.ElideRight
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 id: back
                 visible: !library.rules
                 width: 48
@@ -439,6 +446,11 @@ Item {
                 Accessible.name: "Soul // Document retrieval diagnostics"
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 id: refresh
                 width: 82
                 height: 32
@@ -469,6 +481,91 @@ Item {
             font.pixelSize: 10
             wrapMode: Text.Wrap
         }
+        // Full-width prompt uses Forest's focus/hover states and App Control's
+        // shared insertion cursor. No transport or automatic search on typing.
+        Row {
+            width: parent.width
+            height: 40
+            spacing: 6
+            visible: library.searchOpen
+            Rectangle {
+                id: searchPrompt
+                width: Math.max(0, parent.width - findButton.width - parent.spacing)
+                height: parent.height
+                color: Colors.dark
+                border.color: searchField.activeFocus ? Colors.magenta : searchHover.hovered ? Colors.orange : Colors.cyan
+                border.width: searchField.activeFocus ? 2 : 1
+                HoverHandler { id: searchHover; enabled: library.visible && library.searchOpen }
+                Item {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    clip: true
+                    TextInput {
+                        id: searchField
+                        objectName: "prismKnowledgeSearchPrompt"
+                        anchors.fill: parent
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Colors.magenta
+                        font.family: "GohuFont 11 Nerd Font Mono"
+                        font.pixelSize: 16
+                        selectionColor: Colors.yellow
+                        selectedTextColor: Colors.black
+                        maximumLength: 120
+                        clip: true
+                        selectByMouse: true
+                        enabled: library.visible && library.searchOpen && !library.busy
+                        cursorVisible: activeFocus
+                        cursorDelegate: Item { width: 0; height: 0; visible: false }
+                        onAccepted: library.submitSearch()
+                        Accessible.name: "Local document search query"
+                    }
+                    SafeDropShadow {
+                        anchors.fill: searchField
+                        safeSource: searchField
+                        requestedVisible: library.visible && library.searchOpen && searchField.text.length > 0
+                        horizontalOffset: 0; verticalOffset: 0
+                        radius: 7; samples: 9
+                        color: Colors.magenta; opacity: 0.30
+                        transparentBorder: true
+                    }
+                    GohuText {
+                        anchors.fill: searchField
+                        verticalAlignment: Text.AlignVCenter
+                        visible: searchField.text.length === 0 && !searchField.activeFocus
+                        text: "SEARCH DOCUMENT TEXT..."
+                        color: Colors.magenta
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                    AnimatedTextCursor { input: searchField }
+                }
+            }
+            ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
+                id: findButton
+                width: 58; height: parent.height
+                label: "FIND"
+                available: !library.busy && searchField.text.trim().length > 0
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.submitSearch()
+            }
+        }
+        GohuText {
+            width: parent.width
+            visible: library.searchOpen
+            text: (library.rules ? "SYNTAGMA" : "SOUL") + " // DOCUMENT TEXT ONLY"
+            color: Colors.cyan
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
+        }
+        GohuText {
+            width: parent.width; visible: library.searchOpen
+            text: library.searchStatus; color: Colors.orange; font.pixelSize: 10; wrapMode: Text.Wrap
+        }
         Rectangle { width: parent.width; height: 1; color: Colors.cyan }
     }
     NeonScrollPaneV2 {
@@ -485,6 +582,11 @@ Item {
             width: Math.max(0, navigation.width - navigation.contentGutter)
             spacing: 6
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width; height: 32
                 label: library.assetsOpen ? "DOCUMENTS" : "VISUAL ASSETS"
                 accentColor: Colors.magenta; enabled: !library.busy
@@ -494,6 +596,11 @@ Item {
             Repeater {
                 model: library.assetsOpen ? library.assets : []
                 delegate: ActionButton {
+                    contentGlowEnabled: true
+                    contentGlowIdleOpacity: 0.70
+                    contentGlowHoverOpacity: 0.85
+                    contentGlowRadius: 7
+                    contentGlowSamples: 9
                     required property var modelData
                     width: choices.width; height: 40
                     label: modelData.path.split("/").pop()
@@ -505,6 +612,11 @@ Item {
                 }
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width; height: 32
                 visible: !library.assetsOpen && library.catalog.length > 0
                 label: library.referenceOpen ? "DOCUMENTS" : "REFERENCE"
@@ -526,6 +638,11 @@ Item {
                 }
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width; height: 32
                 visible: library.referenceOpen
                 label: "SELECT TO COPY"; labelPixelSize: 10
@@ -534,6 +651,11 @@ Item {
                 onLeftClicked: library.selectReferenceText()
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width; height: 32
                 visible: library.referenceOpen
                 label: "OPEN REFERENCE"; labelPixelSize: 10
@@ -546,6 +668,11 @@ Item {
                 text: library.referenceStatus; color: Colors.orange; font.pixelSize: 10; wrapMode: Text.Wrap
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width; height: 32
                 visible: !library.assetsOpen && !library.referenceOpen && library.catalog.length > 0
                 label: library.searchOpen ? "DOCUMENTS" : "SEARCH"
@@ -554,34 +681,14 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: library.toggleSearch()
             }
-            Rectangle {
-                width: choices.width; height: 32
-                visible: library.searchOpen
-                color: Colors.dark; border.color: Colors.cyan
-                TextInput {
-                    id: searchField
-                    anchors.fill: parent; anchors.margins: 4
-                    color: Colors.white; font.family: "GohuFont 11 Nerd Font Mono"; font.pixelSize: 12
-                    maximumLength: 120; clip: true; selectByMouse: true
-                    enabled: !library.busy
-                    onAccepted: library.submitSearch()
-                    Accessible.name: "Local document search query"
-                }
-            }
-            ActionButton {
-                width: choices.width; height: 30
-                visible: library.searchOpen
-                label: "FIND"; enabled: !library.busy && searchField.text.trim().length > 0
-                acceptedButtons: Qt.LeftButton
-                onLeftClicked: library.submitSearch()
-            }
-            GohuText {
-                width: choices.width; visible: library.searchOpen
-                text: library.searchStatus; color: Colors.orange; font.pixelSize: 10; wrapMode: Text.Wrap
-            }
             Repeater {
                 model: library.searchOpen ? library.searchResults : []
                 delegate: ActionButton {
+                    contentGlowEnabled: true
+                    contentGlowIdleOpacity: 0.70
+                    contentGlowHoverOpacity: 0.85
+                    contentGlowRadius: 7
+                    contentGlowSamples: 9
                     required property var modelData
                     width: choices.width; height: 56
                     label: modelData.id.split("/").pop() + ":" + modelData.line + "\n" + modelData.excerpt.replace(/</g, "‹").replace(/>/g, "›")
@@ -592,6 +699,11 @@ Item {
                 }
             }
             ActionButton {
+                contentGlowEnabled: true
+                contentGlowIdleOpacity: 0.70
+                contentGlowHoverOpacity: 0.85
+                contentGlowRadius: 7
+                contentGlowSamples: 9
                 width: choices.width
                 height: 32
                 visible: !library.referenceOpen && !library.searchOpen && library.selectedId !== "" && library.integrity === "VERIFIED BY SNAPSHOT READER"
@@ -614,6 +726,11 @@ Item {
             Repeater {
                 model: library.outlineOpen ? library.documentOutline.rows : []
                 delegate: ActionButton {
+                    contentGlowEnabled: true
+                    contentGlowIdleOpacity: 0.70
+                    contentGlowHoverOpacity: 0.85
+                    contentGlowRadius: 7
+                    contentGlowSamples: 9
                     required property var modelData
                     x: Math.min(30, modelData.depth * 6)
                     width: Math.max(0, choices.width - x)
@@ -631,6 +748,11 @@ Item {
             Repeater {
                 model: library.assetsOpen || library.outlineOpen || library.searchOpen || library.referenceOpen ? [] : library.documents
                 delegate: ActionButton {
+                    contentGlowEnabled: true
+                    contentGlowIdleOpacity: 0.70
+                    contentGlowHoverOpacity: 0.85
+                    contentGlowRadius: 7
+                    contentGlowSamples: 9
                     required property var modelData
                     width: choices.width
                     height: 40
@@ -684,6 +806,11 @@ Item {
                 spacing: 4
                 visible: library.integrity === "VERIFIED BY SNAPSHOT READER" && library.selectedId !== ""
                 ActionButton {
+                    contentGlowEnabled: true
+                    contentGlowIdleOpacity: 0.70
+                    contentGlowHoverOpacity: 0.85
+                    contentGlowRadius: 7
+                    contentGlowSamples: 9
                     width: Math.min(100, parent.width)
                     height: parent.height
                     label: library.rawSource ? "FORMATTED" : "RAW SOURCE"

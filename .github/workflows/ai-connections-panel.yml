@@ -1,0 +1,27 @@
+name: AI Connections III.3 passive panel
+on:
+  pull_request:
+    paths:
+      - 'widgets/cpuplus/CpuPlusSettings*Connections*Pane.qml'
+      - 'widgets/CpuPlusW.qml'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/test_ai_connections_panel.py'
+      - '.github/workflows/ai-connections-panel.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'widgets/cpuplus/CpuPlusSettings*Connections*Pane.qml'
+      - 'widgets/CpuPlusW.qml'
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/test_ai_connections_panel.py'
+      - '.github/workflows/ai-connections-panel.yml'
+permissions:
+  contents: read
+jobs:
+  passive-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Passive selection and catalog parity
+        run: python3 -I -B tests/components/test_ai_connections_panel.py

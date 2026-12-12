@@ -11,7 +11,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import uuid
 import zipfile
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
@@ -184,15 +183,19 @@ def package(icons, original, size, animated):
         paths = [Path(os.path.expanduser(p)).resolve()
                  for p in configured.split(":") if p]
         require(icons.resolve() in paths, "CURSOR_PATH_EXCLUDES_USER_ICONS")
-    require(sum(1 for p in icons.iterdir() if p.name.startswith(PREFIX)) < 16,
-            "CURSOR_PACKAGE_LIMIT")
-    name = PREFIX + uuid.uuid4().hex
+    installer = bundle_installer()
+    fallback = original["name"] or "default"
+    name = installer.package_name(fallback, size, animated)
+    output = icons / name
+    # The cap bounds new allocations only. Existing verified variants remain usable.
+    if not output.exists() and not output.is_symlink():
+        require(sum(1 for p in icons.iterdir() if p.name.startswith(PREFIX)) < 16,
+                "CURSOR_PACKAGE_LIMIT")
     spec = importlib.util.spec_from_file_location(
         "soul_theme", Path(__file__).with_name("SoulCursorTheme.py"))
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
-    installer = bundle_installer()
-    installer.install(icons / name, original["name"] or "default", size, animated, builder)
+    installer.install(output, fallback, size, animated, builder, reuse=True)
     return {"name": name, "size": size}
 
 
@@ -226,7 +229,11 @@ def operate(action, args, identity, journal, icons):
         require(observe(identity) == current, "STALE_CURSOR_STATE")
         committed = {"version": 1, "session": identity,
                      "original": original, "target": target}
-        if saved is None:
+        if saved is not None and target == current:
+            # Same verified package: no compositor write. Normalize any pending journal.
+            if saved != committed:
+                replace_journal(journal, saved, committed)
+        elif saved is None:
             save_journal(journal, committed)
             set_cursor(identity, current, target)
         else:

@@ -152,6 +152,27 @@ def safe_file(path: Path):
             "UNTRUSTED_QUEUE_FILE")
 
 
+def enable_wal(conn: sqlite3.Connection) -> None:
+    # Concurrent first-open journal conversion can return SQLITE_BUSY
+    # immediately, even with busy_timeout configured. Retry ONLY this
+    # pre-transaction initialization, never a queue mutation.
+    deadline = time.monotonic() + 5.0
+    while True:
+        try:
+            mode = conn.execute("PRAGMA journal_mode=WAL").fetchone()
+            require(mode is not None and mode[0].lower() == "wal",
+                    "QUEUE_STORAGE_UNAVAILABLE")
+            return
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            remaining = deadline - time.monotonic()
+            if (code is None or (code & 0xff) not in
+                    (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                    or remaining <= 0):
+                raise
+            time.sleep(min(0.025, remaining))
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     require(db_path.is_absolute() and db_path.suffix == ".sqlite3",
             "INVALID_QUEUE_PATH")
@@ -161,12 +182,13 @@ def connect(db_path: Path) -> sqlite3.Connection:
     for suffix in ("", "-wal", "-shm", "-journal"):
         safe_file(Path(str(db_path) + suffix))
     os.umask(0o077)
+    conn = None
     try:
         conn = sqlite3.connect(str(db_path), timeout=5, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA busy_timeout=5000")
         conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA journal_mode=WAL")
+        enable_wal(conn)
         conn.execute("PRAGMA synchronous=FULL")
         # Every process must recheck schema under ONE database-wide write
         # transaction. A pre-lock version read races other initializers.
@@ -227,7 +249,13 @@ def connect(db_path: Path) -> sqlite3.Connection:
         safe_file(db_path)
         return conn
     except (sqlite3.Error, OSError):
+        if conn is not None:
+            conn.close()
         raise Refused("QUEUE_STORAGE_UNAVAILABLE") from None
+    except BaseException:
+        if conn is not None:
+            conn.close()
+        raise
 
 
 def history_problems(conn: sqlite3.Connection) -> list[dict]:

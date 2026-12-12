@@ -14,7 +14,9 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "services/publisher/PublisherQueueCli.py"
@@ -170,13 +172,55 @@ class QueueP14Tests(unittest.TestCase):
         self.assertEqual(result.stderr,"")
 
     def test_sqlite_concurrent_repeat_intent(self):
-        def repeat(_):
-            return self.call("schedule")
-        with ThreadPoolExecutor(max_workers=4) as workers:
-            results = list(workers.map(repeat,range(8)))
-        self.assertTrue(all(v["ok"] for v in results))
-        self.assertEqual(len({v["id"] for v in results}),1)
-        self.assertEqual(len(self.call("status")["jobs"]),1)
+        # Exercise a fresh database on every trial, with synchronized first
+        # opens. Do not pre-initialize WAL or retry the schedule operation.
+        for trial in range(12):
+            with self.subTest(trial=trial):
+                self.db = Path(self.temp.name) / f"concurrent-{trial}.sqlite3"
+                barrier = threading.Barrier(4)
+                def repeat(index):
+                    if index < 4:
+                        barrier.wait(timeout=5)
+                    return self.call("schedule")
+                with ThreadPoolExecutor(max_workers=4) as workers:
+                    results = list(workers.map(repeat,range(8)))
+                self.assertTrue(all(v["ok"] for v in results))
+                self.assertEqual(len({v["id"] for v in results}),1)
+                self.assertEqual(sum(not v["idempotent"] for v in results),1)
+                self.assertEqual(len(self.call("status")["jobs"]),1)
+                with sqlite3.connect(self.db) as conn:
+                    self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+                    self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],2)
+                    self.assertEqual(conn.execute("SELECT COUNT(*) FROM queue_events").fetchone()[0],1)
+
+    def test_wal_retries_only_lock_errors(self):
+        class Peer:
+            def __init__(self, code):
+                self.code = code
+                self.calls = 0
+            def execute(self, statement):
+                assert statement == "PRAGMA journal_mode=WAL"
+                self.calls += 1
+                if self.calls == 1:
+                    err = sqlite3.OperationalError("synthetic")
+                    err.sqlite_errorcode = self.code
+                    raise err
+                return self
+            def fetchone(self):
+                return ("wal",)
+        for code in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+            peer = Peer(code)
+            queue.enable_wal(peer)
+            self.assertEqual(peer.calls,2)
+        peer = Peer(sqlite3.SQLITE_READONLY)
+        with self.assertRaises(sqlite3.OperationalError):
+            queue.enable_wal(peer)
+        self.assertEqual(peer.calls,1)
+        peer = Peer(sqlite3.SQLITE_BUSY)
+        with patch.object(queue.time,"monotonic",side_effect=[0,5]):
+            with self.assertRaises(sqlite3.OperationalError):
+                queue.enable_wal(peer)
+        self.assertEqual(peer.calls,1)
 
     def test_headless_watch_marks_due_without_social_window(self):
         # A fake past due timestamp represents the scheduler waking after an

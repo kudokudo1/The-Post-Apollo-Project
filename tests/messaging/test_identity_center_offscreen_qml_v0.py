@@ -929,12 +929,16 @@ class RealQtOrganizationsSettingsPaneSmoke(unittest.TestCase):
             self.assertEqual(button.property("height"), height, name)
             self.assertEqual(QColor(button.property("idleBorderColor")),
                              QColor(accent), name)
+            # The shared red action recipe is deliberately separate from
+            # ordinary selected controls (35d1d3f6). This local wrapper
+            # inherits it; it does not override the selected face.
+            self.assertEqual(button.property("redActionFace"), role == "danger", name)
             self.assertEqual(QColor(button.property("selectedBorderColor")),
-                             QColor("#c74ec7"), name)
+                             QColor("#d16041" if role == "danger" else "#c74ec7"), name)
             self.assertEqual(QColor(button.property("selectedFillColor")),
-                             QColor("#f2be4e"), name)
+                             QColor("#1B0623" if role == "danger" else "#f2be4e"), name)
             self.assertEqual(QColor(button.property("selectedForegroundColor")),
-                             QColor("#c74ec7"), name)
+                             QColor("#d16041" if role == "danger" else "#c74ec7"), name)
             self.assertEqual(QColor(button.property("pressedFillColor")),
                              QColor("#d16041") if role == "danger"
                              else QColor("#c74ec7"), name)

@@ -40,9 +40,20 @@ class SocialUserSettingsRailContracts(unittest.TestCase):
         self.assertIn("anchors.bottom: parent.bottom", SELECTOR[footer:footer + 220])
         self.assertIn('label: "USER // SETTINGS"', SELECTOR[footer:footer + 480])
         self.assertIn(
-            "onTriggered: appSelector.settingsOpen = !appSelector.settingsOpen",
+            'onTriggered: appSelector.toggleCompanion("settings")',
             SELECTOR[footer:footer + 550],
         )
+        start = SELECTOR.index("function toggleCompanion(name)")
+        end = SELECTOR.index("// P1 Publisher", start)
+        toggle = SELECTOR[start:end]
+        self.assertIn("companionTransitionGuard(function()", toggle)
+        self.assertIn("})) return;", toggle)
+        self.assertIn('if (name==="settings")', toggle)
+        self.assertIn("appSelector.settingsOpen = !appSelector.settingsOpen;", toggle)
+        self.assertLess(toggle.index("companionTransitionGuard(function()"),
+                        toggle.index("appSelector.settingsOpen ="))
+        self.assertNotIn("appActivated", toggle)
+        self.assertIn("companionTransitionGuard: function(action) { return messagingWindow.afterHeader(action); }", HOST)
         self.assertNotIn("appSelector.appActivated", SELECTOR[footer:footer + 600])
         self.assertIn("visible: true", SELECTOR)
         self.assertIn("enabled: !appSelector.settingsOpen", SELECTOR)

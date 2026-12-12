@@ -1004,5 +1004,28 @@ class LiveHeaderLaneTests(LiveOwnedLegacyTests):
         self.assertIsNone(b.live_header_transport)
 
 
+class LiveHeaderQmlContracts(unittest.TestCase):
+    def test_production_activation_uses_existing_helper_and_opt_in(self):
+        q=(ROOT/"widgets/messanger/MessagingW.qml").read_text()
+        self.assertIn('POST_APOLLO_SOCIAL_HEADER',q)
+        self.assertIn('packet.event === "headerOwnerReply"',q)
+        self.assertIn('headerOwner.reply(packet)',q)
+        self.assertIn('headerOwner.begin(s)',q)
+        self.assertIn('headerOwner.requestHeartbeat()',q)
+        self.assertIn('headerOwner.layout.state === "V2"',q)
+        self.assertIn('if (headerBusy) return;',q)
+        self.assertIn('messagingWindow.externalHeaderVisible ? 56 : 0',q)
+        self.assertNotIn('"--owner-session"',q)
+    def test_context_actions_defer_before_mutation(self):
+        q=(ROOT/"widgets/messanger/MessagingW.qml").read_text()
+        selector=(ROOT/"widgets/messanger/AppSelector.qml").read_text()
+        self.assertIn('if (afterHeader(function() { messagingWindow.activateApp',q)
+        self.assertIn('function requestSocialClose()',q)
+        self.assertIn('headerOwner.leave()',q)
+        self.assertIn('companionTransitionGuard(function()',selector)
+        for name in ("settings","phone","publisher"):
+            self.assertIn('onTriggered: appSelector.toggleCompanion("'+name+'")',selector)
+
+
 if __name__=="__main__":
     unittest.main()

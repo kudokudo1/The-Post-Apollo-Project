@@ -107,6 +107,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.rightMargin: 20
         clip: true
+        onHeightChanged: Qt.callLater(root.revealSelection)
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         model: root.visibleRows

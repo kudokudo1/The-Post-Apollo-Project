@@ -130,7 +130,7 @@ PanelWindow {
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
     readonly property int targetWidth: chassisLevel === "compact" ? 560 : chassisLevel === "expanded" ? 800 : viewportWidth
     readonly property int targetHeight: chassisLevel === "compact" ? 460 : chassisLevel === "expanded" ? 720 : viewportHeight
-    readonly property var catalogRows: Catalog.entries()
+    readonly property var catalogRows: Catalog.orderedEntries(Catalog.entries())
     property string voiceState: ""
     property var voiceBusy: null
     property var killEnabled: null
@@ -389,14 +389,14 @@ PanelWindow {
                 height: 48
                 spacing: 5
                 Repeater {
-                    model: [{label:"SERVICES",icon:"▣"},{label:"ACTIVITY",icon:"∿"},{label:"RESOURCES",icon:"▤"}]
+                    model: [{label:"OVERVIEW",icon:"▣"},{label:"ACTIVITY",icon:"∿"},{label:"RESOURCES",icon:"▤"}]
                     delegate: ModeButton {
                         required property var modelData
                         width: Math.max(0,(modeRail.width-10)/3)
                         height: modeRail.height
                         iconText: modelData.icon
                         labelText: modelData.label
-                        selected: modelData.label === (root.historyView ? "ACTIVITY" : root.resourcesView ? "RESOURCES" : "SERVICES")
+                        selected: modelData.label === (root.historyView ? "ACTIVITY" : root.resourcesView ? "RESOURCES" : "OVERVIEW")
                         onTriggered: root.chooseMode(modelData.label)
                     }
                 }
@@ -416,7 +416,7 @@ PanelWindow {
                     id: subjectHeader
                     width: parent.width
                     height: 20
-                    text: "SUBJECTS"
+                    text: "SUBJECTS ("+root.catalogRows.length+")"
                     color: Colors.magenta
                     font.pixelSize: 12
                 }
@@ -434,7 +434,7 @@ PanelWindow {
                             delegate: ActionButton {
                                 required property var modelData
                                 width: subjectList.width
-                                height: 30
+                                height: 34
                                 label: modelData.label
                                 accentColor: Colors.magenta
                                 selected: root.selectedServiceId === modelData.id
@@ -504,8 +504,8 @@ PanelWindow {
                     GohuText {
                         width: parent.width
                         visible: root.resourcesView && root.selectedServiceId !== "kill-store" && root.selectedServiceId !== "tomograph-self" && root.selectedServiceId !== "process-telemetry"
-                        text: root.selectedServiceId === "" ? "Select Kill Store, Process Telemetry or Tomograph for structural accounting." : "RESOURCE ACCOUNTING // NOT CONNECTED"
-                        color: Colors.yellow
+                        text: root.selectedServiceId === "" ? "Select a subject with resource accounting: Kill Store, Process Telemetry or Tomograph." : "Resource measurements have not been connected for this subject. This does not mean the service uses no resources."
+                        color: Colors.white
                         wrapMode: Text.Wrap
                     }
             Loader {
@@ -622,60 +622,17 @@ PanelWindow {
                 }
             }
 
-                    NeonScrollPaneV2 {
-                        id: detailPane
+                    Loader {
                         anchors.fill: parent
-                        visible: !root.historyView && !root.resourcesView
-                        contentExtent: detailContent.implicitHeight
-                        Column {
-                            id: detailContent
-                            width: Math.max(0,parent.width-22)
-                            spacing: 8
-                            GohuText {
-                                width: parent.width
-                                visible: !root.selectedService
-                                text: root.selectedServiceId === "" ? root.catalogRows.length + " SOURCE RECORDS // PARTIAL INVENTORY" : "SESSION-LOCAL OBSERVATION HISTORY"
-                                color: Colors.cyan
-                                wrapMode: Text.Wrap
-                            }
-                            GohuText {
-                                width: parent.width
-                                visible: !root.selectedService
-                                text: root.historyCount + " / 256 retained events"
-                                color: Colors.magenta
-                                wrapMode: Text.Wrap
-                            }
-                            Repeater {
-                                model: root.selectedService ? root.observationText(root.selectedService).split("\n").concat([
-                                    "DOMAIN // " + root.selectedService.domain,
-                                    "KIND // " + root.selectedService.kind,
-                                    "OWNER // " + root.selectedService.owner,
-                                    "DETAIL // " + root.selectedService.detail,
-                                    "RELATIONSHIPS // " + Catalog.relationshipText(root.selectedService),
-                                    "SOURCE // " + root.selectedService.source,
-                                    "RESOURCE ACCOUNTING // " + (Catalog.evidenceLinks(root.selectedService.id).resource || "NOT CONNECTED")
-                                ]) : []
-                                delegate: Column {
-                                    required property string modelData
-                                    width: detailContent.width
-                                    spacing: 3
-                                    GohuText {
-                                        width: parent.width
-                                        text: modelData.split(" // ")[0]
-                                        color: Colors.magenta
-                                        font.pixelSize: 11
-                                        wrapMode: Text.Wrap
-                                    }
-                                    GohuText {
-                                        width: parent.width
-                                        text: modelData.split(" // ").slice(1).join(" // ")
-                                        color: Colors.cyan
-                                        font.pixelSize: 12
-                                        wrapMode: Text.Wrap
-                                    }
-                                    Rectangle { width: parent.width; height: 1; color: Colors.dark }
-                                }
-                            }
+                        active: root.menuOpen && !root.historyView && !root.resourcesView
+                        visible: active
+                        sourceComponent: TomographSubjectOverview {
+                            subjectId: root.selectedServiceId
+                            subject: root.selectedService
+                            catalog: root.catalogRows
+                            observationText: root.selectedService ? root.observationText(root.selectedService) : ""
+                            retainedEvents: root.historyCount
+                            onInstrumentRequested: function(mode) { root.chooseMode(mode) }
                         }
                     }
                 }

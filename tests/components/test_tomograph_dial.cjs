@@ -525,3 +525,22 @@ test("TM7l self interval compares resident owner snapshots without inventing mea
     assert.match(owner,/onSelfBaselineRequested: root\.selfIntervalBaseline=root\.selfIntervalCurrent/);
     assert.match(owner,/onSelfBaselineCleared: root\.selfIntervalBaseline=null/);
 });
+
+test("GUI7 curated inventory is sorted and coverage never implies complete discovery",()=>{
+    const context=vm.createContext({});
+    vm.runInContext(read("services/tomograph/ServiceCatalog.js"),context);
+    const original=context.entries();
+    const sorted=context.orderedEntries(original);
+    assert.equal(sorted.length,original.length);
+    assert.equal(sorted[0].label,"Alarm Service");
+    assert.equal(original[0].label,"Hyper Voice");
+    const totals=context.coverageSummary(sorted);
+    assert.equal(totals.catalogued,15);
+    assert.equal(totals.activity,15);
+    assert.equal(totals.resources,2);
+    assert.equal(totals.comparison,1);
+    assert.equal(totals.totalServices,null);
+    assert.equal(context.coverage("tomograph-self").comparison,true);
+    assert.equal(context.coverage("sound-library-service").resources,false);
+    assert.match(read("widgets/TomographW.qml"),/sourceComponent: TomographSubjectOverview/);
+});

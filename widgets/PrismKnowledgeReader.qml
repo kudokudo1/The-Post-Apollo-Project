@@ -19,6 +19,43 @@ Item {
         : homeDirectory.startsWith("/") ? homeDirectory + "/.local/share" : ""
     readonly property string snapshotPath: dataHome ? dataHome + "/quickshell/knowledge-snapshot" : ""
     property var catalog: []
+    property bool assetsOpen: false
+    property var assets: []
+    property var selectedAsset: null
+    property var assetReceipt: null
+    readonly property string assetScope: rules ? "rules" : "soul"
+    readonly property string assetSource: visible && assetsOpen && assetReceipt && integrity === "VERIFIED SVG BY SNAPSHOT READER"
+        ? "data:image/svg+xml;base64," + assetReceipt.base64 : ""
+    function clearAsset() { selectedAsset = null; assetReceipt = null; }
+    function toggleAssets() {
+        if (!visible || busy || worker.running) return;
+        rememberPosition();
+        ++readingEpoch;
+        clearAsset();
+        assetsOpen = !assetsOpen;
+        assets = [];
+        outlineOpen = false; referenceOpen = false; searchOpen = false;
+        body = ""; selectedId = ""; revision = ""; rawSource = false; referenceLine = 0;
+        integrity = "NOT CHECKED";
+        navigation.flickable.cancelFlick(); navigation.flickable.contentY = 0;
+        if (assetsOpen) start("assets", ["--scope", assetScope]);
+        else status = "SELECT A DOCUMENT";
+    }
+    function openAsset(row) {
+        if (!assetsOpen || busy || worker.running || !assets.some(a => a.id === row.id && a.revision === row.revision && a.blob === row.blob)) return;
+        clearAsset();
+        selectedAsset = row; selectedId = row.id; revision = row.revision;
+        start("asset", ["--snapshot", snapshotPath, "--scope", assetScope, row.id, row.revision, row.blob]);
+    }
+    function validAssetReceipt(reply) {
+        return selectedAsset && reply && reply.kind === "knowledge-svg-v1" && reply.id === selectedAsset.id && reply.revision === selectedAsset.revision && reply.blob === selectedAsset.blob
+            && Number.isInteger(reply.bytes) && reply.bytes >= 1 && reply.bytes <= 65536
+            && Number.isInteger(reply.width) && reply.width >= 1 && reply.width <= 2048
+            && Number.isInteger(reply.height) && reply.height >= 1 && reply.height <= 2048
+            && typeof reply.base64 === "string" && reply.base64.length === 4 * Math.ceil(reply.bytes / 3)
+            && /^[A-Za-z0-9+/]+={0,2}$/.test(reply.base64)
+            && (reply.base64.endsWith("==") ? 2 : reply.base64.endsWith("=") ? 1 : 0) === (3 - reply.bytes % 3) % 3;
+    }
     property string selectedId: ""
     property string revision: ""
     property string body: ""
@@ -194,7 +231,7 @@ Item {
     })
     function start(op, args) {
         if (!visible || busy || worker.running) return;
-        if ((op === "read" || op === "search") && !snapshotPath) {
+        if ((op === "read" || op === "search" || op === "asset") && !snapshotPath) {
             lastOperation = op.toUpperCase(); lastResult = "FAILED";
             if (op === "search") searchStatus = "LOCAL STORAGE PATH UNAVAILABLE";
             integrity = "NOT CHECKED"; receivedBytes = 0;
@@ -216,7 +253,7 @@ Item {
         lastResult = "RUNNING";
         resolvedPath = snapshotPath;
         integrity = "NOT CHECKED";
-        status = op === "search" ? "SEARCHING LOCAL SNAPSHOT" : "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
+        status = op === "assets" ? "LOADING SVG INDEX" : op === "asset" ? "VERIFYING LOCAL SVG" : op === "search" ? "SEARCHING LOCAL SNAPSHOT" : "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
         deadline.restart();
         worker.exec({command: ["/usr/bin/python3", "-I", "-B",
             Quickshell.shellPath("services/knowledge/snapshot.py"), op].concat(args)});
@@ -244,16 +281,30 @@ Item {
         receivedBytes = byteCount(output);
         if (!visible || discarded) { output = ""; lastResult = "DISCARDED"; return; }
         if (exitCode !== 0) {
+            if (op === "asset" || op === "assets") clearAsset();
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
             if (referenceOpen && op === "read") referenceStatus = "REFERENCE READ FAILED // VERIFY SNAPSHOT";
             pendingSearchLine = 0;
             lastResult = "FAILED";
-            status = op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
+            status = op === "asset" || op === "assets" ? "SVG UNAVAILABLE // VERIFY SNAPSHOT" : op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
             output = "";
             return;
         }
-        if (op === "list") {
+        if (op === "assets") {
+            try {
+                const parsed = JSON.parse(output);
+                if (!Array.isArray(parsed) || parsed.length > 64 || !parsed.every(a => a && a.kind === "asset" && a.classification === "presentation" && typeof a.id === "string" && typeof a.path === "string" && a.id.endsWith(".svg") && /^[0-9a-f]{40}$/.test(a.revision) && /^[0-9a-f]{40}$/.test(a.blob) && a.id.startsWith("Meta-Apollo-Logos-Syntagma/") === rules)) throw Error("asset catalog");
+                assets = parsed; status = "SELECT A VERIFIED SVG SOURCE"; lastResult = "ASSET INDEX READY";
+            } catch (e) { assets = []; status = "INVALID SVG INDEX"; lastResult = "INVALID INDEX"; }
+        } else if (op === "asset") {
+            try {
+                const reply = JSON.parse(output);
+                if (!validAssetReceipt(reply)) throw Error("asset receipt");
+                assetReceipt = reply; integrity = "VERIFIED SVG BY SNAPSHOT READER";
+                status = "PINNED SVG // READ ONLY"; lastResult = "ASSET READY";
+            } catch (e) { clearAsset(); status = "INVALID SVG RECEIPT"; lastResult = "INVALID ASSET"; }
+        } else if (op === "list") {
             try {
                 const parsed = JSON.parse(output);
                 if (!Array.isArray(parsed) || parsed.length > 1000) throw Error("catalog");
@@ -304,6 +355,7 @@ Item {
         if (!visible) {
             rememberPosition();
             ++readingEpoch;
+            assetsOpen = false; assets = []; clearAsset();
             body = "";
             rawSource = false;
             outlineOpen = false;
@@ -397,6 +449,7 @@ Item {
                     if (library.busy || worker.running) return;
                     library.rememberPosition();
                     ++library.readingEpoch;
+                    library.assetsOpen = false; library.assets = []; library.clearAsset();
                     library.body = "";
                     library.selectedId = "";
                     library.revision = "";
@@ -433,7 +486,27 @@ Item {
             spacing: 6
             ActionButton {
                 width: choices.width; height: 32
-                visible: library.catalog.length > 0
+                label: library.assetsOpen ? "DOCUMENTS" : "VISUAL ASSETS"
+                accentColor: Colors.magenta; enabled: !library.busy
+                acceptedButtons: Qt.LeftButton
+                onLeftClicked: library.toggleAssets()
+            }
+            Repeater {
+                model: library.assetsOpen ? library.assets : []
+                delegate: ActionButton {
+                    required property var modelData
+                    width: choices.width; height: 40
+                    label: modelData.path.split("/").pop()
+                    labelPixelSize: 10; labelFontSizeMode: Text.HorizontalFit; labelMinimumPixelSize: 8
+                    selected: library.selectedAsset && library.selectedAsset.id === modelData.id
+                    enabled: !library.busy; acceptedButtons: Qt.LeftButton
+                    Accessible.name: modelData.id
+                    onLeftClicked: library.openAsset(modelData)
+                }
+            }
+            ActionButton {
+                width: choices.width; height: 32
+                visible: !library.assetsOpen && library.catalog.length > 0
                 label: library.referenceOpen ? "DOCUMENTS" : "REFERENCE"
                 accentColor: Colors.magenta
                 enabled: !library.busy
@@ -474,7 +547,7 @@ Item {
             }
             ActionButton {
                 width: choices.width; height: 32
-                visible: !library.referenceOpen && library.catalog.length > 0
+                visible: !library.assetsOpen && !library.referenceOpen && library.catalog.length > 0
                 label: library.searchOpen ? "DOCUMENTS" : "SEARCH"
                 accentColor: Colors.cyan
                 enabled: !library.busy
@@ -556,7 +629,7 @@ Item {
                 }
             }
             Repeater {
-                model: library.outlineOpen || library.searchOpen || library.referenceOpen ? [] : library.documents
+                model: library.assetsOpen || library.outlineOpen || library.searchOpen || library.referenceOpen ? [] : library.documents
                 delegate: ActionButton {
                     required property var modelData
                     width: choices.width
@@ -633,6 +706,7 @@ Item {
         }
         NeonScrollPaneV2 {
             id: reading
+            visible: !library.assetsOpen
             anchors.top: source.bottom
             anchors.topMargin: 6
             anchors.bottom: parent.bottom
@@ -653,6 +727,25 @@ Item {
                 font.family: "GohuFont 11 Nerd Font Mono"
                 font.pixelSize: 13
                 wrapMode: TextEdit.Wrap
+            }
+        }
+        Item {
+            anchors.top: source.bottom; anchors.topMargin: 6
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            visible: library.assetsOpen
+            Image {
+                id: assetImage
+                anchors.fill: parent; anchors.margins: 4
+                source: library.assetSource
+                sourceSize: library.assetReceipt ? Qt.size(library.assetReceipt.width, library.assetReceipt.height) : Qt.size(0,0)
+                fillMode: Image.PreserveAspectFit
+                cache: false; asynchronous: true
+            }
+            GohuText {
+                anchors.centerIn: parent; width: parent.width
+                visible: assetImage.status !== Image.Ready
+                text: assetImage.status === Image.Error ? "SVG RENDER FAILED" : library.busy ? "VERIFYING SOURCE" : "SELECT AN SVG ASSET"
+                color: Colors.orange; wrapMode: Text.Wrap
             }
         }
     }

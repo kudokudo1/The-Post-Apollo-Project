@@ -60,6 +60,15 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
             p={"id":ident,"parentId":parent,"position":0}
             insert(dest,p,request["position"])
             s["buckets"].append(b);placements[ident]=p
+        elif action=="folderProgress":
+            check(set(request)=={"action","id","showProgress"} and type(request["showProgress"]) is bool,"INVALID_REQUEST")
+            check(ident in nodes and nodes[ident][1]=="bucket","UNKNOWN_BUCKET")
+            local(nodes[ident][0])
+            check("show_progress" in {r["name"] for r in con.execute("PRAGMA table_info(buckets)")},"PREFERENCE_SCHEMA_REQUIRED")
+            b=next(b for b in s["buckets"] if b["id"]==ident)
+            check(b.get("showProgress",True)!=request["showProgress"],"NO_CHANGE")
+            if request["showProgress"]:b.pop("showProgress",None)
+            else:b["showProgress"]=False
         elif action in ("renameBucket","deleteBucket"):
             check(set(request)==({"action","id","title"} if action=="renameBucket" else {"action","id","confirmed"}),"INVALID_REQUEST")
             check(ident in nodes and nodes[ident][1]=="bucket","UNKNOWN_BUCKET")
@@ -92,7 +101,9 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
             if b["id"] in old_b:
                 con.execute("UPDATE buckets SET position=?,title=? WHERE id=?",(i,b["title"],b["id"]))
             else:
-                con.execute("INSERT INTO buckets VALUES(?,?,?,?)",(b["id"],i,b["projectId"],b["title"]))
+                con.execute("INSERT INTO buckets(id,position,project_id,title) VALUES(?,?,?,?)",(b["id"],i,b["projectId"],b["title"]))
+        if action=="folderProgress":
+            con.execute("UPDATE buckets SET show_progress=? WHERE id=?",(int(request["showProgress"]),ident))
         m10l._stop(stop_at,"after_buckets")
         for key,p in new_p.items():
             if key not in old_p:

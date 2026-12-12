@@ -2,7 +2,7 @@
 import copy
 from TaskHierarchySqliteR3c2 import connect, load, read, validate, check, m10l, MAX, MAX_AUTHORITY_REVISION
 
-def mutate(file, expected_revision, expected_digest, request, stop_at=None):
+def mutate(file, expected_revision, expected_digest, request, stop_at=None, *, record_history=False):
     con=connect(file,write=True)
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -114,6 +114,9 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None):
         digest=m10l._hash(s)
         con.execute("UPDATE hierarchy_meta SET revision=?,next_bucket_id=?,digest=? WHERE singleton=1",(s["revision"],s["nextBucketId"],digest))
         check(load(con)["state"]==s,"PRECOMMIT_READBACK")
+        if record_history:
+            from TaskHierarchyHistoryR3i4 import record
+            record(con,old,s)
         m10l._stop(stop_at,"before_commit")
         con.commit()
         m10l._stop(stop_at,"after_commit")

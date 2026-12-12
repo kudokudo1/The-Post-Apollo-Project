@@ -21,6 +21,7 @@ DDL = (
     "CREATE TABLE origins (task_id TEXT PRIMARY KEY REFERENCES tasks(id), note_id TEXT NOT NULL, title TEXT NOT NULL, occurrence INTEGER NOT NULL)",
     "CREATE TABLE placements (id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), parent_id TEXT REFERENCES placements(id) DEFERRABLE INITIALLY DEFERRED, position INTEGER NOT NULL CHECK(position>=0))",
     "CREATE INDEX placement_parent_idx ON placements(project_id,parent_id,position)",
+    "CREATE TABLE direct_history (singleton INTEGER PRIMARY KEY CHECK(singleton=1), anchor TEXT NOT NULL, undo_json TEXT NOT NULL, redo_json TEXT NOT NULL, digest TEXT NOT NULL)",
 )
 def check(condition, reason):
     if not condition:

@@ -1,5 +1,6 @@
 """Test-only direct command adapter; owns no production path or registry."""
 import copy
+from TaskHierarchyHistoryR3i4 import recover, available
 from TaskHierarchySqliteR3c2 import read, validate, check
 from TaskHierarchyTransactionsR3c2b import mutate as bucket
 from TaskLifecycleSqliteR3c2c import mutate as task
@@ -8,6 +9,9 @@ class DirectHost:
     def __init__(self,file,project_id):
         self.file=file
         self.project_id=project_id
+
+    def history_status(self):
+        return available(self.file)
 
     def snapshot(self):
         result=read(self.file);s=result["state"];nodes=validate(s)
@@ -46,7 +50,10 @@ class DirectHost:
             check(parent is None or parent in nodes,"INVALID_PARENT")
         raw=read(self.file)["state"]
         now=max([1800000000000]+[t["updatedAtMs"] for t in raw["model"]["tasks"]])+1
-        if action=="create":
+        if action in ("undo","redo","remove"):
+            check(set(command)==({"action","id"} if action=="remove" else {"action"}),"INVALID_COMMAND")
+            result=recover(self.file,revision,digest,self.project_id,action,ident)
+        elif action=="create":
             check(set(command)=={"action","kind","parent","title"},"INVALID_COMMAND")
             kind=command["kind"];parent=command["parent"];parent_ok(parent)
             check(kind in ("folder","task"),"INVALID_KIND")
@@ -55,8 +62,8 @@ class DirectHost:
                "position":len(children(parent)),"title":command["title"]}
             if kind=="task":
                 q.update(nowMs=now,confirmFirstChild=True)
-                result=task(self.file,revision,digest,q)
-            else:result=bucket(self.file,revision,digest,q)
+                result=task(self.file,revision,digest,q,record_history=True)
+            else:result=bucket(self.file,revision,digest,q,record_history=True)
         elif action in ("rename","done"):
             check(ident in nodes,"UNKNOWN_NODE")
             n=nodes[ident]
@@ -64,17 +71,17 @@ class DirectHost:
                 check(set(command)=={"action","id","title"},"INVALID_COMMAND")
                 q={"action":"renameBucket" if n["kind"]=="folder" else "renameTask",
                    "id":ident,"title":command["title"]}
-                if n["kind"]=="folder":result=bucket(self.file,revision,digest,q)
+                if n["kind"]=="folder":result=bucket(self.file,revision,digest,q,record_history=True)
                 else:
-                    q["nowMs"]=now;result=task(self.file,revision,digest,q)
+                    q["nowMs"]=now;result=task(self.file,revision,digest,q,record_history=True)
             else:
                 check(set(command)=={"action","id"} and n["kind"]=="task","INVALID_COMMAND")
                 result=task(self.file,revision,digest,{"action":"complete","id":ident,
-                            "done":not n["done"],"nowMs":now})
+                            "done":not n["done"],"nowMs":now},record_history=True)
         elif action=="progress":
             check(set(command)=={"action","id"} and ident in nodes and nodes[ident]["kind"]=="folder","INVALID_COMMAND")
             result=bucket(self.file,revision,digest,{"action":"folderProgress","id":ident,
-                            "showProgress":not nodes[ident]["showProgress"]})
+                            "showProgress":not nodes[ident]["showProgress"]},record_history=True)
         elif action=="move":
             check(set(command)=={"action","id","target","zone"} and ident in nodes,"INVALID_COMMAND")
             target=command["target"];zone=command["zone"];parent_ok(target)
@@ -83,7 +90,7 @@ class DirectHost:
             parent=target if zone=="inside" else nodes[target]["parent"]
             siblings=children(parent,ident)
             pos=len(siblings) if zone=="inside" else next(i for i,n in enumerate(siblings) if n["id"]==target)+(zone=="after")
-            result=bucket(self.file,revision,digest,{"action":"moveDirect","id":ident,"parentId":parent,"position":pos})
+            result=bucket(self.file,revision,digest,{"action":"moveDirect","id":ident,"parentId":parent,"position":pos},record_history=True)
         else:check(False,"UNSUPPORTED_COMMAND")
         confirmed=self.snapshot()
         check(confirmed["revision"]==revision+1 and confirmed["digest"]==result["digest"],"READBACK_MISMATCH")

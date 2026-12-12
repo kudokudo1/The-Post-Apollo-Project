@@ -155,6 +155,10 @@ ShellRoot {
                 host.phase=9
                 return
             case 9:
+                if (!host.activate("EXECUTION")) return
+                if (!host.check(selfLoader.item.selfInstrument==="execution" && host.selfReads===1,"self execution without read")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.check(selfLoader.item.selfInstrument==="compare" && host.selfReads===1,"self compare without read")) return
                 if (!host.activate("SET BASELINE")) return
                 if (!host.check(host.selfIntervalBaseline!==null && host.selfReads===1,"self baseline capture")) return
                 host.selfMounted=false
@@ -172,6 +176,7 @@ ShellRoot {
             case 11:
                 if (!selfLoader.item) return
                 if (!host.check(host.selfReads===1 && selfLoader.item.selfBaselineTime==="1000","baseline restored without read")) return
+                if (!host.activate("COMPARE")) return
                 if (!host.activate("READ ACCOUNTING")) return
                 host.phase=12
                 return
@@ -219,7 +224,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                       "phase=2 button=COMPARE", "phase=3 button=SET BASELINE",
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
                       "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
-                      "phase=9 button=SET BASELINE", "phase=11 button=READ ACCOUNTING",
+                      "phase=9 button=EXECUTION", "phase=9 button=COMPARE", "phase=9 button=SET BASELINE", "phase=11 button=COMPARE", "phase=11 button=READ ACCOUNTING",
                       "phase=12 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

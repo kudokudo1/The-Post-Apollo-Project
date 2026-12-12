@@ -143,10 +143,10 @@ Item {
                         anchors.centerIn: parent
 
                         source: "../assets/time/clock-s14.svg"
-                        sourceSize.width: 80
-                        sourceSize.height: 80
-                        width: 20
-                        height: 20
+                        sourceSize.width: 128
+                        sourceSize.height: 128
+                        width: 32
+                        height: 32
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                     }

@@ -76,10 +76,16 @@ function next(previous) {
             rows: readerRows(), note: "Continue inspecting this reader or return to the previous explanation." };
     }
 }
-function push(frames, first) {
-    const previous = frames.length ? frames[frames.length - 1] : first;
-    return frames.concat([next(previous)]);
+// Geometry in the single overflow viewport's coordinate space. Each child
+// receives the immediate parent's bounds, not the original widget's width.
+function childGeometry(span, left, center, level) {
+    const available = Math.max(0, span);
+    const compact = Math.min(available, Math.max(280, available * 0.8));
+    const expanded = Math.min(available, Math.max(compact, available * 0.92));
+    const width = level === 2 ? available : level === 1 ? expanded : compact;
+    return { x: left + Math.max(0, Math.min(available - width, center - width / 2)), width: width };
 }
-function pop(frames) {
-    return frames.length ? frames.slice(0, -1) : frames;
+function childHeight(viewport, level) {
+    const available = Math.max(160, viewport);
+    return level === 2 ? available : Math.max(160, available * (level === 1 ? 0.78 : 0.55));
 }

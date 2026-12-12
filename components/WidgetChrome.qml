@@ -365,16 +365,20 @@ Item {
             open: root.prismOpen
             contextActive: root.contextActive && root.contextualControlsFit
             title: "PRISM // " + root.widgetName
+            prismContextSurface: true
             prismContextLabel: root.widgetName
             prismContextExplanation: root.prismExplanation
             width: Math.max(0, Math.min(310, root.width - 2 * root.inset))
             x: Math.max(0, root.width - width - root.inset)
             compactTop: root.popupCompactTop
             expandedTop: root.popupExpandedTop
-            maximumHeight: root.height
+            // The first Prism is itself the context reader. Its header
+            // button opens a child rather than toggling this reader off.
+            fullTop: compactTop
+            y: compactTop
+            maximumHeight: Math.max(0, root.height - compactTop)
             naturalHeight: 320
-            onOpenChanged: if (open) prismHelpOpen = true
-            onPrismHelpOpenChanged: if (!prismHelpOpen) root.prismOpen = false
+            minimumReadableHeight: Math.min(160, maximumHeight)
             onCloseRequested: root.prismOpen = false
         },
         TesseractMenu {

@@ -123,7 +123,7 @@ test("DW1 extends canonical frame and lazily composes shared controls",()=>{
     assert.match(f,/bodyComponent: panelFrame.managedBody/);
     for (const name of ["SoulButton","SoulPopup","PrismButton","ReloadButton","ResizeCubeButton","CrossCloseButton","TesseractMenu"]) assert.match(s,new RegExp("\\b"+name+"\\s*\\{"));
     assert.match(s,/prismContextExplanation: root.prismExplanation/);
-    assert.match(s,/onOpenChanged: if \(open\) prismHelpOpen = true/);
+    assert.match(s,/id: prismInformation[\s\S]*?prismContextSurface: true/);
     assert.match(s,/visible: root.reloadSupported/);
     assert.match(s,/!contextActive \|\| !geometryReady \|\| dimensionLocked/);
     assert.match(s,/currentSize: root.currentSize/);

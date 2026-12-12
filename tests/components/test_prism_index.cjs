@@ -318,7 +318,7 @@ test("DW7d.4b mounted Projector has one shared header and keeps spatial authorit
     }
 });
 
-test("contextual Prism recursively explains its preceding page in one local viewport",()=>{
+test("each Prism header opens a physical child surface with its own page and controls",()=>{
     const popup=file("components/SoulPopup.qml");
     const chrome=file("components/WidgetChrome.qml");
     const ctx=vm.createContext({});
@@ -329,26 +329,49 @@ test("contextual Prism recursively explains its preceding page in one local view
     assert.equal(first.rows.length,0);
     assert.equal(ctx.initial("UNKNOWN","",false,[]).text,"NO CONTEXT-SPECIFIC DEFINITIONS YET");
     assert.ok(ctx.initial("TESSERACT","",true,[]).rows.some(r=>r.token==="magenta"));
-    let frames=[];
+    let page=first;
     for(const key of ["reader","palette","relationships","limits"]){
-        const prior=frames;
-        frames=ctx.push(frames,first);
-        assert.equal(frames.length,prior.length+1);
-        assert.equal(frames[frames.length-1].key,key);
-        assert.ok(frames[frames.length-1].rows.length>0);
+        const parent=page;
+        page=ctx.next(parent);
+        assert.notEqual(page,parent);
+        assert.equal(page.key,key);
+        assert.ok(page.rows.length>0);
     }
-    for(let i=0;i<64;i++)frames=ctx.push(frames,first);
-    assert.equal(frames.length,68);
-    assert.match(frames[67].text,/No further distinct authored definition/);
-    while(frames.length)frames=ctx.pop(frames);
-    assert.equal(frames.length,0);
+    for(let i=0;i<64;i++)page=ctx.next(page);
+    assert.match(page.text,/No further distinct authored definition/);
     assert.match(popup,/import "PrismContext\.js" as PrismContext/);
-    assert.match(popup,/objectName: "recursiveContextPrism"/);
-    assert.match(popup,/onLeftClicked: reader.deeper\(\)/);
-    assert.match(popup,/frames = PrismContext.push\(frames, firstPage\)/);
-    assert.match(popup,/frames = PrismContext.pop\(frames\)/);
-    assert.match(popup,/if \(visible && prismHelpLoader.item && prismHelpLoader.item.back\(\)\) return true/);
+    assert.equal((popup.match(/\bPrismButton\s*\{/g)||[]).length,1,"only the standard header Prism");
+    assert.equal((popup.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
+    assert.equal((popup.match(/\bCrossCloseButton\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(popup,/recursiveContextPrism|recursiveContextBack|property var frames|reader\.deeper/);
+    assert.match(popup,/source: active \? Qt.resolvedUrl\("SoulPopup.qml"\) : ""/);
+    assert.match(popup,/parent: root.prismStackHost \? root.prismStackHost : stackViewport.contentItem/);
+    assert.match(popup,/child.prismPage = Qt.binding\(\(\) => root.displayedPrismPage\s*\? PrismContext.next\(root.displayedPrismPage\)/);
+    assert.match(popup,/y: root.prismStackHost \? root.prismStackTop \+ root.prismHeaderClearance : 0/);
+    assert.match(popup,/child.prismDepth = root.prismDepth \+ 1/);
+    assert.match(popup,/child.open = true/);
+    assert.match(popup,/if \(visible && prismHelpLoader.item && prismHelpLoader.item.closePrismHelp\(\)\) return true/);
+    assert.match(popup,/function onCloseRequested\(\) \{ root.prismHelpOpen = false \}/);
+    assert.match(chrome,/id: prismInformation[\s\S]*?prismContextSurface: true/);
+    assert.doesNotMatch(chrome,/onPrismHelpOpenChanged: if \(!prismHelpOpen\) root.prismOpen = false/);
     assert.match(chrome,/if \(!prismInformation.closePrismHelp\(\)\) prismOpen = false/);
     assert.match(chrome,/if \(information.closePrismHelp\(\)\) return true/);
     assert.doesNotMatch(popup,/\b(?:PanelWindow|Process|Timer)\s*\{/);
+    for(const span of [0,80,180,280,292,310,432,760,1920])
+    for(const left of [0,18,140])
+    for(const center of [0,span/2,span-40,span])
+    for(let level=0;level<3;level++){
+        const a=ctx.childGeometry(span,left,center,level);
+        assert.ok(a.x>=left && a.width>=0 && a.x+a.width<=left+span+1e-8);
+        if(level===2){assert.equal(a.x,left);assert.equal(a.width,span);}
+        const h=ctx.childHeight(span,level);
+        assert.ok(h>=160 && h<=Math.max(160,span));
+    }
+    let parent={x:0,width:742};
+    for(let depth=0;depth<64;depth++){
+        const child=ctx.childGeometry(parent.width,parent.x,parent.width-60,0);
+        assert.ok(child.width>=280);
+        assert.ok(child.x>=parent.x && child.x+child.width<=parent.x+parent.width+1e-8);
+        parent=child;
+    }
 });

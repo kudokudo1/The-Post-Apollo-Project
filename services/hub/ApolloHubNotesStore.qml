@@ -71,8 +71,35 @@ Scope {
 
     // Operator-only metadata projection of the loaded saved document.
     // No reload, acquisition or release is requested by this function.
+    property int aiScopeCheckSerial: 0
+    property int aiScopeCheckId: 0
+    readonly property bool aiScopeCheckBusy: aiScopeCheckId !== 0
+    signal aiScopeChecked(int requestId, bool confirmed)
     function aiSelection() {
-        return NotesPolicy.aiSelection(storageState,document,sourceHash,authority.busy);
+        // The local scope check holds the same writer lock but does not mutate
+        // the loaded document; preserve its selection while that check runs.
+        return NotesPolicy.aiSelection(storageState,document,sourceHash,authority.busy && !aiScopeCheckBusy);
+    }
+    function requestAiScopeCheck(review) {
+        if (authority.busy || aiScopeCheckBusy || aiScopeCheckSerial>=2147483647
+                || !review || review.reviewOnly!==true || review.grantsEnabled!==false
+                || review.externalReleaseEnabled!==false || review.operation!=="notes.read")
+            return 0;
+        const selection=aiSelection();
+        if (!selection || review.sourceHash!==selection.sourceHash
+                || !selection.notes.some(n=>n.id===review.note && n.revision===review.revision && n.title===review.title)
+                || !Array.isArray(review.fields) || review.fields.length<1 || review.fields.length>4)
+            return 0;
+        const fields=["id","title","revision","body"].filter(f=>review.fields.includes(f));
+        if (fields.length!==review.fields.length || !fields.every((f,i)=>f===review.fields[i]))
+            return 0;
+        aiScopeCheckId=++aiScopeCheckSerial;
+        if (!authority.request("ai_scope_check",selection.sourceHash,
+                {note:review.note,revision:review.revision,fields:fields})) {
+            aiScopeCheckId=0;
+            return 0;
+        }
+        return aiScopeCheckId;
     }
 
     // The caller reads a detached copy (not the backing document) when
@@ -187,6 +214,12 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if (operation==="ai_scope_check") {
+                const id=notes.aiScopeCheckId;
+                notes.aiScopeCheckId=0;
+                if (id!==0) notes.aiScopeChecked(id,error==="" && !!data && notes.storageState==="ready" && data.sourceHash===notes.sourceHash);
+                return;
+            }
             if (["attachment_preflight","attachment_backup","attachment_activate"].includes(operation)) {
                 if (operation==="attachment_activate") notes.loadedAttachmentPolicy="";
                 notes.attachmentActivationResult(operation,data,error);

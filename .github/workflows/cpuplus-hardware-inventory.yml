@@ -1,0 +1,18 @@
+name: CPU++ hardware inventory
+on:
+  pull_request:
+    paths:
+      - 'services/input/HardwareInventory.py'
+      - 'tests/input/test_hardware_inventory.py'
+      - '.github/workflows/cpuplus-hardware-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/input/test_hardware_inventory.py

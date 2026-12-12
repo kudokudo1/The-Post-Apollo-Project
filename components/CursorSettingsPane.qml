@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import qs.services.input
 
 // Shared cursor controls. Opening either host only observes the manager.
@@ -36,34 +35,28 @@ Column {
         color: Colors.magenta
         font.pixelSize: 11
     }
-    Slider {
-        id: sizeSlider
-        objectName: "soulCursorSizeSlider"
+    Item {
         width: parent.width
-        height: 28
-        from: 0
-        to: CursorSettings.sizes.length - 1
-        stepSize: 1
-        snapMode: Slider.SnapAlways
-        value: CursorSettings.sizes.indexOf(CursorSettings.cursorSize)
-        enabled: !CursorSettings.busy
-        onMoved: CursorSettings.selectSize(CursorSettings.sizes[Math.round(value)])
-        background: Rectangle {
-            x: sizeSlider.leftPadding
-            y: sizeSlider.topPadding + (sizeSlider.availableHeight - height) / 2
-            width: sizeSlider.availableWidth
-            height: 4
-            color: Colors.cyan
-            opacity: 0.7
-        }
-        handle: Rectangle {
-            x: sizeSlider.leftPadding + sizeSlider.visualPosition * (sizeSlider.availableWidth - width)
-            y: sizeSlider.topPadding + (sizeSlider.availableHeight - height) / 2
-            width: 12
-            height: 20
-            radius: 2
-            color: Colors.magenta
-            border.color: Colors.white
+        height: 40
+        SelectorSlider {
+            id: sizeSlider
+            objectName: "soulCursorSizeSlider"
+            anchors.centerIn: parent
+            width: parent.height
+            height: parent.width
+            rotation: 90
+            selectorProfile: "step"
+            horizontalStepPresentation: true
+            responsiveHardware: true
+            minimumValue: 0
+            maximumValue: CursorSettings.sizes.length - 1
+            valueStep: 1
+            valueDecimals: 0
+            currentValue: CursorSettings.sizes.indexOf(CursorSettings.cursorSize)
+            enabledSlider: !CursorSettings.busy
+            onValueRequested: function(value) {
+                CursorSettings.selectSize(CursorSettings.sizes[Math.round(value)]);
+            }
         }
     }
     Row {

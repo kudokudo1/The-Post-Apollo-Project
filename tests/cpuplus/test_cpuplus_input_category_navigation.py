@@ -38,6 +38,28 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn('=== "LOCATION"', SOURCE)
         self.assertIn('=== "KEYBOARD"', SOURCE)
 
+    def test_settings_icons_do_not_depend_on_sampled_font_glyphs(self):
+        icon = (ROOT / "widgets/cpuplus/CpuPlusSettingsCategoryIcon.qml").read_text(encoding="utf-8")
+        for key in ("LOCATION", "TIME", "CONNECTIONS", "KEYBOARD",
+                    "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO"):
+            self.assertIn(key + ': "M', icon)
+        self.assertIn("PathSvg", icon)
+        self.assertIn("anchors.centerIn: parent", icon)
+        self.assertNotIn("layer.enabled", icon)
+        self.assertNotIn("DropShadow", icon)
+        self.assertIn("CpuPlusSettingsCategoryIcon {", SOURCE)
+        self.assertIn("height: subModeButton.height", SOURCE)
+        self.assertIn("category: String(subModeButton.modelData.key)", SOURCE)
+
+    def test_header_uses_wash_safe_perimeter_and_centered_status(self):
+        self.assertIn("managedWashSafePerimeter: true", SOURCE)
+        header = SOURCE.split("id: cpuHeaderExtras", 1)[1].split("id: modeButtonRow", 1)[0]
+        self.assertIn("washSafePerimeter: true", header)
+        self.assertIn("id: cpuPlusInternetIndicator\n                anchors.verticalCenter: parent.verticalCenter", header)
+        self.assertEqual(header.count("verticalAlignment: Text.AlignVCenter"), 2)
+        self.assertEqual(header.count("horizontalAlignment: Text.AlignHCenter"), 2)
+        self.assertNotIn("SafeDropShadow", header)
+
     def test_audio_inventory_mounts(self):
         self.assertEqual(SOURCE.count('category: "audio-candidate"'), 3)
         for area in ("overview", "subjects", "details"):

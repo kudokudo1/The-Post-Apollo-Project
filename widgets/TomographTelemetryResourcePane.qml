@@ -23,10 +23,10 @@ Item {
     Column {
         id: header
         width: parent.width
-        spacing: 4
+        spacing: 6
         GohuText {
             width: parent.width
-            text: "PROCESS TELEMETRY // RESOURCE ACCOUNTING"
+            text: "PROCESS TELEMETRY • MEASUREMENTS"
             color: Colors.orange
             font.pixelSize: 12
             wrapMode: Text.Wrap
@@ -45,7 +45,7 @@ Item {
             GohuText {
                 width: Math.max(0,parent.width-141)
                 height: 26
-                text: root.snapshot.status.toUpperCase()+(root.readTime?" // "+root.readTime:"")
+                text: root.snapshot.status==="not-read" ? "No reading yet" : root.snapshot.status==="observed" ? "Captured "+root.readTime : "Reading unavailable"
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap
@@ -56,20 +56,20 @@ Item {
             height: 26
             spacing: 4
             ActionButton {
-                width: (parent.width-8)/3; height: 26
-                label: "OVERVIEW"; selected: root.overviewMode
+                width: (parent.width-12)/4; height: 26
+                label: "EXECUTION"; selected: root.overviewMode
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="overview"
             }
             ActionButton {
                 width: (parent.width-8)/3; height: 26
-                label: "DETAIL"; selected: root.viewMode==="detail"
+                label: "EVIDENCE"; selected: root.viewMode==="detail"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="detail"
             }
             ActionButton {
                 width: (parent.width-8)/3; height: 26
-                label: "INTERVAL"; selected: root.viewMode==="interval"
+                label: "COMPARE"; selected: root.viewMode==="interval"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="interval"
             }
@@ -103,6 +103,15 @@ Item {
             onClearRequested: root.accountingBaseline=null
         }
     }
+    Loader {
+        anchors.top: header.bottom
+        anchors.topMargin: 5
+        anchors.bottom: parent.bottom
+        width: parent.width
+        active: root.viewMode==="memory"
+        visible: active
+        sourceComponent: TomographTelemetryMemoryPane { snapshot: root.snapshot }
+    }
     NeonScrollPaneV2 {
         anchors.top: header.bottom
         anchors.topMargin: 5
@@ -113,7 +122,14 @@ Item {
         Column {
             id: body
             width: Math.max(0,parent.width-24)
-            spacing: 5
+            spacing: 12
+            GohuText {
+                width: parent.width
+                text: "Detailed collector evidence. These counters and lifecycle flags describe how measurements are obtained; they are not system utilization."
+                color: Colors.white
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
             Repeater {
                 model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"CPU++ DETAIL SAMPLER"}]
                 delegate: Column {
@@ -121,7 +137,7 @@ Item {
                     required property var modelData
                     readonly property var usage: root.snapshot.usage ? root.snapshot.usage[modelData.id] : null
                     width: body.width
-                    spacing: 3
+                    spacing: 7
                     GohuText {
                         width: parent.width
                         text: owner.modelData.label
@@ -199,7 +215,7 @@ Item {
                             readonly property var timing: counts ? counts.timing : null
                             readonly property var completion: counts ? counts.completionTiming : null
                             width: owner.width
-                            spacing: 3
+                            spacing: 7
                             GohuText {
                                 width: parent.width
                                 text: acquisition.modelData.toUpperCase()+" // "+(!acquisition.stream ? "--" : !acquisition.stream.present ? "NO SETTLEMENT" : "OUT "+(acquisition.stream.stdoutUnits===null?"--":acquisition.stream.stdoutUnits)+" / ERR "+(acquisition.stream.stderrUnits===null?"--":acquisition.stream.stderrUnits))

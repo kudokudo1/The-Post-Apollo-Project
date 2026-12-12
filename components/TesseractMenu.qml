@@ -9,6 +9,10 @@ SoulPopup {
     property var sizeOptions: []
     property string currentSize: ""
     property real hostWidth: 0
+    // Horizontal bounds are expressed in the shared stack's coordinates.
+    // The launch center is local to the immediate containing surface.
+    property real hostLeft: 0
+    property real launchCenterX: hostWidth
     property real hostHeight: 0
     property bool descendantOpen: false
     // Descendants share the first menu's scrollable coordinate space instead
@@ -63,9 +67,18 @@ SoulPopup {
     headerManagementEnabled: true
     headerManagementOpen: descendantOpen
     onHeaderManagementRequested: descendantOpen = !descendantOpen
-    // Stable left edge: wider levels extend rightward, never outside the host.
-    width: Math.max(0, Math.min(hostWidth, sizeLevel === 0 ? 400 : sizeLevel === 1 ? 560 : hostWidth))
-    x: 0
+    // Open below the invoking cube, then clamp into the immediate owner.
+    // Keep a readable floor rather than shrinking indefinitely with depth.
+    function horizontalGeometry(span, left, center, level) {
+        const available = Math.max(0, span);
+        const compact = Math.min(available, 400, Math.max(300, available * 0.8));
+        const expanded = Math.min(available, 560, Math.max(compact, available * 0.92));
+        const w = level === 2 ? available : level === 1 ? expanded : compact;
+        return { x: left + Math.max(0, Math.min(available - w, center - w / 2)), width: w };
+    }
+    readonly property var horizontalAllocation: horizontalGeometry(hostWidth, hostLeft, launchCenterX, sizeLevel)
+    width: horizontalAllocation.width
+    x: horizontalAllocation.x
     function setLocalSize(index) {
         if (!contextActive || !open || index < 0 || index >= surfaceSizes.length || index % 1 !== 0)
             return false;
@@ -108,7 +121,9 @@ SoulPopup {
             id: stackViewport
             objectName: "tesseractRecursiveViewport"
             anchors.fill: parent
-            anchors.rightMargin: 18
+            // Reserve the rail on the left so descendants can reach the
+            // parent's actual right edge, even when overflow is present.
+            anchors.leftMargin: 18
             clip: true
             contentWidth: width
             contentHeight: Math.max(height, root.descendantExtent)
@@ -125,6 +140,7 @@ SoulPopup {
             flickable: stackViewport
             geometryMode: "box"
             geometryHost: root.descendantLayer
+            placement: "left"
             visible: stackViewport.contentHeight > stackViewport.height
             autoHide: false
             railColor: Colors.cyan
@@ -143,7 +159,10 @@ SoulPopup {
                 child.stackHost = Qt.binding(() => root.stackHost ? root.stackHost : stackViewport.contentItem);
                 child.stackDepth = root.stackDepth + 1;
                 child.stackHeight = Qt.binding(() => root.stackHost ? root.stackHeight : stackViewport.height);
-                child.hostWidth = Qt.binding(() => root.stackHost ? root.hostWidth : stackViewport.width);
+                child.hostLeft = Qt.binding(() => root.stackHost ? root.x : 0);
+                child.hostWidth = Qt.binding(() => root.stackHost ? root.width : stackViewport.width);
+                child.launchCenterX = Qt.binding(() => root.managementButtonCenterX
+                    - (root.stackHost ? 0 : stackViewport.x));
                 child.hostHeight = Qt.binding(() => Math.max(child.headerClearance + 64, child.stackHeight));
                 child.compactTop = Qt.binding(() => root.stackHost ? root.y + root.headerClearance : 0);
                 child.expandedTop = Qt.binding(() => child.compactTop);

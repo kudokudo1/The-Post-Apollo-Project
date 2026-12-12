@@ -14,6 +14,7 @@ Scope {
         return {attempts:0,exits:0,zeroExits:0,nonzeroExits:0,streamCallbacks:0,
             acceptedStreams:0,discardedStreams:0,handlerTimed:0,handlerMs:0,clockRejects:0};
     }
+    readonly property string accountingLifetime: Date.now().toString()+":"+Math.random().toString(36)
     property var providerAccounting: ({primary:newProviderAccounting(),
         fallback:newProviderAccounting(),airQuality:newProviderAccounting()})
     function accountProviderExit(key,code) {
@@ -35,7 +36,7 @@ Scope {
         const paths={};
         for(const key of ["primary","fallback","airQuality"])
             paths[key]=Object.assign({},providerAccounting[key]);
-        return {paths,weatherLoading:loading,aqiLoading:aqiLoading,
+        return {lifetime:accountingLifetime,paths,weatherLoading:loading,aqiLoading:aqiLoading,
             hourlyRows:hourlyForecast.length,dailyRows:dailyForecast.length,aqiRows:airQualityForecast.length};
     }
 

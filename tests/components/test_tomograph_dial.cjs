@@ -567,3 +567,20 @@ test("GUI8 selected channel is stable and all channels remain explicitly availab
     assert.match(t,/model: root.displayedChannels/);
     assert.match(t,/History\.channelDescription\(root.selectedChannel\)/);
 });
+
+test("GUI9 responsive instruments use bounded rails and multi-column wide layouts",()=>{
+    const window=read("widgets/TomographW.qml");
+    const overview=read("widgets/TomographSubjectOverview.qml");
+    const execution=read("widgets/TomographExecutionOverview.qml");
+    const memory=read("widgets/TomographTelemetryMemoryPane.qml");
+    const telemetry=read("widgets/TomographTelemetryResourcePane.qml");
+    assert.match(window,/wideLayout: width >= 900/);
+    assert.match(window,/Math.min\(parent.width, tomographBody.wideLayout \? 660 : 480\)/);
+    assert.match(window,/labelFontSize: tomographBody.wideLayout \? 15 : 11/);
+    for(const pane of [overview,execution,memory]){
+        assert.match(pane,/columns: root.wideLayout \? 2 : 1/);
+        assert.match(pane,/height: (?:purposeTitle|heading).implicitHeight/);
+        assert.match(pane,/TextHashGlow \{ safeSource:/);
+    }
+    assert.match(telemetry,/Math.min\(parent.width,root.wideLayout \? 720 : 520\)/);
+});

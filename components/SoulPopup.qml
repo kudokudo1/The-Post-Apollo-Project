@@ -71,7 +71,7 @@ Rectangle {
             x: root.inset
             y: root.inset
             width: Math.max(0, root.width - 2 * root.inset)
-            height: 26
+            height: root.headerManagementEnabled ? 36 : 26
             spacing: 4
             SoulPopupText {
                 width: Math.max(0, parent.width - prism.width - cube.width - close.width - 3 * parent.spacing)
@@ -86,6 +86,7 @@ Rectangle {
             PrismButton {
                 id: prism
                 objectName: "soulPopupPrism"
+                anchors.verticalCenter: parent.verticalCenter
                 width: 26
                 height: 26
                 available: root.visible
@@ -95,7 +96,8 @@ Rectangle {
             ResizeCubeButton {
                 id: cube
                 objectName: root.resizeObjectName
-                width: 26
+                width: root.headerManagementEnabled ? 36 : 26
+                anchors.verticalCenter: parent.verticalCenter
                 Accessible.name: root.headerManagementEnabled ? "Manage this surface" : "Cycle information size"
                 managementEnabled: root.headerManagementEnabled
                 selected: root.headerManagementOpen
@@ -111,6 +113,7 @@ Rectangle {
                 washSafePerimeter: root.headerManagementEnabled || normalFace || (!redActionFace && !wideGlowEnabled)
                 wideGlowEnabled: !root.headerManagementEnabled && redActionFace
                 objectName: root.closeObjectName
+                anchors.verticalCenter: parent.verticalCenter
                 width: 26
                 height: 26
                 onCloseRequested: if (!root.closePrismHelp()) root.closeRequested()

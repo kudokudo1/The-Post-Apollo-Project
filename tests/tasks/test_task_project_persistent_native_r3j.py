@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert not nodes()["b3"]["showProgress"]
         old=rev()
         QTest.mousePress(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(find("drag-t1")))
-        target=point(find("draftSelect-b3"),y=20)
+        target=point(find("draftSelect-b3"),y=14)
         QTest.mouseMove(window,target,100)
         QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,target)
         wait_edit(old)

@@ -1,0 +1,111 @@
+"""III.2 isolated AI capability catalog; NOT an installed broker.
+
+No owner invocation, storage, transport, credential handling or grant issuance.
+The input is untrusted JSON bytes. Shape validity never implies permission.
+Only the local operator/control-plane candidate may inspect catalog metadata.
+"""
+import json
+import re
+
+CONTRACT = "pa.ai-capability.v0"
+MAX_FRAME = 4096
+MAX_ID = 1_000_000_000
+
+# Immutable rows: internal operation, prospective wire spelling, owner, required fields.
+_ROWS = (
+    ("knowledge.list", "knowledge_list", "knowledge", ()),
+    ("knowledge.search", "knowledge_search", "knowledge", ("query",)),
+    ("knowledge.read", "knowledge_read", "knowledge", ("document",)),
+    ("notes.list", "notes_list", "notes", ()),
+    ("notes.search", "notes_search", "notes", ("query",)),
+    ("notes.read", "notes_read", "notes", ("note", "revision")),
+)
+
+
+def catalog():
+    """Detached descriptive metadata; not a tool discovery response or a grant."""
+    return tuple({"capability": op, "wireName": wire, "owner": owner,
+                  "requiredArguments": list(fields), "readOnly": True,
+                  "enabled": False, "state": "HOLD"}
+                 for op, wire, owner, fields in _ROWS)
+
+
+def _pairs(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("duplicate key")
+        result[key] = value
+    return result
+
+
+def _constant(_):
+    raise ValueError("nonfinite constant")
+
+
+def _text(value, limit):
+    if type(value) is not str or not value.strip():
+        return False
+    try:
+        units = len(value.encode("utf-16-le", errors="strict")) // 2
+    except UnicodeError:
+        return False
+    return units <= limit and not re.search(r"[\x00-\x1f\x7f]", value)
+
+
+def _document(value):
+    # Opaque owner-relative identifier syntax, NOT a path authorization.
+    if not _text(value, 240):
+        return False
+    parts = value.split("/")
+    return (len(parts) >= 2
+            and all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", p)
+                    for p in parts)
+            and parts[-1].endswith(".md"))
+
+
+def _note(value):
+    return (type(value) is str
+            and re.fullmatch(r"n[1-9][0-9]{0,9}", value) is not None
+            and int(value[1:]) <= MAX_ID)
+
+
+def inspect_request(raw):
+    """Local fixture classification only; never expose these reasons remotely."""
+    if type(raw) is not bytes or not 0 < len(raw) <= MAX_FRAME:
+        return "INVALID_FRAME"
+    try:
+        req = json.loads(raw.decode("utf-8", errors="strict"),
+                         object_pairs_hook=_pairs, parse_constant=_constant)
+    except (ValueError, UnicodeError, RecursionError):
+        return "INVALID_FRAME"
+    if type(req) is not dict or set(req) != {"contract", "capability", "arguments"}:
+        return "INVALID_SHAPE"
+    if req["contract"] != CONTRACT or type(req["capability"]) is not str:
+        return "INVALID_SHAPE"
+    row = next((r for r in _ROWS if r[0] == req["capability"]), None)
+    if row is None:
+        return "UNKNOWN_CAPABILITY"
+    args = req["arguments"]
+    if type(args) is not dict or set(args) != set(row[3]):
+        return "INVALID_SHAPE"
+    op = row[0]
+    if op.endswith(".search") and not _text(args["query"], 120 if op.startswith("knowledge.") else 160):
+        return "INVALID_ARGUMENT"
+    if op == "knowledge.read" and not _document(args["document"]):
+        return "INVALID_ARGUMENT"
+    if op == "notes.read" and (not _note(args["note"])
+            or type(args["revision"]) is not int
+            or not 1 <= args["revision"] <= MAX_ID):
+        return "INVALID_ARGUMENT"
+    return "VALID_SHAPE"
+
+
+def decide(raw):
+    """Uniform, detached denial regardless of shape; no dispatch or data release.
+
+    No caller-supplied identity, grant, purpose or session is admitted here.
+    Future owner-approved authenticated admission is deliberately absent.
+    """
+    inspect_request(raw)
+    return {"contract": CONTRACT, "allowed": False, "status": "REFUSED"}

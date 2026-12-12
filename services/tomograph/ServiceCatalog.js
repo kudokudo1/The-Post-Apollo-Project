@@ -245,3 +245,18 @@ function evidenceLinks(id) {
         resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : ""
     };
 }
+
+ // Display order and coverage describe the curated inventory, not live discovery.
+function orderedEntries(rows) {
+    return rows.slice().sort((a,b)=>a.label.localeCompare(b.label));
+}
+function coverage(id) {
+    if(id==="tomograph-self")return {activity:true,resources:true,comparison:true};
+    const links=evidenceLinks(id);
+    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"};
+}
+function coverageSummary(rows) {
+    return {catalogued:rows.length,activity:rows.filter(r=>coverage(r.id).activity).length,
+        resources:rows.filter(r=>coverage(r.id).resources).length,
+        comparison:rows.filter(r=>coverage(r.id).comparison).length,totalServices:null};
+}

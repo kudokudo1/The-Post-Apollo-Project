@@ -1,5 +1,7 @@
 """Install verified precompiled SC10J cursor payloads, without renderer tools."""
 import hashlib
+import os
+import stat
 from pathlib import Path
 import tempfile
 import zipfile
@@ -36,13 +38,73 @@ def payload(size, animated, bundle=None):
         raise ValueError("CURSOR_PAYLOAD_HASH_MISMATCH")
     return data
 
-def install(output, fallback, size, animated, builder, bundle=None):
+ALIASES = ("default", "arrow", "top_left_arrow", "left-arrow")
+
+
+def theme_index(fallback):
+    return ("[Icon Theme]\nName=Post Apollo Soul\n"
+            "Comment=SC10J 75 percent\nInherits=" + fallback + "\n").encode("utf-8")
+
+
+def package_name(fallback, size, animated):
+    key = f"{size}-{'animated' if animated else 'static'}"
+    if key not in HASHES:
+        raise ValueError("INVALID_CURSOR_VARIANT")
+    # Include both package format and pinned artwork content. A different
+    # fallback or asset revision must never silently reuse an old theme.
+    identity = b"SC10J-package-v1\0" + theme_index(fallback) + b"\0" + key.encode() + b"\0" + HASHES[key].encode()
+    return "PostApollo-Soul-v1-" + hashlib.sha256(identity).hexdigest()[:48]
+
+
+def checked_stat(path, kind):
+    info = path.lstat()
+    if not kind(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise ValueError("UNSAFE_EXISTING_CURSOR_PACKAGE")
+    return info
+
+
+def verified_bytes(path, expected_size):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o022 or info.st_nlink != 1
+                or info.st_size != expected_size):
+            raise ValueError("UNSAFE_EXISTING_CURSOR_PACKAGE")
+        return stream.read(expected_size + 1)
+
+
+def verify_existing(output, fallback, data):
+    # Never overwrite or repair an existing directory automatically.
+    checked_stat(output, stat.S_ISDIR)
+    cursors = output / "cursors"
+    checked_stat(cursors, stat.S_ISDIR)
+    if {p.name for p in output.iterdir()} != {"cursors", "index.theme"}:
+        raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+    if {p.name for p in cursors.iterdir()} != {"left_ptr", *ALIASES}:
+        raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+    index = theme_index(fallback)
+    if verified_bytes(output / "index.theme", len(index)) != index:
+        raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+    if verified_bytes(cursors / "left_ptr", len(data)) != data:
+        raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+    for alias in ALIASES:
+        link = cursors / alias
+        info = link.lstat()
+        if not stat.S_ISLNK(info.st_mode) or info.st_uid != os.getuid() or os.readlink(link) != "left_ptr":
+            raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+
+
+def install(output, fallback, size, animated, builder, bundle=None, reuse=False):
     if size not in builder.SIZES or not builder.SAFE_THEME.fullmatch(fallback) or fallback.startswith("PostApollo-Soul"):
         raise ValueError("INVALID_THEME_PARAMETERS")
     output = Path(output).absolute()
-    if output.exists() or output.is_symlink():
-        raise ValueError("OUTPUT_EXISTS")
     data = payload(size, animated, bundle)
+    if output.exists() or output.is_symlink():
+        if not reuse:
+            raise ValueError("OUTPUT_EXISTS")
+        verify_existing(output, fallback, data)
+        return
     with tempfile.TemporaryDirectory(prefix=".soul-install-", dir=output.parent) as tmp:
         theme = Path(tmp) / "theme"
         cursors = theme / "cursors"
@@ -55,9 +117,7 @@ def install(output, fallback, size, animated, builder, bundle=None):
             expected.extend([(nominal, w, h, x, y, builder.DELAY_MS if animated else 0)]
                             * (builder.POSES if animated else 1))
         builder.validate_cursor(target, expected)
-        for alias in ("default", "arrow", "top_left_arrow", "left-arrow"):
+        for alias in ALIASES:
             (cursors / alias).symlink_to("left_ptr")
-        (theme / "index.theme").write_text(
-            "[Icon Theme]\nName=Post Apollo Soul\nComment=SC10J 75 percent\nInherits=" + fallback + "\n",
-            encoding="utf-8")
+        (theme / "index.theme").write_bytes(theme_index(fallback))
         builder.publish_new_directory(theme, output)

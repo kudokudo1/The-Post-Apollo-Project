@@ -520,15 +520,20 @@ PanelWindow {
             PrismBorderGlow { anchors.fill: parent; divider: true }
         }
 
-        // The existing body retains its lexical owner and full-width content.
-        // It sits below the single shared header and below shared popups.
+        // Mount the existing lexical body in the canonical managed host.
+        // Preserve Projector's full-width layout; its own navigation and
+        // readers already provide their respective horizontal insets.
+        managedBodyItem: projectorBody
         Item {
             id: projectorBody
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            y: prismFrame.managedBodyTop
-            z: -0.5
+            objectName: "projectorManagedBody"
+            parent: prismFrame.managedBodyHost
+            visible: !!prismFrame.managedBodyHost
+            x: parent ? -parent.x : 0
+            y: 0
+            width: parent ? prismFrame.contentItem.width : 0
+            height: parent ? Math.max(0, prismFrame.contentItem.height - prismFrame.managedBodyTop) : 0
+            z: 0
         // Ordinary main-mode buttons; no Prism overrides on controls.
         Row {
             id: prismMainModes

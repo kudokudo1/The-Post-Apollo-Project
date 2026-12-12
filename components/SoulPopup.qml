@@ -99,12 +99,17 @@ Rectangle {
                 Accessible.name: root.headerManagementEnabled ? "Manage this surface" : "Cycle information size"
                 managementEnabled: root.headerManagementEnabled
                 selected: root.headerManagementOpen
+                selectedFillColor: root.headerManagementEnabled ? Colors.black : Colors.yellow
                 onLeftClicked: if (!root.headerManagementEnabled) root.cycleSize()
                 onResizeStepRequested: delta => root.resizeBy(delta)
                 onMenuRequested: root.headerManagementRequested()
             }
             CrossCloseButton {
                 id: close
+                // Tesseract close retains its white-on-black idle face but
+                // uses the perimeter-only halo, not the broad red wash.
+                washSafePerimeter: root.headerManagementEnabled || normalFace || (!redActionFace && !wideGlowEnabled)
+                wideGlowEnabled: !root.headerManagementEnabled && redActionFace
                 objectName: root.closeObjectName
                 width: 26
                 height: 26

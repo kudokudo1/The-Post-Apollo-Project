@@ -83,7 +83,30 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.match(cube,/managementEnabled: true/);
     assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
     assert.match(cube,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);
-    assert.match(chrome,/function stepSize\(delta\) \{[\s\S]*?tesseract.descendantOpen[\s\S]*?sizeIndex \+ \(delta > 0 \? 1 : -1\)[\s\S]*?requestSize\(sizeOptions\[next\].id\)/);
+    // Parent header resize remains available while descendants are open.
+    // Evaluate the real methods, including the owner's independent lock guard.
+    const step = chrome.match(/function stepSize\(delta\) \{([\s\S]*?)\n    \}/);
+    const request = chrome.match(/function requestSize\(level\) \{([\s\S]*?)\n    \}/);
+    assert.ok(step && request);
+    assert.doesNotMatch(step[1], /descendantOpen/);
+    const levels = Array.from(policy.levels, id => ({id}));
+    const stepSize = new Function("delta", "sizeIndex", "sizeOptions", "requestSize", step[1]);
+    const requestSize = new Function("level", "contextActive", "geometryReady", "dimensionLocked", "sizeOptions", "sizeRequested", request[1]);
+    for (const descendantOpen of [false, true])
+    for (const contextActive of [false, true])
+    for (const geometryReady of [false, true])
+    for (const dimensionLocked of [false, true])
+    for (let sizeIndex = 0; sizeIndex < levels.length; sizeIndex++)
+    for (const delta of [-1, 0, 1]) {
+        const calls = [];
+        const next = Math.max(0, Math.min(levels.length - 1, sizeIndex + delta));
+        const expected = contextActive && geometryReady && !dimensionLocked && next !== sizeIndex;
+        const run = new Function("tesseract", "stepSize", "delta", "sizeIndex", "sizeOptions", "requestSize", "return stepSize(delta, sizeIndex, sizeOptions, requestSize)");
+        const result = run({descendantOpen}, stepSize, delta, sizeIndex, levels,
+            level => requestSize(level, contextActive, geometryReady, dimensionLocked, levels, id => calls.push(id)));
+        assert.equal(result, expected);
+        assert.deepEqual(calls, expected ? [levels[next].id] : []);
+    }
     assert.match(frame,/onSizeRequested: level => panelFrame.managedSizeRequested\(level\)/);
     assert.match(panel,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
     assert.deepEqual(Array.from(policy.levels).map(level => policy.step(level,1)),["expanded","large","large"]);

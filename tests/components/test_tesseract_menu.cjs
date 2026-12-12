@@ -45,18 +45,28 @@ test("Tesseract V2 uses shared STEP hardware and contextual Soul help",()=>{
     assert.match(s,/property bool headerManagementEnabled: false/);
     assert.match(s,/onLeftClicked: if \(!root.headerManagementEnabled\) root.cycleSize\(\)/);
 });
-test("nested menus load lazily, manage their immediate owner and fill that surface",()=>{
+test("nested menus load lazily, manage their immediate owner and share a scrollable stack",()=>{
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml"), s=file("components/SoulPopup.qml");
     assert.match(m,/active: root.visible && root.descendantOpen/);
     assert.match(m,/source: active \? Qt.resolvedUrl\("TesseractMenu.qml"\) : ""/);
-    assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.width\)/);
-    assert.match(m,/child.hostHeight = Qt.binding\(\(\) => root.height\)/);
+    assert.match(m,/parent: root.stackHost \? root.stackHost : stackViewport.contentItem/);
+    assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.stackHost \? root.hostWidth : stackViewport.width\)/);
+    assert.match(m,/child.hostHeight = Qt.binding\(\(\) => Math.max\(child.headerClearance \+ 64, child.stackHeight\)\)/);
+    assert.match(m,/child.compactTop = Qt.binding\(\(\) => root.stackHost \? root.y \+ root.headerClearance : 0\)/);
+    assert.match(m,/child.expandedTop = Qt.binding\(\(\) => child.compactTop\)/);
+    assert.match(m,/contentHeight: Math.max\(height, root.descendantExtent\)/);
+    assert.match(m,/autoHide: false/);
+    assert.doesNotMatch(m,/root.height >= 360/);
+    assert.match(file("components/WidgetChrome.qml"),/if \(!delta \|\| sizeIndex < 0\) return false/);
+    assert.match(s,/selectedFillColor: root.headerManagementEnabled \? Colors.black : Colors.yellow/);
+    assert.match(s,/wideGlowEnabled: !root.headerManagementEnabled && redActionFace/);
     assert.match(m,/child.currentSize = Qt.binding\(\(\) => root.surfaceSizes\[root.sizeLevel\].id\)/);
     assert.match(m,/if \(index >= 0\) root.sizeLevel = index/);
     assert.match(m,/width: sizeLevel === 2 \? Math.max\(0, hostWidth\)/);
     assert.match(m,/x: sizeLevel === 2 \? 0/);
-    assert.match(m,/fullTop: 0/);
-    assert.match(m,/maximumHeight: Math.max\(0, hostHeight\)/);
+    assert.match(m,/fullTop: compactTop/);
+    assert.match(m,/maximumHeight: Math.max\(0, hostHeight - \(stackHost \? 0 : fullTop\)\)/);
+    assert.match(m,/y: Math.max\(compactTop, sizeLevel === 2 \? fullTop/);
     assert.match(s,/sizeLevel === 2 \? availableHeight/);
     assert.match(m,/nestedLoader.item.closeDescendant\(\)/);
     assert.match(m,/onVisibleChanged: if \(!visible\) descendantOpen = false/);

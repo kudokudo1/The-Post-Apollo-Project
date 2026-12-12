@@ -84,6 +84,8 @@ ShellRoot {
                 subjectLocked: true
                 selfReader: function() { return host.readSelfAccounting() }
                 selfIntervalReport: History.selfInterval(host.selfIntervalBaseline,host.selfIntervalCurrent)
+                selfComparisonRows: History.selfComparisonReadings(host.selfIntervalBaseline,host.selfIntervalCurrent)
+                selfLatestTime: host.selfIntervalCurrent ? String(host.selfIntervalCurrent.atMs) : ""
                 selfBaselineTime: host.selfIntervalBaseline ? String(host.selfIntervalBaseline.atMs) : ""
                 selfCanSetBaseline: !!host.selfIntervalCurrent
                 onSelfBaselineRequested: host.selfIntervalBaseline=host.selfIntervalCurrent
@@ -184,6 +186,8 @@ ShellRoot {
                 const result=selfLoader.item.selfIntervalReport
                 if (!host.check(result.status==="observed" && result.elapsedMs===1000 && result.counts.reports===1 && result.counts.reads===1,"self interval counts")) return
                 if (!host.check(result.rows[2].totalMs===4 && result.rows[2].rate===1 && result.rows[4].totalMs===null,"self interval timing")) return
+                const pair=selfLoader.item.selfComparisonRows[0].metrics[0]
+                if (!host.check(pair.reference===0 && pair.latest===1 && pair.difference===1,"self reference/latest/difference")) return
                 if (!host.activate("CLEAR")) return
                 host.phase=13
                 return
@@ -203,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copytree(ROOT/"components", base/"components")
     (base/"widgets").mkdir()
     (base/"services/tomograph").mkdir(parents=True)
-    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
+    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographComparisonReadings.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
         shutil.copyfile(ROOT/"widgets"/name, base/"widgets"/name)
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")

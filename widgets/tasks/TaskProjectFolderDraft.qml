@@ -90,6 +90,7 @@ Item {
         }
     }
     Timer {
+        objectName: "folderDragScroll"
         interval: 40
         repeat: true
         running: root.visible && root.dragging!=="" &&
@@ -194,6 +195,8 @@ Item {
         clip: true;spacing: 2;model: root.rows
         boundsBehavior: Flickable.StopAtBounds
         interactive: !root.dragging
+        // Keep the grabbed delegate instantiated while scrolling the draft.
+        cacheBuffer: root.dragging ? Math.max(0,root.rows.length*50) : 0
         delegate: Item {
             id: row
             required property var modelData

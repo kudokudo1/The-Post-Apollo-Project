@@ -1,0 +1,24 @@
+name: AI Connections III.5f Notes owner projection
+on:
+  pull_request:
+    paths:
+      - 'scripts/notes/**'
+      - 'tests/components/test_ai_notes_owner_projection.py'
+      - '.github/workflows/ai-notes-owner-projection.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/notes/**'
+      - 'tests/components/test_ai_notes_owner_projection.py'
+      - '.github/workflows/ai-notes-owner-projection.yml'
+permissions:
+  contents: read
+jobs:
+  projection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -I -B tests/components/test_ai_notes_owner_projection.py

@@ -4,7 +4,118 @@ import "TaskProjectFolderDraft.js" as Folder
 
 Item {
     id: root
+    // Explicit injected test transport only. Production leaves this null.
+    property var persistentHost: null
+    property var receipt: null
+    property var pendingCommand: null
+    property bool componentReady: false
+    readonly property bool persistent: persistentHost !== null && persistentHost !== undefined
+    readonly property bool busy: pendingCommand !== null
+    readonly property bool canEdit: componentReady && (!persistent || (!!receipt && !busy))
+    readonly property int undoCount: persistent ? (receipt ? receipt.undo : 0) : undoStack.length
+    readonly property int redoCount: persistent ? (receipt ? receipt.redo : 0) : redoStack.length
     property var state: Folder.seed()
+    Component.onCompleted: {
+        componentReady=true
+        resetHost()
+    }
+    Component.onDestruction: componentReady=false
+    onPersistentHostChanged: if(componentReady)resetHost()
+    function resetHost() {
+        const host=persistentHost
+        const attached=host!==null && host!==undefined
+        receipt=null;pendingCommand=null;selected="";editing="";closed=[]
+        state=attached?({nextId:1,nodes:[]}):Folder.seed()
+        undoStack=[];redoStack=[]
+        message=attached?"LOADING // TEST DATABASE":"DRAFT // CHANGES NOT SAVED"
+        if(attached)Qt.callLater(function(){
+            if(root.componentReady && root.persistentHost===host && host)host.requestSnapshot()
+        })
+    }
+    Connections {
+        target: root.persistentHost
+        function onCompleted(wire) {
+            if(!root.componentReady || !root.persistentHost)return
+            const p=root.pendingCommand
+            root.pendingCommand=null
+            let payload
+            try { payload=JSON.parse(wire) }
+            catch(e) {root.receipt=null;root.message="NOT CONFIRMED // INVALID RESPONSE";return}
+            if(!payload || (payload.ok && !payload.snapshot)) {
+                root.receipt=null;root.message="NOT CONFIRMED // MISSING SNAPSHOT";return
+            }
+            if(!payload.ok) {
+                root.message="NOT CONFIRMED // "+payload.error
+                if(!root.acceptSnapshot(payload.snapshot))root.receipt=null
+                return
+            }
+            const before=root.state
+            if(!root.acceptSnapshot(payload.snapshot)) {
+                root.receipt=null;root.message="NOT CONFIRMED // INVALID SNAPSHOT";return
+            }
+            if(p) {
+                if(p.action==="create"){
+                    const added=root.state.nodes.find(n=>!Folder.find(before,n.id))
+                    root.selected=added?added.id:""
+                    root.closed=root.closed.filter(x=>x!==p.parent)
+                    entry.text=""
+                } else if(p.action==="rename"){
+                    root.editing="";entry.text=""
+                } else if(p.action==="move"){
+                    root.selected=p.id
+                    if(p.zone==="inside")root.closed=root.closed.filter(x=>x!==p.target)
+                } else if(["undo","redo","remove"].includes(p.action)){
+                    root.selected="";root.editing="";entry.text=""
+                }
+            }
+            root.message="SAVED // TEST DATABASE"
+        }
+    }
+    function acceptSnapshot(s) {
+        if(!s || !s.state || !Array.isArray(s.state.nodes) || !Number.isInteger(s.revision)
+                || typeof s.digest!=="string" || !Number.isInteger(s.undo) || !Number.isInteger(s.redo))return false
+        const projected=Folder.rows(s.state,[])
+        if(projected.length!==s.state.nodes.length)return false
+        state=s.state
+        receipt=s
+        closed=closed.filter(id=>!!Folder.find(state,id))
+        if(!Folder.find(state,selected))selected=""
+        if(editing&&!Folder.find(state,editing)){editing="";entry.text=""}
+        return true
+    }
+    function submit(command) {
+        if(!persistent||!canEdit)return false
+        const host=persistentHost
+        const revision=receipt.revision
+        const digest=receipt.digest
+        const wire=JSON.stringify(command)
+        pendingCommand=command
+        message="SAVING // TEST DATABASE"
+        // Dispatch after the pointer callback and busy-state bindings settle.
+        Qt.callLater(function(){
+            if(!root.componentReady || root.persistentHost!==host || !root.pendingCommand)return
+            try {
+                if(!host.requestEdit(revision,digest,wire)) {
+                    root.pendingCommand=null;root.receipt=null
+                    root.message="NOT CONFIRMED // HOST BUSY"
+                }
+            } catch(e) {
+                root.pendingCommand=null;root.receipt=null
+                root.message="NOT CONFIRMED // DISPATCH FAILED"
+            }
+        })
+        return true
+    }
+    function renameCurrent() {
+        if(!editing||!canEdit)return
+        if(persistent){submit({action:"rename",id:editing,title:entry.text.trim()});return}
+        if(commit(Folder.edit(state,editing,"rename",entry.text))){editing="";entry.text=""}
+    }
+    function editRow(id,action) {
+        if(!canEdit)return
+        if(persistent)submit({action:action,id:id})
+        else commit(Folder.edit(state,id,action))
+    }
     property var undoStack: []
     property var redoStack: []
     property point dragPoint: Qt.point(-1,-1)
@@ -17,7 +128,7 @@ Item {
     property string message: "DRAFT // CHANGES NOT SAVED"
     readonly property var rows: Folder.rows(state,closed)
     function commit(next) {
-        if(!next)return false
+        if(persistent||!next)return false
         if(JSON.stringify(next)===JSON.stringify(state))return false
         undoStack=Folder.historyPush(undoStack,state)
         redoStack=[]
@@ -26,6 +137,7 @@ Item {
         return true
     }
     function restoreHistory(back) {
+        if(persistent){submit({action:back?"undo":"redo"});return}
         const result=Folder.historyRestore(state,back?undoStack:redoStack)
         if(!result)return
         if(back) {
@@ -42,6 +154,7 @@ Item {
     }
     function removeSelected() {
         const n=Folder.find(state,selected)
+        if(persistent){if(n)submit({action:"remove",id:n.id});return}
         if(n && commit(Folder.remove(state,n.id))){
             selected=n.parent||"";editing="";entry.text=""
             message="REMOVED // UNDO TO RESTORE"
@@ -54,6 +167,8 @@ Item {
     function create(kind) {
         const n=Folder.find(state,selected)
         const parent=n && (kind==="task" || n.kind==="folder") ? n.id : n ? n.parent : null
+        if(!canEdit)return
+        if(persistent){submit({action:"create",kind:kind,parent:parent,title:entry.text.trim()});return}
         const id="d"+state.nextId
         if(commit(Folder.create(state,kind,parent,entry.text))) {
             closed=closed.filter(x=>x!==parent)
@@ -66,7 +181,8 @@ Item {
     }
     function finishDrag() {
         if(dragging && hoverZone && Folder.destination(state,dragging,hoverId||null,hoverZone)) {
-            if(commit(Folder.move(state,dragging,hoverId||null,hoverZone))) {
+            if(persistent)submit({action:"move",id:dragging,target:hoverId||null,zone:hoverZone})
+            else if(commit(Folder.move(state,dragging,hoverId||null,hoverZone))) {
                 selected=dragging
                 if(hoverZone==="inside")closed=closed.filter(x=>x!==hoverId)
             }
@@ -108,6 +224,7 @@ Item {
     }
     Column {
         id: tools
+        enabled: root.canEdit
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -129,9 +246,8 @@ Item {
                     color: Colors.magenta;font.pixelSize: 13
                     maximumLength: 160;clip: true;selectByMouse: true
                     onAccepted: {
-                        if(root.editing && root.commit(Folder.edit(root.state,root.editing,"rename",text))){
-                            root.editing="";text=""
-                        } else if(!root.editing)root.create("folder")
+                        if(root.editing)root.renameCurrent()
+                        else root.create("folder")
                     }
                 }
                 TaskGlowText {
@@ -144,11 +260,8 @@ Item {
                 width: 72;height: 30;label: root.editing?"RENAME":"ROOT"
                 accentColor: Colors.green;contentPadding: 2
                 onLeftClicked: {
-                    if(root.editing){
-                        if(root.commit(Folder.edit(root.state,root.editing,"rename",entry.text))){
-                            root.editing="";entry.text=""
-                        }
-                    }else root.selected=""
+                    if(root.editing)root.renameCurrent()
+                    else root.selected=""
                 }
             }
         }
@@ -169,13 +282,13 @@ Item {
             ActionButton {
                 objectName: "undoDraft"
                 width: (parent.width-16)/5;height: 30;label: "UNDO"
-                accentColor: Colors.red;available: root.undoStack.length>0 && !root.dragging
+                accentColor: Colors.red;available: root.undoCount>0 && !root.dragging
                 onLeftClicked: root.restoreHistory(true)
             }
             ActionButton {
                 objectName: "redoDraft"
                 width: (parent.width-16)/5;height: 30;label: "REDO"
-                accentColor: Colors.green;available: root.redoStack.length>0 && !root.dragging
+                accentColor: Colors.green;available: root.redoCount>0 && !root.dragging
                 onLeftClicked: root.restoreHistory(false)
             }
             ActionButton {
@@ -194,6 +307,7 @@ Item {
         anchors.left: parent.left;anchors.right: parent.right;anchors.bottom: parent.bottom
         clip: true;spacing: 2;model: root.rows
         boundsBehavior: Flickable.StopAtBounds
+        enabled: root.canEdit
         interactive: !root.dragging
         // Keep the grabbed delegate instantiated while scrolling the draft.
         cacheBuffer: root.dragging ? Math.max(0,root.rows.length*50) : 0
@@ -215,6 +329,7 @@ Item {
             Row {
                 x: row.indent+2;width: Math.max(0,row.width-x-2);height: 30;spacing: 3
                 ActionButton {
+                    objectName: "draftCheck-"+row.modelData.id
                     width: 24;height: 28;contentPadding: 2
                     label: row.modelData.hasChildren?(root.closed.includes(row.modelData.id)?"+":"−"):
                         row.modelData.kind==="folder"?"□":row.modelData.done?"✓":"○"
@@ -223,7 +338,7 @@ Item {
                         if(row.modelData.hasChildren){
                             let id=row.modelData.id
                             root.closed=root.closed.includes(id)?root.closed.filter(x=>x!==id):root.closed.concat([id])
-                        }else if(row.modelData.kind==="task")root.commit(Folder.edit(root.state,row.modelData.id,"done"))
+                        }else if(row.modelData.kind==="task")root.editRow(row.modelData.id,"done")
                     }
                 }
                 Rectangle {
@@ -254,14 +369,16 @@ Item {
                     onLeftClicked: {root.selected=row.modelData.id;root.editing="";entry.text=""}
                 }
                 ActionButton {
+                    objectName: "draftRename-"+row.modelData.id
                     width: 26;height: 28;label: "✎";contentPadding: 2;accentColor: Colors.yellow
                     onLeftClicked: root.rename(row.modelData.id)
                 }
                 ActionButton {
+                    objectName: "draftProgress-"+row.modelData.id
                     width: 26;height: 28;label: "%";contentPadding: 2;accentColor: Colors.magenta
                     available: row.modelData.kind==="folder"
                     selected: row.modelData.showProgress
-                    onLeftClicked: root.commit(Folder.edit(root.state,row.modelData.id,"progress"))
+                    onLeftClicked: root.editRow(row.modelData.id,"progress")
                 }
             }
             TaskHierarchyProgressR3e {

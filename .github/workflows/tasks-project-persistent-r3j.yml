@@ -1,0 +1,26 @@
+name: TASKS R3j native persistent PROJECTS
+on:
+  pull_request:
+    paths:
+      - 'widgets/tasks/TaskProjectFolderDraft*'
+      - 'widgets/tasks/TaskProjectsPane.qml'
+      - 'tests/tasks/fixtures/TaskProject*'
+      - 'tests/tasks/fixtures/ProjectFolderPersistentHarness.qml'
+      - 'tests/tasks/fixtures/TaskHierarchy*'
+      - 'tests/tasks/test_task_project_persistent_native_r3j.py'
+      - '.github/workflows/tasks-project-persistent-r3j.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: python -m pip install 'PySide6>=6.10,<6.12'
+      - run: python tests/tasks/test_task_project_persistent_native_r3j.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

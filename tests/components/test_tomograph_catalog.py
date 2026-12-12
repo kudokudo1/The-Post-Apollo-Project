@@ -9,7 +9,7 @@ class TomographCatalog(unittest.TestCase):
     def test_source_records(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
-        self.assertEqual(len(rows), 16)
+        self.assertEqual(len(rows), 17)
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         for row in rows:
             self.assertTrue((ROOT / row["source"]).is_file())

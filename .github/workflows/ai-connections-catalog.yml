@@ -1,0 +1,25 @@
+name: AI Connections III.2 deny-only catalog
+on:
+  pull_request:
+    paths:
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/test_ai_capability_catalog.py'
+      - 'MODEL/contracts/ai-connections-catalog-v0.md'
+      - '.github/workflows/ai-connections-catalog.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/ai_capability_catalog.py'
+      - 'tests/components/test_ai_capability_catalog.py'
+      - 'MODEL/contracts/ai-connections-catalog-v0.md'
+      - '.github/workflows/ai-connections-catalog.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated Python contract
+        run: python3 -I -B tests/components/test_ai_capability_catalog.py

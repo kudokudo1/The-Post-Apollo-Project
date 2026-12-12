@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
@@ -19,8 +20,15 @@ def wait_for(predicate):
     timer=QElapsedTimer();timer.start()
     while not predicate():
         assert timer.elapsed()<8000,"Timed out waiting for native persistence"
-        app.processEvents();QTest.qWait(20)
-    app.processEvents();QTest.qWait(80)
+        app.processEvents();time.sleep(0.02)
+    settle()
+def settle():
+    # Qt event processing plus a Python sleep releases the GIL to the worker.
+    # QTest.qWait alone can starve the Python worker during synthetic tests.
+    end=time.monotonic()+0.08
+    while time.monotonic()<end:
+        app.processEvents();time.sleep(0.01)
+    app.processEvents()
 with tempfile.TemporaryDirectory() as temp:
     base=Path(temp)
     stub=base/"Quickshell";stub.mkdir()
@@ -53,14 +61,19 @@ with tempfile.TemporaryDirectory() as temp:
     def click(name):
         item=find(name);assert item is not None,name
         QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(item))
-        app.processEvents();QTest.qWait(80)
+        settle()
     def ready():
         p=pane()
         return p is not None and p.property("persistent") and p.property("canEdit") and p.property("message")=="SAVED // TEST DATABASE"
     def rev():return read(file)["state"]["revision"]
     def wait_edit(old):
-        wait_for(lambda:ready() and rev()==old+1)
-        assert pane().property("message")=="SAVED // TEST DATABASE"
+        def finished():
+            message=pane().property("message")
+            assert not message.startswith("NOT CONFIRMED"),message
+            return ready() and rev()==old+1
+        try:wait_for(finished)
+        except AssertionError as exc:
+            raise AssertionError(f"{exc}; message={pane().property('message')}; busy={pane().property('busy')}; revision={rev()}; expected={old+1}; selected={pane().property('selected')}; worker_pending={bridge.pending}") from exc
     def nodes():
         s=pane().property("state")
         s=s.toVariant() if hasattr(s,"toVariant") else s
@@ -79,20 +92,28 @@ with tempfile.TemporaryDirectory() as temp:
         assert find("folderDraftList").property("count")==len(initial)
         print("PASS: initial persistent records instantiated in actual PROJECTS list",flush=True)
         click("draftSelect-b1")
-        find("folderDraftName").setProperty("text","Nested");app.processEvents()
+        assert pane().property("selected")=="b1","Folder selection gesture not received"
+        find("folderDraftName").setProperty("text","Nested")
+        wait_for(lambda:find("newDraftFolder").property("available") and find("newDraftFolder").isEnabled())
         old=rev();click("newDraftFolder");wait_edit(old)
         assert nodes()["b3"]["parent"]=="b1"
+        print("PASS: direct folder creation persisted and displayed",flush=True)
         old=rev();click("draftProgress-b3");wait_edit(old)
         assert not nodes()["b3"]["showProgress"]
+        print("PASS: folder preference persisted",flush=True)
         old=rev()
         QTest.mousePress(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(find("drag-t1")))
         target=point(find("draftSelect-b3"),y=14)
         QTest.mouseMove(window,target,100)
+        settle()
+        assert pane().property("hoverId")=="b3" and pane().property("hoverZone")=="inside","Drag target not received"
         QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,target)
         wait_edit(old)
         assert nodes()["t1"]["parent"]=="b3"
+        print("PASS: pointer drop persisted",flush=True)
         old=rev();click("draftCheck-t1");wait_edit(old)
         assert nodes()["t1"]["done"]
+        print("PASS: completion persisted",flush=True)
         click("draftRename-t1")
         find("folderDraftName").setProperty("text","Renamed")
         old=rev()

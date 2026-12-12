@@ -54,7 +54,9 @@ with tempfile.TemporaryDirectory() as temp:
         item=find(name);assert item is not None,name
         QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(item))
         app.processEvents();QTest.qWait(80)
-    def ready():return pane() is not None and pane().property("canEdit")
+    def ready():
+        p=pane()
+        return p is not None and p.property("persistent") and p.property("canEdit") and p.property("message")=="SAVED // TEST DATABASE"
     def rev():return read(file)["state"]["revision"]
     def wait_edit(old):
         wait_for(lambda:ready() and rev()==old+1)
@@ -68,6 +70,8 @@ with tempfile.TemporaryDirectory() as temp:
         bridge.close();engine.deleteLater();app.processEvents()
     try:
         wait_for(ready)
+        wait_for(lambda:find("draftSelect-b1") is not None)
+        assert "b1" in nodes() and "d1" not in nodes()
         click("draftSelect-b1")
         find("folderDraftName").setProperty("text","Nested");app.processEvents()
         old=rev();click("newDraftFolder");wait_edit(old)

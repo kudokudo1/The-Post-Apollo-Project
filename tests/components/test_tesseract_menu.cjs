@@ -51,7 +51,13 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.match(m,/active: root.visible && root.descendantOpen/);
     assert.match(m,/source: active \? Qt.resolvedUrl\("TesseractMenu.qml"\) : ""/);
     assert.match(m,/parent: root.stackHost \? root.stackHost : stackViewport.contentItem/);
-    assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.stackHost \? root.hostWidth : stackViewport.width\)/);
+    assert.match(m,/child.hostLeft = Qt.binding\(\(\) => root.stackHost \? root.x : 0\)/);
+    assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.stackHost \? root.width : stackViewport.width\)/);
+    assert.match(m,/child.launchCenterX = Qt.binding\(\(\) => root.managementButtonCenterX/);
+    assert.match(s,/managementButtonCenterX: header.x \+ cube.x \+ cube.width \/ 2/);
+    assert.match(file("components/WidgetChrome.qml"),/launchCenterX: header.x \+ cube.parent.x \+ cube.x \+ cube.width \/ 2/);
+    assert.match(m,/anchors.leftMargin: 18/);
+    assert.match(m,/placement: "left"/);
     assert.match(m,/child.hostHeight = Qt.binding\(\(\) => Math.max\(child.headerClearance \+ 64, child.stackHeight\)\)/);
     assert.match(m,/child.compactTop = Qt.binding\(\(\) => root.stackHost \? root.y \+ root.headerClearance : 0\)/);
     assert.match(m,/child.expandedTop = Qt.binding\(\(\) => child.compactTop\)/);
@@ -62,8 +68,8 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.match(s,/selectedFillColor: root.headerManagementEnabled \? Colors.black : Colors.yellow/);
     assert.match(s,/wideGlowEnabled: !root.headerManagementEnabled && redActionFace/);
     assert.doesNotMatch(m,/child\.(?:currentSize|sizeOptions) =/);
-    assert.match(m,/width: Math.max\(0, Math.min\(hostWidth, sizeLevel === 0 \? 400 : sizeLevel === 1 \? 560 : hostWidth\)\)/);
-    assert.match(m,/^\s*x: 0$/m);
+    assert.match(m,/width: horizontalAllocation.width/);
+    assert.match(m,/x: horizontalAllocation.x/);
     assert.match(m,/fullTop: compactTop/);
     assert.match(m,/maximumHeight: Math.max\(0, hostHeight - \(stackHost \? 0 : fullTop\)\)/);
     assert.match(m,/y: Math.max\(compactTop, sizeLevel === 2 \? fullTop/);
@@ -410,4 +416,28 @@ test("each menu slider changes its own size, not the widget or adjacent layers",
     }
     assert.match(m,/model: root.surfaceSizes/);
     assert.match(m,/maximumValue: root.surfaceSizes.length - 1/);
+});
+
+test("T3 horizontal allocation follows the trigger and stays within each immediate parent",()=>{
+    const m=file("components/TesseractMenu.qml");
+    const body=m.match(/function horizontalGeometry\([^)]*\) \{([\s\S]*?)\n    \}/);
+    assert.ok(body);
+    const allocate=new Function("span","left","center","level",body[1]);
+    for(const span of [0,80,180,300,382,432,560,760,1920])
+    for(const left of [0,18,140,512])
+    for(const center of [0,span/2,span-40,span])
+    for(let level=0;level<3;level++){
+        const a=allocate(span,left,center,level);
+        assert.ok(a.x>=left && a.width>=0 && a.x+a.width<=left+span+1e-8);
+        if(level===2) assert.deepEqual(a,{x:left,width:span});
+        if(center===span) assert.ok(Math.abs(a.x+a.width-left-span)<1e-8);
+    }
+    let owner={x:0,width:742};
+    for(let depth=0;depth<32;depth++){
+        const compact=allocate(owner.width,owner.x,owner.width-50,0);
+        const full=allocate(owner.width,owner.x,owner.width-50,2);
+        assert.equal(full.x+full.width,owner.x+owner.width);
+        assert.ok(compact.width>=300);
+        owner=compact;
+    }
 });

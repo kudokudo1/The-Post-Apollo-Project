@@ -332,3 +332,17 @@ test("portable knowledge references bind exact identity, revision, blob and opti
     assert.match(library,/referenceField\.selectAll\(\)/);
     assert.match(library,/REFUSED \/\/ SOURCE LINE OUT OF RANGE/);
 });
+
+
+test("knowledge visual assets use explicit scoped verified receipts and no file URLs", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    assert.match(library,/start\("assets", \["--scope", assetScope\]\)/);
+    assert.match(library,/start\("asset", \["--snapshot", snapshotPath, "--scope", assetScope, row\.id, row\.revision, row\.blob\]\)/);
+    assert.match(library,/reply\.blob === selectedAsset\.blob/);
+    assert.match(library,/reply\.bytes <= 65536/);
+    assert.match(library,/"data:image\/svg\+xml;base64," \+ assetReceipt\.base64/);
+    assert.match(library,/source: library\.assetSource/);
+    assert.match(library,/cache: false; asynchronous: true/);
+    assert.match(library,/assetsOpen = false; assets = \[\]; clearAsset\(\)/);
+    assert.doesNotMatch(library,/source:\s*(?:library\.snapshotPath|["']file:)/);
+});

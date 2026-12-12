@@ -71,3 +71,31 @@ function rows(s,closed) {
     for(let n of children(s,null))visit(n,0,false);
     return out;
 }
+
+ // Recoverable draft deletion: remove a subtree in one history step.
+function remove(s,id) {
+    if(!find(s,id))return null;
+    let ids=[id];
+    for(let i=0;i<ids.length;i++)
+        for(let child of children(s,ids[i]))ids.push(child.id);
+    let out=copy(s);
+    out.nodes=out.nodes.filter(n=>!ids.includes(n.id));
+    return out;
+}
+function historyPush(history,s) {
+    return history.concat([s]).slice(-50);
+}
+function historyRestore(current,stack) {
+    if(!stack.length)return null;
+    let restored=copy(stack[stack.length-1]);
+    // Do not recycle IDs after undoing a creation.
+    restored.nextId=Math.max(current.nextId,restored.nextId);
+    return {state:restored,remaining:stack.slice(0,-1)};
+}
+function edgeVelocity(y,h) {
+    if(h<=0||y<0||y>=h)return 0;
+    let edge=Math.min(44,h/3);
+    if(y<edge)return -Math.ceil(12*(edge-y)/edge);
+    if(y>h-edge)return Math.ceil(12*(y-h+edge)/edge);
+    return 0;
+}

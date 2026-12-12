@@ -28,6 +28,16 @@ ShellRoot {
     property var selfIntervalCurrent: null
     property bool selfMounted: false
     property int selfReads: 0
+    property int spaceReads: 0
+    property bool spaceMounted: false
+    property var spaceLatest: null
+    property var spaceReference: null
+    function spaceReport() {
+        spaceReads++
+        const n=spaceReads
+        const a={attempts:n,exits:n,zeroExits:n,nonzeroExits:0,streamCallbacks:n,handlerTimed:n,handlerMs:5*n,clockRejects:0}
+        return {lifetime:"fixture",paths:{kp:a,solarWind:a,magneticField:a,solarFlux:a},kpRows:4-n}
+    }
     property int weatherReads: 0
     property bool weatherMounted: false
     property var weatherLatest: null
@@ -83,7 +93,7 @@ ShellRoot {
         return null
     }
     function activate(label) {
-        const button=findButton(host.phase>=18 ? weatherLoader.item : host.phase>=14 ? systemLoader.item : host.phase>=8 ? selfLoader.item : pane,label)
+        const button=findButton(host.phase>=22 ? spaceLoader.item : host.phase>=18 ? weatherLoader.item : host.phase>=14 ? systemLoader.item : host.phase>=8 ? selfLoader.item : pane,label)
         if (!button) return false
         console.warn("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
@@ -110,6 +120,20 @@ ShellRoot {
                 selfCanSetBaseline: !!host.selfIntervalCurrent
                 onSelfBaselineRequested: host.selfIntervalBaseline=host.selfIntervalCurrent
                 onSelfBaselineCleared: host.selfIntervalBaseline=null
+            }
+        }
+        Loader {
+            id: spaceLoader
+            anchors.fill: parent
+            active: host.spaceMounted
+            sourceComponent: Widgets.TomographWeatherResourcePane {
+                spaceView: true
+                reader: function() { return host.spaceReport() }
+                latestReading: host.spaceLatest
+                savedReference: host.spaceReference
+                onCaptured: snapshot => host.spaceLatest=snapshot
+                onBaselineRequested: host.spaceReference=host.spaceLatest
+                onClearRequested: host.spaceReference=null
             }
         }
         Loader {
@@ -301,6 +325,24 @@ ShellRoot {
                 if (!host.check(weatherLoader.item.interval.status==="observed" && weatherLoader.item.interval.rows[0].metrics[0].difference===2 && weatherLoader.item.interval.rows[3].metrics[0].difference===-1,"weather interval")) return
                 if (!host.activate("CLEAR")) return
                 if (!host.check(host.weatherReference===null && host.weatherReads===2,"weather clear without read")) return
+                host.weatherMounted=false
+                host.spaceMounted=true
+                host.phase=22
+                return
+            case 22:
+                if (!spaceLoader.item) return
+                if (!host.check(host.spaceReads===0,"space mount without read")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                if (!host.check(spaceLoader.item.providerRows.length===4 && spaceLoader.item.reading.kpRows===3,"four space providers")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.activate("SET BASELINE")) return
+                host.phase=23
+                return
+            case 23:
+                if (!host.activate("READ ACCOUNTING")) return
+                if (!host.check(spaceLoader.item.interval.status==="observed" && spaceLoader.item.interval.rows[3].metrics[0].difference===1 && spaceLoader.item.interval.rows[4].metrics[0].difference===-1,"space comparison")) return
+                if (!host.activate("CLEAR")) return
+                if (!host.check(host.spaceReference===null && host.spaceReads===2,"space clear without read")) return
                 console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
@@ -320,6 +362,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
     shutil.copyfile(ROOT/"services/tomograph/SystemAccounting.js", base/"services/tomograph/SystemAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/WeatherAccounting.js", base/"services/tomograph/WeatherAccounting.js")
+    shutil.copyfile(ROOT/"services/tomograph/SpaceAccounting.js", base/"services/tomograph/SpaceAccounting.js")
     qml = base/"smoke.qml"
     qml.write_text(SCENE)
     env = os.environ.copy()
@@ -338,6 +381,6 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
                       "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
                       "phase=9 button=EXECUTION", "phase=9 button=COMPARE", "phase=9 button=SET BASELINE", "phase=11 button=COMPARE", "phase=11 button=READ ACCOUNTING",
-                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR", "phase=18 button=READ ACCOUNTING", "phase=18 button=COMPARE", "phase=18 button=SET BASELINE", "phase=20 button=COMPARE", "phase=20 button=READ ACCOUNTING", "phase=21 button=CLEAR")
+                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR", "phase=18 button=READ ACCOUNTING", "phase=18 button=COMPARE", "phase=18 button=SET BASELINE", "phase=20 button=COMPARE", "phase=20 button=READ ACCOUNTING", "phase=21 button=CLEAR", "phase=22 button=READ ACCOUNTING", "phase=22 button=COMPARE", "phase=22 button=SET BASELINE", "phase=23 button=READ ACCOUNTING", "phase=23 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

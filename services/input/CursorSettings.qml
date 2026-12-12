@@ -21,7 +21,7 @@ Scope {
     property var observation: null
     property var review: null
     property string status: "INSPECT LIVE CURSOR BEFORE APPLY"
-    readonly property string liveLabel: observation ? observation.current.name + " // " + observation.current.size + " PX" : "UNKNOWN"
+    readonly property string liveLabel: observation ? (observation.current.name === null ? "SYSTEM DEFAULT" : observation.current.name) + " // " + observation.current.size + " PX" : "UNKNOWN"
     function selectTheme(value) {
         if (busy || themes.indexOf(value) < 0) return false;
         review = null;
@@ -101,7 +101,7 @@ Scope {
         try { reply = JSON.parse(String(raw)); }
         catch (_) { status = "INVALID REPLY // INSPECT AGAIN"; return; }
         if (!reply || ["observed", "applied", "restored"].indexOf(reply.status) < 0
-                || !reply.current || typeof reply.current.name !== "string"
+                || !reply.current || (reply.current.name !== null && typeof reply.current.name !== "string")
                 || !Number.isInteger(reply.current.size) || !Array.isArray(reply.session)) {
             status = "NOT VERIFIED // " + String(reply && reply.code || "UNKNOWN");
             return;

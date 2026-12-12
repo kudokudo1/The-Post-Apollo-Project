@@ -7,6 +7,7 @@ import "TaskProjectsAck.js" as ProjectAck
 Item {
     id: projectsPane
 
+    property bool folderDraftOpen: false
     property var todoStore: null
     property var todoSnapshot: null
     property string selectedProjectId: ""
@@ -218,6 +219,33 @@ Item {
         }
     }
 
+    ActionButton {
+        id: draftToggle
+        anchors.top: parent.top
+        anchors.right: parent.right
+        width: 116; height: 28
+        label: projectsPane.folderDraftOpen ? "BACK TO PROJECTS" : "FOLDER DRAFT"
+        accentColor: projectsPane.folderDraftOpen ? Colors.red : Colors.magenta
+        available: !projectsPane.pendingWrite && !projectsPane.renameDirty
+        onLeftClicked: projectsPane.folderDraftOpen = !projectsPane.folderDraftOpen
+    }
+    TaskProjectFolderDraft {
+        objectName: "projectFolderDraft"
+        anchors.top: draftToggle.bottom
+        anchors.topMargin: 4
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        visible: projectsPane.folderDraftOpen
+    }
+    Item {
+        id: existingProjects
+        anchors.top: draftToggle.bottom
+        anchors.topMargin: 4
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        visible: !projectsPane.folderDraftOpen
     Column {
         id: createArea
         anchors.top: parent.top
@@ -555,5 +583,6 @@ Item {
         font.pixelSize: 11
         color: Colors.cyan
         text: "NO LOCAL TASKS"
+    }
     }
 }

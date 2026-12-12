@@ -21,8 +21,15 @@ class IdentityCenterSettingsSectionsContracts(unittest.TestCase):
         self.assertIn('text: "USER // SETTINGS"', SELECTOR)
         self.assertEqual(SELECTOR.count('text: "USER // SETTINGS"'), 1)
         self.assertIn('label: "USER // SETTINGS"', SELECTOR)
-        self.assertIn("onTriggered: appSelector.settingsOpen = !appSelector.settingsOpen",
-                      SELECTOR)
+        footer = SELECTOR.split("id: settingsFooter", 1)[1].split("id: statusMessage", 1)[0]
+        self.assertIn('onTriggered: appSelector.toggleCompanion("settings")', footer)
+        self.assertNotIn("appActivated", footer)
+        toggle = SELECTOR.split("function toggleCompanion(name)", 1)[1].split("// P1 Publisher", 1)[0]
+        self.assertIn('if (name==="settings")', toggle)
+        self.assertIn("appSelector.settingsOpen = !appSelector.settingsOpen;", toggle)
+        self.assertLess(toggle.index("companionTransitionGuard(function()"),
+                        toggle.index("appSelector.settingsOpen ="))
+        self.assertIn("companionTransitionGuard: function(action) { return messagingWindow.afterHeader(action); }", HOST)
         self.assertNotIn("FloatingWindow {", SECTIONS)
         self.assertNotIn("PopupWindow {", SECTIONS)
         self.assertNotIn("PanelWindow {", SECTIONS)

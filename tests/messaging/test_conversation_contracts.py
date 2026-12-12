@@ -236,13 +236,26 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 s = (root / "widgets/messanger/MessagingW.qml").read_text()
-assert "managedChrome.visible: nativeChromeActive" in s
+assert "managedChrome.visible: nativeChromeActive || messagingWindow.externalHeaderVisible" in s
 assert "&& !messagingWindow.externalSelected" in s
 assert "&& !appSelector.settingsOpen && !appSelector.phoneOpen" in s
 assert "&& (appSelector.publisherOpen || messagingWindow.nativeChatSelected" in s
 assert "|| (messagingWindow.providerAccessSelected && !messagingWindow.providerWebOpen))" in s
-assert "nativeHeaderHeight: nativeChromeActive ? 56 : 0" in s
-assert "onManagedCloseRequested: if (nativeChromeActive) messagingWindow.menuOpen = false" in s
+assert "nativeHeaderHeight: (nativeChromeActive || messagingWindow.externalHeaderVisible) ? 56 : 0" in s
+assert "onManagedCloseRequested: if (nativeChromeActive || messagingWindow.externalHeaderVisible) messagingWindow.requestSocialClose()" in s
+assert 'readonly property bool externalHeaderVisible: headerContextReady && headerOwner.layout.state === "V2"' in s
+assert 'property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") === "1"' in s
+begin = s.split("function maybeStartExternalHeader(payload)",1)[1].split("SocialExternalHeaderOwner {",1)[0]
+assert "!externalHeaderEnabled || !headerContextReady || headerAttempted || headerBusy" in begin
+assert 'payload.ownedLegacyState !== "OWNED"' in begin
+assert 'HeaderPolicy.layout(s).state!=="V1"' in begin
+assert "HeaderPolicy.project(s.host,s.rail,s.inset,56)" in begin
+assert "headerOwner.begin(s)" in begin
+close = s.split("function requestSocialClose()",1)[1].split("function maybeStartExternalHeader",1)[0]
+assert "if (afterHeader(function() { messagingWindow.menuOpen = false; })) return;" in close
+assert "headerOwner.leave();" in s
+assert "width: messagingWindow.externalHeaderVisible ? socialWindow.width : 0" in s
+assert "height: messagingWindow.externalHeaderVisible ? 56 : 0" in s
 assert s.count("y: messagingContent.nativeHeaderHeight") == 5
 assert "topMargin: messagingContent.nativeHeaderHeight" in s
 assert "discordY: sharedPanelY + discordInset" in s

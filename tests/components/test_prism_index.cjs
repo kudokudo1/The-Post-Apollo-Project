@@ -264,7 +264,7 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
     assert.match(popup,/onLeftClicked: root\.prismHelpOpen = !root\.prismHelpOpen/);
     assert.match(popup,/active: root\.visible && root\.prismHelpOpen/);
     assert.match(popup,/objectName: "contextualPrismHelp"/);
-    assert.match(file("services/prism/PrismContext.js"),/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
+    assert.match(file("components/PrismContext.js"),/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
     assert.match(popup,/onVisibleChanged: if \(!visible\) closePrismHelp\(\)/);
     assert.match(popup,/onCloseRequested: if \(!root\.closePrismHelp\(\)\) root\.closeRequested\(\)/);
     assert.doesNotMatch(popup,/PrismPopupRoute/);
@@ -322,7 +322,7 @@ test("contextual Prism recursively explains its preceding page in one local view
     const popup=file("components/SoulPopup.qml");
     const chrome=file("components/WidgetChrome.qml");
     const ctx=vm.createContext({});
-    vm.runInContext(file("services/prism/PrismContext.js").replace(/^\s*\.pragma library\s*/,""),ctx);
+    vm.runInContext(file("components/PrismContext.js").replace(/^\s*\.pragma library\s*/,""),ctx);
     const first=ctx.initial("PROJECTOR","White edge identifies Projector.",false,[]);
     assert.equal(first.title,"PROJECTOR");
     assert.equal(first.text,"White edge identifies Projector.");
@@ -342,6 +342,7 @@ test("contextual Prism recursively explains its preceding page in one local view
     assert.match(frames[67].text,/No further distinct authored definition/);
     while(frames.length)frames=ctx.pop(frames);
     assert.equal(frames.length,0);
+    assert.match(popup,/import "PrismContext\.js" as PrismContext/);
     assert.match(popup,/objectName: "recursiveContextPrism"/);
     assert.match(popup,/onLeftClicked: reader.deeper\(\)/);
     assert.match(popup,/frames = PrismContext.push\(frames, firstPage\)/);

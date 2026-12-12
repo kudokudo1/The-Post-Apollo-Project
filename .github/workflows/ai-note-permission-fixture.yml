@@ -1,0 +1,29 @@
+name: AI Connections III.5a note permission fixture
+on:
+  pull_request:
+    paths:
+      - 'services/connections/ai_note_permission_fixture.py'
+      - 'services/connections/ai_enrollment_fixture.py'
+      - 'tests/components/test_ai_note_permission_fixture.py'
+      - 'MODEL/contracts/ai-note-permission-fixture-v0.md'
+      - '.github/workflows/ai-note-permission-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/ai_note_permission_fixture.py'
+      - 'services/connections/ai_enrollment_fixture.py'
+      - 'tests/components/test_ai_note_permission_fixture.py'
+      - 'MODEL/contracts/ai-note-permission-fixture-v0.md'
+      - '.github/workflows/ai-note-permission-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-permission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Offline note permission fixture
+        run: python3 -I -B tests/components/test_ai_note_permission_fixture.py

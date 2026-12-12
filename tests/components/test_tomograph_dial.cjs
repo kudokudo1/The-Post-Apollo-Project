@@ -618,3 +618,24 @@ test("GUI10 comparison exposes readings without inventing invalid differences",(
     assert.equal(t.comparisonReadings(null,latest)[0].metrics[0].reference,null);
     assert.equal(t.comparisonReadings(null,latest)[0].metrics[0].latest,4);
 });
+
+test("GUI11a source audit enumerates pinned definitions without claiming live service discovery",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    vm.runInContext(read("services/tomograph/ServiceCatalog.js"),c);
+    const snapshot=c.audit();
+    const rows=c.domainRows(snapshot,c.entries());
+    assert.equal(snapshot.revision,"d978e1b8dea3d70cc49ef1519d5ccda577110594");
+    assert.equal(rows.length,35);
+    assert.equal(rows.reduce((n,x)=>n+x.files,0),977);
+    assert.equal(rows.reduce((n,x)=>n+x.definitions,0),296);
+    assert.equal(rows.reduce((n,x)=>n+x.registered,0),15);
+    assert.equal(new Set(rows.flatMap(x=>x.paths.map(y=>y.path))).size,296);
+    assert.equal(rows.find(x=>x.domain==="hospital").definitions,46);
+    assert.equal(rows.find(x=>x.domain==="hospital").registered,0);
+    assert.equal(rows.find(x=>x.domain==="weather").definitions,41);
+    assert.equal(rows.find(x=>x.domain==="system").registered,1);
+    assert.equal(rows.find(x=>x.domain==="identity").definitions,0);
+    assert.match(read("widgets/TomographSourceInventory.qml"),/NOT CATALOGUED \/ NOT CLASSIFIED/);
+    assert.doesNotMatch(read("widgets/TomographSourceInventory.qml"),/Timer\s*\{|Process\s*\{|FileView\s*\{/);
+});

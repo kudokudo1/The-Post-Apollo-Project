@@ -102,8 +102,15 @@ def main():
         assert display.parent == runtime and display.is_socket()
         result=b.run(str(pointer),"button",str(x),str(y),
                      env=dict(env,STAGE_DIRECTOR_CI_CHROME_REAL_INPUT="1"),timeout=8)
-        assert "kind=BUTTON" in result and "actual_wayland_protocol=1" in result
         print(result,flush=True)
+        # BUTTON mode reports the same native pointer and both button
+        # transitions; actual_wayland_protocol=1 belongs to motion-only
+        # POINTER mode. Assert the exact pinned emitter's BUTTON receipt.
+        fields=dict(part.split("=",1) for part in result.split() if "=" in part)
+        expected={"kind":"BUTTON","x":str(x),"y":str(y),
+                  "dest_x":str(x),"dest_y":str(y),"button":"BTN_LEFT",
+                  "press":"1","release":"1","same_native_pointer":"1","authority":"NONE"}
+        assert result.startswith("SD_CI_VIRTUAL_INPUT_SENT ") and fields==expected, result
 
     try:
         with slog.open("wb") as log:

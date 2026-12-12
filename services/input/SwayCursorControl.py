@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import zipfile
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
 PREFIX = "PostApollo-Soul-"
@@ -139,6 +140,18 @@ def set_cursor(identity, expected, target):
     require(observe(identity) == target, "CURSOR_CHANGE_NOT_VERIFIED")
 
 
+def bundle_installer():
+    spec = importlib.util.spec_from_file_location(
+        "soul_bundle", Path(__file__).with_name("InstallSoulCursorBundle.py"))
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    return installer
+
+
+def bundle_available():
+    return bundle_installer().BUNDLE.is_file()
+
+
 def package(icons, original, size, animated):
     owned_directory(icons)
     configured = os.environ.get("XCURSOR_PATH")
@@ -153,7 +166,8 @@ def package(icons, original, size, animated):
         "soul_theme", Path(__file__).with_name("SoulCursorTheme.py"))
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
-    builder.build(icons / name, original["name"] or "default", size, animated)
+    installer = bundle_installer()
+    installer.install(icons / name, original["name"] or "default", size, animated, builder)
     return {"name": name, "size": size}
 
 
@@ -167,7 +181,7 @@ def operate(action, args, identity, journal, icons):
                 "session": identity, "recovery": saved is not None,
                 "can_restore": restorable,
                 "can_apply": saved is None and not is_soul(current)
-                and all(shutil.which(x) for x in ("rsvg-convert", "xcursorgen")),
+                and bundle_available(),
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
@@ -196,7 +210,7 @@ def operate(action, args, identity, journal, icons):
         sync_directory(journal.parent)
         return {"status": "restored", "current": saved["original"],
                 "recovery": False, "can_restore": False,
-                "can_apply": all(shutil.which(x) for x in ("rsvg-convert", "xcursorgen")),
+                "can_apply": bundle_available(),
                 "session": identity}
     raise ValueError("INVALID_ACTION")
 
@@ -224,7 +238,7 @@ def main():
         print(json.dumps(result))
         return 0
     except (OSError, ValueError, TypeError, KeyError, IndexError,
-            subprocess.SubprocessError) as error:
+            subprocess.SubprocessError, zipfile.BadZipFile) as error:
         print(json.dumps({"status": "unavailable", "code": str(error)[:180]}))
         return 1
 

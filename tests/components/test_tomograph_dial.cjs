@@ -118,8 +118,8 @@ test("time view is demand loaded and its clock does not sample owners",()=>{
 
 test("graph identities are independent of report arrivals and display clock",()=>{
     const b=p.create(), ids=Array.from(p.channelIds("ALL"));
-    assert.equal(ids.length,32);
-    assert.equal(new Set(ids).size,32);
+    assert.equal(ids.length,33);
+    assert.equal(new Set(ids).size,33);
     assert.deepEqual(Array.from(p.channelIds("SOUND")),["soundBusy","soundLoaded"]);
     assert.equal(p.graphTrack(p.timeHistory(b,"SOUND",5000,5000),"soundLoaded").segments.length,0);
     p.append(b,"soundLoaded",true,1000);
@@ -536,9 +536,9 @@ test("GUI7 curated inventory is sorted and coverage never implies complete disco
     assert.equal(original[0].label,"System Telemetry");
     const totals=context.coverageSummary(sorted);
     assert.equal(totals.catalogued,16);
-    assert.equal(totals.activity,15);
+    assert.equal(totals.activity,16);
     assert.equal(totals.resources,3);
-    assert.equal(totals.comparison,1);
+    assert.equal(totals.comparison,2);
     assert.equal(totals.totalServices,null);
     assert.equal(context.coverage("tomograph-self").comparison,true);
     assert.equal(context.coverage("sound-library-service").resources,false);
@@ -549,11 +549,11 @@ test("GUI8 selected channel is stable and all channels remain explicitly availab
     const context=vm.createContext({});
     vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
     const ids=context.channelIds("ALL");
-    assert.equal(ids.length,32);
+    assert.equal(ids.length,33);
     assert.equal(context.displayChannels(ids,"",false).length,1);
     assert.equal(context.selectedChannel(ids,"soundLoaded"),"soundLoaded");
     assert.equal(context.displayChannels(ids,"soundLoaded",false)[0],"soundLoaded");
-    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,32);
+    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,33);
     const filtered=context.channelIds("SOUND");
     assert.equal(context.selectedChannel(filtered,"miniLoading"),"soundBusy");
     assert.equal(context.displayChannels([],"",false).length,0);
@@ -705,4 +705,29 @@ test("GUI11e separates Hub storage, shared projections, Hospital control and fix
     assert.equal(groups[8].paths.find(x=>x.path.endsWith("/HospitalDoctorRuntimeService.qml")).kind,"Runtime control bridge");
     assert.equal(groups[6].paths.some(x=>x.kind==="Experimental adapter"),true);
     assert.equal(new Set(groups.flatMap(g=>g.paths.map(p=>p.path))).size,49);
+});
+
+test("GUI12b system comparison guards lifetime and time and preserves signed row changes",()=>{
+    const A=new Function(read("services/tomograph/SystemAccounting.js")+";return {normalize,compare};")();
+    const fixture=(n,rows,lifetime="one")=>({lifetime,attempts:n,successful:n,failed:0,expired:0,timed:n,totalMs:n*5,clockRejects:0,thermalRows:rows,fanRows:0,systemRows:2,loading:false,custodyPending:false,maxMs:n?5:null,lastMs:n?5:null});
+    const a={atMs:1000,reading:fixture(2,8)},b={atMs:2000,reading:fixture(4,5)};
+    const result=A.compare(a,b);
+    assert.equal(result.status,"observed");
+    assert.equal(result.elapsedMs,1000);
+    assert.equal(result.rows[0].metrics[0].difference,2);
+    assert.equal(result.rows[0].rate,2);
+    assert.equal(result.rows[1].metrics[1].difference,10);
+    assert.equal(result.rows[2].metrics[0].difference,-3);
+    assert.equal(A.compare(a,a).status,"invalid-clock");
+    assert.equal(A.compare(a,{...b,reading:fixture(4,5,"two")}).rows[0].metrics[0].difference,null);
+    assert.equal(A.compare(a,{...b,reading:fixture(1,5)}).status,"counter-reset");
+    assert.equal(A.compare(a,{...b,reading:fixture(2,5)}).rows[1].metrics[1].difference,null);
+    assert.equal(A.compare(null,b).rows[0].metrics[0].latest,4);
+    assert.equal(A.normalize({...fixture(2,5),attempts:1}),null);
+    assert.equal(A.normalize({...fixture(2,5),private:"secret"}).private,undefined);
+    const bank=p.create();
+    assert.equal(p.append(bank,"systemLoading","secret",1000),false);
+    assert.equal(p.append(bank,"systemLoading",true,1000),true);
+    assert.equal(p.append(bank,"systemLoading",false,2000),true);
+    assert.equal(p.timeline(bank,"SYSTEM").marks.length,2);
 });

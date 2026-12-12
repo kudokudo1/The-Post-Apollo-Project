@@ -511,7 +511,7 @@ function audit() { return {
 
 function domainRows(snapshot,catalog) {
     const registered=new Set(catalog.map(row=>row.source));
-    const reviewed=Object.assign(systemClassification(),killClassification());
+    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification());
     return snapshot.domains.map(group=>({domain:group.domain,files:group.files,definitions:group.definitions.length,registered:group.definitions.filter(path=>registered.has(path)).length,paths:group.definitions.map(path=>({path,catalogued:registered.has(path),classification:reviewed[path]||null}))}));
 }
 
@@ -625,12 +625,99 @@ function killClassification() { return {
 
  // Source ownership grouping, not a runtime count or additive accounting model.
 function ownerGroups() {
-    const reviewed=Object.assign(systemClassification(),killClassification());
+    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification());
     const paths=Object.keys(reviewed).sort();
     const group=(label,match)=>({label,paths:paths.filter(path=>match(reviewed[path])).map(path=>({path,kind:reviewed[path].kind}))});
+    const weatherShell=row=>row.owner.startsWith("Shell / weather")||row.owner==="Shell / spaceService";
+    const audioShell=row=>row.owner==="Shell / team6AudioOwner";
+    const weatherStation=row=>row.owner.startsWith("Weather Station /");
+    const kill=row=>row.owner.startsWith("Kill Store")||row.kind==="Shared resource owner";
+    const system=row=>(row.owner==="Shell"||row.owner.startsWith("Shell /"))&&!weatherShell(row)&&!audioShell(row);
     return [
-        group("KILL STORE",row=>row.owner.startsWith("Kill Store")||row.kind==="Shared resource owner"),
-        group("SHELL-OWNED SYSTEM COMPONENTS",row=>row.owner==="Shell"||row.owner.startsWith("Shell /")),
-        group("OTHER / OWNERSHIP NOT ESTABLISHED",row=>!row.owner.startsWith("Kill Store")&&row.kind!=="Shared resource owner"&&row.owner!=="Shell"&&!row.owner.startsWith("Shell /"))
+        group("KILL STORE",kill),
+        group("SHELL-OWNED SYSTEM COMPONENTS",system),
+        group("OTHER / OWNERSHIP NOT ESTABLISHED",row=>!kill(row)&&!system(row)&&!weatherShell(row)&&!audioShell(row)&&!weatherStation(row)&&row.owner!=="Disposable probe"),
+        group("SHARED WEATHER AND SPACE",weatherShell),
+        group("WEATHER STATION",weatherStation),
+        group("APPLICATION AUDIO",audioShell),
+        group("STANDALONE VERIFICATION",row=>row.owner==="Disposable probe")
     ];
 }
+
+function weatherAudioClassification() { return {
+  "services/weather/WeatherService.qml": {
+    "kind": "Collector",
+    "owner": "Shell / weatherService",
+    "purpose": "Shared current weather, forecast and AQI acquisition."
+  },
+  "services/weather/SpaceService.qml": {
+    "kind": "Collector",
+    "owner": "Shell / spaceService",
+    "purpose": "Shared geomagnetic and solar observations."
+  },
+  "services/weather/WeatherPersistentCacheStore.qml": {
+    "kind": "Persistent cache",
+    "owner": "Shell / weatherPersistentCache",
+    "purpose": "Last-known provider payloads for operational fallback."
+  },
+  "services/weather/WeatherPlaceCacheStore.qml": {
+    "kind": "Persistent cache",
+    "owner": "Shell / weatherPlaceCache",
+    "purpose": "Coordinate-scoped last-known data."
+  },
+  "services/weather/WeatherLiveHistoryStore.qml": {
+    "kind": "History store",
+    "owner": "Shell / weatherLiveHistory",
+    "purpose": "Bounded chronology; no provider fetch or timer."
+  },
+  "services/weather/WeatherEventArchiveStore.qml": {
+    "kind": "Archive store",
+    "owner": "Shell / weatherEventArchive",
+    "purpose": "Explicit provider-native event snapshots."
+  },
+  "services/weather/WeatherDossierArchiveStore.qml": {
+    "kind": "Archive store",
+    "owner": "Shell / weatherDossierArchive",
+    "purpose": "Independent explicitly requested dossier archive."
+  },
+  "services/weather/CelestialVisualService.qml": {
+    "kind": "On-demand calculation",
+    "owner": "Weather Station / celestialVisualService",
+    "purpose": "Explicit celestial calculation using existing local installation; no polling."
+  },
+  "services/weather/WeatherHomeFavoritesStore.qml": {
+    "kind": "Bookmark store",
+    "owner": "Weather Station / homeFavoritesStore",
+    "purpose": "Local stable route and card identities."
+  },
+  "services/weather/WeatherHistoryService.qml": {
+    "kind": "Demand-driven collector",
+    "owner": "Weather Station / weatherHistoryService",
+    "purpose": "Historical forecast acquisition when relevant HOME workspace is active."
+  },
+  "services/weather/SeismicService.qml": {
+    "kind": "Demand-driven collector",
+    "owner": "Weather Station / seismicService",
+    "purpose": "Shared earthquake observations for GROUND and MAP."
+  },
+  "services/weather/NowcoastLightningService.qml": {
+    "kind": "Demand-driven collector",
+    "owner": "Weather Station / lightningService",
+    "purpose": "Location-specific lightning-density image and frame cache."
+  },
+  "services/weather/NwpsRiverService.qml": {
+    "kind": "Demand-driven collector",
+    "owner": "Weather Station / riverService",
+    "purpose": "Nearby river gauge and stageflow acquisition."
+  },
+  "services/audio/ApplicationAudioService.qml": {
+    "kind": "Audio observation and actuator",
+    "owner": "Shell / team6AudioOwner",
+    "purpose": "Shared stream discovery and scoped mute/volume policies; policy-driven reconciliation."
+  },
+  "services/audio/ApplicationAudioServiceProbe.qml": {
+    "kind": "Standalone verification",
+    "owner": "Disposable probe",
+    "purpose": "Explicit synthetic matching checks and one read-only discovery pass."
+  }
+}; }

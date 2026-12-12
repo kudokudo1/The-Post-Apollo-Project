@@ -5,7 +5,9 @@ import "TaskProjectFolderDraft.js" as Folder
 Item {
     id: root
     property var state: Folder.seed()
-    property var previous: null
+    property var undoStack: []
+    property var redoStack: []
+    property point dragPoint: Qt.point(-1,-1)
     property var closed: []
     property string selected: ""
     property string editing: ""
@@ -16,11 +18,39 @@ Item {
     readonly property var rows: Folder.rows(state,closed)
     function commit(next) {
         if(!next)return false
-        previous=state
+        if(JSON.stringify(next)===JSON.stringify(state))return false
+        undoStack=Folder.historyPush(undoStack,state)
+        redoStack=[]
         state=next
         message="DRAFT // CHANGES NOT SAVED"
         return true
     }
+    function restoreHistory(back) {
+        const result=Folder.historyRestore(state,back?undoStack:redoStack)
+        if(!result)return
+        if(back) {
+            redoStack=Folder.historyPush(redoStack,state)
+            undoStack=result.remaining
+        } else {
+            undoStack=Folder.historyPush(undoStack,state)
+            redoStack=result.remaining
+        }
+        state=result.state
+        closed=closed.filter(id=>!!Folder.find(state,id))
+        selected="";editing="";entry.text=""
+        message=back?"UNDONE // DRAFT":"REDONE // DRAFT"
+    }
+    function removeSelected() {
+        const n=Folder.find(state,selected)
+        if(n && commit(Folder.remove(state,n.id))){
+            selected=n.parent||"";editing="";entry.text=""
+            message="REMOVED // UNDO TO RESTORE"
+        }
+    }
+    function cancelDrag() {
+        dragging="";hoverId="";hoverZone="";dragPoint=Qt.point(-1,-1)
+    }
+    onVisibleChanged: if(!visible)cancelDrag()
     function create(kind) {
         const n=Folder.find(state,selected)
         const parent=n && (kind==="task" || n.kind==="folder") ? n.id : n ? n.parent : null
@@ -41,9 +71,10 @@ Item {
                 if(hoverZone==="inside")closed=closed.filter(x=>x!==hoverId)
             }
         }
-        dragging="";hoverId="";hoverZone=""
+        cancelDrag()
     }
     function updateDrop(point) {
+        dragPoint=point
         hoverId="";hoverZone=""
         const p=list.mapFromItem(root,point.x,point.y)
         if(p.x<0||p.x>=list.width||p.y<0||p.y>=list.height)return
@@ -56,6 +87,23 @@ Item {
         const zone=y<0.25?"before":y>0.75?"after":"inside"
         if(Folder.destination(state,dragging,item.modelData.id,zone)){
             hoverId=item.modelData.id;hoverZone=zone
+        }
+    }
+    Timer {
+        objectName: "folderDragScroll"
+        interval: 40
+        repeat: true
+        running: root.visible && root.dragging!=="" &&
+                 Folder.edgeVelocity(list.mapFromItem(root,root.dragPoint.x,root.dragPoint.y).y,list.height)!==0
+                 && root.dragPoint.x>=list.x && root.dragPoint.x<list.x+list.width
+        onTriggered: {
+            const p=list.mapFromItem(root,root.dragPoint.x,root.dragPoint.y)
+            const maxY=list.originY+Math.max(0,list.contentHeight-list.height)
+            const next=Math.max(list.originY,Math.min(maxY,list.contentY+Folder.edgeVelocity(p.y,list.height)))
+            if(next!==list.contentY){
+                list.contentY=next
+                root.updateDrop(root.dragPoint)
+            }
         }
     }
     Column {
@@ -108,21 +156,34 @@ Item {
             width: parent.width;height: 30;spacing: 4
             ActionButton {
                 objectName: "newDraftFolder"
-                width: (parent.width-8)/3;height: 30;label: "+ FOLDER"
+                width: (parent.width-16)/5;height: 30;label: "+ FOLDER"
                 accentColor: Colors.green;available: !root.editing && entry.text.trim().length>0
                 onLeftClicked: root.create("folder")
             }
             ActionButton {
                 objectName: "newDraftTask"
-                width: (parent.width-8)/3;height: 30;label: "+ TASK"
+                width: (parent.width-16)/5;height: 30;label: "+ TASK"
                 accentColor: Colors.green;available: !root.editing && entry.text.trim().length>0
                 onLeftClicked: root.create("task")
             }
             ActionButton {
                 objectName: "undoDraft"
-                width: (parent.width-8)/3;height: 30;label: "UNDO"
-                accentColor: Colors.red;available: root.previous!==null
-                onLeftClicked: {root.state=root.previous;root.previous=null;root.selected="";root.editing="";entry.text=""}
+                width: (parent.width-16)/5;height: 30;label: "UNDO"
+                accentColor: Colors.red;available: root.undoStack.length>0 && !root.dragging
+                onLeftClicked: root.restoreHistory(true)
+            }
+            ActionButton {
+                objectName: "redoDraft"
+                width: (parent.width-16)/5;height: 30;label: "REDO"
+                accentColor: Colors.green;available: root.redoStack.length>0 && !root.dragging
+                onLeftClicked: root.restoreHistory(false)
+            }
+            ActionButton {
+                objectName: "removeDraft"
+                width: (parent.width-16)/5;height: 30;label: "REMOVE"
+                contentPadding: 2;labelPixelSize: 10
+                accentColor: Colors.red;available: !!Folder.find(root.state,root.selected) && !root.dragging
+                onLeftClicked: root.removeSelected()
             }
         }
     }
@@ -134,6 +195,8 @@ Item {
         clip: true;spacing: 2;model: root.rows
         boundsBehavior: Flickable.StopAtBounds
         interactive: !root.dragging
+        // Keep the grabbed delegate instantiated while scrolling the draft.
+        cacheBuffer: root.dragging ? Math.max(0,root.rows.length*50) : 0
         delegate: Item {
             id: row
             required property var modelData
@@ -174,8 +237,11 @@ Item {
                         onPositionChanged: function(mouse) {
                             if(pressed)root.updateDrop(mapToItem(root,mouse.x,mouse.y))
                         }
-                        onReleased: root.finishDrag()
-                        onCanceled: {root.dragging="";root.hoverId="";root.hoverZone=""}
+                        onReleased: function(mouse) {
+                            root.updateDrop(mapToItem(root,mouse.x,mouse.y))
+                            root.finishDrag()
+                        }
+                        onCanceled: root.cancelDrag()
                     }
                 }
                 ActionButton {

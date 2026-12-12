@@ -54,6 +54,46 @@ with tempfile.TemporaryDirectory() as temp:
         assert node("d4")["parent"]=="d2"
         click("undoDraft")
         assert node("d4")["parent"]=="d1"
-        print("Actual PROJECTS QML direct folder creation, pointer drag/drop and undo: PASS")
+        click("redoDraft")
+        assert node("d4")["parent"]=="d2"
+        click("draftSelect-d2")
+        before=state()
+        click("removeDraft")
+        assert {n["id"] for n in state()["nodes"]}=={"d1"}
+        click("undoDraft")
+        assert state()==before
+        click("undoDraft")
+        assert node("d4")["parent"]=="d1"
+        click("redoDraft")
+        assert node("d4")["parent"]=="d2"
+        click("redoDraft")
+        assert {n["id"] for n in state()["nodes"]}=={"d1"}
+        click("undoDraft")
+        assert state()==before
+        print("Actual PROJECTS QML direct creation, pointer drag/drop, subtree removal and multi-step undo/redo: PASS")
+        # Build a long synthetic list through the real create control.
+        for i in range(18):
+            click("draftSelect-d1")
+            find("folderDraftName").setProperty("text","Scroll task "+str(i));settle()
+            click("newDraftTask")
+        view=find("folderDraftList")
+        view.setProperty("contentY",view.property("originY"));settle()
+        start=point(find("drag-d2"))
+        end=point(view,x=view.width()/2,y=view.height()-8)
+        old=view.property("contentY")
+        QTest.mousePress(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,start)
+        QTest.mouseMove(window,end,100)
+        QTest.qWait(600);settle()
+        assert view.property("contentY")>old,"edge drag did not scroll"
+        assert find("projectFolderDraft").property("dragging")=="d2","drag lost during scroll"
+        # Release outside list: no mutation, no continued scrolling.
+        before=state()
+        QTest.mouseMove(window,QPoint(10,5),100)
+        QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(10,5));settle()
+        assert state()==before
+        assert find("projectFolderDraft").property("dragging")==""
+        stopped=view.property("contentY");QTest.qWait(200);settle()
+        assert view.property("contentY")==stopped
+        print("R3h actual pointer edge scroll and cancel without mutation: PASS")
     finally:
         window.close();window.deleteLater();engine.deleteLater();app.processEvents()

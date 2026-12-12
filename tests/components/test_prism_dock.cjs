@@ -169,3 +169,21 @@ test("Projector dock reuses Prism spectral perimeter in independent front and re
     assert.match(spectrum,/halo\.compact \? \[9,7,5,3,1\] : \[21,17,13,9,5,3,1\]/);
     assert.doesNotMatch(spectrum,/\bTimer\s*\{/);
 });
+
+
+test("Projector mounts its existing body inside the canonical managed body host",()=>{
+    assert.match(panel,/managedBodyItem: projectorBody\s+Item\s*\{\s*id: projectorBody/);
+    const body=panel.slice(panel.indexOf("id: projectorBody"),panel.indexOf("id: prismMainModes"));
+    assert.match(body,/parent: prismFrame\.managedBodyHost/);
+    assert.match(body,/visible: !!prismFrame\.managedBodyHost/);
+    assert.match(body,/x: parent \? -parent\.x : 0/);
+    assert.match(body,/width: parent \? prismFrame\.contentItem\.width : 0/);
+    assert.match(body,/height: parent \? Math\.max\(0, prismFrame\.contentItem\.height - prismFrame\.managedBodyTop\) : 0/);
+    assert.doesNotMatch(body,/\bz:\s*-/);
+    assert.match(frame,/managedBodyHost: managedChrome\.item \? managedChrome\.item\.bodyItem : null/);
+    assert.match(frame,/externalBody: panelFrame\.managedBodyItem/);
+    assert.match(chrome,/readonly property Item bodyItem: body/);
+    assert.match(chrome,/id: body[\s\S]*?Loader \{ anchors\.fill: parent; active: !root\.externalBody; sourceComponent: root\.bodyComponent \}/);
+    assert.ok(chrome.indexOf("id: body\n") < chrome.indexOf("id: information\n"));
+    assert.ok(chrome.indexOf("id: body\n") < chrome.indexOf("id: tesseract\n"));
+});

@@ -560,15 +560,18 @@ class OwnedHeaderTransaction:
     A failed/uncertain transaction cannot be automatically retried.
     """
     def __init__(self, epoch: int, request_id: int, host_id: int, guest_id: int,
-                 rail: int, inset: int, *, ipc=None) -> None:
+                 rail: int, inset: int, *, ipc=None, reserve=SOCIAL_HEADER_RESERVE) -> None:
         if (any(type(v) is not int or not 0 < v < 2**53
                 for v in (epoch, request_id, host_id, guest_id))
                 or host_id == guest_id or type(rail) is not int or not 40 <= rail <= 500
-                or type(inset) is not int or not 0 <= inset <= 20):
+                or type(inset) is not int or not 0 <= inset <= 20
+                or type(reserve) is not int or reserve not in (0, SOCIAL_HEADER_RESERVE)):
             raise ValueError("Invalid owner transaction")
         self.epoch, self.request_id = epoch, request_id
         self.host_id, self.guest_id = host_id, guest_id
         self.rail, self.inset = rail, inset
+        self.reserve = reserve
+        self.version = 1 if reserve == 0 else 2
         self.ipc = ipc if ipc is not None else OwnedHeaderIPC()
         self._token = secrets.token_hex(16)
         self.state = "NEW"
@@ -581,8 +584,8 @@ class OwnedHeaderTransaction:
 
     def _owned(self, action: str) -> bool:
         return self._command(
-            f"{action}_owned_v2 {self.host_id} {self.guest_id} "
-            f"{self.rail} {self.inset} {SOCIAL_HEADER_RESERVE} {self._token}")
+            f"{action}_owned_v{self.version} {self.host_id} {self.guest_id} "
+            f"{self.rail} {self.inset} {self.reserve} {self._token}")
 
     def _geometry(self, *, reserve=SOCIAL_HEADER_RESERVE):
         tree = self.ipc.request(IPC_GET_TREE)
@@ -630,7 +633,8 @@ class OwnedHeaderTransaction:
         try:
             if not connected:
                 self.ipc.connect()
-            if not self._command("supports header-owner-v2") or self._geometry() is None:
+            capability = "legacy-owner-v1" if self.version == 1 else "header-owner-v2"
+            if not self._command("supports " + capability) or self._geometry(reserve=self.reserve) is None:
                 self.ipc.close()
                 return None
             # An interrupted reply may conceal a successful admission.
@@ -652,15 +656,16 @@ class OwnedHeaderTransaction:
             if not self._owned("status"):
                 self._hold()
                 return None
-            geometry = self._geometry()
+            geometry = self._geometry(reserve=self.reserve)
             if geometry is None or not self._owned("status"):
                 self._hold()
                 return None
             host, guest = geometry
-            return dict(protocol="header-v2", active=True, epoch=self.epoch,
+            return dict(protocol="legacy-v1" if self.version == 1 else "header-v2",
+                        active=True, epoch=self.epoch,
                         requestId=self.request_id, hostId=self.host_id,
                         guestId=self.guest_id, rail=self.rail, inset=self.inset,
-                        reserve=SOCIAL_HEADER_RESERVE, host=host, guest=guest)
+                        reserve=self.reserve, host=host, guest=guest)
         except (OSError, ValueError, ConnectionError, TypeError, KeyError):
             self._lost()
             return None
@@ -683,9 +688,14 @@ class OwnedHeaderTransaction:
 
 
 class Bridge:
-    def __init__(self, interval_seconds: float, *, header_candidate: bool = False) -> None:
-        if type(header_candidate) is not bool:
+    def __init__(self, interval_seconds: float, *, header_candidate: bool = False,
+                 owned_legacy_candidate: bool = False) -> None:
+        if (type(header_candidate) is not bool or type(owned_legacy_candidate) is not bool
+                or (header_candidate and owned_legacy_candidate)):
             raise ValueError("Invalid Social header candidate")
+        self.owned_legacy_candidate = owned_legacy_candidate
+        self.legacy_owner = None
+        self.legacy_owner_phase = "IDLE"
         # Construction-only witness. CLI/main remain v1; run() refuses this
         # candidate until the QML/desktop owner can coordinate geometry.
         self.header_candidate = header_candidate
@@ -751,6 +761,56 @@ class Bridge:
         # startup Vesktop creates the main window hidden before appLoaded.
         self.discord_main_seen_visible: set[int] = set()
         self.discord_reveal_attempted_con_id: int | None = None
+
+    def establish_owned_legacy(self, epoch: int, request_id: int,
+                               host_id: int, guest_id: int, *, ipc=None):
+        """Explicit candidate admission; production poll loop is not enabled."""
+        if (not self.owned_legacy_candidate or self.legacy_owner_phase != "IDLE"
+                or not self.discord_selected or not self.discord_ready
+                or not self.discord_docked or self.discord_kind != "main"
+                or self.x_selected or self.native_pair_key is not None):
+            return None
+        tx = OwnedHeaderTransaction(epoch, request_id, host_id, guest_id,
+                                    self.app_selector_width + self.discord_gap,
+                                    self.discord_inset, ipc=ipc, reserve=0)
+        self.legacy_owner = tx
+        self.legacy_owner_phase = "HOLD"
+        ack = tx.begin()
+        if ack is None:
+            return None
+        self.legacy_owner_phase = "OWNED"
+        return ack
+
+    def take_owned_legacy(self):
+        """Transfer the same Python object once, never its token over JSON."""
+        if self.legacy_owner_phase != "OWNED" or self.legacy_owner is None:
+            return None
+        if self.legacy_owner.receipt() is None:
+            self.legacy_owner_phase = "HOLD"
+            return None
+        tx = self.legacy_owner
+        self.legacy_owner = None
+        self.legacy_transfer_key = (tx.host_id, tx.guest_id, tx.rail, tx.inset)
+        self.legacy_transfer_ipc = tx.ipc
+        self.legacy_owner_phase = "TRANSFERRED"
+        return tx
+
+    def accept_restored_legacy(self, transport):
+        """Accept only the completed transport's fresh V1 transaction."""
+        if self.legacy_owner_phase != "TRANSFERRED" or transport.phase != "CLOSED":
+            return None
+        tx = transport.take_restored_legacy()
+        if (tx is None or tx.reserve != 0 or tx.ipc is not self.legacy_transfer_ipc
+                or (tx.host_id, tx.guest_id, tx.rail, tx.inset) != self.legacy_transfer_key):
+            self.legacy_owner_phase = "HOLD"
+            return None
+        ack = tx.receipt()
+        if ack is None:
+            self.legacy_owner_phase = "HOLD"
+            return None
+        self.legacy_owner = tx
+        self.legacy_owner_phase = "OWNED"
+        return ack
 
     def new_owned_header_transaction(self, epoch: int, request_id: int,
                                      host_id: int, guest_id: int, *, ipc=None):
@@ -864,6 +924,9 @@ class Bridge:
 
     def update_native_pair(self, snapshot: dict[str, Any]) -> bool:
         """Only native-pair an already verified, visible, docked XDG main."""
+        if self.owned_legacy_candidate:
+            # Candidate ownership is explicit; never run legacy auto-admission.
+            return False
         social = snapshot.get("social") or {}
         discord = snapshot.get("discord") or {}
         hid, gid = social.get("conId"), discord.get("conId")
@@ -948,7 +1011,7 @@ class Bridge:
         snapshot["shared"] = None
         # Candidate geometry must not fall back to the v1 follower.
         # Coordinated redock/downgrade belongs to the future owner transaction.
-        if self.header_candidate or snapshot.get("nativeStageDirector") is True:
+        if self.header_candidate or self.owned_legacy_candidate or snapshot.get("nativeStageDirector") is True:
             return snapshot
 
         # Only one external app is selected at a time. Keep the Vesktop
@@ -1521,7 +1584,7 @@ class Bridge:
                 next_sample = time.monotonic()
 
     def run(self) -> None:
-        if self.header_candidate:
+        if self.header_candidate or self.owned_legacy_candidate:
             raise RuntimeError("Social header candidate requires coordinated owner activation")
         stdin_thread = threading.Thread(
             target=self.stdin_loop,

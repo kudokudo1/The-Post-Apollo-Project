@@ -485,8 +485,50 @@ def build_sync_command(message: dict[str, Any]) -> str:
     return "; ".join(commands)
 
 
+SOCIAL_HEADER_RESERVE = 56
+
+
+def header_pair_rect(rect: Any, rail: int, inset: int, *,
+                     inverse: bool = False) -> dict[str, int] | None:
+    """DW7c.2 exact v2 projection, no clamping or implicit v1 fallback.
+
+    Inputs are logical compositor rectangles. Negative global coordinates
+    are valid; malformed/nonintegral rectangles and insufficient space are
+    not. This arithmetic alone does not admit or move a native actor.
+    """
+    keys = ("x", "y", "width", "height")
+    if (not isinstance(rect, dict) or any(type(rect.get(k)) is not int for k in keys)
+            or type(rail) is not int or not 40 <= rail <= 500
+            or type(inset) is not int or not 0 <= inset <= 20):
+        return None
+    x, y, w, h = (rect[k] for k in keys)
+    left, top = rail + inset, SOCIAL_HEADER_RESERVE + inset
+    horizontal = rail + 2 * inset
+    vertical = SOCIAL_HEADER_RESERVE + 2 * inset
+    if inverse:
+        guest = (x, y, w, h)
+        host = (x - left, y - top, w + horizontal, h + vertical)
+    else:
+        host = (x, y, w, h)
+        guest = (x + left, y + top, w - horizontal, h - vertical)
+    if (host[2] < rail + 260 or host[3] < 260
+            or guest[2] < 200 or guest[3] < 200):
+        return None
+    # Reject coordinates or extents that cannot fit native signed int boxes.
+    for rx, ry, rw, rh in (host, guest):
+        if any(not -(2**31) <= v <= 2**31 - 1
+               for v in (rx, ry, rw, rh, rx + rw, ry + rh)):
+            return None
+    return dict(zip(keys, host if inverse else guest))
+
+
 class Bridge:
-    def __init__(self, interval_seconds: float) -> None:
+    def __init__(self, interval_seconds: float, *, header_candidate: bool = False) -> None:
+        if type(header_candidate) is not bool:
+            raise ValueError("Invalid Social header candidate")
+        # Construction-only witness. CLI/main remain v1; run() refuses this
+        # candidate until the QML/desktop owner can coordinate geometry.
+        self.header_candidate = header_candidate
         self.interval = max(0.001, interval_seconds)
 
         self.poll_ipc = SwayIPC()
@@ -665,7 +707,10 @@ class Bridge:
             and type(hid) is int and hid > 0
             and type(gid) is int and gid > 0 and hid != gid
             and 40 <= rail <= 500 and 0 <= inset <= 20)
-        key = (hid, gid, rail, inset) if ready else None
+        # The reserve belongs to pair identity. V1 keys retain their exact
+        # established shape. Candidate is never negotiated from app identity.
+        key = ((hid, gid, rail, inset, SOCIAL_HEADER_RESERVE)
+               if self.header_candidate else (hid, gid, rail, inset)) if ready else None
         if self.native_pair_key is not None and key != self.native_pair_key:
             self.native_command("stage_director_social clear")
             self.native_pair_key = None
@@ -683,11 +728,27 @@ class Bridge:
         if now < self.native_pair_retry_at:
             return False
         host_rect = social.get("rect")
-        if not isinstance(host_rect, dict) or not self.rect_equal(
-                discord.get("rect"), self.discord_from_shared(host_rect)):
+        if not isinstance(host_rect, dict):
             return False
-        if not self.native_command(
-                f"stage_director_social pair {hid} {gid} {rail} {inset}"):
+        expected = (header_pair_rect(host_rect, rail, inset)
+                    if self.header_candidate else self.discord_from_shared(host_rect))
+        guest_rect = discord.get("rect")
+        if self.header_candidate:
+            # Exact integral forward and inverse evidence, before capability
+            # probing. A legacy or malformed slot is never sent as v2.
+            if (expected is None or header_pair_rect(guest_rect, rail, inset, inverse=True)
+                    != host_rect or guest_rect != expected):
+                return False
+            if not self.native_command("stage_director_social supports header-v2"):
+                self.native_pair_retry_at = now + 3.0
+                return False
+            command = (f"stage_director_social pair_v2 {hid} {gid} {rail} {inset} "
+                       f"{SOCIAL_HEADER_RESERVE}")
+        else:
+            if not self.rect_equal(guest_rect, expected):
+                return False
+            command = f"stage_director_social pair {hid} {gid} {rail} {inset}"
+        if not self.native_command(command):
             # Older SwayPX or XWayland keep the established 8 ms fallback.
             self.native_pair_retry_at = now + 3.0
             return False
@@ -713,7 +774,9 @@ class Bridge:
         """
         snapshot["fastLeader"] = None
         snapshot["shared"] = None
-        if snapshot.get("nativeStageDirector") is True:
+        # Candidate geometry must not fall back to the v1 follower.
+        # Coordinated redock/downgrade belongs to the future owner transaction.
+        if self.header_candidate or snapshot.get("nativeStageDirector") is True:
             return snapshot
 
         # Only one external app is selected at a time. Keep the Vesktop
@@ -1286,6 +1349,8 @@ class Bridge:
                 next_sample = time.monotonic()
 
     def run(self) -> None:
+        if self.header_candidate:
+            raise RuntimeError("Social header candidate requires coordinated owner activation")
         stdin_thread = threading.Thread(
             target=self.stdin_loop,
             name="stdin",

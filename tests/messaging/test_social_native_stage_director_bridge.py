@@ -271,6 +271,96 @@ class ProposedHeaderGeometryTests(unittest.TestCase):
         self.assertEqual(bridge.native_pair_ipc.commands,
                          ["stage_director_social pair 81 92 110 1"])
 
+    def test_v2_projection_matches_independent_fixture(self):
+        for rail in (40,110,500):
+            for inset in (0,1,20):
+                for x,y in ((0,0),(-1920,120),(240,-1080)):
+                    for w,h in ((rail+260,max(260,256+2*inset)),(1400,900)):
+                        host=dict(x=x,y=y,width=w,height=h)
+                        expected=header_geometry_fixture(host,rail,inset)["guest"]
+                        self.assertEqual(g.header_pair_rect(host,rail,inset),expected)
+                        self.assertEqual(g.header_pair_rect(expected,rail,inset,inverse=True),host)
+        for host in (None,{},dict(x=0,y=0,width=1000,height=250),
+                     dict(x=0,y=0,width=369,height=700),
+                     dict(x=0.5,y=0,width=1000,height=700),
+                     dict(x=True,y=0,width=1000,height=700),
+                     dict(x=2**31-100,y=0,width=1000,height=700)):
+            self.assertIsNone(g.header_pair_rect(host,110,1))
+
+    def candidate(self, supported=True):
+        bridge=g.Bridge(0.008,header_candidate=True)
+        bridge.discord_selected=bridge.discord_ready=bridge.discord_docked=True
+        bridge.discord_kind="main"
+        bridge.native_pair_ipc=Commands(supported)
+        snap=pair_snapshot()
+        snap["discord"]["rect"]=header_geometry_fixture(snap["social"]["rect"])["guest"]
+        return bridge,snap
+
+    def test_v2_exact_admission_and_probe(self):
+        bridge,snap=self.candidate()
+        self.assertTrue(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_key,(81,92,110,1,56))
+        self.assertEqual(bridge.native_pair_ipc.commands,[
+            "stage_director_social supports header-v2",
+            "stage_director_social pair_v2 81 92 110 1 56"])
+        self.assertTrue(bridge.update_native_pair(snap))
+        self.assertEqual(len(bridge.native_pair_ipc.commands),2)
+        bridge.native_pair_probe_at=0
+        self.assertTrue(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands[-1],"stage_director_social status")
+
+    def test_v2_old_compositor_and_wrong_slot_never_use_v1_fallback(self):
+        bridge,snap=self.candidate(False)
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands,["stage_director_social supports header-v2"])
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertEqual(len(bridge.native_pair_ipc.commands),1)
+        bridge.fast_follow(snap)
+        self.assertIsNone(snap["fastLeader"])
+        self.assertEqual(bridge.pending_sync,{})
+        bridge.native_pair_retry_at=0
+        bridge.native_pair_ipc=Commands()
+        snap["discord"]["rect"]=pair_snapshot()["discord"]["rect"]
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands,[])
+        self.assertIsNone(bridge.native_pair_key)
+
+    def test_v2_refused_pair_and_status_loss(self):
+        bridge,snap=self.candidate()
+        class RefusedPair(Commands):
+            def request(self,typ,command=""):
+                result=super().request(typ,command)
+                return [{"success":False}] if "pair_v2" in command else result
+        bridge.native_pair_ipc=RefusedPair()
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertIsNone(bridge.native_pair_key)
+        self.assertEqual(len(bridge.native_pair_ipc.commands),2)
+        bridge.native_pair_retry_at=0
+        bridge.native_pair_ipc=Commands()
+        self.assertTrue(bridge.update_native_pair(snap))
+        bridge.native_pair_ipc.supported=False
+        bridge.native_pair_probe_at=0
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertIsNone(bridge.native_pair_key)
+        bridge.fast_follow(snap)
+        self.assertEqual(bridge.pending_sync,{})
+
+    def test_v2_identity_replacement_and_candidate_launch_refusal(self):
+        bridge,snap=self.candidate()
+        self.assertTrue(bridge.update_native_pair(snap))
+        snap["discord"]["conId"]=93
+        self.assertTrue(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands[-3:],[
+            "stage_director_social clear",
+            "stage_director_social supports header-v2",
+            "stage_director_social pair_v2 81 93 110 1 56"])
+        snap["discord"]["visible"]=False
+        self.assertFalse(bridge.update_native_pair(snap))
+        self.assertEqual(bridge.native_pair_ipc.commands[-1],"stage_director_social clear")
+        with self.assertRaisesRegex(RuntimeError,"coordinated owner activation"):
+            bridge.run()
+        self.assertFalse(g.Bridge(0.008).header_candidate)
+
     def test_production_header_stays_out_of_external_actor(self):
         qml = (ROOT / "widgets/messanger/MessagingW.qml").read_text()
         gate = qml.split("readonly property bool nativeChromeActive:", 1)[1].split(

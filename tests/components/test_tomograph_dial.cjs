@@ -533,11 +533,11 @@ test("GUI7 curated inventory is sorted and coverage never implies complete disco
     const sorted=context.orderedEntries(original);
     assert.equal(sorted.length,original.length);
     assert.equal(sorted[0].label,"Alarm Service");
-    assert.equal(original[0].label,"System Telemetry");
+    assert.equal(original[0].label,"Weather Service");
     const totals=context.coverageSummary(sorted);
-    assert.equal(totals.catalogued,16);
+    assert.equal(totals.catalogued,17);
     assert.equal(totals.activity,16);
-    assert.equal(totals.resources,3);
+    assert.equal(totals.resources,4);
     assert.equal(totals.comparison,2);
     assert.equal(totals.totalServices,null);
     assert.equal(context.coverage("tomograph-self").comparison,true);
@@ -629,7 +629,7 @@ test("GUI11a source audit enumerates pinned definitions without claiming live se
     assert.equal(rows.length,35);
     assert.equal(rows.reduce((n,x)=>n+x.files,0),977);
     assert.equal(rows.reduce((n,x)=>n+x.definitions,0),296);
-    assert.equal(rows.reduce((n,x)=>n+x.registered,0),16);
+    assert.equal(rows.reduce((n,x)=>n+x.registered,0),17);
     assert.equal(new Set(rows.flatMap(x=>x.paths.map(y=>y.path))).size,296);
     assert.equal(rows.find(x=>x.domain==="hospital").definitions,46);
     assert.equal(rows.find(x=>x.domain==="hospital").registered,0);

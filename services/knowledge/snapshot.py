@@ -155,6 +155,13 @@ def validate_svg(raw):
                     raise ValueError("Unsupported SVG paint")
             elif re.search(r"url\s*\(|[:;\\]", value, re.IGNORECASE):
                 raise ValueError("Unsupported SVG attribute value")
+            if node.tag == SVG_NS + "filter" and name in ("x", "y", "width", "height"):
+                if not re.fullmatch(r"-?[0-9]{1,4}%", value) or abs(int(value[:-1])) > 1200:
+                    raise ValueError("SVG filter region refused")
+            if name == "stdDeviation" and value != "2":
+                raise ValueError("SVG blur refused")
+            if name == "filter" and node.tag not in (SVG_NS + "path", SVG_NS + "circle"):
+                raise ValueError("Unsupported SVG filter target")
             if name == "id":
                 if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", value) or value in ids:
                     raise ValueError("Invalid SVG identity")

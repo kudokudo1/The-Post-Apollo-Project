@@ -87,22 +87,32 @@ def atomic(root,name,raw,expected=None):
             migration.sync_dir(root)
 
 @contextmanager
-def ownership(root):
+def ownership(root, *, initialize=True):
     if not isinstance(root,Path) or not root.is_absolute():
         raise Rejected("INVALID_DATA_DIRECTORY")
-    root.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if initialize:
+        root.mkdir(mode=0o700,parents=True,exist_ok=True)
+    elif not exists(root):
+        raise Rejected("AUTHORITY_NOT_INITIALIZED")
     if root.resolve(strict=True)!=root:
         raise Rejected("UNSAFE_DATA_DIRECTORY")
     st=root.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o022:
         raise Rejected("UNSAFE_DATA_DIRECTORY")
     created=False
-    flags=os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK
-    try:
-        fd=os.open(root/LOCK,flags|os.O_CREAT|os.O_EXCL,0o600)
-        created=True
-    except FileExistsError:
-        fd=os.open(root/LOCK,flags)
+    flags=os.O_NOFOLLOW|os.O_NONBLOCK
+    if initialize:
+        flags|=os.O_RDWR
+        try:
+            fd=os.open(root/LOCK,flags|os.O_CREAT|os.O_EXCL,0o600)
+            created=True
+        except FileExistsError:
+            fd=os.open(root/LOCK,flags)
+    else:
+        try:
+            fd=os.open(root/LOCK,flags|os.O_RDONLY)
+        except FileNotFoundError:
+            raise Rejected("AUTHORITY_NOT_INITIALIZED") from None
     try:
         info=os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid()
@@ -142,6 +152,35 @@ def load(root,*,include_policy=False):
         result={"source":None if raw is None else raw.decode("utf-8"),"sourceHash":digest(raw)}
         if include_policy: result["attachmentPolicy"]="strict" if marker==STRICT_OWNER else "legacy"
         return result
+
+NOTE_PROJECTION_FIELDS=("id","title","revision","body")
+
+
+def acquire_note_projection(root, expected, note_id, revision, fields):
+    """Internal Notes acquisition, not a grant or external endpoint.
+
+    The trusted owner supplies the reviewed source hash and exact saved scope.
+    Use the same writer lock and canonical parser, but never initialize storage.
+    The returned detached projection is current only at acquisition; Connections
+    must independently authorize and fence release. No live CLI operation.
+    """
+    if (type(expected) is not str or not re.fullmatch(r"[0-9a-f]{64}",expected)
+            or not migration.store.identifier(note_id,"n")
+            or not migration.store.integer(revision,1,migration.store.MAX_ID)
+            or type(fields) is not tuple or not 1<=len(fields)<=len(NOTE_PROJECTION_FIELDS)
+            or any(type(f) is not str or f not in NOTE_PROJECTION_FIELDS for f in fields)
+            or fields!=tuple(f for f in NOTE_PROJECTION_FIELDS if f in fields)):
+        raise Rejected("INVALID_NOTE_SCOPE")
+    with ownership(root,initialize=False):
+        raw=current(root)
+        if raw is None or digest(raw)!=expected:
+            raise Rejected("SOURCE_CHANGED")
+        _,model=migration.legacy(raw)
+        note=next((n for n in model["notes"] if n["id"]==note_id),None)
+        if note is None or note["revision"]!=revision:
+            raise Rejected("NOTE_SCOPE_CHANGED")
+        return {f:note[f] for f in fields}
+
 
 def save(root,expected,text,*,attachment_candidate=False):
     if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):

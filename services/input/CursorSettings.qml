@@ -19,24 +19,20 @@ Scope {
     property bool canRestore: false
     property bool canApply: false
     property var observation: null
-    property var review: null
-    property string status: "INSPECT LIVE CURSOR BEFORE APPLY"
+    property string status: "READING CURSOR ON OPEN"
     readonly property string liveLabel: observation ? (observation.current.name === null ? "SYSTEM DEFAULT" : observation.current.name) + " // " + observation.current.size + " PX" : "UNKNOWN"
     function selectTheme(value) {
         if (busy || themes.indexOf(value) < 0) return false;
-        review = null;
         theme = value;
         return true;
     }
     function selectSize(value) {
         if (busy || sizes.indexOf(value) < 0) return false;
-        review = null;
         cursorSize = value;
         return true;
     }
     function setAnimation(value) {
         if (busy || typeof value !== "boolean") return false;
-        review = null;
         animationEnabled = value;
         return true;
     }
@@ -46,7 +42,6 @@ Scope {
     }
     function resetDraft() {
         if (busy) return;
-        review = null;
         theme = "soul";
         cursorSize = 48;
         animationEnabled = true;
@@ -68,38 +63,22 @@ Scope {
     }
     function inspect() {
         if (busy) return false;
-        review = null;
         return launch("inspect", []);
     }
-    function prepare(action) {
-        if (busy || !observation || !runtimeAvailable) return false;
-        if (action === "apply" && (!canApply || theme !== "soul")) return false;
-        if (action === "restore" && !canRestore) return false;
-        if (action !== "apply" && action !== "restore") return false;
-        review = {action: action, observed: JSON.stringify(observation),
-                  size: cursorSize, animation: animationEnabled};
-        status = action === "apply" ? "CONFIRM SOUL // " + cursorSize + " PX // " + (animationEnabled ? "ANIMATED" : "STATIC")
-                                    : "CONFIRM RESTORE ORIGINAL CURSOR";
-        return true;
+    function applySelection() {
+        if (busy || !observation || !runtimeAvailable || !canApply) return false;
+        return launch("apply", [JSON.stringify(observation), String(cursorSize),
+                                animationEnabled ? "on" : "off"]);
     }
-    function cancel() {
-        review = null;
-        status = "REVIEW CANCELLED // NO CHANGE";
-    }
-    function confirm() {
-        if (busy || !review) return false;
-        const request = review;
-        review = null;
-        const args = request.action === "apply"
-            ? [request.observed, String(request.size), request.animation ? "on" : "off"]
-            : [request.observed];
-        return launch(request.action, args);
+    function restoreOriginal() {
+        if (busy || !observation || !runtimeAvailable || !canRestore) return false;
+        return launch("restore", [JSON.stringify(observation)]);
     }
     function accept(raw) {
         returned = true;
         let reply;
         try { reply = JSON.parse(String(raw)); }
-        catch (_) { status = "INVALID REPLY // INSPECT AGAIN"; return; }
+        catch (_) { status = "INVALID REPLY // RETRY READBACK"; return; }
         if (!reply || ["observed", "applied", "restored"].indexOf(reply.status) < 0
                 || !reply.current || (reply.current.name !== null && typeof reply.current.name !== "string")
                 || !Number.isInteger(reply.current.size) || !Array.isArray(reply.session)) {
@@ -114,8 +93,8 @@ Scope {
         status = reply.status === "applied" ? "SOUL MANAGER VERIFIED // CHECK ACTUAL POINTER"
                : reply.status === "restored" ? "ORIGINAL MANAGER RESTORED"
                : recovery && !canRestore ? "RECOVERY CONFLICT // DO NOT OVERWRITE"
-               : canRestore ? "RECOVERY AVAILABLE // RESTORE BEFORE NEW APPLY"
-               : canApply ? "CURSOR MANAGER OBSERVED // READY FOR REVIEW"
+               : canRestore ? "ORIGINAL CURSOR AVAILABLE"
+               : canApply ? "READY TO APPLY"
                : "OBSERVED // CURSOR BUNDLE OR SAFE BASELINE UNAVAILABLE";
     }
     Process {

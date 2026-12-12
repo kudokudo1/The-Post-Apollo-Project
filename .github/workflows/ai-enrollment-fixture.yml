@@ -1,0 +1,27 @@
+name: AI Connections III.4a enrollment fixture
+on:
+  pull_request:
+    paths:
+      - 'services/connections/ai_enrollment_fixture.py'
+      - 'tests/components/test_ai_enrollment_fixture.py'
+      - 'MODEL/contracts/ai-enrollment-fixture-v0.md'
+      - '.github/workflows/ai-enrollment-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/connections/ai_enrollment_fixture.py'
+      - 'tests/components/test_ai_enrollment_fixture.py'
+      - 'MODEL/contracts/ai-enrollment-fixture-v0.md'
+      - '.github/workflows/ai-enrollment-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Offline enrollment fixture
+        run: python3 -I -B tests/components/test_ai_enrollment_fixture.py

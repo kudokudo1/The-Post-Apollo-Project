@@ -1793,6 +1793,7 @@ PanelWindow {
         resourceReader: function() { return KillBackend.KillStore.miniHistoryResourceUsage(); }
         telemetryResourceReader: function() { return KillBackend.KillStore.telemetryResourceUsage(); }
         systemResourceReader: function() { return sharedSystemTelemetry.readAcquisitionAccounting(); }
+        systemLoading: sharedSystemTelemetry.loading
         detailResourceReader: function() { return KillBackend.KillStore.detailHistoryResourceUsage(); }
         notificationActive: NotificationsService.activeNotifications.count > 0
         notificationHistoryEnabled: NotificationsService.historyEnabled

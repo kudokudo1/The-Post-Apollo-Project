@@ -57,6 +57,9 @@ Item {
                 font.pixelSize: 10
                 wrapMode: Text.WordWrap
             }
+            CpuPlusSettingsAiPermissionPreview {
+                width: parent.width
+            }
             Rectangle { width: parent.width; height: 1; color: Colors.cyan }
             GohuText {
                 width: parent.width

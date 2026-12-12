@@ -175,6 +175,9 @@ PanelWindow {
     property var resourceReader: null
     property var telemetryResourceReader: null
     property var systemResourceReader: null
+    property var systemLatestReading: null
+    property var systemSavedReference: null
+    property var systemLoading: null
     property var detailResourceReader: null
     property bool resourceStartSelf: false
     function chooseSubject(id) {
@@ -282,6 +285,7 @@ PanelWindow {
         recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts);
         recordActivity("soundBusy", root.soundBusy);
         recordActivity("soundLoaded", root.soundLoaded);
+        recordActivity("systemLoading", root.systemLoading);
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
@@ -315,11 +319,13 @@ PanelWindow {
     onConnectionsUnverifiedAccountsChanged: recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts)
     onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
     onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
+    onSystemLoadingChanged: recordActivity("systemLoading",root.systemLoading)
     property string selectedServiceId: ""
     readonly property var selectedService: Catalog.find(selectedServiceId)
     readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
     readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
     function observationText(modelData) {
+        if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded);
     }
     property color frameColor: Colors.cyan
@@ -512,7 +518,14 @@ PanelWindow {
                         anchors.fill: parent
                         active: root.menuOpen && root.resourcesView && root.selectedServiceId === "system-telemetry"
                         visible: active
-                        sourceComponent: TomographSystemResourcePane { reader: root.systemResourceReader }
+                        sourceComponent: TomographSystemResourcePane {
+                            reader: root.systemResourceReader
+                            latestReading: root.systemLatestReading
+                            savedReference: root.systemSavedReference
+                            onCaptured: snapshot => root.systemLatestReading=snapshot
+                            onBaselineRequested: root.systemSavedReference=root.systemLatestReading
+                            onClearRequested: root.systemSavedReference=null
+                        }
                     }
                     GohuText {
                         width: parent.width

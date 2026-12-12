@@ -26,7 +26,7 @@ class DirectHost:
                 rows.append({"id":ident,"kind":"folder" if kind=="bucket" else "task",
                              "title":records[ident]["title"],"parent":parent,
                              "done":records[ident].get("done",False),
-                             "showProgress":kind=="bucket"})
+                             "showProgress":kind=="bucket" and records[ident].get("showProgress",True)})
                 visit(ident)
         visit(None)
         return {"revision":s["revision"],"digest":result["digest"],
@@ -71,6 +71,10 @@ class DirectHost:
                 check(set(command)=={"action","id"} and n["kind"]=="task","INVALID_COMMAND")
                 result=task(self.file,revision,digest,{"action":"complete","id":ident,
                             "done":not n["done"],"nowMs":now})
+        elif action=="progress":
+            check(set(command)=={"action","id"} and ident in nodes and nodes[ident]["kind"]=="folder","INVALID_COMMAND")
+            result=bucket(self.file,revision,digest,{"action":"folderProgress","id":ident,
+                            "showProgress":not nodes[ident]["showProgress"]})
         elif action=="move":
             check(set(command)=={"action","id","target","zone"} and ident in nodes,"INVALID_COMMAND")
             target=command["target"];zone=command["zone"];parent_ok(target)

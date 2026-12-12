@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'widgets/messanger/SocialExternalHeaderPolicy.js'
+      - 'widgets/messanger/SocialExternalHeaderProcess.qml'
+      - 'widgets/messanger/DiscordGeometry.py'
+      - 'widgets/messanger/SocialExternalHeaderTransport.py'
+      - 'tests/fixtures/SocialExternalHeaderProcessNative.qml'
+      - 'tests/messaging/social_header_process_peer.py'
       - 'widgets/messanger/SocialExternalHeaderOwner.qml'
       - 'tests/fixtures/SocialExternalHeaderOwnerNative.qml'
       - 'widgets/messanger/SocialExternalInputRegion.qml'
@@ -80,3 +85,43 @@ jobs:
           for marker in ("SOCIAL_EXTERNAL_OWNER_FAIL","ReferenceError:","TypeError:","SyntaxError:","Binding loop detected","Failed to load configuration"):
               assert marker not in log, marker
           PY
+
+      - name: Witness actual QML helper process and private IPC framing
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d -t social-wire.XXXXXXXX)"
+          peer=""
+          trap 'if [[ -n "$peer" ]]; then kill "$peer" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+          mkdir -m 700 "$work/home" "$work/run" "$work/data" "$work/cache" "$work/config" "$work/scene"
+          cp -a components assets services widgets "$work/scene/"
+          cp tests/fixtures/SocialExternalHeaderProcessNative.qml "$work/scene/shell.qml"
+          export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
+          unset QT_QUICK_BACKEND I3SOCK
+          export LANG=C.UTF-8 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QT_LOGGING_RULES='qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          for mode in roundtrip loss; do
+            export SWAYSOCK="$work/$mode.sock" SOCIAL_OWNER_FIXTURE_MODE="$mode"
+            python3 -B tests/messaging/social_header_process_peer.py "$SWAYSOCK" "$mode" > "$work/$mode.peer.log" 2>&1 &
+            peer=$!
+            for i in {1..100}; do
+              [[ -S "$SWAYSOCK" ]] && break
+              kill -0 "$peer"
+              sleep .03
+            done
+            test -S "$SWAYSOCK"
+            timeout --kill-after=3s 30s xvfb-run -a quickshell --no-color -p "$work/scene/shell.qml" 2>&1 | tee "$work/$mode.qml.log"
+            wait "$peer" || { /usr/bin/cat "$work/$mode.peer.log"; exit 1; }
+            peer=""
+            python3 - "$work" "$mode" <<'PY'
+          import sys
+          from pathlib import Path
+          work,mode=Path(sys.argv[1]),sys.argv[2]
+          log=(work/(mode+".qml.log")).read_text(errors="replace")
+          peer=(work/(mode+".peer.log")).read_text(errors="replace")
+          print(peer)
+          assert log.count("SOCIAL_OWNER_PROCESS_PASS "+mode)==1
+          assert peer.count("SOCIAL_OWNER_WIRE_PASS "+mode)==1
+          for marker in ("SOCIAL_OWNER_PROCESS_FAIL","ReferenceError:","TypeError:","SyntaxError:","Binding loop detected","Failed to load configuration"):
+              assert marker not in log, marker
+          PY
+          done

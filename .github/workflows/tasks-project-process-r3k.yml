@@ -22,7 +22,7 @@ jobs:
     steps:
       - run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
       - uses: actions/checkout@v4
       - run: python3 tests/tasks/test_task_project_process_r3k.py
       - run: xvfb-run -a -s "-screen 0 1024x768x24 -nolisten tcp" python3 tests/tasks/native_project_process_r3k.py

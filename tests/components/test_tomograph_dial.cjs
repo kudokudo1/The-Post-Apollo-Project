@@ -636,6 +636,38 @@ test("GUI11a source audit enumerates pinned definitions without claiming live se
     assert.equal(rows.find(x=>x.domain==="weather").definitions,41);
     assert.equal(rows.find(x=>x.domain==="system").registered,1);
     assert.equal(rows.find(x=>x.domain==="identity").definitions,0);
-    assert.match(read("widgets/TomographSourceInventory.qml"),/NOT CATALOGUED \/ NOT CLASSIFIED/);
+    assert.match(read("widgets/TomographSourceInventory.qml"),/NOT CLASSIFIED/);
     assert.doesNotMatch(read("widgets/TomographSourceInventory.qml"),/Timer\s*\{|Process\s*\{|FileView\s*\{/);
+});
+
+test("GUI11b system responsibility review covers all system definitions only",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    const snapshot=c.audit();
+    const rows=c.domainRows(snapshot,[]);
+    const system=rows.find(x=>x.domain==="system");
+    assert.equal(system.paths.length,13);
+    assert.equal(system.paths.filter(x=>x.classification).length,13);
+    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,20);
+    assert.equal(system.paths.find(x=>x.path.endsWith("/GraphHistory.qml")).classification.kind,"Presentation helper");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/BaselinePilotOwner.qml")).classification.kind,"Experimental collector");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/SystemTelemetry.qml")).classification.kind,"Collector");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/ProcessTelemetry.qml")).catalogued,false);
+});
+
+test("GUI11c owner grouping preserves reviewed definitions without double counting",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    const rows=c.domainRows(c.audit(),[]);
+    assert.equal(rows.find(x=>x.domain==="kill").paths.filter(x=>x.classification).length,7);
+    const groups=c.ownerGroups();
+    const paths=groups.flatMap(g=>g.paths.map(p=>p.path));
+    assert.equal(paths.length,20);
+    assert.equal(new Set(paths).size,20);
+    assert.equal(groups[0].paths.length,14);
+    assert.equal(groups[1].paths.length,3);
+    assert.equal(groups[2].paths.length,3);
+    assert.equal(groups[0].paths.some(p=>p.path.endsWith("/ProcessTelemetry.qml")),true);
+    assert.equal(groups[0].paths.some(p=>p.path.endsWith("/KillStore.qml")),true);
+    assert.equal(groups[2].paths.some(p=>p.path.endsWith("/KillResourceEvidence.qml")),true);
 });

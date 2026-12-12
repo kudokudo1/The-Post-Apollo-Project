@@ -125,7 +125,8 @@ def initialize(file,s):
     con=connect(file,create=True)
     try:
         con.execute("BEGIN IMMEDIATE")
-        for ddl in m10l.DDL+DDL: con.execute(ddl)
+        from TaskHierarchyHistoryR3i4 import DDL as history_ddl
+        for ddl in m10l.DDL+DDL+(history_ddl,): con.execute(ddl)
         model=s["model"]
         con.execute("INSERT INTO meta VALUES(1,?,?,?,?,?,?)",(model["version"],model["revision"],model["nextId"],model["nextProjectId"],model["nextOperationId"],m10l._hash(model)))
         for i,p in enumerate(model["projects"]): m10l._insert_project(con,p,i)

@@ -5,7 +5,7 @@ function create() {
 }
 function valid(id, value) {
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return Number.isSafeInteger(value) && value>=0;
-    if (["soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading"].includes(id)) return typeof value === "boolean";
+    if (["soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading"].includes(id)) return typeof value === "boolean";
     if (id==="hubLayoutIssue") return ["","INVALID_JSON","INVALID_LAYOUT","UNSUPPORTED_VERSION"].includes(value);
     if (["spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return Number.isSafeInteger(value) && value>=0;
     if (id === "todoStorage" || id === "notesStorage" || id === "placeStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
@@ -80,11 +80,12 @@ function serviceFor(id) {
     if (id==="hubLayoutIssue") return "HUB";
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return "CONNECT";
     if (id==="systemLoading") return "SYSTEM";
+    if (id==="spaceLoading") return "SPACE";
     if (["weatherLoading","weatherAqiLoading"].includes(id)) return "WEATHER";
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -261,7 +262,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -371,7 +372,8 @@ function channelDescription(id) {
         soundLoaded:"Whether the sound catalog is reported loaded.",
         systemLoading:"Existing shared system collector acquisition loading flag; not CPU occupancy.",
         weatherLoading:"Shared primary or fallback weather request loading flag.",
-        weatherAqiLoading:"Shared air-quality request loading flag."
+        weatherAqiLoading:"Shared air-quality request loading flag.",
+        spaceLoading:"At least one existing shared Space Weather request is loading."
     };
     return descriptions[id]||"No channel description available.";
 }
@@ -388,7 +390,7 @@ function channelValueText(id, value) {
             memoryBusy:["Not busy","Busy"],memoryWaiting:["Not waiting","Waiting"],
             notificationActive:["None reported","Present"],notificationHistoryEnabled:["Disabled","Enabled"],
             alarmEnabled:["Disarmed","Armed"],alarmRinging:["Not ringing","Ringing"],
-            notesAttachmentBusy:["Not busy","Busy"],soundBusy:["Not busy","Busy"],soundLoaded:["Not loaded","Loaded"],systemLoading:["Not acquiring","Acquiring"],weatherLoading:["Not acquiring","Acquiring"],weatherAqiLoading:["Not acquiring","Acquiring"]
+            notesAttachmentBusy:["Not busy","Busy"],soundBusy:["Not busy","Busy"],soundLoaded:["Not loaded","Loaded"],systemLoading:["Not acquiring","Acquiring"],weatherLoading:["Not acquiring","Acquiring"],weatherAqiLoading:["Not acquiring","Acquiring"],spaceLoading:["Not acquiring","Acquiring"]
         };
         const pair=labels[id]||["False","True"];
         return pair[value?1:0];

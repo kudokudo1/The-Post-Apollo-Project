@@ -883,5 +883,126 @@ class OwnerSessionTests(unittest.TestCase):
             g.OwnerSession(g.Bridge(.008))
 
 
+class LiveOwnedLegacyTests(unittest.TestCase):
+    def make(self):
+        p=OwnedLegacyTransferTests.LegacyPeer()
+        b=g.Bridge(.008,prefer_owned_legacy=True)
+        b.discord_selected=b.discord_ready=b.discord_docked=True
+        b.discord_kind="main"
+        b.native_pair_ipc=Commands()
+        b.new_live_owner_ipc=lambda:p
+        return b,p
+
+    def test_live_owned_admission_status_and_release(self):
+        b,p=self.make()
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"OWNED")
+        self.assertEqual(p.version,1)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+        b.live_owner_probe_at=0
+        self.assertTrue(b.update_native_pair(s))
+        b.discord_docked=False
+        self.assertFalse(b.update_native_pair(s))
+        self.assertIsNone(p.token)
+        self.assertIsNone(b.live_owner)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+    def test_old_compositor_compatibility(self):
+        b,p=self.make()
+        p.supported=False
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"LEGACY")
+        self.assertEqual(b.native_pair_ipc.commands,["stage_director_social pair 81 92 110 1"])
+        self.assertFalse(p.connected)
+
+    def test_status_loss_never_runs_global_follower(self):
+        b,p=self.make()
+        s=pair_snapshot()
+        self.assertTrue(b.update_native_pair(s))
+        p.token="f"*32
+        b.live_owner_probe_at=0
+        self.assertFalse(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"HOLD")
+        s["nativeStageDirector"]=False
+        b.fast_follow(s)
+        b.queue_command("forbidden")
+        self.assertEqual(list(b.immediate_commands),[])
+        self.assertEqual(b.pending_sync,{})
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+    def test_no_claim_of_existing_pair(self):
+        b,p=self.make()
+        p.token="f"*32
+        p.version=1
+        self.assertFalse(b.update_native_pair(pair_snapshot()))
+        self.assertTrue(b.live_owner_hold)
+        self.assertEqual(p.token,"f"*32)
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+
+class LiveHeaderLaneTests(LiveOwnedLegacyTests):
+    def begin_lane(self):
+        sys.path.insert(0,str(SOURCE.parent))
+        b,p=self.make()
+        self.assertTrue(b.update_native_pair(pair_snapshot()))
+        e=dict(epoch=1,requestId=2,hostId=81,guestId=92,rail=110,inset=1,sequence=0)
+        return b,p,e
+
+    def step(self,b,p,e,op):
+        e.update(host=dict(p.tree["nodes"][0]["rect"]),
+                 guest=dict(p.tree["nodes"][1]["rect"]),sequence=e["sequence"]+1)
+        return b.dispatch_live_header(op,dict(e))
+
+    def test_live_existing_owner_roundtrip(self):
+        b,p,e=self.begin_lane()
+        first=p.token
+        for op in ("probe","releaseLegacy","redockV2","admit","heartbeat"):
+            self.assertTrue(self.step(b,p,e,op)["ok"],op)
+            self.assertTrue(b.command_frozen.is_set())
+        self.assertEqual(p.version,2)
+        s=pair_snapshot()
+        s["discord"]["rect"]=dict(p.tree["nodes"][1]["rect"])
+        self.assertTrue(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"TRANSITION")
+        b.queue_command("stale")
+        self.assertEqual(list(b.immediate_commands),[])
+        for op in ("revoke","restoreLegacy"):
+            result=self.step(b,p,e,op)
+            self.assertTrue(result["ok"],op)
+        self.assertTrue(result["legacyReturned"])
+        self.assertFalse(b.command_frozen.is_set())
+        self.assertIsNone(b.live_header_transport)
+        self.assertEqual(p.version,1)
+        self.assertNotEqual(p.token,first)
+        self.assertTrue(b.update_native_pair(pair_snapshot()))
+        self.assertEqual(b.native_pair_ipc.commands,[])
+
+    def test_live_cancel_and_context_loss(self):
+        b,p,e=self.begin_lane()
+        self.assertTrue(self.step(b,p,e,"probe")["ok"])
+        self.assertTrue(self.step(b,p,e,"cancelLegacy")["legacyReturned"])
+        e["requestId"]+=1
+        self.assertTrue(self.step(b,p,e,"probe")["ok"])
+        b.live_header_context_lost.set()
+        self.assertFalse(self.step(b,p,e,"releaseLegacy")["ok"])
+        s=pair_snapshot()
+        self.assertFalse(b.update_native_pair(s))
+        self.assertEqual(s["ownedLegacyState"],"HOLD")
+        self.assertTrue(b.command_frozen.is_set())
+        self.assertEqual(p.moves,0)
+
+    def test_live_queue_single_pending(self):
+        b,p,e=self.begin_lane()
+        e.update(sequence=1,host=pair_snapshot()["social"]["rect"],
+                 guest=pair_snapshot()["discord"]["rect"])
+        msg=dict(operation="probe",envelope=e)
+        self.assertTrue(b.enqueue_live_header(msg))
+        self.assertFalse(b.enqueue_live_header(msg))
+        self.assertEqual(len(b.live_header_pending),1)
+        self.assertIsNone(b.live_header_transport)
+
+
 if __name__=="__main__":
     unittest.main()

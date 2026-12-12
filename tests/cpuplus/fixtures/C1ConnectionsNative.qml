@@ -11,6 +11,9 @@ ShellRoot {
     property string phase: "boot"
     property bool done: false
     property int ticks: 0
+    property string geometryMarker: ""
+    property string geometrySample: ""
+    property int geometryStableTicks: 0
 
     FloatingWindow {
         id: window
@@ -84,26 +87,60 @@ ShellRoot {
     }
     function revealInDetails(item) {
         if (!item) return;
-        const scroller = find(details, function(candidate) {
-            return candidate.contentY !== undefined
-                   && candidate.contentHeight !== undefined
-                   && candidate.contentItem !== undefined;
-        });
-        if (!scroller) return;
-        const pt = item.mapToItem(scroller.contentItem, 0, 0);
-        scroller.contentY = Math.max(0, Math.min(
-            Math.max(0, scroller.contentHeight - scroller.height),
-            pt.y - 40));
+        // Find the actual enclosing Flickable, not the first unrelated scroller.
+        for (let p = item.parent; p; p = p.parent) {
+            if (p.contentY === undefined || p.contentItem === undefined
+                    || p.contentHeight === undefined) continue;
+            const pt = item.mapToItem(p, item.width / 2, item.height / 2);
+            if (pt.y < 12 || pt.y > p.height - 12) {
+                p.cancelFlick();
+                const target = item.mapToItem(p.contentItem, 0, 0);
+                p.contentY = Math.max(0, Math.min(
+                    Math.max(0, p.contentHeight - p.height), target.y - 40));
+            }
+            return;
+        }
     }
     function announce(item, marker) {
-        if (!item || !item.visible || item.width < 4 || item.height < 4)
+        if (geometryMarker !== marker) {
+            geometryMarker = marker;
+            geometrySample = "";
+            geometryStableTicks = 0;
+        }
+        if (!item || !root.effectivelyVisible(item) || !item.available
+                || item.width < 4 || item.height < 4) {
+            geometryStableTicks = 0;
             return false;
-        const xy = item.mapToItem(window.contentItem,
-                                  item.width/2, item.height/2);
+        }
+        root.revealInDetails(item);
+        const xy = item.mapToItem(window.contentItem, item.width/2, item.height/2);
         if (!isFinite(xy.x) || !isFinite(xy.y)
                 || xy.x < 3 || xy.y < 3
-                || xy.x >= window.width-3 || xy.y >= window.height-3)
+                || xy.x >= window.width-3 || xy.y >= window.height-3) {
+            geometryStableTicks = 0;
             return false;
+        }
+        for (let p = item.parent; p; p = p.parent) {
+            if (p.moving === true || p.flicking === true) {
+                geometryStableTicks = 0;
+                return false;
+            }
+            if (p.clip) {
+                const pt = item.mapToItem(p, item.width/2, item.height/2);
+                if (pt.x < 2 || pt.y < 2 || pt.x >= p.width-2 || pt.y >= p.height-2) {
+                    geometryStableTicks = 0;
+                    return false;
+                }
+            }
+        }
+        const sample = [Math.round(xy.x), Math.round(xy.y),
+                        Math.round(item.width), Math.round(item.height)].join(":");
+        if (sample !== geometrySample) {
+            geometrySample = sample;
+            geometryStableTicks = 1;
+            return false;
+        }
+        if (++geometryStableTicks < 4) return false;
         console.log("C1_" + marker + "_READY // x=" + Math.round(xy.x)
                     + " y=" + Math.round(xy.y));
         return true;

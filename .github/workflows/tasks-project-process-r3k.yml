@@ -1,0 +1,29 @@
+name: TASKS R3k real Quickshell process transport
+on:
+  pull_request:
+    paths:
+      - 'TaskProjectNativeSmokeR3k.qml'
+      - 'services/projects/TaskProjectProcessBridgeR3k.qml'
+      - 'widgets/tasks/TaskProjectFolderDraft*'
+      - 'tests/tasks/fixtures/TaskProject*'
+      - 'tests/tasks/native_project_process_r3k.py'
+      - 'tests/tasks/test_task_project_process_r3k.py'
+      - '.github/workflows/tasks-project-process-r3k.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container:
+      image: debian:unstable-slim
+    env:
+      POST_APOLLO_R3K_DISPOSABLE_CI: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
+      - uses: actions/checkout@v4
+      - run: python3 tests/tasks/test_task_project_process_r3k.py
+      - run: xvfb-run -a -s "-screen 0 1024x768x24 -nolisten tcp" python3 tests/tasks/native_project_process_r3k.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

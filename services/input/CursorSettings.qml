@@ -60,7 +60,7 @@ Scope {
         runtimeAvailable = false;
         canApply = false;
         canRestore = false;
-        status = action === "apply" ? "BUILDING CURSOR PACKAGE // THEN LIVE APPLY"
+        status = action === "apply" ? "INSTALLING CURSOR PACKAGE // THEN LIVE APPLY"
                  : action === "restore" ? "RESTORING ORIGINAL CURSOR"
                  : "READING LIVE CURSOR MANAGER";
         worker.exec(["python3", "-B", "-I", Quickshell.shellPath("services/input/SwayCursorControl.py"), action].concat(args));
@@ -116,7 +116,7 @@ Scope {
                : recovery && !canRestore ? "RECOVERY CONFLICT // DO NOT OVERWRITE"
                : canRestore ? "RECOVERY AVAILABLE // RESTORE BEFORE NEW APPLY"
                : canApply ? "CURSOR MANAGER OBSERVED // READY FOR REVIEW"
-               : "OBSERVED // BUILD TOOLS OR SAFE BASELINE UNAVAILABLE";
+               : "OBSERVED // CURSOR BUNDLE OR SAFE BASELINE UNAVAILABLE";
     }
     Process {
         id: worker

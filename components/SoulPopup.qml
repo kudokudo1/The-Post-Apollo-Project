@@ -31,6 +31,7 @@ Rectangle {
     // Opt-in management for a surface that can itself own a Tesseract menu.
     property bool headerManagementEnabled: false
     property bool headerManagementOpen: false
+    readonly property real managementButtonCenterX: header.x + cube.x + cube.width / 2
     signal headerManagementRequested()
     property real naturalHeight: 2 * inset + headerHeight + bodyGap + body.implicitHeight
     property real minimumReadableHeight: 2 * inset + headerHeight + bodyGap

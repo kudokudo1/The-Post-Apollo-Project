@@ -142,5 +142,48 @@ class JoinedRehearsal(unittest.TestCase):
         self.assertFalse(E.decision(bound(), review)["allowed"])
 
 
+    def test_saved_release_intent_matrix(self):
+        vectors = self.payload["savedIntents"]
+        self.assertEqual(len(vectors),45)
+        digests=set()
+        for v in vectors:
+            intent=v["intent"]
+            self.assertEqual(intent["arguments"],{"note":"n7","revision":4})
+            self.assertEqual(intent["fields"],[f for i,f in enumerate(FIELDS) if v["mask"] & (1<<i)])
+            self.assertEqual(intent["seconds"],v["seconds"])
+            self.assertNotIn("LOCAL PRIVATE TITLE",json.dumps(intent))
+            result=C.inspect_note_release_intent(json.dumps(intent).encode())
+            self.assertIsNotNone(result)
+            self.assertFalse(result["allowed"])
+            self.assertEqual(result["status"],"RECIPIENT_AND_CONSENT_UNVERIFIED_HOLD")
+            digests.add(result["intentDigest"])
+            self.assertEqual(result,C.inspect_note_release_intent(
+                json.dumps(intent,sort_keys=True,separators=(",",":")).encode()))
+            self.assertFalse(C.decide(json.dumps(intent).encode())["allowed"])
+        self.assertEqual(len(digests),45)
+
+    def test_saved_intent_substitution_and_no_authority(self):
+        valid=self.payload["savedIntents"][-1]["intent"]
+        original=C.inspect_note_release_intent(json.dumps(valid).encode())
+        for key,value in (("sourceHash","b"*64),("seconds",30),
+                          ("fields",["body"]),("arguments",{"note":"n8","revision":4}),
+                          ("arguments",{"note":"n7","revision":5})):
+            changed=C.inspect_note_release_intent(json.dumps({**valid,key:value}).encode())
+            self.assertIsNotNone(changed)
+            self.assertFalse(changed["allowed"])
+            self.assertNotEqual(original["intentDigest"],changed["intentDigest"])
+        for bad in (None,{}, {**valid,"grant":True},{**valid,"principal":"claimed"},
+                    {**valid,"audience":"verified"}, {**valid,"uses":True},
+                    {**valid,"seconds":120.0},{**valid,"fields":["id","id"]},
+                    {**valid,"fields":["body","id"]},{**valid,"fields":["attachment"]},
+                    {**valid,"sourceHash":"ABSENT"},{**valid,"requestedAdapter":"other"},
+                    {**valid,"arguments":{"note":"n7","revision":True}}):
+            self.assertIsNone(C.inspect_note_release_intent(json.dumps(bad).encode()))
+        raw=json.dumps(valid).encode()
+        self.assertIsNone(C.inspect_note_release_intent(raw[:-1]+b',"uses":1}'))
+        self.assertIsNone(C.inspect_note_release_intent(b" "*4097))
+        self.assertIsNone(C.inspect_note_release_intent(b"["*100+b"]"*100))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

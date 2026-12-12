@@ -89,6 +89,7 @@ Scope {
     }
 
     // Fixed-size owner-local counters; no additional acquisition or history.
+    readonly property string accountingLifetime: Date.now().toString()+":"+Math.random().toString(36)
     property var acquisitionAccounting: ({attempts:0,successful:0,failed:0,expired:0,
         timed:0,totalMs:0,maxMs:null,lastMs:null,clockRejects:0})
     function accountMonitorOutcome(state,outcome,now) {
@@ -103,7 +104,7 @@ Scope {
     }
     function readAcquisitionAccounting() {
         const a=acquisitionAccounting;
-        return {attempts:a.attempts,successful:a.successful,failed:a.failed,expired:a.expired,
+        return {lifetime:accountingLifetime,attempts:a.attempts,successful:a.successful,failed:a.failed,expired:a.expired,
             timed:a.timed,totalMs:a.totalMs,maxMs:a.maxMs,lastMs:a.lastMs,clockRejects:a.clockRejects,
             loading:loading,custodyPending:!!monitorSettlement,
             thermalRows:thermalRows.length,fanRows:fanRows.length,systemRows:systemRows.length};

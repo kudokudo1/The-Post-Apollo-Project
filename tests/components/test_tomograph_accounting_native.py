@@ -28,6 +28,15 @@ ShellRoot {
     property var selfIntervalCurrent: null
     property bool selfMounted: false
     property int selfReads: 0
+    property int systemReads: 0
+    property var systemLatest: null
+    property var systemReference: null
+    property bool systemMounted: false
+    function systemReport() {
+        systemReads++
+        const n=systemReads*2
+        return {lifetime:"fixture",attempts:n,successful:n,failed:0,expired:0,timed:n,totalMs:n*5,clockRejects:0,thermalRows:8-systemReads,fanRows:0,systemRows:2,loading:false,custodyPending:false,maxMs:5,lastMs:5}
+    }
     function readSelfAccounting() {
         const result=History.resourceUsage(selfBank)
         result.usage.observation=History.selfAccountingReport(selfAccounting)
@@ -63,7 +72,7 @@ ShellRoot {
         return null
     }
     function activate(label) {
-        const button=findButton(host.phase>=8 ? selfLoader.item : pane,label)
+        const button=findButton(host.phase>=14 ? systemLoader.item : host.phase>=8 ? selfLoader.item : pane,label)
         if (!button) return false
         console.warn("TOMOGRAPH_NATIVE_STEP phase="+host.phase+" button="+label)
         // ActionButton.leftClicked requires one mouseEvent argument.
@@ -90,6 +99,19 @@ ShellRoot {
                 selfCanSetBaseline: !!host.selfIntervalCurrent
                 onSelfBaselineRequested: host.selfIntervalBaseline=host.selfIntervalCurrent
                 onSelfBaselineCleared: host.selfIntervalBaseline=null
+            }
+        }
+        Loader {
+            id: systemLoader
+            anchors.fill: parent
+            active: host.systemMounted
+            sourceComponent: Widgets.TomographSystemResourcePane {
+                reader: function() { return host.systemReport() }
+                latestReading: host.systemLatest
+                savedReference: host.systemReference
+                onCaptured: snapshot => host.systemLatest=snapshot
+                onBaselineRequested: host.systemReference=host.systemLatest
+                onClearRequested: host.systemReference=null
             }
         }
         Widgets.TomographTelemetryResourcePane {
@@ -194,6 +216,36 @@ ShellRoot {
             }
             case 13:
                 if (!host.check(host.selfIntervalBaseline===null && host.selfReads===2 && selfLoader.item.selfIntervalReport.status==="no-pair","self clear without read")) return
+                host.selfMounted=false
+                host.systemMounted=true
+                host.phase=14
+                return
+            case 14:
+                if (!systemLoader.item) return
+                if (!host.check(host.systemReads===0,"system mount without read")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.activate("SET BASELINE")) return
+                if (!host.check(host.systemReads===1 && host.systemReference!==null,"system baseline without extra read")) return
+                host.systemMounted=false
+                host.phase=15
+                return
+            case 15:
+                if (systemLoader.item) return
+                host.systemMounted=true
+                host.phase=16
+                return
+            case 16:
+                if (!systemLoader.item) return
+                if (!host.check(host.systemReads===1 && systemLoader.item.savedReference!==null,"system baseline survives pane destruction")) return
+                if (!host.activate("COMPARE")) return
+                if (!host.activate("READ ACCOUNTING")) return
+                host.phase=17
+                return
+            case 17:
+                if (!host.check(systemLoader.item.interval.status==="observed" && systemLoader.item.interval.rows[0].metrics[0].difference===2 && systemLoader.item.interval.rows[2].metrics[0].difference===-1,"system comparison")) return
+                if (!host.activate("CLEAR")) return
+                if (!host.check(host.systemReference===null && host.systemReads===2,"system clear without read")) return
                 console.warn("TOMOGRAPH_NATIVE_PASS")
                 Qt.quit()
                 return
@@ -207,10 +259,11 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copytree(ROOT/"components", base/"components")
     (base/"widgets").mkdir()
     (base/"services/tomograph").mkdir(parents=True)
-    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographComparisonReadings.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
+    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographComparisonReadings.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml","TomographSystemResourcePane.qml"):
         shutil.copyfile(ROOT/"widgets"/name, base/"widgets"/name)
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
+    shutil.copyfile(ROOT/"services/tomograph/SystemAccounting.js", base/"services/tomograph/SystemAccounting.js")
     qml = base/"smoke.qml"
     qml.write_text(SCENE)
     env = os.environ.copy()
@@ -229,6 +282,6 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
                       "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
                       "phase=9 button=EXECUTION", "phase=9 button=COMPARE", "phase=9 button=SET BASELINE", "phase=11 button=COMPARE", "phase=11 button=READ ACCOUNTING",
-                      "phase=12 button=CLEAR")
+                      "phase=12 button=CLEAR", "phase=14 button=READ ACCOUNTING", "phase=14 button=COMPARE", "phase=14 button=SET BASELINE", "phase=16 button=COMPARE", "phase=16 button=READ ACCOUNTING", "phase=17 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:
         raise SystemExit("Native Tomograph accounting witness failed")

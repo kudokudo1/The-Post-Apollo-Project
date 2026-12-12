@@ -5,7 +5,7 @@ function create() {
 }
 function valid(id, value) {
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return Number.isSafeInteger(value) && value>=0;
-    if (["soundBusy","soundLoaded"].includes(id)) return typeof value === "boolean";
+    if (["soundBusy","soundLoaded","systemLoading"].includes(id)) return typeof value === "boolean";
     if (id==="hubLayoutIssue") return ["","INVALID_JSON","INVALID_LAYOUT","UNSUPPORTED_VERSION"].includes(value);
     if (["spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return Number.isSafeInteger(value) && value>=0;
     if (id === "todoStorage" || id === "notesStorage" || id === "placeStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
@@ -79,10 +79,11 @@ function serviceFor(id) {
     if (["favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return "FAVORITES";
     if (id==="hubLayoutIssue") return "HUB";
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return "CONNECT";
+    if (id==="systemLoading") return "SYSTEM";
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -259,7 +260,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -366,7 +367,8 @@ function channelDescription(id) {
         connectionsKeyRequired:"Count of connection entries requiring keys.",
         connectionsUnverifiedAccounts:"Count of accounts reported as unverified.",
         soundBusy:"Whether the sound library reports work in progress.",
-        soundLoaded:"Whether the sound catalog is reported loaded."
+        soundLoaded:"Whether the sound catalog is reported loaded.",
+        systemLoading:"Existing shared system collector acquisition loading flag; not CPU occupancy."
     };
     return descriptions[id]||"No channel description available.";
 }
@@ -383,7 +385,7 @@ function channelValueText(id, value) {
             memoryBusy:["Not busy","Busy"],memoryWaiting:["Not waiting","Waiting"],
             notificationActive:["None reported","Present"],notificationHistoryEnabled:["Disabled","Enabled"],
             alarmEnabled:["Disarmed","Armed"],alarmRinging:["Not ringing","Ringing"],
-            notesAttachmentBusy:["Not busy","Busy"],soundBusy:["Not busy","Busy"],soundLoaded:["Not loaded","Loaded"]
+            notesAttachmentBusy:["Not busy","Busy"],soundBusy:["Not busy","Busy"],soundLoaded:["Not loaded","Loaded"],systemLoading:["Not acquiring","Acquiring"]
         };
         const pair=labels[id]||["False","True"];
         return pair[value?1:0];

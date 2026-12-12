@@ -1,5 +1,5 @@
 import QtQuick
-import "../services/prism/PrismContext.js" as PrismContext
+import "PrismContext.js" as PrismContext
 
 // Common information chassis. Consumers own content, context and authority.
 // Body slot supports fixed sections and independent scroll bodies.

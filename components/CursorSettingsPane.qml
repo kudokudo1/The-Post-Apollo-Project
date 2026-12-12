@@ -1,11 +1,14 @@
 import QtQuick
+import QtQuick.Controls
 import qs.services.input
 
-// Both hosts share this UI and the same singleton. Navigation stays local.
+// Shared cursor controls. Opening either host only observes the manager.
 Column {
     id: pane
     objectName: "sharedCursorSettingsPane"
     spacing: 8
+    Component.onCompleted: if (visible) CursorSettings.inspect()
+    onVisibleChanged: if (visible) CursorSettings.inspect()
     GohuText {
         width: parent.width
         text: "CURSOR // APPEARANCE"
@@ -15,44 +18,65 @@ Column {
     }
     GohuText {
         width: parent.width
-        text: CursorSettings.status
-        color: Colors.yellow
+        text: "LIVE // " + CursorSettings.liveLabel
+        color: Colors.cyan
         font.pixelSize: 10
         wrapMode: Text.WordWrap
     }
-    GohuText { width: parent.width; text: "THEME"; color: Colors.white; font.pixelSize: 11 }
-    Row {
+    GohuText {
         width: parent.width
-        spacing: 4
-        Repeater {
-            model: CursorSettings.themes
-            ActionButton {
-                required property string modelData
-                width: Math.max(0, (pane.width - 4) / 2)
-                height: 32
-                label: modelData.toUpperCase()
-                accentColor: Colors.orange
-                selected: CursorSettings.theme === modelData
-                available: !CursorSettings.busy
-                onLeftClicked: CursorSettings.selectTheme(modelData)
-            }
+        text: CursorSettings.status
+        color: Colors.white
+        font.pixelSize: 10
+        wrapMode: Text.WordWrap
+    }
+    GohuText {
+        width: parent.width
+        text: "SOUL SIZE // " + CursorSettings.cursorSize + " PX"
+        color: Colors.magenta
+        font.pixelSize: 11
+    }
+    Slider {
+        id: sizeSlider
+        objectName: "soulCursorSizeSlider"
+        width: parent.width
+        height: 28
+        from: 0
+        to: CursorSettings.sizes.length - 1
+        stepSize: 1
+        snapMode: Slider.SnapAlways
+        value: CursorSettings.sizes.indexOf(CursorSettings.cursorSize)
+        enabled: !CursorSettings.busy
+        onMoved: CursorSettings.selectSize(CursorSettings.sizes[Math.round(value)])
+        background: Rectangle {
+            x: sizeSlider.leftPadding
+            y: sizeSlider.topPadding + (sizeSlider.availableHeight - height) / 2
+            width: sizeSlider.availableWidth
+            height: 4
+            color: Colors.cyan
+            opacity: 0.7
+        }
+        handle: Rectangle {
+            x: sizeSlider.leftPadding + sizeSlider.visualPosition * (sizeSlider.availableWidth - width)
+            y: sizeSlider.topPadding + (sizeSlider.availableHeight - height) / 2
+            width: 12
+            height: 20
+            radius: 2
+            color: Colors.magenta
+            border.color: Colors.white
         }
     }
-    GohuText { width: parent.width; text: "SIZE // " + CursorSettings.cursorSize + " PX"; color: Colors.white; font.pixelSize: 11 }
-    Flow {
+    Row {
         width: parent.width
-        spacing: 4
         Repeater {
             model: CursorSettings.sizes
-            ActionButton {
+            GohuText {
                 required property int modelData
-                width: Math.max(0, (pane.width - 8) / 3)
-                height: 30
-                label: String(modelData)
-                accentColor: Colors.orange
-                selected: CursorSettings.cursorSize === modelData
-                available: !CursorSettings.busy
-                onLeftClicked: CursorSettings.selectSize(modelData)
+                width: pane.width / CursorSettings.sizes.length
+                horizontalAlignment: Text.AlignHCenter
+                text: String(modelData)
+                color: Colors.white
+                font.pixelSize: 9
             }
         }
     }
@@ -62,76 +86,37 @@ Column {
         label: CursorSettings.animationEnabled ? "ANIMATION // ON" : "ANIMATION // OFF"
         accentColor: Colors.magenta
         selected: CursorSettings.animationEnabled
-        available: !CursorSettings.busy && CursorSettings.theme === "soul"
+        available: !CursorSettings.busy
         onLeftClicked: CursorSettings.setAnimation(!CursorSettings.animationEnabled)
     }
-    GohuText {
+    ActionButton {
         width: parent.width
-        text: "INTENSITY // 75% // NATIVE MOTION PENDING"
-        color: Colors.orange
-        font.pixelSize: 11
-        wrapMode: Text.WordWrap
+        height: 34
+        label: "APPLY SOUL"
+        accentColor: Colors.green
+        available: !CursorSettings.busy && CursorSettings.canApply
+        onLeftClicked: CursorSettings.applySelection()
     }
     ActionButton {
         width: parent.width
-        height: 32
-        label: "RESET DRAFT"
-        accentColor: Colors.yellow
-        available: !CursorSettings.busy
-        onLeftClicked: CursorSettings.resetDraft()
-    }
-    GohuText {
-        width: parent.width
-        text: "LIVE // " + CursorSettings.liveLabel
-        color: Colors.cyan
-        font.pixelSize: 10
-        wrapMode: Text.WordWrap
+        height: 34
+        label: "RESTORE ORIGINAL"
+        accentColor: Colors.red
+        available: !CursorSettings.busy && CursorSettings.canRestore
+        onLeftClicked: CursorSettings.restoreOriginal()
     }
     ActionButton {
         width: parent.width
-        height: 32
-        label: "INSPECT LIVE CURSOR"
+        height: visible ? 30 : 0
+        visible: !CursorSettings.busy && !CursorSettings.runtimeAvailable
+        label: "RETRY READBACK"
         accentColor: Colors.yellow
         available: !CursorSettings.busy
         onLeftClicked: CursorSettings.inspect()
     }
-    ActionButton {
-        width: parent.width
-        height: 32
-        label: "REVIEW APPLY SOUL"
-        accentColor: Colors.green
-        available: !CursorSettings.busy && CursorSettings.canApply && CursorSettings.theme === "soul" && !CursorSettings.review
-        onLeftClicked: CursorSettings.prepare("apply")
-    }
-    ActionButton {
-        width: parent.width
-        height: 32
-        label: "REVIEW RESTORE ORIGINAL"
-        accentColor: Colors.orange
-        available: !CursorSettings.busy && CursorSettings.canRestore && !CursorSettings.review
-        onLeftClicked: CursorSettings.prepare("restore")
-    }
-    ActionButton {
-        width: parent.width
-        height: visible ? 34 : 0
-        visible: CursorSettings.review !== null
-        label: CursorSettings.review && CursorSettings.review.action === "restore" ? "CONFIRM RESTORE" : "CONFIRM APPLY"
-        accentColor: Colors.green
-        available: !CursorSettings.busy
-        onLeftClicked: CursorSettings.confirm()
-    }
-    ActionButton {
-        width: parent.width
-        height: visible ? 32 : 0
-        visible: CursorSettings.review !== null
-        label: "CANCEL"
-        accentColor: Colors.red
-        available: !CursorSettings.busy
-        onLeftClicked: CursorSettings.cancel()
-    }
     GohuText {
         width: parent.width
-        text: "LIVE SESSION ONLY // restore before changing Soul size or animation. Application-provided cursors may remain unchanged. No startup writes."
+        text: "LIVE SESSION ONLY // Application-owned cursors may remain unchanged."
         font.pixelSize: 10
         color: Colors.white
         wrapMode: Text.WordWrap

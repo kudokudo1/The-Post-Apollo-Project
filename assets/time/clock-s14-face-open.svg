@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <title>Post Apollo TIME // S.14</title>
+  <desc>Accepted S.5 casing, crescent and hand colors with four cardinal stars and eight tick marks. Static artwork.</desc>
+  <g fill="none" stroke="#C74EC7" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+    <path id="rear-platform" d="M14 77 L20 61 H29 M86 77 L80 61 H71"/>
+    <path id="casing" d="M25 72 C35 62 25 53 23 43 A27 29 0 1 1 77 43 C75 53 65 62 75 72"/>
+    <path id="front-base" d="M14 77 H86 V83 H14Z"/>
+    <path id="feet" d="M20 83 L22 91 H35 L33 83 M67 83 L65 91 H78 L80 83"/>
+    <path id="feet-depth" d="M35 91 L39 87 L38 83 M65 91 L61 87 L62 83" stroke-width="1.4"/>
+    <circle id="face-ring" cx="50" cy="40.5" r="20" stroke="#C74EC7" stroke-width="1.6"/>
+    <path id="hour-marker-12" transform="translate(50 25) scale(2.5)" d="M0 -1 Q.25 -.25 1 0 Q.25 .25 0 1 Q-.25 .25 -1 0 Q-.25 -.25 0 -1Z" fill="#C74EC7" stroke="none"/>
+    <path id="hour-marker-1" d="M50 23.5 V25.5" transform="rotate(30 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-2" d="M50 23.5 V25.5" transform="rotate(60 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-3" transform="translate(65.5 40.5) scale(2.5)" d="M0 -1 Q.25 -.25 1 0 Q.25 .25 0 1 Q-.25 .25 -1 0 Q-.25 -.25 0 -1Z" fill="#C74EC7" stroke="none"/>
+    <path id="hour-marker-4" d="M50 23.5 V25.5" transform="rotate(120 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-5" d="M50 23.5 V25.5" transform="rotate(150 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-6" transform="translate(50 56) scale(2.5)" d="M0 -1 Q.25 -.25 1 0 Q.25 .25 0 1 Q-.25 .25 -1 0 Q-.25 -.25 0 -1Z" fill="#C74EC7" stroke="none"/>
+    <path id="hour-marker-7" d="M50 23.5 V25.5" transform="rotate(210 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-8" d="M50 23.5 V25.5" transform="rotate(240 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-9" transform="translate(34.5 40.5) scale(2.5)" d="M0 -1 Q.25 -.25 1 0 Q.25 .25 0 1 Q-.25 .25 -1 0 Q-.25 -.25 0 -1Z" fill="#C74EC7" stroke="none"/>
+    <path id="hour-marker-10" d="M50 23.5 V25.5" transform="rotate(300 50 40.5)" stroke-width="1.3"/>
+    <path id="hour-marker-11" d="M50 23.5 V25.5" transform="rotate(330 50 40.5)" stroke-width="1.3"/>
+
+  </g>
+
+  <path id="crescent" d="M34 66 Q50 73.5 66 66 Q50 75.7 34 66Z" fill="#C74EC7"/>
+</svg>

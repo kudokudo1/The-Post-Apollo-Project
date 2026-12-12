@@ -1,18 +1,37 @@
 import QtQuick
 import "../../components"
+import qs.services.hub
 import "../../services/connections/AiPermissionPreviewPolicy.js" as PreviewPolicy
 
-// III.5b: local, synthetic form; no signals or commands to a broker or owner.
+// III.5g: explicit local selection of saved Notes metadata; no external release.
 Column {
     id: preview
     spacing: 7
     property bool expanded: false
     property var draft: PreviewPolicy.blank()
     property var reviewedScope: null
-    readonly property var candidate: PreviewPolicy.review(draft)
+    property string selectedId: ""
+    readonly property var selection: expanded && visible ? ApolloHubNotesStore.aiSelection() : null
+    readonly property var candidate: PreviewPolicy.savedReview(draft, selection, selectedId)
+
+    function selectSavedNote(id) {
+        var next = PreviewPolicy.blank();
+        next.seconds = draft.seconds;
+        next.noteSelected = selectedId !== id;
+        selectedId = next.noteSelected ? id : "";
+        draft = next;
+    }
+
+    onSelectionChanged: {
+        selectedId = "";
+        reviewedScope = null;
+        draft = PreviewPolicy.blank();
+    }
+    onSelectedIdChanged: reviewedScope = null
 
     function resetPreview() {
         reviewedScope = null;
+        selectedId = "";
         draft = PreviewPolicy.blank();
         expanded = false;
     }
@@ -43,7 +62,7 @@ Column {
 
         GohuText {
             width: parent.width
-            text: "SIMULATED // NO REAL ACCESS"
+            text: "LOCAL SAVED NOTES // NO EXTERNAL ACCESS"
             color: Colors.orange
             font.pixelSize: 11
             wrapMode: Text.WordWrap
@@ -61,14 +80,30 @@ Column {
             color: Colors.magenta
             font.pixelSize: 10
         }
-        ActionButton {
+        QuietText {
             width: parent.width
-            height: 32
-            label: "SYNTHETIC LANTERN // R1"
-            labelPixelSize: 10
-            accentColor: Colors.cyan
-            selected: preview.draft.noteSelected
-            onClicked: preview.draft = PreviewPolicy.selectNote(preview.draft)
+            visible: !preview.selection
+            text: "SAVED NOTES UNAVAILABLE // OPEN NOTES OR FINISH CURRENT OPERATION"
+            wrapMode: Text.WordWrap
+        }
+        QuietText {
+            width: parent.width
+            visible: !!preview.selection
+            text: preview.selection ? "SAVED NOTES // " + preview.selection.notes.length : ""
+        }
+        Repeater {
+            model: preview.selection ? preview.selection.notes : []
+            delegate: ActionButton {
+                required property var modelData
+                width: preview.width
+                height: 32
+                label: modelData.title + " // " + modelData.id + " / R" + modelData.revision
+                labelItem.textFormat: Text.PlainText
+                labelPixelSize: 10
+                accentColor: Colors.cyan
+                selected: preview.selectedId === modelData.id
+                onClicked: preview.selectSavedNote(modelData.id)
+            }
         }
         QuietText {
             width: parent.width
@@ -135,7 +170,7 @@ Column {
             labelPixelSize: 10
             accentColor: Colors.cyan
             available: preview.candidate !== null
-            onClicked: preview.reviewedScope = PreviewPolicy.review(preview.draft)
+            onClicked: preview.reviewedScope = PreviewPolicy.savedReview(preview.draft, preview.selection, preview.selectedId)
         }
         Column {
             visible: preview.reviewedScope !== null
@@ -154,6 +189,7 @@ Column {
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: preview.reviewedScope ? "RECIPIENT // " + preview.reviewedScope.recipient
                     + "\nAUDIENCE // " + preview.reviewedScope.audience
                     + "\nPURPOSE // " + preview.reviewedScope.purpose
@@ -182,6 +218,7 @@ Column {
             accentColor: Colors.cyan
             onClicked: {
                 preview.reviewedScope = null;
+                preview.selectedId = "";
                 preview.draft = PreviewPolicy.blank();
             }
         }

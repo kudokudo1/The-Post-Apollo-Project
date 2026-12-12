@@ -584,3 +584,15 @@ function detail(storageState,doc,id) {
                    revision:note.revision,updatedAtMs:note.updatedAtMs,folderId:doc.version>=2?note.folderId:null,
                    favorite:doc.version>=3?note.favorite:false,tags:doc.version>=3?note.tags.slice():[],links:doc.version===4?note.links.slice():[]} : null;
 }
+
+ 
+// Local operator resource selection only: no bodies, previews, paths or grants.
+function aiSelection(storageState, doc, sourceHash, busy) {
+    if (busy !== false || storageState !== "ready"
+            || typeof sourceHash !== "string" || !/^[0-9a-f]{64}$/.test(sourceHash)
+            || !validate(doc).ok)
+        return null;
+    return {sourceHash:sourceHash, notes:doc.notes.map(function(n) {
+        return {id:n.id,title:n.title,revision:n.revision};
+    })};
+}

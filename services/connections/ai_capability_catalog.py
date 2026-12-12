@@ -9,6 +9,7 @@ import re
 
 CONTRACT = "pa.ai-capability.v0"
 MAX_FRAME = 4096
+MAX_NESTING = 8
 MAX_ID = 1_000_000_000
 
 # Immutable rows: internal operation, prospective wire spelling, owner, required fields.
@@ -70,12 +71,42 @@ def _note(value):
             and int(value[1:]) <= MAX_ID)
 
 
+def _bounded_nesting(source):
+    """Limit JSON container depth independently of interpreter recursion limits."""
+    depth = 0
+    quoted = False
+    escaped = False
+    for char in source:
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+        elif char == '"':
+            quoted = True
+        elif char in "[{":
+            depth += 1
+            if depth > MAX_NESTING:
+                return False
+        elif char in "]}":
+            depth -= 1
+            if depth < 0:
+                return False
+    # json.loads still validates matching delimiters and all JSON syntax.
+    return depth == 0 and not quoted
+
+
 def inspect_request(raw):
     """Local fixture classification only; never expose these reasons remotely."""
     if type(raw) is not bytes or not 0 < len(raw) <= MAX_FRAME:
         return "INVALID_FRAME"
     try:
-        req = json.loads(raw.decode("utf-8", errors="strict"),
+        source = raw.decode("utf-8", errors="strict")
+        if not _bounded_nesting(source):
+            return "INVALID_FRAME"
+        req = json.loads(source,
                          object_pairs_hook=_pairs, parse_constant=_constant)
     except (ValueError, UnicodeError, RecursionError):
         return "INVALID_FRAME"

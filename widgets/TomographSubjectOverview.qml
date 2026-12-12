@@ -10,17 +10,20 @@ Item {
     property string observationText: ""
     property int retainedEvents: 0
     signal instrumentRequested(string mode)
+    readonly property bool wideLayout: width >= 760
     readonly property var coverage: Catalog.coverage(subjectId)
     readonly property var totals: Catalog.coverageSummary(catalog)
     NeonScrollPaneV2 {
         anchors.fill: parent
         contentExtent: body.implicitHeight
-        Column {
+        Grid {
             id: body
             width: Math.max(0,parent.width-22)
-            spacing: 10
+            columns: root.wideLayout ? 2 : 1
+            spacing: 12
+            readonly property real cardWidth: Math.max(0,(width-spacing*(columns-1))/columns)
             SectionFrame {
-                width: body.width
+                width: body.cardWidth
                 height: purpose.implicitHeight+16
                 inset: 8
                 borderColor: Colors.cyan
@@ -29,21 +32,25 @@ Item {
                     id: purpose
                     width: parent.width
                     spacing: 7
-                    GohuText {
-                        id: purposeTitle
+                    Item {
                         width: parent.width
-                        text: root.subjectId==="" ? "INVENTORY" : "PURPOSE"
-                        color: Colors.cyan
-                        font.pixelSize: 13
+                        height: purposeTitle.implicitHeight
+                        GohuText {
+                            id: purposeTitle
+                            width: parent.width
+                            text: root.subjectId==="" ? "INVENTORY" : "PURPOSE"
+                            color: Colors.cyan
+                            font.pixelSize: root.wideLayout ? 18 : 13
+                        }
+                        TextHashGlow { safeSource: purposeTitle; foregroundColor: purposeTitle.color }
                     }
-                    TextHashGlow { safeSource: purposeTitle; foregroundColor: purposeTitle.color }
                     GohuText {
                         width: parent.width
                         text: root.subject ? root.subject.detail : root.subjectId==="tomograph-self"
                             ? "Records reported service activity and measures selected diagnostic operations."
                             : "A curated list of Post Apollo services. The full service population has not been audited."
                         color: Colors.white
-                        font.pixelSize: 12
+                        font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
                     }
                     GohuText {
@@ -51,13 +58,13 @@ Item {
                         visible: root.subjectId===""
                         text: root.totals.catalogued+" catalogued / "+root.totals.activity+" activity interfaces / "+root.totals.resources+" resource interfaces"
                         color: Colors.white
-                        font.pixelSize: 12
+                        font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
                     }
                 }
             }
             SectionFrame {
-                width: body.width
+                width: body.cardWidth
                 height: instruments.implicitHeight+16
                 inset: 8
                 borderColor: Colors.cyan
@@ -66,14 +73,18 @@ Item {
                     id: instruments
                     width: parent.width
                     spacing: 8
-                    GohuText {
-                        id: instrumentHeading
+                    Item {
                         width: parent.width
-                        text: "AVAILABLE INSTRUMENTS"
-                        color: Colors.cyan
-                        font.pixelSize: 13
+                        height: instrumentHeading.implicitHeight
+                        GohuText {
+                            id: instrumentHeading
+                            width: parent.width
+                            text: "AVAILABLE INSTRUMENTS"
+                            color: Colors.cyan
+                            font.pixelSize: root.wideLayout ? 18 : 13
+                        }
+                        TextHashGlow { safeSource: instrumentHeading; foregroundColor: instrumentHeading.color }
                     }
-                    TextHashGlow { safeSource: instrumentHeading; foregroundColor: instrumentHeading.color }
                     Repeater {
                         model: [
                             {label:"ACTIVITY",mode:"ACTIVITY",connected:root.coverage.activity||root.subjectId==="",description:"See reported state changes over time."},
@@ -86,7 +97,8 @@ Item {
                             spacing: 5
                             ActionButton {
                                 width: parent.width
-                                height: 30
+                                height: root.wideLayout ? 40 : 30
+                                labelPixelSize: root.wideLayout ? 14 : 11
                                 label: modelData.label+(modelData.connected?"":" / NOT CONNECTED")
                                 accentColor: modelData.connected?Colors.cyan:Colors.white
                                 available: modelData.connected
@@ -97,7 +109,7 @@ Item {
                                 width: parent.width
                                 text: modelData.connected?modelData.description:"No corresponding measurement interface is wired for this subject."
                                 color: Colors.white
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                         }
@@ -106,7 +118,7 @@ Item {
             }
             SectionFrame {
                 visible: root.subjectId!==""
-                width: body.width
+                width: body.cardWidth
                 height: visible ? stateBody.implicitHeight+16 : 0
                 inset: 8
                 borderColor: Colors.cyan
@@ -115,14 +127,18 @@ Item {
                     id: stateBody
                     width: parent.width
                     spacing: 7
-                    GohuText {
-                        id: stateHeading
+                    Item {
                         width: parent.width
-                        text: "REPORTED STATE"
-                        color: Colors.cyan
-                        font.pixelSize: 13
+                        height: stateHeading.implicitHeight
+                        GohuText {
+                            id: stateHeading
+                            width: parent.width
+                            text: "REPORTED STATE"
+                            color: Colors.cyan
+                            font.pixelSize: root.wideLayout ? 18 : 13
+                        }
+                        TextHashGlow { safeSource: stateHeading; foregroundColor: stateHeading.color }
                     }
-                    TextHashGlow { safeSource: stateHeading; foregroundColor: stateHeading.color }
                     Repeater {
                         model: root.subject ? root.observationText.split("\n") : []
                         delegate: Column {
@@ -133,7 +149,7 @@ Item {
                                 width: parent.width
                                 text: modelData.split(" // ")[0]
                                 color: Colors.cyan
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -142,7 +158,7 @@ Item {
                                     ? "Not established by the available reports."
                                     : modelData.split(" // ").slice(1).join(" // ")
                                 color: Colors.white
-                                font.pixelSize: 12
+                                font.pixelSize: root.wideLayout ? 16 : 12
                                 wrapMode: Text.Wrap
                             }
                             Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.35 }
@@ -153,21 +169,21 @@ Item {
                         width: parent.width
                         text: root.retainedEvents+" of 256 activity slots occupied."
                         color: Colors.white
-                        font.pixelSize: 12
+                        font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
                     }
                     GohuText {
                         width: parent.width
                         text: "A reported state does not establish process liveness, health, CPU usage or RAM usage."
                         color: Colors.white
-                        font.pixelSize: 11
+                        font.pixelSize: root.wideLayout ? 14 : 11
                         wrapMode: Text.Wrap
                     }
                 }
             }
             SectionFrame {
                 visible: !!root.subject
-                width: body.width
+                width: body.cardWidth
                 height: visible?sourceBody.implicitHeight+16:0
                 inset: 8
                 borderColor: Colors.cyan
@@ -180,7 +196,7 @@ Item {
                         width: parent.width
                         text: "SOURCE AND OWNERSHIP"
                         color: Colors.cyan
-                        font.pixelSize: 13
+                        font.pixelSize: root.wideLayout ? 18 : 13
                     }
                     Repeater {
                         model: root.subject ? [
@@ -192,8 +208,8 @@ Item {
                             required property var modelData
                             width: sourceBody.width
                             spacing: 4
-                            GohuText { width: parent.width; text: modelData[0]; color: Colors.cyan; font.pixelSize: 11 }
-                            GohuText { width: parent.width; text: modelData[1]; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
+                            GohuText { width: parent.width; text: modelData[0]; color: Colors.cyan; font.pixelSize: root.wideLayout ? 14 : 11 }
+                            GohuText { width: parent.width; text: modelData[1]; color: Colors.white; font.pixelSize: root.wideLayout ? 14 : 11; wrapMode: Text.WrapAnywhere }
                         }
                     }
                 }

@@ -382,11 +382,12 @@ PanelWindow {
             parent: panel.managedBodyHost
             anchors.fill: parent
             clip: true
+            readonly property bool wideLayout: width >= 900
             Row {
                 id: modeRail
                 anchors.top: parent.top
-                width: parent.width
-                height: 48
+                width: Math.min(parent.width, tomographBody.wideLayout ? 660 : 480)
+                height: tomographBody.wideLayout ? 58 : 48
                 spacing: 5
                 Repeater {
                     model: [{label:"OVERVIEW",icon:"▣"},{label:"ACTIVITY",icon:"∿"},{label:"RESOURCES",icon:"▤"}]
@@ -394,6 +395,8 @@ PanelWindow {
                         required property var modelData
                         width: Math.max(0,(modeRail.width-10)/3)
                         height: modeRail.height
+                        iconFontSize: tomographBody.wideLayout ? 22 : 17
+                        labelFontSize: tomographBody.wideLayout ? 15 : 11
                         iconText: modelData.icon
                         labelText: modelData.label
                         selected: modelData.label === (root.historyView ? "ACTIVITY" : root.resourcesView ? "RESOURCES" : "OVERVIEW")
@@ -407,7 +410,7 @@ PanelWindow {
                 anchors.topMargin: 6
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                width: Math.min(176,Math.floor(parent.width*0.35))
+                width: tomographBody.wideLayout ? Math.min(280,Math.floor(parent.width*0.25)) : Math.min(176,Math.floor(parent.width*0.35))
                 borderColor: Colors.magenta
                 fillColor: Colors.black
                 inset: 5
@@ -434,7 +437,8 @@ PanelWindow {
                             delegate: ActionButton {
                                 required property var modelData
                                 width: subjectList.width
-                                height: 34
+                                height: tomographBody.wideLayout ? 44 : 34
+                                labelPixelSize: tomographBody.wideLayout ? 15 : 11
                                 label: modelData.label
                                 accentColor: Colors.magenta
                                 selected: root.selectedServiceId === modelData.id
@@ -459,10 +463,10 @@ PanelWindow {
                 GohuText {
                     id: instrumentTitle
                     width: parent.width
-                    height: 24
+                    height: tomographBody.wideLayout ? 32 : 24
                     text: root.subjectLabel.toUpperCase()
                     color: Colors.cyan
-                    font.pixelSize: 13
+                    font.pixelSize: tomographBody.wideLayout ? 19 : 13
                     elide: Text.ElideRight
                 }
                 Rectangle {

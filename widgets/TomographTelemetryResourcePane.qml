@@ -5,6 +5,7 @@ import "../services/tomograph/ResourceAccounting.js" as Accounting
 Item {
     id: root
     property var reader: null
+    readonly property bool wideLayout: width >= 760
     property var snapshot: ({status:"not-read",usage:null})
     property string readTime: ""
     property string viewMode: "overview"
@@ -28,54 +29,60 @@ Item {
             width: parent.width
             text: "PROCESS TELEMETRY • MEASUREMENTS"
             color: Colors.orange
-            font.pixelSize: 12
+            font.pixelSize: root.wideLayout ? 16 : 12
             wrapMode: Text.Wrap
         }
         Row {
             width: parent.width
-            height: 26
+            height: root.wideLayout ? 36 : 26
             spacing: 5
             ActionButton {
-                width: 136; height: 26
+                width: root.wideLayout ? 190 : 136; height: parent.height
+                labelPixelSize: root.wideLayout ? 15 : 11
                 label: "READ ACCOUNTING"
                 accentColor: Colors.orange
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.refresh()
             }
             GohuText {
-                width: Math.max(0,parent.width-141)
-                height: 26
+                width: Math.max(0,parent.width-(root.wideLayout?195:141))
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
                 text: root.snapshot.status==="not-read" ? "No reading yet" : root.snapshot.status==="observed" ? "Captured "+root.readTime : "Reading unavailable"
                 color: Colors.white
-                font.pixelSize: 10
+                font.pixelSize: root.wideLayout ? 13 : 10
                 wrapMode: Text.Wrap
             }
         }
         Row {
-            width: parent.width
-            height: 26
+            width: Math.min(parent.width,root.wideLayout ? 720 : 520)
+            height: root.wideLayout ? 38 : 26
             spacing: 4
             ActionButton {
-                width: (parent.width-12)/4; height: 26
+                width: (parent.width-12)/4; height: parent.height
+                labelPixelSize: root.wideLayout ? 14 : 11
                 label: "EXECUTION"; selected: root.overviewMode
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="overview"
             }
             ActionButton {
-                width: (parent.width-12)/4; height: 26
+                width: (parent.width-12)/4; height: parent.height
+                labelPixelSize: root.wideLayout ? 14 : 11
                 label: "MEMORY"; selected: root.viewMode==="memory"
                 accentColor: Colors.magenta
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="memory"
             }
             ActionButton {
-                width: (parent.width-12)/4; height: 26
+                width: (parent.width-12)/4; height: parent.height
+                labelPixelSize: root.wideLayout ? 14 : 11
                 label: "EVIDENCE"; selected: root.viewMode==="detail"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="detail"
             }
             ActionButton {
-                width: (parent.width-12)/4; height: 26
+                width: (parent.width-12)/4; height: parent.height
+                labelPixelSize: root.wideLayout ? 14 : 11
                 label: "COMPARE"; selected: root.viewMode==="interval"
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: root.viewMode="interval"
@@ -134,7 +141,7 @@ Item {
                 width: parent.width
                 text: "Detailed collector evidence. These counters and lifecycle flags describe how measurements are obtained; they are not system utilization."
                 color: Colors.white
-                font.pixelSize: 12
+                font.pixelSize: root.wideLayout ? 16 : 12
                 wrapMode: Text.Wrap
             }
             Repeater {
@@ -149,7 +156,7 @@ Item {
                         width: parent.width
                         text: owner.modelData.label
                         color: Colors.magenta
-                        font.pixelSize: 12
+                        font.pixelSize: root.wideLayout ? 16 : 12
                     }
                     Repeater {
                         model: [
@@ -168,14 +175,14 @@ Item {
                                 width: parent.width*0.68
                                 text: modelData[0]
                                 color: Colors.cyan
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
                                 width: parent.width*0.32
                                 text: !owner.usage || owner.usage[modelData[1]]===null ? "--" : typeof owner.usage[modelData[1]]==="boolean" ? (owner.usage[modelData[1]]?"PRESENT":"ABSENT") : String(owner.usage[modelData[1]])
                                 color: Colors.white
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 horizontalAlignment: Text.AlignRight
                             }
                         }
@@ -184,7 +191,7 @@ Item {
                         width: parent.width
                         text: "EXECUTION EVIDENCE // OWNER-LIFETIME COUNTERS"
                         color: Colors.magenta
-                        font.pixelSize: 11
+                        font.pixelSize: root.wideLayout ? 14 : 11
                         wrapMode: Text.Wrap
                     }
                     GohuText {
@@ -192,7 +199,7 @@ Item {
                         readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
                         text: "CENSUS / MINI TICKETS ISSUED // "+(evidence ? evidence.historyTicketsIssued : "--")
                         color: Colors.cyan
-                        font.pixelSize: 11
+                        font.pixelSize: root.wideLayout ? 14 : 11
                         wrapMode: Text.Wrap
                     }
                     GohuText {
@@ -200,7 +207,7 @@ Item {
                         readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
                         text: "COMPLETION DIAGNOSTIC // "+(!evidence ? "UNKNOWN" : evidence.completionProbeEnabled ? "ENABLED" : "DISABLED")
                         color: Colors.white
-                        font.pixelSize: 11
+                        font.pixelSize: root.wideLayout ? 14 : 11
                         wrapMode: Text.Wrap
                     }
                     GohuText {
@@ -208,7 +215,7 @@ Item {
                         readonly property var evidence: owner.usage ? owner.usage.executionEvidence : null
                         text: "INSTRUMENTED CALLBACKS // "+(evidence && evidence.completionCallbacksObserved!==null ? evidence.completionCallbacksObserved : "--")
                         color: Colors.cyan
-                        font.pixelSize: 11
+                        font.pixelSize: root.wideLayout ? 14 : 11
                         wrapMode: Text.Wrap
                     }
                     Repeater {
@@ -227,7 +234,7 @@ Item {
                                 width: parent.width
                                 text: acquisition.modelData.toUpperCase()+" // "+(!acquisition.stream ? "--" : !acquisition.stream.present ? "NO SETTLEMENT" : "OUT "+(acquisition.stream.stdoutUnits===null?"--":acquisition.stream.stdoutUnits)+" / ERR "+(acquisition.stream.stderrUnits===null?"--":acquisition.stream.stderrUnits))
                                 color: Colors.orange
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -235,7 +242,7 @@ Item {
                                 text: !acquisition.counts ? "ACQUISITION COUNTS // UNKNOWN" :
                                     "EXEC ATTEMPTS "+acquisition.counts.attempts+" / SETTLED "+acquisition.counts.settled
                                 color: Colors.cyan
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -243,7 +250,7 @@ Item {
                                 text: !acquisition.counts ? "TRANSPORT OUTCOMES // UNKNOWN" :
                                     "OK "+acquisition.counts.successful+" / FAILED "+acquisition.counts.failed+" / EXPIRED "+acquisition.counts.expired
                                 color: Colors.white
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -251,7 +258,7 @@ Item {
                                 text: !acquisition.timing || acquisition.timing.intervalMs===null ? "LAST ATTEMPT INTERVAL // UNKNOWN" :
                                     "LAST INTERVAL "+acquisition.timing.intervalMs+" ms / "+(1000/acquisition.timing.intervalMs).toFixed(2)+" ATTEMPTS/s (INTERVAL)"
                                 color: Colors.cyan
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -259,7 +266,7 @@ Item {
                                 text: !acquisition.timing ? "SETTLEMENT TIMING // UNKNOWN" :
                                     "LAST "+(acquisition.timing.durationMs===null?"--":acquisition.timing.durationMs)+" / AVG "+(acquisition.timing.durationCount?(acquisition.timing.durationTotalMs/acquisition.timing.durationCount).toFixed(1):"--")+" / MAX "+(acquisition.timing.durationMaxMs===null?"--":acquisition.timing.durationMaxMs)+" ms"
                                 color: Colors.white
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -267,7 +274,7 @@ Item {
                                 text: !acquisition.timing ? "TIMING SAMPLES // UNKNOWN" :
                                     "TIMED "+acquisition.timing.durationCount+" / CLOCK REJECTIONS "+acquisition.timing.clockRejects
                                 color: Colors.white
-                                font.pixelSize: 10
+                                font.pixelSize: root.wideLayout ? 13 : 10
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -275,7 +282,7 @@ Item {
                                 text: !acquisition.completion ? "POST-SETTLEMENT HANDLER // UNKNOWN" :
                                     "HANDLER LAST "+(acquisition.completion.lastMs===null?"--":acquisition.completion.lastMs)+" / AVG "+(acquisition.completion.count?(acquisition.completion.totalMs/acquisition.completion.count).toFixed(1):"--")+" / MAX "+(acquisition.completion.maxMs===null?"--":acquisition.completion.maxMs)+" ms"
                                 color: Colors.magenta
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -283,7 +290,7 @@ Item {
                                 text: !acquisition.completion ? "HANDLER SAMPLES // UNKNOWN" :
                                     "HANDLER TIMED "+acquisition.completion.count+" / CLOCK REJECTIONS "+acquisition.completion.clockRejects
                                 color: Colors.white
-                                font.pixelSize: 10
+                                font.pixelSize: root.wideLayout ? 13 : 10
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -291,7 +298,7 @@ Item {
                                 text: !acquisition.lifecycle ? "LIFECYCLE // UNKNOWN" :
                                     "PROCESS "+(acquisition.lifecycle.running?"RUNNING":"NOT RUNNING")+" / LOADING "+(acquisition.lifecycle.loading?"YES":"NO")
                                 color: Colors.cyan
-                                font.pixelSize: 11
+                                font.pixelSize: root.wideLayout ? 14 : 11
                                 wrapMode: Text.Wrap
                             }
                             GohuText {
@@ -299,7 +306,7 @@ Item {
                                 text: !acquisition.lifecycle || !acquisition.stream.present ? "SETTLEMENT FLAGS // UNKNOWN" :
                                     "OUT "+(acquisition.lifecycle.stdoutDone?"DONE":"PENDING")+" / ERR "+(acquisition.lifecycle.stderrDone?"DONE":"PENDING")+" / EXIT "+(acquisition.lifecycle.exited?"SEEN":"PENDING")+" / EXPIRED "+(acquisition.lifecycle.expired?"YES":"NO")
                                 color: acquisition.lifecycle && acquisition.lifecycle.expired ? Colors.orange : Colors.white
-                                font.pixelSize: 10
+                                font.pixelSize: root.wideLayout ? 13 : 10
                                 wrapMode: Text.Wrap
                             }
                         }
@@ -311,28 +318,28 @@ Item {
                 width: parent.width
                 text: "COUNTS SINCE OWNER CREATION // TRANSPORT OK DOES NOT GUARANTEE VALID OR PUBLISHED DATA"
                 color: Colors.white
-                font.pixelSize: 10
+                font.pixelSize: root.wideLayout ? 13 : 10
                 wrapMode: Text.Wrap
             }
             GohuText {
                 width: parent.width
                 text: "WALL-CLOCK ESTIMATES // SETTLEMENT INCLUDES STREAM DRAIN; HANDLER INCLUDES SYNCHRONOUS RESULT HANDLING, NOT CPU TIME"
                 color: Colors.white
-                font.pixelSize: 10
+                font.pixelSize: root.wideLayout ? 13 : 10
                 wrapMode: Text.Wrap
             }
             GohuText {
                 width: parent.width
                 text: "STREAM COUNTS // STRING CODE UNITS, NOT BYTES"
                 color: Colors.white
-                font.pixelSize: 10
+                font.pixelSize: root.wideLayout ? 13 : 10
                 wrapMode: Text.Wrap
             }
             GohuText {
                 width: parent.width
                 text: "HEAP / COLLECTOR BUFFER BYTES // UNKNOWN"
                 color: Colors.white
-                font.pixelSize: 11
+                font.pixelSize: root.wideLayout ? 14 : 11
                 wrapMode: Text.Wrap
             }
         }

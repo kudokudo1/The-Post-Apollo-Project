@@ -112,12 +112,12 @@ ShellRoot {
                 return
             case 1:
                 if (!host.check(pane.overviewRows.length===6,"six overview rows")) return
-                if (!host.activate("DETAIL")) return
+                if (!host.activate("EVIDENCE")) return
                 host.phase=2
                 return
             case 2:
                 if (!host.check(pane.viewMode==="detail" && host.reads===1,"detail without read")) return
-                if (!host.activate("INTERVAL")) return
+                if (!host.activate("COMPARE")) return
                 host.phase=3
                 return
             case 3:
@@ -137,11 +137,13 @@ ShellRoot {
                 return
             case 6:
                 if (!host.check(pane.accountingBaseline===null && host.reads===2,"clear without read")) return
-                if (!host.activate("OVERVIEW")) return
+                if (!host.activate("EXECUTION")) return
                 host.phase=7
                 return
             case 7:
                 if (!host.check(pane.viewMode==="overview" && pane.overviewRows.length===6 && host.reads===2,"return to overview")) return
+                if (!host.activate("MEMORY")) return
+                if (!host.check(pane.viewMode==="memory" && host.reads===2,"memory view without new read")) return
                 host.selfMounted=true
                 host.phase=8
                 return
@@ -196,7 +198,7 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
     shutil.copytree(ROOT/"components", base/"components")
     (base/"widgets").mkdir()
     (base/"services/tomograph").mkdir(parents=True)
-    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
+    for name in ("TomographTelemetryResourcePane.qml","TomographExecutionOverview.qml","TomographExecutionInterval.qml","TomographTelemetryMemoryPane.qml","TomographResourcePane.qml","TomographDetailHistoryPane.qml"):
         shutil.copyfile(ROOT/"widgets"/name, base/"widgets"/name)
     shutil.copyfile(ROOT/"services/tomograph/ResourceAccounting.js", base/"services/tomograph/ResourceAccounting.js")
     shutil.copyfile(ROOT/"services/tomograph/ActivityHistory.js", base/"services/tomograph/ActivityHistory.js")
@@ -213,10 +215,10 @@ with tempfile.TemporaryDirectory(prefix="tomograph-native-") as temp:
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=25)
     print("Quickshell return code:", result.returncode, flush=True)
     print(result.stdout, flush=True)
-    expected_steps = ("phase=0 button=READ ACCOUNTING", "phase=1 button=DETAIL",
-                      "phase=2 button=INTERVAL", "phase=3 button=SET BASELINE",
+    expected_steps = ("phase=0 button=READ ACCOUNTING", "phase=1 button=EVIDENCE",
+                      "phase=2 button=COMPARE", "phase=3 button=SET BASELINE",
                       "phase=4 button=READ ACCOUNTING", "phase=5 button=CLEAR",
-                      "phase=6 button=OVERVIEW", "phase=8 button=READ ACCOUNTING",
+                      "phase=6 button=EXECUTION", "phase=7 button=MEMORY", "phase=8 button=READ ACCOUNTING",
                       "phase=9 button=SET BASELINE", "phase=11 button=READ ACCOUNTING",
                       "phase=12 button=CLEAR")
     if result.returncode or any("TOMOGRAPH_NATIVE_STEP "+step not in result.stdout for step in expected_steps) or "TOMOGRAPH_NATIVE_PASS" not in result.stdout or "TOMOGRAPH_NATIVE_FAIL" in result.stdout or "Error: Insufficient arguments" in result.stdout:

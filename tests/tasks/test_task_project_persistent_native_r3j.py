@@ -70,8 +70,14 @@ with tempfile.TemporaryDirectory() as temp:
         bridge.close();engine.deleteLater();app.processEvents()
     try:
         wait_for(ready)
+        initial=nodes()
+        assert set(initial)=={"b1","b2","t1","t2","t3"},initial
+        assert initial["b1"]["parent"] is None and initial["b2"]["parent"] is None,initial
+        assert initial["t1"]["parent"]=="b1",initial
+        print("PASS: initial persistent snapshot preserves root nulls and parent IDs",flush=True)
         wait_for(lambda:find("draftSelect-b1") is not None)
-        assert "b1" in nodes() and "d1" not in nodes()
+        assert find("folderDraftList").property("count")==len(initial)
+        print("PASS: initial persistent records instantiated in actual PROJECTS list",flush=True)
         click("draftSelect-b1")
         find("folderDraftName").setProperty("text","Nested");app.processEvents()
         old=rev();click("newDraftFolder");wait_edit(old)

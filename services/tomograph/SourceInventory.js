@@ -511,7 +511,7 @@ function audit() { return {
 
 function domainRows(snapshot,catalog) {
     const registered=new Set(catalog.map(row=>row.source));
-    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification());
+    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification(),hubHospitalClassification());
     return snapshot.domains.map(group=>({domain:group.domain,files:group.files,definitions:group.definitions.length,registered:group.definitions.filter(path=>registered.has(path)).length,paths:group.definitions.map(path=>({path,catalogued:registered.has(path),classification:reviewed[path]||null}))}));
 }
 
@@ -625,9 +625,12 @@ function killClassification() { return {
 
  // Source ownership grouping, not a runtime count or additive accounting model.
 function ownerGroups() {
-    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification());
+    const reviewed=Object.assign(systemClassification(),killClassification(),weatherAudioClassification(),hubHospitalClassification());
     const paths=Object.keys(reviewed).sort();
     const group=(label,match)=>({label,paths:paths.filter(path=>match(reviewed[path])).map(path=>({path,kind:reviewed[path].kind}))});
+    const hub=row=>row.owner.startsWith("Hub /");
+    const hospital=row=>row.owner.startsWith("Hospital /");
+    const fixture=row=>row.owner==="Disposable probe"||row.owner==="Disposable fixture";
     const weatherShell=row=>row.owner.startsWith("Shell / weather")||row.owner==="Shell / spaceService";
     const audioShell=row=>row.owner==="Shell / team6AudioOwner";
     const weatherStation=row=>row.owner.startsWith("Weather Station /");
@@ -636,11 +639,13 @@ function ownerGroups() {
     return [
         group("KILL STORE",kill),
         group("SHELL-OWNED SYSTEM COMPONENTS",system),
-        group("OTHER / OWNERSHIP NOT ESTABLISHED",row=>!kill(row)&&!system(row)&&!weatherShell(row)&&!audioShell(row)&&!weatherStation(row)&&row.owner!=="Disposable probe"),
+        group("OTHER / OWNERSHIP NOT ESTABLISHED",row=>!kill(row)&&!system(row)&&!weatherShell(row)&&!audioShell(row)&&!weatherStation(row)&&!hub(row)&&!hospital(row)&&!fixture(row)),
         group("SHARED WEATHER AND SPACE",weatherShell),
         group("WEATHER STATION",weatherStation),
         group("APPLICATION AUDIO",audioShell),
-        group("STANDALONE VERIFICATION",row=>row.owner==="Disposable probe")
+        group("STANDALONE VERIFICATION",fixture),
+        group("APOLLO HUB AND LOCAL STORES",hub),
+        group("HOSPITAL WIDGET INFRASTRUCTURE",hospital)
     ];
 }
 
@@ -719,5 +724,78 @@ function weatherAudioClassification() { return {
     "kind": "Standalone verification",
     "owner": "Disposable probe",
     "purpose": "Explicit synthetic matching checks and one read-only discovery pass."
+  }
+}; }
+
+function hubHospitalClassification() { return {
+  "services/hub/ApolloHubLiveBridge.qml": {
+    "kind": "Read-only bridge",
+    "owner": "Hub / shell",
+    "purpose": "Projects existing shared observations; owns an uptime reader and local timers, not duplicate weather or system subprocesses."
+  },
+  "services/hub/ApolloHubAudioStreamGate.qml": {
+    "kind": "Action gate",
+    "owner": "Hub / shell",
+    "purpose": "Checks typed stream actions against shared Audio owner observations."
+  },
+  "services/hub/ApolloHubStore.qml": {
+    "kind": "Layout store",
+    "owner": "Hub / singleton",
+    "purpose": "Watched layout configuration file; no live system data."
+  },
+  "services/hub/ApolloHubNotesStore.qml": {
+    "kind": "Notebook store",
+    "owner": "Hub / singleton",
+    "purpose": "Local notebook state and explicit attachment operations through its writer bridge."
+  },
+  "services/hub/ApolloHubTodoStore.qml": {
+    "kind": "Checklist store",
+    "owner": "Hub / singleton",
+    "purpose": "Local checklist writer; guarded and encrypted candidate gates disabled."
+  },
+  "services/hub/ApolloHubUptimeSource.qml": {
+    "kind": "File reader",
+    "owner": "Hub / live bridge",
+    "purpose": "Reads procfs uptime every 60 seconds; no subprocess."
+  },
+  "services/hub/NotesJsonWriterBridge.qml": {
+    "kind": "Storage worker bridge",
+    "owner": "Hub / Notes Store",
+    "purpose": "Single-flight notebook and attachment worker, without polling or retry."
+  },
+  "services/hub/NotesRecordEditorAdapter.qml": {
+    "kind": "Experimental adapter",
+    "owner": "Disposable fixture",
+    "purpose": "Synthetic editor adapter; explicitly excluded from live shell."
+  },
+  "services/hospital/HospitalService.qml": {
+    "kind": "Topology reader",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Repository topology subprocess and completion parsing."
+  },
+  "services/hospital/HospitalDoctorRuntimeService.qml": {
+    "kind": "Runtime control bridge",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Selected session status, cancellation and explicit quick operations; not the worker execution engine itself."
+  },
+  "services/hospital/HospitalPersistentDispatchService.qml": {
+    "kind": "Dispatch bridge",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Dispatches to selected persistent worker sessions through subprocess requests."
+  },
+  "services/hospital/HospitalRemoteWatcher.qml": {
+    "kind": "Demand-driven collector",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Remote fingerprint checks with nominal 120-second interval; active binding requires open Hospital and idle integration."
+  },
+  "services/hospital/HospitalRoomService.qml": {
+    "kind": "Integration controller",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Room preparation, rehearsal and guarded integration subprocesses."
+  },
+  "services/hospital/HospitalRoomPresenceService.qml": {
+    "kind": "Room observation",
+    "owner": "Hospital / HospitalW",
+    "purpose": "Selected branch presence and synchronization evidence."
   }
 }; }

@@ -214,3 +214,28 @@ function executionInterval(baseline, current) {
     }
     return {status:"observed",elapsedMs:elapsed,rows:rows};
 }
+
+ // Reading inspection is independent of delta validity. Never subtract across owner lifetimes.
+function comparisonReadings(reference, latest) {
+    const reading=(wrapper,id,kind)=>{
+        const u=wrapper&&wrapper.snapshot&&wrapper.snapshot.status==="observed"&&wrapper.snapshot.usage;
+        return u&&u[id]&&u[id].acquisitionCounts ? u[id].acquisitionCounts[kind] : null;
+    };
+    const interval=executionInterval(reference,latest);
+    const rows=[];
+    for(const id of ["primary","cpuDetail"])for(const kind of ["snapshot","mini","detail"]){
+        const a=reading(reference,id,kind),b=reading(latest,id,kind);
+        const d=interval.rows.find(row=>row.id===id+"/"+kind);
+        const valid=d&&d.status==="observed";
+        const value=(c,k)=>c&&Number.isSafeInteger(c[k])?c[k]:null;
+        const time=c=>c&&c.completionTiming&&c.completionTiming.count>0?c.completionTiming.totalMs:null;
+        rows.push({label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
+            status:d?d.status:interval.status,
+            metrics:[
+                {label:"Collection attempts",unit:"",reference:value(a,"attempts"),latest:value(b,"attempts"),difference:valid?d.attempts:null},
+                {label:"Completed attempts",unit:"",reference:value(a,"settled"),latest:value(b,"settled"),difference:valid?d.settled:null},
+                {label:"Measured handler duration",unit:"ms",reference:time(a),latest:time(b),difference:valid?d.handlerMs:null}
+            ],rate:valid?d.attemptRate:null});
+    }
+    return rows;
+}

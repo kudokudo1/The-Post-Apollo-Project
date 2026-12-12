@@ -636,6 +636,21 @@ test("GUI11a source audit enumerates pinned definitions without claiming live se
     assert.equal(rows.find(x=>x.domain==="weather").definitions,41);
     assert.equal(rows.find(x=>x.domain==="system").registered,1);
     assert.equal(rows.find(x=>x.domain==="identity").definitions,0);
-    assert.match(read("widgets/TomographSourceInventory.qml"),/NOT CATALOGUED \/ NOT CLASSIFIED/);
+    assert.match(read("widgets/TomographSourceInventory.qml"),/NOT CLASSIFIED/);
     assert.doesNotMatch(read("widgets/TomographSourceInventory.qml"),/Timer\s*\{|Process\s*\{|FileView\s*\{/);
+});
+
+test("GUI11b system responsibility review covers all system definitions only",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    const snapshot=c.audit();
+    const rows=c.domainRows(snapshot,[]);
+    const system=rows.find(x=>x.domain==="system");
+    assert.equal(system.paths.length,13);
+    assert.equal(system.paths.filter(x=>x.classification).length,13);
+    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,13);
+    assert.equal(system.paths.find(x=>x.path.endsWith("/GraphHistory.qml")).classification.kind,"Presentation helper");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/BaselinePilotOwner.qml")).classification.kind,"Experimental collector");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/SystemTelemetry.qml")).classification.kind,"Collector");
+    assert.equal(system.paths.find(x=>x.path.endsWith("/ProcessTelemetry.qml")).catalogued,false);
 });

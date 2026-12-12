@@ -29,6 +29,35 @@ Item {
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap
             }
+            // Separate static candidate category, not an observed service row.
+            ActionButton {
+                width: column.width
+                height: 53
+                label: ""
+                selected: selector.selectedId === "ai-connections"
+                accentColor: selected ? Colors.magenta : Colors.cyan
+                onClicked: selector.providerSelected("ai-connections")
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 4
+                    GohuText {
+                        width: parent.width
+                        text: "AI // CONNECTIONS"
+                        color: Colors.white
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                    QuietText {
+                        width: parent.width
+                        text: "CATALOG // HOLD"
+                        color: Colors.orange
+                        font.pixelSize: 9
+                        elide: Text.ElideRight
+                    }
+                }
+            }
             Repeater {
                 model: ConnectionsRegistry.rows
 

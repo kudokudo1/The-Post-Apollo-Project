@@ -44,19 +44,31 @@ def ipc(identity, args):
 
 def valid_cursor(value):
     return (isinstance(value, dict) and set(value) == {"name", "size"}
-            and isinstance(value["name"], str) and NAME.fullmatch(value["name"])
+            and (value["name"] is None or
+                 isinstance(value["name"], str) and NAME.fullmatch(value["name"]))
             and type(value["size"]) is int and 1 <= value["size"] <= 512)
 
 
-def observe(identity):
+def seat_state(identity):
     seats = ipc(identity, ["-t", "get_seats"])
     require(isinstance(seats, list) and len(seats) == 1, "SINGLE_SEAT_REQUIRED")
     seat = seats[0]
     require(isinstance(seat, dict) and seat.get("name") == "seat0",
             "SEAT0_REQUIRED")
     value = seat.get("cursor_theme")
-    require(valid_cursor(value), "NAMED_CURSOR_READBACK_REQUIRED")
+    require(valid_cursor(value), "CURSOR_MANAGER_READBACK_REQUIRED")
+    return value, seat.get("cursor_default_reset_supported") is True
+
+
+def observe(identity):
+    value, reset_supported = seat_state(identity)
+    require(value["name"] is not None or reset_supported,
+            "DEFAULT_CURSOR_RESET_REQUIRES_SWAYPX_UPDATE")
     return value
+
+
+def is_soul(value):
+    return isinstance(value["name"], str) and value["name"].startswith(PREFIX)
 
 
 def owned_directory(path):
@@ -87,8 +99,8 @@ def load_journal(path):
         value = json.load(file)
     require(isinstance(value, dict) and value.get("version") == 1
             and valid_cursor(value.get("original")) and valid_cursor(value.get("target"))
-            and not value["original"]["name"].startswith(PREFIX)
-            and value["target"]["name"].startswith(PREFIX)
+            and not is_soul(value["original"])
+            and is_soul(value["target"])
             and isinstance(value.get("session"), list), "INVALID_JOURNAL")
     return value
 
@@ -113,8 +125,14 @@ def sync_directory(path):
 def set_cursor(identity, expected, target):
     require(valid_cursor(expected) and valid_cursor(target), "INVALID_CURSOR")
     require(observe(identity) == expected, "STALE_CURSOR_STATE")
-    reply = ipc(identity, ["seat", "seat0", "xcursor_theme",
-                           target["name"], str(target["size"])])
+    if target["name"] is None:
+        current, supported = seat_state(identity)
+        require(current == expected, "STALE_CURSOR_STATE")
+        require(supported, "DEFAULT_CURSOR_RESET_REQUIRES_SWAYPX_UPDATE")
+        command = ["seat", "seat0", "xcursor_theme_reset", str(target["size"])]
+    else:
+        command = ["seat", "seat0", "xcursor_theme", target["name"], str(target["size"])]
+    reply = ipc(identity, command)
     require(isinstance(reply, list) and len(reply) == 1
             and isinstance(reply[0], dict) and reply[0].get("success") is True,
             "SWAY_REJECTED_CURSOR")
@@ -135,7 +153,7 @@ def package(icons, original, size, animated):
         "soul_theme", Path(__file__).with_name("SoulCursorTheme.py"))
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
-    builder.build(icons / name, original["name"], size, animated)
+    builder.build(icons / name, original["name"] or "default", size, animated)
     return {"name": name, "size": size}
 
 
@@ -148,14 +166,14 @@ def operate(action, args, identity, journal, icons):
         return {"status": "observed", "current": current,
                 "session": identity, "recovery": saved is not None,
                 "can_restore": restorable,
-                "can_apply": saved is None and not current["name"].startswith(PREFIX)
+                "can_apply": saved is None and not is_soul(current)
                 and all(shutil.which(x) for x in ("rsvg-convert", "xcursorgen")),
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
         expected = json.loads(args[0])
         require(expected == {"current": current, "session": identity}, "STALE_REVIEW")
-        require(saved is None and not current["name"].startswith(PREFIX),
+        require(saved is None and not is_soul(current),
                 "RESTORE_BEFORE_APPLY")
         size = int(args[1])
         require(size in SIZES and args[2] in ("on", "off"), "INVALID_DRAFT")

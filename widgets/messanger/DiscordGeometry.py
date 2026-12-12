@@ -703,6 +703,7 @@ class Bridge:
         self.live_owner_serial = 0
         self.live_owner_retry_at = 0.0
         self.live_owner_probe_at = 0.0
+        self.live_owner_unsupported = False
         self.live_header_transport = None
         self.live_header_pending = deque()
         self.live_header_lock = threading.Lock()
@@ -1139,6 +1140,8 @@ class Bridge:
             return None
         if self.native_pair_key is not None:
             # Already admitted via legacy compatibility; never claim it.
+            snapshot["ownedLegacyReason"] = ("COMPOSITOR_UNSUPPORTED"
+                if self.live_owner_unsupported else "LEGACY_PAIR")
             return None
         if now < self.live_owner_retry_at:
             return False
@@ -1148,6 +1151,7 @@ class Bridge:
         expected = header_pair_rect(host,rail,inset)
         # Small legacy layouts remain supported without owned admission.
         if expected is None:
+            snapshot["ownedLegacyReason"] = "SLOT_TOO_SMALL"
             return None
         expected = dict(expected,y=expected["y"]-SOCIAL_HEADER_RESERVE,
                         height=expected["height"]+SOCIAL_HEADER_RESERVE)
@@ -1161,10 +1165,13 @@ class Bridge:
                 raise ValueError("invalid capability reply")
             if reply[0].get("success") is False:
                 # Older compositor explicitly rejects the read-only probe.
+                self.live_owner_unsupported = True
+                snapshot["ownedLegacyReason"] = "COMPOSITOR_UNSUPPORTED"
                 ipc.close()
                 return None
             if reply[0].get("success") is not True:
                 raise ValueError("invalid capability result")
+            self.live_owner_unsupported = False
             self.live_owner_serial += 1
             tx = OwnedHeaderTransaction(1,self.live_owner_serial,hid,gid,rail,inset,ipc=ipc,reserve=0)
             # Drain the ordinary queue before the first owned mutation.
@@ -1218,6 +1225,10 @@ class Bridge:
         key = ((hid, gid, rail, inset, SOCIAL_HEADER_RESERVE)
                if self.header_candidate else (hid, gid, rail, inset)) if ready else None
         if self.prefer_owned_legacy:
+            snapshot["ownedLegacyReason"] = ("XDG_REQUIRED"
+                if social.get("visible") is True and discord.get("visible") is True
+                and (social.get("shell") != "xdg_shell" or discord.get("shell") != "xdg_shell")
+                else "WAITING_FOR_OWNER")
             if self.live_header_transport is not None or self.live_header_context_lost.is_set():
                 if self.live_header_context_lost.is_set() or key!=self.live_owner_key:
                     self.live_owner_hold=True

@@ -244,9 +244,11 @@ assert "|| (messagingWindow.providerAccessSelected && !messagingWindow.providerW
 assert "nativeHeaderHeight: (nativeChromeActive || messagingWindow.externalHeaderVisible) ? 56 : 0" in s
 assert "onManagedCloseRequested: if (nativeChromeActive || messagingWindow.externalHeaderVisible) messagingWindow.requestSocialClose()" in s
 assert 'readonly property bool externalHeaderVisible: headerContextReady && headerOwner.layout.state === "V2"' in s
-assert 'property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") === "1"' in s
+assert 'property bool externalHeaderEnabled: Quickshell.env("POST_APOLLO_SOCIAL_HEADER") !== "0"' in s
 begin = s.split("function maybeStartExternalHeader(payload)",1)[1].split("SocialExternalHeaderOwner {",1)[0]
-assert "!externalHeaderEnabled || !headerContextReady || headerAttempted || headerBusy" in begin
+assert "if (!externalHeaderEnabled)" in begin
+assert "if (headerAttempted || headerBusy) return;" in begin
+assert "if (!headerContextReady)" in begin
 assert 'payload.ownedLegacyState !== "OWNED"' in begin
 assert 'HeaderPolicy.layout(s).state!=="V1"' in begin
 assert "HeaderPolicy.project(s.host,s.rail,s.inset,56)" in begin

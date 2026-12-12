@@ -349,3 +349,24 @@ test("knowledge visual assets use explicit scoped verified receipts and no file 
     assert.match(library,/assetsOpen = false; assets = \[\]; clearAsset\(\)/);
     assert.doesNotMatch(library,/source:\s*(?:library\.snapshotPath|["']file:)/);
 });
+
+
+test("knowledge search uses full-width Post Apollo prompt and existing label glow", () => {
+    const library = read("widgets/PrismKnowledgeReader.qml");
+    const header = library.slice(library.indexOf("    Column {\n        id: header"),library.indexOf("    NeonScrollPaneV2 {\n        id: navigation"));
+    assert.match(header,/id: searchPrompt/);
+    assert.match(header,/searchField\.activeFocus \? Colors\.magenta : searchHover\.hovered \? Colors\.orange : Colors\.cyan/);
+    assert.match(header,/objectName: "prismKnowledgeSearchPrompt"/);
+    assert.match(header,/selectionColor: Colors\.yellow/);
+    assert.match(header,/maximumLength: 120/);
+    assert.match(header,/AnimatedTextCursor \{ input: searchField \}/);
+    assert.match(header,/safeSource: searchField/);
+    assert.match(header,/onAccepted: library\.submitSearch\(\)/);
+    assert.match(header,/onLeftClicked: library\.submitSearch\(\)/);
+    assert.match(header,/DOCUMENT TEXT ONLY/);
+    assert.match(library,/if \(searchOpen\) searchField\.forceActiveFocus\(\)/);
+    const buttons = library.match(/ActionButton \{/g) || [];
+    assert.ok(buttons.length >= 10);
+    assert.equal((library.match(/contentGlowIdleOpacity: 0\.70/g)||[]).length,buttons.length);
+    assert.doesNotMatch(library,/onTextChanged:\s*library\.submitSearch/);
+});

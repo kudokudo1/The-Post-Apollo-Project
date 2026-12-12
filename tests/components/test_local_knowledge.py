@@ -91,6 +91,40 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(result["truncated"])
         self.assertEqual(result["results"][-1]["line"], 100)
 
+    def test_verified_static_asset(self):
+        raw = b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="16" viewBox="0 0 1200 16"><defs><filter id="g" x="-30%" y="-500%" width="160%" height="1100%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M 6 8 L 1184 8" fill="none" stroke="#5B5FD4" filter="url(#g)"/></svg>'
+        key = self.repo.name + "/rail.svg"
+        record = {"path":"rail.svg","blob":snapshot.blob_id(raw),"kind":"asset","classification":"presentation"}
+        self.manifest["collections"][0]["files"].append(record)
+        self.destination.mkdir()
+        target = self.destination / key
+        target.parent.mkdir()
+        target.write_bytes(raw)
+        rev = self.manifest["collections"][0]["revision"]
+        self.assertEqual(len(snapshot.asset_catalog(self.manifest, "rules")), 1)
+        self.assertEqual(snapshot.asset_catalog(self.manifest, "soul"), [])
+        result = snapshot.read_asset(self.manifest, self.destination, "rules", key, rev, record["blob"])
+        self.assertEqual((result["width"], result["height"]), (1200,16))
+        self.assertEqual(snapshot.base64.b64decode(result["base64"]),raw)
+        for scope, revision, blob in [("soul",rev,record["blob"]),("rules","a"*40,record["blob"]),("rules",rev,"b"*40)]:
+            with self.assertRaises(ValueError):
+                snapshot.read_asset(self.manifest,self.destination,scope,key,revision,blob)
+        target.write_bytes(raw + b" ")
+        with self.assertRaises(ValueError):
+            snapshot.read_asset(self.manifest,self.destination,"rules",key,rev,record["blob"])
+
+    def test_svg_profile_refuses_active_and_external_content(self):
+        prefix = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">'
+        for inner in ['<script/>','<image href="file:///etc/passwd"/>','<path onload="x"/>',
+                      '<path fill="url(https://example.invalid/a)"/>','<path filter="url(#missing)"/>',
+                      '<style/>','<foreignObject/>','<use href="#x"/>','<animate/>']:
+            with self.assertRaises(ValueError):
+                snapshot.validate_svg((prefix+inner+"</svg>").encode())
+        with self.assertRaises(ValueError):
+            snapshot.validate_svg(('<!DOCTYPE svg>'+prefix+"</svg>").encode())
+        with self.assertRaises(ValueError):
+            snapshot.validate_svg(prefix.replace('width="20"','width="9999"').encode()+b"</svg>")
+
     def test_traversal_refused_before_write(self):
         self.record["path"] = "../AGENTS.md"
         with self.assertRaises(ValueError):

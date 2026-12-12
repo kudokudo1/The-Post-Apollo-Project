@@ -109,3 +109,18 @@ assert.ok(bridge.includes("data.fields.every((f,i)=>f===requestRef.fields[i])"))
 assert.ok(store.includes('authority.request("ai_scope_check",selection.sourceHash'));
 assert.ok(store.includes("authority.busy && !aiScopeCheckBusy"));
 console.log("III.5h local scope check source contracts PASS");
+
+const normalized = p.releaseIntent(real);
+assert.equal(normalized.arguments.note,"n1");
+assert.equal(normalized.arguments.revision,1);
+assert.equal(normalized.audience,"unverified");
+assert.equal(normalized.requestedAdapter,"claude-code");
+assert.ok(!JSON.stringify(normalized).includes("Real note"));
+assert.ok(!JSON.stringify(normalized).includes("DO NOT PROJECT"));
+assert.equal(p.releaseIntent(reviewed),null);
+assert.equal(p.releaseIntent({...plain(real),grantsEnabled:true}),null);
+assert.equal(p.releaseIntent({...plain(real),audience:"verified"}),null);
+assert.equal(p.releaseIntent({...plain(real),fields:["body","id"]}),null);
+assert.ok(pane.includes("PreviewPolicy.releaseIntent(reviewedScope)"));
+assert.ok(pane.includes("preview.pendingIntent !== JSON.stringify(preview.releaseIntent)"));
+console.log("III.5i exact review intent, no authority PASS");

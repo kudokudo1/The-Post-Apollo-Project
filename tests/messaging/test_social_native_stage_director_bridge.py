@@ -691,5 +691,131 @@ class OwnedLegacyTransferTests(OwnerTransportTests):
         self.assertIsNone(g.Bridge(.008).establish_owned_legacy(1,1,81,92,ipc=p))
 
 
+class CommandOwnershipBarrierTests(unittest.TestCase):
+    class BlockingPeer:
+        def __init__(self):
+            self.entered=g.threading.Event()
+            self.release=g.threading.Event()
+            self.commands=[]
+        def request(self,typ,command=""):
+            self.commands.append(command)
+            self.entered.set()
+            if not self.release.wait(3):
+                raise RuntimeError("fixture release timeout")
+            return [{"success":True}]
+
+    def test_inflight_command_drains_before_handoff(self):
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        p=self.BlockingPeer()
+        b.command_ipc=p
+        b.queue_command("first")
+        b.queue_command("stale immediate")
+        b.queue_sync(dict(target="social",x=0,y=0,width=1000,height=700))
+        worker=g.threading.Thread(target=b.execute_next_geometry_command,daemon=True)
+        finished=g.threading.Event()
+        result=[]
+        def freeze():
+            result.append(b.freeze_geometry_commands(timeout=2))
+            finished.set()
+        owner=g.threading.Thread(target=freeze,daemon=True)
+        try:
+            worker.start()
+            self.assertTrue(p.entered.wait(1))
+            owner.start()
+            self.assertTrue(b.command_frozen.wait(1))
+            self.assertFalse(finished.is_set())
+            b.queue_command("late immediate")
+            b.queue_sync(dict(target="social",x=2,y=2,width=1000,height=700))
+            p.release.set()
+            worker.join(1)
+            owner.join(1)
+            self.assertEqual(result,[True])
+            self.assertEqual(p.commands,["first"])
+            self.assertEqual(b.pending_sync,{})
+            self.assertEqual(list(b.immediate_commands),[])
+            self.assertFalse(b.execute_next_geometry_command())
+            self.assertFalse(b.resume_geometry_commands())
+        finally:
+            p.release.set()
+            worker.join(3)
+            if owner.ident is not None:
+                owner.join(3)
+
+    def test_barrier_timeout_stays_frozen(self):
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        p=self.BlockingPeer()
+        b.command_ipc=p
+        b.queue_command("first")
+        worker=g.threading.Thread(target=b.execute_next_geometry_command,daemon=True)
+        try:
+            worker.start()
+            self.assertTrue(p.entered.wait(1))
+            self.assertFalse(b.freeze_geometry_commands(timeout=.01))
+            self.assertTrue(b.command_frozen.is_set())
+            b.queue_command("forbidden")
+            p.release.set()
+            worker.join(1)
+            self.assertFalse(b.execute_next_geometry_command())
+            self.assertEqual(p.commands,["first"])
+        finally:
+            p.release.set()
+            worker.join(3)
+
+    def test_verified_restore_required_to_resume_and_no_replay(self):
+        p=OwnedLegacyTransferTests.LegacyPeer()
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        b.discord_selected=b.discord_ready=b.discord_docked=True
+        b.discord_kind="main"
+        self.assertIsNotNone(b.establish_owned_legacy(1,1,81,92,ipc=p))
+        b.queue_command("stale")
+        legacy=b.take_owned_legacy()
+        self.assertIsNotNone(legacy)
+        self.assertTrue(b.command_frozen.is_set())
+        self.assertFalse(b.resume_geometry_commands())
+        sys.path.insert(0,str(SOURCE.parent))
+        from SocialExternalHeaderTransport import OwnerTransport
+        t=OwnerTransport(legacy_owner=legacy,settle_seconds=.01)
+        e=dict(epoch=1,requestId=2,hostId=81,guestId=92,rail=110,inset=1,
+               sequence=0,host=pair_snapshot()["social"]["rect"],
+               guest=pair_snapshot()["discord"]["rect"])
+        for op in ("probe","cancelLegacy"):
+            e["sequence"]+=1
+            self.assertTrue(t.dispatch(op,e)["ok"])
+        self.assertIsNotNone(b.accept_restored_legacy(t))
+        self.assertTrue(b.command_frozen.is_set())
+        self.assertTrue(b.resume_geometry_commands())
+        self.assertFalse(b.command_frozen.is_set())
+        self.assertFalse(b.execute_next_geometry_command())
+        b.queue_command("fresh")
+        q=self.BlockingPeer()
+        q.release.set()
+        b.command_ipc=q
+        self.assertTrue(b.execute_next_geometry_command())
+        self.assertEqual(q.commands,["fresh"])
+
+    def test_stale_restore_cannot_reopen_gate(self):
+        p=OwnedLegacyTransferTests.LegacyPeer()
+        b=g.Bridge(.008,owned_legacy_candidate=True)
+        b.discord_selected=b.discord_ready=b.discord_docked=True
+        b.discord_kind="main"
+        self.assertIsNotNone(b.establish_owned_legacy(1,1,81,92,ipc=p))
+        self.assertTrue(b.freeze_geometry_commands())
+        p.token="f"*32
+        self.assertFalse(b.resume_geometry_commands())
+        self.assertTrue(b.command_frozen.is_set())
+        self.assertEqual(b.legacy_owner_phase,"HOLD")
+
+    def test_legacy_default_cannot_freeze(self):
+        b=g.Bridge(.008)
+        self.assertFalse(b.freeze_geometry_commands())
+        self.assertFalse(b.command_frozen.is_set())
+        p=self.BlockingPeer()
+        p.release.set()
+        b.command_ipc=p
+        b.queue_command("legacy")
+        self.assertTrue(b.execute_next_geometry_command())
+        self.assertEqual(p.commands,["legacy"])
+
+
 if __name__=="__main__":
     unittest.main()

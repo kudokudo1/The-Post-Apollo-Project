@@ -719,6 +719,10 @@ class Bridge:
         self.command_event = threading.Event()
 
         self.command_lock = threading.Lock()
+        # The execution lock spans dequeue through the IPC reply. The
+        # candidate gate can close without waiting on a scoped IPC read.
+        self.command_execution_lock = threading.Lock()
+        self.command_frozen = threading.Event()
         self.pending_sync: dict[str, dict[str, Any]] = {}
         self.immediate_commands: deque[str] = deque()
 
@@ -762,6 +766,45 @@ class Bridge:
         self.discord_main_seen_visible: set[int] = set()
         self.discord_reveal_attempted_con_id: int | None = None
 
+    def freeze_geometry_commands(self, *, timeout=1.0):
+        """Single owner thread: close admission and wait for in-flight IPC.
+
+        Timeout leaves the gate closed. It never grants concurrent mutation
+        authority or permission to replay discarded work.
+        """
+        if not self.owned_legacy_candidate:
+            return False
+        self.command_frozen.set()
+        if not self.command_execution_lock.acquire(timeout=timeout):
+            return False
+        try:
+            with self.command_lock:
+                self.pending_sync.clear()
+                self.immediate_commands.clear()
+            return True
+        finally:
+            self.command_execution_lock.release()
+
+    def resume_geometry_commands(self, *, timeout=1.0):
+        # Called only after explicit owner restoration. A fresh V1 receipt
+        # is required; the candidate cannot resume from HOLD/TRANSFERRED.
+        if (not self.owned_legacy_candidate or not self.command_frozen.is_set()
+                or self.legacy_owner_phase != "OWNED"):
+            return False
+        if not self.command_execution_lock.acquire(timeout=timeout):
+            return False
+        try:
+            if self.legacy_owner is None or self.legacy_owner.receipt() is None:
+                self.legacy_owner_phase = "HOLD"
+                return False
+            with self.command_lock:
+                self.pending_sync.clear()
+                self.immediate_commands.clear()
+                self.command_frozen.clear()
+            return True
+        finally:
+            self.command_execution_lock.release()
+
     def establish_owned_legacy(self, epoch: int, request_id: int,
                                host_id: int, guest_id: int, *, ipc=None):
         """Explicit candidate admission; production poll loop is not enabled."""
@@ -784,6 +827,9 @@ class Bridge:
     def take_owned_legacy(self):
         """Transfer the same Python object once, never its token over JSON."""
         if self.legacy_owner_phase != "OWNED" or self.legacy_owner is None:
+            return None
+        if not self.freeze_geometry_commands():
+            self.legacy_owner_phase = "HOLD"
             return None
         if self.legacy_owner.receipt() is None:
             self.legacy_owner_phase = "HOLD"
@@ -1131,6 +1177,8 @@ class Bridge:
             message["conId"] = self.discord_con_id
 
         with self.command_lock:
+            if self.command_frozen.is_set():
+                return
             previous = self.pending_sync.get(target)
 
             if previous is not None:
@@ -1156,6 +1204,8 @@ class Bridge:
 
     def queue_command(self, command: str) -> None:
         with self.command_lock:
+            if self.command_frozen.is_set():
+                return
             self.immediate_commands.append(command)
 
         self.command_event.set()
@@ -1337,60 +1387,68 @@ class Bridge:
                 self.command_event.set()
                 break
 
+    def execute_next_geometry_command(self) -> bool:
+        """One queue item; serialize mutation with the owner transition barrier."""
+        with self.command_execution_lock:
+            command: str | None = None
+
+            with self.command_lock:
+                if self.command_frozen.is_set():
+                    return False
+                if self.immediate_commands:
+                    command = self.immediate_commands.popleft()
+                elif self.pending_sync:
+                    # Take the newest intended geometry, never replaying
+                    # an old provider's queued drag/focus after a switch.
+                    _, message = self.pending_sync.popitem()
+                    if message.get("scopeIdentity") is not None:
+                        identity = message["scopeIdentity"]
+                        site = message.get("target")
+                        cid = message.get("conId")
+                        if (identity != self.browser_identity_id
+                                or site != self.browser_site
+                                or cid != self.scoped_browser_con_id
+                                or not self.x_selected or not self.x_ready):
+                            return True
+                        # Keep the lock during last-moment Sway con_id
+                        # verification + command execution: mode changes
+                        # cannot overtake a scoped move.
+                        try:
+                            tree = self.command_ipc.request(IPC_GET_TREE)
+                            exact = snapshot_from_tree(tree, identity).get(site)
+                            if (not exact or exact.get("conId") != cid
+                                    or exact.get("windowClass") !=
+                                    message.get("windowClass")):
+                                return True
+                            command = build_sync_command(message)
+                            self.command_ipc.request(IPC_COMMAND, command)
+                        except Exception as exc:
+                            print(f"Scoped browser geometry failed: {exc}",
+                                  file=sys.stderr, flush=True)
+                        return True
+                    command = build_sync_command(message)
+
+            if command is None or self.command_frozen.is_set():
+                return False
+
+            try:
+                self.command_ipc.request(IPC_COMMAND, command)
+            except Exception as exc:
+                print(
+                    f"Sway command failed: {exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(0.01)
+            return True
+
     def command_loop(self) -> None:
         while not self.stop_event.is_set():
             self.command_event.wait(0.1)
             self.command_event.clear()
-
             while not self.stop_event.is_set():
-                command: str | None = None
-
-                with self.command_lock:
-                    if self.immediate_commands:
-                        command = self.immediate_commands.popleft()
-                    elif self.pending_sync:
-                        # Take the newest intended geometry, never replaying
-                        # an old provider's queued drag/focus after a switch.
-                        _, message = self.pending_sync.popitem()
-                        if message.get("scopeIdentity") is not None:
-                            identity = message["scopeIdentity"]
-                            site = message.get("target")
-                            cid = message.get("conId")
-                            if (identity != self.browser_identity_id
-                                    or site != self.browser_site
-                                    or cid != self.scoped_browser_con_id
-                                    or not self.x_selected or not self.x_ready):
-                                continue
-                            # Keep the lock during last-moment Sway con_id
-                            # verification + command execution: mode changes
-                            # cannot overtake a scoped move.
-                            try:
-                                tree = self.command_ipc.request(IPC_GET_TREE)
-                                exact = snapshot_from_tree(tree, identity).get(site)
-                                if (not exact or exact.get("conId") != cid
-                                        or exact.get("windowClass") !=
-                                        message.get("windowClass")):
-                                    continue
-                                command = build_sync_command(message)
-                                self.command_ipc.request(IPC_COMMAND, command)
-                            except Exception as exc:
-                                print(f"Scoped browser geometry failed: {exc}",
-                                      file=sys.stderr, flush=True)
-                            continue
-                        command = build_sync_command(message)
-
-                if command is None:
+                if not self.execute_next_geometry_command():
                     break
-
-                try:
-                    self.command_ipc.request(IPC_COMMAND, command)
-                except Exception as exc:
-                    print(
-                        f"Sway command failed: {exc}",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                    time.sleep(0.01)
 
     def emit_snapshot(self, force: bool = False) -> None:
         tree = self.poll_ipc.request(IPC_GET_TREE)

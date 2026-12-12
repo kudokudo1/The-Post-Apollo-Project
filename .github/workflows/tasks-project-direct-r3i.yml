@@ -1,0 +1,23 @@
+name: TASKS R3i direct persistent command adapter
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/fixtures/TaskProjectDirectHostR3i.py'
+      - 'tests/tasks/test_task_project_direct_host_r3i.py'
+      - 'tests/tasks/fixtures/TaskHierarchy*'
+      - 'tests/tasks/fixtures/TaskLifecycleSqliteR3c2c.py'
+      - '.github/workflows/tasks-project-direct-r3i.yml'
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tests/tasks/test_task_project_direct_host_r3i.py
+      - run: python3 tests/tasks/test_task_hierarchy_transactions_r3c2b.py
+      - run: python3 tests/tasks/test_task_hierarchy_sqlite_r3c2.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

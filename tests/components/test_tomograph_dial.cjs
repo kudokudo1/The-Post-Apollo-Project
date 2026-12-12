@@ -640,7 +640,7 @@ test("GUI11a source audit enumerates pinned definitions without claiming live se
     assert.doesNotMatch(read("widgets/TomographSourceInventory.qml"),/Timer\s*\{|Process\s*\{|FileView\s*\{/);
 });
 
-test("GUI11b system responsibility review covers all system definitions only",()=>{
+test("GUI11b system responsibility review covers all system definitions",()=>{
     const c=vm.createContext({});
     vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
     const snapshot=c.audit();
@@ -648,7 +648,7 @@ test("GUI11b system responsibility review covers all system definitions only",()
     const system=rows.find(x=>x.domain==="system");
     assert.equal(system.paths.length,13);
     assert.equal(system.paths.filter(x=>x.classification).length,13);
-    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,20);
+    assert.equal(rows.flatMap(x=>x.paths).filter(x=>x.classification).length,35);
     assert.equal(system.paths.find(x=>x.path.endsWith("/GraphHistory.qml")).classification.kind,"Presentation helper");
     assert.equal(system.paths.find(x=>x.path.endsWith("/BaselinePilotOwner.qml")).classification.kind,"Experimental collector");
     assert.equal(system.paths.find(x=>x.path.endsWith("/SystemTelemetry.qml")).classification.kind,"Collector");
@@ -662,12 +662,30 @@ test("GUI11c owner grouping preserves reviewed definitions without double counti
     assert.equal(rows.find(x=>x.domain==="kill").paths.filter(x=>x.classification).length,7);
     const groups=c.ownerGroups();
     const paths=groups.flatMap(g=>g.paths.map(p=>p.path));
-    assert.equal(paths.length,20);
-    assert.equal(new Set(paths).size,20);
+    assert.equal(paths.length,35);
+    assert.equal(new Set(paths).size,35);
     assert.equal(groups[0].paths.length,14);
     assert.equal(groups[1].paths.length,3);
     assert.equal(groups[2].paths.length,3);
     assert.equal(groups[0].paths.some(p=>p.path.endsWith("/ProcessTelemetry.qml")),true);
     assert.equal(groups[0].paths.some(p=>p.path.endsWith("/KillStore.qml")),true);
     assert.equal(groups[2].paths.some(p=>p.path.endsWith("/KillResourceEvidence.qml")),true);
+});
+
+test("GUI11d weather and audio ownership distinguishes shared stores, demand and probes",()=>{
+    const c=vm.createContext({});
+    vm.runInContext(read("services/tomograph/SourceInventory.js"),c);
+    const rows=c.domainRows(c.audit(),[]);
+    const weather=rows.find(x=>x.domain==="weather"),audio=rows.find(x=>x.domain==="audio");
+    assert.equal(weather.paths.filter(x=>x.classification).length,13);
+    assert.equal(audio.paths.filter(x=>x.classification).length,2);
+    const groups=c.ownerGroups();
+    assert.equal(groups[3].paths.length,7);
+    assert.equal(groups[4].paths.length,6);
+    assert.equal(groups[5].paths.length,1);
+    assert.equal(groups[6].paths.length,1);
+    assert.equal(groups[3].paths.filter(x=>x.kind==="Collector").length,2);
+    assert.equal(groups[4].paths.filter(x=>x.kind==="Demand-driven collector").length,4);
+    assert.equal(groups[6].paths[0].kind,"Standalone verification");
+    assert.equal(groups[3].paths.filter(x=>x.kind==="Persistent cache").length,2);
 });

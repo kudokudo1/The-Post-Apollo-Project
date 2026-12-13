@@ -84,7 +84,7 @@ ShellRoot {
                     fixture.check(compact.selectSurface("CHAT"),"leave settings for read-only check");
                     const verify=(o,r,t)=>o===current&&r===current.revision&&t==="CHERRY"&&compact.surface==="CHAT";
                     fixture.check(forest.verifyCherrySpokenReplyPreference(current,current.revision,verify),"exact current choice outside SETTINGS");
-                    fixture.check(!forest.verifyCherrySpokenReplyPreference({...current},current.revision,verify)
+                    fixture.check(!forest.verifyCherrySpokenReplyPreference(JSON.parse(JSON.stringify(current)),current.revision,verify)
                         && !forest.verifyCherrySpokenReplyPreference(current,current.revision+1,verify)
                         && !forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>false)
                         && !forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>1)

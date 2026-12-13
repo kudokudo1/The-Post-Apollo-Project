@@ -55,9 +55,10 @@ Scope {
                 || speechService.retirementUnknown || talkSession.active || talkSession.blocked) return;
         lease=null; mode=""; surfaceScope=""; surfaceSession=""; owner=null; revoking=false;
     }
-    function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized,verifyEffect) {
+    function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized,verifyEffect,verifySpeechPreference) {
         if (occupied || held || transitioning || resolvingReply || authorized!==true || treeId!=="CHERRY"
                 || (verifyEffect!==undefined && typeof verifyEffect!=="function")
+                || (verifySpeechPreference!==undefined && typeof verifySpeechPreference!=="function")
                 || !candidateOwner || typeof candidateOwner!=="object"
                 || !candidateLease || typeof candidateLease!=="object"
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
@@ -69,7 +70,7 @@ Scope {
         transitioning=true;
         owner=candidateOwner; lease=candidateLease; mode=requestedMode;
         const ok=requestedMode==="TALK"
-            ? talk.begin(owner,lease,sessionId,treeId,true,verifyEffect)
+            ? talk.begin(owner,lease,sessionId,treeId,true,verifyEffect,verifySpeechPreference)
             : manual.acquire(owner,lease,requestedMode,true);
         transitioning=false;
         if (!ok) releaseIfSettled();
@@ -79,7 +80,7 @@ Scope {
     // current input token, surface and draft revision before EVERY gesture,
     // and call leaveSurface on surface/lease loss before publishing a new view.
     // These are audio operations only; no SEND or canonical STOP/END here.
-    function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized,verifyEffect) {
+    function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized,verifyEffect,verifySpeechPreference) {
         if (authorized!==true || resolvingReply || ["CHAT","VOICE"].indexOf(surface)<0
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
                 || sessionId.indexOf("\u0000")>=0) return false;
@@ -108,7 +109,7 @@ Scope {
             if (!revoke(candidateOwner,candidateLease) || occupied) return false;
         }
         if (!occupied) {
-            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY",requestedMode,true,verifyEffect)) return false;
+            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY",requestedMode,true,verifyEffect,verifySpeechPreference)) return false;
             surfaceScope=surface; surfaceSession=sessionId;
             if (requestedMode==="TALK") return true;
             const ok=command(candidateOwner,candidateLease,requestedMode,operation,text,true);

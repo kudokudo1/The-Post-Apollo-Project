@@ -1738,7 +1738,7 @@ PanelWindow {
                 onChooseTreeReasoningStep: step => root.chooseTreeReasoningStep(step)
             }
 
-            Item {
+            PromptComposerRow {
                 id: promptRow
                 objectName: "forestPromptRow"
                 z: 40
@@ -1754,11 +1754,7 @@ PanelWindow {
                 // ownership has been authorized; SEND and voice remain gated.
                 PromptComposerField {
                     id: sendGate
-                    anchors.left: parent.left
-                    anchors.right: forestAskSendButton.left
-                    anchors.rightMargin: 6
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.fill: promptRow.fieldGuide
                     enabled: root.menuOpen
                     trailingControl: voiceToTextButton
                     editorObjectName: "forestPromptInput"
@@ -1833,8 +1829,7 @@ PanelWindow {
 
                     anchors.bottom: parent.bottom
                     height: 40
-                    width: Math.max(54, Math.min(86,
-                        Math.round(promptRow.width * 0.21)))
+                    width: promptRow.primaryWidth
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop
                             || (root.localTransportReady && root.localRequestState.canSubmit && forestPromptInput.text.length > 0))

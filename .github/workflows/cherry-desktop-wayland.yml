@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'modules/HyperVoice.qml'
+      - 'components/ForestWorkspaceFrame.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'components/WidgetChrome.qml'
+      - 'components/qmldir'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
       - 'tests/components/cherry-desktop-wayland-fixture.qml'
       - 'tests/components/test_cherry_desktop_wayland.py'

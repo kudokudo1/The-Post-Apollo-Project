@@ -70,12 +70,49 @@ Scope {
     property int vadMinimumSpeechMs: 250
     property bool wasCancelled: false
     property bool doneSeen: false
+    property bool workerPending: false
+    property bool retirementSeen: false
+    property bool retirementUnknown: false
+    // Separate device disposition; existing Hospital policy is unchanged.
+    property bool cherryMicrophoneEnabled: false
+    property int cherryEpoch: 0
+    readonly property var cherryMicrophoneBroker: cherryBroker
+    QtObject {
+        id: cherryBroker
+        readonly property bool ready: root.cherryMicrophoneEnabled && !root.safetyHold
+            && (root.pilotOneChunk || root.pilotLiveChunks > 0)
+            && root.backendReady && !root.busy && root.cherryEpoch===0
+        signal partial(int id, string text)
+        signal finished(int id)
+        signal retired(int id)
+        signal failed(int id)
+        function acquire(epoch) {
+            if (!ready || !Number.isSafeInteger(epoch) || epoch<=0 || epoch>=2147483647)
+                return false;
+            root.cherryEpoch=epoch;
+            root.vadActive=false;
+            const accepted=root.startRecording("STANDARD",epoch);
+            if (accepted===false && !root.workerPending) root.cherryEpoch=0;
+            return accepted;
+        }
+        function stop(epoch) {
+            if (epoch!==root.cherryEpoch || epoch<=0) return false;
+            // An automatic capture limit may already be draining Whisper.
+            if (root.transcribing || (root.stopping && !root.wasCancelled)) return true;
+            return root.stopRecording(false,epoch);
+        }
+        function cancel(epoch) {
+            if (epoch!==root.cherryEpoch || epoch<=0) return false;
+            return root.cancelRecording();
+        }
+    }
+    onCherryMicrophoneEnabledChanged: if (!cherryMicrophoneEnabled && cherryEpoch>0) cancelRecording()
     property int packetCount: 0
     property int maxPackets: 30
     readonly property bool recording: voiceState === "recording"
     readonly property bool stopping: voiceState === "stopping"
     readonly property bool transcribing: voiceState === "transcribing"
-    readonly property bool busy: recording || stopping || transcribing
+    readonly property bool busy: recording || stopping || transcribing || workerPending || retirementUnknown
     readonly property string recordingElapsedLabel: {
         const duration = Math.max(0, recordingElapsedSeconds);
         const mins = Math.floor(duration / 60);
@@ -85,6 +122,8 @@ Scope {
     }
     readonly property string scriptPath:
         Quickshell.shellPath("scripts/hospital-live-dictation.py")
+    readonly property string custodyScriptPath:
+        Quickshell.shellPath("scripts/hospital-dictation-custody.py")
     readonly property string whisperHelper:
         Quickshell.shellPath("scripts/hospital-reception-stt.sh")
 
@@ -92,9 +131,13 @@ Scope {
     signal captureStopped()
     signal liveFinished()
     signal voiceError(string message)
+    function reportVoiceError(message) {
+        if (cherryEpoch>0) cherryBroker.failed(cherryEpoch);
+        else voiceError(message);
+    }
 
     function probe() {
-        if (probeProcess.running)
+        if (probeProcess.running || busy)
             return false;
         voiceState = "checking";
         probeProcess.exec(["bash", "-lc",
@@ -103,18 +146,19 @@ Scope {
         return true;
     }
 
-    function startRecording(requestedDecoderMode) {
+    function startRecording(requestedDecoderMode,epoch) {
+        if (cherryEpoch>0 ? epoch!==cherryEpoch : epoch!==undefined) return false;
         if (safetyHold) {
             lastStage = "SAFETY_HOLD";
             lastError = "VOICE SAFETY HOLD // HOST CRASH NOT YET CLEARED";
-            voiceError(lastError);
+            reportVoiceError(lastError);
             return false;
         }
         if (busy || liveProcess.running)
             return false;
         if (!backendReady) {
             lastError = "LOCAL LIVE DICTATION UNAVAILABLE // CHECK PIPEWIRE + WHISPER";
-            voiceError(lastError);
+            reportVoiceError(lastError);
             return false;
         }
         const fastRequested = requestedDecoderMode === "FAST"
@@ -124,6 +168,7 @@ Scope {
         decoderModeUsed = fastRequested ? "FAST PENDING" : "STANDARD";
         wasCancelled = false;
         doneSeen = false;
+        retirementSeen = false;
         packetCount = 0;
         lastError = "";
         lastTranscript = "";
@@ -140,7 +185,7 @@ Scope {
         recordingStartedAt = Date.now();
         recordingElapsedSeconds = 0;
         voiceState = "recording";
-        const command = ["python3", scriptPath, whisperHelper,
+        const command = ["python3", custodyScriptPath, whisperHelper,
             "--chunk-seconds", String(Math.max(2, Math.min(4, chunkSeconds))),
             "--first-chunk-ms", String(Math.max(1000,
                 Math.min(chunkSeconds * 1000, firstChunkMs)))];
@@ -161,6 +206,7 @@ Scope {
                 "--silence-ms", String(vadSilenceMs),
                 "--min-speech-ms", String(vadMinimumSpeechMs));
         }
+        workerPending = true;
         liveProcess.exec(command);
         clock.restart();
         if (pilotOneChunk || pilotLiveChunks > 0)
@@ -168,7 +214,8 @@ Scope {
         return true;
     }
 
-    function stopRecording(submitAfter) {
+    function stopRecording(submitAfter,epoch) {
+        if (cherryEpoch>0 ? epoch!==cherryEpoch : epoch!==undefined) return false;
         if (!recording || !liveProcess.running)
             return false;
         // submitAfter intentionally ignored. This is dictation, never action.
@@ -179,6 +226,12 @@ Scope {
     }
 
     function cancel() {
+        // Hospital menu close/field cancellation never interrupts Cherry.
+        if (cherryEpoch>0) return false;
+        return cancelRecording();
+    }
+    function cancelRecording() {
+        if (!workerPending || wasCancelled) return false;
         pilotWatchdog.stop();
         wasCancelled = true;
         doneSeen = false;
@@ -186,24 +239,31 @@ Scope {
         recordingStartedAt = 0;
         recordingElapsedSeconds = 0;
         lastTranscript = "";
-        voiceState = backendReady ? "idle" : "unavailable";
+        voiceState = "stopping";
         if (liveProcess.running) {
             // Give Python a chance to terminate *both* its PipeWire recorder
             // and the currently running Whisper process before hard teardown.
             liveProcess.write("CANCEL\n");
-            cancelWatchdog.restart();
         }
+        // The supervisor owns graceful cancellation and bounded descendant reap.
+        // Even a launch/cancel race must retain custody until exit evidence.
+        cancelWatchdog.restart();
         return true;
     }
 
     function acceptPacket(line) {
-        if (wasCancelled || !busy || line.length > 8192)
+        if (!workerPending || retirementSeen || line.length > 8192)
             return;
         let data = null;
         try { data = JSON.parse(line); }
         catch (error) { return; }
         if (!data || typeof data.kind !== "string")
             return;
+        if (data.kind === "custody_retired" && Object.keys(data).length===1) {
+            retirementSeen=true;
+            return;
+        }
+        if (wasCancelled || doneSeen) return;
         if (data.kind === "timing") {
             // Only bounded integer timings in named slots. No transcript,
             // raw timestamp, device name or network address is accepted.
@@ -255,7 +315,7 @@ Scope {
                 // processing queued chunks. Do not imply mic remains open.
                 voiceState = "transcribing";
                 clock.stop();
-                captureStopped();
+                if (cherryEpoch===0) captureStopped();
             }
             return;
         }
@@ -268,12 +328,15 @@ Scope {
             packetCount++;
             if (packetCount > maxPackets) {
                 lastError = "LIVE DICTATION LENGTH LIMIT // STOPPING";
-                voiceError(lastError);
-                cancel();
+                reportVoiceError(lastError);
+                cancelRecording();
                 return;
             }
-            lastTranscript = sentence;
-            liveTextReady(sentence);
+            if (cherryEpoch>0) cherryBroker.partial(cherryEpoch,sentence);
+            else {
+                lastTranscript = sentence;
+                liveTextReady(sentence);
+            }
         } else if (data.kind === "done") {
             // Keep the microphone busy until the owned child fully exits;
             // otherwise a second click can race against the old process.
@@ -282,8 +345,8 @@ Scope {
             voiceState = "stopping";
         } else if (data.kind === "error") {
             lastError = String(data.detail || "LOCAL DICTATION FAILED").slice(0,160);
-            voiceError(lastError);
-            cancel();
+            reportVoiceError(lastError);
+            cancelRecording();
         }
     }
 
@@ -309,17 +372,17 @@ Scope {
         onTriggered: {
             if (root.busy) {
                 root.lastError = "LIVE MICROPHONE PILOT TIME LIMIT // CANCELLED";
-                root.cancel();
-                root.voiceError(root.lastError);
+                root.cancelRecording();
+                root.reportVoiceError(root.lastError);
             }
         }
     }
     Timer {
         id: cancelWatchdog
-        interval: 1800
+        interval: 8000
         repeat: false
         onTriggered: {
-            // Emergency fallback if a child refuses graceful cancellation.
+            // Last-resort supervisor failure; missing retirement receipt holds custody.
             if (liveProcess.running)
                 liveProcess.running = false;
         }
@@ -335,6 +398,10 @@ Scope {
     Process {
         id: liveProcess
         stdinEnabled: true
+        onRunningChanged: {
+            if (running && root.workerPending && root.wasCancelled)
+                write("CANCEL\n");
+        }
         stdout: SplitParser {
             onRead: function(data) {
                 root.acceptPacket(String(data || ""));
@@ -346,22 +413,31 @@ Scope {
         onExited: function(code, status) {
             cancelWatchdog.stop();
             pilotWatchdog.stop();
-            if (root.wasCancelled)
-                return;
+            root.clockStop();
             root.recordingStartedAt = 0;
             root.recordingElapsedSeconds = 0;
-            root.voiceState = root.backendReady ? "idle" : "unavailable";
-            root.clockStop();
-            if (root.doneSeen) {
-                root.liveFinished();
+            const epoch=root.cherryEpoch;
+            const canceled=root.wasCancelled;
+            const completed=!canceled && root.doneSeen && Number(code)===0;
+            // Only a clean supervisor exit AND its kernel no-child witness
+            // can release original custody. Logical completion is insufficient.
+            if (!root.retirementSeen || Number(status)!==0 || Number(code)===75) {
+                root.retirementUnknown=true;
+                root.voiceState="stopping";
+                root.lastError="MICROPHONE // CUSTODY UNKNOWN";
+                root.reportVoiceError(root.lastError);
                 return;
             }
-            if (!root.doneSeen) {
-                root.lastError = Number(code) === 0
-                    ? "LIVE DICTATION ENDED WITHOUT FINAL RECEIPT"
-                    : "LOCAL LIVE DICTATION STOPPED UNEXPECTEDLY";
-                root.voiceError(root.lastError);
+            if (!canceled && !completed) {
+                root.lastError="LOCAL LIVE DICTATION ENDED WITHOUT SUCCESS";
+                root.reportVoiceError(root.lastError);
             }
+            if (epoch>0 && completed && !root.wasCancelled) cherryBroker.finished(epoch);
+            root.cherryEpoch=0;
+            root.workerPending=false;
+            root.voiceState=root.backendReady ? "idle" : "unavailable";
+            if (epoch>0) cherryBroker.retired(epoch);
+            else if (completed && !root.wasCancelled) root.liveFinished();
         }
     }
 

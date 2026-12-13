@@ -5,6 +5,11 @@ on:
       - 'services/speech/HyperVoiceInputService.qml'
       - 'modules/HyperVoice.qml'
       - 'tests/components/hypervoice-input-fixture.qml'
+      - 'tests/components/hypervoice-shared-microphone-fixture.qml'
+      - 'tests/components/hypervoice-shared-microphone-worker.py'
+      - 'services/hospital/HospitalLiveDictationService.qml'
+      - 'services/hospital/HospitalSpeechInputService.qml'
+      - 'scripts/hospital-dictation-custody.py'
       - '.github/workflows/hypervoice-input.yml'
   push:
     branches: [main]
@@ -12,6 +17,11 @@ on:
       - 'services/speech/HyperVoiceInputService.qml'
       - 'modules/HyperVoice.qml'
       - 'tests/components/hypervoice-input-fixture.qml'
+      - 'tests/components/hypervoice-shared-microphone-fixture.qml'
+      - 'tests/components/hypervoice-shared-microphone-worker.py'
+      - 'services/hospital/HospitalLiveDictationService.qml'
+      - 'services/hospital/HospitalSpeechInputService.qml'
+      - 'scripts/hospital-dictation-custody.py'
       - '.github/workflows/hypervoice-input.yml'
 permissions:
   contents: read
@@ -25,7 +35,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui git python3
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -59,3 +69,39 @@ jobs:
           /usr/bin/grep -q HYPERVOICE_INPUT_STARTED "$config/test.log"
           /usr/bin/grep -q HYPERVOICE_INPUT_PASS "$config/test.log"
           ! /usr/bin/grep -q HYPERVOICE_INPUT_FAIL "$config/test.log"
+      - name: Shared Hospital and Cherry microphone (disposable worker only)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_LOGGING_RULES: 'qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          QS_DISABLE_FILE_WATCHER: '1'
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          test ! -e /dev/snd
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/services/hospital" "$config/services/speech" "$config/scripts"
+          cp services/hospital/HospitalLiveDictationService.qml services/hospital/HospitalSpeechInputService.qml "$config/services/hospital/"
+          cp services/speech/HyperVoiceInputService.qml "$config/services/speech/"
+          cp scripts/hospital-dictation-custody.py "$config/scripts/"
+          cp tests/components/hypervoice-shared-microphone-worker.py "$config/scripts/hospital-live-dictation.py"
+          # Never copy the actual device/model worker or helper into this config.
+          printf '#!/bin/bash\nexit 99\n' > /usr/local/bin/pw-record
+          chmod 755 /usr/local/bin/pw-record
+          printf '#!/bin/bash\n[[ "$1" == --check ]]\n' > "$config/scripts/hospital-reception-stt.sh"
+          sed 's|../../services/|services/|g' tests/components/hypervoice-shared-microphone-fixture.qml > "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          unset PULSE_SERVER PIPEWIRE_REMOTE DBUS_SESSION_BUS_ADDRESS
+          export SHARED_MIC_FIXTURE="$config/scripts"
+          status=0
+          timeout 45s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q SHARED_MIC_STARTED "$config/test.log"
+          /usr/bin/grep -q SHARED_MIC_PASS "$config/test.log"
+          ! /usr/bin/grep -q SHARED_MIC_FAIL "$config/test.log"
+          test "$( /usr/bin/cat "$config/scripts/fixture-count" )" -eq 6

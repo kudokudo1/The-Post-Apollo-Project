@@ -87,7 +87,15 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("preferenceOwner: forestWindow", blocks[0])
         self.assertEqual(shell.count("preferenceOwner: forestWindow"), 1)
         self.assertEqual(shell.count("id: forestWindow"), 1)
-        self.assertNotIn("microphoneHost:", blocks[0])
+        # Explicit microphone source-custody transfer (#2161); wiring is
+        # not permission to activate the device. Keep the actual host held.
+        self.assertEqual(blocks[0].count("microphoneHost:"), 1)
+        self.assertIn("microphoneHost: hospitalWindow.cherryMicrophoneBroker", blocks[0])
+        hospital = (ROOT / "widgets/HospitalW.qml").read_text()
+        self.assertIn("property bool cherryMicrophoneEnabled: false", hospital)
+        self.assertIn("cherryMicrophoneEnabled: root.cherryMicrophoneEnabled", hospital)
+        self.assertIn("readonly property var cherryMicrophoneBroker: workforceSpeechInputService.cherryMicrophoneBroker", hospital)
+        self.assertNotIn("cherryMicrophoneEnabled: true", shell)
         self.assertNotIn("voiceConversationHost:", blocks[0])
         self.assertIn("property var preferenceOwner: null", module)
         self.assertIn("ForestUI.CherryPreferenceBinding {", module)

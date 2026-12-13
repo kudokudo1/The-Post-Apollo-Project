@@ -26,7 +26,9 @@ check('stdout: SplitParser {' in live
       "Must receive incremental lines before the recording process exits")
 check('stdinEnabled: true' in live
       and 'liveProcess.write("STOP\\n")' in live
-      and 'scriptPath, whisperHelper' in live
+      and 'custodyScriptPath, whisperHelper' in live
+      and 'custody_retired' in live
+      and 'retirementUnknown' in live
       and 'liveProcess.write("CANCEL\\n")' in live
       and 'cancelWatchdog.restart()' in live
       and 'liveProcess.running = false' in live,
@@ -403,7 +405,9 @@ check('decoder_trial: str = "standard"' in script
       and 'send("stage", detail="DECODER_FAST_ACTIVE")' in script
       and 'send("stage", detail="DECODER_FAST_FALLBACK")' in script,
       "Fast decoder only in bounded persistent AF_UNIX session; CLI fallback is truthful")
-check('function startRecording(requestedDecoderMode)' in live
+check('function startRecording(requestedDecoderMode,epoch)' in live
+      and 'root.startRecording("STANDARD",epoch)' in live
+      and 'if (cherryEpoch>0 ? epoch!==cherryEpoch : epoch!==undefined) return false;' in live
       and 'requestedDecoderMode === "FAST"' in live
       and 'decoderModeUsed = fastRequested ? "FAST PENDING" : "STANDARD"' in live
       and 'command.push("--decoder-trial", "fast")' in live

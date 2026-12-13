@@ -17,6 +17,7 @@ import first_light_trial_host as fl
 from ollama_chat_transport import stream_chat
 from runtime_events_r3 import RuntimeEventRefusal
 from recovery_inspect_b4d import ForestLocalRecoveryInspector
+from recovery_outbox_expectation_b4g import ForestOutboxExpectationInspector
 from session_journal_v0 import ForestSessionJournal
 import turn_bridge_b3 as b3
 from test_ollama_chat_transport import FakeOllama, packet
@@ -114,11 +115,13 @@ class FirstLightHostTests(unittest.TestCase):
             db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
             try:
                 db.execute("PRAGMA query_only=ON")
-                inspector = ForestLocalRecoveryInspector(ForestSessionJournal(db))
+                inspector = ForestOutboxExpectationInspector(ForestSessionJournal(db))
                 result = inspector.inspect(owner=fl.OWNER,
                     session_id=second.context_ref.session_id,
                     attempt_id=receipt.attempt_id)
                 self.assertEqual(result["forestWriteState"], "FOREST_COMMITTED")
+                self.assertEqual(result["recoveryClassification"], "EXPECTED_EVENT_OBSERVED_LOCAL_ONLY")
+                self.assertEqual(result["localTerminalEvent"], "LOCAL_COMMITTED")
                 self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
                 self.assertFalse(result["safeToRetryInference"])
                 self.assertFalse(result["safeToReleaseRevocation"])
@@ -161,9 +164,11 @@ os._exit(0)
             db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
             try:
                 db.execute("PRAGMA query_only=ON")
-                result = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                result = ForestOutboxExpectationInspector(ForestSessionJournal(db)).inspect(
                     owner=fl.OWNER, session_id=session, attempt_id=attempt)
                 self.assertEqual(result["forestWriteState"], "FOREST_RESERVED")
+                self.assertEqual(result["recoveryClassification"], "EXPECTED_EVENT_PENDING_HOLD")
+                self.assertIsNone(result["localEventId"])
                 self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
                 self.assertFalse(result["safeToRetryInference"])
                 self.assertFalse(result["safeToReleaseRevocation"])
@@ -255,9 +260,16 @@ raise AssertionError("original exit boundary not reached")
                 db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
                 try:
                     db.execute("PRAGMA query_only=ON")
-                    result = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                    result = ForestOutboxExpectationInspector(ForestSessionJournal(db)).inspect(
                         owner=fl.OWNER, session_id=session, attempt_id=attempt)
                     self.assertEqual(result["forestWriteState"], local)
+                    self.assertEqual(result["recoveryClassification"],
+                        "EXPECTED_EVENT_OBSERVED_LOCAL_ONLY" if boundary == "COMMITTED"
+                        else "EXPECTED_EVENT_PENDING_HOLD")
+                    self.assertEqual(result["localTerminalEvent"],
+                        "LOCAL_COMMITTED" if boundary == "COMMITTED" else "LOCAL_EVENT_NOT_OBSERVED")
+                    self.assertEqual(db.execute("SELECT count(*) FROM forest_local_terminal_events_b4f").fetchone(),
+                        ((1 if prior else 0) + (1 if boundary == "COMMITTED" else 0),))
                     self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
                     self.assertFalse(result["terminalReceiptAuthenticated"])
                     self.assertFalse(result["safeToRetryInference"])
@@ -266,9 +278,11 @@ raise AssertionError("original exit boundary not reached")
                         "SELECT revision FROM forest_sessions").fetchone(), (revision,))
                     expected = [("user", fl.PROMPT)]
                     if prior is not None:
-                        earlier = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                        earlier = ForestOutboxExpectationInspector(ForestSessionJournal(db)).inspect(
                             owner=fl.OWNER, session_id=session, attempt_id=prior)
                         self.assertEqual(earlier["forestWriteState"], "FOREST_COMMITTED")
+                        self.assertEqual(earlier["recoveryClassification"], "EXPECTED_EVENT_OBSERVED_LOCAL_ONLY")
+                        self.assertEqual(earlier["localTerminalEvent"], "LOCAL_COMMITTED")
                         self.assertFalse(earlier["terminalReceiptAuthenticated"])
                         self.assertFalse(earlier["safeToRetryInference"])
                         self.assertFalse(earlier["safeToReleaseRevocation"])
@@ -286,6 +300,28 @@ raise AssertionError("original exit boundary not reached")
                 finally:
                     db.close()
                 self.assertEqual(len(peer.observed), count)
+
+    def test_file_fixture_missing_terminal_event_fences_successor(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        with tempfile.TemporaryDirectory() as tmp:
+            host = fl.FirstLightTrialHost(test_transport=transport,
+                test_journal=sqlite3.connect(Path(tmp) / "fixture.sqlite"))
+            try:
+                host.submit(fl.PROMPT)
+                list(host.run_internal())
+                self.assertIsNotNone(host.local_commit_reference())
+                # Simulate a privileged local edit; triggers are not custody.
+                host._db.execute("DROP TRIGGER forest_b4f_deny_delete")
+                host._db.execute("DELETE FROM forest_local_terminal_events_b4f")
+                host._db.commit()
+                self.assertIsNone(host.local_commit_reference())
+                self.assertEqual(host.local_outcome(), "UNKNOWN_HOLD")
+                with self.assertRaisesRegex(fl.FirstLightRefusal, "CONTINUATION_HOLD"):
+                    host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+                self.assertEqual(host._db.execute("SELECT revision FROM forest_sessions").fetchone(), (2,))
+                self.assertEqual(len(peer.observed), 1)
+            finally:
+                host.close()
 
     def test_session_owner_rejects_foreign_thread_mutation(self):
         host = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()))

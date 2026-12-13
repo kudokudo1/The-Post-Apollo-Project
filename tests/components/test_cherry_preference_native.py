@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix="cherry-preference-wayland-") as name:
                 raise AssertionError("CHERRY_NATIVE_PREFERENCE_INCOMPLETE")
             raw = pref.read_bytes()
             record = json.loads(raw)
-            if record["revision"] != 1 or record["trees"]["CHERRY"]["form"] != "BIG" or record["trees"]["CHERRY"]["reasoning"] != 2 or record["trees"]["MAPLE"]["reasoning"] != 3:
+            if record["version"] != 2 or record["trees"]["CHERRY"]["spokenReplies"] is not True or record["revision"] != 1 or record["trees"]["CHERRY"]["form"] != "BIG" or record["trees"]["CHERRY"]["reasoning"] != 2 or record["trees"]["MAPLE"]["reasoning"] != 3:
                 raise AssertionError("CHERRY_NATIVE_PREFERENCE_WRONG_RECORD")
             if restore:
                 if raw != saved:

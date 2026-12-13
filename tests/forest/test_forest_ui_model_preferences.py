@@ -35,10 +35,11 @@ class ForestPreferencesTests(unittest.TestCase):
             self.assertFalse(initial["production_authority"])
             trees=initial["trees"]
             self.assertEqual(set(trees),set(KEYS))
-            trees["CHERRY"]={"small":"qwen:small","big":"qwen:big","form":"BIG","reasoning":3}
+            trees["CHERRY"]={"small":"qwen:small","big":"qwen:big","form":"BIG","reasoning":3,"spokenReplies":True}
             trees["CEDAR"]["reasoning"]=2
             saved=self.invoke(base,{"action":"save","expectedRevision":0,"trees":trees})
             self.assertEqual(saved["revision"],1)
+            self.assertEqual(saved["version"],2)
             self.assertEqual(saved["trees"],trees)
             self.assertEqual(file.stat().st_mode & 0o777,0o600)
             self.assertEqual(directory.stat().st_mode & 0o777,0o700)
@@ -54,6 +55,45 @@ class ForestPreferencesTests(unittest.TestCase):
             self.invoke(base,{"action":"load"},False)
             self.invoke(base,{"action":"save","expectedRevision":0,"trees":trees},False)
             self.assertEqual(file.read_text(),'{"broken":true}')
+
+    def test_v1_read_without_write_and_explicit_v2_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            directory=base/"post-apollo/forest/ui-preferences"
+            directory.mkdir(parents=True,mode=0o700)
+            file=directory/"model-preferences-v1.json"
+            legacy={k:{"small":"","big":"","form":"AUTO","reasoning":0} for k in KEYS}
+            legacy["MAPLE"]["reasoning"]=3
+            raw=json.dumps({"version":1,"revision":7,"trees":legacy}).encode()
+            file.write_bytes(raw)
+            file.chmod(0o600)
+            loaded=self.invoke(base,{"action":"load"})
+            self.assertEqual(loaded["version"],1)
+            self.assertEqual(loaded["trees"],legacy)
+            self.assertEqual(file.read_bytes(),raw)
+            self.assertFalse((directory/".model-preferences-v1.lock").exists())
+            changed=json.loads(json.dumps(legacy))
+            changed["CHERRY"]["spokenReplies"]=True
+            self.invoke(base,{"action":"save","expectedRevision":6,"trees":changed},False)
+            self.assertEqual(file.read_bytes(),raw)
+            invalid=json.loads(json.dumps(changed))
+            invalid["CHERRY"]["spokenReplies"]=1
+            self.invoke(base,{"action":"save","expectedRevision":7,"trees":invalid},False)
+            self.assertEqual(file.read_bytes(),raw)
+            saved=self.invoke(base,{"action":"save","expectedRevision":7,"trees":changed})
+            self.assertEqual(saved["version"],2)
+            self.assertEqual(saved["revision"],8)
+            self.assertEqual(saved["trees"],changed)
+            self.assertEqual(self.invoke(base,{"action":"load"}),saved)
+            before=file.read_bytes()
+            self.invoke(base,{"action":"save","expectedRevision":7,"trees":changed},False)
+            self.assertEqual(file.read_bytes(),before)
+            for version, bad in [(1,changed),(2,legacy),(3,changed),(2,invalid)]:
+                raw=json.dumps({"version":version,"revision":8,"trees":bad}).encode()
+                file.write_bytes(raw)
+                self.invoke(base,{"action":"load"},False)
+                self.invoke(base,{"action":"save","expectedRevision":8,"trees":changed},False)
+                self.assertEqual(file.read_bytes(),raw)
 
     def test_symlink_and_nonprivate_record_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +130,16 @@ const out=p.unpack(keys,d.trees);
 assert.strictEqual(out.equipment[4].small,"small:model");
 assert.strictEqual(out.equipment[4].form,"SMALL");
 assert.strictEqual(out.reasoning[3],3);
-assert(p.same(p.pack(keys,out.equipment,out.reasoning),d.trees));
+assert.strictEqual(out.spokenReplies,false);
+assert(p.same(p.pack(keys,out.equipment,out.reasoning,out.spokenReplies),d.trees));
+const legacy=JSON.parse(process.argv[2]);legacy.version=1;delete legacy.trees.CHERRY.spokenReplies;
+assert.strictEqual(p.parse(JSON.stringify(legacy)).trees.CHERRY.spokenReplies,false);
+legacy.version=2;
+assert.strictEqual(p.parse(JSON.stringify(legacy)),null);
+legacy.trees.CHERRY.spokenReplies="true";
+assert.strictEqual(p.parse(JSON.stringify(legacy)),null);
+legacy.trees.CHERRY.spokenReplies=true;
+assert.strictEqual(p.parse(JSON.stringify(legacy)).trees.CHERRY.spokenReplies,true);
 assert.strictEqual(p.unpack(["CHERRY","CHERRY","CEDAR","MAPLE","MACINTOSH"],d.trees),null);
 let bad=JSON.parse(process.argv[2]);bad.production_authority=true;
 assert.strictEqual(p.parse(JSON.stringify(bad)),null);

@@ -15,13 +15,21 @@ function observe(P,F,trees,committed,status,busy,inventoryStatus,models,scanning
                 || names.some(m=>m.name===row.name)) return null;
         names.push(Object.freeze({name:row.name}));
     }
-    const actions=ready?["FORM","REASONING"]:["LOAD"];
+    const actions=ready?["FORM","REASONING","SPOKEN_REPLIES"]:["LOAD"];
     if (ready && reachable && names.length) actions.push("SMALL","BIG");
     if (ready && !P.same(checked,committed.trees)) actions.push("SAVE");
     for (const key of Object.keys(checked)) Object.freeze(checked[key]);
     return Object.freeze({revision:revision,trees:Object.freeze(checked),
         inventoryStatus:reachable?"REACHABLE":"NOT_CHECKED",
         models:Object.freeze(names),actions:Object.freeze(actions)});
+}
+// Read-only playback preference predicate. This is not a mutation grant,
+// reply receipt, lease verification or audio authorization.
+function spokenReplyCurrent(current,observation,revision,storeReady) {
+    return storeReady===true && !!current && current===observation
+        && Number.isSafeInteger(revision) && revision>=0 && current.revision===revision
+        && !!current.trees && !!current.trees.CHERRY
+        && current.trees.CHERRY.spokenReplies===true;
 }
 function plan(P,F,current,observation,revision,action,value) {
     if (!current || current!==observation || revision!==current.revision
@@ -34,6 +42,8 @@ function plan(P,F,current,observation,revision,action,value) {
     if (action==="FORM" && F.validForm(value)) cherry.form=value;
     else if (action==="REASONING" && Number.isInteger(value) && value>=0 && value<=3)
         cherry.reasoning=value;
+    else if (action==="SPOKEN_REPLIES" && typeof value==="boolean")
+        cherry.spokenReplies=value;
     else if ((action==="SMALL" || action==="BIG")
             && F.installed(current.inventoryStatus,current.models,value))
         cherry[action.toLowerCase()]=value;

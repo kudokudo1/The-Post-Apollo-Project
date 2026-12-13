@@ -31,7 +31,9 @@ Scope {
         const o=boundOwner,v=boundView,s=boundSource;
         return !!token && token===ticket && !!s && s===sourceObservation
             && tree==="CHERRY" && revision===s.revision
-            && ["SMALL","BIG","FORM","REASONING","LOAD","SAVE"].indexOf(action)>=0
+            && ["SMALL","BIG","FORM","REASONING","LOAD","SAVE","SPOKEN_REPLIES"].indexOf(action)>=0
+            && (action!=="SPOKEN_REPLIES" || (s.trees && s.trees.CHERRY
+                && typeof s.trees.CHERRY.spokenReplies==="boolean"))
             && s.actions.indexOf(action)>=0 && recipientCurrent(o,v)
             && boundOwner===o && boundView===v && boundSource===s
             && ticket===token && s===sourceObservation
@@ -103,9 +105,11 @@ Scope {
             v.settingsRevision=s.revision;
             v.settingsInventoryStatus=s.inventoryStatus;
             v.settingsModels=s.models;
-            // No existing persisted spoken-replies owner contract.
-            v.settingsSpokenReplies=false;
-            v.settingsAllowedActions=s.actions.filter(a=>["SMALL","BIG","FORM","REASONING","LOAD","SAVE"].indexOf(a)>=0);
+            const spokenKnown=!!s.trees && !!s.trees.CHERRY
+                && typeof s.trees.CHERRY.spokenReplies==="boolean";
+            v.settingsSpokenReplies=spokenKnown && s.trees.CHERRY.spokenReplies===true;
+            v.settingsAllowedActions=s.actions.filter(a=>["SMALL","BIG","FORM","REASONING","LOAD","SAVE"].indexOf(a)>=0
+                || (a==="SPOKEN_REPLIES" && spokenKnown));
             v.settingsObservationCurrent=true;
             if (!recipientCurrent(o,v) || s!==sourceObservation) {
                 retire(); return false;

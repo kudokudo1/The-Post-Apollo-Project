@@ -41,7 +41,7 @@ Scope {
     function save(trees) {
         if (status !== "READY" || !committed)
             return false;
-        const checked = Preferences.normalizeTrees(trees);
+        const checked = Preferences.normalizeTrees(trees,2);
         if (!checked)
             return false;
         return invoke({action:"save",expectedRevision:committed.revision,trees:checked});
@@ -53,7 +53,7 @@ Scope {
         const saved = action === "save";
         // A save receipt must be about exactly the submitted preferences.
         const valid = doc && (!saved ||
-            (Preferences.same(doc.trees, submitted.trees) &&
+            (doc.version === 2 && Preferences.same(doc.trees, submitted.trees) &&
              doc.revision === submitted.expectedRevision + 1));
         if (!valid) {
             committed = null;

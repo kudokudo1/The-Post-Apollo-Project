@@ -4,6 +4,9 @@ on:
     paths:
       - 'widgets/hypervoice/CherryAudioModeControls.qml'
       - 'tests/components/cherry-audio-mode-fixture.qml'
+      - 'tests/components/cherry-audio-integration-fixture.qml'
+      - 'services/speech/HyperVoice*.qml'
+      - 'services/speech/HyperVoiceInteraction.js'
       - '.github/workflows/cherry-audio-mode.yml'
       - 'components/ActionButton.qml'
       - 'components/Colors.qml'
@@ -14,6 +17,9 @@ on:
     paths:
       - 'widgets/hypervoice/CherryAudioModeControls.qml'
       - 'tests/components/cherry-audio-mode-fixture.qml'
+      - 'tests/components/cherry-audio-integration-fixture.qml'
+      - 'services/speech/HyperVoice*.qml'
+      - 'services/speech/HyperVoiceInteraction.js'
       - '.github/workflows/cherry-audio-mode.yml'
 permissions:
   contents: read
@@ -57,3 +63,12 @@ jobs:
           test "$status" -eq 0
           /usr/bin/grep -q CHERRY_AUDIO_MODE_PASS "$config/test.log"
           ! /usr/bin/grep -q CHERRY_AUDIO_MODE_FAIL "$config/test.log"
+          mkdir -p "$config/services/speech"
+          cp services/speech/HyperVoiceInputService.qml services/speech/HyperVoiceSession.qml services/speech/HyperVoiceInteraction.js services/speech/HyperVoiceViewBinding.qml services/speech/HyperVoiceManualModes.qml services/speech/HyperVoiceModeCoordinator.qml "$config/services/speech/"
+          cp tests/components/cherry-audio-integration-fixture.qml "$config/shell.qml"
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/integration.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/integration.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q CHERRY_AUDIO_INTEGRATION_PASS "$config/integration.log"
+          ! /usr/bin/grep -q CHERRY_AUDIO_INTEGRATION_FAIL "$config/integration.log"

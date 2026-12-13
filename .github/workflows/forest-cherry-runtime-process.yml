@@ -8,6 +8,7 @@ on:
       - 'widgets/ForestLocalRequestOwner.js'
       - 'widgets/forest/ui2/ConversationViewLease.js'
       - 'widgets/forest/ui2/SharedConversationProjection.js'
+      - 'widgets/forest/ui2/SharedConversationOwner.js'
       - 'widgets/forest/ui2/LocalConversationPresentation.js'
       - 'tests/forest/real_runtime_parent/**'
       - '.github/workflows/forest-cherry-runtime-process.yml'
@@ -43,9 +44,9 @@ jobs:
           cp services/forest/ForestRuntimeProcess.qml services/forest/ForestRuntimeParentController.js "$work/scene/"
           mkdir -p "$work/scene/widgets/forest/ui2"
           cp widgets/ForestLocalRequestOwner.js "$work/scene/widgets/"
-          cp widgets/forest/ui2/{ConversationViewLease,SharedConversationProjection,LocalConversationPresentation}.js "$work/scene/widgets/forest/ui2/"
+          cp widgets/forest/ui2/{ConversationViewLease,SharedConversationProjection,SharedConversationOwner,LocalConversationPresentation}.js "$work/scene/widgets/forest/ui2/"
           cmp widgets/ForestLocalRequestOwner.js "$work/scene/widgets/ForestLocalRequestOwner.js"
-          for name in ConversationViewLease SharedConversationProjection LocalConversationPresentation; do
+          for name in ConversationViewLease SharedConversationProjection SharedConversationOwner LocalConversationPresentation; do
             cmp "widgets/forest/ui2/$name.js" "$work/scene/widgets/forest/ui2/$name.js"
           done
           cp tests/forest/real_runtime_parent/shell.qml "$work/scene/"
@@ -63,4 +64,5 @@ jobs:
           if rg -q CHERRY_RUNTIME_PROCESS_FAIL "$work/log"; then exit 1; fi
           test "$(rg -c 'CHERRY_RUNTIME_PROCESS_PASS' "$work/log")" -eq 1
           test "$(rg -c 'CHERRY_SHARED_REAL_HELD_PASS' "$work/log")" -eq 1
+          test "$(rg -c 'CHERRY_SHARED_OWNER_END_PASS' "$work/log")" -eq 1
           test -z "$(find "$work/scene/private" -mindepth 1 -print -quit)"

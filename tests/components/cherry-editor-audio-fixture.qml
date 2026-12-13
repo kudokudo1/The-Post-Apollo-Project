@@ -23,7 +23,7 @@ ShellRoot {
     property int withdrawals: 0
     property int stops: 0
     property bool granted: false
-    property bool lastAccepted: false
+    property bool ownerPermitsAudio: true
     property int sends: 0
     QtObject {
         id: broker
@@ -53,11 +53,16 @@ ShellRoot {
     }
     Speech.HyperVoiceSession { id: session; inputService: input; speechService: player }
     Speech.HyperVoiceModeCoordinator {
-        id: coordinator
+        id: audioCoordinator
         inputService: input
         speechService: player
         talkSession: session
         onSubmitRequested: (owner,request) => fixture.submitOriginal(owner,request)
+    }
+    Speech.HyperVoiceSurfaceBinding {
+        id: mount
+        coordinator: audioCoordinator
+        surfaceView: cherry
     }
     Window {
         width: 480; height: 340; visible: true
@@ -67,14 +72,6 @@ ShellRoot {
             inputReady: fixture.granted
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
-            onGestureRequested: (lease,surface,action,text,revision) => {
-                fixture.lastAccepted=fixture.valid(lease,surface,revision)
-                    && coordinator.routeSurface(fixture.owner,lease,"held-session",surface,action,text,true);
-            }
-            onSurfaceLeaving: (lease,surface) => {
-                if(coordinator.occupied && !coordinator.revoking)
-                    coordinator.leaveSurface(fixture.owner,lease,surface);
-            }
         }
     }
     function valid(lease,surface,revision) {
@@ -112,27 +109,28 @@ ShellRoot {
         if(source!==owner || !valid(currentLease,"CHAT",cherry.chatRevision)) return;
         if(!owner.client.submit(currentLease,request.text,cherry.chatRevision)) return;
         originalRequest=request;
-        check(acknowledgements===1 && coordinator.accept(owner,{type:"TURN_ACCEPTED",token:request.token,
+        check(acknowledgements===1 && audioCoordinator.accept(owner,{type:"TURN_ACCEPTED",token:request.token,
             session:request.session,tree:request.tree,correlation:correlation}),"original accepted by shared owner");
     }
-    function insert(capture) {
-        if (!capture || !valid(capture.lease,capture.surface,capture.revision)) return false;
-        return coordinator.insertSurfaceTranscript(owner,capture.lease,"held-session",capture.surface,capture,
-            function(c,text) {
-                return fixture.valid(c.lease,c.surface,c.revision) && cherry.applyInput(c,text);
-            },true);
+    function verifyAudio(o,l,s,v,surface,revision,action) {
+        return ownerPermitsAudio && o===owner && s==="held-session" && v===cherry
+            && valid(l,surface,revision);
     }
+    function bindAudio() {
+        return mount.bind(owner,currentLease,"held-session",verifyAudio,null);
+    }
+    function insert(capture) { return mount.insert(capture); }
     function check(ok,msg) { if (!ok) throw Error(msg); }
     function gesture(action) {
-        lastAccepted=false;
-        check(cherry.request(action,currentLease,cherry.surface) && lastAccepted,"gesture "+action);
+        mount.lastAccepted=false;
+        check(cherry.request(action,currentLease,cherry.surface) && mount.lastAccepted,"gesture "+action);
     }
     function captureSpeech(text) {
         gesture("MIC"); gesture("MIC");
         broker.partial(input.epoch,text); broker.finished(input.epoch);
-        check(!coordinator.reviewedText,"before mic retirement");
+        check(!audioCoordinator.reviewedText,"before mic retirement");
         broker.retired(input.epoch);
-        check(coordinator.reviewedText===text,"reviewable transcript after retirement");
+        check(audioCoordinator.reviewedText===text,"reviewable transcript after retirement");
     }
     Timer {
         interval: 100; running: true; repeat: false
@@ -141,15 +139,23 @@ ShellRoot {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
                 mountOwner();
                 granted=true;
+                ownerPermitsAudio=false;
+                check(!bindAudio() && !mount.bound,"independent verifier refuses bind");
+                ownerPermitsAudio=true;
+                check(bindAudio() && !bindAudio(),"explicit mount once");
+                ownerPermitsAudio=false;
+                check(cherry.request("MIC",leaseA,"CHAT") && !mount.lastAccepted
+                    && !audioCoordinator.occupied,"independent verifier refuses gesture");
+                ownerPermitsAudio=true;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");
                 check(cherry.edit("new chat: "),"edit during review");
-                check(!insert(stale) && coordinator.reviewedText==="hello","stale capture retained");
+                check(!insert(stale) && audioCoordinator.reviewedText==="hello","stale capture retained");
                 const current=cherry.captureInput(10,10);
                 check(insert(current) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
                 check(!insert(current) && sends===0,"no duplicate or SEND");
-                check(cherry.selectSurface("VOICE") && !coordinator.occupied,"surface retires idle manual lease");
+                check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");
                 check(cherry.edit("say: "),"VOICE editor");
                 captureSpeech("read me");
                 const voiceCapture=cherry.captureInput(5,5);
@@ -157,11 +163,20 @@ ShellRoot {
                 check(cherry.edit("say exactly this"),"review edit");
                 gesture("READ");
                 check(player.lastRead==="say exactly this" && sends===0,"read exact editor text only");
-                check(cherry.selectSurface("CHAT") && coordinator.occupied,"switch waits speech retirement");
+                check(cherry.selectSurface("CHAT") && audioCoordinator.occupied,"switch waits speech retirement");
                 check(!cherry.request("MIC",leaseB,"CHAT"),"foreign lease denied");
                 player.retire();
-                check(!coordinator.occupied && cherry.chatDraft==="new chat: hello"
+                check(!audioCoordinator.occupied && cherry.chatDraft==="new chat: hello"
                     && cherry.voiceDraft==="say exactly this" && sends===0,"drafts preserved without inference");
+                gesture("MIC");
+                const captureEpoch=input.epoch;
+                granted=false;
+                check(!mount.bound && audioCoordinator.occupied && input.busy,"readiness loss fences and retires capture");
+                granted=true;
+                check(!bindAudio(),"no rebind during retirement");
+                broker.retired(captureEpoch);
+                check(!audioCoordinator.occupied && !mount.bound,"no automatic rebind");
+                check(bindAudio(),"explicit fresh bind after retirement");
                 // TALK must submit through the actual owner, not an
                 // independent conversation or the manual insertion path.
                 gesture("TALK"); gesture("TALK");
@@ -172,7 +187,7 @@ ShellRoot {
                 cherry.conversationClient.refresh();
                 check(cherry.conversationClient.feed.messages.length===1
                     && cherry.conversationClient.feed.messages[0].body==="spoken question","shared projection");
-                check(coordinator.leaveSurface(owner,leaseA,"CHAT"),"retire original audio view");
+                check(mount.unbind() && !mount.bound && audioCoordinator.revoking,"retire original audio view");
                 leaseB=owner.client.transfer(leaseA,observerSub);
                 check(!!leaseB && owner.client.detach(leaseA.subscription),"transfer and detach old view");
                 currentLease=null; granted=false;
@@ -182,7 +197,7 @@ ShellRoot {
                     local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}),"held terminal projection");
                 const terminal=owner.client.read(observerSub,leaseB);
                 check(terminal && terminal.state.status==="UNKNOWN_HOLD" && !terminal.canSubmit
-                    && coordinator.occupied && session.phase==="THINKING"
+                    && audioCoordinator.occupied && session.phase==="THINKING"
                     && player.lastRead==="say exactly this" && !input.busy,"projection is not settlement or rearm");
                 console.info("CHERRY_EDITOR_AUDIO_PASS"); Qt.quit();
             } catch(e) { console.error("CHERRY_EDITOR_AUDIO_FAIL "+e.message); Qt.exit(1); }

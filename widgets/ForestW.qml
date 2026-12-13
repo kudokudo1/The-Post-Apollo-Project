@@ -2462,78 +2462,13 @@ PanelWindow {
                     // foreground + border + glow on open, yellow selected fill.
                     // The shared control owns the hover/pressed/open transitions
                     // and its teardown-safe source-sampled artwork glow.
-                    DockButton {
+                    ForestModelPickerButton {
                         id: modelPickerButton
                         anchors.right: parent.right
                         anchors.rightMargin: 4
-
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
-                        height: 32
-                        width: 39
-                        radius: 0
-                        acceptedButtons: Qt.LeftButton
                         open: root.modelPopupOpen
-                        Accessible.name: "Open Forest model selector"
-
-                        normalForegroundColor: Colors.green
-                        hoverForegroundColor: Colors.green
-                        pressedForegroundColor: Colors.green
-                        openForegroundColor: Colors.magenta
-
-                        normalDockGlowColor: Colors.green
-                        hoverDockGlowColor: Colors.green
-                        pressedDockGlowColor: Colors.green
-                        openGlowColor: Colors.magenta
-
-                        normalContentGlowColor: Colors.green
-                        hoverContentGlowColor: Colors.green
-                        pressedContentGlowColor: Colors.green
-                        contentGlowSource: pickerFlower
-                        trackArtworkGlowLocally: true
-
-                        // Border follows the same resolved color as flower/glow.
-                        border.width: 1
-                        border.color: dockGlowColor
-
-                        // Forest dock precedent: white idle/hover ornaments,
-                        // magenta together with the flower when open.
-                        readonly property color pickerStarColor:
-                            modelPickerButton.open ? Colors.magenta : Colors.white
-
-                        Item {
-                            id: modelPickerArt
-                            anchors.centerIn: parent
-                            width: 34
-                            height: 30
-
-                            GohuText {
-                                id: pickerLeftStar
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                text: "⊹"
-                                textFormat: Text.PlainText
-                                font.pixelSize: 14
-                                color: modelPickerButton.pickerStarColor
-                            }
-                            GohuText {
-                                id: pickerFlower
-                                anchors.centerIn: parent
-                                text: "❦︎๋࣭"
-                                textFormat: Text.PlainText
-                                font.pixelSize: 19
-                                color: modelPickerButton.foregroundColor
-                            }
-                            GohuText {
-                                id: pickerRightStars
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                text: "⭑"
-                                textFormat: Text.PlainText
-                                font.pixelSize: 13
-                                color: modelPickerButton.pickerStarColor
-                            }
-                        }
                         onLeftClicked: root.modelPopupOpen = !root.modelPopupOpen
                     }
                 }

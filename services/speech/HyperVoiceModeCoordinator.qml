@@ -19,7 +19,7 @@ Scope {
     property bool held: false
     property bool resolvingReply: false
     readonly property bool occupied: owner !== null
-    readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held ? manual.reviewedText : ""
+    readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held && !manual.blocked ? manual.reviewedText : ""
     signal submitRequested(var owner, var request)
     signal cancelRequested(var owner, var request)
     signal insertRequested(var owner, var lease, string text)
@@ -146,6 +146,16 @@ Scope {
         const ok=command(candidateOwner,candidateLease,"READ","READ",text,true);
         if (!ok) revoke(candidateOwner,candidateLease);
         return ok;
+    }
+    function reviewSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease,"TRANSCRIBE")
+                || surfaceScope!==surface || surfaceSession!==sessionId) return null;
+        return manual.reviewSnapshot(candidateOwner,candidateLease,true);
+    }
+    function changeSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,ref,action,text,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease,"TRANSCRIBE")
+                || surfaceScope!==surface || surfaceSession!==sessionId) return false;
+        return manual.changeReviewed(candidateOwner,candidateLease,ref,action,text,true);
     }
     // Capture is created by the current editor; the owner-supplied callback
     // must revalidate lease, surface, exact revision and source/selection

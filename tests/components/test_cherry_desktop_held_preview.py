@@ -34,11 +34,15 @@ assert "scroll.releaseInputFocus();\n                            root.requestVis
 assert "onLeftClicked: root.requestVisiblePreviewMode(false)" in src
 # One exit action, shared managed chrome at normal widths and body fallback.
 assert src.count('objectName: "cherryExitPreview"') == 1
-assert "managedHeaderExtrasItem: previewExitInChrome ? previewExitButton : null" in src
-assert "managedHeaderTitleReserve: previewExitInChrome ? 64 : 0" in src
-assert "&& width >= 380 && !!managedHeaderExtrasHost" in src
-assert "parent: panel.previewExitInChrome ? panel.managedHeaderExtrasHost : previewHeader" in src
-assert "height: panel.previewExitInChrome ? 18 : 28" in src
+assert "managedHeaderExtras: previewActionsInChrome ? previewActions : null" in src
+assert "managedHeaderTitleReserve: previewActionsInChrome ? 64 : 0" in src
+assert "root.heldCompactPreview && width >= 420" in src
+assert "active: root.heldCompactPreview && !panel.previewActionsInChrome" in src
+assert "sourceComponent: previewActions" in src
+assert "ForestWidgets.ForestWorkshopButton {" in src
+assert "ForestWidgets.ForestWorkshopMenu {" in src
+assert "profileSupported: false" in src
+assert "height: panel.previewActionsInChrome ? 18 : 34" in src
 assert 'text: "HELD // TEMPORARY DRAFTS"' in src
 assert "available: root.menuOpen && root.previewSwitchIdle" in src
 assert "return applyPreviewMode(enabled, true);" in src

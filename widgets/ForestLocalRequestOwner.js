@@ -162,7 +162,24 @@ function createLocalRequestOwner() {
         return received;
     }
     function state() {
-        return {status, epoch:current ? current.epoch : null,
+        // Only the independently attached original presentation supplies
+        // response labels. Control/attachment uncertainty takes precedence.
+        let label = status, localOutcome = "UNKNOWN_HOLD", provisional = false;
+        const original = active;
+        if (original && current && original.epoch === current.epoch) {
+            let p;
+            try { p = original.presentation.state(); } catch (_) {}
+            if (active === original && p && typeof p.displayLabel === "string"
+                    && (status === "ACCEPTED"
+                        || (status === "STOP_REQUESTED" && p.status === "STOP_REQUESTED")
+                        || (original.terminal && status === p.status && p.terminal === true))) {
+                label = p.displayLabel;
+                localOutcome = p.localOutcome;
+                provisional = p.provisional === true;
+            }
+        }
+        return {status, displayLabel:label, localOutcome, provisional,
+            epoch:current ? current.epoch : null,
             canSubmit:!!current && !current.used && !pending && status === "READY",
             canStop:!!active && !active.stopRequested && !active.terminal};
     }

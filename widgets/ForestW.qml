@@ -48,7 +48,7 @@ PanelWindow {
     // Its ready flag is transport availability, NOT inference authority.
     property var localRequestHost: null
     property var localRequestOwner: LocalRequest.createLocalRequestOwner()
-    property var localRequestState: ({status:"HELD",canSubmit:false,canStop:false})
+    property var localRequestState: ({status:"HELD",displayLabel:"HELD",canSubmit:false,canStop:false})
     property double localViewEpoch: 0
     property bool localMountCompleted: false
     readonly property bool localViewWanted: !fixtureOnly && menuOpen && visible
@@ -1812,11 +1812,12 @@ PanelWindow {
                         property alias localConversationFeed: localFeed
                         GohuText {
                             id: localStatus
+                            objectName: "forestRealLocalStatus"
                             anchors.top: parent.top
                             anchors.left: parent.left
                             anchors.right: parent.right
                             height: 20
-                            text: "LOCAL // " + root.localRequestState.status
+                            text: "LOCAL // " + root.localRequestState.displayLabel
                             textFormat: Text.PlainText
                             font.pixelSize: 10
                             color: Colors.orange

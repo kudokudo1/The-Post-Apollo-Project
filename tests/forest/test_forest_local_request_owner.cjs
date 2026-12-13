@@ -134,4 +134,41 @@ for (const result of ["HELD", "REFUSED"]) {
     assert.equal(owner.submit("granite","hello",1),false);
     assert.equal(calls.some(c=>c[0]==="submit"),false);
 }
-console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 12");
+{
+    const {owner,host,presentation,correlation}=setup();
+    let state={status:"SUBMITTED",displayLabel:"REQUEST ACCEPTED",terminal:false,localOutcome:"UNKNOWN_HOLD",provisional:false};
+    presentation.state=()=>state;
+    presentation.receive=(_e,s)=>{state=s;return true;};
+    presentation.requestStop=()=>{state={...state,status:"STOP_REQUESTED",displayLabel:"STOP REQUESTED // OUTCOME PENDING"};return true;};
+    owner.observe(host,1,"granite",presentation);
+    assert.equal(owner.state().displayLabel,"READY");
+    assert.equal(owner.submit("granite","hello",1),true);
+    assert.equal(owner.state().displayLabel,"REQUEST ACCEPTED");
+    const generating={status:"GENERATING",displayLabel:"GENERATING // PROVISIONAL",terminal:false,localOutcome:"UNKNOWN_HOLD",provisional:true};
+    assert.equal(owner.receive(2,correlation,generating),false);
+    assert.equal(owner.receive(1,{},generating),false);
+    assert.equal(owner.state().displayLabel,"REQUEST ACCEPTED");
+    assert.equal(owner.receive(1,correlation,generating),true);
+    assert.equal(owner.state().status,"ACCEPTED");
+    assert.equal(owner.state().displayLabel,generating.displayLabel);
+    assert.equal(owner.state().provisional,true);
+    assert.equal(owner.stop(),true);
+    assert.equal(owner.state().displayLabel,"STOP REQUESTED // OUTCOME PENDING");
+    const aborted={status:"UNKNOWN_HOLD",displayLabel:"LOCAL TURN ABORTED // PROVIDER STATE UNKNOWN",terminal:true,localOutcome:"ABORTED_LOCAL",provisional:false};
+    assert.equal(owner.receive(1,correlation,aborted),true);
+    assert.equal(owner.state().displayLabel,aborted.displayLabel);
+    assert.equal(owner.state().localOutcome,"ABORTED_LOCAL");
+    assert.equal(owner.state().canStop,false);
+    owner.withdraw();
+    assert.equal(owner.state().displayLabel,"HELD");
+    assert.equal(owner.state().localOutcome,"UNKNOWN_HOLD");
+}
+{
+    const {owner,host,presentation}=setup();
+    presentation.state=()=>({status:"SUBMITTED",displayLabel:"REQUEST ACCEPTED",terminal:false});
+    host.attach=()=>false;
+    owner.observe(host,1,"granite",presentation);
+    assert.equal(owner.submit("granite","hello",1),false);
+    assert.equal(owner.state().displayLabel,"UNKNOWN_HOLD");
+}
+console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 14");

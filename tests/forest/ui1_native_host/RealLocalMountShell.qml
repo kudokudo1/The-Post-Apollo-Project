@@ -103,16 +103,21 @@ ShellRoot {
                 test.check(controlHost.attaches === 1 && input.text === ""
                     && send.askLabel === "STOP" && !forest.chatHostTrusted,
                     "original acceptance attaches and changes composer action");
+                const statusLabel = test.find(loader.item,"forestRealLocalStatus");
+                test.check(statusLabel && statusLabel.text === "LOCAL // REQUEST ACCEPTED", "actual status label accepted");
                 test.check(forest.receiveLocalSnapshot(controlHost.epoch,controlHost.correlation,
                     {sequence:1,status:"PREPARED",text:"",local_outcome:"UNKNOWN_HOLD",
                      provisional:false,native_admitted:false}),"prepared status only");
+                test.check(statusLabel && statusLabel.text === "LOCAL // REQUEST PREPARED", "actual prepared label");
                 send.primaryRequested();
                 test.check(controlHost.stops === 1 && !send.enabledAction
                     && forest.localRequestState.status === "STOP_REQUESTED","original STOP invoked");
+                test.check(statusLabel && statusLabel.text === "LOCAL // STOP REQUESTED // OUTCOME PENDING", "actual pending STOP label");
                 test.check(!forest.receiveLocalSnapshot(controlHost.epoch,{},{}),"foreign correlation refused");
                 test.check(forest.receiveLocalSnapshot(controlHost.epoch,controlHost.correlation,
                     {sequence:2,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",
                      provisional:false,native_admitted:false}),"original terminal accepted");
+                test.check(statusLabel && statusLabel.text === "LOCAL // LOCAL TURN ABORTED // PROVIDER STATE UNKNOWN", "actual local abort label");
                 forest.menuOpen = false;
                 test.phase++;
                 break;

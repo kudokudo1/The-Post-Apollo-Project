@@ -219,6 +219,17 @@ ShellRoot {
                 check(!modes.begin(ownerB,leaseB,"forest","CHERRY","TALK",true),"warm worker excludes TALK");
                 player.retire(true);
                 check(!modes.occupied,"coordinator warm released");
+                check(session.start("forest","cherry",true),"silent reply start");
+                transcript();
+                const silentRequest=fixture.request;
+                const silentCorrelation=Object.freeze({token:"silent-original"});
+                const silentReads=player.reads;
+                session.forestEvent({type:"TURN_ACCEPTED",token:silentRequest.token,session:silentRequest.session,tree:silentRequest.tree,correlation:silentCorrelation});
+                session.forestEvent({type:"TURN_RESULT",token:silentRequest.token,session:silentRequest.session,tree:silentRequest.tree,correlation:silentCorrelation,
+                    settled:true,outcome:"COMMITTED",text:"silent reply",speakReply:false,nextTurnAllowed:false});
+                check(session.phase==="PAUSED" && !input.busy && !player.busy && player.reads===silentReads,"silent reply without successor admission");
+                session.control("END",true);
+                check(!session.active,"silent session retirement");
                 check(session.start("forest","cherry",true),"restart");
                 check(!manual.acquire(ownerA,leaseA,"READ",true),"talk exclusive");
                 transcript(); committed(true);

@@ -70,7 +70,12 @@ function step(state,event){
   if(s.correlation===null&&event.outcome!=="REFUSED"&&event.outcome!=="CANCELED")return result();
   s.rearm=!s.intent&&event.nextTurnAllowed===true&&s.correlation!==null&&event.outcome==="COMMITTED";
   if(s.intent){afterCancel();return result();}
-  if(event.outcome==="COMMITTED"&&valid(event.text,65536))issue("SPEAKING","SPEAK",{text:event.text});
+  // The original mounting owner supplies the optional spoken-reply preference
+  // on the independently verified settled result. It cannot grant rearm.
+  if(event.outcome==="COMMITTED"&&valid(event.text,65536)){
+   if(event.speakReply===false)listen();
+   else issue("SPEAKING","SPEAK",{text:event.text});
+  }
   else{s.rearm=false;pause();}
  }else if(event.type==="SPEECH_RESULT"&&s.phase==="SPEAKING"){
   if(s.intent){afterCancel();return result();}

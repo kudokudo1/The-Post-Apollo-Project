@@ -76,3 +76,22 @@ dynamic libraries, readonly model store/UID access and scope-wide retirement
 remain unqualified. No CLI/native invocation in CI. Outer watchdog still
 owns descendant retirement; systemd backstop remains mandatory.
 Heart retirement_empty is now the sole failure occupancy check.
+
+## Hosted original input and unit configuration
+One fresh root-owned /var/lib/forest-first-light-<original token> base,
+dedicated nonroot staging identity and different unprivileged payload
+identity. stage_same_run composes unchanged R11 verifier and R12
+materializer under the original staging budget; no repeat standalone R11.
+Trusted coordinator takes exclusive custody after stage process exits,
+seals only exact new materialized runtime/model trees root-owned with
+payload group read/traverse (fixed bin executable), pins their FDs,
+reviewed source directory and original host network/mount namespace FDs.
+No symlink dereference, hardlink adoption, broad chown or existing store.
+The proposed unit has private network/devices, root readonly, empty
+bounded private scratch, readonly binds of retained sources, no exposed
+host /run, home or temp sockets, no restart, whole-unit stop and 65s
+external backstop. The original +50s stop/+60s final audit remain
+unchanged. Exact systemd mount ordering, FD-source resolution, actual
+source-tree custody, payload seccomp/capability drop, effective device
+policy and Spirit admission still need joint integration and host
+verification. No CLI invocation yet; no acquired code execution in CI.

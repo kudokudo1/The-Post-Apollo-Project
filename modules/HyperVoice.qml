@@ -262,12 +262,28 @@ Scope {
                 anchors.fill: parent
                 spacing: 8
 
-                GohuText {
+                Row {
                     width: parent.width
-                    height: 18
-                    text: "TEXT TO SPEECH // LOCAL"
-                    color: Colors.cyan
-                    font.pixelSize: 12
+                    height: 26
+                    spacing: 6
+                    GohuText {
+                        width: Math.max(0, parent.width - engineSelector.width - parent.spacing)
+                        height: parent.height
+                        text: "TEXT TO SPEECH // LOCAL"
+                        color: Colors.cyan
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                    }
+                    ActionButton {
+                        id: engineSelector
+                        width: 100
+                        height: parent.height
+                        label: speech.selectedEngine === "piper" ? "PIPER" : "ESPEAK"
+                        accentColor: Colors.cyan
+                        acceptedButtons: Qt.LeftButton
+                        available: !speech.busy
+                        onLeftClicked: speech.toggleEngine()
+                    }
                 }
 
                 Rectangle {

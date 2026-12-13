@@ -299,5 +299,101 @@ class IsolationTests(unittest.TestCase):
                 spirit._unix_inventory(bad, (41, 42))
 
 
+    def test_restricted_root_exact_mount_profile(self):
+        raw = (b"21 1 8:1 /payload / ro,nosuid,nodev - ext4 /dev/root rw\n"
+               b"22 21 0:21 / /proc ro,nosuid,nodev,noexec - proc proc rw,hidepid=invisible\n"
+               b"23 21 8:1 /runtime /run/forest-first-light/runtime ro,nosuid,nodev - ext4 /dev/root rw\n"
+               b"24 21 8:1 /models /run/forest-first-light/models ro,nosuid,nodev,noexec - ext4 /dev/root rw\n"
+               b"25 21 8:1 /source /run/forest-first-light/source ro,nosuid,nodev,noexec - ext4 /dev/root rw\n"
+               b"26 21 0:44 / /run/forest-first-light/scratch rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
+               + b"".join(("%d 21 0:55 /%s /dev/%s ro,nosuid,noexec - tmpfs tmpfs rw\n"
+                            % (i, n, n)).encode() for i, n in enumerate(
+                                ("null", "zero", "full", "random", "urandom"), 27)))
+        self.assertEqual(len(spirit._restricted_mounts(raw)), 11)
+        spirit._restricted_mounts(raw.replace(b"hidepid=invisible", b"hidepid=2"))
+        for bad in (raw.replace(b"hidepid=invisible", b"hidepid=0"),
+                    raw.replace(b"ro,nosuid,nodev - ext4", b"ro,nodev - ext4", 1),
+                    raw.replace(b"noexec - proc", b"noexec shared:17 - proc"),
+                    raw.replace(b"scratch rw,nosuid,nodev,noexec", b"scratch rw,nosuid,nodev"),
+                    raw.replace(b"/dev/null ro,nosuid,noexec", b"/dev/null ro,nosuid,nodev,noexec"),
+                    raw.replace(b"/dev/zero ", b"/dev/null "),
+                    raw + b"33 21 0:66 / /sys/fs/cgroup rw - cgroup2 cgroup rw\n",
+                    b"\n".join(raw.splitlines()[:-1])):
+            with self.subTest(bad=bad), self.assertRaises(Hold):
+                spirit._restricted_mounts(bad)
+
+    def test_post_unix_only_original_kernel_autobind_pair(self):
+        raw = (b"Num RefCount Protocol Flags Type St Inode Path\n"
+               b"00000000: 00000003 00000000 00000000 0005 03 41 @123ab\n"
+               b"00000000: 00000003 00000000 00000000 0005 03 42 @abcde\n")
+        spirit._post_unix(raw, (41, 42))
+        for bad in (raw.replace(b"@abcde", b"/tmp/foreign"),
+                    raw.replace(b"@abcde", b"@abcdef"),
+                    raw.replace(b" 42 ", b" 43 "),
+                    raw + raw.splitlines()[-1] + b"\n"):
+            with self.assertRaises(Hold):
+                spirit._post_unix(bad, (41, 42))
+
+    def test_post_tcp_only_original_loopback_and_retired_metadata(self):
+        header = b"sl local_address rem_address st tx_queue tr tm->when retrnsmt uid timeout inode\n"
+        def row(local, remote, state, inode):
+            return ("0: %s %s %s 0 0 0 0 0 %d\n"
+                    % (local, remote, state, inode)).encode()
+        addr, client = "0100007F:2CAA", "0100007F:BEEF"
+        tcp = (header + row(addr, "00000000:0000", "0A", 51)
+               + row(client, addr, "01", 52) + row(addr, client, "01", 53)
+               + row("0100007F:ABCD", addr, "06", 0))
+        kwargs = dict(pair=(41, 42), client_sockets={41, 52}, provider_sockets={51, 53})
+        spirit._post_tcp_inventory(tcp, header, **kwargs)
+        for bad in (tcp.replace(b"0100007F:ABCD", b"01020304:ABCD"),
+                    tcp.replace(b"06 0 0 0 0 0 0", b"06 0 0 0 0 0 99"),
+                    tcp + row("0100007F:CAFE", addr, "01", 54)):
+            with self.assertRaises(Hold):
+                spirit._post_tcp_inventory(bad, header, **kwargs)
+        with self.assertRaises(Hold):
+            spirit._post_tcp_inventory(tcp, header,
+                **dict(kwargs, client_sockets={41, 52, 99}))
+
+    def test_actual_original_provider_pidfd_descriptor_and_foreign_refusal(self):
+        # Real benign fork, real kernel pidfd and original admission socket.
+        # The test parent is merely the fixture target, not an Ollama process.
+        import socket
+        target = os.getpid()
+        def payload(fd):
+            with socket.socket(fileno=fd) as channel:
+                pidfd = os.pidfd_open(target)
+                try:
+                    channel.send(b"F")
+                    channel.recv(1)
+                finally:
+                    os.close(pidfd)
+        child = GatedOriginal(setup=lambda: None, run=payload,
+                              admission_socket=True)
+        try:
+            os.write(child.gate, b"P")
+            _expect(child.ready, b"R", child.prefix_ns)
+            _expect(child.ready, b"", child.prefix_ns)
+            child._close_pipe("ready")
+            # Primitive-only benign test, never call real release or issue
+            # native authority, mount anything, or mutate a cgroup.
+            os.write(child.gate, b"G")
+            child._close_pipe("gate")
+            self.assertTrue(select.select([child.admission_control], [], [], 1)[0])
+            self.assertEqual(os.read(child.admission_control, 1), b"F")
+            with ExitStack() as stack:
+                proc = os.open("/proc/%d" % child.pid, spirit._DIR)
+                stack.callback(os.close, proc)
+                self.assertEqual(spirit._post_descriptors(proc, original=child,
+                    provider_pid=target), {child.admission_child_identity[1]})
+                with self.assertRaisesRegex(Hold, "SPIRIT_POST_PROVIDER_PIDFD"):
+                    spirit._post_descriptors(proc, original=child, provider_pid=child.pid)
+                with self.assertRaises(Hold):
+                    spirit._post_descriptors(proc, original=child, provider_pid=target,
+                                             provider=True)
+        finally:
+            child.abort()
+            child.reap(child.final_ns)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -786,10 +786,26 @@ def _post_unix(raw, expected):
     _unix_inventory(b"\n".join(normalized), expected)
 
 
-def _post_descriptors(proc, *, original, provider=False):
+def _post_provider_pidfd(info, name, provider_pid):
+    # R14 deliberately retains exactly one original direct provider pidfd.
+    # Its kernel fdinfo identifies the target; anon-inode naming alone is
+    # not sufficient (older pidfds can share the anon inode number).
+    raw = _read_at(info, name, 4096)
+    fields = _fields(raw, (b"Pid", b"NSpid", b"flags"))
+    expected = str(provider_pid).encode("ascii")
+    require(type(provider_pid) is int and provider_pid > 1
+            and fields[b"Pid"] == expected
+            and fields[b"NSpid"].split() == [expected]
+            and re.fullmatch(b"[0-7]{1,16}", fields[b"flags"])
+            and int(fields[b"flags"], 8) & os.O_CLOEXEC,
+            "SPIRIT_POST_PROVIDER_PIDFD")
+
+
+def _post_descriptors(proc, *, original, provider_pid, provider=False):
     # The runtime's trusted client is blocked awaiting the exact grant.
     # Only null stdio, original admission endpoint, expected TCP sockets
     # and internal epoll/eventfd/timerfd descriptors are legitimate now.
+    # The client also retains the original provider pidfd until retirement.
     # Provider may retain model/library files, but not external handles.
     with ExitStack() as stack:
         fd = os.open("fd", _DIR, dir_fd=proc)
@@ -800,6 +816,7 @@ def _post_descriptors(proc, *, original, provider=False):
         require({"0", "1", "2"} <= names and len(names) <= 512,
                 "SPIRIT_POST_FDS")
         sockets = set()
+        provider_pidfds = 0
         for name in names:
             require(re.fullmatch(r"[0-9]{1,10}", name), "SPIRIT_POST_FDS")
             link = os.readlink(name, dir_fd=fd)
@@ -816,6 +833,12 @@ def _post_descriptors(proc, *, original, provider=False):
                     require(not provider and name == str(original.admission_child_fds[0])
                             and _fd_flags(info, name) & os.O_CLOEXEC,
                             "SPIRIT_POST_ADMISSION")
+            elif (link == "anon_inode:[pidfd]"
+                    or re.fullmatch(r"pidfd:\[[1-9][0-9]*\]", link)):
+                require(not provider and provider_pidfds == 0,
+                        "SPIRIT_POST_PROVIDER_PIDFD")
+                _post_provider_pidfd(info, name, provider_pid)
+                provider_pidfds += 1
             elif link in ("anon_inode:[eventpoll]", "anon_inode:[eventfd]",
                           "anon_inode:[timerfd]"):
                 pass
@@ -831,8 +854,29 @@ def _post_descriptors(proc, *, original, provider=False):
                         "SPIRIT_POST_PROVIDER_DEVICE")
             else:
                 require(False, "SPIRIT_POST_FOREIGN_FD")
+        require(provider_pidfds == (0 if provider else 1),
+                "SPIRIT_POST_PROVIDER_PIDFD")
         require(set(os.listdir(fd)) == names, "SPIRIT_POST_FDS_CHANGED")
         return sockets
+
+
+def _post_tcp_inventory(tcp, tcp6, *, pair, client_sockets, provider_sockets):
+    from first_light_supervisor_r17 import _tcp_rows, _listener_and_client
+    listener, client = _listener_and_client(tcp, tcp6,
+        provider_fds=provider_sockets, client_fds=client_sockets)
+    require(client_sockets == {pair[0], client} and not _tcp_rows(tcp6, ipv6=True),
+            "SPIRIT_POST_CLIENT_SOCKETS")
+    rows = _tcp_rows(tcp)
+    # Metadata GETs may leave loopback TIME_WAIT entries without an
+    # owner. No other listener/connected endpoints or external routes.
+    active = [row for row in rows if row[2] != b"06"]
+    require(len(active) == 3 and all(row[0].startswith(b"0100007F:")
+            and (row[1].startswith(b"0100007F:") or row[1] == b"00000000:0000")
+            for row in rows)
+            and all(row[3] == 0 for row in rows if row[2] == b"06")
+            and provider_sockets == {row[3] for row in active
+                                      if row[3] and row[3] != client},
+            "SPIRIT_POST_TCP_INVENTORY")
 
 
 def verify_current_post_isolation(original, *, root_fd, host_net_fd,
@@ -847,7 +891,7 @@ def verify_current_post_isolation(original, *, root_fd, host_net_fd,
     """
     from h14d_runtime_gate_r13 import _membership
     from h14d_resource_witness import _read
-    from first_light_supervisor_r17 import _pid_set, _tcp_rows, _listener_and_client
+    from first_light_supervisor_r17 import _pid_set
     require(type(original) is GatedOriginal and os.geteuid() == 0,
             "SPIRIT_SUPERVISOR")
     _post_live(original)
@@ -896,24 +940,12 @@ def verify_current_post_isolation(original, *, root_fd, host_net_fd,
         for name in ("udp", "udp6", "raw", "raw6", "packet"):
             rows = _read_at(net, name).splitlines()
             require(len(rows) == 1 and bool(rows[0].strip()), "SPIRIT_POST_SOCKET")
-        client_sockets = _post_descriptors(proc, original=original)
-        provider_sockets = _post_descriptors(provider, original=original, provider=True)
+        client_sockets = _post_descriptors(proc, original=original, provider_pid=provider_pid)
+        provider_sockets = _post_descriptors(provider, original=original,
+                                              provider_pid=provider_pid, provider=True)
         tcp, tcp6 = _read_at(net, "tcp"), _read_at(net, "tcp6")
-        listener, client = _listener_and_client(tcp, tcp6,
-            provider_fds=provider_sockets, client_fds=client_sockets)
-        require(client_sockets == {pair[0], client} and not _tcp_rows(tcp6, ipv6=True),
-                "SPIRIT_POST_CLIENT_SOCKETS")
-        rows = _tcp_rows(tcp)
-        # Metadata GETs may leave loopback TIME_WAIT entries without an
-        # owner. No other listener/connected endpoints or external routes.
-        active = [row for row in rows if row[2] != b"06"]
-        require(len(active) == 3 and all(row[0].startswith(b"0100007F:")
-                and (row[1].startswith(b"0100007F:") or row[1] == b"00000000:0000")
-                for row in rows)
-                and all(row[3] == 0 for row in rows if row[2] == b"06")
-                and provider_sockets == {row[3] for row in active
-                                          if row[3] and row[3] != client},
-                "SPIRIT_POST_TCP_INVENTORY")
+        _post_tcp_inventory(tcp, tcp6, pair=pair, client_sockets=client_sockets,
+                            provider_sockets=provider_sockets)
         require(_observe_effective_device_policy(original, post=True) == device_profile,
                 "SPIRIT_POST_DEVICE_CHANGED")
         _post_live(original)

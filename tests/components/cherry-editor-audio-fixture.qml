@@ -121,9 +121,8 @@ ShellRoot {
                     && l===fixture.currentLease && s==="held-session" ? "exact synthetic reply" : null;
             },true);
     }
-    function insert(capture) {
-        mount.lastAccepted=false;
-        return cherry.requestTranscript(capture) && mount.lastAccepted;
+    function insert(capture,ref) {
+        return mount.insert(capture,ref===undefined?mount.reviewTranscript(capture):ref);
     }
     function check(ok,msg) { if (!ok) throw Error(msg); }
     function gesture(action) {
@@ -186,7 +185,13 @@ ShellRoot {
                     && !mount.changeTranscript(stale,newReview,"CLEAR_TRANSCRIPT",""),"stale draft cannot clear review");
                 check(!insert(stale) && audioCoordinator.reviewedText==="hello","stale capture retained");
                 const current=cherry.captureInput(10,10);
-                check(insert(current) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
+                mount.lastAccepted=false;
+                check(cherry.requestTranscript(current) && !mount.lastAccepted
+                    && audioCoordinator.reviewedText==="hello","old bare gesture cannot insert");
+                check(!insert(current,originalReview) && !insert(current,editedReview)
+                    && !insert(current,Object.freeze({text:"hello"}))
+                    && !mount.insert(current),"old copied or missing review cannot insert");
+                check(insert(current,newReview) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
                 check(!insert(current) && mount.reviewTranscript(cherry.captureInput(0,0))===null && sends===0,"no duplicate or SEND");
                 gesture("STOP_AUDIO");
                 check(!audioCoordinator.occupied,"manual lease retired");
@@ -242,6 +247,14 @@ ShellRoot {
                 broker.retired(captureEpoch);
                 check(!audioCoordinator.occupied && !mount.bound,"no automatic rebind");
                 check(bindAudio(),"explicit fresh bind after retirement");
+                // Authority disappears after a valid TALK gesture but
+                // before the microphone releases its transcript.
+                gesture("TALK"); gesture("TALK");
+                ownerPermitsAudio=false;
+                broker.partial(input.epoch,"never submit"); broker.finished(input.epoch); broker.retired(input.epoch);
+                check(sends===0 && !audioCoordinator.occupied && !session.active
+                    && !input.busy && stops===0 && withdrawals===0,"owner revoked at actual submit boundary");
+                ownerPermitsAudio=true;
                 // TALK must submit through the actual owner, not an
                 // independent conversation or the manual insertion path.
                 gesture("TALK"); gesture("TALK");

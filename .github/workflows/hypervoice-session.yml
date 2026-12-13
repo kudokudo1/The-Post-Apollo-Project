@@ -6,6 +6,7 @@ on:
       - 'modules/HyperVoice.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'tests/components/hypervoice-session-fixture.qml'
+      - 'tests/components/hypervoice-original-v2-fixture.qml'
       - '.github/workflows/hypervoice-session.yml'
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - 'modules/HyperVoice.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'tests/components/hypervoice-session-fixture.qml'
+      - 'tests/components/hypervoice-original-v2-fixture.qml'
       - '.github/workflows/hypervoice-session.yml'
 permissions:
   contents: read
@@ -56,3 +58,11 @@ jobs:
           /usr/bin/grep -q HYPERVOICE_SESSION_STARTED "$config/test.log"
           /usr/bin/grep -q HYPERVOICE_SESSION_PASS "$config/test.log"
           ! /usr/bin/grep -q HYPERVOICE_SESSION_FAIL "$config/test.log"
+          sed 's|"../../services/speech"|"services/speech"|' tests/components/hypervoice-original-v2-fixture.qml > "$config/shell.qml"
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/v2.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/v2.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q HYPERVOICE_V2_ACCEPTANCE_PASS "$config/v2.log"
+          ! /usr/bin/grep -q HYPERVOICE_V2_ACCEPTANCE_FAIL "$config/v2.log"
+          if /usr/bin/grep -E -q "ReferenceError:|TypeError:" "$config/v2.log"; then exit 1; fi

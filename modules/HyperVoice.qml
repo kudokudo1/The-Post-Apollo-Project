@@ -521,10 +521,37 @@ Scope {
                     visible: active
                     sourceComponent: Component {
                         ForestUI.CherryCompactSurface {
+                            id: heldCompactSurface
                             objectName: "cherryHeldCompactPreview"
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            // No grant is created by this connection. The
+                            // existing host must explicitly authorize each
+                            // action; the binding revalidates every capture.
+                            readonly property bool currentReviewMount: root.heldPreviewBound
+                                && root.heldPreviewMounted && !root.heldPreviewDetaching
+                                && !root.heldPreviewDetachUnknown
+                                && compactAudioBinding.boundView===heldCompactSurface
+                            transcriptReviewGranted: currentReviewMount
+                                && allowedActions.indexOf("REVIEW_TRANSCRIPT")>=0
+                            transcriptReviewGeneration: compactAudioBinding.reviewGeneration
+                            transcriptCaptureVerifier: function(c) {
+                                return heldCompactSurface.currentReviewMount
+                                    && compactAudioBinding.verifyReviewCapture(c);
+                            }
+                            transcriptReviewer: function(c) {
+                                return heldCompactSurface.currentReviewMount
+                                    ? compactAudioBinding.reviewTranscript(c) : null;
+                            }
+                            transcriptChanger: function(c,ref,action,text) {
+                                return heldCompactSurface.currentReviewMount
+                                    && compactAudioBinding.changeTranscript(c,ref,action,text);
+                            }
+                            transcriptInserter: function(c,ref) {
+                                return heldCompactSurface.currentReviewMount
+                                    && compactAudioBinding.insert(c,ref);
+                            }
                         }
                     }
                 }

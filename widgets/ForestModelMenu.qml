@@ -12,6 +12,7 @@ Rectangle {
     property bool preferenceEnabled: false
     property string scanLabel: "SCAN OFF"
     property bool scanEnabled: false
+    property bool closeEnabled: true
     property alias headerItem: popupHeader
     signal preferencePressed()
     signal preferenceCanceled()
@@ -100,8 +101,9 @@ Rectangle {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             width: 24
+            available: menu.closeEnabled
             Accessible.name: "Close Forest model selector"
-            onCloseRequested: menu.closeRequested()
+            onCloseRequested: { if (menu.closeEnabled) menu.closeRequested(); }
         }
     }
 }

@@ -4,6 +4,8 @@ on:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
+      - 'tests/forest/h14d_gated_isolation.py'
+      - 'tests/forest/test_h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_runtime_gate_r13.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
       - 'tests/forest/h14d_resource_witness.py'
@@ -14,6 +16,8 @@ on:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
+      - 'tests/forest/h14d_gated_isolation.py'
+      - 'tests/forest/test_h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_runtime_gate_r13.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
       - 'tests/forest/h14d_resource_witness.py'

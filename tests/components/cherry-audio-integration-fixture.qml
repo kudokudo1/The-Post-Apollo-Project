@@ -174,9 +174,23 @@ ShellRoot {
                 broker.partial(input.epoch,"voice draft"); broker.finished(input.epoch); broker.retired(input.epoch);
                 check(coordinator.reviewedText==="voice draft"
                     && !routeSurface("VOICE","READ","text",true),"do not discard reviewed text");
-                check(routeSurface("VOICE","INSERT_TRANSCRIPT","",true)
-                    && !routeSurface("VOICE","INSERT_TRANSCRIPT","",true)
-                    && inserts===2 && composer==="reviewedvoice draft" && submits===1,"VOICE inserts once, never sends");
+                const staleCapture=Object.freeze({lease:leaseD,surface:"VOICE",revision:1,source:"old",from:3,to:3});
+                const exactCapture=Object.freeze({lease:leaseD,surface:"VOICE",revision:2,source:"reviewed",from:8,to:8});
+                const forgedCapture=Object.freeze({lease:leaseB,surface:"VOICE",revision:2,source:"reviewed",from:8,to:8});
+                function applyCapture(capture,value) {
+                    if (capture!==exactCapture || composer!==capture.source) return false;
+                    check(!coordinator.insertSurfaceTranscript(originalOwner,leaseD,"fixture-session","VOICE",capture,applyCapture,true),"reentrant insertion refused");
+                    composer+=value; inserts++; return true;
+                }
+                function insertCapture(capture,authorized) {
+                    return coordinator.insertSurfaceTranscript(originalOwner,leaseD,"fixture-session","VOICE",capture,applyCapture,authorized);
+                }
+                check(!routeSurface("VOICE","INSERT_TRANSCRIPT","",true)
+                    && !insertCapture(forgedCapture,true) && !insertCapture(exactCapture,false)
+                    && !insertCapture(staleCapture,true)
+                    && coordinator.reviewedText==="voice draft" && inserts===1,"stale or unacknowledged insert preserves transcript");
+                check(insertCapture(exactCapture,true) && !insertCapture(exactCapture,true)
+                    && coordinator.reviewedText==="" && inserts===2 && composer==="reviewedvoice draft" && submits===1,"VOICE inserts once, never sends");
                 check(routeSurface("VOICE","READ","edited exact voice text",true)
                     && player.lastRead==="edited exact voice text","same surface reads exact editor text");
                 check(!routeSurface("VOICE","MIC","",true),"no capture while speaking");
@@ -195,6 +209,11 @@ ShellRoot {
                 check(!routeSurface("VOICE","MIC","",true),"pending original keeps audio occupied");
                 check(coordinator.accept(originalOwner,{type:"TURN_RESULT",token:req2.token,session:req2.session,tree:req2.tree,correlation:corr2,settled:true,outcome:"COMMITTED",text:"late reply",nextTurnAllowed:true}),"original settles after surface loss");
                 check(!coordinator.occupied && player.reads===2 && submits===2,"no late speech or automatic rearm");
+                check(routeSurface("VOICE","MIC","",true),"fresh manual capture");
+                check(routeSurface("VOICE","MIC","",true),"finish manual capture");
+                broker.partial(input.epoch,"retain me"); broker.finished(input.epoch); broker.retired(input.epoch);
+                check(!coordinator.insertSurfaceTranscript(originalOwner,leaseD,"fixture-session","VOICE",exactCapture,function(c,v){throw Error("uncertain editor write");},true),"uncertain insert held");
+                check(!insertCapture(exactCapture,true) && coordinator.occupied && coordinator.reviewedText==="retain me","no retry after uncertain write");
                 console.log("CHERRY_AUDIO_INTEGRATION_PASS"); Qt.quit();
             } catch(e) { console.error("CHERRY_AUDIO_INTEGRATION_FAIL "+e.message); Qt.exit(1); }
         }

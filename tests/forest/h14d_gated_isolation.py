@@ -252,8 +252,38 @@ def _same_directory(actual, original):
             "SPIRIT_INPUT_REPLACED")
 
 
+_SOURCE_PATH = "/run/forest-first-light/source"
+_SCRATCH_PATH = "/run/forest-first-light/scratch"
+_SCRATCH_CAP = 64 * 1024 * 1024
+
+
+def _scratch_view(records, raw, fd, *, uid, gid):
+    path = _SCRATCH_PATH.encode("ascii")
+    number = _mount_id(fd)
+    require(records.get(number) == (path, False)
+            and sum(mount == path for mount, _ in records.values()) == 1
+            and not any(mount.startswith(path + b"/")
+                        for mount, _ in records.values()),
+            "SPIRIT_SCRATCH_MOUNT")
+    entries = [line.partition(b" - ")[2].split()
+               for line in raw.splitlines()
+               if line.split(b" ", 1)[0] == str(number).encode("ascii")]
+    require(len(entries) == 1 and entries[0][:1] == [b"tmpfs"],
+            "SPIRIT_SCRATCH_FILESYSTEM")
+    info = os.fstat(fd)
+    usage = os.fstatvfs(fd)
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == uid
+            and info.st_gid == gid and stat.S_IMODE(info.st_mode) == 0o700
+            and 0 < usage.f_frsize * usage.f_blocks <= _SCRATCH_CAP
+            and not usage.f_flag & os.ST_RDONLY
+            and usage.f_flag & os.ST_NOSUID
+            and usage.f_flag & os.ST_NODEV
+            and not os.listdir(fd),
+            "SPIRIT_SCRATCH_BOUND")
+
+
 def verify_immutable_inputs(original, *, host_mount_fd, runtime_fd, models_fd,
-                            runtime_path, models_path):
+                            source_fd, uid, gid, runtime_path, models_path):
     """Inspect original child's actual readonly root and pinned R12 inputs.
 
     Trusted supervisor supplies exact payload mount paths and retains the
@@ -265,9 +295,14 @@ def verify_immutable_inputs(original, *, host_mount_fd, runtime_fd, models_fd,
     """
     require(type(original) is GatedOriginal and os.geteuid() == 0,
             "SPIRIT_SUPERVISOR")
-    handles = (host_mount_fd, runtime_fd, models_fd)
+    handles = (host_mount_fd, runtime_fd, models_fd, source_fd)
     require(all(type(fd) is int and fd > 2 for fd in handles)
-            and len(set(handles)) == 3, "SPIRIT_INPUT_HANDLES")
+            and len(set(handles)) == 4, "SPIRIT_INPUT_HANDLES")
+    require(runtime_path == "/run/forest-first-light/runtime"
+            and models_path == "/run/forest-first-light/models"
+            and type(uid) is int and type(gid) is int
+            and 1000 <= uid <= 60000 and 1000 <= gid <= 60000,
+            "SPIRIT_FIXED_INPUT_PROFILE")
     runtime_parts, models_parts = _input_path(runtime_path), _input_path(models_path)
     require(runtime_parts != models_parts
             and runtime_parts[:len(models_parts)] != models_parts
@@ -289,14 +324,18 @@ def verify_immutable_inputs(original, *, host_mount_fd, runtime_fd, models_fd,
         root = os.open("root", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC,
                        dir_fd=proc)
         stack.callback(os.close, root)
-        first = _mount_records(_read_at(proc, "mountinfo"))
+        raw_mounts = _read_at(proc, "mountinfo")
+        first = _mount_records(raw_mounts)
         _readonly_view(first, b"/", _mount_id(root), no_children=False)
         for parts, path, pinned in ((runtime_parts, runtime_path, runtime_fd),
-                                    (models_parts, models_path, models_fd)):
+                                    (models_parts, models_path, models_fd),
+                                    (_input_path(_SOURCE_PATH), _SOURCE_PATH, source_fd)):
             actual = _open_input(root, parts, stack)
             _same_directory(actual, pinned)
             _readonly_view(first, path.encode("ascii"), _mount_id(actual),
                            no_children=True)
+        scratch = _open_input(root, _input_path(_SCRATCH_PATH), stack)
+        _scratch_view(first, raw_mounts, scratch, uid=uid, gid=gid)
         _live(original)
         current = os.stat("ns/mnt", dir_fd=proc)
         require((b.st_dev, b.st_ino) == (current.st_dev, current.st_ino)

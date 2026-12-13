@@ -200,39 +200,58 @@ def transport(**kw):
 host = fl.FirstLightTrialHost(test_transport=transport,
                              test_journal=sqlite3.connect(sys.argv[2]))
 op = host.submit(fl.PROMPT)
+prior = None
+if sys.argv[5] == "second":
+    list(host.run_internal())
+    prior = host.local_commit_reference().attempt_id
+    op = host.submit_next(fl.FOLLOWUP_PROMPTS[0])
 stream = host.run_internal()
 assert next(stream).payload["event"] == "REQUESTED"
 reserved = next(stream)
 assert reserved.payload["event"] == "RESERVED"
-print(json.dumps([op.context_ref.session_id, reserved.attempt_id]), flush=True)
+print(json.dumps([op.context_ref.session_id, reserved.attempt_id, prior]), flush=True)
 for frame in stream:
     if frame.payload["event"] == sys.argv[4]:
         os._exit(73 if sys.argv[4] == "DELTA" else 74)
 raise AssertionError("original exit boundary not reached")
 """
-        for boundary, code, local, revision in (
-                ("DELTA", 73, "FOREST_RESERVED", 1),
-                ("COMMITTED", 74, "FOREST_COMMITTED", 2)):
-            with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as tmp:
+        for boundary, code, local, revision, turn in (
+                ("DELTA", 73, "FOREST_RESERVED", 1, "first"),
+                ("COMMITTED", 74, "FOREST_COMMITTED", 2, "first"),
+                ("DELTA", 73, "FOREST_RESERVED", 3, "second"),
+                ("COMMITTED", 74, "FOREST_COMMITTED", 4, "second")):
+            with self.subTest(boundary=boundary, turn=turn), tempfile.TemporaryDirectory() as tmp:
                 peer, _ = self.peer([packet("RE"), packet("ADY", done=True)])
                 path = Path(tmp) / "fixture.sqlite"
                 completed = subprocess.run(
                     [sys.executable, "-I", "-B", "-c", script,
                      str(Path(fl.__file__).resolve().parent), str(path),
-                     peer.fixture_endpoint, boundary],
+                     peer.fixture_endpoint, boundary, turn],
                     cwd=tmp, env={"HOME": tmp, "TMPDIR": tmp, "LANG": "C.UTF-8"},
                     capture_output=True, text=True, timeout=10)
                 self.assertEqual(completed.returncode, code, completed.stderr)
                 self.assertEqual(completed.stderr, "")
-                session, attempt = json.loads(completed.stdout)
-                self.assertEqual(len(peer.observed), 1)
+                session, attempt, prior = json.loads(completed.stdout)
+                count = 2 if turn == "second" else 1
+                self.assertEqual(len(peer.observed), count)
                 self.assertEqual(peer.observed[0], ("POST", "/api/chat", {
                     "model": fl.MODEL,
                     "messages": [{"role": "user", "content": fl.PROMPT}],
                     "stream": True, "options": {"num_predict": 32, "num_ctx": 2048}}))
-                self.assertEqual(len(peer.observed_bytes), 1)
+                self.assertEqual(len(peer.observed_bytes), count)
                 self.assertEqual(hashlib.sha256(peer.observed_bytes[0]).hexdigest(),
                                  "e4faea266b440742199c9e97803de2a19d656f1c9a7dd18ab733f2eaf7ca75af")
+                if turn == "second":
+                    self.assertIsNotNone(prior)
+                    self.assertNotEqual(prior, attempt)
+                    self.assertEqual(peer.observed[1], ("POST", "/api/chat", {
+                        "model": fl.MODEL,
+                        "messages": [{"role": "user", "content": fl.PROMPT},
+                                     {"role": "assistant", "content": "READY"},
+                                     {"role": "user", "content": fl.FOLLOWUP_PROMPTS[0]}],
+                        "stream": True, "options": {"num_predict": 32, "num_ctx": 2048}}))
+                else:
+                    self.assertIsNone(prior)
                 db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
                 try:
                     db.execute("PRAGMA query_only=ON")
@@ -246,6 +265,19 @@ raise AssertionError("original exit boundary not reached")
                     self.assertEqual(db.execute(
                         "SELECT revision FROM forest_sessions").fetchone(), (revision,))
                     expected = [("user", fl.PROMPT)]
+                    if prior is not None:
+                        earlier = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                            owner=fl.OWNER, session_id=session, attempt_id=prior)
+                        self.assertEqual(earlier["forestWriteState"], "FOREST_COMMITTED")
+                        self.assertFalse(earlier["terminalReceiptAuthenticated"])
+                        self.assertFalse(earlier["safeToRetryInference"])
+                        self.assertFalse(earlier["safeToReleaseRevocation"])
+                        expected.extend([("assistant", "READY"),
+                                         ("user", fl.FOLLOWUP_PROMPTS[0])])
+                    self.assertEqual(db.execute(
+                        "SELECT status FROM forest_attempts_b3 ORDER BY expected_revision"
+                    ).fetchall(), ([("COMMITTED",)] if prior else []) +
+                        [("COMMITTED" if boundary == "COMMITTED" else "RESERVED",)])
                     if boundary == "COMMITTED":
                         expected.append(("assistant", "READY"))
                     self.assertEqual(db.execute(
@@ -253,7 +285,7 @@ raise AssertionError("original exit boundary not reached")
                         expected)
                 finally:
                     db.close()
-                self.assertEqual(len(peer.observed), 1)
+                self.assertEqual(len(peer.observed), count)
 
     def test_session_owner_rejects_foreign_thread_mutation(self):
         host = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()))

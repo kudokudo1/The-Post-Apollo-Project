@@ -11,6 +11,7 @@ import hashlib
 import json
 import sqlite3
 import threading
+import time
 import uuid
 from dataclasses import dataclass
 
@@ -18,7 +19,7 @@ from context_first_tree_m2 import SessionContextRef
 from local_terminal_outbox_b4f import bootstrap_local_terminal_outbox_synthetic, OutboxRefusal
 from recovery_outbox_expectation_b4g import ForestOutboxExpectationInspector
 from ollama_chat_transport import (prepare_chat_request, stream_chat, ChatRefusal,
-                                   PreparedChatRequest)
+                                   PreparedChatRequest, TOTAL_SECONDS)
 from runtime_events_r3 import OperationRef, RuntimeExchange
 from session_journal_v0 import ForestSessionJournal, MAX_BODY, bootstrap_synthetic
 from shared_context_b6r1 import TaskContext
@@ -36,6 +37,9 @@ MAX_PREDICT = 32
 # a general conversation limit. See H13 revision 3 for budget derivation.
 NATIVE_MAX_DELTAS = 64
 NATIVE_MAX_REPLY_BYTES = 512
+# Local child retirement allowance, not whole-provider settlement. Existing
+# close waits up to 5s; parent fault cleanup allows 4s; retain 1s margin.
+NATIVE_CHILD_CLEANUP_NS = 10_000_000_000
 OWNER = "first-light-public"
 TREE = "cherry"
 
@@ -636,15 +640,43 @@ class RealLocalTrialHost(_SingleInputTrialHost):
     lift the native hold. Future admission must bind original effect custody,
     current recipient, provider and preventive limits at the POST boundary.
     """
-    def __init__(self, *, endpoint=None):
+    def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None):
         self._prepared = None
         self._post_spent = False
+        self._owner_lifetime_deadline_ns = owner_lifetime_deadline_ns
+        self._transport_deadline_ns = None
         super().__init__(transport=self._native_stream, endpoint=endpoint)
 
     def _require_native_admission(self):
         # H9/H13: the independently enforced one-use native admission
         # implementation does not exist yet. Do not replace with a bool.
         raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
+
+    def _bind_original_transport_deadline(self):
+        """One absolute local time fence, never a native grant.
+
+        Charge from staging, not first HTTP read. The original child
+        deadline is independently retained; no clock renewal on POST.
+        """
+        self._owner()
+        if self._transport_deadline_ns is not None:
+            raise FirstLightRefusal("ORIGINAL_DEADLINE_ALREADY_BOUND")
+        end = self._owner_lifetime_deadline_ns
+        now = time.monotonic_ns()
+        if type(end) is not int or not 0 < end <= 2**63 - 1:
+            raise FirstLightRefusal("OWNER_DEADLINE_UNAVAILABLE")
+        deadline = min(now + TOTAL_SECONDS * 1_000_000_000,
+                       end - NATIVE_CHILD_CLEANUP_NS)
+        if deadline <= now:
+            raise FirstLightRefusal("OWNER_DEADLINE_UNAVAILABLE")
+        self._transport_deadline_ns = deadline
+
+    def _check_original_transport_deadline(self):
+        self._owner()
+        deadline = self._transport_deadline_ns
+        if (type(deadline) is not int or deadline <= time.monotonic_ns()):
+            raise FirstLightRefusal("ORIGINAL_DEADLINE_UNAVAILABLE")
+        return deadline
 
     def stage_submission(self, model, prompt):
         self._owner()
@@ -665,6 +697,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
             raise FirstLightRefusal("NATIVE_REQUEST_REFUSED") from None
         self._require_native_admission()
         # A future independently approved owner stages exactly once.
+        self._bind_original_transport_deadline()
         self._prepared = prepared
 
     def submit(self, prompt):
@@ -672,6 +705,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         self._require_native_admission()
         if self._prepared is None:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
+        self._check_original_transport_deadline()
         return super().submit(prompt)
 
     def stage_successor(self, model, prompt):
@@ -700,6 +734,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
                 or prepared != self._prepared):
             raise FirstLightRefusal("ORIGINAL_POST_UNAVAILABLE")
         self._verify_original_reservation()
+        self._check_original_transport_deadline()
         # Spend before the possible network effect; no retry on exception.
         self._post_spent = True
 
@@ -712,7 +747,8 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         self._verify_original_reservation()
         yield from _bounded_native_reply(stream_chat(
             **options, expected_request=self._prepared,
-            before_post=self._before_original_post))
+            before_post=self._before_original_post,
+            owner_deadline_ns=self._check_original_transport_deadline()))
 
     def close(self):
         result = super().close()

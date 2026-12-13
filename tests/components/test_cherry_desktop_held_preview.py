@@ -19,6 +19,15 @@ assert src.count("requestVisiblePreviewMode(") == 3, "only two explicit UI calle
 assert 'label: "MINI FOREST"' in src and 'label: "EXIT PREVIEW"' in src
 assert "scroll.releaseInputFocus();\n                            root.requestVisiblePreviewMode(true);" in src
 assert "onLeftClicked: root.requestVisiblePreviewMode(false)" in src
+# One exit action, shared managed chrome at normal widths and body fallback.
+assert src.count('objectName: "cherryExitPreview"') == 1
+assert "managedHeaderExtrasItem: previewExitInChrome ? previewExitButton : null" in src
+assert "managedHeaderTitleReserve: previewExitInChrome ? 64 : 0" in src
+assert "&& width >= 380 && !!managedHeaderExtrasHost" in src
+assert "parent: panel.previewExitInChrome ? panel.managedHeaderExtrasHost : previewHeader" in src
+assert "height: panel.previewExitInChrome ? 18 : 28" in src
+assert 'text: "HELD // TEMPORARY DRAFTS"' in src
+assert "available: root.menuOpen && root.previewSwitchIdle" in src
 assert "return applyPreviewMode(enabled, true);" in src
 assert "return applyPreviewMode(enabled, false);" in src
 assert src.count("heldCompactPreview =") == 1, "no automatic selection"

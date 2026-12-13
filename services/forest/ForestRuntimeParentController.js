@@ -122,7 +122,7 @@ function createController(io, events) {
         return !failed;
     }
     function receive(chunk){
-        if(failed||receiving||expectedExit)return fail();
+        if(failed||receiving||expectedExit||phase==="NEW"||phase==="REAPED")return fail();
         receiving=true;
         try{
             if(typeof chunk!=="string"||chunk.length>TOTAL-bytes)return fail();
@@ -144,7 +144,7 @@ function createController(io, events) {
     }
     function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="IDLE";return true;}
     function tick(t){
-        if(failed||phase==="NEW")return false;
+        if(failed||phase==="NEW"||phase==="REAPED")return false;
         if(!Number.isFinite(t)||t<now)return fail();now=t;
         if(now-started>=180000||(pending&&now-pending.at>=5000))return fail();
         if(expectedExit||pending||receiving)return true;
@@ -154,7 +154,7 @@ function createController(io, events) {
         }
         if(withdrawing&&corr&&phase!=="CLOSE"){
             if(stepping)return send("STEP_POLL",{});
-            withdrawing=false;return send("WITHDRAW",{correlation:corr});
+            return send("WITHDRAW",{correlation:corr});
         }
         if(stopWanted&&!stopSent&&attached){stopSent=true;return send("STOP",{correlation:corr});}
         if(phase==="ACTIVE")return send(stepping?"STEP_POLL":"STEP_BEGIN",{});
@@ -164,6 +164,7 @@ function createController(io, events) {
     }
     function observe(v){
         if(v===null){
+            if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
             if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
             else if(corr)withdrawing=true;
             else if(phase!=="NEW"&&!expectedExit)fail();
@@ -184,8 +185,8 @@ function createController(io, events) {
         if(v!==epoch||!["BEGIN","SUBMIT"].includes(phase))return "REFUSED";
         cancelled=true;return "PENDING";
     }
-    function stop(c){if(c!==corr||!attached||stopWanted)return false;stopWanted=true;return "PENDING";}
-    function withdraw(c){if(!corr||c!==corr)return false;withdrawing=true;return "PENDING";}
+    function stop(c){if(!corr||c!==corr||!attached||stopWanted||failed||expectedExit)return false;stopWanted=true;return "PENDING";}
+    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;return "PENDING";}
     function exit(code,normal){
         if(failed)return false;
         if(!expectedExit||pending||partial||code!==0||!normal)return fail();

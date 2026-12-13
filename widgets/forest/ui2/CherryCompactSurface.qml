@@ -273,20 +273,18 @@ Item {
     RowLayout {
         anchors.fill:parent
         spacing:8
-        ColumnLayout {
+        ForestWidgets.ForestNavigationRail {
+            objectName:"cherryNavigationRail"
             Layout.preferredWidth:96
             Layout.alignment:Qt.AlignTop
-            Repeater {
-                model:root.surfaces
-                Shared.ActionButton {
-                    required property string modelData
-                    Layout.fillWidth:true
-                    Layout.preferredHeight:34
-                    label:modelData
-                    accentColor:root.surface===modelData?Shared.Colors.magenta:Shared.Colors.cyan
-                    onLeftClicked:root.selectSurface(modelData)
-                }
-            }
+            compact:true
+            menuOpen:root.visible
+            entries:root.surfaces.map(mode=>({name:mode,role:"",
+                identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                spiritualIdleGlowColor:Shared.Colors.magenta,
+                gradientAccentColor:"#EE76B2",gradientTopRight:false}))
+            selectedIndex:root.surfaces.indexOf(root.surface)
+            onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
         }
         ColumnLayout {
             Layout.fillWidth:true

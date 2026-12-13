@@ -14,6 +14,7 @@ on:
       - 'components/ForestModelEquipmentSlots.qml'
       - 'widgets/ForestReasoningRail.qml'
       - 'widgets/ForestConversationHeading.qml'
+      - 'widgets/ForestNavigationRail.qml'
       - 'components/ForestConversationPanel.qml'
       - 'widgets/ForestGradientName.qml'
       - 'widgets/ForestCornerGradientBorder.qml'
@@ -79,10 +80,10 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech" "$config/services/forest"
-          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryTranscriptReview.qml,CherrySettingsPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js,InteractionTargetLatch.js} "$config/widgets/forest/ui2/"
+          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryTranscriptReview.qml,CherrySettingsPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js,InteractionTargetLatch.js,PublicSeasonIndicator.qml,PublicHistoryDisplay.js} "$config/widgets/forest/ui2/"
           cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
-          cp widgets/{ForestReasoningRail.qml,ForestConversationHeading.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
+          cp widgets/{ForestReasoningRail.qml,ForestConversationHeading.qml,ForestNavigationRail.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
           mkdir -p "$config/assets/forest"
           cp assets/forest/cherry-outline.svg "$config/assets/forest/"
           cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,ForestConversationPanel.qml,NeonScrollBar.qml,PromptTextEditor.qml,PromptComposerField.qml,PromptComposerRow.qml,AnimatedTextCursor.qml,AskSendButton.qml,VoiceToTextButton.qml,PromptAttachmentList.qml,PromptAttachmentIngress.qml,ForestModelPickerButton.qml,DockButton.qml,DockPerimeterGlow.qml,ForestModelFormRow.qml,ForestModelInventoryCard.qml,ForestModelEquipmentSlots.qml,SelectorSlider.qml,SelectorRangeSurface.qml,HaloGlow.qml,TextHashGlow.qml} "$config/components/"

@@ -14,6 +14,7 @@ on:
       - 'components/ForestModelEquipmentSlots.qml'
       - 'widgets/ForestReasoningRail.qml'
       - 'widgets/ForestConversationHeading.qml'
+      - 'widgets/ForestNavigationRail.qml'
       - 'components/ForestConversationPanel.qml'
       - 'widgets/ForestGradientName.qml'
       - 'widgets/ForestCornerGradientBorder.qml'
@@ -66,7 +67,7 @@ jobs:
           mkdir -p "$config/widgets/forest/ui2" "$config/services/forest" "$config/components"
           cp widgets/forest/ui2/*.qml widgets/forest/ui2/*.js "$config/widgets/forest/ui2/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
-          cp widgets/{ForestReasoningRail.qml,ForestConversationHeading.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
+          cp widgets/{ForestReasoningRail.qml,ForestConversationHeading.qml,ForestNavigationRail.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
           mkdir -p "$config/assets/forest"
           cp assets/forest/cherry-outline.svg "$config/assets/forest/"
           cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"

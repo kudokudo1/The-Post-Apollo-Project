@@ -136,18 +136,31 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_tree_selector_uses_local_outline_svg_assets(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
+        nav = (ROOT / "widgets/ForestNavigationRail.qml").read_text()
+        self.assertIn("ForestNavigationRail {", view)
+        self.assertIn("entries: root.treeSlots", view)
+        self.assertIn("selectedIndex: root.selectedTreeIndex", view)
+        self.assertIn("onSelectionRequested: index => root.selectedTreeIndex = index", view)
+        cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
+        self.assertIn("ForestWidgets.ForestNavigationRail {", cherry)
+        self.assertIn("compact:true", cherry)
+        self.assertIn("selectedIndex:root.surfaces.indexOf(root.surface)", cherry)
+        self.assertIn("onSelectionRequested:index=>root.selectSurface(root.surfaces[index])", cherry)
+        self.assertIn("visible: !nav.compact", nav)
+        self.assertIn("enabled: !nav.compact", nav)
+        view += "\n" + nav
         self.assertIn('iconPath: "../assets/forest/cherry-outline.svg"', view)
         self.assertIn('iconPath: "../assets/forest/maple-outline.svg"', view)
         self.assertIn('hoverIconPath: "../assets/forest/maple-hover-orange.svg"', view)
-        self.assertIn("source: Qt.resolvedUrl(", view)
+        self.assertIn('source: nav.compact ? "" : Qt.resolvedUrl(', nav)
         self.assertIn("modelData.hoverIconPath", view)
         self.assertIn("modelData.openIconPath", view)
         self.assertIn("fillMode: Image.PreserveAspectFit", view)
         self.assertIn("width: 26", view)
         self.assertIn("height: 26", view)
         self.assertIn("text: modelData.name", view)
-        self.assertIn("onLeftClicked: root.selectedTreeIndex = index", view)
-        self.assertIn("open: index === root.selectedTreeIndex", view)
+        self.assertIn("onLeftClicked: nav.selectionRequested(index)", nav)
+        self.assertIn("open: index === nav.selectedIndex", nav)
         self.assertIn("readonly property color iconIdentityColor: modelData.identityColor", view)
         self.assertIn("normalForegroundColor: iconIdentityColor", view)
         self.assertIn("readonly property color iconIdleGlowColor: modelData.iconIdleGlowColor", view)
@@ -176,7 +189,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("TextHashGlow {", view)
         self.assertIn("id: treeGlyphGlow", view)
         self.assertIn("safeSource: treeGlyph", view)
-        self.assertIn("requestedVisible: root.menuOpen", view)
+        self.assertIn("requestedVisible: nav.menuOpen", nav)
         self.assertIn("foregroundColor: treeRow.foregroundColor", view)
         self.assertIn("preferredGlowColor: treeRow.contentGlowColor", view)
         self.assertIn("z: -1", view)
@@ -305,15 +318,18 @@ class ForestLauncherContract(unittest.TestCase):
                 self.assertTrue((ROOT / "assets/forest" / asset).is_file())
         self.assertIn("readonly property bool chatHostTrusted: false", view)
         self.assertIn("readonly property var activeChatSessions: []", view)
-        self.assertIn("source: Qt.resolvedUrl(root.activeTree.iconPath)", view)
+        heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
+        self.assertIn("source: Qt.resolvedUrl(root.activeTree.iconPath)", heading)
 
     def test_spiritual_tree_glow_is_independent_of_icon_glow(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
-        tree_block = view.split("id: treeRow", 1)[1].split(
-            "onLeftClicked: root.selectedTreeIndex = index", 1)[0]
-        glyph_block = view.split("id: treeGlyphGlow", 1)[1].split(
+        nav = (ROOT / "widgets/ForestNavigationRail.qml").read_text()
+        heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
+        tree_block = nav.split("id: treeRow", 1)[1].split(
+            "onLeftClicked: nav.selectionRequested(index)", 1)[0]
+        glyph_block = nav.split("id: treeGlyphGlow", 1)[1].split(
             "id: treeName", 1)[0]
-        name_block = view.split("id: treeNameGlow", 1)[1].split(
+        name_block = nav.split("id: treeNameGlow", 1)[1].split(
             "GohuText {", 1)[0]
         self.assertIn("readonly property color resolvedIconGlowColor:", tree_block)
         self.assertIn("treeRow.open || treeRow.pressed || treeRow.hovered", tree_block)
@@ -329,8 +345,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("id: treeGradientBorder", tree_block)
         # Chat title keeps its own Tree spiritual channel rather than
         # inheriting the selected button's magenta open state.
-        self.assertIn("preferredGlowColor: root.activeTree.spiritualIdleGlowColor", view)
-        self.assertIn("preferredGlowColor: root.activeTree.iconIdleGlowColor", view)
+        self.assertIn("preferredGlowColor: root.activeTree.spiritualIdleGlowColor", heading)
+        self.assertIn("preferredGlowColor: root.activeTree.iconIdleGlowColor", heading)
         self.assertNotIn("chromeIdleGlowColor", view)
         self.assertNotIn("modelData.idleGlowColor", view)
 
@@ -403,7 +419,9 @@ class ForestLauncherContract(unittest.TestCase):
         heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
         self.assertIn("ForestConversationHeading {", view)
         self.assertIn("activeTree: root.activeTree", view)
-        view += "\n" + heading
+        nav = (ROOT / "widgets/ForestNavigationRail.qml").read_text()
+        self.assertIn("ForestNavigationRail {", view)
+        view += "\n" + heading + "\n" + nav
         ring = (ROOT / "widgets/ForestCornerGradientBorder.qml").read_text()
         name = (ROOT / "widgets/ForestGradientName.qml").read_text()
 
@@ -456,7 +474,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("Process {", ring)
         self.assertNotIn("ShaderEffect {", ring)
         self.assertIn("border.width: 0", view)
-        self.assertIn("open: index === root.selectedTreeIndex", view)
+        self.assertIn("open: index === nav.selectedIndex", nav)
         # All energized states are solid ink; open has precedence over
         # hover/press and must retain yellow fill, magenta ink and glow.
         dock = (ROOT / "components/DockButton.qml").read_text()
@@ -576,8 +594,9 @@ class ForestLauncherContract(unittest.TestCase):
         cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
         self.assertIn("ForestWidgets.ForestConversationHeading {", cherry)
         self.assertIn("surfaceLabel:root.surface", cherry)
-        self.assertIn("id: treeSelectorRepeater", view)
-        self.assertIn("treeSelectorRepeater.itemAt(selectedTreeIndex)", view)
+        nav = (ROOT / "widgets/ForestNavigationRail.qml").read_text()
+        self.assertIn("id: treeSelectorRepeater", nav)
+        self.assertIn("treeColumn.selectorRepeater.itemAt(selectedTreeIndex)", view)
         self.assertIn("id: chatHeadingGlow", view)
         self.assertIn("safeSource: chatHeading", view)
         self.assertIn("foregroundColor: chatHeading.baseColor", view)
@@ -790,9 +809,10 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("&& (slider.numericMode || slider.showIndexReadout)", selector)
         self.assertNotIn("handleGradientEnabled: true", git)
         self.assertNotIn("handleGradientEnabled: true", hospital)
-        self.assertEqual(view.count("ForestCornerGradientBorder {"), 3)
+        nav = (ROOT / "widgets/ForestNavigationRail.qml").read_text()
+        self.assertEqual(view.count("ForestCornerGradientBorder {") + nav.count("ForestCornerGradientBorder {"), 3)
         heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
-        self.assertEqual(view.count("ForestGradientName {") + heading.count("ForestGradientName {"), 5)
+        self.assertEqual(view.count("ForestGradientName {") + heading.count("ForestGradientName {") + nav.count("ForestGradientName {"), 5)
         self.assertIn('gradientAccentColor: "#C7482F", gradientTopRight: false',
                       view)
 

@@ -67,5 +67,46 @@ class IsolationTests(unittest.TestCase):
             self.assertNotEqual(child.reap(child.final_ns), 0)
 
 
+    def test_exact_readonly_mounts_and_nested_refusal(self):
+        raw = (b"21 1 8:1 / / ro - ext4 /dev/root rw\n"
+               b"22 21 8:2 /original/runtime /forest/runtime ro - ext4 /dev/data rw\n"
+               b"23 21 8:2 /original/models /forest/models ro - ext4 /dev/data rw\n")
+        mounts = spirit._mount_records(raw)
+        spirit._readonly_view(mounts, b"/", 21, no_children=False)
+        spirit._readonly_view(mounts, b"/forest/runtime", 22, no_children=True)
+        spirit._readonly_view(mounts, b"/forest/models", 23, no_children=True)
+        with self.assertRaises(Hold):
+            spirit._readonly_view(mounts, b"/forest/runtime", 23, no_children=True)
+        for changed in (
+                raw.replace(b"/forest/runtime ro", b"/forest/runtime rw"),
+                raw + b"24 22 0:1 / /forest/runtime/lib rw - tmpfs tmpfs rw\n",
+                raw + b"24 22 0:1 / /forest/runtime ro - tmpfs tmpfs ro\n"):
+            with self.assertRaises(Hold):
+                spirit._readonly_view(spirit._mount_records(changed),
+                                      b"/forest/runtime", 22, no_children=True)
+        with self.assertRaises(Hold):
+            spirit._mount_records(raw + raw)
+        self.assertEqual(spirit._mount_path(b"/hello\\040world"), b"/hello world")
+        with self.assertRaises(Hold):
+            spirit._mount_path(b"/hello\\000world")
+
+    def test_actual_pinned_directory_identity_and_mount_id(self):
+        # Actual kernel FD identity readback, no mount creation or claim
+        # that the test runner is isolated or readonly.
+        with ExitStack() as stack:
+            root = os.open("/", spirit._DIR)
+            stack.callback(os.close, root)
+            original = os.open("/tmp", spirit._DIR)
+            stack.callback(os.close, original)
+            actual = spirit._open_input(root, spirit._input_path("/tmp"), stack)
+            spirit._same_directory(actual, original)
+            self.assertEqual(spirit._mount_id(actual), spirit._mount_id(original))
+            with self.assertRaisesRegex(Hold, "SPIRIT_INPUT_REPLACED"):
+                spirit._same_directory(actual, root)
+            for path in ("/", "/tmp/../etc", "/tmp//x", "tmp", "/tmp/./x"):
+                with self.assertRaises(Hold):
+                    spirit._input_path(path)
+
+
 if __name__ == "__main__":
     unittest.main()

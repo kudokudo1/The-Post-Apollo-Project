@@ -668,7 +668,7 @@ PanelWindow {
                     enabled: !root.fixtureOnly
                     anchors.verticalCenter: parent.verticalCenter
                     workshopOpen: root.workshopOpen
-                    onToggleRequested: root.workshopOpen = !root.workshopOpen
+                    onWorkshopToggleRequested: root.workshopOpen = !root.workshopOpen
                 }
                 DiagnosticsDockButton {
                     id: forestDiagnosticsButton

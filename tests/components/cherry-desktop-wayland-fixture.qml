@@ -18,6 +18,7 @@ ShellRoot {
     property int preferenceEdits: 0
     property int preferenceSaves: 0
     property int preferenceLoads: 0
+    property bool revokeSpokenObservation: false
     property var preferenceTrees: ({
         CHERRY:{small:"",big:"",form:"AUTO",reasoning:0},
         MAPLE:{small:"",big:"",form:"AUTO",reasoning:3},
@@ -34,6 +35,12 @@ ShellRoot {
     QtObject {
         id: preferenceEndpoint
         property var cherryPreferenceObservation: null
+        function verifyCherrySpokenReplyPreference(obs,revision,verify) {
+            if (obs!==cherryPreferenceObservation || revision!==obs.revision
+                    || obs.trees.CHERRY.spokenReplies!==true) return false;
+            if (fixture.revokeSpokenObservation) cherryPreferenceObservation=null;
+            return verify(obs,revision)===true;
+        }
         function verifyCherryPreference(obs,revision,tree,action,verify) {
             return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
                 && tree==="CHERRY" && obs.actions.includes(action)
@@ -127,6 +134,27 @@ ShellRoot {
                     check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldPreviewBound,"attached owner prevents view switch");
                     check(fixture.recipient.allowedActions.length===0 && !fixture.recipient.request("MIC",fixture.recipient.viewLease,"CHAT")
                         && !cherry.tomographVoiceBusy && fixture.submits===0,"no physical audio grant");
+                    const liveLease=fixture.recipient.viewLease;
+                    const currentPreference=()=>cherry.verifyHeldSpokenReplyPreference(
+                        fixture.owner,liveLease,"desktop-session",fixture.recipient,1);
+                    check(!currentPreference(),"missing preference owner is silent");
+                    cherry.preferenceOwner=preferenceEndpoint;
+                    fixture.recipient.allowedActions=["TALK"];
+                    preferenceEndpoint.cherryPreferenceObservation=fixture.preferenceSnapshot(3,["FORM"]);
+                    check(!currentPreference(),"v1 missing preference is silent");
+                    const spokenTrees=JSON.parse(JSON.stringify(fixture.preferenceTrees));
+                    spokenTrees.CHERRY.spokenReplies=true;
+                    preferenceEndpoint.cherryPreferenceObservation=Object.freeze({revision:3,trees:spokenTrees,
+                        inventoryStatus:"NOT_CHECKED",models:[],actions:[]});
+                    check(currentPreference(),"read-only preference verified independently of settings actions");
+                    check(!cherry.verifyHeldSpokenReplyPreference(fixture.observer,liveLease,"desktop-session",fixture.recipient,1)
+                        && !cherry.verifyHeldSpokenReplyPreference(fixture.owner,liveLease,"foreign",fixture.recipient,1),
+                        "foreign owner or session cannot read preference");
+                    fixture.revokeSpokenObservation=true;
+                    check(!currentPreference(),"changed observation during verification is silent");
+                    fixture.revokeSpokenObservation=false;
+                    cherry.preferenceOwner=null;
+                    fixture.recipient.allowedActions=[];
                     const reviewCapture=fixture.recipient.captureEditorSelection();
                     const reviewPanel=fixture.recipient.transcriptReviewPanel;
                     check(!!reviewCapture && !!reviewPanel

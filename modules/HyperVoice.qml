@@ -131,6 +131,35 @@ Scope {
         }
         return detached;
     }
+    // Read-only preference check. Never use the settings mutation grant
+    // or preference storage as an audio or settlement authority.
+    function verifyHeldSpokenReplyPreference(owner,lease,session,view,token) {
+        const source=preferenceOwner, observation=source ? source.cherryPreferenceObservation : null;
+        if (!source || !observation || typeof source.verifyCherrySpokenReplyPreference!=="function"
+                || !Number.isSafeInteger(token) || token<=0
+                || !Number.isSafeInteger(observation.revision) || observation.revision<0
+                || !observation.trees || !observation.trees.CHERRY
+                || observation.trees.CHERRY.spokenReplies!==true) return false;
+        const revision=observation.revision;
+        function current() {
+            return root.preferenceOwner===source && source.cherryPreferenceObservation===observation
+                && observation.revision===revision && observation.trees.CHERRY.spokenReplies===true
+                && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
+                && !root.heldPreviewDetaching && !root.heldPreviewDetachUnknown
+                && owner===root.heldPreviewOwner && lease===root.heldPreviewLease
+                && !!view && view===compactPreviewLoader.item && view.visible
+                && view.surface==="CHAT" && view.inputReady && view.viewLease===lease
+                && compactAudioBinding.boundOwner===owner && compactAudioBinding.boundLease===lease
+                && compactAudioBinding.boundView===view && compactAudioBinding.sessionId===session
+                && compactAudioBinding.permitted("CHAT",view.currentRevision(),"TALK");
+        }
+        if (!current()) return false;
+        try {
+            return source.verifyCherrySpokenReplyPreference(observation,revision,function(o,r) {
+                return o===observation && r===revision && current();
+            })===true && current();
+        } catch (_) { return false; }
+    }
     readonly property bool previewSwitchIdle: !voiceSession.active
         && !voiceSession.blocked && !voiceInput.busy && !reviewedTranscript
         && !speech.busy && !speech.workerOutstanding && !speech.retirementUnknown
@@ -365,6 +394,9 @@ Scope {
         id: compactAudioBinding
         coordinator: compactAudioCoordinator
         surfaceView: compactPreviewLoader.item
+        spokenReplyPreference: function(o,l,s,v,t) {
+            return root.verifyHeldSpokenReplyPreference(o,l,s,v,t);
+        }
     }
 
     ForestUI.CherryPreferenceBinding {

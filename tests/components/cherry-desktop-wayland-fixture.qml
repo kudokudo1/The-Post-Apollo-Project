@@ -96,7 +96,7 @@ ShellRoot {
         function check(ok,msg) { if(!ok) throw Error(msg); }
         onTriggered: {
             try {
-                if(++ticks>60) throw Error("bounded desktop deadline");
+                if(++ticks>175) throw Error("bounded desktop deadline");
                 if(!cherry.screen) return;
                 switch(phase) {
                 case 0:
@@ -104,7 +104,8 @@ ShellRoot {
                     check(cherry.toggle(),"open original reader");
                     break;
                 case 1:
-                    check(cherry.legacyReaderPresented && !cherry.heldPreviewMounted,"original reader mounted");
+                    check(cherry.legacyReaderPresented && !cherry.heldPreviewMounted
+                        && cherry.legacyTransportMounted && cherry.legacyTransportFits,"original reader and CRT transport mounted");
                     check(!cherry.selectHeldCompactPreview(true),"no closed-selector swap while open");
                     cherry.reviewedTranscript="held pending review";
                     check(!cherry.requestVisiblePreviewMode(true)&&!cherry.heldCompactPreview,"pending review cannot be discarded by preview");
@@ -356,7 +357,67 @@ ShellRoot {
                         && !fixture.recipient.requestLocalReader(fixture.localReadCapture,"READ")
                         && fixture.submits===0 && fixture.stops===0,"stop retired and stale surface refused");
                     console.info("CHERRY_LOCAL_READER_PASS");
+                    phase=17; return;
+                case 17:
+                    check(fixture.recipient.selectSurface("VOICE")
+                        && fixture.recipient.edit("Cherry reads the local audio passage. ".repeat(20)),"seekable preview draft");
                     break;
+                case 18:
+                    if (!fixture.recipient.localTransportMounted) return;
+                    check(fixture.recipient.localTransportFits,"compact CRT deck fits the existing chassis");
+                    fixture.localReadCapture=cherry.captureDeck(fixture.recipient,"START");
+                    check(fixture.recipient.edit("A new local passage. ".repeat(30))
+                        && !cherry.requestDeck(fixture.recipient,fixture.localReadCapture),"stale deck draft refused");
+                    check(cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"START")),
+                        "seekable preview playback through original owner");
+                    break;
+                case 19:
+                    if (cherry.tomographVoiceState==="FAILED") throw Error("preview speech failed");
+                    if (cherry.tomographVoiceState!=="SPEAKING") return;
+                    if (!cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"PAUSE"))) return;
+                    break;
+                case 20:
+                    if (cherry.tomographVoiceState!=="PAUSED") return;
+                    check(cherry.tomographVoiceBusy && !cherry.requestVisiblePreviewMode(false),
+                        "pause retains custody");
+                    if (!cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"FORWARD"))) return;
+                    break;
+                case 21:
+                    if (!cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"PLAY"))) return;
+                    break;
+                case 22:
+                    check(fixture.recipient.selectSurface("CHAT"),"leave VOICE while playback is owned");
+                    break;
+                case 23:
+                    if (cherry.tomographVoiceBusy || cherry.localReaderCustody) return;
+                    check(cherry.tomographVoiceState==="IDLE"
+                        && !cherry.requestDeck(fixture.recipient,fixture.localReadCapture)
+                        && cherry.requestVisiblePreviewMode(false),"preview playback retired before switch");
+                    break;
+                case 24:
+                    if (!cherry.legacyTransportMounted) return;
+                    check(cherry.legacyTransportFits,"normal deck fits existing chassis");
+                    cherry.legacyDraftEditor.text="Cherry reads the original local audio passage. ".repeat(20);
+                    check(cherry.requestDeck(null,cherry.captureDeck(null,"START")),"normal deck playback");
+                    break;
+                case 25:
+                    if (cherry.tomographVoiceState==="FAILED") throw Error("normal speech failed");
+                    if (cherry.tomographVoiceState!=="SPEAKING") return;
+                    if (!cherry.requestDeck(null,cherry.captureDeck(null,"PAUSE"))) return;
+                    break;
+                case 26:
+                    if (cherry.tomographVoiceState!=="PAUSED") return;
+                    check(cherry.requestDeck(null,cherry.captureDeck(null,"STOP")),"normal deck stop");
+                    break;
+                case 27:
+                    if (cherry.tomographVoiceBusy) return;
+                    check(cherry.tomographVoiceState==="IDLE" && cherry.requestVisiblePreviewMode(true),
+                        "normal deck retired before switching");
+                    console.info("CHERRY_CRT_TRANSPORT_PASS");
+                    break;
+                case 28:
+                    if (!cherry.heldPreviewMounted) return;
+                    phase=15; return;
                 case 15:
                     check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true),"fresh owner mount");
                     // Deliberate refusal at the original client boundary,

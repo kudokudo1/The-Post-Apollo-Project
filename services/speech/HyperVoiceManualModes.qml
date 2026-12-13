@@ -62,6 +62,12 @@ Scope {
         if (authorized!==true || !current(candidateOwner,candidateLease)) return false;
         if (mode==="READ") {
             if (action==="STOP") return lockedSpeech.endSession();
+            if (action==="READ_SEEKABLE") {
+                if (lockedInput.busy || lockedSpeech.busy || lockedSpeech.workerOutstanding
+                        || lockedSpeech.retirementUnknown || typeof lockedSpeech.speakSeekable!=="function")
+                    return false;
+                return lockedSpeech.speakSeekable(text);
+            }
             if (action!=="READ" || lockedInput.busy || lockedSpeech.busy
                     || lockedSpeech.retirementUnknown || (lockedSpeech.workerOutstanding&&!lockedSpeech.warm)
                     || typeof text!=="string" || !text.trim() || text.length>65536

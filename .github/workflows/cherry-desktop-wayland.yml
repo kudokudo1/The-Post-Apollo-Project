@@ -7,6 +7,11 @@ on:
       - 'components/WindowPanelFrame.qml'
       - 'components/WidgetChrome.qml'
       - 'components/qmldir'
+      - 'components/DeckButton.qml'
+      - 'components/MediaTransportGlyph.qml'
+      - 'services/speech/HyperVoice*.qml'
+      - 'scripts/hypervoice-seekable-read.py'
+      - 'tests/components/hypervoice-seekable-null-entry.py'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
       - 'tests/components/cherry-desktop-wayland-fixture.qml'
       - 'tests/components/test_cherry_desktop_wayland.py'
@@ -27,10 +32,10 @@ jobs:
         run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtbase-gui qt6-qtwayland qt6-qtsvg sway python3 git coreutils findutils diffutils shadow-utils util-linux libcap
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtbase-gui qt6-qtwayland qt6-qtsvg sway python3 git coreutils findutils diffutils shadow-utils util-linux libcap espeak-ng mpv
           useradd --create-home --shell /bin/sh cherry-preview-ci
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Actual desktop Cherry without audio or inference
+      - name: Actual desktop Cherry with null-output audio transport, no inference
         run: runuser -u cherry-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true python3 -B "$GITHUB_WORKSPACE/tests/components/test_cherry_desktop_wayland.py"

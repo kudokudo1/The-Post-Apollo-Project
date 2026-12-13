@@ -22,6 +22,10 @@ Scope {
         && (compactPreviewLoader.item.inputReady || !!compactPreviewLoader.item.viewLease
             || compactPreviewLoader.item.allowedActions.length > 0)
     readonly property bool legacyReaderPresented: legacyReaderBody.visible && legacyReaderBody.enabled
+    readonly property bool legacyTransportMounted: legacyTransport.status===Loader.Ready && legacyReaderPresented
+    readonly property bool legacyTransportFits: legacyTransportMounted
+        && legacyTransport.y+legacyTransport.height<=legacyReaderBody.height
+        && legacySpeechStatus.y+legacySpeechStatus.height<=legacyReaderBody.height
     // Held owner attachment only. The owner verifies the actual recipient
     // before subscribe; this mount never transfers another client's lease.
     // The shell supplies the existing ForestW preference owner. Settings
@@ -250,13 +254,83 @@ Scope {
                 || !view.visible || ticket.epoch!==view.surfaceEpoch) return false;
         if (action==="STOP_AUDIO")
             return localReaderCanStop && retireLocalReader();
-        if (action!=="READ" || !localReaderCanRead || capture.revision!==view.currentRevision()
+        if (["READ","READ_SEEKABLE"].indexOf(action)<0 || !localReaderCanRead || capture.revision!==view.currentRevision()
                 || capture.text!==view.currentText() || !capture.text.trim()) return false;
         localReaderCustody=ticket;
         const accepted=compactAudioCoordinator.routeSurface(ticket,ticket,
-            "cherry-local-reader","VOICE","READ",capture.text,true);
+            "cherry-local-reader","VOICE",action,capture.text,true);
         if (!compactAudioCoordinator.occupied) localReaderCustody=null;
         return accepted;
+    }
+    // The transport's presentation never owns another player. Each gesture
+    // captures the visible editor mount and the original playback run.
+    property bool seekableReaderPreferred: true
+    property var deckRun: null
+    readonly property var legacyDeckMount: menuOpen && !heldCompactPreview
+        ? Object.freeze({legacy:true}) : null
+    function deckMount(view) {
+        return view ? (view===compactPreviewLoader.item ? localReaderMount : null) : legacyDeckMount;
+    }
+    function deckCanStart(view, text) {
+        if (!deckMount(view) || typeof text!=="string" || !text.trim()
+                || text.indexOf("\u0000")>=0 || text.length>(seekableReaderPreferred?4096:65536)) return false;
+        if (view ? !localReaderCanRead : (voiceSession.active || voiceSession.blocked || voiceInput.busy
+                || speech.busy || speech.retirementUnknown || compactAudioCoordinator.occupied
+                || compactAudioCoordinator.held || (speech.workerOutstanding && !speech.warm))) return false;
+        return !seekableReaderPreferred || speech.engineSelectionReady;
+    }
+    function deckOwnsPlayback(view) {
+        const mount=deckMount(view);
+        return !!mount && !!deckRun && (view?deckRun.mount===mount:deckRun.mount.legacy===true)
+            && speech.seekableActive && (!view || (localReaderCustody===mount
+                && compactAudioCoordinator.current(mount,mount,"READ")));
+    }
+    function deckCanStop(view) {
+        return !!deckMount(view) && (view ? localReaderCanStop
+            : voiceSession.active ? !voiceSession.blocked && voiceSession.phase!=="CLOSING"
+                : (speech.busy || speech.warm) && speech.state!=="STOPPING");
+    }
+    function captureDeck(view,action,seconds) {
+        const mount=deckMount(view);
+        if (!mount) return null;
+        return Object.freeze({mount:mount,run:deckRun,action:action,seconds:seconds,
+            preferred:seekableReaderPreferred,revision:view?view.currentRevision():-1,
+            text:action==="START"?(view?view.currentText():legacyDraftEditor.text):""});
+    }
+    function requestDeck(view,capture) {
+        if (!capture || capture.mount!==deckMount(view) || capture.run!==deckRun
+                || capture.preferred!==seekableReaderPreferred) return false;
+        const action=capture.action;
+        if (action==="START") {
+            if (view && capture.revision!==view.currentRevision()
+                    || capture.text!==(view?view.currentText():legacyDraftEditor.text)
+                    || !deckCanStart(view,capture.text)) return false;
+            const prior=deckRun;
+            deckRun=Object.freeze({mount:capture.mount});
+            const accepted=view ? requestLocalReader(view,capture,seekableReaderPreferred?"READ_SEEKABLE":"READ")
+                : seekableReaderPreferred?speech.speakSeekable(capture.text):speech.speak(capture.text);
+            if (!accepted) deckRun=prior;
+            return accepted;
+        }
+        if (action==="STOP") {
+            if (!deckCanStop(view)) return false;
+            if (view) return retireLocalReader();
+            if (voiceSession.active) voiceSession.control("STOP", false);
+            else speech.stop();
+            return true;
+        }
+        if (action==="MODE") {
+            if (!speech.engineSelectionReady || voiceSession.active || voiceInput.busy
+                    || compactAudioCoordinator.occupied) return false;
+            seekableReaderPreferred=!seekableReaderPreferred;
+            return true;
+        }
+        if (!deckOwnsPlayback(view) || !speech.playbackReady) return false;
+        if (action==="REWIND" || action==="FORWARD")
+            return speech.requestPlayback("SEEK",speech.playbackPosition+(action==="REWIND"?-10:10));
+        if (action==="SEEK" && typeof capture.seconds==="number" && Number.isFinite(capture.seconds))
+            return speech.requestPlayback("SEEK",capture.seconds);
+        return ["PLAY","PAUSE"].indexOf(action)>=0 && speech.requestPlayback(action);
     }
     function retireLocalReader() {
         const ticket=localReaderCustody;
@@ -482,6 +556,7 @@ Scope {
     Connections {
         target: speech
         function onSpeechRetired(clean) {
+            root.deckRun=null;
             if (clean && root.localReaderCustody) root.retireLocalReader();
         }
     }
@@ -504,6 +579,110 @@ Scope {
                 && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
                 && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
                 && v.visible && v.surface==="SETTINGS";
+        }
+    }
+
+    // Both reader surfaces instantiate the same transport artwork and gesture
+    // routing. The compact loader supplies its exact visible recipient.
+    Component {
+        id: readerTransport
+        Rectangle {
+            id: deck
+            objectName: "cherryAudioTransport"
+            property var compactView: null
+            readonly property bool ownsPlayback: root.deckOwnsPlayback(compactView)
+            readonly property bool controlsReady: ownsPlayback && speech.playbackReady
+            readonly property bool paused: ownsPlayback && speech.playbackPaused
+            readonly property string draft: compactView?compactView.currentText():legacyDraftEditor.text
+            readonly property bool canStart: root.deckCanStart(compactView,draft)
+            readonly property bool canStop: root.deckCanStop(compactView)
+            readonly property real position: ownsPlayback?speech.playbackPosition:0
+            readonly property real duration: ownsPlayback?speech.playbackDuration:0
+            readonly property real keyScale: Math.max(0.15,Math.min(0.60,(width-24)/420))
+            implicitHeight: 28+62*keyScale
+            color: "#14041C"
+            border.color: Colors.cyan
+            border.width: 1
+            function stamp(seconds) {
+                const s=Math.max(0,Math.floor(seconds));
+                return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+            }
+            function capture(action,seconds) { return root.captureDeck(compactView,action,seconds); }
+            function perform(capture) { return root.requestDeck(compactView,capture); }
+            Rectangle {
+                id: timeline
+                x:4; y:4; width:Math.max(0,parent.width-8); height:20
+                color:"#0C0211"; border.color:"#2A1434"
+                GohuText {
+                    x:4; y:1; font.pixelSize:9; color:Colors.cyan
+                    text:deck.stamp(deck.position)
+                }
+                GohuText {
+                    anchors.right:parent.right; anchors.rightMargin:4; y:1
+                    font.pixelSize:9; color:Colors.cyan
+                    text:deck.duration>0?deck.stamp(deck.duration):"--:--"
+                }
+                ActionButton {
+                    anchors.horizontalCenter:parent.horizontalCenter
+                    y:1; width:76; height:11
+                    label:root.seekableReaderPreferred?"SEEKABLE":"DIRECT READ"
+                    labelPixelSize:8; accentColor:Colors.orange
+                    softGlowEnabled:false; contentGlowEnabled:false
+                    available:speech.engineSelectionReady && !voiceSession.active
+                        && !voiceInput.busy && !compactAudioCoordinator.occupied
+                    onLeftClicked: deck.perform(deck.capture("MODE"))
+                }
+                Rectangle {
+                    id: track
+                    x:4; y:14; width:Math.max(0,parent.width-8); height:3
+                    color:"#3D3746"
+                    Rectangle { width:parent.width*(deck.duration>0?Math.min(1,deck.position/deck.duration):0)
+                        height:parent.height; color:Colors.cyan }
+                    MouseArea {
+                        anchors.fill:parent; anchors.topMargin:-2; anchors.bottomMargin:-2
+                        enabled:deck.controlsReady && deck.duration>0
+                        property var captured:null
+                        onPressed: mouse => captured=deck.capture("SEEK",Math.max(0,Math.min(1,mouse.x/width))*deck.duration)
+                        onClicked: { deck.perform(captured); captured=null; }
+                        onCanceled: captured=null
+                    }
+                }
+            }
+            Row {
+                anchors.horizontalCenter:parent.horizontalCenter
+                y:26; spacing:4
+                Repeater {
+                    model:[{symbol:"rewind",action:"REWIND",name:"Rewind 10 seconds"},
+                           {symbol:"play",action:"PLAY",name:"Play or resume"},
+                           {symbol:"pause",action:"PAUSE",name:"Pause"},
+                           {symbol:"stop",action:"STOP",name:"Stop"},
+                           {symbol:"forward",action:"FORWARD",name:"Fast forward 10 seconds"}]
+                    DeckButton {
+                        required property var modelData
+                        objectName:"cherryTransport"+modelData.action
+                        uiScale:deck.keyScale
+                        accessibleLabel:modelData.name
+                        property var captured:null
+                        readonly property string action:modelData.action==="PLAY" && !deck.ownsPlayback
+                            ? "START":modelData.action
+                        available:action==="START"?deck.canStart
+                            :action==="STOP"?deck.canStop
+                            :deck.controlsReady && (action==="PLAY"?deck.paused
+                                :action==="PAUSE"?!deck.paused:true)
+                        artwork: MediaTransportGlyph {
+                            anchors.fill:parent
+                            symbol:modelData.symbol
+                            ink:modelData.symbol==="play"?Colors.green:Colors.white
+                        }
+                        onPressStateChanged: down => { if(down) captured=deck.capture(action); }
+                        onTriggered: {
+                            if (available) deck.perform(captured || deck.capture(action));
+                            captured=null;
+                        }
+                        onAvailableChanged: if(!available) captured=null
+                    }
+                }
+            }
         }
     }
 
@@ -597,9 +776,9 @@ Scope {
             widgetName: "CHERRY"
             widgetHeading: root.heldCompactPreview ? "CHERRY // MINI FOREST PREVIEW" : "CHERRY // HYPER VOICE"
             soulExplanation: root.heldCompactPreview
-                ? "Mini Forest is a visual preview. No audio or inference is granted. Preview drafts are temporary; EXIT PREVIEW restores the original reader."
+                ? "Mini Forest has local VOICE reading only; no conversational inference is granted. Preview drafts are temporary; EXIT PREVIEW restores the original reader."
                 : "READ starts local speech. TALK requests a Forest voice session. Closing ends TALK; standalone READ keeps its original STOP control. MINI FOREST opens the visual preview."
-            prismExplanation: "Magenta identifies Cherry. Orange READ or TALK requests speech or a conversation; red STOP cancels the active operation."
+            prismExplanation: "Magenta identifies Cherry. The CRT transport reads the editor locally; TALK is a separate conversation request. Red STOP cancels the active operation."
             currentSize: root.chassisLevel
             sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
             dimensionLocked: root.dimensionLocked
@@ -683,6 +862,7 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            localTransportComponent: readerTransport
                             localReaderObservation: root.localReaderMount
                             localReaderReadAvailable: root.localReaderCanRead
                             localReaderStopAvailable: root.localReaderCanStop
@@ -730,7 +910,7 @@ Scope {
                 Keys.onEscapePressed: {
                     if (!panel.dismissMenus()) root.requestClose(false);
                 }
-                spacing: 8
+                spacing: 5
 
                 Row {
                     width: parent.width
@@ -776,7 +956,7 @@ Scope {
 
                 Rectangle {
                     width: parent.width
-                    height: Math.max(60, parent.height - 205)
+                    height: Math.max(44, parent.height - (26+26+legacyTransport.height+30+18+18+6*legacyReaderBody.spacing))
                     color: Colors.dark
                     border.width: 1
                     border.color: legacyDraftEditor.activeFocus ? Colors.orange : Colors.cyan
@@ -807,11 +987,11 @@ Scope {
 
                 Row {
                     width: parent.width
-                    height: 34
+                    height: 26
                     spacing: 6
 
                     ActionButton {
-                        width: (parent.width - 18) / 4
+                        width: (parent.width - parent.spacing) / 2
                         height: parent.height
                         label: "PASTE"
                         accentColor: Colors.cyan
@@ -825,7 +1005,7 @@ Scope {
                         }
                     }
                     ActionButton {
-                        width: (parent.width - 18) / 4
+                        width: (parent.width - parent.spacing) / 2
                         height: parent.height
                         label: "CLEAR"
                         accentColor: Colors.cyan
@@ -833,28 +1013,13 @@ Scope {
                         available: legacyDraftEditor.length > 0 || !!root.reviewedTranscript
                         onLeftClicked: { legacyDraftEditor.clear(); root.reviewedTranscript = ""; }
                     }
-                    ActionButton {
-                        width: (parent.width - 18) / 4
-                        height: parent.height
-                        label: "READ"
-                        accentColor: Colors.orange
-                        acceptedButtons: Qt.LeftButton
-                        available: !voiceSession.active && !voiceInput.busy && !speech.busy && !speech.retirementUnknown && legacyDraftEditor.text.trim().length > 0
-                        onLeftClicked: speech.speak(legacyDraftEditor.text)
-                    }
-                    ActionButton {
-                        width: (parent.width - 18) / 4
-                        height: parent.height
-                        label: "STOP"
-                        accentColor: Colors.red
-                        acceptedButtons: Qt.LeftButton
-                        available: voiceSession.active ? !voiceSession.blocked && voiceSession.phase !== "CLOSING"
-                            : (speech.busy || speech.warm) && speech.state !== "STOPPING"
-                        onLeftClicked: {
-                            if (voiceSession.active) voiceSession.control("STOP", false);
-                            else speech.stop();
-                        }
-                    }
+                }
+                Loader {
+                    id:legacyTransport
+                    width:parent.width
+                    height:item?item.implicitHeight:65
+                    active:root.menuOpen && !root.heldCompactPreview
+                    sourceComponent:readerTransport
                 }
 
                 Row {
@@ -927,6 +1092,7 @@ Scope {
                 }
 
                 GohuText {
+                    id:legacySpeechStatus
                     width: parent.width
                     height: 18
                     text: !voiceSession.active && !root.voiceHostReady && !speech.busy && !speech.warm

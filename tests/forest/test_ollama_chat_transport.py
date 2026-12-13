@@ -24,6 +24,7 @@ def packet(content="", *, done=False, message=None, **extra):
 class FakeOllama(BaseHTTPRequestHandler):
     response_status = 200
     response_type = "application/x-ndjson"
+    response_length_extra = None
     lines = [packet("Hello", done=False), packet(" world", done=True)]
     observed: list[tuple[str, str, dict]] = []
     observed_bytes: list[bytes] = []
@@ -39,6 +40,9 @@ class FakeOllama(BaseHTTPRequestHandler):
         type(self).observed_bytes.append(body)
         self.send_response(type(self).response_status)
         self.send_header("Content-Type", type(self).response_type)
+        if type(self).response_length_extra is not None:
+            self.send_header("Content-Length", str(
+                sum(map(len, type(self).lines)) + type(self).response_length_extra))
         self.end_headers()
         try:
             for line in type(self).lines:
@@ -69,6 +73,7 @@ class TransportTests(unittest.TestCase):
     def setUp(self):
         FakeOllama.response_status = 200
         FakeOllama.response_type = "application/x-ndjson"
+        FakeOllama.response_length_extra = None
         FakeOllama.lines = [packet("Hello"), packet(" world", done=True)]
         FakeOllama.observed = []
         FakeOllama.observed_bytes = []
@@ -296,6 +301,57 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(events[-1]["event"], "DELTA")
         self.assertNotIn("COMPLETE", [e["event"] for e in events])
 
+    def test_done_refuses_any_trailing_response_body(self):
+        for extra in (packet("late"), packet("again", done=True), b"\n", b"x"):
+            FakeOllama.lines = [packet("original", done=True), extra]
+            events = []
+            with self.subTest(extra=extra), self.assertRaisesRegex(
+                    chat.ChatRefusal, "^OLLAMA_STREAM_AFTER_DONE$"):
+                events.extend(chat.stream_chat(model="qwen3:1.7b",
+                    messages=[{"role": "user", "content": "hi"}],
+                    endpoint=self.endpoint))
+            self.assertEqual([e["event"] for e in events], ["STARTED", "DELTA"])
+
+    def test_done_requires_complete_declared_content_length(self):
+        FakeOllama.lines = [packet("original", done=True)]
+        FakeOllama.response_length_extra = 1
+        with self.assertRaisesRegex(chat.ChatRefusal, "^OLLAMA_STREAM_TRUNCATED$"):
+            self.run_chat()
+        FakeOllama.response_length_extra = 0
+        self.assertEqual(self.run_chat()[-1]["event"], "COMPLETE")
+
+    def test_done_requires_chunked_termination(self):
+        class Chunked(FakeOllama):
+            protocol_version = "HTTP/1.1"
+            finish = False
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                data = packet("original", done=True)
+                self.wfile.write(("%x\r\n" % len(data)).encode() + data + b"\r\n")
+                if type(self).finish:
+                    self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+                self.close_connection = True
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Chunked)
+        serving = threading.Thread(target=server.serve_forever, daemon=True)
+        serving.start()
+        endpoint = "http://127.0.0.1:%d" % server.server_address[1]
+        try:
+            with self.assertRaises(chat.ChatRefusal):
+                self.run_chat(endpoint=endpoint)
+            Chunked.finish = True
+            self.assertEqual(self.run_chat(endpoint=endpoint)[-1]["event"], "COMPLETE")
+        finally:
+            server.shutdown()
+            server.server_close()
+            serving.join(2)
+
     def test_rejects_tool_call_even_when_server_ignores_disabled_tools(self):
         FakeOllama.lines = [packet(message={
             "role": "assistant", "content": "",
@@ -376,7 +432,7 @@ class TransportTests(unittest.TestCase):
             self.run_chat(cancel_event=True)
         self.assertEqual(FakeOllama.observed, [])
 
-    def _stalled_exchange(self, *, headers, cancel, owner_seconds=None):
+    def _stalled_exchange(self, *, headers, cancel, owner_seconds=None, done=False):
         reached = threading.Event()
         release = threading.Event()
         token = threading.Event()
@@ -391,8 +447,9 @@ class TransportTests(unittest.TestCase):
                         self.send_response(200)
                         self.send_header("Content-Type", "application/x-ndjson")
                         self.end_headers()
-                        self.wfile.write(packet("partial"))
-                        self.wfile.write(b'{"message":')
+                        self.wfile.write(packet("partial", done=done))
+                        if not done:
+                            self.wfile.write(b'{"message":')
                         self.wfile.flush()
                     reached.set()
                     release.wait(5)
@@ -451,6 +508,9 @@ class TransportTests(unittest.TestCase):
 
     def test_owner_deadline_interrupts_blocked_read(self):
         self._stalled_exchange(headers=True, cancel=False, owner_seconds=0.5)
+
+    def test_done_without_response_end_still_obeys_original_deadline(self):
+        self._stalled_exchange(headers=True, cancel=False, owner_seconds=0.5, done=True)
 
     def test_owner_deadline_cannot_extend_transport_ceiling(self):
         with patch.object(chat, "TOTAL_SECONDS", 0.5):

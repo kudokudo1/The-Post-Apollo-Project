@@ -332,6 +332,19 @@ def stream_chat(
                     check_interrupt()
                     if not fragments:
                         raise ChatRefusal("OLLAMA_EMPTY_RESPONSE")
+                    # A done marker is provisional until the HTTP response
+                    # body ends. Otherwise B3 could commit while a second
+                    # packet or an unfinished HTTP frame is still pending.
+                    # Read only one byte: any following body is a refusal.
+                    # The original watchdog and deadline remain active.
+                    trailing = response.read(1)
+                    check_interrupt()
+                    if trailing:
+                        raise ChatRefusal("OLLAMA_STREAM_AFTER_DONE")
+                    # HTTPResponse.read(amt) can return b"" at a premature
+                    # EOF without raising IncompleteRead for Content-Length.
+                    if response.length not in (None, 0):
+                        raise ChatRefusal("OLLAMA_STREAM_TRUNCATED")
                     complete = True
                     yield {
                         "event": "COMPLETE",

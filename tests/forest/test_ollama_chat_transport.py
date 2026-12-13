@@ -6,6 +6,7 @@ import io
 import json
 import sys
 import threading
+import time
 import unittest
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -375,7 +376,7 @@ class TransportTests(unittest.TestCase):
             self.run_chat(cancel_event=True)
         self.assertEqual(FakeOllama.observed, [])
 
-    def _stalled_exchange(self, *, headers, cancel):
+    def _stalled_exchange(self, *, headers, cancel, owner_seconds=None):
         reached = threading.Event()
         release = threading.Event()
         token = threading.Event()
@@ -405,10 +406,14 @@ class TransportTests(unittest.TestCase):
 
         def consume():
             try:
-                events.extend(chat.stream_chat(
-                    model="qwen3:1.7b", endpoint=endpoint,
-                    messages=[{"role": "user", "content": "public fixture"}],
-                    cancel_event=token))
+                args = dict(model="qwen3:1.7b", endpoint=endpoint,
+                            messages=[{"role": "user", "content": "public fixture"}])
+                owner = {}
+                if owner_seconds is not None:
+                    owner = dict(expected_request=chat.prepare_chat_request(**args),
+                                 owner_deadline_ns=time.monotonic_ns() +
+                                 int(owner_seconds * 1_000_000_000))
+                events.extend(chat.stream_chat(**args, cancel_event=token, **owner))
             except Exception as exc:
                 errors.append(exc)
 
@@ -443,6 +448,44 @@ class TransportTests(unittest.TestCase):
     def test_deadline_interrupts_blocked_read_before_socket_timeout(self):
         with patch.object(chat, "TOTAL_SECONDS", 0.5):
             self._stalled_exchange(headers=True, cancel=False)
+
+    def test_owner_deadline_interrupts_blocked_read(self):
+        self._stalled_exchange(headers=True, cancel=False, owner_seconds=0.5)
+
+    def test_owner_deadline_cannot_extend_transport_ceiling(self):
+        with patch.object(chat, "TOTAL_SECONDS", 0.5):
+            self._stalled_exchange(headers=True, cancel=False, owner_seconds=60)
+
+    def test_owner_deadline_rejects_expired_or_invalid_before_connect(self):
+        prepared = chat.prepare_chat_request(model="qwen3:1.7b",
+            messages=[{"role": "user", "content": "hi"}], endpoint=self.endpoint)
+        with patch.object(chat.http.client, "HTTPConnection",
+                          side_effect=AssertionError("network")):
+            for bad in (True, 0, -1, 1.0, 2**63, "100"):
+                with self.subTest(bad=bad), self.assertRaisesRegex(
+                        chat.ChatRefusal, "^INVALID_OWNER_DEADLINE$"):
+                    self.run_chat(expected_request=prepared, owner_deadline_ns=bad)
+            with self.assertRaisesRegex(chat.ChatRefusal, "^INVALID_OWNER_DEADLINE$"):
+                self.run_chat(owner_deadline_ns=time.monotonic_ns()+1_000_000_000)
+            with self.assertRaisesRegex(chat.ChatRefusal, "^OLLAMA_STREAM_DEADLINE$"):
+                self.run_chat(expected_request=prepared,
+                              owner_deadline_ns=time.monotonic_ns())
+        self.assertEqual(FakeOllama.observed, [])
+
+    def test_original_owner_deadline_is_rechecked_after_post_hook(self):
+        prepared = chat.prepare_chat_request(model="qwen3:1.7b",
+            messages=[{"role": "user", "content": "hi"}], endpoint=self.endpoint)
+        now = time.monotonic_ns()
+        deadline = now + 1_000_000_000
+        current = [now]
+        def expire(request):
+            self.assertEqual(request, prepared)
+            current[0] = deadline
+        with patch.object(chat.time, "monotonic_ns", side_effect=lambda: current[0]):
+            with self.assertRaisesRegex(chat.ChatRefusal, "^OLLAMA_STREAM_DEADLINE$"):
+                self.run_chat(expected_request=prepared, owner_deadline_ns=deadline,
+                              before_post=expire)
+        self.assertEqual(FakeOllama.observed, [])
 
     def test_cancel_after_delta_prevents_complete(self):
         token = threading.Event()

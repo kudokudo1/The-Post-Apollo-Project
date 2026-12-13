@@ -1,6 +1,9 @@
 // Real Runtime stdio parent controller. One child, one original submission.
 // Transport owner supplies write/retire and monotonic tick. No admission grant.
-function createController(io, events) {
+function createController(io, events, protocol=1) {
+    // Only the original mounting host selects a version before start.
+    // v2 remains a held negotiation/control path, not native admission.
+    if(protocol!==1&&protocol!==2)throw Error("PROTOCOL");
     const INPUT=32768, OUTPUT=100000, TOTAL=512000, ACTIONS=1024;
     // Slow native work must not spend the entire wire budget at the UI tick rate.
     // Initial poll remains immediate; repeated PENDING polls are paced.
@@ -88,7 +91,7 @@ function createController(io, events) {
         switch(op){
         case "HELLO":
             if(phase!=="HELLO"||identity!==null||!exact(r,["protocol","ownerId","sessionId","admission","nextTurnAllowed"])
-                ||r.protocol!==1||!token(r.ownerId)||r.sessionId!==null
+                ||r.protocol!==protocol||!token(r.ownerId)||r.sessionId!==null
                 ||r.admission!=="HOLD"||r.nextTurnAllowed!==false)return fail();
             identity=Object.freeze({protocol:r.protocol,ownerId:r.ownerId,
                 sessionId:null,admission:"HOLD",nextTurnAllowed:false});
@@ -113,6 +116,9 @@ function createController(io, events) {
             if(["HELD","REFUSED","UNKNOWN_HOLD"].includes(r)){
                 submission=r;phase="CLOSE";emit("submissionFinished",epoch,r);break;
             }
+            // No independently authenticated v2 acceptance producer exists.
+            // Never let an alleged positive receipt fall into the v1 parser.
+            if(protocol===2)return fail();
             if(!exact(r,["accepted","correlation"])||r.accepted!==true||!exact(r.correlation,["token"])||!token(r.correlation.token))return fail();
             corr=Object.freeze({token:r.correlation.token});phase="ACCEPTED";
             submission="ACCEPTED";
@@ -177,7 +183,7 @@ function createController(io, events) {
             return true;
         }catch(_){return fail();}finally{receiving=false;}
     }
-    function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="HELLO";return send("HELLO",{});}
+    function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="HELLO";return send("HELLO",protocol===2?{version:2}:{});}
     function tick(t){
         if(failed||phase==="NEW"||phase==="REAPED")return false;
         if(!checkTime(t))return false;
@@ -223,7 +229,10 @@ function createController(io, events) {
     }
     function submit(model,prompt,v){
         if(cleanupOnly||ending||phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
-        used=true;phase="BEGIN";return send("SUBMIT_BEGIN",{epoch,model,prompt})?"PENDING":"UNKNOWN_HOLD";
+        if(protocol===2&&(model!=="granite3.3:2b"||prompt!=="Reply with READY."))return "REFUSED";
+        used=true;phase="BEGIN";
+        const data=protocol===2?{epoch,model,prompt,expectedRevision:0,previousSettlementRef:null}:{epoch,model,prompt};
+        return send("SUBMIT_BEGIN",data)?"PENDING":"UNKNOWN_HOLD";
     }
     function attach(c){
         if(ending||phase!=="ACCEPTED"||c!==corr||cancelled||withdrawing)return false;

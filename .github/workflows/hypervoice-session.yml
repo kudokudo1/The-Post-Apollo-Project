@@ -1,0 +1,56 @@
+name: HyperVoice audio session bindings
+on:
+  pull_request:
+    paths:
+      - 'services/speech/HyperVoice*.qml'
+      - 'services/speech/HyperVoiceInteraction.js'
+      - 'tests/components/hypervoice-session-fixture.qml'
+      - '.github/workflows/hypervoice-session.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/speech/HyperVoice*.qml'
+      - 'services/speech/HyperVoiceInteraction.js'
+      - 'tests/components/hypervoice-session-fixture.qml'
+      - '.github/workflows/hypervoice-session.yml'
+permissions:
+  contents: read
+jobs:
+  audio-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native QML session witness without audio devices
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_LOGGING_RULES: 'qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          QS_DISABLE_FILE_WATCHER: '1'
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/services/speech"
+          cp services/speech/HyperVoiceInputService.qml services/speech/HyperVoiceService.qml services/speech/HyperVoiceSession.qml services/speech/HyperVoiceInteraction.js "$config/services/speech/"
+          sed 's|"../../services/speech"|"services/speech"|' tests/components/hypervoice-session-fixture.qml > "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q HYPERVOICE_SESSION_STARTED "$config/test.log"
+          /usr/bin/grep -q HYPERVOICE_SESSION_PASS "$config/test.log"
+          ! /usr/bin/grep -q HYPERVOICE_SESSION_FAIL "$config/test.log"

@@ -13,7 +13,7 @@ ShellRoot {
     function verify(o,t){
         const action=verificationHook.run;
         if(action){verificationHook.run=null;action();}
-        return o===ticket&&t==="cherry";
+        return o===ticket&&t==="CHERRY";
     }
     function check(ok,reason){if(!ok){failed=true;console.error("CHERRY_HISTORY_FAIL "+reason);}}
     function row(id,tree,title,state,rev,updated){
@@ -24,7 +24,7 @@ ShellRoot {
         UI.CherryHistoryPanel {
             id:history
             anchors.fill:parent
-            treeKey:"cherry"
+            treeKey:"CHERRY"
             verifyObservation:(o,t)=>root.verify(o,t)
             onConversationRequested:(o,id,rev)=>{
                 root.check(o===root.ticket&&id==="a"&&rev===2,"exact history intent");
@@ -37,7 +37,7 @@ ShellRoot {
         Forest.ForestChatList {
             id:defaultRail
             anchors.fill:parent
-            treeKey:"cherry"
+            treeKey:"CHERRY"
             hostConnected:true
             sessions:history.records
             onSessionRequested:(id,rev)=>root.check(false,"default Forest must not emit selection")
@@ -46,10 +46,10 @@ ShellRoot {
     Timer {
         interval:200;running:true;repeat:false
         onTriggered:{
-            history.records=[root.row("a","cherry","First conversation","OPEN",2,2),
-                root.row("b","cherry","Other conversation","OPEN",4,3),
-                root.row("c","maple","Foreign conversation","OPEN",2,4),
-                root.row("d","cherry","Archived conversation","ARCHIVED",1,5)];
+            history.records=[root.row("a","CHERRY","First conversation","OPEN",2,2),
+                root.row("b","CHERRY","Other conversation","OPEN",4,3),
+                root.row("c","MAPLE","Foreign conversation","OPEN",2,4),
+                root.row("d","CHERRY","Archived conversation","ARCHIVED",1,5)];
             root.check(history.matchingSessions.length===0&&!history.requestOpen("a",2),"default held");
             root.check(defaultRail.matchingSessions.length===2&&defaultRail.matchingSessions===defaultRail.visibleSessions&&
                 !defaultRail.requestSession("a",2),"default Forest unfiltered and read-only");
@@ -68,9 +68,9 @@ ShellRoot {
             root.verificationHook.run=()=>{history.observation={id:"replacement"};};
             root.check(!history.requestOpen("a",2)&&root.requests===1,"reentrant observation replacement refused");
             history.observation=root.ticket;history.observationCurrent=true;
-            history.treeKey="maple";
+            history.treeKey="MAPLE";
             root.check(!history.current()&&history.matchingSessions.length===0&&!history.requestOpen("c",2),"foreign tree refused");
-            history.treeKey="cherry";
+            history.treeKey="CHERRY";
             history.observationCurrent=false;
             history.observation={id:"held-observation"};history.observationCurrent=true;
             root.check(history.matchingSessions.length===0,"copied observation refused");

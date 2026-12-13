@@ -18,7 +18,7 @@ Item {
     property double historyEpoch:0
     function current() {
         const captured=observation, tree=treeKey, source=records, verifier=verifyObservation, epoch=historyEpoch;
-        if(!visible||!observationCurrent||!captured||tree!=="cherry"||typeof verifier!=="function")return false;
+        if(!visible||!observationCurrent||!captured||tree!=="CHERRY"||typeof verifier!=="function")return false;
         let allowed=false;
         try{allowed=verifier(captured,tree)===true;}catch(_){}
         return allowed&&visible&&observationCurrent&&observation===captured

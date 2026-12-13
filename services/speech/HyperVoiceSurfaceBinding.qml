@@ -34,6 +34,25 @@ Scope {
         }
         return true;
     }
+    // Convenience for the existing shared-owner facade. The mounting host
+    // still verifies that this session/subscription belongs to this view.
+    // Operation readiness/read() is never a substitute for input custody.
+    function bindSharedOwner(owner,subscription,lease,session,resolve,authorized) {
+        if (authorized!==true || !owner || !owner.client || !subscription
+                || !lease || lease.subscription!==subscription || !surfaceView
+                || surfaceView.conversationClient.ownerClient!==owner.client
+                || surfaceView.conversationClient.subscription!==subscription
+                || typeof owner.client.verifyLease!=="function"
+                || typeof owner.client.verifyDraft!=="function") return false;
+        const client=owner.client;
+        return bind(owner,lease,session,function(o,l,s,v,surface,revision,action) {
+            return o===owner && l===lease && s===session && owner.client===client
+                && v.conversationClient.ownerClient===client
+                && v.conversationClient.subscription===subscription
+                && client.verifyLease(subscription,l)===true
+                && client.verifyDraft(subscription,l,revision)===true;
+        },resolve);
+    }
     function matches(surface,revision) {
         return bound && boundCoordinator===coordinator && boundView===surfaceView
             && !!boundView && boundView.visible && boundView.inputReady

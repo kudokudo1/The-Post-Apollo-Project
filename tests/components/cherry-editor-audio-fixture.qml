@@ -163,6 +163,14 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const modelButton=findNamed(cherry,"cherryModelPickerButton");
+                check(!!modelButton && !modelButton.open,"original shared model picker closed");
+                modelButton.leftClicked(null);
+                check(cherry.surface==="SETTINGS" && modelButton.open
+                    && !cherry.settingsPanel.ready,"picker opens existing held settings without granting access");
+                modelButton.leftClicked(null);
+                check(cherry.surface==="CHAT" && !modelButton.open
+                    && !input.busy && sends===0,"picker returns to chat without dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");
                 check(!!heldMic && !heldMic.backendReady && !heldMic.available,
                     "shared microphone is held by default");

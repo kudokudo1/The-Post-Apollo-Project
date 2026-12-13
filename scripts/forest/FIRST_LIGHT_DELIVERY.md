@@ -202,3 +202,21 @@ canonicalize the original token object; no blocking QML wait. Future
 admitted path still needs provider scope and original authority, bounded
 native snapshots, full lifetime cleanup, and real STOP qualification.
 No real inference, shared service changes, or workstation execution.
+
+### Pending SEND cancellation (Cherry integration)
+
+While SUBMIT_BEGIN remains outstanding, SUBMIT_CANCEL(epoch) on the
+control thread returns CANCEL_REQUESTED for the exact original epoch
+(or REFUSED for foreign/no pending submission). This is a sticky local
+cancellation latch, not STOP_LATCHED, a provider receipt or permission.
+The parent must suppress acceptance/render and retain the exact draft
+immediately on its cancellation gesture, including a crossing reply.
+Continue SUBMIT_POLL: PENDING until original submit and owner-thread
+close finish; then UNKNOWN_HOLD and child exits. No attachment or STEP
+is allowed during this retirement. A late acceptance never escapes
+through the poll after the latch. Reap the exact child; on timeout or
+loss retain UNKNOWN_HOLD, no automatic retry, no claim of provider
+quiescence. This does not interrupt arbitrary blocked preflight itself:
+parent deadlines and future native provider containment still required.
+After acceptance has already been polled, use original correlation STOP
+or WITHDRAW instead. Same child and original worker; no new sender.

@@ -215,4 +215,25 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
         assert.equal(f.sent.filter(x=>x.op==="STOP").length,1);
     }
 }
-console.log("22 Runtime parent controller cases PASS");
+{
+    for(const ready of [false,true]){
+        const f=fixture();assert.equal(f.c.observe(1),"PENDING");
+        if(ready)assert.equal(f.reply(true),true);
+        assert.equal(f.c.observe(null),"PENDING");
+        assert.equal(f.c.state().ending,true);
+        assert.equal(f.c.observe(2),"REFUSED");
+        assert.equal(f.c.submit("model","draft",1),"REFUSED");
+        if(!ready){
+            assert.equal(f.reply(true),true);
+            assert.equal(f.events.some(e=>e[0]==="observed"),false);
+        }
+        f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+        assert.equal(f.reply("UNKNOWN_HOLD"),true);
+        assert.equal(f.c.exit(0,true),true);
+        assert.equal(f.c.retirement().epoch,1);
+        assert.equal(f.c.retirement().submission,null);
+        assert.equal(f.c.retirement().nextTurnAllowed,false);
+        assert.equal(f.retired(),0);
+    }
+}
+console.log("24 Runtime parent controller cases PASS");

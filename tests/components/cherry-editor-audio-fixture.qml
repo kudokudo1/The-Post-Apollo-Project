@@ -228,6 +228,30 @@ ShellRoot {
                 ownerPermitsAudio=false;
                 check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted && !player.busy,"owner refusal");
                 ownerPermitsAudio=true;
+                const originalResolver=mount.replyResolver;
+                mount.replyResolver=function(ref,o,l,s) {
+                    mount.replyResolver=originalResolver;
+                    return "stale replaced resolver";
+                };
+                check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted
+                    && !player.busy && !audioCoordinator.occupied,"resolver replacement during read refuses playback");
+                mount.replyResolver=function(ref,o,l,s) {
+                    mount.notifyReviewAuthorityChanged(fixture.owner);
+                    return "stale authority";
+                };
+                check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted
+                    && !player.busy && !audioCoordinator.occupied,"authority invalidation during read refuses playback");
+                mount.replyResolver=originalResolver;
+                // Revoke at the actual audio acquisition boundary, after a
+                // valid text resolution but before the player can receive it.
+                const revokeDuringAcquire=function() {
+                    if(audioCoordinator.occupied) fixture.ownerPermitsAudio=false;
+                };
+                audioCoordinator.occupiedChanged.connect(revokeDuringAcquire);
+                check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted
+                    && !player.busy && !audioCoordinator.occupied,"acquisition boundary rechecks recipient");
+                audioCoordinator.occupiedChanged.disconnect(revokeDuringAcquire);
+                ownerPermitsAudio=true;
                 check(cherry.requestReply(replyCapture,fixtureReply) && mount.lastAccepted
                     && player.lastRead==="exact synthetic reply" && sends===0,"dedicated exact reply, synthetic resolver only");
                 gesture("STOP_AUDIO"); player.retire();

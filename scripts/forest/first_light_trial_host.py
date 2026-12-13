@@ -15,6 +15,8 @@ import uuid
 from dataclasses import dataclass
 
 from context_first_tree_m2 import SessionContextRef
+from local_terminal_outbox_b4f import bootstrap_local_terminal_outbox_synthetic, OutboxRefusal
+from recovery_outbox_expectation_b4g import ForestOutboxExpectationInspector
 from ollama_chat_transport import prepare_chat_request, stream_chat, ChatRefusal
 from runtime_events_r3 import OperationRef, RuntimeExchange
 from session_journal_v0 import ForestSessionJournal, MAX_BODY, bootstrap_synthetic
@@ -77,6 +79,9 @@ class _TrialSession:
         try:
             bootstrap_synthetic(self.db)
             bootstrap_attempts_synthetic(self.db)
+            self.terminal_outbox = test_journal is not None
+            if self.terminal_outbox:
+                bootstrap_local_terminal_outbox_synthetic(self.db)
             self.journal = ForestSessionJournal(self.db)
             self.session_id = self.journal.create_session(
                 OWNER, TREE, "First Light public trial", now_ms=self.tick()
@@ -291,7 +296,9 @@ class _SingleInputTrialHost:
         bridge = ForestTurnBridge(
             self._session.journal, clock_ms=self._tick,
             streamer=self._exact_stream,
-            first_light_prompt=PROMPT if first_light else None)
+            first_light_prompt=PROMPT if first_light else None,
+            synthetic_terminal_outbox=self._session.terminal_outbox,
+            synthetic_outbox_expectation_b4g=self._session.terminal_outbox)
         self._runtime = RuntimeExchange(
             bridge, self._operation,
             resolve_current_context=self._resolve_context,
@@ -405,6 +412,14 @@ class _SingleInputTrialHost:
                 or self._db.in_transaction):
             return "UNKNOWN_HOLD", None
         ref = self._operation.context_ref
+        if self._session.terminal_outbox:
+            try:
+                evidence = ForestOutboxExpectationInspector(self._session.journal).inspect(
+                    owner=OWNER, session_id=ref.session_id, attempt_id=self._attempt)
+            except OutboxRefusal:
+                return "UNKNOWN_HOLD", None
+            if evidence["recoveryClassification"] != "EXPECTED_EVENT_OBSERVED_LOCAL_ONLY":
+                return "UNKNOWN_HOLD", None
         row = self._db.execute(
             "SELECT status,reply_turn_id FROM forest_attempts_b3 "
             "WHERE attempt_id=? AND session_id=? AND user_turn_id=? "

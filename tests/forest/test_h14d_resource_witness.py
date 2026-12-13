@@ -1,10 +1,13 @@
 """Offline H14-D Heart resource tests; no Docker/kernel/host calls."""
 from dataclasses import replace
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, call
 from h14d_resource_witness import (
     CAP, GIB, QUOTA, MIN_HOST_MIB, Hold, Level, Sample, Reader, evaluate, preflight, preflight_outer, validate_prefix,
 )
+
+
+import h14d_resource_witness as witness
 
 
 class ResourceWitnessTests(unittest.TestCase):
@@ -397,6 +400,56 @@ class ReaderPinTests(unittest.TestCase):
                     self.assertEqual(read.call_count, 2)
             with self.assertRaisesRegex(Hold, "SCOPE_NOT_ACTIVE"):
                 reader.sample()
+
+
+
+class PreventiveSetupTests(unittest.TestCase):
+    def test_exact_fixed_writes_before_readback(self):
+        with patch.object(witness, "_empty_domain") as empty, \
+             patch.object(witness, "_write_control") as write, \
+             patch.object(witness, "_check_empty_limits") as check:
+            witness._configure_empty(19, (0, 3))
+            empty.assert_called_once_with(19)
+            self.assertEqual(write.call_args_list, [
+                call(19, "memory.max", b"6442450944"),
+                call(19, "memory.swap.max", b"0"),
+                call(19, "cpu.max", b"200000 100000"),
+                call(19, "cpuset.cpus", b"0,3"),
+                call(19, "pids.max", b"128"),
+                call(19, "memory.oom.group", b"1"),
+            ])
+            check.assert_called_once_with(19, (0, 3))
+
+    def test_existing_child_never_opened(self):
+        with patch.object(witness.os, "mkdir", side_effect=FileExistsError), \
+             patch.object(witness.os, "open") as opened:
+            with self.assertRaises(FileExistsError):
+                witness._fresh_child(19, "trial", None)
+            opened.assert_not_called()
+
+    def test_short_write_refuses_and_closes(self):
+        with patch.object(witness.os, "open", return_value=20), \
+             patch.object(witness.os, "write", return_value=0), \
+             patch.object(witness.os, "close") as close:
+            with self.assertRaisesRegex(Hold, "CONTROL_WRITE_SHORT"):
+                witness._write_control(19, "memory.max", b"1")
+            close.assert_called_once_with(20)
+
+    def test_shared_parent_refused_before_io(self):
+        parent = Reader("/system.slice/ollama.service", ((1, 10), (1, 11)), leaf=False)
+        with patch.object(parent, "_check") as check:
+            with self.assertRaisesRegex(Hold, "DEDICATED_PARENT_REQUIRED"):
+                with witness.prepare_retained_trial(parent, selected=(0, 1)):
+                    self.fail("adopted shared provider")
+            check.assert_not_called()
+
+    def test_readback_mismatch_refuses(self):
+        level = Level((1, 11), 0, CAP, "unlimited", QUOTA, ((0, 1),), 0,
+                      129, (0,) * 6)
+        with patch.object(witness, "_empty_domain"), \
+             patch.object(witness, "_level", return_value=level):
+            with self.assertRaisesRegex(Hold, "PREVENTIVE_LIMIT_READBACK"):
+                witness._check_empty_limits(19, (0, 1))
 
 
 if __name__ == "__main__":

@@ -129,3 +129,31 @@ reference and in the final audit. The exact floor is inclusive; 10239
 MiB or 8192 MiB with 2 GiB charged refuses. This conservative threshold
 can refuse otherwise feasible hosts and does not establish physical
 availability, demand, reservation or safety. No native invocation.
+
+## First Light preventive setup (targeted handoff #7674219710)
+
+Proposed single hosted route #7674286065. The existing Reader now has an
+explicit `prepare_retained_trial(parent, selected=...)` context manager.
+Runtime must independently create/own a fresh delegated
+`/system.slice/forest-first-light-<32 hex>.service` on the disposable VM,
+with a trusted supervisor in a sibling management subgroup, no direct
+parent processes, and cpu/cpuset/memory/pids enabled. It must hold an
+independently pinned parent Reader. Heart creates fresh trial/payload
+children, writes and reads exact preventive limits in both before any
+payload placement, including group OOM behavior, and holds both Reader
+lifetimes and the original outer cgroup.kill descriptor. The new helper
+does not adopt existing groups, write parent controller settings, move a
+process, start a provider, invoke kill, delete a scope, or grant admission.
+Partial setup is spent; Runtime owns original cleanup and must not
+progress on failure. No call from ordinary CI or the live desktop.
+
+Runtime must bind original gated placement inside payload before exec,
+separately verify inner membership and effective isolation (Spirit),
+capture fresh parent and empty outer baseline within 1s of launch, use
+the retained outer Reader for active/final observations, and retain
+original process and scope until independent terminal plus final empty
+read. The 60s witness limit remains unchanged; proposed cancellation
+reserve is 10s, subject to integrated owner review, not a relaxation.
+The held kill descriptor is for Runtime's whole-subtree cancellation;
+opening it is not proof of successful termination. No host capability
+or actual enforcement/retirement claimed by the offline tests.

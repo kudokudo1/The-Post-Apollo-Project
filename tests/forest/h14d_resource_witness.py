@@ -1,13 +1,16 @@
 """H14-D Heart portion of the manual-only NO-MODEL witness, test tooling.
 
 Runtime supplies independently pinned original host/cgroup identity and owns
-launch/terminal; Security owns isolation. No launch, command, network,
-device probe, controller write or authority. Do not invoke on operator host.
+launch/terminal; Security owns isolation. Reader/evaluators remain passive.
+Explicit prepare_retained_trial provisions only a fresh delegated hosted scope;
+no launch, process migration, network, device probe or authority. No CLI.
+Do not invoke on operator host.
 """
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from fractions import Fraction
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -191,6 +194,134 @@ class Reader:
     def __exit__(self, *args):
         self.stack.close()
         self.fds = ()
+
+
+# First Light: the existing retained-outer Reader now has an explicit
+# preventive setup path. Runtime owns the dedicated delegated parent,
+# process placement, deadline, kill/reap and disposal. No existing group
+# adoption, root/subtree modification outside our fresh child, or retry.
+_TRIAL_PARENT = re.compile(r"forest-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
+_TRIAL_CONTROLLERS = {b"cpu", b"cpuset", b"memory", b"pids"}
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedTrial:
+    outer: Reader
+    inner: Reader
+    kill_fd: int
+
+
+def _write_control(fd, name, value):
+    # Fixed callsites only, no path, shell, or caller-defined control.
+    handle = os.open(name, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     dir_fd=fd)
+    try:
+        require(os.write(handle, value) == len(value), "CONTROL_WRITE_SHORT")
+    finally:
+        os.close(handle)
+
+
+def _empty_domain(fd):
+    require(_read(fd, "cgroup.type", 64).strip() == b"domain"
+            and _read(fd, "cgroup.procs") == b""
+            and I5._table(_read(fd, "cgroup.events"), (b"populated",)) == (0,)
+            and _scalar(fd, "pids.current") == 0, "FRESH_SCOPE_NOT_EMPTY")
+
+
+def _check_empty_limits(fd, selected):
+    _empty_domain(fd)
+    level = _level(fd)
+    cpus = ((selected[0], selected[1]),) if selected[1] == selected[0] + 1 else (
+        (selected[0], selected[0]), (selected[1], selected[1]))
+    require(level.hard == CAP and level.quota == QUOTA and level.cpus == cpus
+            and level.pids_max == TASK_CAP and level.tasks == 0
+            and (level.high == "unlimited" or level.high >= CAP)
+            and level.events == (0,) * len(EVENT_KEYS)
+            and _scalar(fd, "memory.swap.max", True) == 0
+            and _scalar(fd, "memory.swap.current") == 0
+            and _scalar(fd, "memory.oom.group") == 1
+            and bool(_read(fd, "cpuset.mems.effective").strip()),
+            "PREVENTIVE_LIMIT_READBACK")
+
+
+def _configure_empty(fd, selected):
+    _empty_domain(fd)
+    for name, value in (
+        ("memory.max", str(CAP).encode("ascii")),
+        ("memory.swap.max", b"0"),
+        ("cpu.max", b"200000 100000"),
+        ("cpuset.cpus", ("%d,%d" % selected).encode("ascii")),
+        ("pids.max", str(TASK_CAP).encode("ascii")),
+        ("memory.oom.group", b"1"),
+    ):
+        _write_control(fd, name, value)
+    _check_empty_limits(fd, selected)
+
+
+def _fresh_child(parent_fd, name, stack):
+    # mkdir must succeed. An existing child is never opened or adopted.
+    os.mkdir(name, mode=0o755, dir_fd=parent_fd)
+    fd = os.open(name, I5._DIR_FLAGS, dir_fd=parent_fd)
+    stack.callback(os.close, fd)
+    require(I5._identity(fd)[0] == I5._identity(parent_fd)[0],
+            "FRESH_SCOPE_DEVICE_CHANGED")
+    return fd
+
+
+@contextmanager
+def prepare_retained_trial(parent, *, selected):
+    """Provision exact preventive limits, before any payload is placed.
+
+    Explicit hosted-only integration seam. Runtime must have already
+    created an exclusive delegated system service, placed its trusted
+    supervisor in a sibling management group, and enabled all four
+    controllers on the parent. Its independent custody is a precondition,
+    not established by a unit-name match. No payload may access controller
+    writes. Runtime owns cleanup even on setup failure (no automatic retry).
+    Neither context exit nor an open kill FD is evidence of termination.
+    """
+    require(type(parent) is Reader and not parent.leaf and len(parent.parts) == 2
+            and parent.parts[0] == "system.slice"
+            and _TRIAL_PARENT.fullmatch(parent.parts[1]) is not None,
+            "DEDICATED_PARENT_REQUIRED")
+    parent._check()
+    preflight(parent.sample(), selected=selected, now_ns=time.monotonic_ns())
+    parent_fd = parent.fds[-1]
+    require(_read(parent_fd, "cgroup.type", 64).strip() == b"domain"
+            and _read(parent_fd, "cgroup.procs") == b""
+            and _TRIAL_CONTROLLERS <= set(_read(parent_fd, "cgroup.subtree_control").split()),
+            "DELEGATED_CONTROLLERS_REQUIRED")
+    # Partial preparation is spent. Runtime retains the dedicated parent
+    # and can inspect/remove it only after confirming no payload started.
+    with ExitStack() as stack:
+        outer_fd = _fresh_child(parent_fd, "trial", stack)
+        parent._check()
+        _configure_empty(outer_fd, selected)
+        _write_control(outer_fd, "cgroup.subtree_control", b"+cpu +cpuset +memory +pids")
+        require(_TRIAL_CONTROLLERS <= set(_read(outer_fd, "cgroup.subtree_control").split()),
+                "INNER_CONTROLLERS_REQUIRED")
+        inner_fd = _fresh_child(outer_fd, "payload", stack)
+        _configure_empty(inner_fd, selected)
+        outer_path = "/" + "/".join((*parent.parts, "trial"))
+        outer_expected = (*parent.expected, I5._identity(outer_fd))
+        inner_expected = (*outer_expected, I5._identity(inner_fd))
+        outer = stack.enter_context(Reader(outer_path, outer_expected, leaf=True))
+        inner = stack.enter_context(Reader(outer_path + "/payload", inner_expected, leaf=True))
+        # Pin the original whole-subtree cancellation endpoint before
+        # Runtime may place a payload; Runtime owns the actual kill write.
+        kill_fd = os.open("cgroup.kill", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                          dir_fd=outer_fd)
+        stack.callback(os.close, kill_fd)
+        parent._check()
+        outer._check()
+        inner._check()
+        _check_empty_limits(outer_fd, selected)
+        _check_empty_limits(inner_fd, selected)
+        # Fresh samples are still required immediately before actual launch.
+        p, baseline = parent.sample(), outer.sample()
+        preflight_outer(p, baseline, selected=selected, now_ns=time.monotonic_ns(),
+                        expected_leaf=outer_expected[-1])
+        yield PreparedTrial(outer, inner, kill_fd)
 
 
 def _number(v):

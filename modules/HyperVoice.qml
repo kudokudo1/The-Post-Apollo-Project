@@ -615,6 +615,10 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            voiceEngineObservation: root.compactEngineObservation
+                            voiceEngineSelector: function(observation,target) {
+                                return root.selectCompactEngine(heldCompactSurface,observation,target);
+                            }
                             // No grant is created by this connection. The
                             // existing host must explicitly authorize each
                             // action; the binding revalidates every capture.

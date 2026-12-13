@@ -27,6 +27,9 @@ Item {
     }
     // One mounting preference owner; all values are observation-only.
     property alias settingsPanel: settings
+    // Mounted audio owner supplies these independently from Forest preferences.
+    property var voiceEngineObservation: null
+    property var voiceEngineSelector: null
     property var settingsObservation: null
     property bool settingsObservationCurrent: false
     property var verifySettingsObservation: null
@@ -292,6 +295,8 @@ Item {
                 spokenReplies:root.settingsSpokenReplies
                 allowedActions:root.settingsAllowedActions
                 presentationEpoch:root.settingsGeneration
+                voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
+                voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null
                 onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
             }
             Shared.GohuText {

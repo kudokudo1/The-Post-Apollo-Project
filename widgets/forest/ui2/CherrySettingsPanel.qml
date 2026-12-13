@@ -19,6 +19,30 @@ Item {
     property var models:[]
     property bool spokenReplies:false
     property var allowedActions:[]
+    // Independent audio-owner observation, not Forest model preferences.
+    property var voiceEngineObservation:null
+    property var voiceEngineSelector:null
+    property double voiceEngineGeneration:0
+    readonly property bool voiceEngineKnown: !!voiceEngineObservation
+        && ["espeak","piper"].indexOf(voiceEngineObservation.engine)>=0
+        && typeof voiceEngineObservation.selectable==="boolean"
+    readonly property bool voiceEngineReady: visible&&voiceEngineKnown
+        && voiceEngineObservation.selectable===true&&typeof voiceEngineSelector==="function"
+    onVisibleChanged: voiceEngineGeneration++
+    onVoiceEngineObservationChanged: voiceEngineGeneration++
+    onVoiceEngineSelectorChanged: voiceEngineGeneration++
+    function captureVoiceEngine(){
+        if(!voiceEngineReady)return null;
+        return Object.freeze({observation:voiceEngineObservation,generation:voiceEngineGeneration,
+            engine:voiceEngineObservation.engine,selector:voiceEngineSelector});
+    }
+    function requestVoiceEngine(c,engine){
+        if(!c||!voiceEngineReady||c.generation!==voiceEngineGeneration
+            ||c.observation!==voiceEngineObservation||c.engine!==voiceEngineObservation.engine
+            ||c.selector!==voiceEngineSelector||["espeak","piper"].indexOf(engine)<0
+            ||engine===c.engine)return false;
+        try{return c.selector(c.observation,engine)===true;}catch(_){return false;}
+    }
     readonly property var checkedTrees:Preferences.normalizeTrees(trees)
     readonly property var choice:checkedTrees?checkedTrees.CHERRY:null
     readonly property bool ready:visible&&observationCurrent&&!!observation&&!!choice
@@ -160,6 +184,38 @@ Item {
                 available:root.ready&&root.allowedActions.indexOf("SPOKEN_REPLIES")>=0
                 onPressStateChanged:p=>{if(p)captured=root.capture();}
                 onLeftClicked:{root.request(captured,"SPOKEN_REPLIES",!root.spokenReplies);captured=null;}
+            }
+            Shared.GohuText {
+                Layout.fillWidth:true
+                text:"VOICE ENGINE"
+                color:Shared.Colors.magenta
+            }
+            Shared.GohuText {
+                Layout.fillWidth:true
+                text:!root.voiceEngineKnown?"VOICE OWNER UNAVAILABLE"
+                    : root.voiceEngineObservation.selectable?"CURRENT SESSION ONLY"
+                    : "VOICE ENGINE LOCKED"
+                color:root.voiceEngineReady?Shared.Colors.cyan:Shared.Colors.orange
+                wrapMode:Text.WordWrap
+            }
+            Flow {
+                Layout.fillWidth:true
+                spacing:4
+                Repeater {
+                    model:[{engine:"espeak",label:"ESPEAK NG"},{engine:"piper",label:"PIPER // FORTUNE"}]
+                    Shared.ActionButton {
+                        required property var modelData
+                        property var captured:null
+                        width:modelData.engine==="piper"?142:92
+                        height:32
+                        label:modelData.label
+                        available:root.voiceEngineReady&&root.voiceEngineObservation.engine!==modelData.engine
+                        accentColor:root.voiceEngineKnown&&root.voiceEngineObservation.engine===modelData.engine
+                            ?Shared.Colors.magenta:Shared.Colors.cyan
+                        onPressStateChanged:p=>{if(p)captured=root.captureVoiceEngine();}
+                        onLeftClicked:{root.requestVoiceEngine(captured,modelData.engine);captured=null;}
+                    }
+                }
             }
             RowLayout {
                 Repeater {

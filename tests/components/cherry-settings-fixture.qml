@@ -18,12 +18,24 @@ ShellRoot {
         }
     }
     property var mountedEvents:[]
+    property int voiceSelections:0
+    property var voiceObservation:null
+    property bool voiceAllowed:true
+    function selectEngine(observation,engine){
+        if(!voiceAllowed||observation!==voiceObservation||!observation.selectable
+            ||["espeak","piper"].indexOf(engine)<0)return false;
+        voiceSelections++;
+        voiceObservation=Object.freeze({engine:engine,selectable:true});
+        return true;
+    }
     Window {
         visible:true;width:480;height:380
         UI.CherryCompactSurface {
             id:compact
             anchors.fill:parent
             verifySettingsObservation:(o,r,t,a)=>o===root.ticket&&r===2&&t==="CHERRY"&&a==="FORM"
+            voiceEngineObservation:root.voiceObservation
+            voiceEngineSelector:(o,engine)=>root.selectEngine(o,engine)
             onSettingsPreferenceRequested:(o,r,a,v)=>root.mountedEvents=root.mountedEvents.concat([{observation:o,revision:r,action:a,value:v}])
         }
     }
@@ -108,6 +120,23 @@ ShellRoot {
             root.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.visible&&!compact.settingsPanel.capture(),"mounted default held");
             root.supplyMounted(trees);
             const mounted=compact.settingsPanel.capture();
+            const settings=compact.settingsPanel;
+            root.check(!settings.voiceEngineKnown&&!settings.captureVoiceEngine(),"voice unavailable by default");
+            root.voiceObservation=Object.freeze({engine:"espeak",selectable:true});
+            const voice=settings.captureVoiceEngine();
+            root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
+                &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different existing engine");
+            root.check(settings.requestVoiceEngine(voice,"piper")&&root.voiceSelections===1
+                &&settings.voiceEngineObservation.engine==="piper","owner-supplied selection reflected");
+            root.check(!settings.requestVoiceEngine(voice,"espeak"),"stale voice observation rejected");
+            const captured=settings.captureVoiceEngine();
+            root.voiceAllowed=false;
+            root.check(!settings.requestVoiceEngine(captured,"espeak")&&root.voiceSelections===1,"owner refuses without UI mutation");
+            root.voiceAllowed=true;
+            root.voiceObservation=Object.freeze({engine:"piper",selectable:false});
+            root.check(settings.voiceEngineKnown&&!settings.voiceEngineReady&&!settings.captureVoiceEngine(),"busy owner choice visible but locked");
+            root.voiceObservation=Object.freeze({engine:"piper",selectable:true});
+            const priorVoice=settings.captureVoiceEngine();
             root.check(!!mounted&&compact.settingsPanel.request(mounted,"FORM","BIG")&&
                 !compact.settingsPanel.request(mounted,"SAVE",null),"mounted owner verified intent only");
             root.check(root.mountedEvents.length===1&&root.mountedEvents[0].observation===root.ticket&&
@@ -117,6 +146,9 @@ ShellRoot {
                 compact.settingsObservation===null&&compact.settingsTrees===null&&!compact.settingsPanel.request(mounted,"FORM","BIG"),"leave retires observation");
             root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice"&&compact.selectSurface("SETTINGS"),"drafts preserved");
             root.supplyMounted(trees);
+            root.check(!settings.requestVoiceEngine(priorVoice,"espeak"),"voice capture cannot survive surface change");
+            root.check(settings.requestVoiceEngine(settings.captureVoiceEngine(),"espeak")&&root.voiceSelections===2
+                &&root.mountedEvents.length===1,"voice selection independent of Forest save");
             root.check(!compact.settingsPanel.request(mounted,"FORM","BIG")&&
                 compact.settingsPanel.request(compact.settingsPanel.capture(),"FORM","SMALL"),"re-entry rejects old gesture even with same ticket");
             compact.visible=false;

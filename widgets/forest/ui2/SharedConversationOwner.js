@@ -1,0 +1,77 @@
+.import "ConversationViewLease.js" as Lease
+.import "SharedConversationProjection.js" as Projection
+.import "../../ForestLocalRequestOwner.js" as Request
+
+// Held composition candidate. Only the mounting owner supplies the binding,
+// recipient verifier, original host and authoritative current draft revision.
+// Client-facing methods do not expose transport or raw request owner.
+function createOwner(host, binding, verifyRecipient, currentDraftRevision) {
+    const fixed=Object.freeze(Object.assign({},binding));
+    const guard=Lease.createViewLeaseGuard(fixed);
+    const projection=Projection.createProjection();
+    const request=Request.createLocalRequestOwner();
+    const clients=new Map();
+    const epoch=1; // one operation for this bounded candidate, never rearmed
+    let closed=false, started=false;
+    function verified(view) {
+        try { return verifyRecipient(view,fixed)===true; } catch (_) { return false; }
+    }
+    function subscribe(view) {
+        if(closed || !verified(view))return null;
+        const sub=guard.subscribe(view,fixed,true);
+        if(sub)clients.set(sub,view);
+        return sub;
+    }
+    function live(sub) {
+        return !closed && clients.has(sub) && guard.permitsObservation(sub,fixed)
+            && verified(clients.get(sub));
+    }
+    function detach(sub) {
+        if(!clients.has(sub))return false;
+        clients.delete(sub);return guard.detach(sub);
+    }
+    function acquire(sub) {return live(sub)?guard.acquireInput(sub,fixed):null;}
+    function permits(token) {
+        return !!token && live(token.subscription) && guard.permitsInput(token,fixed);
+    }
+    function transfer(token,sub) {
+        if(!permits(token))return null;
+        if(!live(sub)){guard.revokeInput(token);return null;}
+        return guard.transferInput(token,sub,fixed);
+    }
+    function read(sub,token) {
+        if(!live(sub))return null;
+        const result=projection.snapshot(), state=request.state();
+        return {rows:result.rows,state:state,
+            canSubmit:permits(token)&&token.subscription===sub&&state.canSubmit,
+            canStop:permits(token)&&token.subscription===sub&&state.canStop};
+    }
+    function start() {
+        if(closed||started)return false;
+        started=true;return request.observe(host,epoch,fixed.model,projection);
+    }
+    function submit(token,draft,revision) {
+        if(!permits(token))return false;
+        let current;
+        try {current=currentDraftRevision(clients.get(token.subscription));}catch(_){return false;}
+        if(!guard.permitsDraft(token,fixed,revision,current))return false;
+        return request.submit(fixed.model,draft,epoch);
+    }
+    function stop(token){return permits(token)&&request.stop();}
+    function end(token){
+        if(!permits(token))return false;
+        closed=true;guard.close();clients.clear();request.withdraw();return true;
+    }
+    // Transport events belong to the mounting owner, not the client facade.
+    const transport={
+        observed:function(h,e,result){return !closed&&request.observed(h,e,result);},
+        submissionFinished:function(h,e,result){return !closed&&request.submissionFinished(h,e,result);},
+        attachmentFinished:function(h,e,c,result){return !closed&&request.attachmentFinished(h,e,c,result);},
+        cancellationFinished:function(h,e,result){return !closed&&request.cancellationFinished(h,e,result);},
+        stopFinished:function(h,e,c,result){return !closed&&request.stopFinished(h,e,c,result);},
+        fault:function(h,e,c){return !closed&&request.fault(h,e,c);},
+        receive:function(h,e,c,s){return !closed&&h===host&&request.receive(e,c,s);}
+    };
+    return {start:start,transport:transport,client:{subscribe:subscribe,detach:detach,
+        acquire:acquire,transfer:transfer,read:read,submit:submit,stop:stop,end:end}};
+}

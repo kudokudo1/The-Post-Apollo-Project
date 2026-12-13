@@ -6,7 +6,7 @@ isolation before ARM. A POST receipt is not permission; the final grant path
 remains held until independent current-provider/recipient checks are integrated.
 """
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 import os
 import stat
@@ -253,6 +253,11 @@ class ProviderObservation:
     listener_inode: int
     client_inode: int
     observed_ns: int
+    _verify: object = field(repr=False, compare=False)
+
+    def recheck(self):
+        require(self._verify() == (self.listener_inode, self.client_inode),
+                "R17_PROVIDER_CHANGED")
 
 
 @contextmanager
@@ -331,8 +336,11 @@ def retain_post_provider(exchange, *, runtime_fd):
         require(verify() == first, "R17_PROVIDER_CHANGED")
         # Hold original process/executable handles through caller's future
         # decision. This callback-free seam does not issue any authorization.
-        yield ProviderObservation(provider_pid, expected, *first, time.monotonic_ns())
-        require(verify() == first, "R17_PROVIDER_CHANGED")
+        yield ProviderObservation(provider_pid, expected, *first, time.monotonic_ns(), verify)
+        # After the grant, provider may accept POST, spawn runner or retire.
+        # Requiring pre-POST topology after effect would be a false refusal.
+        if exchange._state != "GRANTED":
+            require(verify() == first, "R17_PROVIDER_CHANGED")
 
 
 class HostedAdmissionMonitor:
@@ -344,7 +352,7 @@ class HostedAdmissionMonitor:
     A future grant must occur inside the retained provider context, never
     from a cached observation or after the supervisor's original deadline.
     """
-    def __init__(self, exchange, trial, *, runtime_fd):
+    def __init__(self, exchange, trial, *, runtime_fd, grant_policy=None):
         require(type(exchange) is OriginalAdmissionExchange
                 and exchange._state == "ARMED"
                 and exchange.original.inner is trial.inner
@@ -358,6 +366,13 @@ class HostedAdmissionMonitor:
         self.runtime_fd = runtime_fd
         self.runtime_identity = _identity(st)
         self.last_sample_ns = None
+        if grant_policy is not None:
+            from first_light_authority_r24 import HostedGrantPolicy
+            require(type(grant_policy) is HostedGrantPolicy
+                    and grant_policy.original is exchange.original
+                    and grant_policy.runtime_fd == runtime_fd,
+                    "R24_GRANT_POLICY")
+        self.grant_policy = grant_policy
 
     def observe_after_sample(self, sample):
         original = self.exchange.original
@@ -372,16 +387,42 @@ class HostedAdmissionMonitor:
                 and sample.populated == 1 and sample.levels[-1].tasks > 0,
                 "R18_MONITOR_SAMPLE")
         self.last_sample_ns = sample.end_ns
+        if self.grant_policy is not None:
+            self.grant_policy.check_live()
+        if self.exchange._state == "GRANTED":
+            return
         if not self.exchange.receive_post_if_ready():
             return
-        with retain_post_provider(self.exchange, runtime_fd=self.runtime_fd):
-            # The live provider witness is necessary, not sufficient.
-            # No approval is inferred from a well-formed POST or from
-            # entering this monitor. The exact original operator/recipient
-            # disposition and complete root isolation must be joined here.
-            raise ValueError("R18_FINAL_AUTHORITY_HOLD")
+        with retain_post_provider(self.exchange, runtime_fd=self.runtime_fd) as provider:
+            require(self.grant_policy is not None, "R18_FINAL_AUTHORITY_HOLD")
+            self._grant_original(provider, sample)
+
+    def _grant_original(self, provider, sample):
+        from h14d_resource_witness import MAX_GAP_NS
+        exchange = self.exchange
+        require(type(provider) is ProviderObservation and exchange._state == "POST_RECEIVED",
+                "R24_PROVIDER_WITNESS")
+        self.grant_policy.verify_before_post()
+        provider.recheck()
+        exchange._live("RELEASE_SPENT")
+        self.grant_policy.check_live()
+        require(0 <= time.monotonic_ns() - sample.end_ns <= MAX_GAP_NS,
+                "R24_GRANT_SAMPLE_STALE")
+        frame = exchange.held_grant_frame()
+        # Spend before transmission: loss/partial/refusal cannot be retried.
+        exchange._state = "SPENT"
+        with exchange._channel() as sock:
+            left = (exchange.deadline_ns - time.monotonic_ns()) / 1e9
+            require(left > 0, "R24_GRANT_EXPIRED")
+            sock.settimeout(min(left, 0.05))
+            require(sock.send(frame) == len(frame)
+                    and time.monotonic_ns() < exchange.deadline_ns,
+                    "R24_GRANT_SEND")
+        exchange._state = "GRANTED"
 
     def require_granted(self):
         # Prevent even an unexpectedly clean child exit from being
         # represented as completed hosted inference without a final grant.
         require(self.exchange._state == "GRANTED", "R18_POST_NOT_GRANTED")
+        if self.grant_policy is not None:
+            self.grant_policy.check_live()

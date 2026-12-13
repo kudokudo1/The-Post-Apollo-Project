@@ -48,4 +48,6 @@ jobs:
           python3 -m unittest discover -s tests/forest -p 'test_h14d_resource_witness.py' -v
 
       - name: Actual benign original-child gate and retirement (no provider)
-        run: python3 -m unittest discover -s tests/forest -p 'test_h14d_runtime_gate_r13.py' -v
+        run: |
+          python3 -m unittest discover -s tests/forest -p 'test_h14d_runtime_gate_r13.py' -v
+          python3 -m unittest discover -s tests/forest -p 'test_h14d_gated_isolation.py' -v

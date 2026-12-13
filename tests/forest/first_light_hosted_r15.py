@@ -151,6 +151,7 @@ class UnitInputs:
     coordinator_pid: int
     root_fd: int
     result_fd: int
+    disposition_fd: int | None = None
 
 
 @contextmanager
@@ -293,7 +294,9 @@ def unit_argv(inputs):
     token, uid, gid = _token(inputs.token), _id(inputs.uid), _id(inputs.gid)
     fds = (inputs.runtime_fd, inputs.models_fd, inputs.source_fd,
            inputs.host_net_fd, inputs.host_mount_fd, inputs.root_fd, inputs.result_fd)
-    require(len(set(fds)) == 7 and all(type(fd) is int and fd > 2 for fd in fds),
+    if inputs.disposition_fd is not None:
+        fds += (inputs.disposition_fd,)
+    require(len(set(fds)) == len(fds) and all(type(fd) is int and fd > 2 for fd in fds),
             "R15_INPUT_FDS")
     for fd in fds:
         os.fstat(fd)

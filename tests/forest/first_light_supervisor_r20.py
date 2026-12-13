@@ -1,9 +1,9 @@
 """R20 fixed unit-side original supervisor startup.
 
 Only the reviewed hosted coordinator may invoke the unit. Arguments locate
-original retained handles, not operator authority. Actual root/recipient
-approval is not integrated yet, so the entrypoint stops before release.
-No shell, generic commands, provider fallback, acquisition or grant.
+original retained handles, not operator authority. Missing R24 disposition
+or independent Spirit observers refuses before release.
+No shell, generic commands, provider fallback or acquisition.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -31,7 +31,7 @@ from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH
 from first_light_result_r23 import (run_and_record, verify_result_fd,
     read_retired_payload, seal_result)
 from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
-    observe_prefix, OriginalWatchdog, retire_original)
+    observe_prefix, OriginalWatchdog, retire_original, monitor_original)
 from h14d_resource_witness import prepare_retained_trial, preflight_outer
 from h14d_gated_isolation import (verify_gated_isolation,
     verify_immutable_inputs, observe_effective_device_policy)
@@ -51,6 +51,7 @@ class UnitOriginal:
     host_mount_fd: int
     root_fd: int
     result_fd: int
+    disposition_fd: int | None = None
 
     def check_live(self):
         require(not select.select([self.coordinator_pidfd], [], [], 0)[0],
@@ -64,12 +65,12 @@ def _decimal(value):
 
 
 def _args(argv):
-    require(len(argv) == 11, "R20_ORIGINAL_ARGUMENTS")
+    require(len(argv) in (11, 12), "R20_ORIGINAL_ARGUMENTS")
     token = _token(argv[0])
     uid, gid = _id(_decimal(argv[1])), _id(_decimal(argv[2]))
     pid = _decimal(argv[3])
     fds = tuple(map(_decimal, argv[4:]))
-    require(pid > 1 and pid != os.getpid() and len(set(fds)) == 7
+    require(pid > 1 and pid != os.getpid() and len(set(fds)) == len(fds)
             and all(fd > 2 for fd in fds), "R20_ORIGINAL_ARGUMENTS")
     return token, uid, gid, pid, fds
 
@@ -107,6 +108,10 @@ def retain_original_handles(argv):
             elif index == 6:
                 fd = keep(path, os.O_RDWR)
                 verify_result_fd(fd, fresh=True)
+            elif index == 7:
+                from first_light_authority_r24 import read_disposition
+                fd = keep(path, os.O_RDONLY)
+                read_disposition(fd, token=token)
             else:
                 fd = keep(path, os.O_RDONLY | os.O_DIRECTORY)
                 require(os.fstat(fd).st_uid == 0, "R20_INPUT_OWNER")
@@ -144,9 +149,9 @@ def _child_setup(inp, *, supervisor_pid, root_identity):
 def prepare_original(inp):
     """Join actual existing startup operations in one retained lifetime.
 
-    Deliberately never opens the progression barrier until independent
-    complete restricted-root verification and original execution disposition
-    exist. All failure/hold paths retire original scope; no automatic retry.
+    Never opens progression before independent restricted-root verification
+    and original execution disposition. All failure/hold paths retain
+    original retirement custody; no automatic retry.
     """
     require(type(inp) is UnitOriginal and threading.active_count() == 1,
             "R20_SUPERVISOR")
@@ -166,24 +171,62 @@ def prepare_original(inp):
                 run=lambda fd, deadline: run_and_record(deadline_ns=deadline,
                     control_fd=fd, original_token=inp.token),
                 admission_socket=True, hosted_deadline=True)
+            monitor_started = False
             try:
                 child.place_and_setup(trial.inner)
                 OriginalWatchdog(child, trial)
-                observe_prefix(child, parent, trial, parent_sample, baseline,
-                               selected=selected)
+                first = observe_prefix(child, parent, trial, parent_sample, baseline,
+                                       selected=selected)
                 verify_gated_isolation(child, uid=inp.uid, gid=inp.gid,
                                        host_net_fd=inp.host_net_fd)
                 verify_immutable_inputs(child, host_mount_fd=inp.host_mount_fd,
                     runtime_fd=inp.runtime_fd, models_fd=inp.models_fd,
                     source_fd=inp.source_fd, uid=inp.uid, gid=inp.gid,
                     runtime_path=str(RUNTIME), models_path=str(MODELS))
-                observe_effective_device_policy(child)
+                device_profile = observe_effective_device_policy(child)
                 inp.check_live()
-                # Spirit must observe complete root inventory and the
-                # independently disposed original recipient before ARM/release.
-                raise ValueError("R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
+                require(inp.disposition_fd is not None,
+                        "R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
+                from first_light_authority_r24 import HostedGrantPolicy
+                from first_light_supervisor_r17 import (
+                    OriginalAdmissionExchange, HostedAdmissionMonitor)
+                policy = HostedGrantPolicy(child, inp, device_profile)
+                policy.verify_before_arm()
+                with retain_original_scratch(child, inp) as scratch_fd:
+                    exchange = OriginalAdmissionExchange(child, token=inp.token,
+                        uid=inp.uid, gid=inp.gid)
+                    exchange.queue_arm()
+                    monitor = HostedAdmissionMonitor(exchange, trial,
+                        runtime_fd=inp.runtime_fd, grant_policy=policy)
+                    child.release()
+                    monitor_started = True
+                    audit = monitor_original(child, trial, parent_sample, baseline,
+                        first, selected=selected, cancelled=threading.Event(),
+                        admission=monitor)
+                    return finish_original(inp, child, trial, exchange, scratch_fd, audit)
             finally:
-                retire_original(child, trial)
+                # monitor_original owns retirement after entry; a second
+                # watchdog finish would corrupt the original terminal evidence.
+                if not monitor_started:
+                    retire_original(child, trial)
+
+
+@contextmanager
+def retain_original_scratch(child, inp):
+    """Retain the original empty scratch across release and terminal read."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    with ExitStack() as stack:
+        parent_fd = os.open(SCRATCH, flags)
+        stack.callback(os.close, parent_fd)
+        actual = os.open("/proc/%d/root%s" % (child.pid, SCRATCH), flags)
+        stack.callback(os.close, actual)
+        st = os.fstat(parent_fd)
+        require(_identity(parent_fd) == _identity(actual)
+                and st.st_uid == inp.uid and st.st_gid == inp.gid
+                and stat.S_IMODE(st.st_mode) == 0o700
+                and not os.listdir(parent_fd),
+                "R24_SCRATCH_IDENTITY")
+        yield parent_fd
 
 
 def finish_original(inp, child, trial, exchange, scratch_fd, audit):

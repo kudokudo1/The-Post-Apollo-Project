@@ -54,7 +54,7 @@ def _fields(raw, keys):
     return result
 
 
-def _credentials(raw, uid, gid):
+def _credentials(raw, uid, gid, *, gated=True):
     require(type(uid) is int and type(gid) is int and
             0 < uid < 2**32 - 1 and 0 < gid < 2**32 - 1,
             "SPIRIT_PAYLOAD_IDENTITY")
@@ -66,7 +66,9 @@ def _credentials(raw, uid, gid):
             and not fields[b"Groups"].split()
             and all(re.fullmatch(b"0{16}", fields[k]) for k in caps)
             and fields[b"NoNewPrivs"] == b"1" and fields[b"Seccomp"] == b"2"
-            and fields[b"Threads"] == b"1" and fields[b"TracerPid"] == b"0",
+            and (fields[b"Threads"] == b"1" if gated else
+                 re.fullmatch(b"[1-9][0-9]{0,5}", fields[b"Threads"]))
+            and fields[b"TracerPid"] == b"0",
             "SPIRIT_CREDENTIALS")
 
 
@@ -339,7 +341,7 @@ _SCRATCH_PATH = "/run/forest-first-light/scratch"
 _SCRATCH_CAP = 64 * 1024 * 1024
 
 
-def _scratch_view(records, raw, fd, *, uid, gid):
+def _scratch_view(records, raw, fd, *, uid, gid, empty=True):
     path = _SCRATCH_PATH.encode("ascii")
     number = _mount_id(fd)
     require(records.get(number) == (path, False)
@@ -360,7 +362,7 @@ def _scratch_view(records, raw, fd, *, uid, gid):
             and not usage.f_flag & os.ST_RDONLY
             and usage.f_flag & os.ST_NOSUID
             and usage.f_flag & os.ST_NODEV
-            and not os.listdir(fd),
+            and (not empty or not os.listdir(fd)),
             "SPIRIT_SCRATCH_BOUND")
 
 
@@ -557,6 +559,10 @@ def _verify_headless_device_program(data):
 
 
 def observe_effective_device_policy(original):
+    return _observe_effective_device_policy(original, post=False)
+
+
+def _observe_effective_device_policy(original, *, post):
     """Read actual effective inherited cgroup-device program identities.
 
     Requires the exact reviewed, map-free headless profile in the actual
@@ -567,7 +573,7 @@ def observe_effective_device_policy(original):
     """
     require(type(original) is GatedOriginal and os.geteuid() == 0,
             "SPIRIT_SUPERVISOR")
-    _live(original)
+    _post_live(original) if post else _live(original)
     inner = original.inner
     fd = inner.fds[-1]
     with ExitStack() as stack:
@@ -581,7 +587,341 @@ def observe_effective_device_policy(original):
             require(_program_info(handle, instructions=reread) == first
                     and bytes(reread) == data, "SPIRIT_DEVICE_PROGRAM_CHANGED")
         require(_effective_device_ids(fd) == ids, "SPIRIT_DEVICE_POLICY_CHANGED")
-        _live(original)
-        require(time.monotonic_ns() < original.prefix_ns, "SPIRIT_PREFIX_DEADLINE")
+        _post_live(original) if post else _live(original)
+        require(time.monotonic_ns() < (original.stop_ns if post else original.prefix_ns),
+                "SPIRIT_DEVICE_DEADLINE")
         return tuple((first[0][1], first[2], _reviewed_program_digest(data))
                      for _, first, data in programs)
+
+
+# R19/R24: independently constrain the actual mounted root, not merely the
+# systemd properties or the preexisting directory handles.
+_ROOT_VIEWS = {
+    b"/run/forest-first-light/runtime": frozenset((b"ro", b"nosuid", b"nodev")),
+    b"/run/forest-first-light/models": frozenset((b"ro", b"nosuid", b"nodev", b"noexec")),
+    b"/run/forest-first-light/source": frozenset((b"ro", b"nosuid", b"nodev", b"noexec")),
+    b"/run/forest-first-light/scratch": frozenset((b"rw", b"nosuid", b"nodev", b"noexec")),
+}
+_ROOT_DEVICES = {b"/dev/null": 3, b"/dev/zero": 5, b"/dev/full": 7,
+                 b"/dev/random": 8, b"/dev/urandom": 9}
+_ROOT_ETC = {
+    "passwd": b"root:x:0:0:root:/:/usr/sbin/nologin\n",
+    "group": b"root:x:0:\n",
+    "nsswitch.conf": b"passwd: files\ngroup: files\nhosts: files\n",
+    "hosts": b"127.0.0.1 localhost\n",
+}
+
+
+def _restricted_mounts(raw):
+    records = _mount_records(raw)
+    expected = {b"/", b"/proc", *_ROOT_VIEWS, *_ROOT_DEVICES}
+    require(len(records) == len(expected)
+            and {path for path, _ in records.values()} == expected,
+            "SPIRIT_ROOT_MOUNT_INVENTORY")
+    for row in raw.splitlines():
+        left, _, right = row.partition(b" - ")
+        fields = left.split()
+        path = _mount_path(fields[4])
+        flags = frozenset(fields[5].split(b","))
+        fs, _, superflags = right.split()
+        # No shared/slave propagation from the original host or service.
+        require(not fields[6:], "SPIRIT_ROOT_MOUNT_PROPAGATION")
+        if path == b"/":
+            require({b"ro", b"nosuid", b"nodev"} <= flags,
+                    "SPIRIT_ROOT_FLAGS")
+        elif path == b"/proc":
+            require({b"ro", b"nosuid", b"nodev", b"noexec"} <= flags
+                    and fs == b"proc"
+                    and bool({b"hidepid=2", b"hidepid=invisible"}
+                             & set(superflags.split(b","))),
+                    "SPIRIT_ROOT_PROC")
+        elif path in _ROOT_DEVICES:
+            require({b"ro", b"nosuid", b"noexec"} <= flags and b"nodev" not in flags,
+                    "SPIRIT_ROOT_DEVICE_MOUNT")
+        else:
+            require(_ROOT_VIEWS[path] <= flags, "SPIRIT_ROOT_VIEW_FLAGS")
+            if path.endswith(b"/scratch"):
+                require(fs == b"tmpfs", "SPIRIT_ROOT_SCRATCH")
+    return records
+
+
+def _root_contents(root):
+    # The coordinator constructed this root from reviewed fixed public
+    # system files; root ownership plus readonly mount prevents payload
+    # mutation. Reject unexpected top-level names, synthetic etc changes,
+    # exposed control paths and unexpected /run or /dev entries.
+    require(set(os.listdir(root)) ==
+            {"usr", "lib", "lib64", "proc", "dev", "etc", "tmp",
+             "sys", "run", "var", "home"}, "SPIRIT_ROOT_CONTENTS")
+    with ExitStack() as stack:
+        def directory(path):
+            return _open_input(root, path.split("/"), stack)
+        for name in ("tmp", "sys", "var", "home", "usr/bin"):
+            require(not os.listdir(directory(name)), "SPIRIT_ROOT_HOST_PATH")
+        require(set(os.listdir(directory("run"))) == {"forest-first-light"}
+                and set(os.listdir(directory("run/forest-first-light"))) ==
+                    {"runtime", "models", "source", "scratch"}
+                and set(os.listdir(directory("dev"))) ==
+                    {os.fsdecode(p).split("/")[-1] for p in _ROOT_DEVICES},
+                "SPIRIT_ROOT_HOST_PATH")
+        etc = directory("etc")
+        require(set(os.listdir(etc)) == set(_ROOT_ETC), "SPIRIT_ROOT_ETC")
+        for name, body in _ROOT_ETC.items():
+            info = os.stat(name, dir_fd=etc, follow_symlinks=False)
+            require(stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                    and not info.st_mode & 0o222
+                    and _read_at(etc, name, 256) == body, "SPIRIT_ROOT_ETC")
+        require(os.readlink("lib", dir_fd=root) == "usr/lib"
+                and os.readlink("lib64", dir_fd=root) == "usr/lib64",
+                "SPIRIT_ROOT_LIBRARY_ALIAS")
+        require(set(os.listdir(directory("usr"))) == {"bin", "lib", "lib64"}
+                and set(os.listdir(directory("usr/lib"))) ==
+                    {"python3.12", "x86_64-linux-gnu"}
+                and set(os.listdir(directory("usr/lib64"))) ==
+                    {"ld-linux-x86-64.so.2"}
+                and os.readlink("ld-linux-x86-64.so.2",
+                                dir_fd=directory("usr/lib64")) ==
+                    "../lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+                "SPIRIT_ROOT_LIBRARY_ALIAS")
+
+
+def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
+                source_fd, uid, gid, post):
+    handles = (root_fd, host_mount_fd, runtime_fd, models_fd, source_fd)
+    require(all(type(fd) is int and fd > 2 for fd in handles)
+            and len(set(handles)) == len(handles), "SPIRIT_ROOT_HANDLES")
+    with ExitStack() as stack:
+        def keep(path, flags, parent):
+            fd = os.open(path, flags | os.O_CLOEXEC, dir_fd=parent)
+            stack.callback(os.close, fd)
+            return fd
+        require(re.fullmatch(r"mnt:\[[0-9]+\]",
+                            os.readlink("/proc/self/fd/%d" % host_mount_fd)),
+                "SPIRIT_HOST_MOUNT_NAMESPACE")
+        ns = keep("ns/mnt", os.O_RDONLY, proc)
+        identity = lambda st: (st.st_dev, st.st_ino)
+        ns_id = identity(os.fstat(ns))
+        require(ns_id != identity(os.fstat(host_mount_fd))
+                and ns_id != identity(os.stat("/proc/self/ns/mnt")),
+                "SPIRIT_ROOT_NAMESPACE")
+        root = keep("root", os.O_RDONLY | os.O_DIRECTORY, proc)
+        _same_directory(root, root_fd)
+        require(os.fstat(root).st_uid == 0 and not os.fstat(root).st_mode & 0o222,
+                "SPIRIT_ROOT_OWNER")
+        raw = _read_at(proc, "mountinfo")
+        records = _restricted_mounts(raw)
+        _readonly_view(records, b"/", _mount_id(root), no_children=False)
+        for path, pinned in ((b"/run/forest-first-light/runtime", runtime_fd),
+                             (b"/run/forest-first-light/models", models_fd),
+                             (b"/run/forest-first-light/source", source_fd)):
+            fd = _open_input(root, _input_path(os.fsdecode(path)), stack)
+            _same_directory(fd, pinned)
+            require(os.fstat(fd).st_uid == 0 and not os.fstat(fd).st_mode & 0o222,
+                    "SPIRIT_ROOT_VIEW_OWNER")
+            _readonly_view(records, path, _mount_id(fd), no_children=True)
+        scratch = _open_input(root, _input_path(_SCRATCH_PATH), stack)
+        _scratch_view(records, raw, scratch, uid=uid, gid=gid, empty=not post)
+        proc_view = _open_input(root, ["proc"], stack)
+        _readonly_view(records, b"/proc", _mount_id(proc_view), no_children=True)
+        for path, minor in _ROOT_DEVICES.items():
+            fd = keep(os.fsdecode(path[1:]), os.O_PATH | os.O_NOFOLLOW, root)
+            info = os.fstat(fd)
+            require(stat.S_ISCHR(info.st_mode)
+                    and (os.major(info.st_rdev), os.minor(info.st_rdev)) == (1, minor),
+                    "SPIRIT_ROOT_DEVICE_IDENTITY")
+            _readonly_view(records, path, _mount_id(fd), no_children=True)
+        _root_contents(root)
+        require(identity(os.stat("ns/mnt", dir_fd=proc)) == ns_id
+                and _restricted_mounts(_read_at(proc, "mountinfo")) == records,
+                "SPIRIT_ROOT_CHANGED")
+        return ns_id, identity(os.fstat(root))
+
+
+def verify_restricted_root(original, *, root_fd, host_mount_fd, runtime_fd,
+                           models_fd, source_fd, uid, gid):
+    """Original pinned R19 root at the actual pre-release barrier."""
+    require(type(original) is GatedOriginal and os.geteuid() == 0,
+            "SPIRIT_SUPERVISOR")
+    _live(original)
+    with ExitStack() as stack:
+        proc = os.open("/proc/%d" % original.pid, _DIR)
+        stack.callback(os.close, proc)
+        _credentials(_read_at(proc, "status"), uid, gid)
+        _root_views(proc, root_fd=root_fd, host_mount_fd=host_mount_fd,
+                    runtime_fd=runtime_fd, models_fd=models_fd,
+                    source_fd=source_fd, uid=uid, gid=gid, post=False)
+        _live(original)
+
+
+def _post_live(original):
+    from h14d_runtime_gate_r13 import _membership
+    original._owner()
+    require(original.phase == "RELEASE_SPENT" and original.status is None
+            and type(original.pidfd) is int and original.gate is None
+            and time.monotonic_ns() < original.stop_ns
+            and not select.select([original.pidfd], [], [], 0)[0],
+            "SPIRIT_POST_ORIGINAL")
+    with open("/proc/self/fdinfo/%d" % original.pidfd, "rb") as source:
+        raw = source.read(4097)
+    require(len(raw) <= 4096 and
+            _fields(raw, (b"Pid",))[b"Pid"] == str(original.pid).encode(),
+            "SPIRIT_POST_PIDFD")
+    original._require_watchdog()
+    original.inner._check()
+    _membership(original.pid, original.inner.parts)
+
+
+def _post_unix(raw, expected):
+    # SO_PASSCRED autobinds both original endpoints after ARM/POST.
+    # Names are never evidence of identity; only the two retained inodes.
+    rows = raw.splitlines()
+    require(len(rows) == 3, "SPIRIT_POST_UNIX")
+    normalized = [rows[0]]
+    for row in rows[1:]:
+        parts = row.split()
+        require(len(parts) in (7, 8)
+                and (len(parts) == 7 or re.fullmatch(rb"@[0-9a-f]{5}", parts[7])),
+                "SPIRIT_POST_UNIX")
+        normalized.append(b" ".join(parts[:7]))
+    _unix_inventory(b"\n".join(normalized), expected)
+
+
+def _post_descriptors(proc, *, original, provider=False):
+    # The runtime's trusted client is blocked awaiting the exact grant.
+    # Only null stdio, original admission endpoint, expected TCP sockets
+    # and internal epoll/eventfd/timerfd descriptors are legitimate now.
+    # Provider may retain model/library files, but not external handles.
+    with ExitStack() as stack:
+        fd = os.open("fd", _DIR, dir_fd=proc)
+        stack.callback(os.close, fd)
+        info = os.open("fdinfo", _DIR, dir_fd=proc)
+        stack.callback(os.close, info)
+        names = set(os.listdir(fd))
+        require({"0", "1", "2"} <= names and len(names) <= 512,
+                "SPIRIT_POST_FDS")
+        sockets = set()
+        for name in names:
+            require(re.fullmatch(r"[0-9]{1,10}", name), "SPIRIT_POST_FDS")
+            link = os.readlink(name, dir_fd=fd)
+            target = os.stat(name, dir_fd=fd)
+            if name in ("0", "1", "2"):
+                require(stat.S_ISCHR(target.st_mode)
+                        and (os.major(target.st_rdev), os.minor(target.st_rdev)) == (1, 3),
+                        "SPIRIT_POST_STDIO")
+            elif stat.S_ISSOCK(target.st_mode):
+                require(re.fullmatch(r"socket:\[[1-9][0-9]*\]", link),
+                        "SPIRIT_POST_FDS")
+                sockets.add(target.st_ino)
+                if target.st_ino == original.admission_child_identity[1]:
+                    require(not provider and name == str(original.admission_child_fds[0])
+                            and _fd_flags(info, name) & os.O_CLOEXEC,
+                            "SPIRIT_POST_ADMISSION")
+            elif link in ("anon_inode:[eventpoll]", "anon_inode:[eventfd]",
+                          "anon_inode:[timerfd]"):
+                pass
+            elif provider and stat.S_ISREG(target.st_mode):
+                require(link.startswith(("/run/forest-first-light/runtime/",
+                                         "/run/forest-first-light/models/",
+                                         "/usr/lib/"))
+                        and _fd_flags(info, name) & os.O_ACCMODE == os.O_RDONLY,
+                        "SPIRIT_POST_PROVIDER_FILE")
+            elif provider and stat.S_ISCHR(target.st_mode):
+                require((os.major(target.st_rdev), os.minor(target.st_rdev)) in
+                        {(1, minor) for minor in _ROOT_DEVICES.values()},
+                        "SPIRIT_POST_PROVIDER_DEVICE")
+            else:
+                require(False, "SPIRIT_POST_FOREIGN_FD")
+        require(set(os.listdir(fd)) == names, "SPIRIT_POST_FDS_CHANGED")
+        return sockets
+
+
+def verify_current_post_isolation(original, *, root_fd, host_net_fd,
+                                  host_mount_fd, runtime_fd, models_fd,
+                                  source_fd, uid, gid, device_profile):
+    """Recheck exact original root and preventive controls before B2 POST.
+
+    Only current fixed provider/client topology is allowed. The retained
+    provider witness is separately checked by Runtime after this observer.
+    Global read-only proc CPU/kernel metadata remains visible by design;
+    no total host metadata exclusion or native qualification is asserted.
+    """
+    from h14d_runtime_gate_r13 import _membership
+    from h14d_resource_witness import _read
+    from first_light_supervisor_r17 import _pid_set, _tcp_rows, _listener_and_client
+    require(type(original) is GatedOriginal and os.geteuid() == 0,
+            "SPIRIT_SUPERVISOR")
+    _post_live(original)
+    with ExitStack() as stack:
+        def keep(path, flags, parent=None):
+            fd = os.open(path, flags | os.O_CLOEXEC, dir_fd=parent)
+            stack.callback(os.close, fd)
+            return fd
+        proc = keep("/proc/%d" % original.pid, _DIR)
+        children = _pid_set(_read_at(proc, "task/%d/children" % original.pid))
+        require(len(children) == 1, "SPIRIT_POST_PROVIDER")
+        provider_pid, = children
+        provider = keep("/proc/%d" % provider_pid, _DIR)
+        pidfd = os.pidfd_open(provider_pid)
+        stack.callback(os.close, pidfd)
+        require(not select.select([pidfd], [], [], 0)[0]
+                and _pid_set(_read(original.inner.fds[-1], "cgroup.procs"))
+                    == {original.pid, provider_pid}, "SPIRIT_POST_SCOPE")
+        _membership(provider_pid, original.inner.parts)
+        _credentials(_read_at(proc, "status"), uid, gid, gated=False)
+        _credentials(_read_at(provider, "status"), uid, gid, gated=False)
+        common = dict(root_fd=root_fd, host_mount_fd=host_mount_fd,
+                      runtime_fd=runtime_fd, models_fd=models_fd, source_fd=source_fd,
+                      uid=uid, gid=gid, post=True)
+        require(_root_views(proc, **common) == _root_views(provider, **common),
+                "SPIRIT_POST_ROOT")
+        identity = lambda st: (st.st_dev, st.st_ino)
+        require(type(host_net_fd) is int and host_net_fd > 2
+                and re.fullmatch(r"net:\[[0-9]+\]",
+                                 os.readlink("/proc/self/fd/%d" % host_net_fd)),
+                "SPIRIT_HOST_NAMESPACE")
+        network_id = identity(os.stat("ns/net", dir_fd=proc))
+        require(network_id != identity(os.fstat(host_net_fd))
+                and network_id == identity(os.stat("ns/net", dir_fd=provider)),
+                "SPIRIT_POST_NETWORK_NAMESPACE")
+        net = keep("net", _DIR, proc)
+        _network(_read_at(net, "dev"), _read_at(net, "route"),
+                 _read_at(net, "ipv6_route"))
+        parent_st = os.fstat(original.admission_control)
+        require(stat.S_ISSOCK(parent_st.st_mode)
+                and identity(parent_st) == original.admission_parent_identity
+                and not os.get_inheritable(original.admission_control),
+                "SPIRIT_POST_ADMISSION")
+        pair = (original.admission_child_identity[1], parent_st.st_ino)
+        _post_unix(_read_at(net, "unix"), pair)
+        for name in ("udp", "udp6", "raw", "raw6", "packet"):
+            rows = _read_at(net, name).splitlines()
+            require(len(rows) == 1 and bool(rows[0].strip()), "SPIRIT_POST_SOCKET")
+        client_sockets = _post_descriptors(proc, original=original)
+        provider_sockets = _post_descriptors(provider, original=original, provider=True)
+        tcp, tcp6 = _read_at(net, "tcp"), _read_at(net, "tcp6")
+        listener, client = _listener_and_client(tcp, tcp6,
+            provider_fds=provider_sockets, client_fds=client_sockets)
+        require(client_sockets == {pair[0], client} and not _tcp_rows(tcp6, ipv6=True),
+                "SPIRIT_POST_CLIENT_SOCKETS")
+        rows = _tcp_rows(tcp)
+        # Metadata GETs may leave loopback TIME_WAIT entries without an
+        # owner. No other listener/connected endpoints or external routes.
+        active = [row for row in rows if row[2] != b"06"]
+        require(len(active) == 3 and all(row[0].startswith(b"0100007F:")
+                and (row[1].startswith(b"0100007F:") or row[1] == b"00000000:0000")
+                for row in rows)
+                and all(row[3] == 0 for row in rows if row[2] == b"06")
+                and provider_sockets == {row[3] for row in active
+                                          if row[3] and row[3] != client},
+                "SPIRIT_POST_TCP_INVENTORY")
+        require(_observe_effective_device_policy(original, post=True) == device_profile,
+                "SPIRIT_POST_DEVICE_CHANGED")
+        _post_live(original)
+        require(not select.select([pidfd], [], [], 0)[0]
+                and identity(os.stat("/proc/%d" % provider_pid)) == identity(os.fstat(provider))
+                and _pid_set(_read_at(proc, "task/%d/children" % original.pid)) == children
+                and _pid_set(_read(original.inner.fds[-1], "cgroup.procs"))
+                    == {original.pid, provider_pid}
+                and identity(os.stat("ns/net", dir_fd=proc)) == network_id
+                and identity(os.stat("ns/net", dir_fd=provider)) == network_id,
+                "SPIRIT_POST_CHANGED")

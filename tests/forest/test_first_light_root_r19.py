@@ -14,7 +14,7 @@ class RootTests(unittest.TestCase):
             base = Path(temp)
             try:
                 with patch.object(r.os, "geteuid", return_value=0), patch.object(
-                        r, "LIBRARIES", ("libc.so.6",)), patch.object(
+                        r, "LIBRARIES", ("libc.so.6", "ld-linux-x86-64.so.2")), patch.object(
                         r, "_stdlib_entries", return_value=iter([
                             Path("/usr/lib/python3.12/encodings/__init__.py")])), patch.object(
                         r, "_public_file", return_value=b"fixture"):
@@ -35,6 +35,8 @@ class RootTests(unittest.TestCase):
                         self.assertFalse((root / "sys/fs/cgroup").exists())
                         self.assertEqual((root / "lib").readlink(), Path("usr/lib"))
                         self.assertEqual((root / "usr/lib/x86_64-linux-gnu/libc.so.6").read_bytes(), b"fixture")
+                        self.assertEqual((root / "usr/lib/x86_64-linux-gnu/libc.so.6").stat().st_mode & 0o777, 0o444)
+                        self.assertEqual((root / "lib64/ld-linux-x86-64.so.2").stat().st_mode & 0o777, 0o555)
                         self.assertEqual((root / "usr/lib/python3.12/encodings/__init__.py").read_bytes(), b"fixture")
                         with self.assertRaises(FileExistsError):
                             r.prepare_payload_root(base)
@@ -61,3 +63,23 @@ class RootTests(unittest.TestCase):
             call("/fixture", "/target", None, r.MS_BIND),
             call(None, "/target", None, r.MS_BIND | r.MS_REMOUNT |
                  r.MS_RDONLY | r.MS_NODEV | r.MS_NOSUID | r.MS_NOEXEC)])
+
+    def test_root_mount_explicit_flags_and_noexec_refusal(self):
+        from types import SimpleNamespace
+        flags = os.ST_RDONLY | os.ST_NOSUID | os.ST_NODEV
+        with patch.object(r.os, "statvfs", side_effect=[
+                SimpleNamespace(f_flag=os.ST_RDONLY),
+                SimpleNamespace(f_flag=flags)]), patch.object(r, "_mount") as mount:
+            r._seal_root_mount()
+        mount.assert_called_once_with(None, r.ROOT_VIEW, None,
+            r.MS_BIND | r.MS_REMOUNT | r.MS_RDONLY | r.MS_NOSUID | r.MS_NODEV)
+        with patch.object(r.os, "statvfs", side_effect=[
+                SimpleNamespace(f_flag=os.ST_RDONLY),
+                SimpleNamespace(f_flag=flags | os.ST_NOEXEC)]), patch.object(r, "_mount"):
+            with self.assertRaisesRegex(ValueError, "R19_ROOT_FLAGS"):
+                r._seal_root_mount()
+
+    def test_no_arbitrary_executable_copied_to_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "R19_ROOT_EXECUTABLE"):
+                r._put(Path(temp), "usr/bin/foreign", b"fixture", executable=True)

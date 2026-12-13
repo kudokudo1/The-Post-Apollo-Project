@@ -71,17 +71,23 @@ def _public_file(path, allowed_root, budget):
         os.close(fd)
 
 
-def _put(root, name, data):
+def _put(root, name, data, *, executable=False):
+    # Only the fixed ELF interpreter needs an execute bit in this root.
+    # Shared objects and Python source remain nonwritable/nonexecutable.
+    require(type(executable) is bool and (not executable or name ==
+            "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"),
+            "R19_ROOT_EXECUTABLE")
+    mode = 0o555 if executable else 0o444
     target = root / name
     require(target.is_relative_to(root) and not target.exists(),
             "R19_ROOT_DUPLICATE")
     target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL |
-                 os.O_NOFOLLOW | os.O_CLOEXEC, 0o444)
+                 os.O_NOFOLLOW | os.O_CLOEXEC, mode)
     try:
         with os.fdopen(fd, "wb", closefd=False) as out:
             out.write(data)
-        os.fchmod(fd, 0o444)
+        os.fchmod(fd, mode)
     finally:
         os.close(fd)
 
@@ -115,7 +121,8 @@ def prepare_payload_root(base):
     for name in LIBRARIES:
         path = LIBRARY_TREE / name
         _put(root, "usr/lib/x86_64-linux-gnu/" + name,
-             _public_file(path, LIBRARY_TREE, budget))
+             _public_file(path, LIBRARY_TREE, budget),
+             executable=name == "ld-linux-x86-64.so.2")
     for path in _stdlib_entries(PYTHON_TREE):
         _put(root, str(path.relative_to("/")),
              _public_file(path, PYTHON_TREE, budget))
@@ -163,6 +170,19 @@ def _bind(source, target, *, readonly, nodev=True, noexec=False):
     _mount(None, target, None, flags)
 
 
+def _seal_root_mount():
+    # The original systemd bind is already readonly. Set the exact
+    # additional flags explicitly, rather than assume inherited /run
+    # flags. ELF interpreter and libraries must permit execution/mmap.
+    require(os.statvfs(ROOT_VIEW).f_flag & os.ST_RDONLY, "R19_ROOT_READONLY")
+    _mount(None, ROOT_VIEW, None,
+           MS_BIND | MS_REMOUNT | MS_RDONLY | MS_NOSUID | MS_NODEV)
+    flags = os.statvfs(ROOT_VIEW).f_flag
+    expected = os.ST_RDONLY | os.ST_NOSUID | os.ST_NODEV
+    require(flags & expected == expected and not flags & os.ST_NOEXEC,
+            "R19_ROOT_FLAGS")
+
+
 def enter_payload_root(*, supervisor_pid, expected_root):
     """Original root child only, after placement and before dropping creds.
 
@@ -184,7 +204,7 @@ def enter_payload_root(*, supervisor_pid, expected_root):
     libc = ctypes.CDLL(None, use_errno=True)
     require(libc.unshare(CLONE_NEWNS) == 0, "R19_MOUNT_NAMESPACE")
     _mount(None, "/", None, MS_REC | MS_PRIVATE)
-    require(os.statvfs(ROOT_VIEW).f_flag & os.ST_RDONLY, "R19_ROOT_READONLY")
+    _seal_root_mount()
     for view in VIEWS:
         source = Path("/run/forest-first-light") / view
         target = ROOT_VIEW / "run/forest-first-light" / view

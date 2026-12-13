@@ -18,6 +18,10 @@ on:
       - 'tests/forest/first_light_supervisor_r20.py'
       - 'tests/forest/first_light_coordinator_r21.py'
       - 'tests/forest/first_light_result_r23.py'
+      - 'tests/forest/first_light_authority_r24.py'
+      - 'tests/forest/first_light_dispatch_r24.py'
+      - 'tests/forest/test_first_light_authority_r24.py'
+      - '.github/workflows/forest-first-light-native.yml'
       - 'tests/forest/test_first_light_result_r23.py'
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
@@ -46,6 +50,10 @@ on:
       - 'tests/forest/first_light_supervisor_r20.py'
       - 'tests/forest/first_light_coordinator_r21.py'
       - 'tests/forest/first_light_result_r23.py'
+      - 'tests/forest/first_light_authority_r24.py'
+      - 'tests/forest/first_light_dispatch_r24.py'
+      - 'tests/forest/test_first_light_authority_r24.py'
+      - '.github/workflows/forest-first-light-native.yml'
       - 'tests/forest/test_first_light_result_r23.py'
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
@@ -108,3 +116,6 @@ jobs:
 
       - name: Original result identity and kernel sealing (no inference)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_result_r23.py' -v
+
+      - name: Exact original operator disposition and grant integration (no dispatch)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_authority_r24.py' -v

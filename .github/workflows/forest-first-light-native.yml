@@ -1,0 +1,44 @@
+name: Forest First Light one original public native trial
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact independently reviewed integrated commit SHA
+        required: true
+        type: string
+      disposition:
+        description: Exact explicit disposition (ONE_FIXED_PUBLIC_NATIVE_FIRST_LIGHT)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: forest-first-light-stage1
+  cancel-in-progress: false
+jobs:
+  original-public-trial:
+    if: github.repository == 'kudokudo1/The-Post-Apollo-Project' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.actor == 'kudokudo1' && github.triggering_actor == github.actor && inputs.reviewed_sha == github.sha && inputs.disposition == 'ONE_FIXED_PUBLIC_NATIVE_FIRST_LIGHT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Original reviewed source and operator disposition
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+          test "$GITHUB_SHA" = "$REVIEWED_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          sudo -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" RUNNER_ARCH="$RUNNER_ARCH" \
+            ImageOS="$ImageOS" ImageVersion="$ImageVersion" GITHUB_ACTIONS="$GITHUB_ACTIONS" \
+            GITHUB_EVENT_NAME="$GITHUB_EVENT_NAME" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+            GITHUB_SHA="$GITHUB_SHA" GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            /usr/bin/python3 -I -B "$GITHUB_WORKSPACE/tests/forest/first_light_dispatch_r24.py" \
+            "$GITHUB_WORKSPACE" "$REVIEWED_SHA" "$GITHUB_RUN_ID" "$GITHUB_EVENT_PATH" \
+            "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR" "$(id -u)" "$(id -g)" </dev/null

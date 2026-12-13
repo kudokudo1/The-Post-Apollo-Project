@@ -219,7 +219,11 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
     assert.match(c,/onLeftClicked: speech.speak\(editor.text\)/);
-    assert.match(c,/onLeftClicked: speech.stop\(\)/);
+    // STOP must continue to retire the actual conversation or reader.
+    // The old single-expression reader callback predates TALK.
+    const stop = c.match(/label: "STOP"[\s\S]*?onLeftClicked:\s*\{([^{}]*)\}/);
+    assert.ok(stop, "legacy STOP control retains a guarded click handler");
+    assert.match(stop[1], /^\s*if \(voiceSession\.active\) voiceSession\.control\("STOP", false\);\s*else speech\.stop\(\);\s*$/);
     assert.equal((c.match(/Speech\.HyperVoiceService\s*\{/g)||[]).length,1);
     assert.equal((c.match(/PanelWindow\s*\{/g)||[]).length,2);
     assert.doesNotMatch(c,/\b(?:CrossCloseButton|ResizeCubeButton|TesseractMenu)\s*\{/);

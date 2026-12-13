@@ -1,0 +1,28 @@
+name: HyperVoice local Piper READ
+on:
+  pull_request:
+    paths:
+      - 'scripts/hypervoice-piper-read.py'
+      - 'services/speech/HyperVoiceService.qml'
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/test_hypervoice_piper_read.py'
+      - '.github/workflows/hypervoice-piper-read.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/hypervoice-piper-read.py'
+      - 'services/speech/HyperVoiceService.qml'
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/test_hypervoice_piper_read.py'
+      - '.github/workflows/hypervoice-piper-read.yml'
+permissions:
+  contents: read
+jobs:
+  offline-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/components/test_hypervoice_piper_read.py

@@ -135,3 +135,56 @@ class SupervisorWireTests(unittest.TestCase):
                                  os.fstat(b.fileno()).st_ino} <= s._socket_inodes(proc))
             finally:
                 os.close(proc)
+
+    def test_monitor_services_only_after_valid_sample_and_never_grants(self):
+        from types import SimpleNamespace
+        child, wire = self.make()
+        child.inner = SimpleNamespace(_check=lambda: None)
+        trial = SimpleNamespace(inner=child.inner,
+                                outer=SimpleNamespace(_check=lambda: None))
+        fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            joined = s.HostedAdmissionMonitor(wire, trial, runtime_fd=fd)
+            now = time.monotonic_ns()
+            sample = SimpleNamespace(start_ns=now, end_ns=now, populated=1,
+                                    levels=[SimpleNamespace(tasks=2)])
+            from contextlib import contextmanager
+            visited = []
+            @contextmanager
+            def witness(exchange, *, runtime_fd):
+                self.assertIs(exchange, wire)
+                self.assertEqual(runtime_fd, fd)
+                visited.append(True)
+                yield None
+            import select
+            self.assertTrue(select.select([child.admission_control], [], [], 1)[0])
+            with patch.object(s.os, "geteuid", return_value=0), patch.object(
+                    child, "_require_watchdog"), patch.object(
+                    s, "retain_post_provider", witness):
+                with self.assertRaisesRegex(ValueError, "R18_FINAL_AUTHORITY_HOLD"):
+                    joined.observe_after_sample(sample)
+            self.assertEqual(visited, [True])
+            with self.assertRaisesRegex(ValueError, "R18_POST_NOT_GRANTED"):
+                joined.require_granted()
+        finally:
+            os.close(fd)
+
+    def test_monitor_refuses_invalid_sample_before_receiving_post(self):
+        from types import SimpleNamespace
+        child, wire = self.make()
+        child.inner = SimpleNamespace(_check=lambda: None)
+        trial = SimpleNamespace(inner=child.inner,
+                                outer=SimpleNamespace(_check=lambda: None))
+        fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            joined = s.HostedAdmissionMonitor(wire, trial, runtime_fd=fd)
+            now = time.monotonic_ns()
+            sample = SimpleNamespace(start_ns=now, end_ns=now, populated=0,
+                                    levels=[SimpleNamespace(tasks=0)])
+            with patch.object(s.os, "geteuid", return_value=0), patch.object(
+                    child, "_require_watchdog"):
+                with self.assertRaisesRegex(ValueError, "R18_MONITOR_SAMPLE"):
+                    joined.observe_after_sample(sample)
+            self.assertEqual(wire._state, "ARMED")
+        finally:
+            os.close(fd)

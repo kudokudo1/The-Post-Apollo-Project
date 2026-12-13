@@ -333,3 +333,55 @@ def retain_post_provider(exchange, *, runtime_fd):
         # decision. This callback-free seam does not issue any authorization.
         yield ProviderObservation(provider_pid, expected, *first, time.monotonic_ns())
         require(verify() == first, "R17_PROVIDER_CHANGED")
+
+
+class HostedAdmissionMonitor:
+    """Fixed integration with R13's retained resource-monitoring loop.
+
+    No general callback or caller-provided permission. At this checkpoint
+    the provider observation and original request are joined after a valid
+    live Heart sample; the missing actual-run authority still fails closed.
+    A future grant must occur inside the retained provider context, never
+    from a cached observation or after the supervisor's original deadline.
+    """
+    def __init__(self, exchange, trial, *, runtime_fd):
+        require(type(exchange) is OriginalAdmissionExchange
+                and exchange._state == "ARMED"
+                and exchange.original.inner is trial.inner
+                and type(runtime_fd) is int and runtime_fd > 2,
+                "R18_MONITOR_ADMISSION")
+        trial.inner._check()
+        trial.outer._check()
+        st = os.fstat(runtime_fd)
+        require(stat.S_ISDIR(st.st_mode), "R18_RUNTIME_HANDLE")
+        self.exchange, self.trial = exchange, trial
+        self.runtime_fd = runtime_fd
+        self.runtime_identity = _identity(st)
+        self.last_sample_ns = None
+
+    def observe_after_sample(self, sample):
+        original = self.exchange.original
+        original._owner()
+        self.exchange._live("RELEASE_SPENT")
+        require(original.inner is self.trial.inner
+                and _identity(os.fstat(self.runtime_fd)) == self.runtime_identity
+                and original.launch_ns <= sample.start_ns <= sample.end_ns
+                <= time.monotonic_ns() < original.stop_ns
+                and (self.last_sample_ns is None or
+                     self.last_sample_ns <= sample.start_ns)
+                and sample.populated == 1 and sample.levels[-1].tasks > 0,
+                "R18_MONITOR_SAMPLE")
+        self.last_sample_ns = sample.end_ns
+        if not self.exchange.receive_post_if_ready():
+            return
+        with retain_post_provider(self.exchange, runtime_fd=self.runtime_fd):
+            # The live provider witness is necessary, not sufficient.
+            # No approval is inferred from a well-formed POST or from
+            # entering this monitor. The exact original operator/recipient
+            # disposition and complete root isolation must be joined here.
+            raise ValueError("R18_FINAL_AUTHORITY_HOLD")
+
+    def require_granted(self):
+        # Prevent even an unexpectedly clean child exit from being
+        # represented as completed hosted inference without a final grant.
+        require(self.exchange._state == "GRANTED", "R18_POST_NOT_GRANTED")

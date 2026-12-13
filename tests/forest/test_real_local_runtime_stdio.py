@@ -27,7 +27,7 @@ class RealStdioTests(unittest.TestCase):
         from real_local_runtime_stdio import Pipe, TOTAL_CAP, ACTIONS
         # Exercise the actual accounting methods without altering process FDs.
         with patch("real_local_runtime_stdio.os.set_blocking"), \
-             patch("real_local_runtime_stdio.time.monotonic", return_value=100.0) as clock:
+             patch("real_local_runtime_stdio.time.monotonic_ns", return_value=100_000_000_000) as clock:
             pipe = Pipe()
             pipe.charge(160)
             pipe.begin_action(1)
@@ -47,9 +47,31 @@ class RealStdioTests(unittest.TestCase):
             self.assertFalse(pipe.fits_continuation_budget(turn, cleanup))
             with self.assertRaises(Refusal):
                 pipe.begin_action(2)
-            clock.return_value = 280.0
+            clock.return_value = 280_000_000_000
             self.assertIsNone(pipe.remaining_budget())
             self.assertFalse(pipe.fits_continuation_budget(turn, cleanup))
+
+    def test_actual_worker_carries_original_pipe_deadline_to_host(self):
+        from unittest.mock import patch
+        from real_local_runtime_stdio import Pipe, Worker
+        with patch("real_local_runtime_stdio.os.set_blocking"):
+            pipe = Pipe()
+        worker = Worker(owner_lifetime_deadline_ns=pipe.end_ns)
+        try:
+            host = worker.bridge._runtime._host
+            self.assertEqual(host._owner_lifetime_deadline_ns, pipe.end_ns)
+            self.assertIsNone(host._transport_deadline_ns)
+            self.assertEqual(worker.command("HELLO", {})["admission"], "HOLD")
+            self.assertTrue(worker.command("OBSERVE", {"epoch": 1}))
+            self.assertEqual(worker.command("SUBMIT_BEGIN", dict(
+                epoch=1, model=MODEL, prompt=PROMPT)), "PENDING")
+            worker.pending.result(timeout=5)
+            self.assertEqual(worker.command("SUBMIT_POLL", {}), "HELD")
+            self.assertIsNone(host._transport_deadline_ns)
+            self.assertIsNone(host._db)
+            self.assertEqual(worker.command("CLOSE", {}), "UNKNOWN_HOLD")
+        finally:
+            worker.dispose()
 
     def test_codec_refuses_before_dispatch(self):
         for raw in (

@@ -133,7 +133,8 @@ def decode(raw, expected):
 class Pipe:
     """No unbounded readline, write, queue, or exception output."""
     def __init__(self):
-        self.end = time.monotonic() + LIFETIME
+        self.end_ns = time.monotonic_ns() + LIFETIME * 1_000_000_000
+        self.end = self.end_ns / 1_000_000_000
         self.total = 0
         self.actions = 0
         os.set_blocking(0, False)
@@ -161,7 +162,7 @@ class Pipe:
 
     def remaining_budget(self):
         """Internal cumulative accounting; no admission or reservation."""
-        milliseconds = int((self.end - time.monotonic()) * 1000)
+        milliseconds = (self.end_ns - time.monotonic_ns()) // 1_000_000
         if milliseconds <= 0 or self.total > TOTAL_CAP or self.actions > ACTIONS:
             return None
         return {"bytes": TOTAL_CAP - self.total, "actions": ACTIONS - self.actions,
@@ -220,11 +221,13 @@ class Pipe:
 
 class Worker:
     """Original owner thread only for submit, advance and close."""
-    def __init__(self):
+    def __init__(self, *, owner_lifetime_deadline_ns):
         self.owner_id = secrets.token_hex(16)
         self.hello_sent = False
         self.pool = ThreadPoolExecutor(max_workers=1)
-        self.bridge = self.pool.submit(RealLocalRequestBridge).result(timeout=5)
+        self.bridge = self.pool.submit(
+            RealLocalRequestBridge,
+            owner_lifetime_deadline_ns=owner_lifetime_deadline_ns).result(timeout=5)
         self.pending = None
         self.kind = None
         self.attached = False
@@ -347,7 +350,7 @@ def main():
     worker = None
     try:
         pipe = Pipe()
-        worker = Worker()
+        worker = Worker(owner_lifetime_deadline_ns=pipe.end_ns)
         for seq in range(1, ACTIONS + 1):
             raw = pipe.read()
             if raw is None:

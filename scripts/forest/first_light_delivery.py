@@ -391,8 +391,9 @@ class RealLocalDelivery:
     No real native snapshot is emitted until the admission implementation
     exists; fixture snapshots must never be relabeled as native.
     """
-    def __init__(self, *, endpoint=None):
-        self._host = RealLocalTrialHost(endpoint=endpoint)
+    def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None):
+        self._host = RealLocalTrialHost(
+            endpoint=endpoint, owner_lifetime_deadline_ns=owner_lifetime_deadline_ns)
         self._delivery = _OwnerDelivery(host=self._host)
         self._accepted_operation = None
         self._view_lock = threading.Lock()
@@ -528,8 +529,9 @@ class RealLocalRequestBridge:
     original token, validate bounded frames, and call attach only after the
     existing feed successfully attaches. No callbacks from this bridge.
     """
-    def __init__(self, *, endpoint=None):
-        self._runtime = RealLocalDelivery(endpoint=endpoint)
+    def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None):
+        self._runtime = RealLocalDelivery(
+            endpoint=endpoint, owner_lifetime_deadline_ns=owner_lifetime_deadline_ns)
         self._owner_thread = threading.current_thread()
         self._original_acceptance = None
         self._lock = threading.Lock()

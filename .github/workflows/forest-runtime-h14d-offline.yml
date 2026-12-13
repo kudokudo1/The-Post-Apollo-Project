@@ -4,6 +4,8 @@ on:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
+      - 'tests/forest/h14d_gated_isolation.py'
+      - 'tests/forest/test_h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_runtime_gate_r13.py'
       - 'tests/forest/first_light_provider_r14.py'
       - 'tests/forest/test_first_light_provider_r14.py'
@@ -18,6 +20,8 @@ on:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
+      - 'tests/forest/h14d_gated_isolation.py'
+      - 'tests/forest/test_h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_runtime_gate_r13.py'
       - 'tests/forest/first_light_provider_r14.py'
       - 'tests/forest/test_first_light_provider_r14.py'
@@ -59,3 +63,6 @@ jobs:
 
       - name: Fixed hosted unit configuration offline tests (no invocation)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_hosted_r15.py' -v
+
+      - name: Independent original gate isolation tests (no provider)
+        run: python3 -m unittest discover -s tests/forest -p 'test_h14d_gated_isolation.py' -v

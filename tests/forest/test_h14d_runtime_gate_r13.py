@@ -1,6 +1,8 @@
 """Actual benign fork/pipe/pidfd witness; no native provider or cgroup write."""
 from pathlib import Path
 import os
+import socket
+import struct
 import tempfile
 import time
 import unittest
@@ -202,61 +204,91 @@ class GateTests(unittest.TestCase):
                     pass
                 os.waitpid(pid, 0)
 
-    def test_actual_admission_pipes_survive_only_original_child(self):
-        def payload(request, response):
-            # Exercise real descriptor custody, not an admission decision.
-            if gate._open_fds() != {0, 1, 2, request, response}:
-                raise AssertionError("unexpected client descriptors")
-            if os.get_inheritable(request) or os.get_inheritable(response):
-                raise AssertionError("exec inheritance")
-            os.write(request, b"Q")
-            gate._expect(response, b"X", time.monotonic_ns()+1_000_000_000)
-        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_pipes=True)
-        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
-                        if child.status is None else None)
-        self.assertEqual(len(child.admission_child_fds), 2)
-        self.assertFalse(os.get_inheritable(child.admission_request))
-        self.assertFalse(os.get_inheritable(child.admission_response))
+    def _release_benign_channel(self, child):
         os.write(child.gate, b"P")
         gate._expect(child.ready, b"R", child.prefix_ns)
         gate._expect(child.ready, b"", child.prefix_ns)
         child._close_pipe("ready")
         child.phase = "SETUP_COMPLETE"
         import select
-        self.assertFalse(select.select([child.admission_request], [], [], 0)[0])
+        self.assertFalse(select.select([child.admission_control], [], [], 0)[0])
         with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
             child.release()
-        gate._expect(child.admission_request, b"Q", child.stop_ns)
-        os.write(child.admission_response, b"X")
-        gate._expect(child.admission_request, b"", child.stop_ns)
-        self.assertEqual(child.reap(child.final_ns), 0)
-        self.assertIsNone(child.admission_request)
-        self.assertIsNone(child.admission_response)
 
-    def test_admission_response_eof_does_not_progress(self):
-        def payload(request, response):
-            os.write(request, b"Q")
-            gate._expect(response, b"X", time.monotonic_ns()+1_000_000_000)
-        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_pipes=True)
+    def test_actual_admission_socket_retains_original_sender_credentials(self):
+        def payload(fd):
+            if gate._open_fds() != {0, 1, 2, fd}:
+                raise AssertionError("unexpected client descriptors")
+            if os.get_inheritable(fd):
+                raise AssertionError("exec inheritance")
+            sock = socket.socket(fileno=fd)
+            try:
+                sock.settimeout(1)
+                if sock.send(b"Q") != 1:
+                    raise AssertionError("send")
+                data, ancillary, flags, _ = sock.recvmsg(
+                    1, socket.CMSG_SPACE(struct.calcsize("3i")))
+                expected = [(socket.SOL_SOCKET, socket.SCM_CREDENTIALS,
+                             struct.pack("3i", os.getppid(), os.getuid(), os.getgid()))]
+                if data != b"X" or ancillary != expected or flags:
+                    raise AssertionError("parent sender mismatch")
+            finally:
+                sock.close()
+        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_socket=True)
         self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
                         if child.status is None else None)
-        os.write(child.gate, b"P")
-        gate._expect(child.ready, b"R", child.prefix_ns)
-        gate._expect(child.ready, b"", child.prefix_ns)
-        child._close_pipe("ready")
-        child.phase = "SETUP_COMPLETE"
-        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
-            child.release()
-        gate._expect(child.admission_request, b"Q", child.stop_ns)
-        child._close_pipe("admission_response")
+        self.assertEqual(len(child.admission_child_fds), 1)
+        self.assertFalse(os.get_inheritable(child.admission_control))
+        self.assertNotEqual(child.admission_child_identity, child.admission_parent_identity)
+        self._release_benign_channel(child)
+        sock = socket.socket(fileno=child.admission_control)
+        try:
+            sock.settimeout(1)
+            data, ancillary, flags, _ = sock.recvmsg(
+                1, socket.CMSG_SPACE(struct.calcsize("3i")))
+            self.assertEqual(data, b"Q")
+            self.assertEqual(flags, 0)
+            self.assertEqual(ancillary, [(socket.SOL_SOCKET, socket.SCM_CREDENTIALS,
+                                          struct.pack("3i", child.pid, os.getuid(), os.getgid()))])
+            self.assertEqual(sock.send(b"X"), 1)
+            self.assertEqual(sock.recv(1), b"")
+        finally:
+            sock.detach()
+        self.assertEqual(child.reap(child.final_ns), 0)
+        self.assertIsNone(child.admission_control)
+
+    def test_admission_socket_eof_does_not_progress(self):
+        def payload(fd):
+            with socket.socket(fileno=fd) as sock:
+                sock.settimeout(1)
+                sock.send(b"Q")
+                if sock.recv(1) != b"X":
+                    raise AssertionError("control lost")
+        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_socket=True)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        self._release_benign_channel(child)
+        sock = socket.socket(fileno=child.admission_control)
+        try:
+            sock.settimeout(1)
+            self.assertEqual(sock.recv(1), b"Q")
+        finally:
+            sock.detach()
+        child._close_admission()
         self.assertEqual(child.reap(child.final_ns), 2)
 
-    def test_admission_pipe_abort_retires_original_and_endpoints(self):
+    def test_admission_socket_abort_retires_original_and_endpoint(self):
         child = gate.GatedOriginal(setup=lambda: None, run=lambda *fds: None,
-                                   admission_pipes=True)
+                                   admission_socket=True)
         self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
                         if child.status is None else None)
         child.abort()
-        self.assertIsNone(child.admission_request)
-        self.assertIsNone(child.admission_response)
+        self.assertIsNone(child.admission_control)
         self.assertNotEqual(child.reap(child.final_ns), 0)
+
+    def test_admission_socket_refuses_wrong_type_or_missing_passcred(self):
+        for kind in (socket.SOCK_STREAM, socket.SOCK_SEQPACKET):
+            first, second = socket.socketpair(socket.AF_UNIX, kind)
+            with first as sock, second:
+                with self.assertRaisesRegex(gate.Hold, "R13_ADMISSION_SOCKET"):
+                    gate._admission_identities((sock.fileno(),))

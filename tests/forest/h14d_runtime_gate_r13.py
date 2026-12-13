@@ -12,6 +12,7 @@ import os
 import re
 import select
 import signal
+import socket
 import threading
 import time
 
@@ -123,17 +124,29 @@ def _pipe_identity(fd, access):
 
 
 def _admission_identities(client_fds):
-    require(type(client_fds) is tuple and len(client_fds) in (0, 2),
+    require(type(client_fds) is tuple and len(client_fds) in (0, 1),
             "R13_ADMISSION_FDS")
     if not client_fds:
         return ()
-    request, response = client_fds
-    require(request > 2 and response > 2 and request != response,
+    fd, = client_fds
+    require(type(fd) is int and fd > 2 and not os.get_inheritable(fd),
             "R13_ADMISSION_FDS")
-    identities = (_pipe_identity(request, os.O_WRONLY),
-                  _pipe_identity(response, os.O_RDONLY))
-    require(identities[0] != identities[1], "R13_ADMISSION_FDS")
-    return identities
+    st = os.fstat(fd)
+    require(stat.S_ISSOCK(st.st_mode)
+            and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDWR,
+            "R13_ADMISSION_FDS")
+    # Borrow the original descriptor; never duplicate it or assume peer
+    # credentials from the creation-time socketpair prove current sender.
+    sock = socket.socket(fileno=fd)
+    try:
+        require(sock.family == socket.AF_UNIX
+                and sock.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) == socket.SOCK_SEQPACKET
+                and sock.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED) == 1
+                and sock.getsockname() == "" and sock.getpeername() == "",
+                "R13_ADMISSION_SOCKET")
+    finally:
+        sock.detach()
+    return ((st.st_dev, st.st_ino),)
 
 
 def _verify_child_fds(gate, ready, identities, client_fds=(), admission_ids=()):
@@ -184,7 +197,7 @@ def _sanitize_child_fds(gate, ready, client_fds=()):
 
 def _child(gate, ready, deadline, setup, run, client_fds=()):
     # Trusted internal Python; no arbitrary payload sandbox. Optional
-    # admission pipes are for the original B2 owner, not Ollama.
+    # admission socket is for the original B2 owner, not Ollama.
     try:
         identities, admission_ids = _sanitize_child_fds(gate, ready, client_fds)
         _expect(gate, b"P", deadline)
@@ -214,9 +227,9 @@ class GatedOriginal:
     retain outer cgroup.kill for descendants and a hard stop timer; pidfd
     retirement alone is only proof of this direct child.
     """
-    def __init__(self, *, setup, run, admission_pipes=False):
+    def __init__(self, *, setup, run, admission_socket=False):
         require(threading.active_count() == 1 and callable(setup) and callable(run)
-                and type(admission_pipes) is bool, "R13_OWNER")
+                and type(admission_socket) is bool, "R13_OWNER")
         self.owner = threading.current_thread()
         self.launch_ns = time.monotonic_ns()
         self.prefix_ns = self.launch_ns + PREFIX_NS
@@ -227,8 +240,10 @@ class GatedOriginal:
         self.phase = "GATED"
         self.status = None
         self.gate = self.ready = self.pidfd = None
-        self.admission_request = self.admission_response = None
+        self.admission_control = None
         self.admission_child_fds = ()
+        self.admission_child_identity = None
+        self.admission_parent_identity = None
         opened = []
         def pipe():
             pair = os.pipe2(os.O_CLOEXEC)
@@ -238,15 +253,25 @@ class GatedOriginal:
             gate_r, gate_w = pipe()
             ready_r, ready_w = pipe()
             client_fds = ()
-            if admission_pipes:
-                req_r, req_w = pipe()
-                res_r, res_w = pipe()
-                client_fds = (req_w, res_r)
-                self.admission_request, self.admission_response = req_r, res_w
+            if admission_socket:
+                parent_sock, child_sock = socket.socketpair(
+                    socket.AF_UNIX, socket.SOCK_SEQPACKET | socket.SOCK_CLOEXEC)
+                try:
+                    for sock in (parent_sock, child_sock):
+                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+                    parent_fd = parent_sock.detach()
+                    opened.append(parent_fd)
+                    child_fd = child_sock.detach()
+                    opened.append(child_fd)
+                finally:
+                    parent_sock.close()
+                    child_sock.close()
+                client_fds = (child_fd,)
+                self.admission_control = parent_fd
                 self.admission_child_fds = client_fds
-                require(_admission_identities(client_fds) ==
-                        (_pipe_identity(req_r, os.O_RDONLY),
-                         _pipe_identity(res_w, os.O_WRONLY)),
+                self.admission_child_identity, = _admission_identities(client_fds)
+                self.admission_parent_identity, = _admission_identities((parent_fd,))
+                require(self.admission_child_identity != self.admission_parent_identity,
                         "R13_ADMISSION_FDS")
             pid = os.fork()
         except BaseException:
@@ -287,8 +312,7 @@ class GatedOriginal:
             os.close(fd)
 
     def _close_admission(self):
-        self._close_pipe("admission_request")
-        self._close_pipe("admission_response")
+        self._close_pipe("admission_control")
 
     def _check_placement(self):
         inner = self.inner

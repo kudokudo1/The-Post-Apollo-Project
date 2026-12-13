@@ -10,6 +10,7 @@ import "../widgets/forest/ui2" as ForestUI
 // Cherry is a new utility next to Power, not a replacement for Forest's tree.
 Scope {
     id: root
+    readonly property alias legacyDraftEditor: scroll.editor
     property alias screen: dockWindow.screen
     property bool menuOpen: false
     // Held desktop presentation only. Explicit preview selection, never startup.
@@ -667,7 +668,10 @@ Scope {
                         accentColor: Colors.magenta
                         acceptedButtons: Qt.LeftButton
                         available: root.menuOpen && root.previewSwitchIdle
-                        onLeftClicked: root.requestVisiblePreviewMode(true)
+                        onLeftClicked: {
+                            scroll.releaseInputFocus();
+                            root.requestVisiblePreviewMode(true);
+                        }
                     }
                     ActionButton {
                         id: engineSelector
@@ -677,7 +681,10 @@ Scope {
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
                         available: !voiceSession.active && !speech.busy && !speech.warm && !speech.retirementUnknown
-                        onLeftClicked: speech.toggleEngine()
+                        onLeftClicked: {
+                            scroll.releaseInputFocus();
+                            speech.toggleEngine();
+                        }
                     }
                     ActionButton {
                         id: talkButton
@@ -696,40 +703,23 @@ Scope {
                     height: Math.max(60, parent.height - 205)
                     color: Colors.dark
                     border.width: 1
-                    border.color: editor.activeFocus ? Colors.orange : Colors.cyan
+                    border.color: legacyDraftEditor.activeFocus ? Colors.orange : Colors.cyan
                     clip: true
 
-                    Flickable {
+                    PromptTextEditor {
                         id: scroll
                         anchors.fill: parent
                         anchors.margins: 8
-                        contentWidth: width
-                        contentHeight: Math.max(height, editor.implicitHeight + 4)
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        TextEdit {
-                            id: editor
-                            width: scroll.width
-                            height: Math.max(scroll.height, implicitHeight)
-                            wrapMode: TextEdit.Wrap
-                            textFormat: TextEdit.PlainText
-                            selectByMouse: true
-                            color: Colors.white
-                            selectionColor: Colors.magenta
-                            selectedTextColor: Colors.white
-                            font.family: "GohuFont 11 Nerd Font Mono"
-                            font.pixelSize: 14
-                            Accessible.name: "Text to read aloud"
-                            Keys.onEscapePressed: {
-                                if (!panel.dismissMenus()) root.requestClose(false);
-                            }
-                        }
+                        textColor: Colors.white
+                        selectedTextColor: Colors.white
+                        fontPixelSize: 14
+                        editorObjectName: "cherryLegacyDraftEditor"
+                        accessibleName: "Text to read aloud"
 
                         GohuText {
                             anchors.top: parent.top
                             anchors.left: parent.left
-                            visible: editor.length === 0
+                            visible: legacyDraftEditor.length === 0
                             color: Colors.cyan
                             opacity: 0.65
                             font.pixelSize: 14
@@ -750,10 +740,10 @@ Scope {
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
                         onLeftClicked: {
-                            editor.forceActiveFocus();
-                            if (editor.canPaste) {
-                                editor.selectAll();
-                                editor.paste();
+                            legacyDraftEditor.forceActiveFocus();
+                            if (legacyDraftEditor.canPaste) {
+                                legacyDraftEditor.selectAll();
+                                legacyDraftEditor.paste();
                             }
                         }
                     }
@@ -763,8 +753,8 @@ Scope {
                         label: "CLEAR"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: editor.length > 0 || !!root.reviewedTranscript
-                        onLeftClicked: { editor.clear(); root.reviewedTranscript = ""; }
+                        available: legacyDraftEditor.length > 0 || !!root.reviewedTranscript
+                        onLeftClicked: { legacyDraftEditor.clear(); root.reviewedTranscript = ""; }
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
@@ -772,8 +762,8 @@ Scope {
                         label: "READ"
                         accentColor: Colors.orange
                         acceptedButtons: Qt.LeftButton
-                        available: !voiceSession.active && !voiceInput.busy && !speech.busy && !speech.retirementUnknown && editor.text.trim().length > 0
-                        onLeftClicked: speech.speak(editor.text)
+                        available: !voiceSession.active && !voiceInput.busy && !speech.busy && !speech.retirementUnknown && legacyDraftEditor.text.trim().length > 0
+                        onLeftClicked: speech.speak(legacyDraftEditor.text)
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
@@ -843,7 +833,7 @@ Scope {
                         onLeftClicked: {
                             if (voiceSession.active) root.voiceResumeRequested(root.voiceOwner, false);
                             else {
-                                editor.insert(editor.cursorPosition, root.reviewedTranscript);
+                                legacyDraftEditor.insert(legacyDraftEditor.cursorPosition, root.reviewedTranscript);
                                 root.reviewedTranscript = "";
                             }
                         }

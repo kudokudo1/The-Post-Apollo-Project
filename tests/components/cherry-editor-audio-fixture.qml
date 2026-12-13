@@ -25,6 +25,8 @@ ShellRoot {
     property bool granted: false
     property bool ownerPermitsAudio: true
     property int sends: 0
+    property var fixtureReply: Object.freeze({id:"synthetic-held-reply"})
+    property bool replyAuthorized: false
     QtObject {
         id: broker
         property bool ready: true
@@ -114,9 +116,15 @@ ShellRoot {
     }
     function bindAudio() {
         return mount.bindSharedOwner(owner,cherry.conversationClient.subscription,
-            currentLease,"held-session",null,true);
+            currentLease,"held-session",function(ref,o,l,s) {
+                return fixture.replyAuthorized && ref===fixture.fixtureReply && o===fixture.owner
+                    && l===fixture.currentLease && s==="held-session" ? "exact synthetic reply" : null;
+            },true);
     }
-    function insert(capture) { return mount.insert(capture); }
+    function insert(capture) {
+        mount.lastAccepted=false;
+        return cherry.requestTranscript(capture) && mount.lastAccepted;
+    }
     function check(ok,msg) { if (!ok) throw Error(msg); }
     function gesture(action) {
         mount.lastAccepted=false;
@@ -144,6 +152,7 @@ ShellRoot {
                 check(cherry.request("MIC",leaseA,"CHAT") && !mount.lastAccepted
                     && !audioCoordinator.occupied,"independent verifier refuses gesture");
                 ownerPermitsAudio=true;
+                cherry.allowedActions=["MIC","READ","STOP_AUDIO","TALK","INSERT_TRANSCRIPT","SPEAK_REPLY"];
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");
@@ -152,6 +161,23 @@ ShellRoot {
                 const current=cherry.captureInput(10,10);
                 check(insert(current) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
                 check(!insert(current) && sends===0,"no duplicate or SEND");
+                gesture("STOP_AUDIO");
+                check(!audioCoordinator.occupied,"manual lease retired");
+                const replyCapture=cherry.captureInput(0,0);
+                cherry.committedReplyRef=fixtureReply;
+                check(!cherry.request("SPEAK_REPLY",leaseA,"CHAT"),"generic draft speech refused");
+                check(!cherry.requestReply(replyCapture,Object.freeze({id:"synthetic-held-reply"})),"copied ref refused");
+                mount.lastAccepted=false;
+                check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted && !player.busy,"resolver refusal");
+                replyAuthorized=true;
+                ownerPermitsAudio=false;
+                check(cherry.requestReply(replyCapture,fixtureReply) && !mount.lastAccepted && !player.busy,"owner refusal");
+                ownerPermitsAudio=true;
+                check(cherry.requestReply(replyCapture,fixtureReply) && mount.lastAccepted
+                    && player.lastRead==="exact synthetic reply" && sends===0,"dedicated exact reply, synthetic resolver only");
+                gesture("STOP_AUDIO"); player.retire();
+                check(!audioCoordinator.occupied,"reply audio retired");
+                cherry.committedReplyRef=null; replyAuthorized=false;
                 check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");
                 check(cherry.edit("say: "),"VOICE editor");
                 captureSpeech("read me");

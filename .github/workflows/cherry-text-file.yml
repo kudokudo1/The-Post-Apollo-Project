@@ -1,0 +1,18 @@
+name: Cherry explicit text file reader
+on:
+  pull_request:
+    paths:
+      - 'scripts/forest/cherry_text_file.py'
+      - 'tests/forest/test_cherry_text_file.py'
+      - '.github/workflows/cherry-text-file.yml'
+permissions:
+  contents: read
+jobs:
+  bounded-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/forest/test_cherry_text_file.py

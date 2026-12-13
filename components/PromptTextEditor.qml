@@ -28,7 +28,7 @@ Flickable {
     function releaseInputFocus() {
         if (field.activeFocus) field.focus = false;
     }
-    signal escapeWithoutFocus()
+    signal editingEscape()
     property MouseArea outsidePressObserver: MouseArea {
         parent: prompt.focusBoundary
         anchors.fill: parent
@@ -81,7 +81,11 @@ Flickable {
         cursorDelegate: Item { width: 0; height: 0; visible: false }
         onCursorRectangleChanged: if (activeFocus) prompt.revealCursor()
         onActiveFocusChanged: if (activeFocus) prompt.revealCursor()
-        Keys.onEscapePressed: prompt.releaseInputFocus()
+        Keys.onEscapePressed: function(event) {
+            event.accepted = true;
+            prompt.releaseInputFocus();
+            prompt.editingEscape();
+        }
         Accessible.name: prompt.accessibleName
         Accessible.description: prompt.accessibleDescription
     }

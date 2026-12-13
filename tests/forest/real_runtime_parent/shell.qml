@@ -1,5 +1,8 @@
 import QtQuick
 import Quickshell
+import "./widgets/forest/ui2/ConversationViewLease.js" as Lease
+import "./widgets/forest/ui2/SharedConversationProjection.js" as Projection
+import "./widgets/ForestLocalRequestOwner.js" as Request
 
 ShellRoot {
     id: witness
@@ -9,6 +12,14 @@ ShellRoot {
     property int observedCount: 0
     property bool sawCancel: false
     property bool sawUnknown: false
+    property var guard: null
+    property var binding: null
+    property var first: null
+    property var second: null
+    property var inputLease: null
+    property var projection: null
+    property var requestOwner: null
+    property bool transferred: false
     function fail(reason) {
         if (failed) return;
         failed = true;
@@ -20,24 +31,67 @@ ShellRoot {
         id: host
         privateDirectory: Quickshell.shellPath("private")
         onReadyChanged: {
-            if (ready && !failed && (!runtimeIdentity
-                    || runtimeIdentity.protocol !== 1
+            if (!ready || witness.failed) return;
+            if (!runtimeIdentity || runtimeIdentity.protocol !== 1
                     || !/^[0-9a-f]{32}$/.test(runtimeIdentity.ownerId)
                     || runtimeIdentity.sessionId !== null
                     || runtimeIdentity.admission !== "HOLD"
-                    || runtimeIdentity.nextTurnAllowed !== false
-                    || observe(1) !== "PENDING"))
-                witness.fail("identity or observe queue");
+                    || runtimeIdentity.nextTurnAllowed !== false) {
+                witness.fail("identity"); return;
+            }
+            // Fixed fixture binding solely to exercise UI lease mechanics.
+            // The actual held child has no canonical native session ID.
+            witness.binding = {ownerId:runtimeIdentity.ownerId,
+                sessionId:"held-fixture-only",treeKey:"cherry",revision:0,
+                model:"granite3.3:2b"};
+            witness.guard = Lease.createViewLeaseGuard(witness.binding);
+            witness.first = witness.guard.subscribe({},witness.binding,true);
+            witness.second = witness.guard.subscribe({},witness.binding,true);
+            witness.inputLease = witness.guard.acquireInput(witness.first,witness.binding);
+            witness.projection = Projection.createProjection();
+            witness.requestOwner = Request.createLocalRequestOwner();
+            if (!witness.inputLease || !witness.second
+                    || !witness.requestOwner.observe(host,1,witness.binding.model,witness.projection))
+                witness.fail("shared owner observe queue");
         }
         onObserved: function(epoch,result) {
+            const owner = witness.requestOwner, b = witness.binding, g = witness.guard;
             if (epoch !== 1 || result !== true || ++witness.observedCount !== 1
-                    || submit("granite3.3:2b","Reply with READY.",epoch) !== "PENDING")
-                witness.fail("observe or submit");
+                    || !owner.observed(host,epoch,result)
+                    || !g.permitsInput(witness.inputLease,b)) {
+                witness.fail("observe or input lease"); return;
+            }
+            // Real asynchronous submit crosses the actual QML Process.
+            // Returning false here is normal while acceptance is pending.
+            if (owner.submit(b.model,"Reply with READY.",epoch) !== false
+                    || owner.state().status !== "SUBMITTING"
+                    || !owner.state().canStop || owner.state().canSubmit) {
+                witness.fail("pending submit"); return;
+            }
+            const old = witness.inputLease;
+            witness.inputLease = g.transferInput(old,witness.second,b);
+            if (!witness.inputLease || !g.detach(witness.first)
+                    || g.detach(witness.first) || g.permitsInput(old,b)
+                    || !g.permitsInput(witness.inputLease,b)
+                    || !g.permitsObservation(witness.second,b)
+                    || owner.state().epoch !== epoch
+                    || owner.state().status !== "SUBMITTING"
+                    || owner.submit(b.model,"Reply with READY.",epoch) !== false) {
+                witness.fail("pending transfer"); return;
+            }
+            witness.transferred = true;
         }
         onSubmissionFinished: function(epoch,result) {
-            if (epoch !== 1 || result !== "HELD" || witness.sawHeld)
-                witness.fail("not held");
-            else witness.sawHeld = true;
+            const owner = witness.requestOwner;
+            if (epoch !== 1 || result !== "HELD" || witness.sawHeld
+                    || !witness.transferred || !owner
+                    || owner.submissionFinished(host,epoch,result) !== false
+                    || owner.state().status !== "HELD" || owner.state().canSubmit
+                    || owner.state().canStop || witness.projection.snapshot().rows.length !== 0
+                    || !witness.guard.permitsInput(witness.inputLease,witness.binding)) {
+                witness.fail("original held result after transfer"); return;
+            }
+            witness.sawHeld = true;
         }
         onAttachmentFinished: witness.fail("unexpected attachment")
         onSnapshotReceived: witness.fail("unexpected snapshot")
@@ -45,7 +99,7 @@ ShellRoot {
         onStopFinished: witness.fail("unexpected stop")
         onFault: witness.fail("fault")
         onFinished: {
-            if (!witness.failed && witness.sawHeld && witness.observedCount === 1
+            if (!witness.failed && witness.sawHeld && witness.transferred && witness.observedCount === 1
                     && reaped && !ready && outcome === "CLOSED"
                     && controller.state().phase === "REAPED"
                     && retirementReceipt !== null && retirementReceipt.epoch === 1
@@ -54,6 +108,9 @@ ShellRoot {
                     && retirementReceipt.submission === "HELD"
                     && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
                     && retirementReceipt.nextTurnAllowed === false && !start()) {
+                witness.guard.close();
+                witness.requestOwner.withdraw();
+                console.info("CHERRY_SHARED_REAL_HELD_PASS original epoch retained across input transfer");
                 // Second independent lifetime begins only after the first is
                 // verified reaped; this is not an automatic product restart.
                 if (!idleHost.start()) witness.fail("idle start");

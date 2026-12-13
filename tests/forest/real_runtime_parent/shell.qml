@@ -20,8 +20,14 @@ ShellRoot {
         id: host
         privateDirectory: Quickshell.shellPath("private")
         onReadyChanged: {
-            if (ready && !failed && observe(1) !== "PENDING")
-                witness.fail("observe queue");
+            if (ready && !failed && (!runtimeIdentity
+                    || runtimeIdentity.protocol !== 1
+                    || !/^[0-9a-f]{32}$/.test(runtimeIdentity.ownerId)
+                    || runtimeIdentity.sessionId !== null
+                    || runtimeIdentity.admission !== "HOLD"
+                    || runtimeIdentity.nextTurnAllowed !== false
+                    || observe(1) !== "PENDING"))
+                witness.fail("identity or observe queue");
         }
         onObserved: function(epoch,result) {
             if (epoch !== 1 || result !== true || ++witness.observedCount !== 1
@@ -43,6 +49,7 @@ ShellRoot {
                     && reaped && !ready && outcome === "CLOSED"
                     && controller.state().phase === "REAPED"
                     && retirementReceipt !== null && retirementReceipt.epoch === 1
+                    && retirementReceipt.ownerId === runtimeIdentity.ownerId
                     && retirementReceipt.correlation === null
                     && retirementReceipt.submission === "HELD"
                     && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"

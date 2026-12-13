@@ -155,6 +155,10 @@ class ForestLauncherContract(unittest.TestCase):
         cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
         self.assertIn("ForestWidgets.ForestNavigationRail {", cherry)
         self.assertIn("compact:true", cherry)
+        self.assertIn("narrowIdentity:true", cherry)
+        self.assertIn('objectName:"cherryIdentityRail"', cherry)
+        self.assertIn('hoverIconPath:"../assets/forest/cherry-hover-orange.svg"', cherry)
+        self.assertIn('openIconPath:"../assets/forest/cherry-open-magenta.svg"', cherry)
         self.assertIn("selectedIndex:root.surfaces.indexOf(root.surface)", cherry)
         self.assertIn("onSelectionRequested:index=>root.selectSurface(root.surfaces[index])", cherry)
         self.assertIn("visible: !nav.compact", nav)
@@ -504,7 +508,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("accentTopRight: modelData.gradientTopRight", role_block)
         self.assertIn("pixelSize: 9", role_block)
         self.assertIn("bold: false", role_block)
-        self.assertIn("height: 12", role_block)
+        self.assertIn("height: nav.narrowIdentity ? 24 : 12", role_block)
 
         # Both the button-name and the chat title use the measured GohuFont
         # glyph gradient, while the selected button still uses solid magenta.

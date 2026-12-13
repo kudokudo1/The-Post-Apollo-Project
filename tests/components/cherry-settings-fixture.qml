@@ -134,7 +134,16 @@ ShellRoot {
             const settings=compact.settingsPanel;
             root.check(compact.selectSurface("SETTINGS")&&!modelMenu.visible&&!compact.preferenceScope
                 &&!settings.visible&&!settings.captureVoiceEngine(),"settings empty");
-            root.check(compact.selectSurface("CHAT"),"return to chat");
+            const identity=root.findItem(compact,"cherryIdentityRail");
+            const tree=root.findItem(compact,"forestNarrowTreeButton");
+            const glyph=root.findItem(compact,"forestNarrowTreeGlyph");
+            const rail=root.findItem(compact,"cherryIdentityAndModes");
+            root.check(!!identity&&!!tree&&!!glyph&&!!rail&&identity.narrowIdentity
+                &&tree.width===96&&tree.height===78&&glyph.visible
+                &&String(glyph.source).endsWith("/cherry-outline.svg")
+                &&rail.height<=compact.height,"shared original Tree fits compact rail");
+            if(identity)identity.selectionRequested(0);
+            root.check(compact.surface==="CHAT","Tree button returns to CHAT");
             const coffee=root.findItem(compact,"cherryReasoningRail");
             const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");

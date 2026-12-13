@@ -318,18 +318,47 @@ Item {
     RowLayout {
         anchors.fill:parent
         spacing:8
-        ForestWidgets.ForestNavigationRail {
-            objectName:"cherryNavigationRail"
+        ColumnLayout {
+            id: identityAndModes
+            objectName:"cherryIdentityAndModes"
             Layout.preferredWidth:96
+            Layout.minimumWidth:96
+            Layout.maximumWidth:96
             Layout.alignment:Qt.AlignTop
-            compact:true
-            menuOpen:root.visible
-            entries:root.surfaces.map(mode=>({name:mode,role:"",
-                identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
-                spiritualIdleGlowColor:Shared.Colors.magenta,
-                gradientAccentColor:"#EE76B2",gradientTopRight:false}))
-            selectedIndex:root.surfaces.indexOf(root.surface)
-            onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
+            spacing:7
+            ForestWidgets.ForestNavigationRail {
+                id:identityRail
+                objectName:"cherryIdentityRail"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                narrowIdentity:true
+                menuOpen:root.visible
+                // Same approved Tree artwork and idle identity as ForestW.
+                entries:[{name:"CHERRY",role:"GENERAL //\nASSISTANT",
+                    iconPath:"../assets/forest/cherry-outline.svg",
+                    hoverIconPath:"../assets/forest/cherry-hover-orange.svg",
+                    openIconPath:"../assets/forest/cherry-open-magenta.svg",
+                    identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                    spiritualIdleGlowColor:Shared.Colors.magenta,
+                    gradientAccentColor:"#EE76B2",gradientTopRight:false}]
+                selectedIndex:-1
+                // Fixed Tree: return to its CHAT surface, never change session ownership.
+                onSelectionRequested:index=>{if(index===0)root.selectSurface("CHAT");}
+            }
+            ForestWidgets.ForestNavigationRail {
+                objectName:"cherryNavigationRail"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                compactModeHeight:Math.max(24,Math.min(34,Math.floor((root.height-identityRail.height-28)/4)))
+                compact:true
+                menuOpen:root.visible
+                entries:root.surfaces.map(mode=>({name:mode,role:"",
+                    identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                    spiritualIdleGlowColor:Shared.Colors.magenta,
+                    gradientAccentColor:"#EE76B2",gradientTopRight:false}))
+                selectedIndex:root.surfaces.indexOf(root.surface)
+                onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
+            }
         }
         ColumnLayout {
             id:contentColumn

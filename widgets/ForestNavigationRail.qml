@@ -10,6 +10,9 @@ Column {
     property int selectedIndex: -1
     property bool menuOpen: false
     property bool compact: false
+    // Reuse the full Tree delegate in a narrow fixed identity rail.
+    property bool narrowIdentity: false
+    property real compactModeHeight: 34
     property alias selectorRepeater: treeSelectorRepeater
     signal selectionRequested(int index)
     spacing: 7
@@ -19,7 +22,8 @@ Column {
         DockButton {
             id: treeRow
             width: nav.width
-            height: nav.compact ? 34 : 59
+            objectName: nav.narrowIdentity ? "forestNarrowTreeButton" : ""
+            height: nav.compact ? nav.compactModeHeight : nav.narrowIdentity ? 78 : 59
             open: index === nav.selectedIndex
             // Three independent idle channels: identity sets the
             // outline/name/border ink; icon glow illuminates only
@@ -65,13 +69,15 @@ Column {
                 anchors.topMargin: nav.compact ? 4 : 6
                 anchors.leftMargin: 9
                 anchors.rightMargin: 9
-                height: 26
+                height: nav.narrowIdentity ? 43 : 26
 
                 Image {
                     id: treeGlyph
+                    objectName: nav.narrowIdentity ? "forestNarrowTreeGlyph" : ""
                     visible: !nav.compact
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: nav.narrowIdentity ? -8 : 0
                     width: 26
                     height: 26
                     // Same vector silhouette in identity, hover,
@@ -100,12 +106,14 @@ Column {
 
                 ForestGradientName {
                     id: treeName
-                    anchors.left: nav.compact ? parent.left : treeGlyph.right
-                    anchors.leftMargin: nav.compact ? 0 : 6
+                    anchors.left: nav.compact || nav.narrowIdentity ? parent.left : treeGlyph.right
+                    anchors.leftMargin: nav.compact || nav.narrowIdentity ? 0 : 6
                     anchors.right: parent.right
-                    anchors.rightMargin: nav.compact ? 0 : 20
+                    anchors.rightMargin: nav.compact || nav.narrowIdentity ? 0 : 20
                     anchors.verticalCenter: parent.verticalCenter
-                    height: 26
+                    anchors.verticalCenterOffset: nav.narrowIdentity ? 12 : 0
+                    height: nav.narrowIdentity ? 18 : 26
+                    horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
                     text: modelData.name
                     pixelSize: 12
                     bold: true
@@ -121,6 +129,7 @@ Column {
                     enabled: !nav.compact
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: nav.narrowIdentity ? -8 : 0
                     width: 16
                     height: 16
                 }
@@ -146,9 +155,10 @@ Column {
                 anchors.left: parent.left
                 anchors.leftMargin: 9
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 9
+                anchors.bottomMargin: nav.narrowIdentity ? 5 : 9
                 width: parent.width - 18
-                height: 12
+                height: nav.narrowIdentity ? 24 : 12
+                horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
                 text: modelData.role
                 pixelSize: 9
                 bold: false

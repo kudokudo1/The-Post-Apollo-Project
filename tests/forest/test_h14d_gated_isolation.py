@@ -108,5 +108,68 @@ class IsolationTests(unittest.TestCase):
                     spirit._input_path(path)
 
 
+    def test_effective_device_query_bounded_original_scope(self):
+        # Exercise the real Linux UAPI packing and refusal logic without
+        # acquiring capabilities, loading BPF or calling the host kernel.
+        import ctypes
+        import struct
+        from unittest.mock import patch
+        for count, values in ((2, (7, 9)), (0, ()), (17, ()),
+                              (2, (7, 7)), (2, (7, 0))):
+            def query(command, attr):
+                self.assertEqual(command, spirit._BPF_QUERY)
+                fd, attach, flags, _, ptr, cap = struct.unpack_from("<IIIIQI", attr)
+                self.assertEqual((fd, attach, flags, cap), (19, 6, 1, 16))
+                ids = (ctypes.c_uint32 * cap).from_address(ptr)
+                for i, value in enumerate(values):
+                    ids[i] = value
+                struct.pack_into("<I", attr, 24, count)
+                return 0
+            with patch.object(spirit, "_bpf", side_effect=query):
+                if values == (7, 9):
+                    self.assertEqual(spirit._effective_device_ids(19), values)
+                else:
+                    with self.assertRaises(Hold):
+                        spirit._effective_device_ids(19)
+
+    def test_device_program_info_no_maps_and_exact_instructions(self):
+        import ctypes
+        import hashlib
+        import struct
+        from unittest.mock import patch
+        # Valid minimal exit/return sequence as byte data only; not a
+        # reviewed effective allowlist and not loaded or executed.
+        data = bytes.fromhex("b7000000000000009500000000000000")
+        def syscall(command, attr):
+            if command == spirit._BPF_GET_FD_BY_ID:
+                self.assertEqual(struct.unpack_from("<I", attr)[0], 7)
+                return os.open("/dev/null", os.O_RDONLY)
+            self.assertEqual(command, spirit._BPF_INFO_BY_FD)
+            _, length, ptr = struct.unpack("<IIQ", attr)
+            self.assertEqual(length, 64)
+            info = (ctypes.c_ubyte * length).from_address(ptr)
+            size, dest = struct.unpack_from("<I", info, 20)[0], struct.unpack_from("<Q", info, 32)[0]
+            if dest:
+                self.assertEqual(size, len(data))
+                ctypes.memmove(dest, data, len(data))
+            struct.pack_into("<II", info, 0, 15, 7)
+            struct.pack_into("<I", info, 20, len(data))
+            struct.pack_into("<Q", info, 40, 123)
+            struct.pack_into("<I", info, 52, 0)
+            return 0
+        with patch.object(spirit, "_bpf", side_effect=syscall), ExitStack() as stack:
+            _, info, observed = spirit._read_device_program(7, stack)
+            self.assertEqual(info, ((15, 7), len(data), 123, 0))
+            self.assertEqual(observed, data)
+            self.assertEqual(spirit._reviewed_program_digest(observed),
+                             hashlib.sha256(data).hexdigest())
+        for bad in (((15, 7), 16, 123, 1), ((15, 7), 8193, 123, 0),
+                    ((15, 9), 16, 123, 0), ((15, 7), 0, 123, 0)):
+            with patch.object(spirit, "_bpf", side_effect=lambda *a: os.open("/dev/null", os.O_RDONLY)), \
+                 patch.object(spirit, "_program_info", return_value=bad), ExitStack() as stack:
+                with self.assertRaisesRegex(Hold, "SPIRIT_DEVICE_PROGRAM_UNSUPPORTED"):
+                    spirit._read_device_program(7, stack)
+
+
 if __name__ == "__main__":
     unittest.main()

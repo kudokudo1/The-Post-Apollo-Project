@@ -152,6 +152,25 @@ ShellRoot {
         onSnapshotReceived: test.check(false,"actual held child cannot emit output")
         onFault: test.check(false,"actual held child fault")
     }
+    property var cherryRuntimeOwner:null
+    property var cherryRuntimeSub:null
+    Runtime.ForestRuntimeProcess {
+        id: cherryHost
+        // Sequential second held witness after the original Forest child reaps.
+        privateDirectory: Quickshell.shellPath("privateRealRuntime")
+        onObserved:function(e,r){
+            test.check(test.cherryRuntimeOwner.transport.observed(cherryHost,e,r),"Cherry original observed");
+            cherry.conversationClient.refresh();
+        }
+        onSubmissionFinished:function(e,r){
+            test.check(r==="HELD"&&!test.cherryRuntimeOwner.transport.submissionFinished(cherryHost,e,r),
+                "Cherry actual child returns held, no response fabricated");
+            cherry.conversationClient.refresh();
+        }
+        onAttachmentFinished:test.check(false,"held Cherry cannot attach")
+        onSnapshotReceived:test.check(false,"held Cherry cannot emit output")
+        onFault:test.check(false,"Cherry held child fault")
+    }
     Widgets.ForestW { id: forest; menuOpen: true }
     // Two actual presentation clients, separate from existing ForestW.
     PanelWindow {
@@ -490,7 +509,54 @@ ShellRoot {
                 test.check(!actualHost.start(),"actual child cannot restart");
                 if (!test.failed) console.info("FOREST_REAL_RUNTIME_MOUNT_PASS");
                 forest.menuOpen = false;
-                stop(); Qt.quit();
+                test.check(cherryHost.start(),"explicit second actual held process start");
+                test.phase=42;
+                break;
+            case 42:
+                if(!cherryHost.ready)break;
+                const identity=cherryHost.runtimeIdentity;
+                test.check(identity&&identity.admission==="HOLD"&&identity.sessionId===null,
+                    "no native session admission");
+                const b={ownerId:identity.ownerId,sessionId:"held-cherry-only",treeKey:"cherry",revision:0,model:test.actualModel};
+                const owner=SharedOwner.createOwner(cherryHost,b,v=>v===cherry,v=>v.chatRevision);
+                test.cherryRuntimeOwner=owner;
+                cherry.selectSurface("CHAT");
+                cherry.edit(test.actualDraft);
+                test.cherryRuntimeSub=owner.client.subscribe(cherry);
+                const lease=owner.client.acquire(test.cherryRuntimeSub);
+                test.check(!!lease,"actual Cherry recipient lease");
+                cherry.conversationClient.ownerClient=owner.client;
+                cherry.conversationClient.subscription=test.cherryRuntimeSub;
+                cherry.conversationClient.inputLease=lease;
+                cherry.viewLease=lease;cherry.inputReady=true;
+                cherry.allowedActions=["SEND","STOP_REPLY"];
+                test.check(owner.start(),"actual Cherry shared owner observe");
+                test.phase=43;
+                break;
+            case 43:
+                if(!cherry.conversationClient.rendered||!cherry.conversationClient.rendered.canSubmit)break;
+                const capture=cherry.captureInput(0,0);
+                cherry.request("SEND",cherry.viewLease,"CHAT",capture);
+                test.check(cherry.conversationClient.rendered.state.status==="SUBMITTING"
+                    &&cherry.chatDraft===test.actualDraft&&!cherry.conversationClient.rendered.canSubmit,
+                    "actual Cherry SEND crosses original Runtime process, draft retained");
+                test.check(!cherry.request("SEND",cherry.viewLease,"CHAT",capture),"no duplicate pending SEND");
+                test.phase=44;
+                break;
+            case 44:
+                if(!cherryHost.reaped)break;
+                test.check(cherryHost.outcome==="CLOSED"&&cherry.conversationClient.rendered.state.status==="HELD"
+                    &&cherry.conversationClient.feed.messages.length===0&&cherry.chatDraft===test.actualDraft,
+                    "actual Cherry held result displayed without fabricated output");
+                test.check(!cherry.request("SEND",cherry.viewLease,"CHAT",cherry.captureInput(0,0))
+                    &&!cherry.request("STOP_REPLY",cherry.viewLease,"CHAT",cherry.captureInput(0,0)),
+                    "retired original cannot send or stop");
+                test.check(test.cherryRuntimeOwner.client.detach(test.cherryRuntimeSub),"release original held subscription");
+                cherry.inputReady=false;cherry.viewLease=null;cherry.allowedActions=[];
+                cherry.conversationClient.inputLease=null;cherry.conversationClient.subscription=null;
+                cherry.conversationClient.ownerClient=null;
+                if(!test.failed)console.info("FOREST_CHERRY_REAL_RUNTIME_ROUTE_PASS");
+                stop();Qt.quit();
                 break;
             }
             if (test.failed) { stop(); Qt.quit(); }

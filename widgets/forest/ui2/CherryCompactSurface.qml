@@ -223,7 +223,33 @@ Item {
         // authenticate file identity, content authority and any future dispatch.
         filesRequested(viewLease,surface,exact,currentRevision());return true;
     }
-    function request(action, capturedLease, capturedSurface) {
+    // The attached shared conversation owner is the sole SEND/STOP route.
+    // Audio remains on gestureRequested. Never send the same gesture twice.
+    function conversationAction(action,capture) {
+        if(!currentCapture(capture)||surface!=="CHAT"||allowedActions.indexOf(action)<0
+                ||["SEND","STOP_REPLY"].indexOf(action)<0)return false;
+        const client=conversation.ownerClient, sub=conversation.subscription, lease=conversation.inputLease;
+        function current() {
+            return root.currentCapture(capture)&&root.surface==="CHAT"
+                &&root.allowedActions.indexOf(action)>=0&&!!client&&!!sub
+                &&conversation.ownerClient===client&&conversation.subscription===sub
+                &&conversation.inputLease===lease&&capture.lease===lease;
+        }
+        if(!current())return false;
+        try {
+            if(typeof client.verifyDraft!=="function"||client.verifyDraft(sub,lease,capture.revision)!==true
+                    ||!current())return false;
+            conversation.refresh();
+            const state=conversation.rendered;
+            if(!current()||!state||(action==="SEND"?state.canSubmit!==true:state.canStop!==true))return false;
+            const result=action==="SEND"?conversation.send(capture.source,capture.revision):conversation.stop();
+            // An asynchronous SEND may return false while SUBMITTING; show
+            // actual owner state, never claim acceptance or clear the draft.
+            conversation.refresh();
+            return result===true;
+        }catch(_){return false;}
+    }
+    function request(action, capturedLease, capturedSurface, capturedInput) {
         if(!inputReady || !viewLease || capturedLease!==viewLease || capturedSurface!==surface
                 || allowedActions.indexOf(action)<0)return false;
         const common=["MIC","STOP_AUDIO","ATTACH"];
@@ -231,6 +257,8 @@ Item {
             :surface==="VOICE"?common.concat(["READ","COPY"]):[];
         if(permitted.indexOf(action)<0||action==="SPEAK_REPLY")return false;
         if(action==="ATTACH")return chooseFiles(capturedLease,capturedSurface);
+        if(conversation.ownerClient&&["SEND","STOP_REPLY"].indexOf(action)>=0)
+            return conversationAction(action,capturedInput);
         gestureRequested(capturedLease,surface,action,surface==="CHAT"?chatDraft:voiceDraft,
             surface==="CHAT"?chatRevision:voiceRevision);
         return true;
@@ -267,6 +295,16 @@ Item {
                 Layout.fillWidth:true
                 Layout.fillHeight:true
                 visible:root.surface==="CHAT"
+            }
+            Shared.GohuText {
+                objectName:"cherryConversationStatus"
+                Layout.fillWidth:true
+                visible:root.surface==="CHAT"&&!!conversation.rendered
+                text:conversation.rendered&&conversation.rendered.state
+                    ?String(conversation.rendered.state.displayLabel||conversation.rendered.state.status||""):""
+                color:Shared.Colors.cyan
+                textFormat:Text.PlainText
+                wrapMode:Text.WordWrap
             }
             CherryHistoryPanel {
                 id:history
@@ -461,6 +499,10 @@ Item {
                         accentColor:Shared.Colors.cyan
                         available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
                             &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
+                            &&(!conversation.ownerClient
+                                ||modelData!=="SEND"&&modelData!=="STOP_REPLY"
+                                ||!!conversation.rendered&&(modelData==="SEND"
+                                    ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
                         onPressStateChanged:pressed=>{
                             if(pressed){
                                 capturedLease=root.viewLease;capturedSurface=root.surface;
@@ -470,7 +512,7 @@ Item {
                         }
                         onLeftClicked:{
                             if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
-                            else root.request(modelData,capturedLease,capturedSurface);
+                            else root.request(modelData,capturedLease,capturedSurface,capturedInput);
                             capturedInput=null;capturedReply=null;
                         }
                     }

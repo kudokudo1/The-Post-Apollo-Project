@@ -10,8 +10,15 @@ Item {
     property var inputLease: null
     property var rendered: null
     property alias feed: feed
+    onOwnerClientChanged: if(feed)refresh()
+    onSubscriptionChanged: if(feed)refresh()
+    onInputLeaseChanged: if(feed)refresh()
     function refresh() {
-        rendered=ownerClient && subscription ? ownerClient.read(subscription,inputLease) : null;
+        const client=ownerClient,sub=subscription,lease=inputLease;
+        let next=null;
+        try{if(client&&sub)next=client.read(sub,lease);}catch(_){}
+        if(ownerClient!==client||subscription!==sub||inputLease!==lease)return false;
+        rendered=next;
         const rows=rendered ? rendered.rows : [];
         // Preserve the existing incoming row on cumulative text updates.
         const old=feed.messages;

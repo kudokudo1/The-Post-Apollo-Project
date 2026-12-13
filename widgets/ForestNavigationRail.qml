@@ -66,10 +66,10 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.topMargin: nav.compact ? 4 : 6
+                anchors.topMargin: nav.compact ? Math.max(0, (nav.compactModeHeight - 26) / 2) : 6
                 anchors.leftMargin: 9
                 anchors.rightMargin: 9
-                height: nav.narrowIdentity ? 43 : 26
+                height: nav.narrowIdentity ? 43 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
 
                 Image {
                     id: treeGlyph
@@ -112,7 +112,7 @@ Column {
                     anchors.rightMargin: nav.compact || nav.narrowIdentity ? 0 : 20
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: nav.narrowIdentity ? 12 : 0
-                    height: nav.narrowIdentity ? 18 : 26
+                    height: nav.narrowIdentity ? 18 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
                     horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
                     text: modelData.name
                     pixelSize: 12

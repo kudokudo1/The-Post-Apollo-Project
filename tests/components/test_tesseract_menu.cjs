@@ -218,7 +218,7 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/anchors \{ bottom: true; right: true \}/);
     assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
-    assert.match(c,/onLeftClicked: speech.speak\(editor.text\)/);
+    assert.match(c,/onLeftClicked: speech.speak\(legacyDraftEditor.text\)/);
     // STOP must continue to retire the actual conversation or reader.
     // The old single-expression reader callback predates TALK.
     const stop = c.match(/label: "STOP"[\s\S]*?onLeftClicked:\s*\{([^{}]*)\}/);

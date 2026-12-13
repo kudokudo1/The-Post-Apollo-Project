@@ -1,0 +1,197 @@
+// Real Runtime stdio parent controller. One child, one original submission.
+// Transport owner supplies write/retire and monotonic tick. No admission grant.
+function createController(io, events) {
+    const INPUT=32768, OUTPUT=100000, TOTAL=512000;
+    let seq=0, bytes=0, partial="", pending=null, now=0, started=0;
+    let phase="NEW", epoch=null, lastEpoch=0, corr=null, cancelled=false;
+    let attached=false, stepping=false, stopWanted=false, withdrawing=false;
+    let cancelSent=false, stopSent=false, used=false, receiving=false, failed=false;
+    let expectedExit=false, lastSnapshot=0;
+    const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
+        && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
+    const positive=v=>Number.isSafeInteger(v)&&v>0;
+    const token=v=>typeof v==="string"&&/^[0-9a-f]{32}$/.test(v);
+    function bounded(s,max,empty) {
+        if(typeof s!=="string"||s.length>max||(!empty&&!s)||s.indexOf("\x00")>=0)return false;
+        try{return encodeURIComponent(s).replace(/%[0-9a-fA-F]{2}|[^%]/g,"x").length<=max;}
+        catch(_){return false;}
+    }
+    function emit(name,...args){if(typeof events[name]==="function")events[name](...args);}
+    function fail(){
+        if(failed)return false;
+        failed=true;phase="HOLD";pending=null;partial="";attached=false;
+        try{io.retire();}finally{emit("fault",epoch,corr);}
+        return false;
+    }
+    function send(op,data){
+        if(failed||expectedExit||pending||seq>=256)return fail();
+        let raw=JSON.stringify({seq:seq+1,op,data}).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))+"\n";
+        if(raw.length>INPUT||bytes+raw.length>TOTAL)return fail();
+        seq++;bytes+=raw.length;pending={op,seq,at:now};
+        try{if(io.write(raw)!==true)return fail();}catch(_){return fail();}
+        return true;
+    }
+    // Bounded lexical pass, then exact schema validation. Python replies
+    // use compact ASCII JSON; reject duplicate keys including escaped aliases.
+    function decode(s){
+        let depth=0, quoted=false, escaped=false, nodes=0;
+        for(let i=0;i<s.length;i++){
+            const c=s[i];
+            if(quoted){if(escaped)escaped=false;else if(c==="\\")escaped=true;else if(c==='"')quoted=false;}
+            else if(c==='"'){quoted=true;if(++nodes>64)throw Error("FRAME");}
+            else if(c==="{"||c==="["){if(++depth>4)throw Error("FRAME");}
+            else if(c==="}"||c==="]"){if(--depth<0)throw Error("FRAME");}
+            else if(c===","&&++nodes>64)throw Error("FRAME");
+        }
+        if(depth||quoted)throw Error("FRAME");
+        const o=JSON.parse(s);
+        // Python ensure_ascii serializes exactly these compact shapes.
+        // Re-encode before consumption to reject duplicate/alternate keys.
+        const canonical=JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+        if(canonical!==s||!exact(o,["seq","result"]))throw Error("FRAME");
+        return o;
+    }
+    function validSnapshot(r){
+        if(!exact(r,["epoch","correlation","snapshot"])||r.epoch!==epoch
+            ||!exact(r.correlation,["token"])||!corr||r.correlation.token!==corr.token)return false;
+        const s=r.snapshot;
+        return exact(s,["sequence","status","text","local_outcome","provisional","native_admitted"])
+            &&positive(s.sequence)&&s.sequence>lastSnapshot
+            &&["PREPARED","LOCAL_RESERVED","GENERATING","STOP_REQUESTED","LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(s.status)
+            &&bounded(s.text,16000,true)&&["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(s.local_outcome)
+            &&typeof s.provisional==="boolean"&&typeof s.native_admitted==="boolean"
+            &&(!s.text||s.native_admitted);
+    }
+    function consume(o){
+        if(!pending||o.seq!==pending.seq)return fail();
+        const op=pending.op,r=o.result;pending=null;
+        switch(op){
+        case "OBSERVE":
+            if(typeof r!=="boolean")return fail();
+            phase=r?"READY":"HOLD";emit("observed",epoch,r);if(!r)return fail();break;
+        case "SUBMIT_BEGIN":
+            if(r!=="PENDING")return fail();phase="SUBMIT";break;
+        case "SUBMIT_CANCEL":
+            if(r!=="CANCEL_REQUESTED"&&r!=="REFUSED")return fail();
+            emit("cancellationFinished",epoch,r);if(r!=="CANCEL_REQUESTED")return fail();break;
+        case "SUBMIT_POLL":
+            if(r==="PENDING")break;
+            if(cancelSent){
+                if(r!=="UNKNOWN_HOLD")return fail();
+                expectedExit=true;phase="EXIT";emit("submissionFinished",epoch,"UNKNOWN_HOLD");break;
+            }
+            if(["HELD","REFUSED","UNKNOWN_HOLD"].includes(r)){
+                phase="CLOSE";emit("submissionFinished",epoch,r);break;
+            }
+            if(!exact(r,["accepted","correlation"])||r.accepted!==true||!exact(r.correlation,["token"])||!token(r.correlation.token))return fail();
+            corr=Object.freeze({token:r.correlation.token});phase="ACCEPTED";
+            if(cancelled||withdrawing){withdrawing=true;emit("submissionFinished",epoch,"UNKNOWN_HOLD");}
+            else emit("submissionFinished",epoch,{accepted:true,correlation:corr});
+            break;
+        case "ATTACH":
+            if(typeof r!=="boolean")return fail();
+            attached=r;phase=r?"ACTIVE":"ACCEPTED";
+            if(!withdrawing)emit("attachmentFinished",epoch,corr,r);
+            if(!r)withdrawing=true;
+            break;
+        case "STEP_BEGIN":
+            if(r!=="PENDING")return fail();stepping=true;break;
+        case "STEP_POLL":
+            if(r==="PENDING")break;
+            if(r!=="DONE")return fail();stepping=false;phase="TAKE";break;
+        case "TAKE":
+            if(r!==null){
+                if(!validSnapshot(r))return fail();
+                lastSnapshot=r.snapshot.sequence;
+                const terminal=["LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(r.snapshot.status);
+                if(!withdrawing&&(!stopWanted||terminal||r.snapshot.status==="STOP_REQUESTED"))
+                    emit("snapshotReceived",epoch,corr,r.snapshot);
+                if(terminal){phase="CLOSE";attached=false;break;}
+            }
+            phase="ACTIVE";break;
+        case "STOP":
+            if(typeof r!=="boolean")return fail();
+            emit("stopFinished",epoch,corr,r);break;
+        case "WITHDRAW":
+            if(r!==true)return fail();attached=false;phase="CLOSE";break;
+        case "CLOSE":
+            if(!["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(r))return fail();
+            expectedExit=true;phase="EXIT";break;
+        default:return fail();
+        }
+        return !failed;
+    }
+    function receive(chunk){
+        if(failed||receiving||expectedExit||phase==="NEW"||phase==="REAPED")return fail();
+        receiving=true;
+        try{
+            if(typeof chunk!=="string"||chunk.length>TOTAL-bytes)return fail();
+            bytes+=chunk.length;
+            for(let i=0;i<chunk.length;i++){
+                const c=chunk.charCodeAt(i);
+                if(c===10){
+                    if(!partial)return fail();
+                    const o=decode(partial);partial="";
+                    if(!consume(o))return false;
+                    if(expectedExit&&i+1<chunk.length)return fail();
+                }else{
+                    if(c<32||c>126||partial.length>=OUTPUT-1)return fail();
+                    partial+=chunk[i];
+                }
+            }
+            return true;
+        }catch(_){return fail();}finally{receiving=false;}
+    }
+    function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="IDLE";return true;}
+    function tick(t){
+        if(failed||phase==="NEW"||phase==="REAPED")return false;
+        if(!Number.isFinite(t)||t<now)return fail();now=t;
+        if(now-started>=180000||(pending&&now-pending.at>=5000))return fail();
+        if(expectedExit||pending||receiving)return true;
+        if(phase==="SUBMIT"){
+            if(cancelled&&!cancelSent){cancelSent=true;return send("SUBMIT_CANCEL",{epoch});}
+            return send("SUBMIT_POLL",{});
+        }
+        if(withdrawing&&corr&&phase!=="CLOSE"){
+            if(stepping)return send("STEP_POLL",{});
+            return send("WITHDRAW",{correlation:corr});
+        }
+        if(stopWanted&&!stopSent&&attached){stopSent=true;return send("STOP",{correlation:corr});}
+        if(phase==="ACTIVE")return send(stepping?"STEP_POLL":"STEP_BEGIN",{});
+        if(phase==="TAKE")return send("TAKE",{correlation:corr});
+        if(phase==="CLOSE")return send("CLOSE",{});
+        return true;
+    }
+    function observe(v){
+        if(v===null){
+            if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
+            if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
+            else if(corr)withdrawing=true;
+            else if(phase!=="NEW"&&!expectedExit)fail();
+            return "PENDING";
+        }
+        if(phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
+        epoch=lastEpoch=v;phase="OBSERVING";return send("OBSERVE",{epoch})?"PENDING":"UNKNOWN_HOLD";
+    }
+    function submit(model,prompt,v){
+        if(phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
+        used=true;phase="BEGIN";return send("SUBMIT_BEGIN",{epoch,model,prompt})?"PENDING":"UNKNOWN_HOLD";
+    }
+    function attach(c){
+        if(phase!=="ACCEPTED"||c!==corr||cancelled||withdrawing)return false;
+        phase="ATTACHING";return send("ATTACH",{correlation:corr})?"PENDING":false;
+    }
+    function cancelPending(v){
+        if(v!==epoch||!["BEGIN","SUBMIT"].includes(phase))return "REFUSED";
+        cancelled=true;return "PENDING";
+    }
+    function stop(c){if(!corr||c!==corr||!attached||stopWanted||failed||expectedExit)return false;stopWanted=true;return "PENDING";}
+    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;return "PENDING";}
+    function exit(code,normal){
+        if(failed)return false;
+        if(!expectedExit||pending||partial||code!==0||!normal)return fail();
+        phase="REAPED";return true;
+    }
+    function state(){return {phase,epoch,failed,expectedExit,bytes,pending:pending?pending.op:null};}
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,fail};
+}

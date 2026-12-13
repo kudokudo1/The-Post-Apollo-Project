@@ -2,13 +2,13 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const ctx=vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../../services/forest/ForestRuntimeParentController.js"),"utf8"),ctx);
 const hello={protocol:1,ownerId:"b".repeat(32),sessionId:null,admission:"HOLD",nextTurnAllowed:false};
-function fixture(autoHello=true){
+function fixture(autoHello=true,protocol=1){
     const sent=[],events=[];let retired=0,t=0;
     const names=["identified","observed","submissionFinished","attachmentFinished","snapshotReceived","cancellationFinished","stopFinished","fault"];
-    const c=ctx.createController({monotonicNow:()=>t,write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])));
+    const c=ctx.createController({monotonicNow:()=>t,write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])),protocol);
     c.start(0);
     function reply(result){const raw=JSON.stringify({seq:sent.at(-1).seq,result})+"\n";return c.receive(raw);}
-    if(autoHello){assert.equal(sent.at(-1).op,"HELLO");assert.equal(reply(hello),true);}
+    if(autoHello){assert.equal(sent.at(-1).op,"HELLO");assert.equal(reply({...hello,protocol}),true);}
     function tick(ms=25){return c.tick(t+=ms);}
     function begin(){assert.equal(c.observe(1),"PENDING");assert.equal(reply(true),true);assert.equal(c.submit("model","draft",1),"PENDING");assert.equal(reply("PENDING"),true);}
     return {c,sent,events,reply,tick,begin,elapse:ms=>{t+=ms;},retired:()=>retired};
@@ -333,4 +333,30 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     assert.equal(f.sent.length,count);
     assert.equal(f.retired(),1);
 }
-console.log("33 Runtime parent controller cases PASS");
+{
+    const f=fixture(true,2);
+    assert.equal(f.sent[0].data.version,2);
+    assert.equal(f.c.ownerIdentity().protocol,2);
+    assert.equal(f.c.observe(1),"PENDING");f.reply(true);
+    assert.equal(f.c.submit("model","draft",1),"REFUSED");
+    assert.equal(f.c.submit("granite3.3:2b","Reply with READY.",1),"PENDING");
+    assert.deepEqual(f.sent.at(-1).data,{epoch:1,model:"granite3.3:2b",
+        prompt:"Reply with READY.",expectedRevision:0,previousSettlementRef:null});
+    f.reply("PENDING");f.tick();f.reply("HELD");
+    assert.equal(f.events.at(-1)[2],"HELD");
+    f.tick();f.reply("UNKNOWN_HOLD");assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().nextTurnAllowed,false);
+}
+{
+    const f=fixture(false,2);
+    assert.equal(f.reply(hello),false);assert.equal(f.retired(),1);
+    assert.equal(f.c.ownerIdentity(),null);
+}
+{
+    const f=fixture(true,2);
+    f.c.observe(1);f.reply(true);f.c.submit("granite3.3:2b","Reply with READY.",1);
+    f.reply("PENDING");f.tick();
+    assert.equal(f.reply(accepted),false);
+    assert.equal(f.events.some(e=>e[0]==="submissionFinished"),false);
+}
+console.log("36 Runtime parent controller cases PASS");

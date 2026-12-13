@@ -199,7 +199,8 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
                      "context_first_tree_m2.py", "runtime_events_r3.py", "runtime_public_status_r4.py",
                      "runtime_public_delivery_r4b.py", "history_public_fixture_m4.py",
                      "recovery_inspect_b4d.py", "ollama_chat_transport.py", "ollama_inventory.py",
-                     "capability_registry_b6r2.py", "runtime_stop_control_r2.py", "local_terminal_outbox_b4f.py"):
+                     "capability_registry_b6r2.py", "runtime_stop_control_r2.py", "local_terminal_outbox_b4f.py",
+                     "recovery_outbox_expectation_b4g.py"):
             shutil.copyfile(ROOT / "scripts/forest" / name, scene / "runtime" / name)
         shell_name = ("RealLocalMountShell.qml" if real_mount else
                       "FixtureVisualShell.qml" if fixture_only else "shell.qml")

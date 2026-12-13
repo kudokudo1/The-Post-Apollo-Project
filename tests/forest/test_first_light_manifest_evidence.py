@@ -57,6 +57,18 @@ class EvidenceTests(unittest.TestCase):
             self.assertNotIn(raw, rendered)
         self.assertEqual(report["bounded_size_sum"], 24)
 
+    def test_r10c_model_only_from_remains_redacted(self):
+        obj = fixture()
+        obj["layers"][0]["from"] = "https://example.invalid/fixture-provenance"
+        report = classify(obj)
+        # This field reports the current parser's refusal, not a rewrite
+        # of the immutable historical diagnostic run.
+        self.assertEqual(report["original_refusal"], "NONE")
+        self.assertEqual(report["descriptors"][1]["from_kind"], "BOUNDED_STRING")
+        self.assertEqual(report["bounded_size_sum"], 24)
+        self.assertNotIn("example.invalid", json.dumps(report))
+        self.assertNotIn("fixture-provenance", json.dumps(report))
+
     def test_size_and_digest_failure_classes(self):
         for size, kind in ((0, "ZERO"), (-1, "NEGATIVE"), (True, "NONINTEGER"),
                            (stage.MODEL_LIMIT+1, "OVER_CAP")):

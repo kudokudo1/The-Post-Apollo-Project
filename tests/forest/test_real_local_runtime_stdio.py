@@ -301,6 +301,17 @@ class RealStdioTests(unittest.TestCase):
                 decode(frame(3,"SUBMIT_BEGIN",bad),3,protocol=2)
         with self.assertRaises(Refusal):
             decode(frame(3,"SUBMIT_BEGIN",original),3)
+        corr = {"token":"a"*32}
+        for op, data in (("SETTLE_BEGIN",{"correlation":corr}),
+                         ("SETTLE_POLL",{}),
+                         ("SUCCESSOR_READY",{"correlation":corr})):
+            self.assertEqual(decode(frame(3,op,data),3,protocol=2),(op,data))
+            with self.assertRaises(Refusal):
+                decode(frame(3,op,data),3,protocol=1)
+            with self.assertRaises(Refusal):
+                decode(frame(3,op,{**data,"ready":True}),3,protocol=2)
+        with self.assertRaises(Refusal):
+            decode(frame(3,"SETTLE_BEGIN",{"correlation":{"token":"a"}}),3,protocol=2)
 
     def test_actual_v2_child_held_and_no_successor(self):
         from first_light_trial_host import FOLLOWUP_PROMPTS
@@ -330,6 +341,10 @@ class RealStdioTests(unittest.TestCase):
                     self.assertLess(time.monotonic(),end)
                     time.sleep(.02)
                 self.assertEqual(result,"HELD")
+                corr = {"token":"a"*32}
+                self.assertEqual(command("SETTLE_BEGIN",correlation=corr),"UNKNOWN_HOLD")
+                self.assertEqual(command("SETTLE_POLL"),"REFUSED")
+                self.assertEqual(command("SUCCESSOR_READY",correlation=corr),"UNKNOWN_HOLD")
                 self.assertTrue(command("OBSERVE",epoch=2))
                 self.assertEqual(command("SUBMIT_BEGIN",epoch=2,model=MODEL,
                     prompt=FOLLOWUP_PROMPTS[0],expectedRevision=2,

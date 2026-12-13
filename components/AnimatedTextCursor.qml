@@ -1,11 +1,13 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 
-// Original AppControl insertion cursor. Mount as sibling of a TextInput,
-// outside the input's glow layer. Input must suppress the native cursor.
+// Original AppControl insertion cursor. Mount as sibling of a TextInput or
+// TextEdit, outside the input's glow layer. Input must suppress the native cursor.
 Item {
     id: cursor
-    required property TextInput input
+    required property Item input
+    // Explicit opt-in preserves the original single-line placement.
+    property bool multiline: false
     // The decorative cursor should not reserve horizontal
     // space in the input. These properties only drive the
     // idle star blink.
@@ -68,10 +70,10 @@ Item {
     // Match the real insertion point instead of trailing behind
     // it. The native bar itself is suppressed above.
     x: cursor.input.x + cursor.input.cursorRectangle.x - 1
-    y: cursor.input.y + 3
+    y: cursor.input.y + (cursor.multiline ? cursor.input.cursorRectangle.y : 3)
 
     width: typingCursorVisual.implicitWidth
-    height: cursor.input.height
+    height: cursor.multiline ? cursor.input.cursorRectangle.height : cursor.input.height
 
     z: 50
 

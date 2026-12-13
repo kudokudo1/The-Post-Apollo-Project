@@ -201,3 +201,62 @@ class GateTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
                 os.waitpid(pid, 0)
+
+    def test_actual_admission_pipes_survive_only_original_child(self):
+        def payload(request, response):
+            # Exercise real descriptor custody, not an admission decision.
+            if gate._open_fds() != {0, 1, 2, request, response}:
+                raise AssertionError("unexpected client descriptors")
+            if os.get_inheritable(request) or os.get_inheritable(response):
+                raise AssertionError("exec inheritance")
+            os.write(request, b"Q")
+            gate._expect(response, b"X", time.monotonic_ns()+1_000_000_000)
+        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_pipes=True)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        self.assertEqual(len(child.admission_child_fds), 2)
+        self.assertFalse(os.get_inheritable(child.admission_request))
+        self.assertFalse(os.get_inheritable(child.admission_response))
+        os.write(child.gate, b"P")
+        gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
+        child._close_pipe("ready")
+        child.phase = "SETUP_COMPLETE"
+        import select
+        self.assertFalse(select.select([child.admission_request], [], [], 0)[0])
+        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
+            child.release()
+        gate._expect(child.admission_request, b"Q", child.stop_ns)
+        os.write(child.admission_response, b"X")
+        gate._expect(child.admission_request, b"", child.stop_ns)
+        self.assertEqual(child.reap(child.final_ns), 0)
+        self.assertIsNone(child.admission_request)
+        self.assertIsNone(child.admission_response)
+
+    def test_admission_response_eof_does_not_progress(self):
+        def payload(request, response):
+            os.write(request, b"Q")
+            gate._expect(response, b"X", time.monotonic_ns()+1_000_000_000)
+        child = gate.GatedOriginal(setup=lambda: None, run=payload, admission_pipes=True)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        os.write(child.gate, b"P")
+        gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
+        child._close_pipe("ready")
+        child.phase = "SETUP_COMPLETE"
+        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
+            child.release()
+        gate._expect(child.admission_request, b"Q", child.stop_ns)
+        child._close_pipe("admission_response")
+        self.assertEqual(child.reap(child.final_ns), 2)
+
+    def test_admission_pipe_abort_retires_original_and_endpoints(self):
+        child = gate.GatedOriginal(setup=lambda: None, run=lambda *fds: None,
+                                   admission_pipes=True)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        child.abort()
+        self.assertIsNone(child.admission_request)
+        self.assertIsNone(child.admission_response)
+        self.assertNotEqual(child.reap(child.final_ns), 0)

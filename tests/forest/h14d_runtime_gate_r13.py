@@ -122,7 +122,21 @@ def _pipe_identity(fd, access):
     return st.st_dev, st.st_ino
 
 
-def _verify_child_fds(gate, ready, identities):
+def _admission_identities(client_fds):
+    require(type(client_fds) is tuple and len(client_fds) in (0, 2),
+            "R13_ADMISSION_FDS")
+    if not client_fds:
+        return ()
+    request, response = client_fds
+    require(request > 2 and response > 2 and request != response,
+            "R13_ADMISSION_FDS")
+    identities = (_pipe_identity(request, os.O_WRONLY),
+                  _pipe_identity(response, os.O_RDONLY))
+    require(identities[0] != identities[1], "R13_ADMISSION_FDS")
+    return identities
+
+
+def _verify_child_fds(gate, ready, identities, client_fds=(), admission_ids=()):
     keep = {0, 1, 2, gate}
     require(gate > 2 and _pipe_identity(gate, os.O_RDONLY) == identities[0],
             "R13_HANDSHAKE_FD")
@@ -131,6 +145,10 @@ def _verify_child_fds(gate, ready, identities):
                 and _pipe_identity(ready, os.O_WRONLY) == identities[1],
                 "R13_HANDSHAKE_FD")
         keep.add(ready)
+    require(not (keep & set(client_fds))
+            and _admission_identities(client_fds) == admission_ids,
+            "R13_ADMISSION_FDS")
+    keep.update(client_fds)
     require(_open_fds() == keep, "R13_FD_SET")
     for fd in (0, 1, 2):
         st = os.fstat(fd)
@@ -140,7 +158,7 @@ def _verify_child_fds(gate, ready, identities):
                 "R13_STDIO_FD")
 
 
-def _sanitize_child_fds(gate, ready):
+def _sanitize_child_fds(gate, ready, client_fds=()):
     require(gate > 2 and ready > 2 and gate != ready, "R13_HANDSHAKE_FD")
     identities = (_pipe_identity(gate, os.O_RDONLY),
                   _pipe_identity(ready, os.O_WRONLY))
@@ -155,26 +173,34 @@ def _sanitize_child_fds(gate, ready):
     finally:
         if null > 2:
             os.close(null)
-    _close_except({0, 1, 2, gate, ready})
-    _verify_child_fds(gate, ready, identities)
-    return identities
+    admission_ids = _admission_identities(client_fds)
+    require(len(set((*identities, *admission_ids))) == 2 + len(admission_ids)
+            and not ({0, 1, 2, gate, ready} & set(client_fds)),
+            "R13_ADMISSION_FDS")
+    _close_except({0, 1, 2, gate, ready, *client_fds})
+    _verify_child_fds(gate, ready, identities, client_fds, admission_ids)
+    return identities, admission_ids
 
 
-def _child(gate, ready, deadline, setup, run):
-    # This is trusted internal Python, not an arbitrary process sandbox.
-    # Retain only the two handshake endpoints and sanitized null stdio.
+def _child(gate, ready, deadline, setup, run, client_fds=()):
+    # Trusted internal Python; no arbitrary payload sandbox. Optional
+    # admission pipes are for the original B2 owner, not Ollama.
     try:
-        identities = _sanitize_child_fds(gate, ready)
+        identities, admission_ids = _sanitize_child_fds(gate, ready, client_fds)
         _expect(gate, b"P", deadline)
         setup()  # Trusted namespace/UID setup, never provider progression.
-        _verify_child_fds(gate, ready, identities)
+        _verify_child_fds(gate, ready, identities, client_fds, admission_ids)
         require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
         os.close(ready)
         _expect(gate, b"G", deadline)
-        _verify_child_fds(gate, None, identities)
+        _verify_child_fds(gate, None, identities, client_fds, admission_ids)
         os.close(gate)
-        require(_open_fds() == {0, 1, 2}, "R13_FD_SET")
-        run()  # Future fixed provider payload; only a benign fixture today.
+        require(_open_fds() == {0, 1, 2, *client_fds}
+                and _admission_identities(client_fds) == admission_ids,
+                "R13_FD_SET")
+        # No approval is issued here. The future fixed B2 client must
+        # implement bounded one-use admission; offline tests use benign bytes.
+        run(*client_fds)
         os._exit(0)
     except BaseException:
         os._exit(2)
@@ -188,9 +214,9 @@ class GatedOriginal:
     retain outer cgroup.kill for descendants and a hard stop timer; pidfd
     retirement alone is only proof of this direct child.
     """
-    def __init__(self, *, setup, run):
-        require(threading.active_count() == 1 and callable(setup) and callable(run),
-                "R13_OWNER")
+    def __init__(self, *, setup, run, admission_pipes=False):
+        require(threading.active_count() == 1 and callable(setup) and callable(run)
+                and type(admission_pipes) is bool, "R13_OWNER")
         self.owner = threading.current_thread()
         self.launch_ns = time.monotonic_ns()
         self.prefix_ns = self.launch_ns + PREFIX_NS
@@ -201,25 +227,39 @@ class GatedOriginal:
         self.phase = "GATED"
         self.status = None
         self.gate = self.ready = self.pidfd = None
-        gate_r, gate_w = os.pipe2(os.O_CLOEXEC)
+        self.admission_request = self.admission_response = None
+        self.admission_child_fds = ()
+        opened = []
+        def pipe():
+            pair = os.pipe2(os.O_CLOEXEC)
+            opened.extend(pair)
+            return pair
         try:
-            ready_r, ready_w = os.pipe2(os.O_CLOEXEC)
-        except BaseException:
-            os.close(gate_r)
-            os.close(gate_w)
-            raise
-        try:
+            gate_r, gate_w = pipe()
+            ready_r, ready_w = pipe()
+            client_fds = ()
+            if admission_pipes:
+                req_r, req_w = pipe()
+                res_r, res_w = pipe()
+                client_fds = (req_w, res_r)
+                self.admission_request, self.admission_response = req_r, res_w
+                self.admission_child_fds = client_fds
+                require(_admission_identities(client_fds) ==
+                        (_pipe_identity(req_r, os.O_RDONLY),
+                         _pipe_identity(res_w, os.O_WRONLY)),
+                        "R13_ADMISSION_FDS")
             pid = os.fork()
         except BaseException:
-            for fd in (gate_r, gate_w, ready_r, ready_w):
+            for fd in opened:
                 os.close(fd)
             raise
         if pid == 0:
-            os.close(gate_w)
-            os.close(ready_r)
-            _child(gate_r, ready_w, self.prefix_ns, setup, run)
+            # Sanitizer closes every complementary endpoint and unrelated FD.
+            _child(gate_r, ready_w, self.prefix_ns, setup, run, client_fds)
         os.close(gate_r)
         os.close(ready_w)
+        for fd in client_fds:
+            os.close(fd)
         self.pid = pid
         self.gate, self.ready = gate_w, ready_r
         try:
@@ -229,6 +269,7 @@ class GatedOriginal:
             # gate first, then terminate and reap it; no provider release.
             self._close_pipe("gate")
             self._close_pipe("ready")
+            self._close_admission()
             try:
                 os.kill(pid, signal.SIGKILL)
             except ProcessLookupError:
@@ -244,6 +285,10 @@ class GatedOriginal:
         if fd is not None:
             setattr(self, name, None)
             os.close(fd)
+
+    def _close_admission(self):
+        self._close_pipe("admission_request")
+        self._close_pipe("admission_response")
 
     def _check_placement(self):
         inner = self.inner
@@ -300,6 +345,7 @@ class GatedOriginal:
         self._owner()
         self._close_pipe("gate")
         self._close_pipe("ready")
+        self._close_admission()
         if self.pidfd is not None and self.status is None:
             try:
                 signal.pidfd_send_signal(self.pidfd, signal.SIGKILL)
@@ -319,6 +365,7 @@ class GatedOriginal:
         self.phase = "REAPED"
         self._close_pipe("gate")
         self._close_pipe("ready")
+        self._close_admission()
         self._close_pipe("pidfd")
         return self.status
 

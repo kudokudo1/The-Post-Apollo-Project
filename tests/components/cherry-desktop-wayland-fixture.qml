@@ -15,6 +15,8 @@ ShellRoot {
     property int stops: 0
     property int withdrawals: 0
     property int detachAttempts: 0
+    property var localReadCapture: null
+    property int localReadTicks: 0
     property bool allowRecipient: true
     property int preferenceEdits: 0
     property int preferenceSaves: 0
@@ -312,6 +314,50 @@ ShellRoot {
                     check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"fresh held mount");
                     break;
                 case 9:
+                    // Obtain the real mounted view through the existing owner
+                    // seam, then detach before using independent local audio.
+                    check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
+                        && cherry.releaseHeldPreviewOwner(),"local reader mount without conversation owner");
+                    check(fixture.recipient.selectSurface("VOICE")
+                        && fixture.recipient.edit("Local reader first phrase.")
+                        && !fixture.recipient.inputReady && !fixture.recipient.viewLease
+                        && fixture.recipient.allowedActions.length===0,"standalone VOICE draft");
+                    phase=11; return;
+                case 11:
+                    if (!fixture.recipient.localReaderReadAvailable) return;
+                    check(!fixture.recipient.captureLocalReader("TALK")
+                        && !fixture.recipient.captureLocalReader("MIC"),"no additional local grants");
+                    fixture.localReadCapture=fixture.recipient.captureLocalReader("READ");
+                    check(!!fixture.localReadCapture,"capture current reader");
+                    check(fixture.recipient.edit("Local reader first phrase. ")
+                        && !fixture.recipient.requestLocalReader(fixture.localReadCapture,"READ"),"stale draft refused");
+                    check(fixture.recipient.edit("Local reader first phrase.")
+                        && fixture.recipient.requestLocalReader(fixture.recipient.captureLocalReader("READ"),"READ")
+                        && !!cherry.localReaderCustody && cherry.tomographVoiceBusy,"real reader process launched");
+                    break;
+                case 12:
+                    if (cherry.tomographVoiceBusy || cherry.localReaderCustody) return;
+                    check(cherry.tomographVoiceState==="IDLE" && fixture.recipient.localReaderReadAvailable,
+                        "clean playback returns custody");
+                    check(fixture.recipient.edit("Local reader stop phrase.")
+                        && fixture.recipient.requestLocalReader(fixture.recipient.captureLocalReader("READ"),"READ"),
+                        "second reader process launched");
+                    fixture.localReadTicks=0;
+                    break;
+                case 13:
+                    if (cherry.tomographVoiceState!=="SPEAKING" || ++fixture.localReadTicks<3) return;
+                    check(fixture.recipient.requestLocalReader(fixture.recipient.captureLocalReader("STOP_AUDIO"),"STOP_AUDIO"),
+                        "explicit local stop");
+                    break;
+                case 14:
+                    if (cherry.tomographVoiceBusy || cherry.localReaderCustody) return;
+                    check(cherry.tomographVoiceState==="IDLE"
+                        && fixture.recipient.selectSurface("CHAT")
+                        && !fixture.recipient.requestLocalReader(fixture.localReadCapture,"READ")
+                        && fixture.submits===0 && fixture.stops===0,"stop retired and stale surface refused");
+                    console.info("CHERRY_LOCAL_READER_PASS");
+                    break;
+                case 15:
                     check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true),"fresh owner mount");
                     // Deliberate refusal at the original client boundary,
                     // not a positive retirement or provider-settlement mock.
@@ -325,7 +371,7 @@ ShellRoot {
                         "visible exit cannot bypass uncertain retirement");
                     check(cherry.requestClose(true),"close fenced preview");
                     break;
-                case 10:
+                case 16:
                     check(!cherry.heldPreviewMounted && fixture.detachAttempts===1
                         && !cherry.selectHeldCompactPreview(false) && fixture.stops===0
                         && fixture.withdrawals===0 && fixture.submits===0,

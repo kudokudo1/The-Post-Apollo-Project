@@ -6,13 +6,13 @@
 function initialState(){return {phase:"IDLE",serial:0,session:null,tree:null,muted:false,rearm:false,intent:null,correlation:null};}
 
 function step(state,event){
- const s={...state}, effects=[];
+ const s=Object.assign({},state), effects=[];
  const result=()=>({state:s,effects});
  const valid=(v,max)=>typeof v==="string"&&v.length<=max&&v.trim().length>0&&!v.includes("\u0000");
  const issue=(phase,type,extra={})=>{
   if(s.serial>=Number.MAX_SAFE_INTEGER-1){s.phase="HELD";s.rearm=false;return;}
   s.serial++;s.phase=phase;s.correlation=null;
-  effects.push({type,token:s.serial,session:s.session,tree:s.tree,...extra});
+  effects.push(Object.assign({type:type,token:s.serial,session:s.session,tree:s.tree},extra));
  };
  const pause=()=>{s.phase="PAUSED";s.correlation=null;s.intent=null;};
  const listen=()=>{s.intent=null;if(s.rearm&&!s.muted)issue("LISTENING","LISTEN");else pause();};

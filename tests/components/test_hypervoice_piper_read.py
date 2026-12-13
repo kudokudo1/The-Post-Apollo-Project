@@ -158,7 +158,15 @@ a.play_chunk(SimpleNamespace(audio_int16_bytes=b'\\x01\\x00',
         self.assertIn('Only onExited confirms child retirement', service)
         self.assertIn('onLeftClicked: speech.toggleEngine()', ui)
         self.assertIn('onLeftClicked: speech.speak(editor.text)', ui)
-        self.assertIn('onLeftClicked: speech.stop()', ui)
+        # Standalone READ retains direct STOP; active TALK delegates to
+        # the single session coordinator rather than stopping only playback.
+        self.assertRegex(ui, r'if \(voiceSession\.active\) voiceSession\.control\("STOP", false\);\s*else speech\.stop\(\);')
+        self.assertIn('available: !voiceSession.active && !voiceInput.busy && !speech.busy', ui)
+        self.assertIn('inputService: voiceInput', ui)
+        self.assertIn('speechService: speech', ui)
+        self.assertEqual(ui.count('Speech.HyperVoiceService {'), 1)
+        self.assertEqual(ui.count('Speech.HyperVoiceInputService {'), 1)
+        self.assertEqual(ui.count('Speech.HyperVoiceSession {'), 1)
 
 if __name__ == "__main__":
     unittest.main()

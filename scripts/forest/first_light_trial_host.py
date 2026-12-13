@@ -7,9 +7,12 @@ Never connect this candidate to a real provider or unqualified recipient.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import threading
 import uuid
+from dataclasses import dataclass
 
 from context_first_tree_m2 import SessionContextRef
 from ollama_chat_transport import prepare_chat_request, stream_chat, ChatRefusal
@@ -32,6 +35,21 @@ TREE = "cherry"
 
 class FirstLightRefusal(ValueError):
     """Fixed local reason, no input/output or provider diagnostics."""
+
+
+@dataclass(frozen=True, slots=True)
+class LocalCommitReference:
+    """Exact disposable journal evidence; not native settlement or authority.
+
+    Internal owner reference only. No raw body, provider permission or
+    successor grant. A later reader must recheck the original journal.
+    """
+
+    operation: OperationRef
+    attempt_id: str
+    reply_turn_id: str
+    committed_revision: int
+    history_digest: str
 
 
 class _TrialSession:
@@ -359,11 +377,21 @@ class _SingleInputTrialHost:
 
     def local_outcome(self):
         """Exact local journal evidence only; never provider settlement."""
+        return self._local_evidence()[0]
+
+    def local_commit_reference(self):
+        """Current original local revision, after stream retirement only."""
+        return self._local_evidence()[1]
+
+    def _local_evidence(self):
         self._owner()
         if self._running:
             raise FirstLightRefusal("ORIGINAL_ACTIVE")
-        if self._db is None or self._attempt is None:
-            return "UNKNOWN_HOLD"
+        if (self._db is None or self._attempt is None or self._session is None
+                or self._operation is None or self._db is not self._session.db
+                or self._operation is not self._session._operation
+                or self._db.in_transaction):
+            return "UNKNOWN_HOLD", None
         ref = self._operation.context_ref
         row = self._db.execute(
             "SELECT status,reply_turn_id FROM forest_attempts_b3 "
@@ -384,7 +412,7 @@ class _SingleInputTrialHost:
         if (row == ("ABORTED", None)
                 and session == [(ref.session_id, OWNER, TREE, "OPEN", revision)]
                 and turns == expected_turns):
-            return "ABORTED_LOCAL"
+            return "ABORTED_LOCAL", None
         if (row is not None and row[0] == "COMMITTED" and row[1] is not None
                 and session == [(ref.session_id, OWNER, TREE, "OPEN", revision + 1)]
                 and turns == expected_turns + [
@@ -394,7 +422,7 @@ class _SingleInputTrialHost:
             # Do not return/read a body from a foreign or aborted row.
             expected = self._committed_bytes
             if expected is None:
-                return "UNKNOWN_HOLD"
+                return "UNKNOWN_HOLD", None
             body = self._db.execute(
                 "SELECT CASE WHEN typeof(body)='text' "
                 "AND length(CAST(body AS BLOB)) BETWEEN 1 AND ? "
@@ -405,8 +433,28 @@ class _SingleInputTrialHost:
                 (MAX_BODY, row[1], ref.session_id, revision + 1, MODEL),
             ).fetchone()
             if body == (expected,):
-                return "COMMITTED_LOCAL"
-        return "UNKNOWN_HOLD"
+                # Exact reply alone cannot establish the committed revision
+                # if earlier user or assistant history was modified in place.
+                # Read bodies only after all original metadata checks above.
+                messages = self._expected_messages + [
+                    {"role": "assistant", "content": expected.decode("utf-8")}]
+                bodies = self._db.execute(
+                    "SELECT role, CASE WHEN typeof(body)='text' "
+                    "AND length(CAST(body AS BLOB)) BETWEEN 1 AND ? "
+                    "THEN body ELSE NULL END FROM forest_turns "
+                    "ORDER BY ordinal LIMIT 8", (MAX_BODY,)).fetchall()
+                if bodies != [(m["role"], m["content"]) for m in messages]:
+                    return "UNKNOWN_HOLD", None
+                if self._db.execute(
+                        "SELECT 1 FROM forest_attempts_b3 WHERE status='RESERVED' LIMIT 1"
+                ).fetchone() is not None:
+                    return "UNKNOWN_HOLD", None
+                digest = hashlib.sha256(json.dumps(
+                    messages, ensure_ascii=True, separators=(",", ":")
+                ).encode("ascii")).hexdigest()
+                return "COMMITTED_LOCAL", LocalCommitReference(
+                    self._operation, self._attempt, row[1], revision + 1, digest)
+        return "UNKNOWN_HOLD", None
 
     def close(self):
         """Dispose offline journal; no claim of erasure or physical release."""
@@ -447,17 +495,13 @@ class FirstLightTrialHost(_SingleInputTrialHost):
         # journal. This includes a commit whose persisted body changed.
         self._phase = "UNKNOWN_HOLD"
         try:
-            if self.local_outcome() != "COMMITTED_LOCAL":
+            committed = self.local_commit_reference()
+            if (committed is None or committed.operation is not previous
+                    or committed.attempt_id != self._attempt
+                    or committed.committed_revision != revision):
                 raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
             expected = self._expected_messages + [
                 {"role": "assistant", "content": self._committed_bytes.decode("utf-8")}]
-            rows = self._db.execute(
-                "SELECT role, CASE WHEN typeof(body)='text' "
-                "AND length(CAST(body AS BLOB)) BETWEEN 1 AND ? "
-                "THEN body ELSE NULL END FROM forest_turns "
-                "ORDER BY ordinal LIMIT 8", (MAX_BODY,)).fetchall()
-            if rows != [(m["role"], m["content"]) for m in expected]:
-                raise FirstLightRefusal("PREDECESSOR_HISTORY_CHANGED")
             prefix = self._db.execute(
                 "SELECT turn_id,session_id,ordinal,role,provider_key,model_key "
                 "FROM forest_turns ORDER BY ordinal LIMIT 8").fetchall()

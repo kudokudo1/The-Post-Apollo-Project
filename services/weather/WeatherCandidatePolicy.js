@@ -18,6 +18,25 @@ var CLEAR_NIGHT_STARS = "night-stars";
 function uvBand(uv) {
     return uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme";
 }
+// Missing cloud cover uses the middle composition, day and night.
+function coverN(reading) {
+    const cover = measured(reading.cloudCover, 100);
+    return cover < 0 ? "2" : cover < 35 ? "1" : cover < 70 ? "2" : "3";
+}
+// Day art for the two solar labels. Unmeasured UV draws the low band as a
+// neutral stand-in. Artwork only: readouts keep reporting UV as unmeasured.
+function solarArt(label, reading) {
+    const uv = measured(reading.uvIndex, 20);
+    const band = uv >= 0 ? uvBand(uv) : "low";
+    if (label === "SUNNY / CLEAR")
+        return "sun-uv-" + band;
+    if (label === "PARTLY SUNNY") {
+        const n = coverN(reading);
+        return band === "moderate" ? "partly-sunny-" + n + "-uv-moderate-preview"
+            : "live/partly-sunny-" + n + "-uv-" + band;
+    }
+    return "";
+}
 function select(state, reading, cycle, mode) {
     // Explicit astronomy-only slot, independent of weather readiness or time of day.
     if (mode === "moon") return cycle ? moon(cycle.moonPhase) : "";
@@ -27,28 +46,20 @@ function select(state, reading, cycle, mode) {
         return moon(cycle.moonPhase) || CLEAR_NIGHT_STARS;
     // A missing lunar phase must not hide a measured non-solar condition.
     if (mode === "night-weather" && cycle.solar === "night" && !moon(cycle.moonPhase)) {
-        if (label === "PARTLY SUNNY") {
-            const cover = measured(reading.cloudCover, 100);
-            return cover < 0 ? "" : cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
-        }
+        if (label === "PARTLY SUNNY") return "cloud-" + coverN(reading);
         mode = "weather";
     }
-    if (mode !== "weather" && cycle.solar !== "day") return "";
-    // Unmeasured UV draws the low-band art as a neutral stand-in. This is
-    // artwork only: readouts keep reporting UV as unmeasured.
-    const uv = measured(reading.uvIndex, 20);
-    if (mode === "sun" && label === "SUNNY / CLEAR")
-        return "sun-uv-" + (uv >= 0 ? uvBand(uv) : "low");
-    if (mode === "sun-cloud" && label === "PARTLY SUNNY") {
-        const cover = measured(reading.cloudCover, 100);
-        // With UV also unmeasured, missing cover uses the middle composition.
-        if (cover < 0 && uv >= 0) return "";
-        const n = cover < 0 ? "2" : cover < 35 ? "1" : cover < 70 ? "2" : "3";
-        const band = uv >= 0 ? uvBand(uv) : "low";
-        return band === "moderate" ? "partly-sunny-" + n + "-uv-moderate-preview"
-            : "live/partly-sunny-" + n + "-uv-" + band;
-    }
+    // Dawn and dusk use the day art (presentation only).
+    const daylight = ["day","dawn","dusk"].indexOf(cycle.solar) >= 0;
+    if (mode !== "weather" && !daylight) return "";
+    if ((mode === "sun" && label === "SUNNY / CLEAR")
+            || (mode === "sun-cloud" && label === "PARTLY SUNNY"))
+        return solarArt(label, reading);
     if (mode !== "weather") return "";
+    // An unknown sun time must not hide a measured sunny condition. Sun art
+    // never reaches night; nightForeground() excludes these labels.
+    if ((label === "SUNNY / CLEAR" || label === "PARTLY SUNNY") && cycle.solar !== "night")
+        return solarArt(label, reading);
     const code = Number(reading.weatherCode);
     const desc = String(reading.condition || "").trim().toLowerCase();
     if (label.indexOf("HIGH WIND //") === 0)
@@ -71,6 +82,8 @@ function select(state, reading, cycle, mode) {
         if (desc === "light haze") return "haze-light";
         if (desc === "moderate haze") return "haze-moderate";
         if (desc === "dense haze" || desc === "heavy haze") return "haze-dense";
+        // Unqualified haze takes the middle intensity.
+        if (desc === "haze") return "haze-moderate";
         if (code === 143) return "mist";
         if (code === 248 || code === 260) return "fog";
         if (code === 122 || code === 119 || desc === "overcast" || desc === "cloudy") {
@@ -109,10 +122,9 @@ function nightForeground(state, reading, cycle, mode) {
     if (!state || !reading || !cycle || cycle.solar !== "night" ||
             (mode !== "night-weather" && mode !== "weather") ||
             !moon(cycle.moonPhase)) return "";
-    if (state.label === "PARTLY SUNNY") {
-        const cover = measured(reading.cloudCover, 100);
-        return cover < 0 ? "" : cover < 35 ? "cloud-1" : cover < 70 ? "cloud-2" : "cloud-3";
-    }
+    if (state.label === "PARTLY SUNNY") return "cloud-" + coverN(reading);
+    // A clear night is the moon alone; never compose sun art at night.
+    if (state.label === "SUNNY / CLEAR") return "";
     const foreground = select(state, reading, {solar:"day"}, "weather");
     return foreground; // All ordinary non-solar candidates have night derivatives.
 }

@@ -54,6 +54,27 @@ ShellRoot {
             root.reviewed=Object.freeze({text:"second"});
             panel.reviewGeneration=3;
             root.check(panel.perform("CLEAR_TRANSCRIPT",root.capture(),root.reviewed,"")&&root.changes===2&&!panel.ready,"clear reviewed text only");
+            const large="\u00e9".repeat(2049);
+            root.reviewed=Object.freeze({text:large});
+            panel.reviewGeneration=30;
+            const largeRef=root.reviewed;
+            root.check(panel.ready&&panel.reviewedText===large&&panel.reviewOverBudget,"full Unicode capture retained above byte cap");
+            root.check(!panel.perform("INSERT_TRANSCRIPT",root.capture(),largeRef,large)
+                &&root.inserts===1&&root.reviewed===largeRef&&panel.reviewedText===large,"oversized insert retains exact original");
+            root.check(!panel.perform("EDIT_TRANSCRIPT",root.capture(),largeRef,"\ud800"),"lone surrogate refused");
+            root.check(panel.perform("EDIT_TRANSCRIPT",root.capture(),largeRef,"\ud83d\ude00"+"\u00e9".repeat(2043))
+                &&panel.ready&&!panel.reviewOverBudget,"explicit valid supplementary-plane edit down");
+            root.check(panel.perform("INSERT_TRANSCRIPT",root.capture(),root.reviewed,root.reviewed.text)
+                &&root.inserts===2&&!panel.ready,"edited combined draft fits");
+            const tight="a".repeat(4096);
+            root.reviewed=Object.freeze({text:tight});
+            panel.reviewGeneration=31;
+            root.check(panel.ready&&!panel.reviewOverBudget&&!panel.perform("INSERT_TRANSCRIPT",root.capture(),root.reviewed,tight)
+                &&root.inserts===2&&panel.reviewedText===tight,"combined existing draft limit retained");
+            root.check(panel.perform("CLEAR_TRANSCRIPT",root.capture(),root.reviewed,"")&&!panel.ready,"oversize clear explicit");
+            root.reviewed=Object.freeze({text:"\ud800"});
+            panel.reviewGeneration=32;
+            root.check(!panel.ready&&!panel.reviewedText,"invalid Unicode capture hidden");
             root.reviewed=Object.freeze({text:"private"});
             panel.reviewGeneration=4;
             panel.granted=false;

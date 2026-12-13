@@ -163,6 +163,9 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const heading=findNamed(cherry,"cherryConversationHeading");
+                check(!!heading&&heading.surfaceLabel==="CHAT"&&heading.activeTree.name==="CHERRY",
+                    "shared conversation heading uses original Cherry identity");
                 const modelButton=findNamed(cherry,"cherryModelPickerButton");
                 const composerMic=findNamed(cherry,"cherryComposerMic");
                 const draftViewport=findNamed(cherry,"cherryDraftScroll");
@@ -182,7 +185,7 @@ ShellRoot {
                     "shared composer aligns both primary actions beside prompt without granting dispatch");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
-                check(cherry.surface==="SETTINGS" && modelButton.open
+                check(cherry.surface==="SETTINGS" && heading.surfaceLabel==="SETTINGS" && modelButton.open
                     && modelButton.parent!==composerParent && modelButton.visible
                     && !cherry.settingsPanel.ready,"same picker returns from existing held settings without granting access");
                 modelButton.leftClicked(null);

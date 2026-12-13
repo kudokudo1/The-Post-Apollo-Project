@@ -14,6 +14,8 @@ Item {
     // Optional visual mount only. Preference custody remains in this panel.
     property Item reasoningRailHost:null
     signal reasoningSettingsRequested()
+    property bool modelMenuCloseEnabled:false
+    signal modelMenuCloseRequested()
     property double presentationEpoch:0
     property var observation:null
     property bool observationCurrent:false
@@ -96,94 +98,132 @@ Item {
             id:settings
             width:scroll.width
             spacing:6
-            Shared.GohuText {
+            ForestWidgets.ForestModelMenu {
+                id:modelMenu
+                objectName:"cherrySharedModelMenu"
                 Layout.fillWidth:true
-                text:root.ready?"CHERRY // MODEL PREFERENCES":"SETTINGS OWNER OFFLINE"
-                color:root.ready?Shared.Colors.cyan:Shared.Colors.orange
-                wrapMode:Text.WordWrap
-            }
-            Shared.GohuText {
-                objectName:"cherryPreferenceStatus"
-                Layout.fillWidth:true
-                text:root.persistenceNotice
-                color:root.ready&&root.allowedActions.indexOf("SAVE")>=0?Shared.Colors.orange:Shared.Colors.cyan
-                wrapMode:Text.WordWrap
-            }
-            Shared.GohuText {
-                objectName:"cherryInventoryStatus"
-                Layout.fillWidth:true
-                visible:root.ready
-                text:root.inventoryNotice
-                color:root.inventoryStatus==="REACHABLE"&&root.modelNames.length>0?Shared.Colors.cyan:Shared.Colors.orange
-                wrapMode:Text.WordWrap
-            }
-            Shared.ForestModelEquipmentSlots {
-                objectName:"cherryModelEquipmentSlots"
-                Layout.fillWidth:true
-                Layout.preferredHeight:37
-                equipment:root.choice
-                smallLabel:root.choice?Forms.slotLabel(root.choice,"small",root.inventoryStatus,root.models):"HELD"
-                bigLabel:root.choice?Forms.slotLabel(root.choice,"big",root.inventoryStatus,root.models):"HELD"
-                // The compact preference owner does not offer clear-slot authority.
-            }
-            ListView {
-                id:inventoryList
-                objectName:"cherrySharedInventory"
-                Layout.fillWidth:true
-                Layout.preferredHeight:Math.min(260,contentHeight)
-                visible:root.modelNames.length>0
-                model:root.modelNames
-                spacing:5
-                clip:true
-                boundsBehavior:Flickable.StopAtBounds
-                delegate:Shared.ForestModelInventoryCard {
-                    id:entry
-                    required property string modelData
-                    modelName:modelData
-                    width:inventoryList.width
-                    selectedModelName:root.choice?Forms.selectedModel(root.choice,root.inventoryStatus,root.models):""
-                    equipment:root.choice
-                    // Compact owner does not expose P0 metrics or scanning.
-                    canEquipSmall:root.ready&&root.allowedActions.indexOf("SMALL")>=0
-                    canEquipBig:root.ready&&root.allowedActions.indexOf("BIG")>=0
-                    captureContext:()=>root.capture()
-                    onEquipRequested:(slot,name,context)=>root.request(context,slot.toUpperCase(),name)
-                    Connections {
-                        target:root
-                        function onObservationChanged(){entry.invalidateGestures();}
-                        function onObservationCurrentChanged(){entry.invalidateGestures();}
-                        function onRevisionChanged(){entry.invalidateGestures();}
-                        function onPresentationEpochChanged(){entry.invalidateGestures();}
-                        function onTreesChanged(){entry.invalidateGestures();}
-                        function onSpokenRepliesChanged(){entry.invalidateGestures();}
-                        function onAllowedActionsChanged(){entry.invalidateGestures();}
-                        function onVerifyObservationChanged(){entry.invalidateGestures();}
-                        function onModelsChanged(){entry.invalidateGestures();}
-                        function onInventoryStatusChanged(){entry.invalidateGestures();}
-                        function onVisibleChanged(){entry.invalidateGestures();}
-                    }
+                Layout.preferredHeight:headerItem.height+modelControls.implicitHeight+14
+                closeEnabled:root.modelMenuCloseEnabled
+                preferenceLabel:!root.ready?"OFF"
+                    :root.allowedActions.indexOf("LOAD")>=0?"LOAD"
+                    :root.allowedActions.indexOf("SAVE")>=0?"SAVE":"HELD"
+                preferenceColor:root.ready&&root.allowedActions.indexOf("SAVE")>=0?Shared.Colors.yellow:Shared.Colors.cyan
+                preferenceEnabled:root.ready&&["LOAD","SAVE"].indexOf(preferenceLabel)>=0
+                preferenceAccessibleName:"Load or save acknowledged Forest model preferences"
+                scanLabel:"SCAN OFF"
+                scanEnabled:false
+                property var capturedPreference:null
+                property string capturedAction:""
+                onPreferencePressed:{
+                    capturedPreference=root.capture();
+                    capturedAction=preferenceLabel;
                 }
-            }
-            Shared.GohuText {text:"MODEL FORM";color:Shared.Colors.magenta}
-            Shared.ForestModelFormRow {
-                id:formRow
-                Layout.fillWidth:true
-                Layout.preferredHeight:20
-                selectedForm:root.choice?root.choice.form:""
-                targetKey:root.ready&&root.allowedActions.indexOf("FORM")>=0?"cherry-model-form":""
-                captureContext:()=>root.capture()
-                commitContext:(captured,form)=>root.request(captured,"FORM",form)
-                Connections {
-                    target:root
-                    function onObservationChanged(){formRow.invalidateGestures();}
-                    function onObservationCurrentChanged(){formRow.invalidateGestures();}
-                    function onRevisionChanged(){formRow.invalidateGestures();}
-                    function onPresentationEpochChanged(){formRow.invalidateGestures();}
-                    function onTreesChanged(){formRow.invalidateGestures();}
-                    function onSpokenRepliesChanged(){formRow.invalidateGestures();}
-                    function onAllowedActionsChanged(){formRow.invalidateGestures();}
-                    function onVerifyObservationChanged(){formRow.invalidateGestures();}
-                    function onVisibleChanged(){formRow.invalidateGestures();}
+                onPreferenceCanceled:{capturedPreference=null;capturedAction="";}
+                onPreferenceRequested:{
+                    root.request(capturedPreference,capturedAction,null);
+                    capturedPreference=null;capturedAction="";
+                }
+                onCloseRequested:root.modelMenuCloseRequested()
+                onVisibleChanged:if(!visible){capturedPreference=null;capturedAction="";}
+                ColumnLayout {
+                    id:modelControls
+                    anchors.top:modelMenu.headerItem.bottom
+                    anchors.topMargin:7
+                    anchors.left:parent.left
+                    anchors.right:parent.right
+                    anchors.leftMargin:7
+                    anchors.rightMargin:7
+                    spacing:6
+                    Shared.GohuText {
+                        Layout.fillWidth:true
+                        text:root.ready?"CHERRY // MODEL PREFERENCES":"SETTINGS OWNER OFFLINE"
+                        color:root.ready?Shared.Colors.cyan:Shared.Colors.orange
+                        wrapMode:Text.WordWrap
+                    }
+                    Shared.GohuText {
+                        objectName:"cherryPreferenceStatus"
+                        Layout.fillWidth:true
+                        text:root.persistenceNotice
+                        color:root.ready&&root.allowedActions.indexOf("SAVE")>=0?Shared.Colors.orange:Shared.Colors.cyan
+                        wrapMode:Text.WordWrap
+                    }
+                    Shared.GohuText {
+                        objectName:"cherryInventoryStatus"
+                        Layout.fillWidth:true
+                        visible:root.ready
+                        text:root.inventoryNotice
+                        color:root.inventoryStatus==="REACHABLE"&&root.modelNames.length>0?Shared.Colors.cyan:Shared.Colors.orange
+                        wrapMode:Text.WordWrap
+                    }
+                    Shared.ForestModelEquipmentSlots {
+                        objectName:"cherryModelEquipmentSlots"
+                        Layout.fillWidth:true
+                        Layout.preferredHeight:37
+                        equipment:root.choice
+                        smallLabel:root.choice?Forms.slotLabel(root.choice,"small",root.inventoryStatus,root.models):"HELD"
+                        bigLabel:root.choice?Forms.slotLabel(root.choice,"big",root.inventoryStatus,root.models):"HELD"
+                        // The compact preference owner does not offer clear-slot authority.
+                    }
+                    ListView {
+                        id:inventoryList
+                        objectName:"cherrySharedInventory"
+                        Layout.fillWidth:true
+                        Layout.preferredHeight:Math.min(260,contentHeight)
+                        visible:root.modelNames.length>0
+                        model:root.modelNames
+                        spacing:5
+                        clip:true
+                        boundsBehavior:Flickable.StopAtBounds
+                        delegate:Shared.ForestModelInventoryCard {
+                            id:entry
+                            required property string modelData
+                            modelName:modelData
+                            width:inventoryList.width
+                            selectedModelName:root.choice?Forms.selectedModel(root.choice,root.inventoryStatus,root.models):""
+                            equipment:root.choice
+                            // Compact owner does not expose P0 metrics or scanning.
+                            canEquipSmall:root.ready&&root.allowedActions.indexOf("SMALL")>=0
+                            canEquipBig:root.ready&&root.allowedActions.indexOf("BIG")>=0
+                            captureContext:()=>root.capture()
+                            onEquipRequested:(slot,name,context)=>root.request(context,slot.toUpperCase(),name)
+                            Connections {
+                                target:root
+                                function onObservationChanged(){entry.invalidateGestures();}
+                                function onObservationCurrentChanged(){entry.invalidateGestures();}
+                                function onRevisionChanged(){entry.invalidateGestures();}
+                                function onPresentationEpochChanged(){entry.invalidateGestures();}
+                                function onTreesChanged(){entry.invalidateGestures();}
+                                function onSpokenRepliesChanged(){entry.invalidateGestures();}
+                                function onAllowedActionsChanged(){entry.invalidateGestures();}
+                                function onVerifyObservationChanged(){entry.invalidateGestures();}
+                                function onModelsChanged(){entry.invalidateGestures();}
+                                function onInventoryStatusChanged(){entry.invalidateGestures();}
+                                function onVisibleChanged(){entry.invalidateGestures();}
+                            }
+                        }
+                    }
+                    Shared.GohuText {text:"MODEL FORM";color:Shared.Colors.magenta}
+                    Shared.ForestModelFormRow {
+                        id:formRow
+                        Layout.fillWidth:true
+                        Layout.preferredHeight:20
+                        selectedForm:root.choice?root.choice.form:""
+                        targetKey:root.ready&&root.allowedActions.indexOf("FORM")>=0?"cherry-model-form":""
+                        captureContext:()=>root.capture()
+                        commitContext:(captured,form)=>root.request(captured,"FORM",form)
+                        Connections {
+                            target:root
+                            function onObservationChanged(){formRow.invalidateGestures();}
+                            function onObservationCurrentChanged(){formRow.invalidateGestures();}
+                            function onRevisionChanged(){formRow.invalidateGestures();}
+                            function onPresentationEpochChanged(){formRow.invalidateGestures();}
+                            function onTreesChanged(){formRow.invalidateGestures();}
+                            function onSpokenRepliesChanged(){formRow.invalidateGestures();}
+                            function onAllowedActionsChanged(){formRow.invalidateGestures();}
+                            function onVerifyObservationChanged(){formRow.invalidateGestures();}
+                            function onVisibleChanged(){formRow.invalidateGestures();}
+                        }
+                    }
                 }
             }
             Shared.GohuText {
@@ -229,20 +269,7 @@ Item {
                         captured=null;
                     }
                 }
-                Repeater {
-                    model:["LOAD","SAVE"]
-                    Shared.ActionButton {
-                        required property string modelData
-                        property var captured:null
-                        width:80
-                        height:30
-                        label:modelData
-                        accentColor:Shared.Colors.cyan
-                        available:root.ready&&root.allowedActions.indexOf(modelData)>=0
-                        onPressStateChanged:p=>{if(p)captured=root.capture();}
-                        onLeftClicked:{root.request(captured,modelData,null);captured=null;}
-                    }
-                }
+
             }
             Shared.GohuText {
                 Layout.fillWidth:true

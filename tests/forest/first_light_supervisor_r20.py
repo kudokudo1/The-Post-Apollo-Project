@@ -27,7 +27,9 @@ if __name__ == "__main__":
 from first_light_hosted_r15 import (require, _token, _id, _identity,
                                     drop_payload_credentials, SOURCE)
 from first_light_root_r19 import ROOT_VIEW, enter_payload_root
-from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH, run_public_turn
+from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH
+from first_light_result_r23 import (run_and_record, verify_result_fd,
+    read_retired_payload, seal_result)
 from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
     observe_prefix, OriginalWatchdog, retire_original)
 from h14d_resource_witness import prepare_retained_trial, preflight_outer
@@ -48,6 +50,7 @@ class UnitOriginal:
     host_net_fd: int
     host_mount_fd: int
     root_fd: int
+    result_fd: int
 
     def check_live(self):
         require(not select.select([self.coordinator_pidfd], [], [], 0)[0],
@@ -61,12 +64,12 @@ def _decimal(value):
 
 
 def _args(argv):
-    require(len(argv) == 10, "R20_ORIGINAL_ARGUMENTS")
+    require(len(argv) == 11, "R20_ORIGINAL_ARGUMENTS")
     token = _token(argv[0])
     uid, gid = _id(_decimal(argv[1])), _id(_decimal(argv[2]))
     pid = _decimal(argv[3])
     fds = tuple(map(_decimal, argv[4:]))
-    require(pid > 1 and pid != os.getpid() and len(set(fds)) == 6
+    require(pid > 1 and pid != os.getpid() and len(set(fds)) == 7
             and all(fd > 2 for fd in fds), "R20_ORIGINAL_ARGUMENTS")
     return token, uid, gid, pid, fds
 
@@ -101,6 +104,9 @@ def retain_original_handles(argv):
                 require(re.fullmatch(kind + r":\[[0-9]+\]", os.readlink(path)),
                         "R20_NAMESPACE_HANDLE")
                 fd = keep(path, os.O_RDONLY)
+            elif index == 6:
+                fd = keep(path, os.O_RDWR)
+                verify_result_fd(fd, fresh=True)
             else:
                 fd = keep(path, os.O_RDONLY | os.O_DIRECTORY)
                 require(os.fstat(fd).st_uid == 0, "R20_INPUT_OWNER")
@@ -157,7 +163,7 @@ def prepare_original(inp):
             child = GatedOriginal(
                 setup=lambda: _child_setup(inp, supervisor_pid=supervisor_pid,
                                            root_identity=root_identity),
-                run=lambda fd, deadline: run_public_turn(deadline_ns=deadline,
+                run=lambda fd, deadline: run_and_record(deadline_ns=deadline,
                     control_fd=fd, original_token=inp.token),
                 admission_socket=True, hosted_deadline=True)
             try:
@@ -178,6 +184,17 @@ def prepare_original(inp):
                 raise ValueError("R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
             finally:
                 retire_original(child, trial)
+
+
+def finish_original(inp, child, trial, exchange, scratch_fd, audit):
+    """Publish only after successful original monitor/retirement, never on HOLD."""
+    inp.check_live()
+    require(exchange.original is child and child.inner is trial.inner,
+            "R23_ORIGINAL_SCOPE")
+    result = read_retired_payload(exchange, trial, scratch_fd, audit)
+    seal_result(inp.result_fd, result)
+    inp.check_live()
+    return result
 
 
 def main(argv):

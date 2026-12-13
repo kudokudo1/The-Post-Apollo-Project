@@ -10,9 +10,9 @@ import first_light_supervisor_r20 as r
 
 class StartupTests(unittest.TestCase):
     def test_original_argument_shape(self):
-        argv = ["a"*32,"31001","31002","1234","10","11","12","13","14","15"]
-        self.assertEqual(r._args(argv), ("a"*32,31001,31002,1234,(10,11,12,13,14,15)))
-        for bad in (argv[:-1], argv[:4]+["10"]*6,
+        argv = ["a"*32,"31001","31002","1234","10","11","12","13","14","15","16"]
+        self.assertEqual(r._args(argv), ("a"*32,31001,31002,1234,(10,11,12,13,14,15,16)))
+        for bad in (argv[:-1], argv[:4]+["10"]*7,
                     argv[:3]+["/proc"]+argv[4:], ["bad"]+argv[1:]):
             with self.assertRaises(ValueError):
                 r._args(bad)
@@ -31,7 +31,7 @@ class StartupTests(unittest.TestCase):
             call.credentials(uid=31001,gid=31002,supervisor_pid=100)])
 
     def test_startup_uses_original_scope_and_retires_without_release(self):
-        inp = r.UnitOriginal("a"*32,31001,31002,1234,9,10,11,12,13,14,15)
+        inp = r.UnitOriginal("a"*32,31001,31002,1234,9,10,11,12,13,14,15,16)
         parent = Mock()
         trial = Mock()
         trial.outer.expected = ((1,2),)

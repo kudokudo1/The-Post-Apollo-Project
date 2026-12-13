@@ -150,6 +150,7 @@ class UnitInputs:
     host_mount_fd: int
     coordinator_pid: int
     root_fd: int
+    result_fd: int
 
 
 @contextmanager
@@ -205,8 +206,11 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
         mnt = keep("/proc/self/ns/mnt", lambda path: os.open(path, os.O_RDONLY | os.O_CLOEXEC))
         from first_light_root_r19 import prepare_payload_root
         root = keep(prepare_payload_root(base), _dir)
+        from first_light_result_r23 import new_result_fd
+        result = new_result_fd()
+        stack.callback(os.close, result)
         yield UnitInputs(token, uid, gid, runtime, models, source, net, mnt,
-                         os.getpid(), root)
+                         os.getpid(), root, result)
 
 
 def _prctl(option, arg=0):
@@ -288,8 +292,8 @@ def unit_argv(inputs):
             "R15_COORDINATOR")
     token, uid, gid = _token(inputs.token), _id(inputs.uid), _id(inputs.gid)
     fds = (inputs.runtime_fd, inputs.models_fd, inputs.source_fd,
-           inputs.host_net_fd, inputs.host_mount_fd, inputs.root_fd)
-    require(len(set(fds)) == 6 and all(type(fd) is int and fd > 2 for fd in fds),
+           inputs.host_net_fd, inputs.host_mount_fd, inputs.root_fd, inputs.result_fd)
+    require(len(set(fds)) == 7 and all(type(fd) is int and fd > 2 for fd in fds),
             "R15_INPUT_FDS")
     for fd in fds:
         os.fstat(fd)

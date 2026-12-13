@@ -23,6 +23,7 @@ from first_light_hosted_r15 import (
     unit_argv, stage, UnitInputs,
 )
 from h14d_runtime_gate_r13 import _close_except
+from first_light_result_r23 import read_sealed_result
 
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
 _NAME = re.compile(rb"[A-Za-z0-9_.-]{1,128}\Z")
@@ -373,6 +374,7 @@ class UnitTerminal:
     empty_observed: bool
     # Process exit is not an inference receipt or authority.
     inference_verified: bool = False
+    result: dict | None = None
 
 
 def _invoke_original_unit(inputs):
@@ -414,4 +416,9 @@ def _invoke_original_unit(inputs):
     require((absent or retained) and _scope_absent(unit)
             and not _uid_in_use(inputs.uid), "R22_UNIT_RETIREMENT_UNKNOWN")
     require(status >= 0, "R22_UNIT_EXIT_UNKNOWN")
+    if status == 0:
+        # No successful service exit without the original sealed receipt.
+        result = read_sealed_result(inputs.result_fd, token=inputs.token)
+        return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED",
+                            True, True, result)
     return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED", True)

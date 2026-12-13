@@ -18,6 +18,14 @@ Rectangle {
     property string inventoryStatus: "NOT_CHECKED"
     property int discoveredModels: 0
     property string selectedModel: ""
+    property string searchText: ""
+    property bool selectionEnabled: false
+    signal sessionRequested(string sessionId, double revision)
+    readonly property var matchingSessions: visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
+    function requestSession(id,revision) {
+        if(!enabled||!hostConnected||!selectionEnabled||!matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
+        sessionRequested(id,revision);return true;
+    }
     // The host must already authorize owner and Tree scope. This is only
     // a defensive presentation filter; it never authorizes SQLite access.
     readonly property var visibleSessions: hostConnected
@@ -60,7 +68,7 @@ Rectangle {
             anchors.bottomMargin: 8
             font.pixelSize: 9
             color: Colors.orange
-            text: "COLONY UNAVAILABLE"
+            text: chatListRoot.hostConnected ? "CONVERSATIONS // "+chatListRoot.matchingSessions.length : "COLONY UNAVAILABLE"
             textFormat: Text.PlainText
             elide: Text.ElideRight
             Accessible.ignored: !chatListRoot.enabled
@@ -134,7 +142,7 @@ Rectangle {
         anchors.bottomMargin: 10
         clip: true
         spacing: 7
-        model: chatListRoot.hostConnected ? chatListRoot.visibleSessions : []
+        model: chatListRoot.hostConnected ? chatListRoot.matchingSessions : []
         // No fake selection or cross-host session activation. A future
         // authorized Forest session adapter owns selection and switching.
         delegate: Rectangle {
@@ -145,6 +153,10 @@ Rectangle {
             color: Colors.dark
             border.width: 1
             border.color: Colors.cyan
+            TapHandler {
+                enabled:chatListRoot.selectionEnabled&&chatListRoot.hostConnected
+                onTapped:chatListRoot.requestSession(modelData.session_id,modelData.revision)
+            }
 
             GohuText {
                 anchors.left: parent.left
@@ -187,7 +199,7 @@ Rectangle {
         width: Math.max(1, activeChatList.width - 8)
         // Connectivity and an empty projection do not prove complete coverage.
         text: chatListRoot.hostConnected
-            ? "CHAT COVERAGE UNKNOWN"
+            ? (chatListRoot.visibleSessions.length>0 ? "NO MATCHING CONVERSATIONS" : "CHAT COVERAGE UNKNOWN")
             : "CHAT HOST OFFLINE"
         Accessible.ignored: !chatListRoot.enabled || !visible
         color: Colors.orange
@@ -195,7 +207,7 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         textFormat: Text.PlainText
-        visible: !chatListRoot.hostConnected || chatListRoot.visibleSessions.length === 0
+        visible: !chatListRoot.hostConnected || chatListRoot.matchingSessions.length === 0
     }
 
     Rectangle {

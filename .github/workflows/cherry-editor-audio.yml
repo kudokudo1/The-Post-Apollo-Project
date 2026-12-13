@@ -24,14 +24,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # Temporary exact UI candidate dependency (#3753). Remove this pin
-      # and use the checked-out tree once the UI contract is merged.
-      - uses: actions/checkout@v4
-        with:
-          ref: 230bcea8e568f46e6a69eadf06b96b34d93f6d90
-          path: held-ui-source
-          persist-credentials: false
-          sparse-checkout: widgets/forest/ui2
       - name: Actual Cherry editor and audio coordinator, held endpoints
         shell: bash
         env:
@@ -45,7 +37,7 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech"
-          cp held-ui-source/widgets/forest/ui2/{CherryCompactSurface.qml,CherryInputDraft.js,SharedConversationClient.qml} "$config/widgets/forest/ui2/"
+          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryInputDraft.js,SharedConversationClient.qml} "$config/widgets/forest/ui2/"
           cp components/{ActionButton.qml,GohuText.qml,Colors.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
           printf 'singleton Colors 1.0 Colors.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
           cp services/speech/{HyperVoiceInputService.qml,HyperVoiceSession.qml,HyperVoiceInteraction.js,HyperVoiceViewBinding.qml,HyperVoiceManualModes.qml,HyperVoiceModeCoordinator.qml} "$config/services/speech/"

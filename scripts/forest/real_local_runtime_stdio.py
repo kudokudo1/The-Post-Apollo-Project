@@ -421,7 +421,7 @@ def main():
                 raise Refusal()
             pipe.begin_action(seq)
             # Future reserved cleanup cannot issue another original SEND.
-            if pipe._cleanup_only and op in ("OBSERVE", "SUBMIT_BEGIN", "ATTACH"):
+            if pipe._cleanup_only and op in ("OBSERVE", "SUBMIT_BEGIN", "ATTACH", "STEP_BEGIN"):
                 raise Refusal()
             result = worker.command(op, data)
             pipe.write(seq, result)

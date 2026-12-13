@@ -2,6 +2,8 @@
 import hashlib
 import json
 import sqlite3
+import subprocess
+import tempfile
 import sys
 import threading
 import unittest
@@ -14,6 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 import first_light_trial_host as fl
 from ollama_chat_transport import stream_chat
 from runtime_events_r3 import RuntimeEventRefusal
+from recovery_inspect_b4d import ForestLocalRecoveryInspector
+from session_journal_v0 import ForestSessionJournal
 import turn_bridge_b3 as b3
 from test_ollama_chat_transport import FakeOllama, packet
 
@@ -87,6 +91,97 @@ class FirstLightHostTests(unittest.TestCase):
         with self.assertRaises(sqlite3.ProgrammingError):
             db.execute("SELECT 1")
         self.assertEqual(len(peer.observed), 1)
+
+    def test_first_light_committed_history_survives_owner_disposal(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.sqlite"
+            host = fl.FirstLightTrialHost(test_transport=transport,
+                                          test_journal=sqlite3.connect(path))
+            try:
+                first = host.submit(fl.PROMPT)
+                list(host.run_internal())
+                second = host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+                list(host.run_internal())
+                receipt = host.local_commit_reference()
+                self.assertEqual(receipt.committed_revision, 4)
+                self.assertEqual(first.context_ref.session_id,
+                                 second.context_ref.session_id)
+            finally:
+                host.close()
+            db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+            try:
+                db.execute("PRAGMA query_only=ON")
+                inspector = ForestLocalRecoveryInspector(ForestSessionJournal(db))
+                result = inspector.inspect(owner=fl.OWNER,
+                    session_id=second.context_ref.session_id,
+                    attempt_id=receipt.attempt_id)
+                self.assertEqual(result["forestWriteState"], "FOREST_COMMITTED")
+                self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
+                self.assertFalse(result["safeToRetryInference"])
+                self.assertFalse(result["safeToReleaseRevocation"])
+                self.assertEqual(db.execute(
+                    "SELECT role,body FROM forest_turns ORDER BY ordinal").fetchall(),
+                    [("user", fl.PROMPT), ("assistant", "READY"),
+                     ("user", fl.FOLLOWUP_PROMPTS[0]), ("assistant", "READY")])
+            finally:
+                db.close()
+            self.assertEqual(len(peer.observed), 2)
+
+    def test_first_light_abrupt_worker_loss_preserves_reserved_local_attempt(self):
+        # Real process exit skips generator finally/host.close. No provider
+        # is invoked. Parent reads the existing journal, never resumes it.
+        script = """
+import json, os, sqlite3, sys
+sys.path.insert(0, sys.argv[1])
+import first_light_trial_host as fl
+def forbidden(**kw):
+    raise AssertionError("provider must not run")
+host = fl.FirstLightTrialHost(test_transport=forbidden,
+                             test_journal=sqlite3.connect(sys.argv[2]))
+op = host.submit(fl.PROMPT)
+stream = host.run_internal()
+assert next(stream).payload["event"] == "REQUESTED"
+reserved = next(stream)
+assert reserved.payload["event"] == "RESERVED"
+print(json.dumps([op.context_ref.session_id, reserved.attempt_id]), flush=True)
+os._exit(0)
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.sqlite"
+            completed = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", script,
+                 str(Path(fl.__file__).resolve().parent), str(path)],
+                cwd=tmp, env={"HOME": tmp, "TMPDIR": tmp, "LANG": "C.UTF-8"},
+                capture_output=True, text=True, timeout=10, check=True)
+            self.assertEqual(completed.stderr, "")
+            session, attempt = json.loads(completed.stdout)
+            db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+            try:
+                db.execute("PRAGMA query_only=ON")
+                result = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                    owner=fl.OWNER, session_id=session, attempt_id=attempt)
+                self.assertEqual(result["forestWriteState"], "FOREST_RESERVED")
+                self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
+                self.assertFalse(result["safeToRetryInference"])
+                self.assertFalse(result["safeToReleaseRevocation"])
+                self.assertEqual(db.execute(
+                    "SELECT role,body FROM forest_turns").fetchall(), [("user", fl.PROMPT)])
+            finally:
+                db.close()
+            # The fixture injection is initialization only, never reopen
+            # for execution; the existing schema must refuse bootstrap.
+            replacement = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()),
+                                                test_journal=sqlite3.connect(path))
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "TRIAL_SETUP_HOLD"):
+                replacement.submit(fl.PROMPT)
+            self.assertEqual(replacement.close(), "UNKNOWN_HOLD")
+            db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+            try:
+                self.assertEqual(db.execute(
+                    "SELECT status FROM forest_attempts_b3").fetchall(), [("RESERVED",)])
+            finally:
+                db.close()
 
     def test_session_owner_rejects_foreign_thread_mutation(self):
         host = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()))
@@ -249,6 +344,11 @@ class FirstLightHostTests(unittest.TestCase):
         self.assertEqual(host.close(), "UNKNOWN_HOLD")
         with self.assertRaises(TypeError):
             fl.RealLocalTrialHost(test_transport=lambda **kw: iter(()))
+        with self.assertRaises(TypeError):
+            fl.RealLocalTrialHost(test_journal="fixture.sqlite")
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "TEST_JOURNAL_INVALID"):
+            fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()),
+                                   test_journal="fixture.sqlite")
 
     def test_fixed_public_exact_request_and_one_original_commit(self):
         peer, transport = self.peer([packet("RE"), packet("ADY", done=True)])

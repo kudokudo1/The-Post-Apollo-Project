@@ -135,6 +135,7 @@ class Pipe:
     def __init__(self):
         self.end = time.monotonic() + LIFETIME
         self.total = 0
+        self.actions = 0
         os.set_blocking(0, False)
         os.set_blocking(1, False)
 
@@ -151,6 +152,31 @@ class Pipe:
         self.total += n
         if self.total > TOTAL_CAP:
             raise Refusal()
+
+    def begin_action(self, seq):
+        # Charge each decoded original command once; never reset per turn.
+        if type(seq) is not int or seq != self.actions + 1 or seq > ACTIONS:
+            raise Refusal()
+        self.actions = seq
+
+    def remaining_budget(self):
+        """Internal cumulative accounting; no admission or reservation."""
+        milliseconds = int((self.end - time.monotonic()) * 1000)
+        if milliseconds <= 0 or self.total > TOTAL_CAP or self.actions > ACTIONS:
+            return None
+        return {"bytes": TOTAL_CAP - self.total, "actions": ACTIONS - self.actions,
+                "milliseconds": milliseconds}
+
+    def fits_continuation_budget(self, turn, cleanup):
+        remaining = self.remaining_budget()
+        keys = {"bytes", "actions", "milliseconds"}
+        def valid(value):
+            return (type(value) is dict and set(value) == keys
+                    and all(type(value[k]) is int and 0 < value[k] <= 2**53 - 1
+                            for k in keys))
+        return (remaining is not None and valid(turn) and valid(cleanup)
+                and all(turn[k] <= remaining[k]
+                        and cleanup[k] <= remaining[k] - turn[k] for k in keys))
 
     def read(self):
         buf = bytearray()
@@ -331,6 +357,7 @@ def main():
             # operation; direct owner unit methods are not the wire entry.
             if (seq == 1) != (op == "HELLO"):
                 raise Refusal()
+            pipe.begin_action(seq)
             result = worker.command(op, data)
             pipe.write(seq, result)
             if worker.closed:

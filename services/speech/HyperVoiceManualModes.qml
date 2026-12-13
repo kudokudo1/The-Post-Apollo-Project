@@ -18,11 +18,12 @@ Scope {
     property int captureEpoch: -1
     property bool revoked: false
     property bool blocked: false
+    property bool inserting: false
     readonly property bool occupied: owner !== null
     signal insertRequested(var owner, var lease, string text)
 
     function current(candidateOwner, candidateLease) {
-        return occupied && !revoked && !blocked && owner === candidateOwner
+        return occupied && !revoked && !blocked && !inserting && owner === candidateOwner
             && lease === candidateLease && lockedInput === inputService
             && lockedSpeech === speechService && talkSession && !talkSession.active
             && !talkSession.blocked;
@@ -83,6 +84,27 @@ Scope {
             return true;
         }
         return false;
+    }
+    // A synchronous owner/editor acknowledgement is required for unified
+    // Cherry insertion. A definite rejection preserves the reviewed text.
+    // An exception is ambiguous: never automatically retry a possible write.
+    function insertVerified(candidateOwner,candidateLease,apply,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease)
+                || mode!=="TRANSCRIBE" || lockedInput.busy || !reviewedText
+                || typeof apply!=="function") return false;
+        const value=reviewedText;
+        inserting=true;
+        let applied=false;
+        try { applied=apply(value); }
+        catch (_) {
+            if (owner===candidateOwner && lease===candidateLease) blocked=true;
+        }
+        inserting=false;
+        if (applied===true && owner===candidateOwner && lease===candidateLease
+                && !revoked && reviewedText===value) reviewedText="";
+        else if (applied!==true && applied!==false
+                && owner===candidateOwner && lease===candidateLease) blocked=true;
+        return applied===true;
     }
     function edit(candidateOwner,candidateLease,text,authorized) {
         if (authorized!==true || !current(candidateOwner,candidateLease) || mode!=="TRANSCRIBE"

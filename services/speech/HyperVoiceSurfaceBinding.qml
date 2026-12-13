@@ -19,6 +19,7 @@ Scope {
     // Owner-provided read-only preference verifier, not a grant. A missing,
     // revoked or replaced callback suppresses automatic compact speech.
     property var spokenReplyPreference: null
+    property double bindingGeneration: 0
     property bool checking: false
     property bool lastAccepted: false
     readonly property bool bound: boundOwner!==null
@@ -48,6 +49,7 @@ Scope {
                 || surfaceView.viewLease!==lease || typeof session!=="string"
                 || !session.trim() || session.length>256 || session.indexOf("\u0000")>=0
                 || typeof verify!=="function") return false;
+        bindingGeneration++;
         boundCoordinator=coordinator; boundView=surfaceView; boundOwner=owner;
         boundLease=lease; sessionId=session; verifier=verify; replyResolver=resolve;
         if (!permitted(boundView.surface,boundView.currentRevision(),"BIND")) {
@@ -150,16 +152,26 @@ Scope {
             },true,expectedRef);
     }
     function speakReply(replyRef,revision) {
-        if (!boundView || !replyRef || replyRef!==boundView.committedReplyRef
-                || !permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
-        const o=boundOwner, l=boundLease, s=sessionId, resolve=replyResolver;
-        return boundCoordinator.speakCommittedReply(o,l,s,replyRef,function(ref,owner,lease,session) {
-            if(owner!==o || lease!==l || session!==s
-                    || !root.permitted("CHAT",revision,"SPEAK_REPLY")) return null;
+        const o=boundOwner,l=boundLease,s=sessionId,v=boundView,c=boundCoordinator,
+            resolve=replyResolver,verify=verifier,generation=bindingGeneration,authority=reviewAuthorityEpoch;
+        if (!v || !c || !replyRef || typeof resolve!=="function") return false;
+        const epoch=v.surfaceEpoch;
+        function same() {
+            return root.bindingGeneration===generation && root.reviewAuthorityEpoch===authority
+                && root.boundOwner===o && root.boundLease===l && root.sessionId===s
+                && root.boundView===v && root.boundCoordinator===c
+                && root.replyResolver===resolve && root.verifier===verify
+                && v.surfaceEpoch===epoch && v.committedReplyRef===replyRef;
+        }
+        function current() {
+            return same() && root.permitted("CHAT",revision,"SPEAK_REPLY") && same();
+        }
+        if (!current()) return false;
+        return c.speakCommittedReply(o,l,s,replyRef,function(ref,owner,lease,session) {
+            if(ref!==replyRef || owner!==o || lease!==l || session!==s || !current()) return null;
             const text=resolve(ref,owner,lease,session);
-            return root.permitted("CHAT",revision,"SPEAK_REPLY")
-                && root.boundView.committedReplyRef===ref ? text : null;
-        },true);
+            return current() ? text : null;
+        },true,current);
     }
     function leave(lease,surface) {
         if (!bound || lease!==boundLease || !boundCoordinator) return false;
@@ -173,6 +185,7 @@ Scope {
         const c=boundCoordinator, o=boundOwner, l=boundLease;
         // Fence the visible view before invoking retirement. Original owner
         // still receives its correlation through the coordinator, not here.
+        bindingGeneration++;
         boundOwner=null; boundLease=null; boundCoordinator=null; boundView=null;
         verifier=null; replyResolver=null; sessionId=""; lastAccepted=false;
         if (!c || !c.occupied || c.revoking) return true;

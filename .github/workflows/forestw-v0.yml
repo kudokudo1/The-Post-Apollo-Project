@@ -6,6 +6,7 @@ on:
       - 'modules/Forest.qml'
       - 'widgets/ForestW.qml'
       - 'widgets/ForestLocalRequestOwner.js'
+      - 'widgets/forest/ui2/CherryPreferenceAccess.js'
       - 'widgets/forest/ui2/ConversationViewLease.js'
       - 'widgets/ForestAutoPolicyPreview.qml'
       - 'scripts/forest/ui_routing_example.py'
@@ -40,6 +41,7 @@ on:
       - 'modules/Forest.qml'
       - 'widgets/ForestW.qml'
       - 'widgets/ForestLocalRequestOwner.js'
+      - 'widgets/forest/ui2/CherryPreferenceAccess.js'
       - 'widgets/forest/ui2/ConversationViewLease.js'
       - 'widgets/ForestAutoPolicyPreview.qml'
       - 'scripts/forest/ui_routing_example.py'
@@ -91,6 +93,7 @@ jobs:
           python3 tests/forest/test_forest_model_disk_comparison.py
           python3 tests/forest/test_forest_model_form_equipment.py
           python3 tests/forest/test_forest_ui_model_preferences.py
+          node tests/forest/test_cherry_preference_access.cjs
           python3 tests/forest/test_forest_auto_policy_preview.py
           python3 tests/forest/test_forest_binding_preview_i2.py
           python3 tests/forest/test_forest_benchmark_report_view.py

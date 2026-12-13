@@ -223,8 +223,11 @@ ShellRoot {
         cherry.replySpeakRequested.connect((l,r,n)=>replies.push(r));
         cherry.allowedActions=["INSERT_TRANSCRIPT","SPEAK_REPLY","READ","SEND","ATTACH"];
         const insertion=cherry.captureInput(0,8);
-        test.check(cherry.requestTranscript(insertion)&&inserts.length===1&&inserts[0]===insertion,
-            "explicit transcript gesture carries exact editor selection");
+        test.check(cherry.currentCapture(insertion)&&insertion.from===0&&insertion.to===8,
+            "exact current editor capture");
+        test.check(!cherry.requestTranscript(insertion)&&inserts.length===0
+            && !cherry.transcriptReviewPanel.ready,
+            "bare transcript gesture refused without reviewed owner reference");
         cherry.selectSurface("CHAT");
         cherry.selectSurface("VOICE");
         test.check(!cherry.requestTranscript(insertion)&&!cherry.applyInput(insertion,"late"),

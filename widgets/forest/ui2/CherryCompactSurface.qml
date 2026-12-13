@@ -50,7 +50,19 @@ Item {
     // Supplied by the mounting owner only; never inferred from displayed rows.
     property var committedReplyRef: null
     property double surfaceEpoch: 0
+    // Retain the old signal for the existing binding's Connections; no
+    // bare insertion emitter remains. Only the exact review panel inserts.
     signal transcriptInsertRequested(var capture)
+    property alias transcriptReviewPanel: reviewPanel
+    property bool transcriptReviewGranted: false
+    property var transcriptReviewGeneration: null
+    property var transcriptCaptureVerifier: null
+    property var transcriptReviewer: null
+    property var transcriptChanger: null
+    property var transcriptInserter: null
+    function captureEditorSelection() {
+        return captureInput(editor.selectionStart,editor.selectionEnd);
+    }
     signal replySpeakRequested(var lease, var replyRef, double revision)
     function currentCapture(capture) {
         return !!capture&&visible&&inputReady&&!!viewLease&&capture.lease===viewLease
@@ -61,8 +73,8 @@ Item {
             &&["CHAT","VOICE"].indexOf(surface)>=0;
     }
     function requestTranscript(capture) {
-        if(!currentCapture(capture)||allowedActions.indexOf("INSERT_TRANSCRIPT")<0)return false;
-        transcriptInsertRequested(capture);return true;
+        // Legacy bare request cannot carry reviewed custody.
+        return false;
     }
     function requestReply(capture,ref) {
         if(!currentCapture(capture)||surface!=="CHAT"||!ref||ref!==committedReplyRef
@@ -298,6 +310,8 @@ Item {
                 border.color:Shared.Colors.cyan
                 TextEdit {
                     id:editor
+                    objectName:"cherryDraftEditor"
+                    selectByMouse:true
                     anchors.fill:parent
                     anchors.margins:6
                     color:Shared.Colors.white
@@ -322,6 +336,20 @@ Item {
                         else root.inputNotice="DROP REFUSED";
                     }
                 }
+            }
+            CherryTranscriptReview {
+                id:reviewPanel
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                visible:root.surface==="CHAT"||root.surface==="VOICE"
+                granted:root.transcriptReviewGranted&&root.inputReady&&!!root.viewLease
+                allowedActions:root.allowedActions
+                reviewGeneration:root.transcriptReviewGeneration
+                captureProvider:()=>root.captureEditorSelection()
+                captureVerifier:root.transcriptCaptureVerifier
+                reviewer:root.transcriptReviewer
+                changer:root.transcriptChanger
+                inserter:root.transcriptInserter
             }
             Shared.GohuText {
                 Layout.fillWidth:true
@@ -380,17 +408,17 @@ Item {
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","MIC","INSERT_TRANSCRIPT","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
-                        :root.surface==="VOICE"?["ATTACH","MIC","INSERT_TRANSCRIPT","READ","STOP_AUDIO","COPY"]:[]
+                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
+                        :root.surface==="VOICE"?["ATTACH","MIC","READ","STOP_AUDIO","COPY"]:[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
                         property string capturedSurface:""
                         property var capturedInput:null
                         property var capturedReply:null
-                        width:modelData==="INSERT_TRANSCRIPT"?136:90
+                        width:90
                         height:32
-                        label:modelData==="INSERT_TRANSCRIPT"?"INSERT TEXT":modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
+                        label:modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan
                         available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
                             &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
@@ -402,8 +430,7 @@ Item {
                             }
                         }
                         onLeftClicked:{
-                            if(modelData==="INSERT_TRANSCRIPT")root.requestTranscript(capturedInput);
-                            else if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
+                            if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
                             else root.request(modelData,capturedLease,capturedSurface);
                             capturedInput=null;capturedReply=null;
                         }

@@ -67,35 +67,29 @@ ShellRoot {
         coordinator: audioCoordinator
         surfaceView: cherry
     }
+    readonly property var reviewPanel: cherry.transcriptReviewPanel
     Window {
-        width: 840; height: 440; visible: true
+        width: 560; height: 560; visible: true
         UI.CherryCompactSurface {
             id: cherry
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: reviewPanel.left }
+            anchors.fill: parent
             inputReady: fixture.granted
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
+            transcriptReviewGranted: mount.bound
+            transcriptReviewGeneration: mount.reviewGeneration
+            transcriptCaptureVerifier: function(c) { return mount.verifyReviewCapture(c); }
+            transcriptReviewer: function(c) { return mount.reviewTranscript(c); }
+            transcriptChanger: function(c,ref,action,text) { return mount.changeTranscript(c,ref,action,text); }
+            transcriptInserter: function(c,ref) { return mount.insert(c,ref); }
         }
-        // Actual UI Doctor component, mounted alongside the actual editor
-        // in this held witness. The desktop layout remains UI-owned.
-        UI.CherryTranscriptReview {
-            id: reviewPanel
-            anchors { right: parent.right; top: parent.top }
-            width: 300
-            height: implicitHeight
-            granted: mount.bound && cherry.inputReady
-            visible: cherry.visible && ["CHAT","VOICE"].includes(cherry.surface)
-            allowedActions: cherry.allowedActions
-            reviewGeneration: mount.reviewGeneration
-            captureProvider: function() {
-                const end=cherry.currentText().length;
-                return cherry.captureInput(end,end);
-            }
-            captureVerifier: function(c) { return mount.verifyReviewCapture(c); }
-            reviewer: function(c) { return mount.reviewTranscript(c); }
-            changer: function(c,ref,action,text) { return mount.changeTranscript(c,ref,action,text); }
-            inserter: function(c,ref) { return mount.insert(c,ref); }
+    }
+    function findDraftEditor(item) {
+        if(item.objectName==="cherryDraftEditor")return item;
+        for(const child of item.children||[]){
+            const found=findDraftEditor(child);if(found)return found;
         }
+        return null;
     }
     function valid(lease,surface,revision) {
         return granted && !!lease && lease===currentLease && surface===cherry.surface
@@ -208,13 +202,18 @@ ShellRoot {
                 check(!insert(stale) && audioCoordinator.reviewedText==="hello","stale capture retained");
                 const current=cherry.captureInput(10,10);
                 mount.lastAccepted=false;
-                check(cherry.requestTranscript(current) && !mount.lastAccepted
+                check(!cherry.requestTranscript(current) && !mount.lastAccepted
                     && audioCoordinator.reviewedText==="hello","old bare gesture cannot insert");
                 check(!insert(current,originalReview) && !insert(current,editedReview)
                     && !insert(current,Object.freeze({text:"hello"}))
                     && !mount.insert(current),"old copied or missing review cannot insert");
+                const draftEditor=findDraftEditor(cherry);
+                check(!!draftEditor,"actual compact draft editor");
+                draftEditor.select(10,10);
+                const selection=reviewPanel.captureProvider();
+                check(selection.from===10&&selection.to===10&&selection.source===cherry.chatDraft,"actual editor capture");
                 check(reviewPanel.ready && reviewPanel.reference===newReview
-                    && reviewPanel.perform("INSERT_TRANSCRIPT",current,newReview,"hello")
+                    && reviewPanel.perform("INSERT_TRANSCRIPT",selection,newReview,"hello")
                     && !reviewPanel.ready && cherry.chatDraft==="new chat: hello","actual panel CHAT insertion");
                 check(!insert(current) && mount.reviewTranscript(cherry.captureInput(0,0))===null && sends===0,"no duplicate or SEND");
                 gesture("STOP_AUDIO");
@@ -237,9 +236,11 @@ ShellRoot {
                 check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");
                 check(cherry.edit("say: "),"VOICE editor");
                 captureSpeech("read me");
-                const voiceCapture=cherry.captureInput(5,5);
+                draftEditor.select(0,4);
+                const voiceCapture=reviewPanel.captureProvider();
+                check(voiceCapture.from===0&&voiceCapture.to===4&&voiceCapture.surface==="VOICE","actual selected voice text");
                 check(reviewPanel.ready && reviewPanel.perform("INSERT_TRANSCRIPT",voiceCapture,reviewPanel.reference,"read me")
-                    && !reviewPanel.ready && cherry.voiceDraft==="say: read me","actual panel VOICE insertion");
+                    && !reviewPanel.ready && cherry.voiceDraft==="read me ","actual panel VOICE selection replacement");
                 check(cherry.edit("say exactly this"),"review edit");
                 gesture("READ");
                 check(player.lastRead==="say exactly this" && sends===0,"read exact editor text only");

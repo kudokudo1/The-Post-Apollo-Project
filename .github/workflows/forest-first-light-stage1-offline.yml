@@ -9,6 +9,8 @@ on:
       - 'tests/forest/test_first_light_manifest_evidence.py'
       - 'tests/forest/first_light_stage1_launcher.py'
       - 'tests/forest/test_first_light_stage1.py'
+      - 'tests/forest/first_light_materialize_r12.py'
+      - 'tests/forest/test_first_light_materialize_r12.py'
       - '.github/workflows/forest-first-light-stage1-offline.yml'
   push:
     paths:
@@ -19,6 +21,8 @@ on:
       - 'tests/forest/test_first_light_manifest_evidence.py'
       - 'tests/forest/first_light_stage1_launcher.py'
       - 'tests/forest/test_first_light_stage1.py'
+      - 'tests/forest/first_light_materialize_r12.py'
+      - 'tests/forest/test_first_light_materialize_r12.py'
       - '.github/workflows/forest-first-light-stage1-offline.yml'
 permissions:
   contents: read
@@ -41,3 +45,6 @@ jobs:
         run: /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/python3 -I -B tests/forest/test_first_light_manifest_evidence.py -v
       - name: Hosted metadata adapter synthetic tests only
         run: /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/python3 -I -B tests/forest/test_first_light_manifest_hosted.py -v
+
+      - name: Offline pinned layout materialization fixtures only
+        run: /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/python3 -I -B tests/forest/test_first_light_materialize_r12.py -v

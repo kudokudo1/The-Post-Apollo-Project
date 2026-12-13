@@ -31,6 +31,7 @@ Scope {
         const o=boundOwner,v=boundView,s=boundSource;
         return !!token && token===ticket && !!s && s===sourceObservation
             && tree==="CHERRY" && revision===s.revision
+            && ["SMALL","BIG","FORM","REASONING","LOAD","SAVE"].indexOf(action)>=0
             && s.actions.indexOf(action)>=0 && recipientCurrent(o,v)
             && boundOwner===o && boundView===v && boundSource===s
             && ticket===token && s===sourceObservation

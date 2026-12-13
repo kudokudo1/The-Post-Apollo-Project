@@ -95,6 +95,7 @@ ShellRoot {
                 && !compact.settingsPanel.ready,"explicit save and busy observation retirement");
             endpoint.cherryPreferenceObservation=fixture.snapshot(3,["FORM","SPOKEN_REPLIES"]);
             fixture.check(compact.settingsPanel.ready&&!compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true)
+                && !mount.verify(compact.settingsObservation,3,"CHERRY","SPOKEN_REPLIES")
                 && !compact.inputReady&&compact.allowedActions.length===0,"no audio grant");
             compact.visible=false;
             fixture.check(!compact.settingsObservation&&!compact.settingsPanel.ready,"hidden recipient retired");

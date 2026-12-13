@@ -157,3 +157,14 @@ reserve is 10s, subject to integrated owner review, not a relaxation.
 The held kill descriptor is for Runtime's whole-subtree cancellation;
 opening it is not proof of successful termination. No host capability
 or actual enforcement/retirement claimed by the offline tests.
+
+### Live refusal during original lifetime
+After the same original `validate_prefix`, call `validate_next_sample(parent,
+previous, sample, selected=..., launch_ns=..., expected_leaf=...)` on each
+new sample from the retained outer Reader. It shares the exact subsequent
+sample predicates with final evaluate (limits, events, pressure, host floor,
+identity, counters, original time window and gap, coherent occupancy).
+Runtime must immediately stop the original scope on any refusal or loss of
+observation; this function does not signal, schedule, or grant permission.
+Keep original custody even on failure; an empty scope observation does not
+prove original process exit. No changed limits or deadline, no second Reader.

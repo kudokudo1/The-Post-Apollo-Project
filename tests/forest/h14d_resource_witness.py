@@ -517,6 +517,30 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
     }
 
 
+def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
+                         expected_leaf):
+    """Check a new original sample immediately, using final audit predicates.
+
+    Runtime must hold the same Reader and immutable prefix/previous sample,
+    call after validate_prefix, and stop the original scope on any refusal.
+    An empty observation is not process terminal proof. No permission is
+    returned; final evaluate and independent retirement remain necessary.
+    """
+    _validate(previous, leaf=True)
+    require(previous.populated == 1 and previous.levels[-1].tasks > 0,
+            "PREVIOUS_NOT_ACTIVE")
+    child = _scope_sample(parent, sample, selected, expected_leaf)
+    require(launch_ns <= previous.start_ns < previous.end_ns
+            <= sample.start_ns < sample.end_ns <= launch_ns + MAX_NS,
+            "WITNESS_WINDOW")
+    require(sample.start_ns - previous.end_ns <= MAX_GAP_NS, "SAMPLE_GAP")
+    _continuity(previous, sample)
+    require((sample.populated == 1 and child.tasks > 0)
+            or (sample.populated == 0 and child.tasks == 0),
+            "QUIESCENCE_NOT_OBSERVED")
+    return child
+
+
 def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
              scope="DIRECT", baseline=None):
     """Evaluate explicit accounting scope, not model demand or terminal proof.
@@ -538,11 +562,8 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
         max_charge = max(max_charge, baseline.levels[-1].current)
         minimum_host = min(minimum_host, baseline.host_available_mib)
     for sample in samples[1:]:
-        child = _scope_sample(parent, sample, selected, expected_leaf)
-        require(launch_ns <= sample.start_ns < sample.end_ns <= launch_ns + MAX_NS,
-                "WITNESS_WINDOW")
-        require(0 <= sample.start_ns - previous.end_ns <= MAX_GAP_NS, "SAMPLE_GAP")
-        _continuity(previous, sample)
+        child = validate_next_sample(parent, previous, sample, selected=selected,
+                                     launch_ns=launch_ns, expected_leaf=expected_leaf)
         max_charge = max(max_charge, child.current)
         minimum_host = min(minimum_host, sample.host_available_mib)
         previous = sample

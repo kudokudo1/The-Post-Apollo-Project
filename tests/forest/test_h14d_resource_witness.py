@@ -339,6 +339,34 @@ class ResourceWitnessTests(unittest.TestCase):
                     evaluate(self.parent, (f,z), **args)
 
 
+class LiveSampleTests(unittest.TestCase):
+    setUp = ResourceWitnessTests.setUp
+    check = ResourceWitnessTests.check
+    def test_live_active_and_final_match_audit(self):
+        active2 = replace(self.active, start_ns=410, end_ns=420, cpu_usec=150)
+        args = dict(selected=(0, 1), launch_ns=200, expected_leaf=(1, 11))
+        self.assertEqual(witness.validate_next_sample(self.parent, self.active,
+                         active2, **args), self.child)
+        self.assertEqual(witness.validate_next_sample(self.parent, active2,
+                         self.final, **args).tasks, 0)
+        self.check(samples=(self.active, active2, self.final))
+
+    def test_live_refuses_resource_loss_gap_and_empty_reentry(self):
+        args = dict(selected=(0, 1), launch_ns=200, expected_leaf=(1, 11))
+        for bad in (
+            replace(self.final, host_available_mib=10239),
+            replace(self.final, start_ns=1_000_000_401, end_ns=1_000_000_500),
+            replace(self.final, cpu_usec=99),
+            replace(self.final, populated=1),
+            replace(self.final, levels=(self.ancestor, replace(self.child, hard=CAP+1, tasks=0))),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(Hold):
+                witness.validate_next_sample(self.parent, self.active, bad, **args)
+        with self.assertRaises(Hold):
+            witness.validate_next_sample(self.parent, self.final,
+                                         replace(self.active, start_ns=610, end_ns=620), **args)
+
+
 class ReaderPinTests(unittest.TestCase):
     def test_original_path_replacement_refuses_and_closes(self):
         with patch("h14d_resource_witness.I5._mount", return_value=(b"1", b"0:1")), \

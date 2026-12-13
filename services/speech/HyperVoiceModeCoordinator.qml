@@ -12,6 +12,8 @@ Scope {
     property var owner: null
     property var lease: null
     property string mode: ""
+    property string surfaceScope: ""
+    property string surfaceSession: ""
     property bool revoking: false
     property bool transitioning: false
     property bool held: false
@@ -41,7 +43,7 @@ Scope {
         if (!inputService || !speechService || !talkSession || inputService.busy
                 || speechService.busy || speechService.workerOutstanding
                 || speechService.retirementUnknown || talkSession.active || talkSession.blocked) return;
-        lease=null; mode=""; owner=null; revoking=false;
+        lease=null; mode=""; surfaceScope=""; surfaceSession=""; owner=null; revoking=false;
     }
     function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized) {
         if (occupied || held || transitioning || authorized!==true || treeId!=="CHERRY"
@@ -61,6 +63,58 @@ Scope {
         transitioning=false;
         if (!ok) releaseIfSettled();
         return ok;
+    }
+    // Unified Cherry surface routing. The mounting owner must verify the
+    // current input token, surface and draft revision before EVERY gesture,
+    // and call leaveSurface on surface/lease loss before publishing a new view.
+    // These are audio operations only; no SEND or canonical STOP/END here.
+    function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized) {
+        if (authorized!==true || ["CHAT","VOICE"].indexOf(surface)<0
+                || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
+                || sessionId.indexOf("\u0000")>=0) return false;
+        if (occupied && (!current(candidateOwner,candidateLease,mode)
+                || surfaceScope!==surface || surfaceSession!==sessionId)) return false;
+        if (action==="STOP_AUDIO") return occupied && revoke(candidateOwner,candidateLease);
+        if (action==="INSERT_TRANSCRIPT") {
+            if (!current(candidateOwner,candidateLease,"TRANSCRIBE")) return false;
+            return command(candidateOwner,candidateLease,"TRANSCRIBE","INSERT","",true);
+        }
+        let requestedMode="", operation="";
+        if (action==="TALK" && surface==="CHAT") {
+            requestedMode="TALK"; operation="FINISH";
+        } else if (action==="MIC") {
+            requestedMode="TRANSCRIBE"; operation="LISTEN";
+        } else if (action==="READ" && surface==="VOICE") {
+            if (typeof text!=="string" || !text.trim() || text.length>65536
+                    || text.indexOf("\u0000")>=0) return false;
+            requestedMode="READ"; operation="READ";
+        } else return false;
+        if (occupied && mode!==requestedMode) {
+            // A fresh explicit gesture can change retired manual operations
+            // inside one surface. Never discard an uninserted transcript or
+            // steal a live TALK, capture, playback or warm worker.
+            if (mode==="TALK" || requestedMode==="TALK" || reviewedText
+                    || inputService.busy || speechService.busy
+                    || speechService.workerOutstanding || speechService.retirementUnknown) return false;
+            if (!revoke(candidateOwner,candidateLease) || occupied) return false;
+        }
+        if (!occupied) {
+            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY",requestedMode,true)) return false;
+            surfaceScope=surface; surfaceSession=sessionId;
+            if (requestedMode==="TALK") return true;
+            const ok=command(candidateOwner,candidateLease,requestedMode,operation,text,true);
+            if (!ok) revoke(candidateOwner,candidateLease);
+            return ok;
+        }
+        if (requestedMode==="TRANSCRIBE" && inputService.state==="LISTENING") operation="FINISH";
+        if (requestedMode==="TALK" && (talkSession.phase!=="LISTENING"
+                || inputService.state!=="LISTENING")) return false;
+        return command(candidateOwner,candidateLease,requestedMode,operation,text,true);
+    }
+    // View retirement is not a conversation retirement. Retain original result
+    // custody even if the owner has already revoked the visible input lease.
+    function leaveSurface(candidateOwner,candidateLease,surface) {
+        return occupied && surfaceScope===surface && revoke(candidateOwner,candidateLease);
     }
     function current(candidateOwner,candidateLease,requestedMode) {
         return occupied && !held && !revoking && !transitioning

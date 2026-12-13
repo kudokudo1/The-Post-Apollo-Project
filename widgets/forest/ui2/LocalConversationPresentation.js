@@ -3,7 +3,21 @@
 // UI1 owns the feed and independently observes every view incarnation change.
 // Runtime owns accepted submit, original operation correlation and snapshots.
 // Never derive currentness or admission authority from a received snapshot.
-function createPresentation(feed) {
+function createPresentation(feed, priorRows) {
+    // Optional prefix is display-only, supplied by the independently owned
+    // current session. Never use these rows as model input or history authority.
+    let prefix = [];
+    let prefixValid = priorRows === undefined;
+    if (Array.isArray(priorRows) && priorRows.length <= 254 && priorRows.length % 2 === 0) {
+        let bytes = 0;
+        prefixValid = priorRows.every((r,i) => {
+            if (!r || Object.keys(r).length !== 2 || r.direction !== (i % 2 ? "incoming" : "outgoing")
+                    || !bounded(r.body,i % 2 ? 16000 : 4096,false)) return false;
+            bytes += encodeURIComponent(r.body).replace(/%[0-9a-fA-F]{2}|[^%]/g,"x").length;
+            return bytes <= 504192;
+        });
+        if (prefixValid) prefix = priorRows.map(r=>({direction:r.direction,body:r.body}));
+    }
     let observed = null, epoch = null, scope = "", used = false;
     let prompt = "", text = "", sequence = 0, status = "IDLE";
     let localOutcome = "UNKNOWN_HOLD";
@@ -30,6 +44,12 @@ function createPresentation(feed) {
             && sameFeed() && readyFeed();
     }
     function outgoing() { return {direction:"outgoing",body:prompt}; }
+    function prefixMatches() {
+        return prefixValid && Array.isArray(feed.messages) && feed.messages.length === prefix.length
+            && prefix.every((r,i)=>feed.messages[i] && feed.messages[i].direction === r.direction
+                && feed.messages[i].body === r.body);
+    }
+    function promptRows() { return prefix.concat([outgoing()]); }
     function clearRows() {
         // A retired original must never clear a replacement scope.
         if (sameFeed()) {
@@ -51,18 +71,18 @@ function createPresentation(feed) {
         // Called only AFTER independently accepted original submit. This
         // method is display attachment, not permission or provider admission.
         if (used || !validEpoch(v) || observed !== v || !readyFeed()
-                || !bounded(exactPrompt,4096,false) || feed.messages.length !== 0)
+                || !bounded(exactPrompt,4096,false) || !prefixMatches())
             return false;
         used = true; epoch = v; scope = feed.effectiveScope;
         prompt = exactPrompt; status = "SUBMITTED";
         feed.clearStreamingTail();
-        feed.messages = [outgoing()];
+        feed.messages = promptRows();
         return true;
     }
     function hold() {
         if (sameFeed()) {
             feed.clearStreamingTail();
-            feed.messages = [outgoing()];
+            feed.messages = promptRows();
         }
         text = ""; baseline = ""; terminal = true; status = "UNKNOWN_HOLD";
         localOutcome = "UNKNOWN_HOLD";
@@ -127,7 +147,7 @@ function createPresentation(feed) {
         if (show && s.text) {
             if (!baseline) {
                 baseline = s.text;
-                feed.messages = [outgoing(),{direction:"incoming",body:baseline}];
+                feed.messages = promptRows().concat([{direction:"incoming",body:baseline}]);
             }
             // Retain the original incoming row; replace only its display text.
             if (!feed.updateStreamingTail(scope,s.text)) return hold();
@@ -170,5 +190,14 @@ function createPresentation(feed) {
             provisional:!!text && status !== "LOCAL_COMMITTED",
             displayLabel:displayLabel()};
     }
-    return {observe,attach,receive,requestStop,withdraw,state};
+    // Explicit handoff of a completed visible turn only. The session owner
+    // must separately establish same-session identity and operation settlement.
+    // Do not clear or rearm this instance; its original epoch stays terminal.
+    function completedRows(v) {
+        if (!current(v) || !terminal || status !== "LOCAL_COMMITTED"
+                || localOutcome !== "COMMITTED_LOCAL" || !admitted || !text) return null;
+        return promptRows().concat([{direction:"incoming",body:text}])
+            .map(r=>({direction:r.direction,body:r.body}));
+    }
+    return {observe,attach,receive,requestStop,withdraw,state,completedRows};
 }

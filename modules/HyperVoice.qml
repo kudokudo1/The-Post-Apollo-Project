@@ -6,6 +6,7 @@ import "../widgets/FinanceChassisPolicy.js" as ChassisPolicy
 import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 import "../services/speech" as Speech
 import "../widgets/forest/ui2" as ForestUI
+import "../widgets" as ForestWidgets
 
 // Cherry is a new utility next to Power, not a replacement for Forest's tree.
 Scope {
@@ -588,12 +589,12 @@ Scope {
             clipContent: true
 
             managed: true
-            // Forest already uses this managed chrome. Keep one EXIT action
-            // and preserve the body fallback when the standard header is narrow.
-            readonly property bool previewExitInChrome: root.heldCompactPreview
-                && width >= 380 && !!managedHeaderExtrasHost
-            managedHeaderTitleReserve: previewExitInChrome ? 64 : 0
-            managedHeaderExtrasItem: previewExitInChrome ? previewExitButton : null
+            // Use the same managed Component slot as the full Forest WORK
+            // button; keep a single loaded action row with a narrow fallback.
+            property bool workshopOpen: false
+            readonly property bool previewActionsInChrome: root.heldCompactPreview && width >= 420
+            managedHeaderTitleReserve: previewActionsInChrome ? 64 : 0
+            managedHeaderExtras: previewActionsInChrome ? previewActions : null
             widgetName: "CHERRY"
             widgetHeading: root.heldCompactPreview ? "CHERRY // MINI FOREST PREVIEW" : "CHERRY // HYPER VOICE"
             soulExplanation: root.heldCompactPreview
@@ -628,6 +629,35 @@ Scope {
             onManagedGeometrySaveRequested: replaceOtherOutput => root.saveGeometry(replaceOtherOutput)
             onManagedCloseRequested: root.requestClose(true)
             managedBodyItem: cherryBody
+            Component {
+                id: previewActions
+                Row {
+                    spacing: 6
+                    ForestWidgets.ForestWorkshopButton {
+                        objectName: "cherryHeaderWorkshop"
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: root.menuOpen && root.heldCompactPreview
+                        workshopOpen: panel.workshopOpen
+                        onToggleRequested: panel.workshopOpen = !panel.workshopOpen
+                    }
+                    ActionButton {
+                        objectName: "cherryExitPreview"
+                        width: 116
+                        height: 32
+                        anchors.verticalCenter: parent.verticalCenter
+                        label: "EXIT PREVIEW"
+                        accentColor: Colors.magenta
+                        acceptedButtons: Qt.LeftButton
+                        available: root.menuOpen && root.previewSwitchIdle
+                        onLeftClicked: root.requestVisiblePreviewMode(false)
+                    }
+                }
+            }
+            Connections {
+                target: root
+                function onMenuOpenChanged() { if (!root.menuOpen) panel.workshopOpen = false; }
+                function onHeldCompactPreviewChanged() { if (!root.heldCompactPreview) panel.workshopOpen = false; }
+            }
             Item {
                 id: cherryBody
                 parent: panel.managedBodyHost
@@ -639,26 +669,18 @@ Scope {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: panel.previewExitInChrome ? 18 : 28
+                    height: panel.previewActionsInChrome ? 18 : 34
                     spacing: 6
                     visible: root.heldCompactPreview
-                    ActionButton {
-                        id: previewExitButton
-                        objectName: "cherryExitPreview"
-                        parent: panel.previewExitInChrome ? panel.managedHeaderExtrasHost : previewHeader
-                        implicitWidth: 116
-                        width: implicitWidth
-                        height: panel.previewExitInChrome ? 32 : previewHeader.height
-                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                        visible: root.heldCompactPreview
-                        label: "EXIT PREVIEW"
-                        accentColor: Colors.magenta
-                        acceptedButtons: Qt.LeftButton
-                        available: root.menuOpen && root.previewSwitchIdle
-                        onLeftClicked: root.requestVisiblePreviewMode(false)
+                    Loader {
+                        active: root.heldCompactPreview && !panel.previewActionsInChrome
+                        visible: active
+                        sourceComponent: previewActions
+                        width: item ? item.implicitWidth : 0
+                        height: parent.height
                     }
                     GohuText {
-                        width: Math.max(0, parent.width - (panel.previewExitInChrome ? 0 : 122))
+                        width: Math.max(0, parent.width - (panel.previewActionsInChrome ? 0 : 182))
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
                         text: "HELD // TEMPORARY DRAFTS"
@@ -721,6 +743,19 @@ Scope {
                             }
                         }
                     }
+                }
+                ForestWidgets.ForestWorkshopMenu {
+                    objectName: "cherryWorkshopPopup"
+                    visible: root.menuOpen && root.heldCompactPreview && panel.workshopOpen
+                    z: 40
+                    anchors.top: previewHeader.bottom
+                    anchors.topMargin: 6
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    width: Math.min(390, parent.width)
+                    // Cherry has no approved Bristlecone workshop profile.
+                    profileSupported: false
+                    onCloseRequested: panel.workshopOpen = false
                 }
                 Column {
                 id: legacyReaderBody

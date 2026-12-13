@@ -130,12 +130,10 @@ class GateTests(unittest.TestCase):
     def test_failure_retirement_reads_original_occupancy_not_failed_reader(self):
         child, mark = self.make()
         from types import SimpleNamespace
-        outer = SimpleNamespace(fds=(99,), _check=lambda: None,
+        outer = SimpleNamespace(retirement_empty=lambda: True,
                                 sample=lambda: self.fail("failed Reader reused"))
         trial = SimpleNamespace(outer=outer, kill_fd=-1)
-        with patch.object(gate, "_kill_original_scope"), patch.object(
-                gate, "_read", side_effect=lambda fd, name, *args:
-                b"populated 0\n" if name == "cgroup.events" else b"0\n"):
+        with patch.object(gate, "_kill_original_scope"):
             result = gate.retire_original(child, trial)
         self.assertEqual(result["status"], "EMPTY_AFTER_FAILURE")
         self.assertFalse(result["full_resource_audit"])

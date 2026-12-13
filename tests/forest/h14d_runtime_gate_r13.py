@@ -351,16 +351,8 @@ def _kill_original_scope(trial):
 
 
 def _empty_original(trial):
-    """Only retirement occupancy, usable even after Reader.sample lost."""
-    outer = trial.outer
-    outer._check()
-    fd = outer.fds[-1]
-    populated, = I5._table(_read(fd, "cgroup.events"), (b"populated",))
-    tasks = I5._scalar(_read(fd, "pids.current", 64))
-    outer._check()
-    require(populated in (0, 1) and type(tasks) is int,
-            "R13_RETIREMENT_COUNTERS")
-    return populated == 0 and tasks == 0
+    """Heart owns original occupancy checks, including after audit loss."""
+    return trial.outer.retirement_empty()
 
 
 def _watchdog_worker(control, ack, kill_fd, child_pidfd, stop_ns):

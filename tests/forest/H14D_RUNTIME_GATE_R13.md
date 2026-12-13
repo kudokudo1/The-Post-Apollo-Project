@@ -56,3 +56,23 @@ FD and identity checks, not a new sample or reset of a failed Reader.
 EMPTY_AFTER_FAILURE is not a full resource audit or inference success.
 Actual benign watchdog fixtures substitute a pipe for cgroup.kill;
 no actual cgroup mutation, provider launch or native admission.
+
+## Fixed provider entrypoint
+first_light_provider_r14 uses the agreed fixed private views:
+ /run/forest-first-light/runtime (readonly executable/library tree),
+ /run/forest-first-light/models (readonly model store),
+ /run/forest-first-light/scratch (private writable empty directory).
+Provider and B2 run as the same dedicated nonroot UID inside the original
+payload and private loopback network. Runtime owner must establish readable
+immutable views, distinct namespaces, effective device denial, and
+exclusive provider identity before invoking it. No external socket/control
+descriptor carried through the original gate. Runtime starts exact pinned
+bin/ollama serve once with fixed clean environment, read-only version and
+single pinned model metadata check, uses existing RealLocalTrialHost B2/B3/R3
+for fixed public input and original commit evidence, and reaps provider
+direct child. Spirit's current native admission HOLD is preserved until
+independently integrated; no result publication. Actual provider readiness,
+dynamic libraries, readonly model store/UID access and scope-wide retirement
+remain unqualified. No CLI/native invocation in CI. Outer watchdog still
+owns descendant retirement; systemd backstop remains mandatory.
+Heart retirement_empty is now the sole failure occupancy check.

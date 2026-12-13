@@ -65,6 +65,12 @@ function step(state,event){
      &&["LISTENING","THINKING","SPEAKING"].includes(s.phase)){
   s.intent="DETACH";s.rearm=false;close();return result();
  }
+ // Local suppression of a speech effect that was never invoked. The
+ // original turn was already settled; no playback receipt is fabricated.
+ // This neither grants successor admission nor changes canonical history.
+ if(event.type==="SPEECH_SKIPPED"&&s.phase==="SPEAKING"&&!s.intent&&s.correlation===null){
+  listen();return result();
+ }
  // Cancellation or a terminal label alone cannot release custody.
  if(event.settled!==true)return result();
  if(event.type==="INPUT_RESULT"&&s.phase==="LISTENING"){

@@ -268,6 +268,50 @@ ShellRoot {
                 player.retire(true);
                 check(!binding.occupied && cancels===startCancels && sends===startSends+2
                     && player.reads===startReads+1,"cleanup permitted after revoke");
+                // Preference is checked at playback, not snapshotted when
+                // capture starts. Held legacy results only; no v2 issuer.
+                let speechPreference=true, preferenceChecks=0;
+                const checkPreference=function(token,s,t) {
+                    preferenceChecks++;
+                    if(speechPreference==="throw") throw Error("unavailable");
+                    return s==="forest" && t==="CHERRY" ? speechPreference : false;
+                };
+                const beforePreferenceReads=player.reads;
+                for(const value of [false,undefined,"true","throw",true]) {
+                    speechPreference=true;
+                    check(binding.begin(ownerA,leaseA,"forest","CHERRY",true,
+                        function(){return true;},checkPreference),"preference guarded capture");
+                    transcript();
+                    const turn=fixture.request, corr=Object.freeze({token:"preference-"+turn.token});
+                    check(binding.accept(ownerA,{type:"TURN_ACCEPTED",token:turn.token,session:turn.session,tree:turn.tree,correlation:corr}),"held original accepted");
+                    speechPreference=value;
+                    check(binding.accept(ownerA,{type:"TURN_RESULT",token:turn.token,session:turn.session,tree:turn.tree,
+                        correlation:corr,settled:true,outcome:"COMMITTED",text:"held test reply",nextTurnAllowed:false}),
+                        "settled reply accepted independently of preference");
+                    if(value===true) {
+                        check(session.phase==="SPEAKING" && player.reads===beforePreferenceReads+1,"verified true speaks");
+                        player.complete();
+                    } else check(session.phase==="PAUSED" && player.reads===beforePreferenceReads && !player.busy
+                        && !input.busy,"off invalid or unavailable preference suppresses playback");
+                    check(binding.command(ownerA,leaseA,"END",true),"explicit retirement");
+                    if(player.workerOutstanding) player.retire(true);
+                    check(!binding.occupied,"preference test retired");
+                }
+                check(preferenceChecks===5,"preference rechecked once per effect");
+                // Skipping speech is not an admission grant. Only an
+                // independently authorized successor can rearm listening.
+                check(binding.begin(ownerA,leaseA,"forest","CHERRY",true,
+                    function(){return true;},function(){return false;}),"silent successor test");
+                transcript();
+                const silentNext=fixture.request, silentNextCorr=Object.freeze({token:"silent-next"});
+                check(binding.accept(ownerA,{type:"TURN_ACCEPTED",token:silentNext.token,session:silentNext.session,tree:silentNext.tree,correlation:silentNextCorr}),"held original");
+                check(binding.accept(ownerA,{type:"TURN_RESULT",token:silentNext.token,session:silentNext.session,tree:silentNext.tree,
+                    correlation:silentNextCorr,settled:true,outcome:"COMMITTED",text:"held test reply",nextTurnAllowed:true})
+                    && session.phase==="LISTENING" && input.busy && player.reads===beforePreferenceReads+1,
+                    "silent successor requires existing readiness");
+                check(binding.revoke(ownerA,leaseA),"retire silent capture");
+                broker.retired(input.epoch);
+                check(!binding.occupied,"silent successor retired");
                 check(session.start("forest","cherry",true),"restart");
                 check(!manual.acquire(ownerA,leaseA,"READ",true),"talk exclusive");
                 transcript(); committed(true);

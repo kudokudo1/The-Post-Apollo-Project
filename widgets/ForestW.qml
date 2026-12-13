@@ -1243,6 +1243,7 @@ PanelWindow {
 
                     ForestModelFormRow {
                         id: modelFormRow
+                        objectName: "forestModelFormRow"
                         anchors.top: parent.top
                         anchors.topMargin: 2
                         anchors.left: parent.left

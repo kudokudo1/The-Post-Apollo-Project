@@ -9,6 +9,7 @@ PromptAttachmentList 1.0 PromptAttachmentList.qml
 PromptAttachmentIngress 1.0 PromptAttachmentIngress.qml
 ForestModelPickerButton 1.0 ForestModelPickerButton.qml
 ForestModelFormRow 1.0 ForestModelFormRow.qml
+ForestModelInventoryCard 1.0 ForestModelInventoryCard.qml
 NotoText 1.0 NotoText.qml
 ConversationFeed 1.0 ConversationFeed.qml
 SelectorDial 1.0 SelectorDial.qml

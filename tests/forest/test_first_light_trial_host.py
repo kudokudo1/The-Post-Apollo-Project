@@ -38,6 +38,8 @@ class FirstLightHostTests(unittest.TestCase):
             thread.join(timeout=2)
         self.addCleanup(close)
         endpoint = "http://127.0.0.1:%d" % server.server_address[1]
+        Peer.fixture_endpoint = endpoint
+        Peer.observed_bytes = []
 
         def transport(**kw):
             # Only the test adapter substitutes the ephemeral peer endpoint.
@@ -182,6 +184,76 @@ os._exit(0)
                     "SELECT status FROM forest_attempts_b3").fetchall(), [("RESERVED",)])
             finally:
                 db.close()
+
+    def test_first_light_lost_worker_after_http_effect_or_local_commit(self):
+        # The peer is the existing disposable HTTP fixture, NOT Ollama.
+        # Retain only original reservation identity in the parent; never
+        # consume a terminal receipt from the child that abruptly exits.
+        script = """
+import json, os, sqlite3, sys
+sys.path.insert(0, sys.argv[1])
+import first_light_trial_host as fl
+from ollama_chat_transport import stream_chat
+def transport(**kw):
+    kw["endpoint"] = sys.argv[3]
+    yield from stream_chat(**kw)
+host = fl.FirstLightTrialHost(test_transport=transport,
+                             test_journal=sqlite3.connect(sys.argv[2]))
+op = host.submit(fl.PROMPT)
+stream = host.run_internal()
+assert next(stream).payload["event"] == "REQUESTED"
+reserved = next(stream)
+assert reserved.payload["event"] == "RESERVED"
+print(json.dumps([op.context_ref.session_id, reserved.attempt_id]), flush=True)
+for frame in stream:
+    if frame.payload["event"] == sys.argv[4]:
+        os._exit(73 if sys.argv[4] == "DELTA" else 74)
+raise AssertionError("original exit boundary not reached")
+"""
+        for boundary, code, local, revision in (
+                ("DELTA", 73, "FOREST_RESERVED", 1),
+                ("COMMITTED", 74, "FOREST_COMMITTED", 2)):
+            with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as tmp:
+                peer, _ = self.peer([packet("RE"), packet("ADY", done=True)])
+                path = Path(tmp) / "fixture.sqlite"
+                completed = subprocess.run(
+                    [sys.executable, "-I", "-B", "-c", script,
+                     str(Path(fl.__file__).resolve().parent), str(path),
+                     peer.fixture_endpoint, boundary],
+                    cwd=tmp, env={"HOME": tmp, "TMPDIR": tmp, "LANG": "C.UTF-8"},
+                    capture_output=True, text=True, timeout=10)
+                self.assertEqual(completed.returncode, code, completed.stderr)
+                self.assertEqual(completed.stderr, "")
+                session, attempt = json.loads(completed.stdout)
+                self.assertEqual(len(peer.observed), 1)
+                self.assertEqual(peer.observed[0], ("POST", "/api/chat", {
+                    "model": fl.MODEL,
+                    "messages": [{"role": "user", "content": fl.PROMPT}],
+                    "stream": True, "options": {"num_predict": 32, "num_ctx": 2048}}))
+                self.assertEqual(len(peer.observed_bytes), 1)
+                self.assertEqual(hashlib.sha256(peer.observed_bytes[0]).hexdigest(),
+                                 "e4faea266b440742199c9e97803de2a19d656f1c9a7dd18ab733f2eaf7ca75af")
+                db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+                try:
+                    db.execute("PRAGMA query_only=ON")
+                    result = ForestLocalRecoveryInspector(ForestSessionJournal(db)).inspect(
+                        owner=fl.OWNER, session_id=session, attempt_id=attempt)
+                    self.assertEqual(result["forestWriteState"], local)
+                    self.assertEqual(result["c5Settlement"], "UNKNOWN_HOLD")
+                    self.assertFalse(result["terminalReceiptAuthenticated"])
+                    self.assertFalse(result["safeToRetryInference"])
+                    self.assertFalse(result["safeToReleaseRevocation"])
+                    self.assertEqual(db.execute(
+                        "SELECT revision FROM forest_sessions").fetchone(), (revision,))
+                    expected = [("user", fl.PROMPT)]
+                    if boundary == "COMMITTED":
+                        expected.append(("assistant", "READY"))
+                    self.assertEqual(db.execute(
+                        "SELECT role,body FROM forest_turns ORDER BY ordinal").fetchall(),
+                        expected)
+                finally:
+                    db.close()
+                self.assertEqual(len(peer.observed), 1)
 
     def test_session_owner_rejects_foreign_thread_mutation(self):
         host = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()))

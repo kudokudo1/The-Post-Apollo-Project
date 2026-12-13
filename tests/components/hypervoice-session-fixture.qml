@@ -58,6 +58,12 @@ ShellRoot {
         talkSession: session
         onInsertRequested: (owner,lease,text) => { fixture.inserts++; fixture.inserted=text; }
     }
+    Speech.HyperVoiceModeCoordinator {
+        id: modes
+        inputService: input
+        speechService: player
+        talkSession: session
+    }
     function check(ok,msg) { if (!ok) throw new Error(msg); }
     function transcript() {
         const before=sends;
@@ -186,6 +192,33 @@ ShellRoot {
                 check(manual.revoke(ownerB,leaseB) && manual.occupied,"warm release pending");
                 player.retire(true);
                 check(!manual.occupied && sends===priorSends,"manual modes no model submit");
+                check(modes.begin(ownerA,leaseA,"forest","CHERRY","TRANSCRIBE",true),"coordinator manual");
+                check(!modes.begin(ownerB,leaseB,"forest","CHERRY","TALK",true),"idle manual excludes TALK");
+                check(modes.command(ownerA,leaseA,"TRANSCRIBE","LISTEN","",true),"coordinator listen");
+                check(modes.revoke(ownerA,leaseA),"coordinator revoke");
+                check(!modes.begin(ownerB,leaseB,"forest","CHERRY","READ",true),"pending mic excludes READ");
+                broker.retired(input.epoch);
+                check(!modes.occupied,"coordinator released");
+                check(modes.begin(ownerB,leaseB,"forest","CHERRY","TALK",true),"fresh TALK");
+                check(!modes.begin(ownerA,leaseA,"forest","CHERRY","READ",true),"TALK excludes READ");
+                transcript();
+                const modeTurn=fixture.request;
+                const modeCorr=Object.freeze({token:"mode-original"});
+                check(modes.accept(ownerB,{type:"TURN_ACCEPTED",token:modeTurn.token,session:modeTurn.session,tree:modeTurn.tree,correlation:modeCorr}),"mode original");
+                check(modes.revoke(ownerB,leaseB),"detach original");
+                const modeCancels=cancels;
+                check(!modes.command(ownerB,leaseB,"TALK","STOP","",true),"detached view denied");
+                check(!modes.stopOriginal(ownerA,modeCorr,"STOP",true),"foreign owner denied");
+                check(modes.stopOriginal(ownerB,modeCorr,"END",true) && cancels===modeCancels+1,"canonical END after detach");
+                check(modes.accept(ownerB,{type:"TURN_RESULT",token:modeTurn.token,session:modeTurn.session,tree:modeTurn.tree,correlation:modeCorr,settled:true,outcome:"CANCELED"}),"original retirement");
+                check(!modes.occupied,"coordinator TALK released");
+                check(modes.begin(ownerA,leaseA,"forest","CHERRY","READ",true),"coordinator READ");
+                check(modes.command(ownerA,leaseA,"READ","READ","text",true),"coordinator play");
+                player.complete();
+                check(modes.revoke(ownerA,leaseA),"coordinator warm revoke");
+                check(!modes.begin(ownerB,leaseB,"forest","CHERRY","TALK",true),"warm worker excludes TALK");
+                player.retire(true);
+                check(!modes.occupied,"coordinator warm released");
                 check(session.start("forest","cherry",true),"restart");
                 check(!manual.acquire(ownerA,leaseA,"READ",true),"talk exclusive");
                 transcript(); committed(true);

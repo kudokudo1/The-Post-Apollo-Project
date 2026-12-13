@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import "../../services/speech" as Speech
 
@@ -6,6 +7,12 @@ ShellRoot {
     id: fixture
     property int deliveries: 0
     property string delivered: ""
+    // Offscreen CI still needs a live window until the test receipt.
+    Window {
+        width: 64
+        height: 64
+        visible: true
+    }
     QtObject {
         id: broker
         property bool ready: true
@@ -31,6 +38,7 @@ ShellRoot {
         running: true
         repeat: false
         onTriggered: {
+            console.log("HYPERVOICE_INPUT_STARTED");
             try {
                 fixture.check(!input.listen(), "unbound admission");
                 input.microphoneHost = broker;
@@ -65,7 +73,7 @@ ShellRoot {
                 Qt.quit();
             } catch (error) {
                 console.error("HYPERVOICE_INPUT_FAIL " + error.message);
-                Qt.quit();
+                Qt.exit(1);
             }
         }
     }

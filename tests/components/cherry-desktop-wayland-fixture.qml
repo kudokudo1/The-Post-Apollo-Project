@@ -13,12 +13,14 @@ ShellRoot {
     property int submits: 0
     property int stops: 0
     property int withdrawals: 0
+    property int detachAttempts: 0
+    property bool allowRecipient: true
     function prepareOwner() {
         const host={observe:function(e){return e===1;},submit:function(){fixture.submits++;return null;},
             attach:function(){return false;},stop:function(){fixture.stops++;return false;},
             withdraw:function(){fixture.withdrawals++;return true;}};
         owner=SharedOwner.createOwner(host,{ownerId:"desktop-held",sessionId:"desktop-session",treeKey:"cherry",revision:1,model:"fixture:local"},
-            function(v){return v===fixture.recipient||v===fixture.observer;},
+            function(v){return (v===fixture.recipient && fixture.allowRecipient)||v===fixture.observer;},
             function(v){return v===fixture.recipient?v.currentRevision():0;});
         observerSub=owner.client.subscribe(observer);
         observerLease=owner.client.acquire(observerSub);
@@ -78,6 +80,35 @@ ShellRoot {
                     check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldPreviewBound,"attached owner prevents view switch");
                     check(fixture.recipient.allowedActions.length===0 && !fixture.recipient.request("MIC",fixture.recipient.viewLease,"CHAT")
                         && !cherry.tomographVoiceBusy && fixture.submits===0,"no physical audio grant");
+                    const oldSub=fixture.recipient.conversationClient.subscription;
+                    const oldLease=fixture.recipient.viewLease;
+                    fixture.observerSub=fixture.owner.client.subscribe(fixture.observer);
+                    fixture.observerLease=fixture.owner.client.transfer(oldLease,fixture.observerSub);
+                    check(!!fixture.observerLease && fixture.recipient.viewLease===oldLease,
+                        "canonical transfer precedes visual update");
+                    check(!cherry.notifyHeldPreviewAuthorityChanged(fixture.observer)
+                        && cherry.heldPreviewBound,"foreign notification refused");
+                    check(!cherry.notifyHeldPreviewAuthorityChanged(fixture.owner)
+                        && !cherry.heldPreviewBound && !cherry.heldPreviewInteractive
+                        && fixture.recipient.conversationClient.feed.messages.length===0
+                        && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
+                        "canonical transfer fences desktop without touching successor");
+                    check(!cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
+                        && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
+                        "no automatic or stolen rebind");
+                    check(fixture.owner.client.detach(fixture.observerSub),"explicit release of successor");
+                    check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
+                        && cherry.notifyHeldPreviewAuthorityChanged(fixture.owner),"explicit fresh desktop bind");
+                    fixture.observerSub=fixture.recipient.conversationClient.subscription;
+                    fixture.observerLease=fixture.recipient.viewLease;
+                    check(fixture.observerLease!==oldLease && !fixture.owner.client.verifyLease(oldSub,oldLease),
+                        "old lease retired");
+                    fixture.allowRecipient=false;
+                    check(!cherry.notifyHeldPreviewAuthorityChanged(fixture.owner)
+                        && !cherry.heldPreviewBound && !cherry.heldPreviewInteractive,"recipient revocation fences desktop");
+                    fixture.allowRecipient=true;
+                    check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true),
+                        "fresh verified recipient attachment");
                     fixture.observerSub=fixture.recipient.conversationClient.subscription;
                     fixture.observerLease=fixture.recipient.viewLease;
                     check(cherry.requestClose(true),"close held preview");
@@ -92,7 +123,30 @@ ShellRoot {
                 case 7:
                     check(cherry.legacyReaderPresented && !cherry.heldPreviewMounted
                         && !cherry.heldPreviewInteractive && !cherry.tomographVoiceBusy,"legacy restored, audio idle");
-                    check(cherry.requestClose(true),"final close");
+                    check(cherry.requestClose(true),"close restored original");
+                    break;
+                case 8:
+                    check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"fresh held mount");
+                    break;
+                case 9:
+                    check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true),"fresh owner mount");
+                    // Deliberate refusal at the original client boundary,
+                    // not a positive retirement or provider-settlement mock.
+                    fixture.owner.client.detach=function(sub){fixture.detachAttempts++;return false;};
+                    check(!cherry.releaseHeldPreviewOwner() && cherry.heldPreviewDetachUnknown
+                        && !!cherry.heldPreviewOwner && !cherry.heldPreviewBound
+                        && !cherry.heldPreviewInteractive,"uncertain detach retains original custody");
+                    check(!cherry.releaseHeldPreviewOwner() && fixture.detachAttempts===1,
+                        "no retry after uncertainty");
+                    check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldCompactPreview&&cherry.heldPreviewDetachUnknown,
+                        "visible exit cannot bypass uncertain retirement");
+                    check(cherry.requestClose(true),"close fenced preview");
+                    break;
+                case 10:
+                    check(!cherry.heldPreviewMounted && fixture.detachAttempts===1
+                        && !cherry.selectHeldCompactPreview(false) && fixture.stops===0
+                        && fixture.withdrawals===0 && fixture.submits===0,
+                        "held retirement prevents alternate mount without canonical cancellation");
                     console.info("CHERRY_DESKTOP_WAYLAND_PASS"); stop(); Qt.quit(); return;
                 }
                 phase++;

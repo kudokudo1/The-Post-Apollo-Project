@@ -5,6 +5,7 @@ on:
       - 'modules/HyperVoice.qml'
       - 'widgets/ForestWorkshopButton.qml'
       - 'widgets/ForestWorkshopMenu.qml'
+      - 'widgets/ForestModelMenu.qml'
       - 'widgets/ForestWorkshopReferenceView.qml'
       - 'components/ForestWorkspaceFrame.qml'
       - 'components/WindowPanelFrame.qml'

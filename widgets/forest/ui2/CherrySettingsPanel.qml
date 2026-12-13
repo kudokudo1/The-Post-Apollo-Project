@@ -25,6 +25,15 @@ Item {
         &&Number.isSafeInteger(revision)&&revision>=0
     readonly property var modelNames:inventoryStatus==="REACHABLE"&&Array.isArray(models)&&models.length<=512
         ? models.filter(row=>row&&Forms.installed(inventoryStatus,models,row.name)).map(row=>row.name):[]
+    // Describe the current owner's offered actions, not inferred success.
+    readonly property string persistenceNotice: !ready ? "SETTINGS NOT CURRENT"
+        : allowedActions.indexOf("LOAD")>=0 ? "LOAD REQUIRED // READ EXISTING PREFERENCES"
+        : allowedActions.indexOf("SAVE")>=0 ? "REV "+revision+" // SAVE AVAILABLE"
+        : "REV "+revision+" // NO SAVE OFFERED"
+    readonly property string inventoryNotice: !ready ? ""
+        : inventoryStatus!=="REACHABLE" ? "MODEL INVENTORY UNAVAILABLE // FOREST: SCAN ALL"
+        : modelNames.length===0 ? "NO INSTALLED MODELS IN CURRENT INVENTORY"
+        : modelNames.length+" INSTALLED MODEL"+(modelNames.length===1?"":"S")+" // FOREST INVENTORY"
     signal preferenceRequested(var observation,double revision,string action,var value)
     function capture(){
         if(!ready)return null;
@@ -64,6 +73,21 @@ Item {
                 color:root.ready?Shared.Colors.cyan:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
+            Shared.GohuText {
+                objectName:"cherryPreferenceStatus"
+                Layout.fillWidth:true
+                text:root.persistenceNotice
+                color:root.ready&&root.allowedActions.indexOf("SAVE")>=0?Shared.Colors.orange:Shared.Colors.cyan
+                wrapMode:Text.WordWrap
+            }
+            Shared.GohuText {
+                objectName:"cherryInventoryStatus"
+                Layout.fillWidth:true
+                visible:root.ready
+                text:root.inventoryNotice
+                color:root.inventoryStatus==="REACHABLE"&&root.modelNames.length>0?Shared.Colors.cyan:Shared.Colors.orange
+                wrapMode:Text.WordWrap
+            }
             Repeater {
                 model:["SMALL","BIG"]
                 ColumnLayout {
@@ -81,7 +105,7 @@ Item {
                         Layout.fillWidth:true
                         model:root.modelNames
                         currentIndex:-1
-                        enabled:root.ready&&root.allowedActions.indexOf(parent.modelData)>=0
+                        enabled:root.ready&&root.modelNames.length>0&&root.allowedActions.indexOf(parent.modelData)>=0
                         onPressedChanged:if(pressed)parent.captured=root.capture()
                         onActivated:index=>{
                             root.request(parent.captured,parent.modelData,root.modelNames[index]);

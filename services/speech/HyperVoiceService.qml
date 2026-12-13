@@ -20,12 +20,13 @@ Scope {
     signal speechFailed(string reason)
 
     function endSession() {
-        if (busy || warm)
+        if (state !== "STOPPING" && (busy || warm))
             return stop();
         return false;
     }
 
     function sendPiperText() {
+        warmDeadline.stop();
         speechSequence++;
         engine.write(JSON.stringify({op: "READ", seq: speechSequence, text: pendingText}) + "\n");
         pendingText = "";
@@ -46,6 +47,11 @@ Scope {
         } else if (event.event === "COMPLETE" && state === "SPEAKING") {
             state = "IDLE";
             statusText = "COMPLETE // PIPER WARM";
+            if (speechSequence >= 256) {
+                stop();
+            } else {
+                warmDeadline.restart();
+            }
             speechCompleted();
         }
     }
@@ -88,8 +94,9 @@ Scope {
     }
 
     function stop() {
-        if (!busy && !warm)
+        if (state === "STOPPING" || (!busy && !warm))
             return false;
+        warmDeadline.stop();
         pendingText = "";
         state = "STOPPING";
         statusText = "STOPPING";
@@ -132,6 +139,7 @@ Scope {
         onExited: function(exitCode, exitStatus) {
             startDeadline.stop();
             stopDeadline.stop();
+            warmDeadline.stop();
             root.pendingText = "";
             const wasIdle = root.state === "IDLE";
             if (root.state === "STOPPING") {
@@ -165,6 +173,14 @@ Scope {
             if (engine.running)
                 engine.signal(9);
         }
+    }
+
+    // Retire locally before the worker\'s independent 120-second deadline.
+    Timer {
+        id: warmDeadline
+        interval: 115000
+        repeat: false
+        onTriggered: if (root.warm) root.endSession()
     }
 
     Timer {

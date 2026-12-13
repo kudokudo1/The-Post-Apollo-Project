@@ -293,4 +293,44 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     assert.equal(f.c.end(),true);
     assert.equal(f.c.remainingBudget(),null);
 }
-console.log("30 Runtime parent controller cases PASS");
+{
+    const f=fixture();
+    const turn={bytes:2000,actions:10,milliseconds:5000};
+    const cleanup={bytes:1000,actions:4,milliseconds:10000};
+    const reservation=f.c.reserveContinuationBudget(turn,cleanup);
+    assert.ok(reservation&&Object.isFrozen(reservation.turn)&&Object.isFrozen(reservation.cleanup));
+    assert.equal(f.c.reserveContinuationBudget(turn,cleanup),null);
+    assert.equal(f.c.remainingBudget(),null);
+    turn.bytes=500000;
+    assert.notEqual(reservation.turn.bytes,turn.bytes);
+    assert.equal(f.c.beginReservedCleanup({...reservation}),false);
+    assert.equal(f.c.beginReservedCleanup(reservation),true);
+    assert.equal(f.c.beginReservedCleanup(reservation),false);
+    assert.equal(f.c.observe(1),"REFUSED");
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+    assert.equal(f.reply("UNKNOWN_HOLD"),true);
+    assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().nextTurnAllowed,false);
+}
+{
+    const f=fixture();
+    const reservation=f.c.reserveContinuationBudget(
+        {bytes:2000,actions:10,milliseconds:100},
+        {bytes:1000,actions:4,milliseconds:10000});
+    assert.ok(reservation);
+    f.elapse(100);
+    assert.equal(f.c.beginReservedCleanup(reservation),false);
+    assert.equal(f.retired(),1);
+}
+{
+    const f=fixture();
+    const reservation=f.c.reserveContinuationBudget(
+        {bytes:1,actions:1,milliseconds:1000},
+        {bytes:1000,actions:4,milliseconds:10000});
+    assert.ok(reservation);
+    const count=f.sent.length;
+    assert.equal(f.c.observe(1),"UNKNOWN_HOLD");
+    assert.equal(f.sent.length,count);
+    assert.equal(f.retired(),1);
+}
+console.log("33 Runtime parent controller cases PASS");

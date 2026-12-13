@@ -13,6 +13,7 @@ function createController(io, events) {
     let expectedExit=false, lastSnapshot=0;
     let submission=null, terminalStatus=null, terminalOutcome=null, closeOutcome=null;
     let receipt=null, identity=null, ending=false;
+    let reservation=null, cleanupOnly=false;
     const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
         && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
     const positive=v=>Number.isSafeInteger(v)&&v>0;
@@ -34,6 +35,7 @@ function createController(io, events) {
     function checkTime(t){
         if(!Number.isFinite(t)||t<now)return fail();
         now=t;
+        if(reservation&&now>=(cleanupOnly?reservation.cleanup.deadline:reservation.turn.deadline))return fail();
         if(now-started>=180000||(pending&&now-pending.at>=5000))return fail();
         return true;
     }
@@ -44,7 +46,7 @@ function createController(io, events) {
         if(failed||expectedExit||pending||seq>=ACTIONS)return fail();
         if(!sampleTime())return false;
         let raw=JSON.stringify({seq:seq+1,op,data}).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))+"\n";
-        if(raw.length>INPUT||bytes+raw.length>TOTAL)return fail();
+        if(raw.length>INPUT||bytes+raw.length>TOTAL||!reservedFits(raw.length,1))return fail();
         seq++;bytes+=raw.length;pending={op,seq,at:now};
         try{if(io.write(raw)!==true)return fail();}catch(_){return fail();}
         return true;
@@ -158,7 +160,7 @@ function createController(io, events) {
         if(!sampleTime())return false;
         receiving=true;
         try{
-            if(typeof chunk!=="string"||chunk.length>TOTAL-bytes)return fail();
+            if(typeof chunk!=="string"||chunk.length>TOTAL-bytes||!reservedFits(chunk.length,0))return fail();
             bytes+=chunk.length;
             for(let i=0;i<chunk.length;i++){
                 const c=chunk.charCodeAt(i);
@@ -216,11 +218,11 @@ function createController(io, events) {
             else if(phase!=="NEW"&&!expectedExit)end();
             return "PENDING";
         }
-        if(ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
+        if(cleanupOnly||ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
         epoch=lastEpoch=v;phase="OBSERVING";return send("OBSERVE",{epoch})?"PENDING":"UNKNOWN_HOLD";
     }
     function submit(model,prompt,v){
-        if(ending||phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
+        if(cleanupOnly||ending||phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
         used=true;phase="BEGIN";return send("SUBMIT_BEGIN",{epoch,model,prompt})?"PENDING":"UNKNOWN_HOLD";
     }
     function attach(c){
@@ -264,7 +266,7 @@ function createController(io, events) {
     // R8 internal accounting: remaining cumulative capacity, not a turn
     // reservation, settlement, permission or public wire/UI capability.
     function remainingBudget(){
-        if(failed||expectedExit||ending||pending||receiving
+        if(failed||expectedExit||ending||pending||receiving||reservation
                 ||!["IDLE","READY"].includes(phase))return null;
         let t;
         try{t=io.monotonicNow();}catch(_){return null;}
@@ -280,6 +282,32 @@ function createController(io, events) {
             &&["bytes","actions","milliseconds"].every(k=>
                 turn[k]<=remaining[k]&&cleanup[k]<=remaining[k]-turn[k]);
     }
+    // One original nonrenewable reservation. Internal only: not a v1
+    // command, an admission grant, or a provider settlement assertion.
+    function reserveContinuationBudget(turn,cleanup){
+        if(!fitsContinuationBudget(turn,cleanup)||!sampleTime())return null;
+        if(!fitsContinuationBudget(turn,cleanup))return null;
+        const limit=Object.freeze({bytes:bytes+turn.bytes,actions:seq+turn.actions,
+            deadline:now+turn.milliseconds});
+        reservation=Object.freeze({turn:limit,cleanup:Object.freeze({
+            bytes:limit.bytes+cleanup.bytes,actions:limit.actions+cleanup.actions,
+            deadline:limit.deadline+cleanup.milliseconds})});
+        return reservation;
+    }
+    function reservedFits(extraBytes,extraActions){
+        if(!reservation)return true;
+        const limit=cleanupOnly?reservation.cleanup:reservation.turn;
+        return extraBytes<=limit.bytes-bytes&&extraActions<=limit.actions-seq;
+    }
+    function beginReservedCleanup(original){
+        if(!reservation||original!==reservation||cleanupOnly||failed||expectedExit
+                ||pending||receiving)return false;
+        // Do not replenish unused turn capacity or permit another SEND.
+        // A missed turn deadline is already a fault, not a clean receipt.
+        if(!sampleTime())return false;
+        cleanupOnly=true;
+        return end();
+    }
     function state(){return {phase,epoch,failed,expectedExit,ending,bytes,pending:pending?pending.op:null};}
-    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,end,exit,state,retirement,ownerIdentity,remainingBudget,fitsContinuationBudget,fail};
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,end,exit,state,retirement,ownerIdentity,remainingBudget,fitsContinuationBudget,reserveContinuationBudget,beginReservedCleanup,fail};
 }

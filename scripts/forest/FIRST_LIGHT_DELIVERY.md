@@ -391,3 +391,39 @@ second full turn within 180s. The approved R8 direction still needs a
 reviewed per-turn transport/whole-provider profile and complete byte,
 action and cleanup reservation; preserve the independent settlement
 gate and no retry on uncertain original effects.
+
+
+### R8f // Nonrenewable internal reservation
+
+Parent controller and child Pipe can pin one original allocation
+against their actual cumulative bytes, action sequence and monotonic
+clock. Immutable absolute ceilings preserve a separate retirement
+allowance, with exact-object one-way transition into cleanup; no
+second reservation or additional SEND in cleanup. Normal frame
+charging and time checks enforce active ceilings. Late or excessive
+traffic refuses; outer process retirement remains independent.
+No reset/release on local COMMIT, and no native settlement inferred.
+The cleanup ceiling is cumulative (unused turn capacity is not
+renewed or returned as another turn). This slice has no v1 wire
+entry or production caller; the existing v1 path is unchanged when
+no reservation exists. R8 versioned integration must bind matching
+parent/child reservations and exact original operation before append,
+and retire that reservation only after independently verified
+settlement. No release/rearm implementation here.
+
+Candidate two-turn arithmetic for separate review, not selected policy:
+for fixed public prompts, reducing the existing candidate 64 DELTAs /
+512 reply bytes to 32 / 256 and limiting each original turn to 65s
+would give 36 normal R3 frame opportunities, 108 STEP/TAKE actions,
+at most 130 repeated polls at 500ms, plus 5 initial and 7 priority
+actions, before new v2 settlement traffic. A 512-byte structural
+allowance per action and 37 cumulative escaped snapshots (6x)
+gives 250*512 + 37*256*6 = 184832 bytes before v2 additions.
+Proposed planning ceilings per turn 210000 bytes / 300 actions /
+65000ms, plus 32768 bytes / 32 actions / 15000ms terminal retirement
+for the entire session, total 452768 bytes / 632 actions / 145s
+for two turns, leaving margins under existing lifetime caps.
+This is not a verified v2 bound or provider resource profile;
+actual exact frame sizes, settlement/poll counts, deadline partition,
+startup and independently enforced provider quiescence must be
+reviewed. No changes to existing reply/token/transport caps here.

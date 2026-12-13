@@ -58,6 +58,13 @@ function step(state,event){
   if(event.correlation&&typeof event.correlation==="object"&&valid(event.correlation.token,256))s.correlation=event.correlation;
   return result();
  }
+ // Local effect-boundary refusal: this LISTEN/SUBMIT/SPEAK was never
+ // invoked. Retire audio without manufacturing provider settlement or
+ // canceling a nonexistent original request. Not an external Forest event.
+ if(event.type==="EFFECT_REFUSED"&&!s.intent&&s.correlation===null
+     &&["LISTENING","THINKING","SPEAKING"].includes(s.phase)){
+  s.intent="DETACH";s.rearm=false;close();return result();
+ }
  // Cancellation or a terminal label alone cannot release custody.
  if(event.settled!==true)return result();
  if(event.type==="INPUT_RESULT"&&s.phase==="LISTENING"){

@@ -32,6 +32,67 @@ class FirstLightRefusal(ValueError):
     """Fixed local reason, no input/output or provider diagnostics."""
 
 
+class _TrialSession:
+    """Own the canonical disposable journal independently of a request.
+
+    One owner thread, one session, no filesystem path or provider access.
+    Construction is lazy at the admitted host's existing submit boundary.
+    This slice deliberately preserves the single-input First Light gate.
+    """
+
+    def __init__(self):
+        self._owner_thread = threading.current_thread()
+        self._clock = 0
+        self._closed = False
+        self._operation = None
+        self.db = sqlite3.connect(":memory:")
+        try:
+            bootstrap_synthetic(self.db)
+            bootstrap_attempts_synthetic(self.db)
+            self.journal = ForestSessionJournal(self.db)
+            self.session_id = self.journal.create_session(
+                OWNER, TREE, "First Light public trial", now_ms=self.tick()
+            )["session_id"]
+        except BaseException:
+            self.db.close()
+            self._closed = True
+            raise
+
+    def _owner(self):
+        if self._closed or threading.current_thread() is not self._owner_thread:
+            raise FirstLightRefusal("OWNER_ACTION_UNAVAILABLE")
+
+    def tick(self):
+        self._owner()
+        self._clock += 1
+        return self._clock
+
+    def begin(self, prompt):
+        self._owner()
+        if self._operation is not None:
+            raise FirstLightRefusal("TRIAL_ALREADY_USED")
+        if type(prompt) is not str or prompt != PROMPT:
+            raise FirstLightRefusal("PUBLIC_INPUT_MISMATCH")
+        # Spend the original slot before any journal mutation. Setup failure
+        # cannot authorize another operation in this session.
+        self._operation = False
+        turn = self.journal.append_turn(
+            OWNER, self.session_id, expected_revision=0,
+            role="user", body=prompt, now_ms=self.tick())
+        nonce = uuid.uuid4().hex
+        context = TaskContext(OWNER, TREE, None, "task-" + nonce,
+                              "execution-" + nonce, 1, "INTERACTIVE")
+        ref = SessionContextRef(context, self.session_id,
+                                turn["revision"], turn["turn_id"])
+        self._operation = OperationRef(ref, "first-light-" + nonce)
+        return self._operation
+
+    def close(self):
+        self._owner()
+        self.db.close()
+        self._closed = True
+
+
 class _OwnerStream:
     """Checked iterator, not a transferable Python generator.
 
@@ -105,6 +166,7 @@ class _SingleInputTrialHost:
         self._owner_thread = threading.current_thread()
         self._transport = transport
         self._endpoint = endpoint
+        self._session = None
         self._db = None
         self._runtime = None
         self._operation = None
@@ -115,7 +177,6 @@ class _SingleInputTrialHost:
         self._closed = False
         self._local = "UNKNOWN_HOLD"
         self._committed_bytes = None
-        self._clock = 0
 
     @property
     def phase(self):
@@ -126,8 +187,10 @@ class _SingleInputTrialHost:
             raise FirstLightRefusal("OWNER_ACTION_UNAVAILABLE")
 
     def _tick(self):
-        self._clock += 1
-        return self._clock
+        self._owner()
+        if self._session is None:
+            raise FirstLightRefusal("SESSION_UNAVAILABLE")
+        return self._session.tick()
 
     def submit(self, prompt):
         """Prepare exactly the fixed public input; not dispatch or authority."""
@@ -139,23 +202,11 @@ class _SingleInputTrialHost:
         # No caller-supplied path, reopen, ATTACH or private store.
         self._phase = "UNKNOWN_HOLD"
         try:
-            self._db = sqlite3.connect(":memory:")
-            bootstrap_synthetic(self._db)
-            bootstrap_attempts_synthetic(self._db)
-            journal = ForestSessionJournal(self._db)
-            session = journal.create_session(
-                OWNER, TREE, "First Light public trial", now_ms=self._tick())
-            turn = journal.append_turn(
-                OWNER, session["session_id"], expected_revision=0,
-                role="user", body=PROMPT, now_ms=self._tick())
-            nonce = uuid.uuid4().hex
-            context = TaskContext(OWNER, TREE, None, "task-" + nonce,
-                                  "execution-" + nonce, 1, "INTERACTIVE")
-            ref = SessionContextRef(context, session["session_id"],
-                                    turn["revision"], turn["turn_id"])
-            self._operation = OperationRef(ref, "first-light-" + nonce)
+            self._session = _TrialSession()
+            self._db = self._session.db
+            self._operation = self._session.begin(prompt)
             self._resolve_context()
-            bridge = ForestTurnBridge(journal, clock_ms=self._tick,
+            bridge = ForestTurnBridge(self._session.journal, clock_ms=self._tick,
                                       streamer=self._exact_stream,
                                       first_light_prompt=PROMPT)
             self._runtime = RuntimeExchange(
@@ -292,8 +343,9 @@ class _SingleInputTrialHost:
         # Retain the original phase and local result in this owner object.
         # Unknown cannot be converted into a new dispatch by disposal.
         self._local = self.local_outcome()
-        if self._db is not None:
-            self._db.close()
+        if self._session is not None:
+            self._session.close()
+            self._session = None
             self._db = None
         self._committed_bytes = None
         self._closed = True

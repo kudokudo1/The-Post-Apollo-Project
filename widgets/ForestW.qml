@@ -589,7 +589,7 @@ PanelWindow {
         height: root.menuOpen ? root.frameHeight : 0
     }
 
-    WindowPanelFrame {
+    ForestWorkspaceFrame {
         id: forestFrame
         objectName: "forestWorkspaceFrame"
         anchors.fill: parent
@@ -600,10 +600,8 @@ PanelWindow {
         visible: root.menuOpen
         focus: root.menuOpen
         fillColor: Colors.black
-        fillOpacity: 0.97
         borderColor: Colors.green
         borderWidth: 1
-        radius: 0
         glowColor: Colors.green
         glowVisible: root.menuOpen
         // Existing body siblings and anchors remain intact. Only header
@@ -612,12 +610,6 @@ PanelWindow {
         managedChrome.z: 10
         widgetName: "FOREST"
         widgetHeading: root.fixtureOnly ? "FOREST // DEV FIXTURE" : "FOREST // AI WORKSPACE"
-        managedHeadingColor: Colors.magenta
-        managedDividerColor: Colors.green
-        managedHeaderTop: 11
-        managedDividerTopGap: 10
-        managedBodyGap: 0
-        managedPopupCompactTop: 56
         managedHeaderTitleReserve: 64
         managedHeaderExtras: forestHeaderExtras
         managedStatusHeaderOrder: true

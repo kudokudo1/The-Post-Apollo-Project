@@ -12,7 +12,7 @@ Scope {
     id: root
     property alias screen: dockWindow.screen
     property bool menuOpen: false
-    // Held desktop presentation only. No normal dock/startup path selects it.
+    // Held desktop presentation only. Explicit preview selection, never startup.
     property bool heldCompactPreview: false
     // Read-only mount observations, not a grant or an exposed editor object.
     readonly property bool heldPreviewMounted: compactPreviewLoader.status === Loader.Ready
@@ -127,14 +127,23 @@ Scope {
         }
         return detached;
     }
-    function selectHeldCompactPreview(enabled) {
-        if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
-                || voiceSession.blocked || voiceInput.busy || reviewedTranscript
-                || speech.busy || speech.workerOutstanding || speech.retirementUnknown
-                || compactAudioCoordinator.occupied || compactAudioCoordinator.held || heldPreviewOwner
-                || heldPreviewDetachUnknown) return false;
+    readonly property bool previewSwitchIdle: !voiceSession.active
+        && !voiceSession.blocked && !voiceInput.busy && !reviewedTranscript
+        && !speech.busy && !speech.workerOutstanding && !speech.retirementUnknown
+        && !compactAudioCoordinator.occupied && !compactAudioCoordinator.held
+        && !heldPreviewOwner && !heldPreviewAttaching && !heldPreviewBound
+        && !heldPreviewDetaching && !heldPreviewDetachUnknown
+    function applyPreviewMode(enabled, visibleRequest) {
+        if (typeof enabled !== "boolean" || typeof visibleRequest !== "boolean"
+                || menuOpen !== visibleRequest || !previewSwitchIdle) return false;
         heldCompactPreview = enabled;
         return true;
+    }
+    function selectHeldCompactPreview(enabled) {
+        return applyPreviewMode(enabled, false);
+    }
+    function requestVisiblePreviewMode(enabled) {
+        return applyPreviewMode(enabled, true);
     }
     // No default recorder. Only an admitted host may provide this broker.
     property var microphoneHost: null
@@ -435,8 +444,10 @@ Scope {
 
             managed: true
             widgetName: "CHERRY"
-            widgetHeading: "CHERRY // HYPER VOICE"
-            soulExplanation: "READ starts local speech. TALK requests a Forest voice session. Closing ends TALK; standalone READ keeps its original STOP control."
+            widgetHeading: root.heldCompactPreview ? "CHERRY // MINI FOREST PREVIEW" : "CHERRY // HYPER VOICE"
+            soulExplanation: root.heldCompactPreview
+                ? "Mini Forest is a visual preview. No audio or inference is granted. Preview drafts are temporary; EXIT PREVIEW restores the original reader."
+                : "READ starts local speech. TALK requests a Forest voice session. Closing ends TALK; standalone READ keeps its original STOP control. MINI FOREST opens the visual preview."
             prismExplanation: "Magenta identifies Cherry. Orange READ or TALK requests speech or a conversation; red STOP cancels the active operation."
             currentSize: root.chassisLevel
             sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
@@ -472,9 +483,40 @@ Scope {
                 anchors.fill: parent
                 // Preserve the existing reader and its editor state. The
                 // alternate surface is only a held visual mount; no grants.
+                Row {
+                    id: previewHeader
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 28
+                    spacing: 6
+                    visible: root.heldCompactPreview
+                    ActionButton {
+                        objectName: "cherryExitPreview"
+                        width: 116
+                        height: parent.height
+                        label: "EXIT PREVIEW"
+                        accentColor: Colors.magenta
+                        acceptedButtons: Qt.LeftButton
+                        available: root.menuOpen && root.previewSwitchIdle
+                        onLeftClicked: root.requestVisiblePreviewMode(false)
+                    }
+                    GohuText {
+                        width: Math.max(0, parent.width - 122)
+                        height: parent.height
+                        text: "HELD // TEMPORARY DRAFTS"
+                        color: Colors.orange
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                }
                 Loader {
                     id: compactPreviewLoader
-                    anchors.fill: parent
+                    anchors.top: previewHeader.bottom
+                    anchors.topMargin: 6
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
                     active: root.heldCompactPreview && root.menuOpen
                     visible: active
                     sourceComponent: Component {
@@ -497,13 +539,15 @@ Scope {
                     width: parent.width
                     height: 26
                     spacing: 6
-                    GohuText {
+                    ActionButton {
+                        objectName: "cherryEnterPreview"
                         width: Math.max(0, parent.width - engineSelector.width - talkButton.width - 2 * parent.spacing)
                         height: parent.height
-                        text: voiceSession.active ? "VOICE // FOREST" : "TEXT TO SPEECH // LOCAL"
-                        color: Colors.cyan
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
+                        label: "MINI FOREST"
+                        accentColor: Colors.magenta
+                        acceptedButtons: Qt.LeftButton
+                        available: root.menuOpen && root.previewSwitchIdle
+                        onLeftClicked: root.requestVisiblePreviewMode(true)
                     }
                     ActionButton {
                         id: engineSelector

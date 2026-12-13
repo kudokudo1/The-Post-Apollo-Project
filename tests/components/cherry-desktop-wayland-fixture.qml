@@ -47,13 +47,26 @@ ShellRoot {
                     break;
                 case 1:
                     check(cherry.legacyReaderPresented && !cherry.heldPreviewMounted,"original reader mounted");
-                    check(!cherry.selectHeldCompactPreview(true),"no swap while open");
-                    check(cherry.requestClose(true),"close original");
+                    check(!cherry.selectHeldCompactPreview(true),"no closed-selector swap while open");
+                    cherry.reviewedTranscript="held pending review";
+                    check(!cherry.requestVisiblePreviewMode(true)&&!cherry.heldCompactPreview,"pending review cannot be discarded by preview");
+                    cherry.reviewedTranscript="";
+                    check(cherry.requestVisiblePreviewMode(true)&&cherry.menuOpen,"explicit MINI FOREST action");
                     break;
                 case 2:
-                    check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"select held preview while closed");
+                    check(cherry.heldPreviewMounted&&!cherry.heldPreviewInteractive&&!cherry.legacyReaderPresented
+                        &&!cherry.talkAvailable&&!cherry.tomographVoiceBusy,"visible preview with no grant");
+                    check(cherry.requestVisiblePreviewMode(false)&&cherry.menuOpen,"explicit EXIT PREVIEW action");
                     break;
                 case 3:
+                    check(cherry.legacyReaderPresented&&!cherry.heldPreviewMounted,"original reader restored in place");
+                    check(cherry.requestClose(true),"close original");
+                    check(!cherry.requestVisiblePreviewMode(true),"visible action unavailable while closed");
+                    break;
+                case 4:
+                    check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"select held preview while closed");
+                    break;
+                case 5:
                     check(cherry.heldPreviewMounted && !cherry.heldPreviewInteractive
                         && !cherry.legacyReaderPresented && !cherry.talkAvailable,"compact held surface");
                     check(!cherry.selectHeldCompactPreview(false),"no swap while preview open");
@@ -64,6 +77,7 @@ ShellRoot {
                     check(fixture.owner.client.detach(fixture.observerSub),"release original observer lease explicitly");
                     check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
                         && cherry.heldPreviewBound && cherry.heldPreviewInteractive,"owner-verified desktop attachment");
+                    check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldPreviewBound,"attached owner prevents view switch");
                     check(fixture.recipient.allowedActions.length===0 && !fixture.recipient.request("MIC",fixture.recipient.viewLease,"CHAT")
                         && !cherry.tomographVoiceBusy && fixture.submits===0,"no physical audio grant");
                     const oldSub=fixture.recipient.conversationClient.subscription;
@@ -99,22 +113,22 @@ ShellRoot {
                     fixture.observerLease=fixture.recipient.viewLease;
                     check(cherry.requestClose(true),"close held preview");
                     break;
-                case 4:
+                case 6:
                     check(!cherry.heldPreviewMounted && !cherry.heldPreviewBound
                         && !fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease)
                         && fixture.submits===0 && fixture.stops===0 && fixture.withdrawals===0
                         && cherry.selectHeldCompactPreview(false),"preview detached without canonical END");
                     check(cherry.toggle(),"reopen original reader");
                     break;
-                case 5:
+                case 7:
                     check(cherry.legacyReaderPresented && !cherry.heldPreviewMounted
                         && !cherry.heldPreviewInteractive && !cherry.tomographVoiceBusy,"legacy restored, audio idle");
                     check(cherry.requestClose(true),"close restored original");
                     break;
-                case 6:
+                case 8:
                     check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"fresh held mount");
                     break;
-                case 7:
+                case 9:
                     check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true),"fresh owner mount");
                     // Deliberate refusal at the original client boundary,
                     // not a positive retirement or provider-settlement mock.
@@ -124,9 +138,11 @@ ShellRoot {
                         && !cherry.heldPreviewInteractive,"uncertain detach retains original custody");
                     check(!cherry.releaseHeldPreviewOwner() && fixture.detachAttempts===1,
                         "no retry after uncertainty");
+                    check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldCompactPreview&&cherry.heldPreviewDetachUnknown,
+                        "visible exit cannot bypass uncertain retirement");
                     check(cherry.requestClose(true),"close fenced preview");
                     break;
-                case 8:
+                case 10:
                     check(!cherry.heldPreviewMounted && fixture.detachAttempts===1
                         && !cherry.selectHeldCompactPreview(false) && fixture.stops===0
                         && fixture.withdrawals===0 && fixture.submits===0,

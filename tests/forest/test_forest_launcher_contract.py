@@ -1442,6 +1442,8 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
                          "localRequestOwner.stop()", "localRequestOwner.receive(epoch, correlation, snapshot)",
                          "if (accepted && forestPromptInput.text === exactDraft)",
                          "root.localViewWanted ? localConversationComponent : publicPreviewComponent",
+                         "readonly property bool localTransportReady:",
+                         "else if (localTransportReady && localRequestState.canSubmit",
                          'objectName: "forestRealLocalFeed"', "showComposer: false",
                          "streamingTailEnabled: true", "retireLocalRequestView()"):
             self.assertIn(contract, view)

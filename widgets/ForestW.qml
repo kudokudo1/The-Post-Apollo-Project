@@ -53,8 +53,11 @@ PanelWindow {
     property var localPendingDraft: null
     property double localDraftRevision: 0
     property bool localMountCompleted: false
+    // Transport readiness must not erase the completed conversation view.
+    // Explicit Tree/model/host/view changes still withdraw its original scope.
+    readonly property bool localTransportReady: !!localRequestHost && localRequestHost.ready === true
     readonly property bool localViewWanted: !fixtureOnly && menuOpen && visible
-        && !!localRequestHost && localRequestHost.ready === true
+        && !!localRequestHost
         && !!selectedLocalModel && !!sessionPreview
         && sessionPreview.width >= 300 && sessionPreview.height >= 160
     function publishLocalRequestState() {
@@ -71,7 +74,7 @@ PanelWindow {
         if (localRequestState.epoch === localViewEpoch && localRequestState.epoch !== null)
             return;
         retireLocalRequestView();
-        if (!localMountCompleted || !localViewWanted || !publicPreviewLoader
+        if (!localMountCompleted || !localViewWanted || !localTransportReady || !publicPreviewLoader
                 || publicPreviewLoader.status !== Loader.Ready)
             return;
         const item = publicPreviewLoader.item;
@@ -92,7 +95,7 @@ PanelWindow {
         let accepted = false;
         if (localRequestState.canStop)
             accepted = localRequestOwner.stop();
-        else if (localRequestState.canSubmit && forestPromptInput) {
+        else if (localTransportReady && localRequestState.canSubmit && forestPromptInput) {
             const exactDraft = forestPromptInput.text;
             localPendingDraft = {host:localRequestHost, epoch:localViewEpoch,
                 text:exactDraft, revision:localDraftRevision};
@@ -157,6 +160,10 @@ PanelWindow {
         const accepted = localRequestOwner.receive(epoch, correlation, snapshot);
         publishLocalRequestState();
         return accepted;
+    }
+    onLocalTransportReadyChanged: {
+        if (localTransportReady && localMountCompleted)
+            Qt.callLater(synchronizeLocalRequestView);
     }
     onLocalViewWantedChanged: {
         retireLocalRequestView();
@@ -2506,7 +2513,7 @@ PanelWindow {
                         Math.round(promptRow.width * 0.21)))
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop
-                            || (root.localRequestState.canSubmit && forestPromptInput.text.length > 0))
+                            || (root.localTransportReady && root.localRequestState.canSubmit && forestPromptInput.text.length > 0))
                     recording: false
                     processing: false
                     idleAccent: Colors.green

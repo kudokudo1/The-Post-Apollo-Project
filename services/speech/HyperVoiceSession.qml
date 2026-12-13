@@ -13,6 +13,8 @@ Scope {
     property var lockedSpeech: null
     property var machine: Interaction.initialState()
     property var operation: null
+    property var retainedEffectVerifier: null
+    property bool verifyingEffect: false
     property int expectedInputEpoch: 0
     property string pendingTranscript: ""
     property string speechOutcome: ""
@@ -26,15 +28,17 @@ Scope {
     signal submitRequested(var request)
     signal cancelTurnRequested(var request)
 
-    function start(session, tree, authorized) {
-        if (active || blocked || authorized !== true || !inputService || !speechService
+    function start(session, tree, authorized, verifyEffect) {
+        if (active || blocked || verifyingEffect || authorized !== true
+                || (verifyEffect!==undefined && typeof verifyEffect!=="function") || !inputService || !speechService
                 || !inputService.available || speechService.busy || speechService.retirementUnknown
                 || (speechService.workerOutstanding && !speechService.warm))
             return false;
+        retainedEffectVerifier=verifyEffect===undefined ? null : verifyEffect;
         lockedInput = inputService;
         lockedSpeech = speechService;
         advance({type:"START", session:session, tree:tree, authorized:true});
-        if (!active) { lockedInput = null; lockedSpeech = null; }
+        if (!active) { lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null; }
         return active;
     }
 
@@ -83,7 +87,7 @@ Scope {
             || Object.keys(previous).some(key => previous[key] !== result.state[key]);
         machine = result.state;
         if (phase === "IDLE") {
-            operation = null; lockedInput = null; lockedSpeech = null;
+            operation = null; lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null;
             pendingTranscript = ""; speechOutcome = "";
         } else if (phase === "PAUSED") {
             operation = null; pendingTranscript = ""; speechOutcome = "";
@@ -109,6 +113,27 @@ Scope {
             return;
         }
         operation = effect;
+        // Revalidate at the real side-effect boundary, not just the button
+        // press or prior terminal receipt. Cleanup is never blocked by a
+        // revoked visible lease. Legacy direct callers retain their API.
+        if (retainedEffectVerifier && ["LISTEN","SUBMIT","SPEAK"].includes(effect.type)) {
+            const verify=retainedEffectVerifier;
+            const prior=machine;
+            verifyingEffect=true;
+            let ok=false;
+            try { ok=verify(effect.type,effect.token,effect.session,effect.tree)===true; }
+            catch (_) { ok=false; }
+            finally { verifyingEffect=false; }
+            if (operation!==effect || machine!==prior || retainedEffectVerifier!==verify) {
+                // A verifier must be side-effect-free; never execute an old
+                // effect after reentrant state change.
+                blocked=true; return;
+            }
+            if (!ok) {
+                advance({type:"EFFECT_REFUSED",token:effect.token,session:effect.session,tree:effect.tree});
+                return;
+            }
+        }
         if (effect.type === "LISTEN") {
             pendingTranscript = "";
             if (!lockedInput || !lockedSpeech || lockedSpeech.busy

@@ -11,6 +11,9 @@ Rectangle {
 
     property var sessions: []
     property bool hostConnected: false
+    // Compact status-only mount: history remains in its authorized surface.
+    property bool statusOnly: false
+    property bool inventoryObserved: true
     // These read-only signals come from B0; they do not establish a chat host.
     property string treeKey: ""
     // Public display label only; never a member ID or authority.
@@ -23,7 +26,7 @@ Rectangle {
     signal sessionRequested(string sessionId, double revision)
     readonly property var matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
     function requestSession(id,revision) {
-        if(!enabled||!hostConnected||!selectionEnabled||!matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
+        if(statusOnly||!enabled||!hostConnected||!selectionEnabled||!matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
         sessionRequested(id,revision);return true;
     }
     // The host must already authorize owner and Tree scope. This is only
@@ -101,7 +104,8 @@ Rectangle {
             font.pixelSize: 9
             color: chatListRoot.inventoryStatus === "REACHABLE"
                    ? Colors.green : Colors.orange
-            text: chatListRoot.inventoryStatus === "REACHABLE"
+            text: !chatListRoot.inventoryObserved ? "OLLAMA // UNKNOWN"
+                : chatListRoot.inventoryStatus === "REACHABLE"
                 ? "OLLAMA // " + chatListRoot.discoveredModels + " FOUND"
                 : chatListRoot.inventoryStatus === "CHECKING"
                     ? "OLLAMA // SCANNING"
@@ -120,9 +124,10 @@ Rectangle {
             anchors.bottomMargin: 8
             font.pixelSize: 9
             color: Colors.cyan
-            text: chatListRoot.selectedModel
-                ? "MODEL // " + chatListRoot.selectedModel
-                : "MODEL // NOT SELECTED"
+            text: !chatListRoot.inventoryObserved ? "MODEL // UNKNOWN"
+                : chatListRoot.selectedModel
+                  ? "MODEL // " + chatListRoot.selectedModel
+                  : "MODEL // NOT SELECTED"
             elide: Text.ElideRight
             textFormat: Text.PlainText
             Accessible.ignored: !chatListRoot.enabled
@@ -142,7 +147,7 @@ Rectangle {
         anchors.bottomMargin: 10
         clip: true
         spacing: 7
-        model: chatListRoot.hostConnected ? chatListRoot.matchingSessions : []
+        model: !chatListRoot.statusOnly && chatListRoot.hostConnected ? chatListRoot.matchingSessions : []
         // Default Forest view remains read-only. Optional selection emits
         // only an intent to the authorized mounting host.
         delegate: Rectangle {
@@ -198,16 +203,17 @@ Rectangle {
         anchors.centerIn: activeChatList
         width: Math.max(1, activeChatList.width - 8)
         // Connectivity and an empty projection do not prove complete coverage.
-        text: chatListRoot.hostConnected
-            ? (chatListRoot.visibleSessions.length===0 ? "CHAT COVERAGE UNKNOWN" : "NO MATCHING CONVERSATIONS")
-            : "CHAT HOST OFFLINE"
+        text: chatListRoot.statusOnly ? "CONVERSATIONS // HISTORY"
+            : chatListRoot.hostConnected
+              ? (chatListRoot.visibleSessions.length===0 ? "CHAT COVERAGE UNKNOWN" : "NO MATCHING CONVERSATIONS")
+              : "CHAT HOST OFFLINE"
         Accessible.ignored: !chatListRoot.enabled || !visible
         color: Colors.orange
         font.pixelSize: 10
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         textFormat: Text.PlainText
-        visible: !chatListRoot.hostConnected || chatListRoot.matchingSessions.length === 0
+        visible: chatListRoot.statusOnly || !chatListRoot.hostConnected || chatListRoot.matchingSessions.length === 0
     }
 
     Rectangle {

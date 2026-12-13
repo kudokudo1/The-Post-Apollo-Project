@@ -28,6 +28,20 @@ Item {
     }
     // One mounting preference owner; all values are observation-only.
     property alias settingsPanel: settings
+    property var statusObservation:null
+    property bool statusRailOpen:false
+    readonly property bool statusRailWide:width>=700
+    readonly property bool statusRailVisible:visible&&surface==="CHAT"&&statusRailOpen
+    readonly property bool statusInventoryKnown:!!statusObservation
+        && ["NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE","STALE"].includes(statusObservation.inventoryStatus)
+        && Number.isSafeInteger(statusObservation.discoveredModels)
+        && statusObservation.discoveredModels>=0 && typeof statusObservation.selectedModel==="string"
+    function setStatusRail(open) {
+        if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===statusRailOpen)return false;
+        if(open&&modelPopupOpen)setModelPopup(false);
+        if(open&&coffeeExpanded)setCoffeeExpanded(false);
+        statusRailOpen=open;return true;
+    }
     property bool modelPopupOpen: false
     property bool coffeeExpanded:false
     readonly property string preferenceScope: surface==="CHAT"&&modelPopupOpen ? "MODELS"
@@ -35,6 +49,7 @@ Item {
     function setCoffeeExpanded(open) {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===coffeeExpanded)return false;
         if(open&&modelPopupOpen)setModelPopup(false);
+        if(open&&statusRailOpen)setStatusRail(false);
         retireSettingsObservation();
         coffeeExpanded=open;
         return true;
@@ -42,6 +57,7 @@ Item {
     function setModelPopup(open) {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===modelPopupOpen)return false;
         if(open&&coffeeExpanded)setCoffeeExpanded(false);
+        if(open&&statusRailOpen)setStatusRail(false);
         retireSettingsObservation();
         modelPopupOpen=open;return true;
     }
@@ -212,8 +228,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="CHAT"){retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
-    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="CHAT"){retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;statusRailOpen=false;}}
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;statusRailOpen=false;}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -318,30 +334,84 @@ Item {
     RowLayout {
         anchors.fill:parent
         spacing:8
-        ForestWidgets.ForestNavigationRail {
-            objectName:"cherryNavigationRail"
+        ColumnLayout {
+            id: identityAndModes
+            objectName:"cherryIdentityAndModes"
             Layout.preferredWidth:96
+            Layout.minimumWidth:96
+            Layout.maximumWidth:96
             Layout.alignment:Qt.AlignTop
-            compact:true
-            menuOpen:root.visible
-            entries:root.surfaces.map(mode=>({name:mode,role:"",
-                identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
-                spiritualIdleGlowColor:Shared.Colors.magenta,
-                gradientAccentColor:"#EE76B2",gradientTopRight:false}))
-            selectedIndex:root.surfaces.indexOf(root.surface)
-            onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
+            spacing:7
+            ForestWidgets.ForestNavigationRail {
+                id:identityRail
+                objectName:"cherryIdentityRail"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                narrowIdentity:true
+                menuOpen:root.visible
+                // Same approved Tree artwork and idle identity as ForestW.
+                entries:[{name:"CHERRY",role:"GENERAL //\nASSISTANT",
+                    iconPath:"../assets/forest/cherry-outline.svg",
+                    hoverIconPath:"../assets/forest/cherry-hover-orange.svg",
+                    openIconPath:"../assets/forest/cherry-open-magenta.svg",
+                    identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                    spiritualIdleGlowColor:Shared.Colors.magenta,
+                    gradientAccentColor:"#EE76B2",gradientTopRight:false}]
+                selectedIndex:-1
+                // Fixed Tree: return to its CHAT surface, never change session ownership.
+                onSelectionRequested:index=>{if(index===0)root.selectSurface("CHAT");}
+            }
+            ForestWidgets.ForestNavigationRail {
+                objectName:"cherryNavigationRail"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                compactModeHeight:Math.max(24,Math.min(34,Math.floor((root.height-identityRail.height-28)/4)))
+                compact:true
+                menuOpen:root.visible
+                entries:root.surfaces.map(mode=>({name:mode,role:"",
+                    identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                    spiritualIdleGlowColor:Shared.Colors.magenta,
+                    gradientAccentColor:"#EE76B2",gradientTopRight:false}))
+                selectedIndex:root.surfaces.indexOf(root.surface)
+                onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
+            }
+        }
+        Item {
+            id:wideStatusHost
+            objectName:"cherryWideStatusHost"
+            visible:root.statusRailVisible&&root.statusRailWide
+            Layout.preferredWidth:164
+            Layout.minimumWidth:164
+            Layout.maximumWidth:164
+            Layout.fillHeight:true
         }
         ColumnLayout {
             id:contentColumn
             Layout.fillWidth:true
             Layout.fillHeight:true
             spacing:root.localTransportVisible?4:6
-            ForestWidgets.ForestConversationHeading {
-                objectName:"cherryConversationHeading"
+            RowLayout {
+                id:headingRow
                 Layout.fillWidth:true
                 Layout.preferredHeight:27
-                menuOpen:root.visible
-                surfaceLabel:root.surface
+                spacing:4
+                ForestWidgets.ForestConversationHeading {
+                    objectName:"cherryConversationHeading"
+                    Layout.fillWidth:true
+                    Layout.preferredHeight:27
+                    menuOpen:root.visible
+                    surfaceLabel:root.surface
+                }
+                Shared.ActionButton {
+                    objectName:"cherryStatusToggle"
+                    visible:root.surface==="CHAT"
+                    Layout.preferredWidth:54
+                    Layout.preferredHeight:24
+                    label:root.statusRailOpen?"CLOSE":"STATUS"
+                    accentColor:root.statusRailOpen?Shared.Colors.red:Shared.Colors.cyan
+                    Accessible.name:root.statusRailOpen?"Close middle status column":"Open middle status column"
+                    onLeftClicked:root.setStatusRail(!root.statusRailOpen)
+                }
             }
             SharedConversationClient {
                 id:conversation
@@ -641,6 +711,36 @@ Item {
             Layout.fillHeight:true
             visible:root.surface==="CHAT"
         }
+    }
+    // One actual Forest middle rail. Narrow chassis uses a feed overlay
+    // instead of reducing composer width; wide chassis uses a middle column.
+    Item {
+        id:compactStatusHost
+        objectName:"cherryCompactStatusHost"
+        visible:root.statusRailVisible&&!root.statusRailWide
+        z:18
+        x:contentColumn.x
+        y:contentColumn.y+conversation.y
+        width:Math.min(164,contentColumn.width)
+        height:conversation.height
+        clip:true
+        MouseArea {anchors.fill:parent;acceptedButtons:Qt.AllButtons;onWheel:wheel=>wheel.accepted=true}
+    }
+    ForestWidgets.ForestChatList {
+        id:middleStatus
+        objectName:"cherryMiddleStatus"
+        parent:root.statusRailWide?wideStatusHost:compactStatusHost
+        anchors.fill:parent
+        visible:root.statusRailVisible
+        statusOnly:true
+        treeKey:"CHERRY"
+        treeName:"CHERRY"
+        hostConnected:false
+        selectionEnabled:false
+        inventoryObserved:root.statusInventoryKnown
+        inventoryStatus:root.statusInventoryKnown?root.statusObservation.inventoryStatus:"NOT_CHECKED"
+        discoveredModels:root.statusInventoryKnown?root.statusObservation.discoveredModels:0
+        selectedModel:root.statusInventoryKnown?root.statusObservation.selectedModel:""
     }
     // Overlay stays in the existing CHAT workspace, above the composer.
     // It neither switches mode nor changes conversation/audio custody.

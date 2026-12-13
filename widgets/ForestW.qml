@@ -225,6 +225,15 @@ PanelWindow {
         preferenceKeys, selectedTreeEquipment, selectedTreeReasoningSteps, cherrySpokenReplies)
     readonly property bool preferenceDirty: preferenceStore.committed
         ? !Preferences.same(currentPreferences, preferenceStore.committed.trees) : false
+    // Read-only middle-column data from the original inventory and exact
+    // Cherry equipment, not the currently selected Tree in full Forest.
+    readonly property var cherryStatusObservation: fixtureOnly ? null : Object.freeze({
+        inventoryStatus:localInventory.status,
+        discoveredModels:localInventory.modelCount,
+        selectedModel:ModelFormPolicy.selectedModel(
+            currentPreferences ? currentPreferences.CHERRY : null,
+            localInventory.status,localInventory.models)
+    })
     // Shared local preference owner. No second store or runtime grant.
     readonly property var cherryPreferenceObservation: CherryPreferences.observe(
         Preferences, ModelFormPolicy, currentPreferences, preferenceStore.committed,

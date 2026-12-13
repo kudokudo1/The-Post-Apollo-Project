@@ -134,7 +134,30 @@ ShellRoot {
             const settings=compact.settingsPanel;
             root.check(compact.selectSurface("SETTINGS")&&!modelMenu.visible&&!compact.preferenceScope
                 &&!settings.visible&&!settings.captureVoiceEngine(),"settings empty");
-            root.check(compact.selectSurface("CHAT"),"return to chat");
+            const identity=root.findItem(compact,"cherryIdentityRail");
+            const tree=root.findItem(compact,"forestNarrowTreeButton");
+            const glyph=root.findItem(compact,"forestNarrowTreeGlyph");
+            const rail=root.findItem(compact,"cherryIdentityAndModes");
+            root.check(!!identity&&!!tree&&!!glyph&&!!rail&&identity.narrowIdentity,"shared original Tree mounted");
+            if(tree&&glyph&&rail){
+                root.check(Math.abs(tree.width-96)<1&&tree.height===78&&glyph.visible
+                    &&rail.height<=compact.height,"Tree geometry "+tree.width+"x"+tree.height+" rail "+rail.height+"/"+compact.height+" glyph "+glyph.visible);
+                const asset=tree.open||tree.pressed?"cherry-open-magenta.svg":tree.hovered?"cherry-hover-orange.svg":"cherry-outline.svg";
+                root.check(String(glyph.source).endsWith("/"+asset),"Tree state SVG "+String(glyph.source));
+            }
+            if(identity)identity.selectionRequested(0);
+            root.check(compact.surface==="CHAT","Tree button returns to CHAT");
+            const status=root.findItem(compact,"cherryMiddleStatus");
+            root.check(!!status&&!status.visible&&compact.setStatusRail(true)
+                &&status.visible&&status.statusOnly&&!status.inventoryObserved
+                &&!status.selectionEnabled&&!compact.statusRailWide,"compact status opens without invented inventory or session grant");
+            compact.statusObservation=Object.freeze({inventoryStatus:"REACHABLE",discoveredModels:2,selectedModel:"fixture:local"});
+            root.check(status.inventoryObserved&&status.discoveredModels===2&&status.selectedModel==="fixture:local"
+                &&!status.requestSession("unknown",1),"actual supplied status only");
+            compact.statusObservation=null;
+            root.check(!status.inventoryObserved&&status.selectedModel==="","source loss clears status");
+            root.check(compact.selectSurface("VOICE")&&!status.visible&&!compact.statusRailOpen
+                &&compact.selectSurface("CHAT"),"VOICE preserves full width, status closes on departure");
             const coffee=root.findItem(compact,"cherryReasoningRail");
             const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");

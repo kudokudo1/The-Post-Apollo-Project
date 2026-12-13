@@ -22,6 +22,35 @@ def frame(seq, op, data):
 
 
 class RealStdioTests(unittest.TestCase):
+    def test_cumulative_budget_uses_original_wire_and_clock(self):
+        from unittest.mock import patch
+        from real_local_runtime_stdio import Pipe, TOTAL_CAP, ACTIONS
+        # Exercise the actual accounting methods without altering process FDs.
+        with patch("real_local_runtime_stdio.os.set_blocking"), \
+             patch("real_local_runtime_stdio.time.monotonic", return_value=100.0) as clock:
+            pipe = Pipe()
+            pipe.charge(160)
+            pipe.begin_action(1)
+            remaining = pipe.remaining_budget()
+            self.assertEqual(remaining, {"bytes": TOTAL_CAP-160,
+                                        "actions": ACTIONS-1, "milliseconds": 180000})
+            cleanup = {"bytes": 1024, "actions": 4, "milliseconds": 10000}
+            turn = {k: remaining[k]-cleanup[k] for k in remaining}
+            self.assertTrue(pipe.fits_continuation_budget(turn, cleanup))
+            for k in turn:
+                self.assertFalse(pipe.fits_continuation_budget(
+                    {**turn, k: turn[k]+1}, cleanup))
+            self.assertFalse(pipe.fits_continuation_budget({**turn, "bytes": True}, cleanup))
+            self.assertFalse(pipe.fits_continuation_budget(turn, {**cleanup, "bytes": 0}))
+            pipe.charge(1)
+            pipe.begin_action(2)
+            self.assertFalse(pipe.fits_continuation_budget(turn, cleanup))
+            with self.assertRaises(Refusal):
+                pipe.begin_action(2)
+            clock.return_value = 280.0
+            self.assertIsNone(pipe.remaining_budget())
+            self.assertFalse(pipe.fits_continuation_budget(turn, cleanup))
+
     def test_codec_refuses_before_dispatch(self):
         for raw in (
             b'{"seq":1,"seq":1,"op":"OBSERVE","data":{"epoch":1}}\n',

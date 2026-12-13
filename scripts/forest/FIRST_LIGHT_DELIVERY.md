@@ -338,3 +338,31 @@ a native reopen implementation.
 The manifest diagnostic is still outstanding. This supplement does
 not resolve it, authorize retrieval, or implement continuous native
 inference. Existing R7 persistence tests only establish local evidence.
+
+
+### R8b // Cumulative accounting foundation (Nurse #7670758646)
+
+The existing parent controller and child Pipe now expose internal
+remaining byte/action/millisecond capacity and an arithmetic fit check
+for an entire turn AND nonzero terminal/cleanup allocation. Parent
+counts actual ASCII frame bytes and original sequence, samples its
+existing monotonic clock; child counts actual read/write bytes and
+charges each validated command once before dispatch. No per-turn reset,
+no new wire fields or QML controls. A parent with pending work, END or
+fault cannot offer a remaining-budget snapshot. Both checks are
+necessary arithmetic only, not reservation/admission or settlement.
+
+Before connecting this to an admitted successor, freeze the versioned
+wire profile and independent provider deadline. In particular B2's
+current 120s default is too large to guarantee two full turns plus
+cleanup within the existing 180s child lifetime. A shorter independently
+enforced original transport deadline and separate provider-lifetime
+budget must be selected and reviewed; do not silently shrink cleanup.
+For 64 DELTAs there are at most 68 normal R3 events (REQUESTED,
+RESERVED, STARTED, 64 DELTA, COMMITTED), but actual successor framing,
+settlement exchanges, pending polls and fault cleanup require their own
+bounds. No final turn/cleanup allocation is selected in this slice.
+The future admission path must reserve that exact reviewed allocation
+against both actual counters before append or POST and keep it
+non-renewable. An arithmetic fit result is never a positive grant.
+v1 remains one-shot and held; no simulated settlement or native use.

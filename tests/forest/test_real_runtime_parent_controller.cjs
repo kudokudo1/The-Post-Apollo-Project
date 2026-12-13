@@ -267,4 +267,30 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     f.elapse(180000);assert.equal(f.c.exit(0,true),false);
     assert.equal(f.c.retirement(),null);
 }
-console.log("29 Runtime parent controller cases PASS");
+{
+    const f=fixture();
+    const before=f.c.remainingBudget();
+    assert.equal(before.bytes,512000-f.c.state().bytes);
+    assert.equal(before.actions,1023);
+    const cleanup={bytes:1024,actions:4,milliseconds:10000};
+    const turn={bytes:before.bytes-cleanup.bytes,actions:before.actions-cleanup.actions,
+        milliseconds:before.milliseconds-cleanup.milliseconds};
+    assert.equal(f.c.fitsContinuationBudget(turn,cleanup),true);
+    for(const key of ["bytes","actions","milliseconds"]){
+        assert.equal(f.c.fitsContinuationBudget({...turn,[key]:turn[key]+1},cleanup),false);
+    }
+    assert.equal(f.c.fitsContinuationBudget({...turn,bytes:true},cleanup),false);
+    assert.equal(f.c.fitsContinuationBudget(turn,{...cleanup,bytes:0}),false);
+    f.elapse(1);
+    assert.equal(f.c.fitsContinuationBudget(turn,cleanup),false);
+    assert.equal(f.c.observe(1),"PENDING");
+    assert.equal(f.c.remainingBudget(),null);
+    f.reply(true);
+    const after=f.c.remainingBudget();
+    assert.ok(after.bytes<before.bytes);
+    assert.equal(after.actions,before.actions-1);
+    assert.ok(after.milliseconds<before.milliseconds);
+    assert.equal(f.c.end(),true);
+    assert.equal(f.c.remainingBudget(),null);
+}
+console.log("30 Runtime parent controller cases PASS");

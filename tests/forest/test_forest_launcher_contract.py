@@ -141,6 +141,13 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("entries: root.treeSlots", view)
         self.assertIn("selectedIndex: root.selectedTreeIndex", view)
         self.assertIn("onSelectionRequested: index => root.selectedTreeIndex = index", view)
+        cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
+        self.assertIn("ForestWidgets.ForestNavigationRail {", cherry)
+        self.assertIn("compact:true", cherry)
+        self.assertIn("selectedIndex:root.surfaces.indexOf(root.surface)", cherry)
+        self.assertIn("onSelectionRequested:index=>root.selectSurface(root.surfaces[index])", cherry)
+        self.assertIn("visible: !nav.compact", nav)
+        self.assertIn("enabled: !nav.compact", nav)
         view += "\n" + nav
         self.assertIn('iconPath: "../assets/forest/cherry-outline.svg"', view)
         self.assertIn('iconPath: "../assets/forest/maple-outline.svg"', view)

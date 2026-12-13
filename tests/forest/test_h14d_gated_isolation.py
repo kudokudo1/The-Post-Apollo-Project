@@ -171,5 +171,46 @@ class IsolationTests(unittest.TestCase):
                     spirit._read_device_program(7, stack)
 
 
+    def test_device_profile_requires_exact_headless_rules(self):
+        import struct
+        # Independent fixture in the selected systemd v255 instruction
+        # grammar; this is never loaded into the kernel.
+        words = [
+            (0x61, 0x12, 0, 0), (0x54, 2, 0, 65535),
+            (0x61, 0x13, 0, 0), (0x74, 3, 0, 16),
+            (0x61, 0x14, 4, 0), (0x61, 0x15, 8, 0),
+        ]
+        for minor, jump in zip((9, 3, 8, 5, 7), (30, 23, 16, 9, 2)):
+            words.extend((
+                (0xbc, 0x31, 0, 0), (0x54, 1, 0, 6),
+                (0x5d, 0x31, 4, 0), (0x55, 2, 3, 2),
+                (0x55, 4, 2, 1), (0x55, 5, 1, minor),
+                (0x05, 0, jump, 0),
+            ))
+        words.extend(((0xb7, 0, 0, 0), (0x05, 0, 1, 0),
+                      (0xb7, 0, 0, 1), (0x95, 0, 0, 0)))
+        pack = lambda entries: b"".join(struct.pack("<BBhi", *v) for v in entries)
+        valid = pack(words)
+        spirit._verify_headless_device_program(valid)
+        # Device type, GPU major, mknod, duplicate, broader jump,
+        # changed default, arbitrary instruction and truncated program.
+        for index, replacement in (
+                (9, (0x55, 2, 3, 1)),
+                (10, (0x55, 4, 2, 226)),
+                (7, (0x54, 1, 0, 7)),
+                (18, (0x55, 5, 1, 9)),
+                (12, (0x05, 0, 31, 0)),
+                (41, (0xb7, 0, 0, 1)),
+                (0, (0x85, 0, 0, 1)),
+        ):
+            changed = words.copy()
+            changed[index] = replacement
+            with self.subTest(index=index), self.assertRaises(Hold):
+                spirit._verify_headless_device_program(pack(changed))
+        for bad in (valid[:-8], valid+b"\0", valid+b"\0"*8, b""):
+            with self.assertRaises(Hold):
+                spirit._verify_headless_device_program(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -72,8 +72,35 @@ ShellRoot {
                 if(fixture.phase===25){
                     if(!compact.settingsPanel.ready)return;
                     fixture.check(!compact.settingsPanel.spokenReplies,"default spoken replies off");
+                    const before=forest.cherryPreferenceObservation;
+                    fixture.check(!forest.verifyCherrySpokenReplyPreference(before,before.revision,()=>true),"off suppresses playback preference");
                     fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true),"explicit spoken preference routed");
                     fixture.check(!compact.inputReady&&compact.allowedActions.length===0,"preference is not audio grant");
+                    fixture.phase=26;return;
+                }
+                if(fixture.phase===26){
+                    if(!compact.settingsPanel.ready)return;
+                    const current=forest.cherryPreferenceObservation;
+                    fixture.check(compact.selectSurface("CHAT"),"leave settings for read-only check");
+                    const verify=(o,r,t)=>o===current&&r===current.revision&&t==="CHERRY"&&compact.surface==="CHAT";
+                    fixture.check(forest.verifyCherrySpokenReplyPreference(current,current.revision,verify),"exact current choice outside SETTINGS");
+                    fixture.check(!forest.verifyCherrySpokenReplyPreference({...current},current.revision,verify)
+                        && !forest.verifyCherrySpokenReplyPreference(current,current.revision+1,verify)
+                        && !forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>false)
+                        && !forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>1)
+                        && !forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>{throw Error("revoked");}),
+                        "copied stale denied nonboolean and throwing verifier refused");
+                    fixture.check(!forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>{
+                        forest.cherrySpokenReplies=false;return true;
+                    }),"reentrant preference revocation refused");
+                    fixture.check(!forest.verifyCherrySpokenReplyPreference(current,current.revision,()=>true),"old observation refused");
+                    fixture.check(compact.selectSurface("SETTINGS"),"return to settings");
+                    fixture.phase=27;return;
+                }
+                if(fixture.phase===27){
+                    if(!compact.settingsPanel.ready)return;
+                    fixture.check(!compact.settingsPanel.spokenReplies,"revoked choice visible");
+                    fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true),"explicitly restore chosen preference");
                     fixture.phase=3;return;
                 }
                 if(fixture.phase===3){

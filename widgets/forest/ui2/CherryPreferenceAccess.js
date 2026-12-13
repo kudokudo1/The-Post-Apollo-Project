@@ -23,6 +23,14 @@ function observe(P,F,trees,committed,status,busy,inventoryStatus,models,scanning
         inventoryStatus:reachable?"REACHABLE":"NOT_CHECKED",
         models:Object.freeze(names),actions:Object.freeze(actions)});
 }
+// Read-only playback preference predicate. This is not a mutation grant,
+// reply receipt, lease verification or audio authorization.
+function spokenReplyCurrent(current,observation,revision,storeReady) {
+    return storeReady===true && !!current && current===observation
+        && Number.isSafeInteger(revision) && revision>=0 && current.revision===revision
+        && !!current.trees && !!current.trees.CHERRY
+        && current.trees.CHERRY.spokenReplies===true;
+}
 function plan(P,F,current,observation,revision,action,value) {
     if (!current || current!==observation || revision!==current.revision
             || current.actions.indexOf(action)<0) return null;

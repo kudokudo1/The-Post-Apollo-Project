@@ -229,6 +229,22 @@ PanelWindow {
         Preferences, ModelFormPolicy, currentPreferences, preferenceStore.committed,
         preferenceStore.status, preferenceStore.busy, localInventory.status,
         localInventory.models, localInventory.scanning, fixtureOnly)
+    // Independent read-only preference check for an already authorized
+    // playback recipient. No SETTINGS surface or mutation action required.
+    function verifyCherrySpokenReplyPreference(observation, revision, verifyRecipient) {
+        function current() {
+            return CherryPreferences.spokenReplyCurrent(root.cherryPreferenceObservation,
+                observation, revision, !root.fixtureOnly && preferenceStore.status==="READY"
+                && !preferenceStore.busy && !!preferenceStore.committed
+                && preferenceStore.committed.revision===revision);
+        }
+        if (typeof verifyRecipient!=="function" || !current()) return false;
+        let allowed=false;
+        try { allowed=verifyRecipient(observation, revision, "CHERRY")===true; }
+        catch (_) {}
+        // The independent verifier can revoke or replace the observation.
+        return allowed && current();
+    }
     function verifyCherryPreference(observation, revision, tree, action, verifyRecipient) {
         if (tree !== "CHERRY" || !observation || observation !== cherryPreferenceObservation
                 || revision !== observation.revision || observation.actions.indexOf(action) < 0

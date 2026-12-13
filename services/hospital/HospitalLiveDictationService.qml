@@ -244,8 +244,10 @@ Scope {
             // Give Python a chance to terminate *both* its PipeWire recorder
             // and the currently running Whisper process before hard teardown.
             liveProcess.write("CANCEL\n");
-            cancelWatchdog.restart();
         }
+        // The supervisor owns graceful cancellation and bounded descendant reap.
+        // Even a launch/cancel race must retain custody until exit evidence.
+        cancelWatchdog.restart();
         return true;
     }
 
@@ -377,10 +379,10 @@ Scope {
     }
     Timer {
         id: cancelWatchdog
-        interval: 1800
+        interval: 8000
         repeat: false
         onTriggered: {
-            // Emergency fallback if a child refuses graceful cancellation.
+            // Last-resort supervisor failure; missing retirement receipt holds custody.
             if (liveProcess.running)
                 liveProcess.running = false;
         }
@@ -396,6 +398,10 @@ Scope {
     Process {
         id: liveProcess
         stdinEnabled: true
+        onRunningChanged: {
+            if (running && root.workerPending && root.wasCancelled)
+                write("CANCEL\n");
+        }
         stdout: SplitParser {
             onRead: function(data) {
                 root.acceptPacket(String(data || ""));
@@ -415,7 +421,7 @@ Scope {
             const completed=!canceled && root.doneSeen && Number(code)===0;
             // Only a clean supervisor exit AND its kernel no-child witness
             // can release original custody. Logical completion is insufficient.
-            if (!root.retirementSeen || Number(status)!==0) {
+            if (!root.retirementSeen || Number(status)!==0 || Number(code)===75) {
                 root.retirementUnknown=true;
                 root.voiceState="stopping";
                 root.lastError="MICROPHONE // CUSTODY UNKNOWN";

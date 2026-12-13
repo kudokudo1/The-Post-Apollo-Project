@@ -46,3 +46,49 @@ class ResultTests(unittest.TestCase):
                 os.ftruncate(fd,0)
         finally:
             os.close(fd)
+
+    def test_retired_payload_requires_original_grant_and_matching_attempt(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from first_light_supervisor_r17 import OriginalAdmissionExchange
+        value = self.value()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = root / r.NAME
+            record.write_bytes(r._encode(value))
+            record.chmod(0o600)
+            scratch = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                # Synthetic lifecycle/authority only. The actual directory
+                # and file checks operate on a real disposable filesystem.
+                inner = object()
+                outer = Mock()
+                outer.retirement_empty.return_value = True
+                trial = r.PreparedTrial(outer, inner, -1)
+                exchange = object.__new__(OriginalAdmissionExchange)
+                exchange.original = SimpleNamespace(status=0, phase="REAPED",
+                    inner=inner, _owner=lambda: None)
+                exchange.uid, exchange.gid = os.getuid(), os.getgid()
+                exchange.token = bytes.fromhex("a"*32)
+                exchange._post = (bytes.fromhex("b"*32), bytes.fromhex("c"*32))
+                exchange._state = "GRANTED"
+                audit = {"status":"RESOURCE_ENVELOPE_OBSERVED",
+                         "accounting_scope":"RETAINED_OUTER"}
+                with patch.object(r.os, "geteuid", return_value=0):
+                    self.assertEqual(r.read_retired_payload(exchange,trial,scratch,audit),value)
+                    exchange._state = "POST_RECEIVED"
+                    with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):
+                        r.read_retired_payload(exchange,trial,scratch,audit)
+                    exchange._state = "GRANTED"
+                    exchange._post = (bytes.fromhex("b"*32), bytes.fromhex("f"*32))
+                    with self.assertRaisesRegex(ValueError,"R23_RESULT_ORIGINAL"):
+                        r.read_retired_payload(exchange,trial,scratch,audit)
+                    exchange._post = (bytes.fromhex("b"*32), bytes.fromhex("c"*32))
+                    record.unlink()
+                    record.symlink_to("/dev/null")
+                    with self.assertRaises(OSError):
+                        r.read_retired_payload(exchange,trial,scratch,audit)
+            finally:
+                os.close(scratch)

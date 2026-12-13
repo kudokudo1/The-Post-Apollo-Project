@@ -2356,7 +2356,7 @@ PanelWindow {
                 anchors.rightMargin: 4
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 13
-                height: 40
+                height: Math.max(40, Math.min(100, forestPromptInput.implicitHeight + 8))
 
                 // Local-only, unsubmitted draft. No provider/session/transport
                 // ownership has been authorized; SEND and voice remain gated.
@@ -2383,44 +2383,68 @@ PanelWindow {
                         enabled: root.menuOpen
                     }
 
-                    TextInput {
-                        id: forestPromptInput
-                        onTextChanged: root.localDraftRevision += 1
-                        objectName: "forestPromptInput"
+                    Flickable {
+                        id: forestDraftScroll
                         anchors.left: parent.left
                         anchors.leftMargin: 11
                         anchors.right: voiceToTextButton.left
                         anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: parent.height - 8
-                        verticalAlignment: TextInput.AlignVCenter
-                        enabled: root.menuOpen
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.topMargin: 4
+                        anchors.bottomMargin: 4
                         clip: true
-                        selectByMouse: true
-                        font.family: "GohuFont 11 Nerd Font Mono"
-                        font.pixelSize: 16
-                        color: Colors.magenta
-                        selectionColor: Colors.magenta
-                        selectedTextColor: Colors.black
-                        // Qt automatically aligns custom cursor height and
-                        // position to cursorRectangle. Increasing the font
-                        // enlarges its height; make its orange stroke 3px.
-                        cursorDelegate: Rectangle {
-                            width: 3
-                            color: Colors.orange
+                        contentWidth: width
+                        contentHeight: Math.max(height, forestPromptInput.implicitHeight)
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+                        function revealCursor() {
+                            const r = forestPromptInput.cursorRectangle;
+                            let y = contentY;
+                            if (r.y < y) y = r.y;
+                            else if (r.y + r.height > y + height) y = r.y + r.height - height;
+                            contentY = Math.max(0, Math.min(y, Math.max(0, contentHeight - height)));
                         }
-                        Accessible.name: "Forest local draft text input"
-                        Accessible.description: root.fixtureOnly
-                            ? "In-memory draft only. TEST uses a fixed public prompt, not this draft."
-                            : root.localViewWanted ? "Local draft. SEND requires independent Runtime acceptance."
-                            : "In-memory draft only. SEND is locked until a trusted Forest chat host is connected."
-                        // Intentionally no onAccepted / transport / history.
+                        onContentHeightChanged: revealCursor()
+                        onHeightChanged: revealCursor()
+                        TextEdit {
+                            id: forestPromptInput
+                            onTextChanged: root.localDraftRevision += 1
+                            objectName: "forestPromptInput"
+                            width: forestDraftScroll.width
+                            height: Math.max(forestDraftScroll.height, implicitHeight)
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.Wrap
+                            verticalAlignment: TextEdit.AlignTop
+                            enabled: root.menuOpen
+                            clip: true
+                            selectByMouse: true
+                            font.family: "GohuFont 11 Nerd Font Mono"
+                            font.pixelSize: 16
+                            color: Colors.magenta
+                            selectionColor: Colors.magenta
+                            selectedTextColor: Colors.black
+                            cursorVisible: activeFocus
+                            cursorDelegate: Item { width: 0; height: 0; visible: false }
+                            onCursorRectangleChanged: if (activeFocus) forestDraftScroll.revealCursor()
+                            onActiveFocusChanged: if (activeFocus) forestDraftScroll.revealCursor()
+                            Accessible.name: "Forest local draft text input"
+                            Accessible.description: root.fixtureOnly
+                                ? "In-memory draft only. TEST uses a fixed public prompt, not this draft."
+                                : root.localViewWanted ? "Local draft. SEND requires independent Runtime acceptance."
+                                : "In-memory draft only. SEND is locked until a trusted Forest chat host is connected."
+                            // Intentionally no onAccepted / transport / history.
+                        }
+                        AnimatedTextCursor {
+                            input: forestPromptInput
+                            multiline: true
+                        }
                     }
                     GohuText {
-                        anchors.left: forestPromptInput.left
-                        anchors.right: forestPromptInput.right
-                        anchors.verticalCenter: forestPromptInput.verticalCenter
-                        height: forestPromptInput.height
+                        anchors.left: forestDraftScroll.left
+                        anchors.right: forestDraftScroll.right
+                        anchors.verticalCenter: forestDraftScroll.verticalCenter
+                        height: forestDraftScroll.height
                         verticalAlignment: Text.AlignVCenter
                         visible: forestPromptInput.text.length === 0
                                  && !forestPromptInput.activeFocus
@@ -2444,10 +2468,10 @@ PanelWindow {
                         objectName: "forestVoiceButton"
                         anchors.right: modelPickerButton.left
                         anchors.rightMargin: 4
-                        anchors.top: parent.top
-                        anchors.topMargin: 4
+
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
+                        height: 32
                         width: Math.max(28, Math.min(34,
                             Math.round(sendGate.width * 0.16)))
                         idleAccent: Colors.omnitrix
@@ -2478,10 +2502,10 @@ PanelWindow {
                         id: modelPickerButton
                         anchors.right: parent.right
                         anchors.rightMargin: 4
-                        anchors.top: parent.top
-                        anchors.topMargin: 4
+
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
+                        height: 32
                         width: 39
                         radius: 0
                         acceptedButtons: Qt.LeftButton
@@ -2556,8 +2580,9 @@ PanelWindow {
                     id: forestAskSendButton
                     objectName: "forestSendButton"
                     anchors.right: parent.right
-                    anchors.top: parent.top
+
                     anchors.bottom: parent.bottom
+                    height: 40
                     width: Math.max(54, Math.min(86,
                         Math.round(promptRow.width * 0.21)))
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable

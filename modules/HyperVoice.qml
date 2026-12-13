@@ -5,12 +5,22 @@ import "../components"
 import "../widgets/FinanceChassisPolicy.js" as ChassisPolicy
 import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 import "../services/speech" as Speech
+import "../widgets/forest/ui2" as ForestUI
 
 // Cherry is a new utility next to Power, not a replacement for Forest's tree.
 Scope {
     id: root
     property alias screen: dockWindow.screen
     property bool menuOpen: false
+    // Held desktop presentation only. No normal dock/startup path selects it.
+    property bool heldCompactPreview: false
+    function selectHeldCompactPreview(enabled) {
+        if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
+                || voiceSession.blocked || voiceInput.busy || reviewedTranscript
+                || speech.busy || speech.workerOutstanding || speech.retirementUnknown) return false;
+        heldCompactPreview = enabled;
+        return true;
+    }
     // No default recorder. Only an admitted host may provide this broker.
     property var microphoneHost: null
     property string reviewedTranscript: ""
@@ -20,7 +30,7 @@ Scope {
     property var voiceOwner: null
     readonly property bool voiceHostReady: voiceConversationHost !== null
         && voiceConversationHost.ready === true
-    readonly property bool talkAvailable: menuOpen && voiceHostReady && !voiceSession.active
+    readonly property bool talkAvailable: menuOpen && !heldCompactPreview && voiceHostReady && !voiceSession.active
         && !voiceSession.blocked && voiceInput.available && !reviewedTranscript
         && !speech.busy && !speech.retirementUnknown
         && (!speech.workerOutstanding || speech.warm)
@@ -324,10 +334,31 @@ Scope {
             onManagedGeometrySaveRequested: replaceOtherOutput => root.saveGeometry(replaceOtherOutput)
             onManagedCloseRequested: root.requestClose(true)
             managedBodyItem: cherryBody
-            Column {
+            Item {
                 id: cherryBody
                 parent: panel.managedBodyHost
                 anchors.fill: parent
+                // Preserve the existing reader and its editor state. The
+                // alternate surface is only a held visual mount; no grants.
+                Loader {
+                    id: compactPreviewLoader
+                    anchors.fill: parent
+                    active: root.heldCompactPreview && root.menuOpen
+                    visible: active
+                    sourceComponent: Component {
+                        ForestUI.CherryCompactSurface {
+                            objectName: "cherryHeldCompactPreview"
+                            inputReady: false
+                            viewLease: null
+                            allowedActions: []
+                        }
+                    }
+                }
+                Column {
+                id: legacyReaderBody
+                anchors.fill: parent
+                visible: !root.heldCompactPreview
+                enabled: !root.heldCompactPreview
                 spacing: 8
 
                 Row {
@@ -541,6 +572,7 @@ Scope {
                         : speech.busy ? Colors.orange : Colors.cyan
                     font.pixelSize: 12
                     elide: Text.ElideRight
+                }
                 }
             }
         }

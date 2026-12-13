@@ -1,0 +1,23 @@
+name: Cherry desktop held preview
+on:
+  pull_request:
+    paths:
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/test_cherry_desktop_held_preview.py'
+      - '.github/workflows/cherry-desktop-held-preview.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/test_cherry_desktop_held_preview.py'
+      - '.github/workflows/cherry-desktop-held-preview.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/components/test_cherry_desktop_held_preview.py

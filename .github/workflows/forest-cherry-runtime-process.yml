@@ -65,4 +65,5 @@ jobs:
           test "$(rg -c 'CHERRY_RUNTIME_PROCESS_PASS' "$work/log")" -eq 1
           test "$(rg -c 'CHERRY_SHARED_REAL_HELD_PASS' "$work/log")" -eq 1
           test "$(rg -c 'CHERRY_SHARED_OWNER_END_PASS' "$work/log")" -eq 1
+          test "$(rg -c 'CHERRY_RUNTIME_V2_HELD_PASS' "$work/log")" -eq 1
           test -z "$(find "$work/scene/private" -mindepth 1 -print -quit)"

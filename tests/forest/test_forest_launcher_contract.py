@@ -38,11 +38,17 @@ class ForestLauncherContract(unittest.TestCase):
         import re
         local_closes = re.findall(r"CrossCloseButton\s*\{\s*id:\s*(\w+)([^{}]*)\}", text)
         self.assertEqual([name for name, _ in local_closes],
-                         ["closeModelPopupButton", "diagnosticsClose", "workshopClose"])
+                         ["closeModelPopupButton", "diagnosticsClose"])
         for (_, block), state in zip(local_closes,
-                                     ("modelPopupOpen", "diagnosticsOpen", "workshopOpen")):
+                                     ("modelPopupOpen", "diagnosticsOpen")):
             self.assertIn("onCloseRequested: root." + state + " = false", block)
             self.assertNotIn("root.menuOpen", block)
+        workshop = (ROOT / "widgets/ForestWorkshopMenu.qml").read_text()
+        self.assertIn("ForestWorkshopMenu {", text)
+        self.assertIn("ForestWorkshopButton {", text)
+        self.assertIn("onCloseRequested: root.workshopOpen = false", text)
+        self.assertIn("id: workshopClose", workshop)
+        self.assertIn("onCloseRequested: menu.closeRequested()", workshop)
 
     def test_no_active_ai_or_host_mutation_in_scaffold(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()

@@ -22,6 +22,8 @@ Item {
     property int originalPid: 0
     property bool started: false
     property bool retiring: false
+    readonly property bool ending: shutdownState.requested
+    QtObject { id: shutdownState; property bool requested: false }
     property bool exitSeen: false
     property bool killSent: false
     signal observed(var epoch, var result)
@@ -62,8 +64,10 @@ Item {
                     root.controller.fail(); return;
                 }
                 identityState.value = identity;
-                root.outcome = "RUNNING";
-                root.ready = true;
+                if (!root.ending) {
+                    root.outcome = "RUNNING";
+                    root.ready = true;
+                }
             },
             observed: function(e,r) { root.observed(e,r); },
             submissionFinished: function(e,r) { root.submissionFinished(e,r); },
@@ -83,8 +87,16 @@ Item {
     function stop(correlation) { return controller ? controller.stop(correlation) : false; }
     function withdraw(correlation) { return controller ? controller.withdraw(correlation) : false; }
     function end() {
-        // Explicit owner shutdown. No claim of native provider settlement.
-        if (controller && !exitSeen) controller.fail();
+        // Normal owner shutdown is distinct from a protocol/process fault.
+        // Retain the exact child and deadline until original close and reap.
+        if (!controller || outcome === "NEW") return false;
+        if (exitSeen) return outcome === "CLOSED";
+        if (retiring) return false;
+        if (!controller.end()) return false;
+        shutdownState.requested = true;
+        outcome = "ENDING";
+        ready = false;
+        return true;
     }
     Process {
         id: worker

@@ -36,10 +36,11 @@ class GateTests(unittest.TestCase):
         # Exercise real gates, not pretend cgroup placement or admission.
         os.write(child.gate, b"P")
         gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
         child._close_pipe("ready")
         child.phase = "SETUP_COMPLETE"
         self.assertFalse(mark.exists())
-        with patch.object(child, "_check_placement"):
+        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
             child.release()
         self.assertEqual(child.reap(child.final_ns), 0)
         self.assertEqual(mark.read_text(), "ran")
@@ -81,9 +82,10 @@ class GateTests(unittest.TestCase):
                         if child.status is None else None)
         os.write(child.gate, b"P")
         gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
         child._close_pipe("ready")
         child.phase = "SETUP_COMPLETE"
-        with patch.object(child, "_check_placement"):
+        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
             child.release()
         self.assertEqual(child.reap(child.final_ns), 0)
         os.fstat(fd)
@@ -112,3 +114,92 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Hold, "R13_GATE_CLOSED"):
             gate._expect(child.ready, b"R", child.prefix_ns)
         self.assertEqual(child.reap(child.final_ns), 2)
+
+    def test_release_requires_independent_watchdog(self):
+        child, mark = self.make()
+        os.write(child.gate, b"P")
+        gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
+        child._close_pipe("ready")
+        child.phase = "SETUP_COMPLETE"
+        with patch.object(child, "_check_placement"):
+            with self.assertRaisesRegex(gate.Hold, "R13_WATCHDOG_REQUIRED"):
+                child.release()
+        self.assertFalse(mark.exists())
+
+    def test_failure_retirement_reads_original_occupancy_not_failed_reader(self):
+        child, mark = self.make()
+        from types import SimpleNamespace
+        outer = SimpleNamespace(fds=(99,), _check=lambda: None,
+                                sample=lambda: self.fail("failed Reader reused"))
+        trial = SimpleNamespace(outer=outer, kill_fd=-1)
+        with patch.object(gate, "_kill_original_scope"), patch.object(
+                gate, "_read", side_effect=lambda fd, name, *args:
+                b"populated 0\n" if name == "cgroup.events" else b"0\n"):
+            result = gate.retire_original(child, trial)
+        self.assertEqual(result["status"], "EMPTY_AFTER_FAILURE")
+        self.assertFalse(result["full_resource_audit"])
+        self.assertFalse(mark.exists())
+
+    def test_actual_watchdog_parent_eof_writes_and_kills_original(self):
+        child, mark = self.make()
+        control_r, control_w = os.pipe()
+        ack_r, ack_w = os.pipe()
+        kill_r, kill_w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            gate._watchdog_worker(control_r, ack_w, kill_w, child.pidfd,
+                                  time.monotonic_ns() + 2_000_000_000)
+        os.close(control_r)
+        os.close(ack_w)
+        os.close(kill_w)
+        try:
+            end = time.monotonic_ns() + 2_000_000_000
+            gate._expect(ack_r, b"A", end)
+            gate._expect(ack_r, b"", end)
+            os.close(control_w)
+            control_w = None
+            gate._expect(kill_r, b"1", end)
+            self.assertEqual(child.reap(child.final_ns), -9)
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 1)
+            pid = None
+            self.assertFalse(mark.exists())
+        finally:
+            for fd in (control_w, ack_r, kill_r):
+                if fd is not None:
+                    os.close(fd)
+            if pid is not None:
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                os.waitpid(pid, 0)
+
+    def test_actual_watchdog_deadline_writes_without_parent_eof(self):
+        child, mark = self.make()
+        control_r, control_w = os.pipe()
+        ack_r, ack_w = os.pipe()
+        kill_r, kill_w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            gate._watchdog_worker(control_r, ack_w, kill_w, child.pidfd,
+                                  time.monotonic_ns() + 150_000_000)
+        os.close(control_r)
+        os.close(ack_w)
+        os.close(kill_w)
+        try:
+            end = time.monotonic_ns() + 2_000_000_000
+            gate._expect(ack_r, b"A", end)
+            gate._expect(kill_r, b"1", end)
+            self.assertEqual(child.reap(child.final_ns), -9)
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 1)
+            pid = None
+        finally:
+            for fd in (control_w, ack_r, kill_r):
+                os.close(fd)
+            if pid is not None:
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                os.waitpid(pid, 0)

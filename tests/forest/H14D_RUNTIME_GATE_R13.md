@@ -39,3 +39,20 @@ provider progression. Active monitoring now calls Heart's
 validate_next_sample from #3817, also used by its final evaluator.
 This is an explicit merge dependency, not a local fallback predicate.
 Combined CI after Heart lands is required before functional use.
+
+## Original watchdog and failure retirement
+Runtime waits for ready-pipe EOF before SETUP_COMPLETE, so Spirit
+does not race a still-open child readiness descriptor. Release
+requires the original independent watchdog sibling. It inherits the
+pinned outer kill FD and direct child pidfd, closes unrelated FDs,
+acknowledges startup and waits on an original control pipe. Parent EOF
+or the original +50s deadline requests scope kill and direct pidfd
+kill even if supervisor monitoring is stalled. Disarm only after
+original child reap and an independent retained empty read. The
+trusted unit still needs external systemd lifetime backstop; a hung
+kernel or entire VM is not bounded by this process. Failure retirement
+uses fixed occupancy counters through the original Reader's pinned
+FD and identity checks, not a new sample or reset of a failed Reader.
+EMPTY_AFTER_FAILURE is not a full resource audit or inference success.
+Actual benign watchdog fixtures substitute a pipe for cgroup.kill;
+no actual cgroup mutation, provider launch or native admission.

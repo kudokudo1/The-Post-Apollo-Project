@@ -170,8 +170,8 @@ def _child(gate, ready, deadline, setup, run):
         _verify_child_fds(gate, ready, identities)
         require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
         os.close(ready)
-        _verify_child_fds(gate, None, identities)
         _expect(gate, b"G", deadline)
+        _verify_child_fds(gate, None, identities)
         os.close(gate)
         require(_open_fds() == {0, 1, 2}, "R13_FD_SET")
         run()  # Future fixed provider payload; only a benign fixture today.
@@ -197,6 +197,7 @@ class GatedOriginal:
         self.stop_ns = self.launch_ns + STOP_NS
         self.final_ns = self.launch_ns + FINAL_NS
         self.inner = None
+        self.watchdog = None
         self.phase = "GATED"
         self.status = None
         self.gate = self.ready = self.pidfd = None
@@ -272,6 +273,7 @@ class GatedOriginal:
         self._check_placement()
         require(os.write(self.gate, b"P") == 1, "R13_GATE_WRITE")
         _expect(self.ready, b"R", self.prefix_ns)
+        _expect(self.ready, b"", self.prefix_ns)
         self._close_pipe("ready")
         self._check_placement()
         self.phase = "SETUP_COMPLETE"
@@ -283,9 +285,15 @@ class GatedOriginal:
         # Caller owns actual Heart/Spirit authorization at this boundary.
         self.phase = "RELEASE_SPENT"
         self._check_placement()
+        self._require_watchdog()
         require(time.monotonic_ns() < self.prefix_ns, "R13_DEADLINE")
         require(os.write(self.gate, b"G") == 1, "R13_GATE_WRITE")
         self._close_pipe("gate")
+
+    def _require_watchdog(self):
+        require(self.watchdog is not None and self.watchdog.child is self,
+                "R13_WATCHDOG_REQUIRED")
+        self.watchdog.check_armed()
 
     def abort(self):
         """Terminate direct child through original pidfd, never a recycled PID."""
@@ -341,6 +349,153 @@ def _kill_original_scope(trial):
     require(os.write(trial.kill_fd, b"1") == 1, "R13_SCOPE_KILL")
 
 
+
+def _empty_original(trial):
+    """Only retirement occupancy, usable even after Reader.sample lost."""
+    outer = trial.outer
+    outer._check()
+    fd = outer.fds[-1]
+    populated, = I5._table(_read(fd, "cgroup.events"), (b"populated",))
+    tasks = I5._scalar(_read(fd, "pids.current", 64))
+    outer._check()
+    require(populated in (0, 1) and type(tasks) is int,
+            "R13_RETIREMENT_COUNTERS")
+    return populated == 0 and tasks == 0
+
+
+def _watchdog_worker(control, ack, kill_fd, child_pidfd, stop_ns):
+    """Independent process: parent EOF/deadline kills original scope.
+
+    Only these four descriptors survive; no network, command or path input.
+    Exit 0 disarmed, 1 stop attempted successfully, 2 unknown/failure.
+    """
+    try:
+        _close_except({control, ack, kill_fd, child_pidfd})
+        require(os.write(ack, b"A") == 1, "R13_WATCHDOG_ACK")
+        os.close(ack)
+        left = max(0, stop_ns - time.monotonic_ns())
+        readable, _, _ = select.select([control], [], [], left / 1e9)
+        if (readable and os.read(control, 1) == b"D"
+                and time.monotonic_ns() < stop_ns):
+            os._exit(0)
+    except BaseException:
+        pass
+    # No path re-resolution; this is the already pinned original kill FD.
+    # Try the direct original as well even if the scope write fails.
+    ok = True
+    try:
+        ok = os.write(kill_fd, b"1") == 1
+    except BaseException:
+        ok = False
+    try:
+        signal.pidfd_send_signal(child_pidfd, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except BaseException:
+        ok = False
+    os._exit(1 if ok else 2)
+
+
+class OriginalWatchdog:
+    """Trusted sibling process, armed before payload progression.
+
+    The systemd unit remains the external backstop. A watchdog kill request
+    is not final empty/terminal evidence, and a stuck kernel write is not
+    bounded by a Python clock.
+    """
+    def __init__(self, child, trial):
+        child._owner()
+        require(child.phase == "SETUP_COMPLETE" and child.watchdog is None
+                and child.inner is trial.inner
+                and threading.active_count() == 1,
+                "R13_WATCHDOG_SCOPE")
+        child._check_placement()
+        trial.outer._check()
+        require(trial.inner.expected[:-1] == trial.outer.expected,
+                "R13_WATCHDOG_SCOPE")
+        check = os.open("cgroup.kill", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                        dir_fd=trial.outer.fds[-1])
+        try:
+            require(I5._identity(check) == I5._identity(trial.kill_fd)
+                    and fcntl.fcntl(trial.kill_fd, fcntl.F_GETFL)
+                    & os.O_ACCMODE == os.O_WRONLY, "R13_WATCHDOG_KILL_FD")
+        finally:
+            os.close(check)
+        self.child, self.trial = child, trial
+        self.control = self.pidfd = None
+        self.status = None
+        control_r, control_w = os.pipe2(os.O_CLOEXEC)
+        try:
+            ack_r, ack_w = os.pipe2(os.O_CLOEXEC)
+        except BaseException:
+            os.close(control_r)
+            os.close(control_w)
+            raise
+        try:
+            pid = os.fork()
+        except BaseException:
+            for fd in (control_r, control_w, ack_r, ack_w):
+                os.close(fd)
+            raise
+        if pid == 0:
+            os.close(control_w)
+            os.close(ack_r)
+            _watchdog_worker(control_r, ack_w, trial.kill_fd, child.pidfd,
+                             child.stop_ns)
+        os.close(control_r)
+        os.close(ack_w)
+        self.pid = pid
+        self.control = control_w
+        child.watchdog = self  # Retain even if arming fails; no second arm.
+        try:
+            self.pidfd = os.pidfd_open(pid)
+            _expect(ack_r, b"A", child.prefix_ns)
+            _expect(ack_r, b"", child.prefix_ns)
+            self.check_armed()
+        except BaseException:
+            self.trigger()
+            raise
+        finally:
+            os.close(ack_r)
+
+    def check_armed(self):
+        self.child._owner()
+        require(self.control is not None and self.pidfd is not None
+                and self.status is None
+                and time.monotonic_ns() < self.child.stop_ns
+                and not select.select([self.pidfd], [], [], 0)[0],
+                "R13_WATCHDOG_NOT_ARMED")
+
+    def trigger(self):
+        self.child._owner()
+        if self.control is not None:
+            fd, self.control = self.control, None
+            os.close(fd)  # EOF independently requests original kill.
+
+    def finish(self):
+        """Disarm only after original direct reap and retained empty read."""
+        self.child._owner()
+        require(self.child.status is not None and _empty_original(self.trial),
+                "R13_WATCHDOG_RETIREMENT_UNKNOWN")
+        if self.status is not None:
+            return self.status
+        if self.control is not None:
+            try:
+                require(os.write(self.control, b"D") == 1, "R13_WATCHDOG_DISARM")
+            except BrokenPipeError:
+                pass  # Already fired/exited; inspect original status.
+            finally:
+                self.trigger()
+        require(self.pidfd is not None, "R13_WATCHDOG_IDENTITY_UNKNOWN")
+        _until(self.pidfd, self.child.final_ns)
+        pid, status = os.waitpid(self.pid, os.WNOHANG)
+        require(pid == self.pid, "R13_WATCHDOG_NOT_REAPED")
+        self.status = os.waitstatus_to_exitcode(status)
+        os.close(self.pidfd)
+        self.pidfd = None
+        return self.status
+
+
 def retire_original(child, trial):
     """Cancel original whole subtree and reap direct child, retain readers.
 
@@ -348,6 +503,8 @@ def retire_original(child, trial):
     No disposal or success claim from the kill write or direct reap alone.
     """
     child._owner()
+    if child.watchdog is not None:
+        child.watchdog.trigger()
     try:
         _kill_original_scope(trial)
     finally:
@@ -355,10 +512,12 @@ def retire_original(child, trial):
             child.abort()
             child.reap(child.final_ns)
     while time.monotonic_ns() < child.final_ns:
-        final = trial.outer.sample()
-        if (final.populated == 0 and final.levels[-1].tasks == 0
-                and final.end_ns <= child.final_ns):
-            return final
+        if _empty_original(trial) and time.monotonic_ns() <= child.final_ns:
+            if child.watchdog is not None:
+                child.watchdog.finish()
+            return {"status": "EMPTY_AFTER_FAILURE",
+                    "full_resource_audit": False,
+                    "child_exit": child.status}
         time.sleep(0.05)
     raise Hold("R13_SCOPE_RETIREMENT_UNKNOWN")
 
@@ -373,14 +532,15 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
     not a hard real-time watchdog against a hung supervisor/kernel read.
     Caller retains the outer scope on every unknown outcome.
     """
-    from h14d_resource_witness import (evaluate, validate_next_sample,
-                                       validate_prefix, MAX_SAMPLES)
     child._owner()
     require(child.phase == "RELEASE_SPENT" and child.inner is trial.inner
             and type(cancelled) is threading.Event, "R13_MONITOR_SCOPE")
     samples = [first]
     expected = trial.outer.expected[-1]
     try:
+        from h14d_resource_witness import (evaluate, validate_next_sample,
+                                           validate_prefix, MAX_SAMPLES)
+        child._require_watchdog()
         validate_prefix(parent_sample, first, selected=selected,
                         launch_ns=child.launch_ns, expected_leaf=expected,
                         scope="RETAINED_OUTER", baseline=baseline)
@@ -409,9 +569,11 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                     and len(samples) < MAX_SAMPLES - 1,
                     "R13_SAMPLE_CONTINUITY")
             samples.append(sample)
-        return evaluate(parent_sample, tuple(samples), selected=selected,
-                        launch_ns=child.launch_ns, expected_leaf=expected,
-                        scope="RETAINED_OUTER", baseline=baseline)
+        result = evaluate(parent_sample, tuple(samples), selected=selected,
+                          launch_ns=child.launch_ns, expected_leaf=expected,
+                          scope="RETAINED_OUTER", baseline=baseline)
+        require(child.watchdog.finish() == 0, "R13_WATCHDOG_FIRED")
+        return result
     except BaseException:
         # Do not convert failure or cancellation into successful inference.
         # The retained original scope is never silently substituted.

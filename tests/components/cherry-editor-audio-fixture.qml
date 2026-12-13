@@ -173,6 +173,15 @@ ShellRoot {
                 check(!mount.route(leaseA,"CHAT","MIC",cherry.currentText(),cherry.currentRevision())
                     && !audioCoordinator.occupied,"lease does not grant audio");
                 cherry.allowedActions=actions;
+                const sharedEditor=findDraftEditor(cherry);
+                check(!!sharedEditor && sharedEditor===cherry.editor,"shared editor identity");
+                check(cherry.edit("first line\nsecond line"),"multiline draft accepted");
+                sharedEditor.cursorPosition=0;
+                const firstY=sharedEditor.cursorRectangle.y;
+                sharedEditor.cursorPosition=sharedEditor.text.length;
+                check(sharedEditor.text==="first line\nsecond line"
+                    && sharedEditor.cursorRectangle.y>firstY,"multiline insertion geometry");
+                check(sends===0,"multiline editing does not submit");
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

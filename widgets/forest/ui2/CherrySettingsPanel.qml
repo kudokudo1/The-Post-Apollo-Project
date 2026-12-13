@@ -207,46 +207,35 @@ Item {
                 onPressStateChanged:p=>{if(p)captured=root.capture();}
                 onLeftClicked:{root.request(captured,"SPOKEN_REPLIES",!root.spokenReplies);captured=null;}
             }
-            Shared.GohuText {
-                Layout.fillWidth:true
-                text:"VOICE ENGINE"
-                color:Shared.Colors.magenta
-            }
-            Shared.GohuText {
-                Layout.fillWidth:true
-                text:!root.voiceEngineKnown?"VOICE OWNER UNAVAILABLE"
-                    : root.voiceEngineObservation.selectable?"CURRENT SESSION ONLY"
-                    : "VOICE ENGINE LOCKED"
-                color:root.voiceEngineReady?Shared.Colors.cyan:Shared.Colors.orange
-                wrapMode:Text.WordWrap
-            }
             Flow {
                 Layout.fillWidth:true
                 spacing:4
-                Repeater {
-                    model:[{engine:"espeak",label:"ESPEAK NG"},{engine:"piper",label:"PIPER // FORTUNE"}]
-                    Shared.ActionButton {
-                        required property var modelData
-                        property var captured:null
-                        width:modelData.engine==="piper"?142:92
-                        height:32
-                        label:modelData.label
-                        available:root.voiceEngineReady&&root.voiceEngineObservation.engine!==modelData.engine
-                        accentColor:root.voiceEngineKnown&&root.voiceEngineObservation.engine===modelData.engine
-                            ?Shared.Colors.magenta:Shared.Colors.cyan
-                        onPressStateChanged:p=>{if(p)captured=root.captureVoiceEngine();}
-                        onLeftClicked:{root.requestVoiceEngine(captured,modelData.engine);captured=null;}
+                // One acknowledged engine toggle beside the other footer actions.
+                Shared.ActionButton {
+                    objectName:"cherryVoiceEngineToggle"
+                    property var captured:null
+                    width:136
+                    height:30
+                    label:!root.voiceEngineKnown?"VOICE // OFFLINE"
+                        :root.voiceEngineObservation.engine==="piper"?"PIPER // FORTUNE":"ESPEAK NG"
+                    accentColor:Shared.Colors.cyan
+                    available:root.voiceEngineReady
+                    Accessible.name:"Switch local voice engine"
+                    Accessible.description:!root.voiceEngineKnown?"Voice owner unavailable"
+                        :!root.voiceEngineReady?"Voice engine locked":"Current session only; switch to the other engine"
+                    onPressStateChanged:p=>{if(p)captured=root.captureVoiceEngine();}
+                    onLeftClicked:{
+                        if(captured)root.requestVoiceEngine(captured,captured.engine==="piper"?"espeak":"piper");
+                        captured=null;
                     }
                 }
-            }
-            RowLayout {
                 Repeater {
                     model:["LOAD","SAVE"]
                     Shared.ActionButton {
                         required property string modelData
                         property var captured:null
-                        Layout.preferredWidth:80
-                        Layout.preferredHeight:30
+                        width:80
+                        height:30
                         label:modelData
                         accentColor:Shared.Colors.cyan
                         available:root.ready&&root.allowedActions.indexOf(modelData)>=0

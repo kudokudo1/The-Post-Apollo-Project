@@ -467,10 +467,6 @@ Item {
                         accentColor:Shared.Colors.cyan
                         available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
                             &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
-                            &&(!conversation.ownerClient
-                                ||modelData!=="SEND"&&modelData!=="STOP_REPLY"
-                                ||!!conversation.rendered&&(modelData==="SEND"
-                                    ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
                         onPressStateChanged:pressed=>{
                             if(pressed){
                                 capturedLease=root.viewLease;capturedSurface=root.surface;

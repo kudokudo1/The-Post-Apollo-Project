@@ -36,9 +36,43 @@ ShellRoot {
         compact.settingsAllowedActions=["FORM","SAVE"];
         compact.settingsObservationCurrent=true;
     }
+    function findItem(item,name) {
+        if(item.objectName===name)return item;
+        for(const child of item.children||[]){
+            const found=findItem(child,name);if(found)return found;
+        }
+        return null;
+    }
+    property string longDraft:("long draft line\n").repeat(48)
+    property double scrollRevision:-1
     Timer {
-        interval:200;running:true;repeat:false
+        interval:200;running:true;repeat:true
+        property int phase:0
         onTriggered:{
+            if(phase===0){
+                root.check(compact.edit(root.longDraft),"bounded long draft");
+                root.scrollRevision=compact.chatRevision;
+                phase++;return;
+            }
+            if(phase===1){
+                const viewport=root.findItem(compact,"cherryDraftScroll");
+                const editor=root.findItem(compact,"cherryDraftEditor");
+                root.check(!!viewport&&!!editor&&viewport.clip
+                    &&viewport.contentHeight>viewport.height,"long draft uses clipped scroll viewport");
+                if(viewport&&editor){
+                    editor.cursorPosition=editor.length;
+                    viewport.revealCursor();
+                    root.check(viewport.contentY>0&&viewport.contentY<=viewport.contentHeight-viewport.height
+                        &&editor.cursorRectangle.y+editor.cursorRectangle.height<=viewport.contentY+viewport.height+1,
+                        "end caret reachable inside viewport");
+                    root.check(compact.chatRevision===root.scrollRevision&&compact.chatDraft===root.longDraft,
+                        "scroll does not change exact draft");
+                }
+                root.check(compact.selectSurface("VOICE")&&compact.selectSurface("CHAT")
+                    &&compact.chatDraft===root.longDraft,"scrollable draft survives surface change");
+                phase++;return;
+            }
+            stop();
             const trees={};
             for(const k of ["CHERRY","MAPLE","BRISTLECONE_PINE","CEDAR","MACINTOSH"])
                 trees[k]={small:"",big:"",form:"AUTO",reasoning:0};

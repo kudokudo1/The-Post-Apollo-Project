@@ -299,6 +299,36 @@ class FirstLightHostTests(unittest.TestCase):
         finally:
             host.close()
 
+    def test_changed_original_reservation_refused_before_transport(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        host.submit(fl.PROMPT)
+        gen = host.run_internal()
+        try:
+            self.assertEqual(next(gen).payload["event"], "REQUESTED")
+            reserved = next(gen)
+            self.assertEqual(reserved.payload["event"], "RESERVED")
+            host._db.execute(
+                "UPDATE forest_attempts_b3 SET status='ABORTED' WHERE attempt_id=?",
+                (reserved.attempt_id,))
+            host._db.commit()
+            self.assertEqual(list(gen)[-1].payload["event"], "UNKNOWN_HOLD")
+            self.assertEqual(peer.observed, [])
+            self.assertEqual(host.phase, "UNKNOWN_HOLD")
+        finally:
+            gen.close()
+
+    def test_native_post_recheck_remains_held(self):
+        host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:22114")
+        try:
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):
+                host._before_original_post(None)
+            self.assertFalse(host._post_spent)
+            self.assertIsNone(host._db)
+        finally:
+            host.close()
+
     def test_canonical_snapshot_runs_inside_original_reservation(self):
         peer, transport = self.peer([packet("READY", done=True)])
         host = fl.FirstLightTrialHost(test_transport=transport)

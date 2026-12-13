@@ -146,7 +146,13 @@ ShellRoot {
         check(cherry.request(action,currentLease,cherry.surface) && mount.lastAccepted,"gesture "+action);
     }
     function captureSpeech(text) {
-        gesture("MIC"); gesture("MIC");
+        const mic=findNamed(cherry,"cherryComposerMic");
+        check(!!mic && mic.backendReady && mic.available,"actual shared microphone control");
+        mic.pressStateChanged(true); mic.toggleRequested();
+        check(mount.lastAccepted && input.busy,"shared microphone routes original capture");
+        mount.lastAccepted=false;
+        mic.pressStateChanged(true); mic.toggleRequested();
+        check(mount.lastAccepted,"shared microphone routes original finish");
         broker.partial(input.epoch,text); broker.finished(input.epoch);
         check(!audioCoordinator.reviewedText,"before mic retirement");
         broker.retired(input.epoch);
@@ -157,6 +163,11 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const heldMic=findNamed(cherry,"cherryComposerMic");
+                check(!!heldMic && !heldMic.backendReady && !heldMic.available,
+                    "shared microphone is held by default");
+                heldMic.toggleRequested();
+                check(!input.busy && !audioCoordinator.occupied,"no default microphone grant");
                 mountOwner();
                 granted=true;
                 ownerPermitsAudio=false;

@@ -16,6 +16,8 @@ on:
       - 'tests/forest/first_light_hosted_r15.py'
       - 'tests/forest/first_light_root_r19.py'
       - 'tests/forest/first_light_supervisor_r20.py'
+      - 'tests/forest/first_light_coordinator_r21.py'
+      - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
@@ -40,6 +42,8 @@ on:
       - 'tests/forest/first_light_hosted_r15.py'
       - 'tests/forest/first_light_root_r19.py'
       - 'tests/forest/first_light_supervisor_r20.py'
+      - 'tests/forest/first_light_coordinator_r21.py'
+      - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
@@ -94,3 +98,6 @@ jobs:
 
       - name: Original restricted unit startup composition (no invocation)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_supervisor_r20.py' -v
+
+      - name: Original external coordinator source proof and composition (no acquisition)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_coordinator_r21.py' -v

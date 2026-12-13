@@ -17,7 +17,7 @@ assert "heldCompactPreview = enabled;" in selector
 assert src.count("selectHeldCompactPreview(") == 1, "no default caller"
 assert src.count("requestVisiblePreviewMode(") == 3, "only two explicit UI callers"
 assert 'label: "MINI FOREST"' in src and 'label: "EXIT PREVIEW"' in src
-assert "onLeftClicked: root.requestVisiblePreviewMode(true)" in src
+assert "scroll.releaseInputFocus();\n                            root.requestVisiblePreviewMode(true);" in src
 assert "onLeftClicked: root.requestVisiblePreviewMode(false)" in src
 assert "return applyPreviewMode(enabled, true);" in src
 assert "return applyPreviewMode(enabled, false);" in src
@@ -35,7 +35,9 @@ assert "onGestureRequested" not in preview
 assert "onSurfaceRequested" not in preview
 assert "visible: !root.heldCompactPreview" in src
 assert "enabled: !root.heldCompactPreview" in src
-assert "onLeftClicked: speech.speak(editor.text)" in src
+assert "onLeftClicked: speech.speak(legacyDraftEditor.text)" in src
+assert "scroll.releaseInputFocus();\n                            speech.toggleEngine();" in src
+assert "PromptTextEditor {" in src
 assert "onLeftClicked: root.talkRequested(root.voiceConversationHost)" in src
 assert "WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None" in src
 print("CHERRY_DESKTOP_HELD_PREVIEW_SOURCE_PASS")

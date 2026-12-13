@@ -1,0 +1,59 @@
+name: Cherry audio mode presentation
+on:
+  pull_request:
+    paths:
+      - 'widgets/hypervoice/CherryAudioModeControls.qml'
+      - 'tests/components/cherry-audio-mode-fixture.qml'
+      - '.github/workflows/cherry-audio-mode.yml'
+      - 'components/ActionButton.qml'
+      - 'components/Colors.qml'
+      - 'components/GohuText.qml'
+      - 'components/SafeDropShadow.qml'
+  push:
+    branches: [main]
+    paths:
+      - 'widgets/hypervoice/CherryAudioModeControls.qml'
+      - 'tests/components/cherry-audio-mode-fixture.qml'
+      - '.github/workflows/cherry-audio-mode.yml'
+permissions:
+  contents: read
+jobs:
+  presentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui qt6-qt5compat git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Held mode controls with original ActionButton
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_LOGGING_RULES: 'qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          QS_DISABLE_FILE_WATCHER: '1'
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/widgets/hypervoice" "$config/components"
+          cp widgets/hypervoice/CherryAudioModeControls.qml "$config/widgets/hypervoice/"
+          cp components/ActionButton.qml components/GohuText.qml components/Colors.qml components/SafeDropShadow.qml "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
+          cp tests/components/cherry-audio-mode-fixture.qml "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q CHERRY_AUDIO_MODE_PASS "$config/test.log"
+          ! /usr/bin/grep -q CHERRY_AUDIO_MODE_FAIL "$config/test.log"

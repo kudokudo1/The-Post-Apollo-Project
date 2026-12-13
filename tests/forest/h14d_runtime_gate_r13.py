@@ -123,7 +123,13 @@ def _pipe_identity(fd, access):
     return st.st_dev, st.st_ino
 
 
-def _admission_identities(client_fds):
+def _kernel_abstract(name):
+    # Linux SO_PASSCRED autobind: NUL plus five lowercase hex bytes.
+    # This shape is not identity or authority.
+    return type(name) is bytes and re.fullmatch(rb"\x00[0-9a-f]{5}", name) is not None
+
+
+def _admission_identities(client_fds, *, peer_autobound=False):
     require(type(client_fds) is tuple and len(client_fds) in (0, 1),
             "R13_ADMISSION_FDS")
     if not client_fds:
@@ -142,14 +148,16 @@ def _admission_identities(client_fds):
         require(sock.family == socket.AF_UNIX
                 and sock.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) == socket.SOCK_SEQPACKET
                 and sock.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED) == 1
-                and sock.getsockname() == "" and sock.getpeername() == "",
+                and sock.getsockname() == ""
+                and (sock.getpeername() == "" or
+                     (peer_autobound and _kernel_abstract(sock.getpeername()))),
                 "R13_ADMISSION_SOCKET")
     finally:
         sock.detach()
     return ((st.st_dev, st.st_ino),)
 
 
-def _verify_child_fds(gate, ready, identities, client_fds=(), admission_ids=()):
+def _verify_child_fds(gate, ready, identities, client_fds=(), admission_ids=(), *, peer_autobound=False):
     keep = {0, 1, 2, gate}
     require(gate > 2 and _pipe_identity(gate, os.O_RDONLY) == identities[0],
             "R13_HANDSHAKE_FD")
@@ -159,7 +167,7 @@ def _verify_child_fds(gate, ready, identities, client_fds=(), admission_ids=()):
                 "R13_HANDSHAKE_FD")
         keep.add(ready)
     require(not (keep & set(client_fds))
-            and _admission_identities(client_fds) == admission_ids,
+            and _admission_identities(client_fds, peer_autobound=peer_autobound) == admission_ids,
             "R13_ADMISSION_FDS")
     keep.update(client_fds)
     require(_open_fds() == keep, "R13_FD_SET")
@@ -206,10 +214,11 @@ def _child(gate, ready, deadline, setup, run, client_fds=()):
         require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
         os.close(ready)
         _expect(gate, b"G", deadline)
-        _verify_child_fds(gate, None, identities, client_fds, admission_ids)
+        _verify_child_fds(gate, None, identities, client_fds, admission_ids,
+                          peer_autobound=True)
         os.close(gate)
         require(_open_fds() == {0, 1, 2, *client_fds}
-                and _admission_identities(client_fds) == admission_ids,
+                and _admission_identities(client_fds, peer_autobound=True) == admission_ids,
                 "R13_FD_SET")
         # No approval is issued here. The future fixed B2 client must
         # implement bounded one-use admission; offline tests use benign bytes.

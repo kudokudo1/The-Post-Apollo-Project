@@ -7,13 +7,14 @@ remains held until independent current-provider/recipient checks are integrated.
 """
 from contextlib import contextmanager
 import os
+import stat
 from pathlib import Path
 import select
 import socket
 import sys
 import time
 
-from h14d_runtime_gate_r13 import GatedOriginal
+from h14d_runtime_gate_r13 import GatedOriginal, _kernel_abstract
 from h14d_gated_isolation import _admission_identity
 from first_light_hosted_r15 import require, _id, _token
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
@@ -52,9 +53,24 @@ class OriginalAdmissionExchange:
     @contextmanager
     def _channel(self):
         self.original._owner()
-        _admission_identity(self.original)
-        sock = socket.socket(fileno=self.original.admission_control)
+        child = self.original
+        fd = child.admission_control
+        require(type(fd) is int and fd > 2 and not os.get_inheritable(fd),
+                "R17_CHANNEL_LOST")
+        st = os.fstat(fd)
+        require(stat.S_ISSOCK(st.st_mode)
+                and (st.st_dev, st.st_ino) == child.admission_parent_identity,
+                "R17_CHANNEL_LOST")
+        sock = socket.socket(fileno=fd)
         try:
+            # Sending may autobind the two original endpoints. Names are
+            # not identity: require retained inode and per-message sender.
+            require(sock.family == socket.AF_UNIX
+                    and sock.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) == socket.SOCK_SEQPACKET
+                    and sock.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED) == 1
+                    and all(name == "" or _kernel_abstract(name)
+                            for name in (sock.getsockname(), sock.getpeername())),
+                    "R17_CHANNEL_LOST")
             yield sock
         finally:
             # GatedOriginal owns close. Never close or duplicate its FD.
@@ -99,11 +115,13 @@ class OriginalAdmissionExchange:
         False; a bad packet permanently spends the exchange. No grant sent.
         """
         require(self._state == "ARMED", "R17_ORIGINAL_SPENT")
+        # Loss or receive failure spends this original, including EOF.
+        self._state = "SPENT"
         self._live("RELEASE_SPENT")
         with self._channel() as sock:
             if not select.select([sock], [], [], 0)[0]:
+                self._state = "ARMED"
                 return False
-            self._state = "SPENT"
             # Only the original direct child, not its provider or a sibling.
             data = _hosted_receive(sock, min(self.deadline_ns,
                 time.monotonic_ns() + 50_000_000),

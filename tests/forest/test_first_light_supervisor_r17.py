@@ -14,6 +14,8 @@ class SupervisorWireTests(unittest.TestCase):
         def payload(fd):
             with socket.socket(fileno=fd) as sock:
                 sock.settimeout(1)
+                if sock.getsockname() != "" or not gate._kernel_abstract(sock.getpeername()):
+                    raise AssertionError("unexpected autobind identity")
                 arm = sock.recv(s._HOSTED_FRAME.size)
                 marker, token, digest, deadline, op, attempt = s._HOSTED_FRAME.unpack(arm)
                 if (marker, op, attempt) != (s._HOSTED_ARM, s._ZERO, s._ZERO):
@@ -77,3 +79,8 @@ class SupervisorWireTests(unittest.TestCase):
             self.ready(child, wire)
         with self.assertRaisesRegex(ValueError, "R17_POST_UNAVAILABLE"):
             wire.held_grant_frame()
+
+    def test_kernel_abstract_shape_is_not_a_filesystem_address(self):
+        self.assertTrue(gate._kernel_abstract(b"\x001a2b3"))
+        for name in ("", "/tmp/foreign", b"\x00foreign", b"\x001A2B3"):
+            self.assertFalse(gate._kernel_abstract(name))

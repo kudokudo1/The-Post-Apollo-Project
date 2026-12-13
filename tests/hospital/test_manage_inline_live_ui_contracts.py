@@ -405,7 +405,9 @@ check('decoder_trial: str = "standard"' in script
       and 'send("stage", detail="DECODER_FAST_ACTIVE")' in script
       and 'send("stage", detail="DECODER_FAST_FALLBACK")' in script,
       "Fast decoder only in bounded persistent AF_UNIX session; CLI fallback is truthful")
-check('function startRecording(requestedDecoderMode)' in live
+check('function startRecording(requestedDecoderMode,epoch)' in live
+      and 'root.startRecording("STANDARD",epoch)' in live
+      and 'if (cherryEpoch>0 ? epoch!==cherryEpoch : epoch!==undefined) return false;' in live
       and 'requestedDecoderMode === "FAST"' in live
       and 'decoderModeUsed = fastRequested ? "FAST PENDING" : "STANDARD"' in live
       and 'command.push("--decoder-trial", "fast")' in live

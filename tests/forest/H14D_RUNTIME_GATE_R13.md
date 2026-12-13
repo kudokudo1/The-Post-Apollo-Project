@@ -95,3 +95,11 @@ unchanged. Exact systemd mount ordering, FD-source resolution, actual
 source-tree custody, payload seccomp/capability drop, effective device
 policy and Spirit admission still need joint integration and host
 verification. No CLI invocation yet; no acquired code execution in CI.
+
+The 0700 base is intentionally not traversable by the staging identity:
+the trusted coordinator must enter the fresh stage directory before dropping
+privileges and use a relative root there, then reap the original stager
+before custody transfer. No staging child bootstrap or credential-drop
+implementation yet. The same-device mount check also compares kernel
+mount IDs for opened layout members. The namespace FDs remain external
+coordinator handles; a trusted supervisor handoff is still required.

@@ -20,10 +20,11 @@ class HostedTests(unittest.TestCase):
         self.assertIn("--property=KillMode=control-group", argv)
         self.assertIn("--property=Restart=no", argv)
         self.assertIn("--property=RuntimeMaxSec=65s", argv)
-        self.assertIn("--property=BindReadOnlyPaths=/proc/%d/fd/10:%s" %
-                      (os.getpid(), h.RUNTIME), argv)
-        self.assertIn("--property=TemporaryFileSystem=%s:rw,size=67108864,mode=0700,uid=31001,gid=31001"
-                      % h.SCRATCH, argv)
+        binds = next(a for a in argv if a.startswith("--property=BindReadOnlyPaths="))
+        for fd, path in ((10,h.RUNTIME),(11,h.MODELS),(12,h.SOURCE)):
+            self.assertIn("/proc/%d/fd/%d:%s" % (os.getpid(),fd,path), binds)
+        scratch = next(a for a in argv if a.startswith("--property=TemporaryFileSystem="))
+        self.assertIn("%s:rw,size=67108864,mode=0700,uid=31001,gid=31001" % h.SCRATCH, scratch)
         self.assertEqual(argv[-5:], ("--", "/usr/bin/python3", "-I", "-B", str(h.SUPERVISOR)))
 
     def test_refuse_foreign_coordinator_and_malformed_inputs(self):
@@ -46,3 +47,10 @@ class HostedTests(unittest.TestCase):
             self.assertEqual(h.stage_same_run(root), ("runtime", "models"))
         stage.assert_called_once_with(root)
         materialize.assert_called_once_with(root, 100+h.stage.TOTAL_SECONDS)
+
+    def test_original_directory_mount_id_is_actual(self):
+        fd = h._dir(".")
+        try:
+            self.assertGreater(h._mount_id(fd), 0)
+        finally:
+            os.close(fd)

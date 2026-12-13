@@ -73,7 +73,16 @@ def _identity(fd):
     return info.st_dev, info.st_ino
 
 
-def _seal_dir(fd, *, owner, gid, root_device, runtime, prefix=()):
+def _mount_id(fd):
+    with open("/proc/self/fdinfo/%d" % fd, "rb") as source:
+        raw = source.read(8193)
+    require(len(raw) <= 8192, "R15_MOUNT_ID")
+    matches = re.findall(rb"^mnt_id:\s*([0-9]+)$", raw, re.M)
+    require(len(matches) == 1, "R15_MOUNT_ID")
+    return int(matches[0])
+
+
+def _seal_dir(fd, *, owner, gid, root_device, root_mount, runtime, prefix=()):
     """Change only freshly materialized exact in-tree layout ownership/modes.
 
     The trusted coordinator owns the exclusive staging tree and its parent;
@@ -83,7 +92,8 @@ def _seal_dir(fd, *, owner, gid, root_device, runtime, prefix=()):
     """
     info = os.fstat(fd)
     require(stat.S_ISDIR(info.st_mode) and info.st_uid == owner
-            and info.st_dev == root_device, "R15_INPUT_DIRECTORY")
+            and info.st_dev == root_device and _mount_id(fd) == root_mount,
+            "R15_INPUT_DIRECTORY")
     for name in os.listdir(fd):
         require(name not in (".", ".."), "R15_INPUT_NAME")
         st = os.stat(name, dir_fd=fd, follow_symlinks=False)
@@ -101,11 +111,12 @@ def _seal_dir(fd, *, owner, gid, root_device, runtime, prefix=()):
         child = os.open(name, flags, dir_fd=fd)
         try:
             now = os.fstat(child)
-            require((now.st_dev, now.st_ino) == (st.st_dev, st.st_ino),
+            require((now.st_dev, now.st_ino) == (st.st_dev, st.st_ino)
+                    and _mount_id(child) == root_mount,
                     "R15_INPUT_REPLACED")
             if stat.S_ISDIR(st.st_mode):
                 _seal_dir(child, owner=owner, gid=gid, root_device=root_device,
-                          runtime=runtime, prefix=(*prefix, name))
+                          root_mount=root_mount, runtime=runtime, prefix=(*prefix, name))
             else:
                 require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1,
                         "R15_INPUT_FILE")
@@ -169,8 +180,11 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
         runtime = keep(base / "stage/native-layout/runtime", _dir)
         models = keep(base / "stage/native-layout/models", _dir)
         dev = os.fstat(native).st_dev
-        _seal_dir(runtime, owner=stage_uid, gid=gid, root_device=dev, runtime=True)
-        _seal_dir(models, owner=stage_uid, gid=gid, root_device=dev, runtime=False)
+        mount = _mount_id(native)
+        _seal_dir(runtime, owner=stage_uid, gid=gid, root_device=dev,
+                  root_mount=mount, runtime=True)
+        _seal_dir(models, owner=stage_uid, gid=gid, root_device=dev,
+                  root_mount=mount, runtime=False)
         source = keep(base / "source", _dir)
         source_info = os.fstat(source)
         require(source_info.st_uid == 0 and not source_info.st_mode & 0o022,
@@ -205,13 +219,12 @@ def unit_argv(inputs):
         "Delegate=cpu cpuset memory pids",
         "PrivateNetwork=yes", "PrivateDevices=yes", "DevicePolicy=closed",
         "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateTmp=no",
-        "TemporaryFileSystem=/run:ro,size=16M,mode=0755",
-        "TemporaryFileSystem=%s:rw,size=%d,mode=0700,uid=%d,gid=%d"
+        "TemporaryFileSystem=/run:ro,size=16M,mode=0755 %s:rw,size=%d,mode=0700,uid=%d,gid=%d"
         % (SCRATCH, SCRATCH_BYTES, uid, gid),
-        "BindReadOnlyPaths=%s:%s" % (original(inputs.runtime_fd), RUNTIME),
-        "BindReadOnlyPaths=%s:%s" % (original(inputs.models_fd), MODELS),
-        "BindReadOnlyPaths=%s:%s" % (original(inputs.source_fd), SOURCE),
-        "InaccessiblePaths=-/tmp -/var/tmp -/root -/home",
+        "BindReadOnlyPaths=%s:%s %s:%s %s:%s" % (
+            original(inputs.runtime_fd), RUNTIME, original(inputs.models_fd), MODELS,
+            original(inputs.source_fd), SOURCE),
+        "InaccessiblePaths=-/tmp -/var/tmp",
         "NoNewPrivileges=yes", "RestrictSUIDSGID=yes",
         "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK",
         "KillMode=control-group", "SendSIGKILL=yes", "Restart=no",

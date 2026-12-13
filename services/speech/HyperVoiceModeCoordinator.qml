@@ -210,6 +210,12 @@ Scope {
     function accept(candidateOwner,event) {
         return occupied && mode==="TALK" && candidateOwner===owner && talk.accept(candidateOwner,event);
     }
+    // Versioned original acceptance remains available after visible detach.
+    // Settlement consumption is intentionally absent until issuer qualification.
+    function acceptOriginalV2(candidateOwner,request,receipt,verifyAccepted) {
+        return occupied && mode==="TALK" && candidateOwner===owner
+            && talk.acceptOriginalV2(candidateOwner,request,receipt,verifyAccepted);
+    }
     // Canonical owner only, not a view gesture. No lease required after detach;
     // the captured original owner must separately authorize this exact operation.
     function stopOriginal(candidateOwner,correlation,action,authorized) {

@@ -654,6 +654,9 @@ Scope {
                 anchors.fill: parent
                 visible: !root.heldCompactPreview
                 enabled: !root.heldCompactPreview
+                Keys.onEscapePressed: {
+                    if (!panel.dismissMenus()) root.requestClose(false);
+                }
                 spacing: 8
 
                 Row {
@@ -715,6 +718,7 @@ Scope {
                         fontPixelSize: 14
                         editorObjectName: "cherryLegacyDraftEditor"
                         accessibleName: "Text to read aloud"
+                        onEditingEscape: legacyReaderBody.forceActiveFocus()
 
                         GohuText {
                             anchors.top: parent.top

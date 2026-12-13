@@ -171,3 +171,131 @@ def verify_gated_isolation(original, *, uid, gid, host_net_fd):
                     (current_net.st_dev, current_net.st_ino),
                 "SPIRIT_ORIGINAL_REPLACED")
         require(time.monotonic_ns() < original.prefix_ns, "SPIRIT_PREFIX_DEADLINE")
+
+
+def _mount_path(raw):
+    # Kernel mountinfo escapes only space, tab, newline and backslash.
+    escapes = {b"040": b" ", b"011": b"\t", b"012": b"\n", b"134": b"\\"}
+    require(not re.search(rb"\\(?!040|011|012|134)", raw),
+            "SPIRIT_MOUNT_ESCAPE")
+    path = re.sub(rb"\\([0-7]{3})", lambda m: escapes[m[1]], raw)
+    require(path.startswith(b"/") and b"\x00" not in path,
+            "SPIRIT_MOUNT_PATH")
+    return path
+
+
+def _mount_records(raw):
+    rows = raw.splitlines()
+    require(0 < len(rows) <= 1024, "SPIRIT_MOUNT_COUNT")
+    result = {}
+    for row in rows:
+        left, sep, right = row.partition(b" - ")
+        fields = left.split()
+        require(bool(sep) and len(fields) >= 6 and len(right.split()) == 3
+                and re.fullmatch(b"[1-9][0-9]{0,15}", fields[0]),
+                "SPIRIT_MOUNT_RECORD")
+        number = int(fields[0])
+        options = set(fields[5].split(b","))
+        require(number not in result and len(options & {b"ro", b"rw"}) == 1,
+                "SPIRIT_MOUNT_RECORD")
+        result[number] = (_mount_path(fields[4]), b"ro" in options)
+    return result
+
+
+def _input_path(path):
+    require(type(path) is str and path.isascii() and len(path) <= 512
+            and path.startswith("/") and path != "/",
+            "SPIRIT_INPUT_PATH")
+    parts = path[1:].split("/")
+    require(all(re.fullmatch(r"[A-Za-z0-9_.-]+", part)
+                and part not in (".", "..") for part in parts),
+            "SPIRIT_INPUT_PATH")
+    return parts
+
+
+def _open_input(root, parts, stack):
+    fd = root
+    for part in parts:
+        fd = os.open(part, _DIR, dir_fd=fd)
+        stack.callback(os.close, fd)
+    return fd
+
+
+def _mount_id(fd):
+    with open("/proc/self/fdinfo/%d" % fd, "rb") as source:
+        raw = source.read(4097)
+    require(len(raw) <= 4096, "SPIRIT_MOUNT_FDINFO")
+    value = _fields(raw, (b"mnt_id",))[b"mnt_id"]
+    require(re.fullmatch(b"[1-9][0-9]{0,15}", value),
+            "SPIRIT_MOUNT_FDINFO")
+    return int(value)
+
+
+def _readonly_view(records, path, mount_id, *, no_children):
+    require(records.get(mount_id) == (path, True)
+            and sum(mount == path for mount, _ in records.values()) == 1,
+            "SPIRIT_INPUT_NOT_READONLY")
+    if no_children:
+        require(not any(mount.startswith(path + b"/")
+                        for mount, _ in records.values()),
+                "SPIRIT_INPUT_NESTED_MOUNT")
+
+
+def _same_directory(actual, original):
+    a, b = os.fstat(actual), os.fstat(original)
+    require(stat.S_ISDIR(a.st_mode) and stat.S_ISDIR(b.st_mode)
+            and (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino),
+            "SPIRIT_INPUT_REPLACED")
+
+
+def verify_immutable_inputs(original, *, host_mount_fd, runtime_fd, models_fd,
+                            runtime_path, models_path):
+    """Inspect original child's actual readonly root and pinned R12 inputs.
+
+    Trusted supervisor supplies exact payload mount paths and retains the
+    original same-run materialized directory FDs and pre-unit host mount
+    namespace FD. No path supplied by a prompt or payload. The readonly
+    views do not protect source bytes against external privileged writers;
+    original exclusive source custody and all other mount/device/credential
+    restrictions must still be established separately.
+    """
+    require(type(original) is GatedOriginal and os.geteuid() == 0,
+            "SPIRIT_SUPERVISOR")
+    handles = (host_mount_fd, runtime_fd, models_fd)
+    require(all(type(fd) is int and fd > 2 for fd in handles)
+            and len(set(handles)) == 3, "SPIRIT_INPUT_HANDLES")
+    runtime_parts, models_parts = _input_path(runtime_path), _input_path(models_path)
+    require(runtime_parts != models_parts
+            and runtime_parts[:len(models_parts)] != models_parts
+            and models_parts[:len(runtime_parts)] != runtime_parts,
+            "SPIRIT_INPUT_OVERLAP")
+    _live(original)
+    with ExitStack() as stack:
+        proc = os.open("/proc/%d" % original.pid, _DIR)
+        stack.callback(os.close, proc)
+        require(re.fullmatch(r"mnt:\[[0-9]+\]",
+                            os.readlink("/proc/self/fd/%d" % host_mount_fd)),
+                "SPIRIT_HOST_MOUNT_NAMESPACE")
+        namespace = os.open("ns/mnt", os.O_RDONLY | os.O_CLOEXEC, dir_fd=proc)
+        stack.callback(os.close, namespace)
+        a, b = os.fstat(host_mount_fd), os.fstat(namespace)
+        require((a.st_dev, a.st_ino) != (b.st_dev, b.st_ino),
+                "SPIRIT_HOST_MOUNTS_SHARED")
+        # proc root is a kernel-owned magic link to the actual child root.
+        root = os.open("root", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC,
+                       dir_fd=proc)
+        stack.callback(os.close, root)
+        first = _mount_records(_read_at(proc, "mountinfo"))
+        _readonly_view(first, b"/", _mount_id(root), no_children=False)
+        for parts, path, pinned in ((runtime_parts, runtime_path, runtime_fd),
+                                    (models_parts, models_path, models_fd)):
+            actual = _open_input(root, parts, stack)
+            _same_directory(actual, pinned)
+            _readonly_view(first, path.encode("ascii"), _mount_id(actual),
+                           no_children=True)
+        _live(original)
+        current = os.stat("ns/mnt", dir_fd=proc)
+        require((b.st_dev, b.st_ino) == (current.st_dev, current.st_ino)
+                and first == _mount_records(_read_at(proc, "mountinfo")),
+                "SPIRIT_MOUNTS_CHANGED")
+        require(time.monotonic_ns() < original.prefix_ns, "SPIRIT_PREFIX_DEADLINE")

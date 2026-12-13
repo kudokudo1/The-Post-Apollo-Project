@@ -20,6 +20,7 @@ from dataclasses import dataclass
 # A reviewed absolute script under Python -I imports only its siblings.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from first_light_delivery import RealLocalRequestBridge
+from first_light_trial_host import MODEL, PROMPT, FOLLOWUP_PROMPTS
 
 INPUT_CAP = 32768
 OUTPUT_CAP = 100000
@@ -38,6 +39,11 @@ FIELDS = {
     "TAKE": {"correlation"}, "STOP": {"correlation"},
     "WITHDRAW": {"correlation"}, "STEP_BEGIN": set(),
     "STEP_POLL": set(), "CLOSE": set(),
+}
+V2_RECONCILE_FIELDS = {
+    "SETTLE_BEGIN": {"correlation"},
+    "SETTLE_POLL": set(),
+    "SUCCESSOR_READY": {"correlation"},
 }
 
 
@@ -102,7 +108,7 @@ def correlation(v):
             and type(v["token"]) is str and TOKEN.fullmatch(v["token"]) is not None)
 
 
-def decode(raw, expected):
+def decode(raw, expected, *, protocol=1):
     if (type(raw) is not bytes or not 1 < len(raw) <= INPUT_CAP
             or raw[-1:] != b"\n" or any(c < 32 or c > 126 for c in raw[:-1])):
         raise Refusal()
@@ -114,11 +120,32 @@ def decode(raw, expected):
         raise Refusal() from None
     if (type(value) is not dict or set(value) != {"seq", "op", "data"}
             or type(value["seq"]) is not int or value["seq"] != expected
-            or type(value["op"]) is not str or value["op"] not in FIELDS
-            or type(value["data"]) is not dict
-            or set(value["data"]) != FIELDS[value["op"]]):
+            or type(value["op"]) is not str
+            or (value["op"] not in FIELDS and
+                (protocol != 2 or value["op"] not in V2_RECONCILE_FIELDS))
+            or type(value["data"]) is not dict):
         raise Refusal()
     op, data = value["op"], value["data"]
+    if type(protocol) is not int or protocol not in (1, 2):
+        raise Refusal()
+    fields = FIELDS[op] if op in FIELDS else V2_RECONCILE_FIELDS[op]
+    if op == "HELLO" and expected == 1 and set(data) == {"version"}:
+        if type(data["version"]) is not int or data["version"] != 2:
+            raise Refusal()
+        fields = {"version"}
+    elif protocol == 2 and op == "SUBMIT_BEGIN":
+        fields = fields | {"expectedRevision", "previousSettlementRef"}
+    if set(data) != fields:
+        raise Refusal()
+    if protocol == 2 and op == "SUBMIT_BEGIN":
+        rev, predecessor = data["expectedRevision"], data["previousSettlementRef"]
+        if (type(rev) is not int or rev not in (0, 2)
+                or data["model"] != MODEL
+                or data["prompt"] != (PROMPT if rev == 0 else FOLLOWUP_PROMPTS[0])
+                or (rev == 0 and predecessor is not None)
+                or (rev == 2 and (type(predecessor) is not str
+                                  or TOKEN.fullmatch(predecessor) is None))):
+            raise Refusal()
     if op == "OBSERVE" and data["epoch"] is not None and not epoch(data["epoch"]):
         raise Refusal()
     if op == "SUBMIT_CANCEL" and not epoch(data["epoch"]):
@@ -283,6 +310,8 @@ class Worker:
     def __init__(self, *, owner_lifetime_deadline_ns):
         self.owner_id = secrets.token_hex(16)
         self.hello_sent = False
+        self.protocol = 1
+        self.v2_spent = False
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.bridge = self.pool.submit(
             RealLocalRequestBridge,
@@ -302,9 +331,18 @@ class Worker:
             # No late or repeated handshake can replace original custody.
             if self.hello_sent or self.pending is not None or self.observed_epoch is not None:
                 return "REFUSED"
+            self.protocol = data.get("version", 1)
             self.hello_sent = True
-            return {"protocol": 1, "ownerId": self.owner_id,
+            return {"protocol": self.protocol, "ownerId": self.owner_id,
                     "sessionId": None, "admission": "HOLD", "nextTurnAllowed": False}
+        if op in V2_RECONCILE_FIELDS:
+            # No original v2 acceptance or independently authenticated
+            # settlement can currently exist. Refuse without touching
+            # the original worker, pending submit or resource custody.
+            # No fake pending reconciliation or positive readiness.
+            if getattr(self, "protocol", 1) != 2:
+                raise Refusal()
+            return "REFUSED" if op == "SETTLE_POLL" else "UNKNOWN_HOLD"
         if op == "SUBMIT_CANCEL":
             # Control thread never acquires the potentially held bridge lock.
             # This acknowledges custody of a cancellation, not provider exit.
@@ -318,6 +356,20 @@ class Worker:
             if self.pending is not None or (op == "STEP_BEGIN" and not self.attached):
                 return "REFUSED"
             if op == "SUBMIT_BEGIN":
+                if getattr(self, "protocol", 1) == 2:
+                    # The proposed v2 envelope is not a grant. No v2
+                    # issuer/reservation binding is available; never call
+                    # the v1 native submit path from this version.
+                    if (self.v2_spent or data["expectedRevision"] != 0
+                            or data["previousSettlementRef"] is not None
+                            or data["epoch"] != self.observed_epoch):
+                        return "REFUSED"
+                    self.v2_spent = True
+                    self.submit_epoch = data["epoch"]
+                    self.cancel_requested = False
+                    self.kind = op
+                    self.pending = self.pool.submit(self._held_v2_submission)
+                    return "PENDING"
                 if data["epoch"] != self.observed_epoch:
                     return "REFUSED"
                 self.submit_epoch = data["epoch"]
@@ -390,6 +442,12 @@ class Worker:
             return result
         raise Refusal()
 
+    @staticmethod
+    def _held_v2_submission():
+        # Explicit version-specific refusal, not a simulated acceptance,
+        # transport, journal effect or independently authenticated outcome.
+        return "HELD"
+
     def dispose(self):
         # No foreign-thread generator close, no replacement or retry.
         # Current native HOLD has no I/O. A future admitted parent must
@@ -414,7 +472,7 @@ def main():
             raw = pipe.read()
             if raw is None:
                 return 2  # no clean close receipt
-            op, data = decode(raw, seq)
+            op, data = decode(raw, seq, protocol=worker.protocol)
             # Every actual process must identify itself before any control
             # operation; direct owner unit methods are not the wire entry.
             if (seq == 1) != (op == "HELLO"):

@@ -1875,6 +1875,9 @@ PanelWindow {
     HyperVoice {
         id: hyperVoiceReader
         geometryStore: widgetGeometryStore
+        // Reuse the existing ForestW local preference owner. Settings access
+        // does not provide a conversation, microphone or inference grant.
+        preferenceOwner: forestWindow
     }
 
     // ===== POWER ================================================

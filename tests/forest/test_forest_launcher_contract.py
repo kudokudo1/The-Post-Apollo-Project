@@ -76,6 +76,24 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("anchors.left: apolloHubHost.right", text)
         self.assertEqual(text.count("id: forestHost"), 1)
 
+    def test_cherry_reuses_the_actual_shell_forest_preference_owner(self):
+        shell = (ROOT / "shell.qml").read_text()
+        module = (ROOT / "modules/HyperVoice.qml").read_text()
+        forest = (ROOT / "widgets/ForestW.qml").read_text()
+        import re
+        blocks = re.findall(r"HyperVoice\s*\{([^{}]*)\}", shell)
+        self.assertEqual(len(blocks), 1)
+        self.assertIn("id: hyperVoiceReader", blocks[0])
+        self.assertIn("preferenceOwner: forestWindow", blocks[0])
+        self.assertEqual(shell.count("preferenceOwner: forestWindow"), 1)
+        self.assertEqual(shell.count("id: forestWindow"), 1)
+        self.assertNotIn("microphoneHost:", blocks[0])
+        self.assertNotIn("voiceConversationHost:", blocks[0])
+        self.assertIn("property var preferenceOwner: null", module)
+        self.assertIn("ForestUI.CherryPreferenceBinding {", module)
+        self.assertIn("owner: root.preferenceOwner", module)
+        self.assertEqual(forest.count("ForestPreferenceStore {"), 1)
+
     def test_ai_palette_and_compact_decorated_icon(self):
         text = (ROOT / "modules/Forest.qml").read_text()
         for required in ('text: "🏕"', 'text: "࣪݁✧"', 'text: "๋⭑"',

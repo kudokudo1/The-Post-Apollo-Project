@@ -6,6 +6,7 @@ checkout. One separately disposed staging run is required; never reuse
 a prior artifact directory or activate a production service.
 """
 from contextlib import contextmanager
+from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ import time
 
 from first_light_hosted_r15 import (
     require, _base, _token, _id, stage_same_run, retain_unit_inputs,
-    unit_argv, stage,
+    unit_argv, stage, UnitInputs,
 )
 from h14d_runtime_gate_r13 import _close_except
 
@@ -29,6 +30,7 @@ MAX_OBJECT = 2 * 1024 * 1024
 MAX_SOURCE = 16 * 1024 * 1024
 MAX_FILES = 256
 GIT = "/usr/bin/git"
+SYSTEMCTL = "/usr/bin/systemctl"
 STAGE_UID = 31000
 PAYLOAD_UID = 31001
 HOST_KEYS = ("RUNNER_ENVIRONMENT", "RUNNER_ARCH", "ImageOS", "ImageVersion",
@@ -95,6 +97,33 @@ def _source_entries(read, sha):
     return result
 
 
+def _bounded_stdout(argv, *, cap, timeout, **options):
+    """Collect only bounded bytes, not subprocess.run's unbounded PIPE."""
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            close_fds=True, **options) as proc:
+        data = bytearray()
+        try:
+            while True:
+                left = deadline - time.monotonic()
+                require(left > 0 and bool(select.select(
+                    [proc.stdout], [], [], left)[0]), "R22_COMMAND_TIMEOUT")
+                chunk = os.read(proc.stdout.fileno(), min(65536, cap+1-len(data)))
+                if not chunk:
+                    break
+                data.extend(chunk)
+                require(len(data) <= cap, "R22_OUTPUT_LIMIT")
+            require(proc.wait(timeout=max(0, deadline-time.monotonic())) == 0,
+                    "R22_COMMAND_FAILED")
+            return bytes(data)
+        except BaseException:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=2)
+            raise
+
+
 def _read_git(checkout, *, reader_uid, reader_gid):
     # The runner checkout is not trusted as root configuration. Git executes
     # under its existing nonroot reader UID with a fixed clean environment;
@@ -113,14 +142,13 @@ def _read_git(checkout, *, reader_uid, reader_gid):
                 "R21_SOURCE_OBJECT")
         args = [GIT, "--no-replace-objects", "--git-dir=" + str(checkout / ".git"),
                 "cat-file"]
-        options = dict(stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, env=env, cwd="/", close_fds=True,
-            user=reader_uid, group=reader_gid, extra_groups=[], timeout=5,
-            check=True)
-        raw_size = subprocess.run(args + ["-s", oid], **options).stdout
+        options = dict(env=env, cwd="/", user=reader_uid,
+                       group=reader_gid, extra_groups=[])
+        raw_size = _bounded_stdout(args + ["-s", oid], cap=9, timeout=5, **options)
         require(re.fullmatch(rb"[0-9]{1,8}\n", raw_size)
                 and int(raw_size) <= MAX_OBJECT, "R21_SOURCE_LIMIT")
-        data = subprocess.run(args + [kind, oid], **options).stdout
+        data = _bounded_stdout(args + [kind, oid], cap=int(raw_size),
+                               timeout=5, **options)
         require(len(data) == int(raw_size), "R21_SOURCE_OBJECT")
         return data
     return read
@@ -287,3 +315,101 @@ def prepare_coordinator(*, token, reviewed_sha, checkout, reader_uid,
         # Caller retains this context through original systemd unit terminal
         # disposition; no root-path fallback or second stage is permitted.
         yield inputs, unit_argv(inputs)
+
+
+# The external service launch is deliberately separate from preparation.
+# No public dispatch/CLI calls this until the independently reviewed
+# original disposition and complete Spirit root observer are connected.
+_UNIT_FIELDS = ("Id", "LoadState", "ActiveState", "SubState",
+                "Result", "ExecMainStatus", "ControlGroup", "InvocationID")
+_UNIT_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+_UNIT_TIMEOUT = 75
+
+
+def _unit_snapshot(unit):
+    require(re.fullmatch(r"forest-first-light-[0-9a-f]{32}\.service", unit),
+            "R22_UNIT")
+    argv = [SYSTEMCTL, "--system", "show", "--no-pager",
+            *("--property=" + k for k in _UNIT_FIELDS), "--", unit]
+    raw = _bounded_stdout(argv, cap=4096, timeout=3, env=_UNIT_ENV, cwd="/")
+    fields = {}
+    for line in raw.decode("ascii").splitlines():
+        key, sep, value = line.partition("=")
+        require(sep == "=" and key in _UNIT_FIELDS and key not in fields,
+                "R22_UNIT_SNAPSHOT")
+        fields[key] = value
+    require(set(fields) == set(_UNIT_FIELDS) and fields["Id"] == unit,
+            "R22_UNIT_SNAPSHOT")
+    return fields
+
+
+def _unit_absent(snapshot):
+    return (snapshot["LoadState"] == "not-found"
+            and snapshot["ActiveState"] == "inactive"
+            and snapshot["SubState"] == "dead"
+            and not snapshot["ControlGroup"]
+            and snapshot["InvocationID"] in ("", "0"*32))
+
+
+def _scope_absent(unit):
+    # Fixed candidate scope only; no deletion or fallback adoption.
+    scope = Path("/sys/fs/cgroup/system.slice") / unit
+    try:
+        info = scope.lstat()
+    except FileNotFoundError:
+        return True
+    require(stat.S_ISDIR(info.st_mode), "R22_UNIT_SCOPE")
+    events = (scope / "cgroup.events").read_text().splitlines()
+    pids = (scope / "cgroup.procs").read_text().strip()
+    return events.count("populated 0") == 1 and not pids
+
+
+@dataclass(frozen=True, slots=True)
+class UnitTerminal:
+    exit_status: int
+    unit_state: str
+    empty_observed: bool
+    # Process exit is not an inference receipt or authority.
+    inference_verified: bool = False
+
+
+def _invoke_original_unit(inputs):
+    """Fixed original transient unit transport, no authority inferred.
+
+    Internal use only AFTER separate original disposition; no caller or
+    workflow currently invokes it. No arbitrary command or unit input.
+    Keep the coordinator's original input context open throughout.
+    Do not retry a refused launch, or report provider success from a
+    systemd-run exit code. A lost/ambiguous unit remains a HOLD.
+    """
+    require(type(inputs) is UnitInputs and os.geteuid() == 0
+            and inputs.coordinator_pid == os.getpid(),
+            "R22_ORIGINAL_COORDINATOR")
+    unit = "forest-first-light-" + _token(inputs.token) + ".service"
+    require(_unit_absent(_unit_snapshot(unit)) and _scope_absent(unit)
+            and not _uid_in_use(inputs.uid), "R22_UNIT_NOT_FRESH")
+    argv = unit_argv(inputs)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=_UNIT_ENV, cwd="/", close_fds=True)
+    try:
+        status = proc.wait(timeout=_UNIT_TIMEOUT)
+    except BaseException:
+        # The systemd unit's independent 65s/2s stop bounds remain.
+        # Killing the CLI is not evidence that the service retired.
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=2)
+        raise
+    terminal = _unit_snapshot(unit)
+    absent = _unit_absent(terminal)
+    retained = (terminal["LoadState"] == "loaded"
+                and terminal["ActiveState"] in ("inactive", "failed")
+                and terminal["SubState"] in ("dead", "failed")
+                and re.fullmatch(r"[0-9a-f]{32}", terminal["InvocationID"])
+                and terminal["InvocationID"] != "0"*32
+                and terminal["ControlGroup"] in ("", "/system.slice/" + unit))
+    require((absent or retained) and _scope_absent(unit)
+            and not _uid_in_use(inputs.uid), "R22_UNIT_RETIREMENT_UNKNOWN")
+    require(status >= 0, "R22_UNIT_EXIT_UNKNOWN")
+    return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED", True)

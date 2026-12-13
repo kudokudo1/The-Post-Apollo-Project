@@ -81,3 +81,61 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual([c[0] for c in events.mock_calls],
                          ["export", "stage", "retain", "close"])
         base.mkdir.assert_called_once_with(mode=0o700)
+
+
+    def test_bounded_collection_actual_benign_subprocess(self):
+        import sys
+        opts = dict(env={"PATH":"/usr/bin:/bin"}, cwd="/")
+        self.assertEqual(r._bounded_stdout([sys.executable, "-I", "-c",
+            "print('ok')"], cap=3, timeout=2, **opts), b"ok\n")
+        with self.assertRaisesRegex(ValueError, "R22_OUTPUT_LIMIT"):
+            r._bounded_stdout([sys.executable, "-I", "-c",
+                "print('x'*10000)"], cap=16, timeout=2, **opts)
+
+    @staticmethod
+    def unit_state(unit, **updates):
+        snapshot = dict(zip(r._UNIT_FIELDS, (unit, "not-found", "inactive",
+                        "dead", "", "0", "", "")))
+        snapshot.update(updates)
+        return snapshot
+
+    def test_fixed_unit_transport_reports_terminal_not_inference(self):
+        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15)
+        unit = "forest-first-light-"+"a"*32+".service"
+        terminal = self.unit_state(unit, LoadState="loaded", ActiveState="failed",
+            SubState="failed", InvocationID="b"*32)
+        proc = Mock()
+        proc.wait.return_value = 2
+        with patch.object(r.os, "geteuid", return_value=0), patch.object(
+                r, "_unit_snapshot", side_effect=[self.unit_state(unit), terminal]), patch.object(
+                r, "_scope_absent", return_value=True), patch.object(
+                r, "_uid_in_use", return_value=False), patch.object(
+                r, "unit_argv", return_value=("fixed",)), patch.object(
+                r.subprocess, "Popen", return_value=proc) as launch:
+            receipt = r._invoke_original_unit(inputs)
+        launch.assert_called_once()
+        self.assertEqual(launch.call_args.args[0], ("fixed",))
+        self.assertEqual(receipt.exit_status, 2)
+        self.assertTrue(receipt.empty_observed)
+        self.assertFalse(receipt.inference_verified)
+
+    def test_existing_or_unretired_unit_refused(self):
+        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15)
+        unit = "forest-first-light-"+"a"*32+".service"
+        active = self.unit_state(unit, LoadState="loaded", ActiveState="active")
+        with patch.object(r.os, "geteuid", return_value=0), patch.object(
+                r, "_unit_snapshot", return_value=active), patch.object(
+                r.subprocess, "Popen") as launch:
+            with self.assertRaisesRegex(ValueError, "R22_UNIT_NOT_FRESH"):
+                r._invoke_original_unit(inputs)
+            launch.assert_not_called()
+        proc = Mock()
+        proc.wait.return_value = 0
+        with patch.object(r.os, "geteuid", return_value=0), patch.object(
+                r, "_unit_snapshot", side_effect=[self.unit_state(unit), active]), patch.object(
+                r, "_scope_absent", return_value=True), patch.object(
+                r, "_uid_in_use", return_value=False), patch.object(
+                r, "unit_argv", return_value=("fixed",)), patch.object(
+                r.subprocess, "Popen", return_value=proc):
+            with self.assertRaisesRegex(ValueError, "R22_UNIT_RETIREMENT_UNKNOWN"):
+                r._invoke_original_unit(inputs)

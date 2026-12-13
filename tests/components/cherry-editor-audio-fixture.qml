@@ -171,6 +171,15 @@ ShellRoot {
                     && composerMic.parent===draftViewport.parent
                     && composerMic.x+composerMic.width<=modelButton.x,
                     "original shared model picker mounted beside microphone in prompt");
+                const composer=findNamed(cherry,"cherryComposerRow");
+                const sendControl=findNamed(cherry,"cherryComposerSend");
+                const stopControl=findNamed(cherry,"cherryComposerStopReply");
+                check(!!composer && !!sendControl && !!stopControl
+                    && sendControl.parent===stopControl.parent
+                    && sendControl.parent.x>=composer.fieldGuide.x+composer.fieldGuide.width
+                    && sendControl.parent.width===composer.primaryWidth
+                    && !sendControl.enabledAction && !stopControl.enabledAction,
+                    "shared composer aligns both primary actions beside prompt without granting dispatch");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
                 check(cherry.surface==="SETTINGS" && modelButton.open

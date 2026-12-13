@@ -16,7 +16,7 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -156,6 +156,7 @@ def stream_chat(
     num_ctx: int = 4096,
     cancel_event: threading.Event | None = None,
     expected_request: PreparedChatRequest | None = None,
+    before_post: Callable[[PreparedChatRequest], None] | None = None,
 ) -> Iterator[dict[str, object]]:
     """Yields STARTED, DELTA*, COMPLETE. Raises ChatRefusal on any failure.
 
@@ -165,6 +166,8 @@ def stream_chat(
     Cancellation closes only this HTTP exchange, not the Ollama process.
     An optional original prepared request pins exact endpoint and POST bytes
     before connect. Matching bytes do not establish execution authority.
+    An optional owner-side before_post recheck can refuse the original
+    effect immediately before POST. It is not an admission or grant.
     """
     prepared = prepare_chat_request(model=model, messages=messages,
                                     endpoint=endpoint, max_predict=max_predict,
@@ -174,6 +177,8 @@ def stream_chat(
     if expected_request is not None:
         if type(expected_request) is not PreparedChatRequest or expected_request != prepared:
             raise ChatRefusal("REQUEST_BINDING_MISMATCH")
+    if before_post is not None and (expected_request is None or not callable(before_post)):
+        raise ChatRefusal("INVALID_POST_RECHECK")
     if cancel_event is not None and type(cancel_event) is not threading.Event:
         raise ChatRefusal("INVALID_CANCEL_EVENT")
     deadline = time.monotonic() + TOTAL_SECONDS
@@ -229,6 +234,12 @@ def stream_chat(
                                        daemon=True)
             watcher.start()
             check_interrupt()
+            if before_post is not None:
+                # Refusal-only hook; no truthy permit or caller-supplied
+                # alternate request. Exceptions terminate the exchange.
+                if before_post(prepared) is not None:
+                    raise ChatRefusal("INVALID_POST_RECHECK_RESULT")
+                check_interrupt()
             if connection.sock is not original_socket:
                 raise ChatRefusal("OLLAMA_CONNECTION_CHANGED")
             connection.request("POST", "/api/chat", body=payload, headers={

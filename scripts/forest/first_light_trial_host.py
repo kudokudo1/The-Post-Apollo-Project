@@ -286,6 +286,25 @@ class _SingleInputTrialHost:
             raise FirstLightRefusal("TRIAL_CONTEXT_CHANGED")
         return ref
 
+    def _verify_original_reservation(self):
+        """Owner-side consistency check, never an admission decision."""
+        self._owner()
+        if (not self._running or self._phase != "RUNNING"
+                or self._attempt is None or self._operation is None
+                or self._session is None or self._db is not self._session.db
+                or self._session._operation is not self._operation
+                or self._db.in_transaction):
+            raise FirstLightRefusal("ORIGINAL_RESERVATION_UNAVAILABLE")
+        ref = self._resolve_context()
+        rows = self._db.execute(
+            "SELECT attempt_id,session_id,user_turn_id,owner_key,"
+            "expected_revision,model_key,status,reply_turn_id "
+            "FROM forest_attempts_b3 WHERE status='RESERVED' LIMIT 2"
+        ).fetchall()
+        if rows != [(self._attempt, ref.session_id, ref.user_turn_id, OWNER,
+                     ref.expected_revision, MODEL, "RESERVED", None)]:
+            raise FirstLightRefusal("ORIGINAL_RESERVATION_CHANGED")
+
     def _exact_stream(self, **options):
         # B3 now uses Mind's canonical exact-input helper inside the
         # reservation transaction. This separate check binds the actual
@@ -298,7 +317,7 @@ class _SingleInputTrialHost:
                 or options["messages"] != self._expected_messages
                 or type(options["cancel_event"]) is not threading.Event):
             raise FirstLightRefusal("TRIAL_INPUT_CHANGED")
-        self._resolve_context()
+        self._verify_original_reservation()
         yield from self._transport(**options)
 
     def run_internal(self):
@@ -467,6 +486,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
     """
     def __init__(self, *, endpoint=None):
         self._prepared = None
+        self._post_spent = False
         super().__init__(transport=self._native_stream, endpoint=endpoint)
 
     def _require_native_admission(self):
@@ -502,13 +522,27 @@ class RealLocalTrialHost(_SingleInputTrialHost):
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
         return super().submit(prompt)
 
+    def _before_original_post(self, prepared):
+        # Refusal-only recheck on the owner thread at the actual B2 POST
+        # boundary. This does not create or authenticate an admission.
+        self._owner()
+        self._require_native_admission()
+        if (self._post_spent or self._prepared is None
+                or prepared != self._prepared):
+            raise FirstLightRefusal("ORIGINAL_POST_UNAVAILABLE")
+        self._verify_original_reservation()
+        # Spend before the possible network effect; no retry on exception.
+        self._post_spent = True
+
     def _native_stream(self, **options):
         # Never reconstruct the original commitment from the later B3 input.
         # B2 checks exact bytes and destination again before connecting.
         self._require_native_admission()
-        if self._prepared is None:
+        if self._prepared is None or self._post_spent:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
-        yield from stream_chat(**options, expected_request=self._prepared)
+        self._verify_original_reservation()
+        yield from stream_chat(**options, expected_request=self._prepared,
+                               before_post=self._before_original_post)
 
     def close(self):
         result = super().close()

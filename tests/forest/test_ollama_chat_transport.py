@@ -199,6 +199,41 @@ class TransportTests(unittest.TestCase):
                                    prompt_eval_count=2048, eval_count=32)]
         self.assertEqual(self.run_chat(num_ctx=2048, max_predict=32)[-1]["text"], "good")
 
+    def test_original_post_recheck_can_refuse_without_prompt_release(self):
+        prepared = chat.prepare_chat_request(model="qwen3:1.7b",
+            messages=[{"role": "user", "content": "hi"}], endpoint=self.endpoint)
+        seen = []
+        def refuse(request):
+            seen.append(request)
+            raise chat.ChatRefusal("OWNER_HOLD")
+        with self.assertRaisesRegex(chat.ChatRefusal, "^OWNER_HOLD$"):
+            self.run_chat(expected_request=prepared, before_post=refuse)
+        self.assertEqual(seen, [prepared])
+        self.assertEqual(FakeOllama.observed, [])
+        with self.assertRaisesRegex(chat.ChatRefusal, "^INVALID_POST_RECHECK_RESULT$"):
+            self.run_chat(expected_request=prepared, before_post=lambda _: True)
+        self.assertEqual(FakeOllama.observed, [])
+        with self.assertRaisesRegex(chat.ChatRefusal, "^INVALID_POST_RECHECK$"):
+            self.run_chat(before_post=lambda _: None)
+        self.assertEqual(FakeOllama.observed, [])
+
+    def test_post_recheck_uses_exact_request_and_rechecks_stop(self):
+        prepared = chat.prepare_chat_request(model="qwen3:1.7b",
+            messages=[{"role": "user", "content": "hi"}], endpoint=self.endpoint)
+        stop = threading.Event()
+        def cancel(request):
+            self.assertEqual(request, prepared)
+            stop.set()
+        with self.assertRaisesRegex(chat.ChatRefusal, "^OLLAMA_CANCELLED$"):
+            self.run_chat(expected_request=prepared, before_post=cancel,
+                          cancel_event=stop)
+        self.assertEqual(FakeOllama.observed, [])
+        seen = []
+        self.assertEqual(self.run_chat(expected_request=prepared,
+            before_post=seen.append)[-1]["event"], "COMPLETE")
+        self.assertEqual(seen, [prepared])
+        self.assertEqual(FakeOllama.observed_bytes, [prepared.body])
+
     def test_no_network_for_bad_model_prompt_or_history(self):
         cases = [
             dict(model="bad model"), dict(model="../../bad"),

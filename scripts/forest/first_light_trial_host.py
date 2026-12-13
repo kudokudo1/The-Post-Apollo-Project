@@ -29,6 +29,10 @@ MODEL = "granite3.3:2b"
 ENDPOINT = "http://127.0.0.1:11434"
 NUM_CTX = 2048
 MAX_PREDICT = 32
+# Candidate fixed-public first-light wire profile, not model demand or
+# a general conversation limit. See H13 revision 3 for budget derivation.
+NATIVE_MAX_DELTAS = 64
+NATIVE_MAX_REPLY_BYTES = 512
 OWNER = "first-light-public"
 TREE = "cherry"
 
@@ -518,6 +522,32 @@ class FirstLightTrialHost(_SingleInputTrialHost):
         return self._operation
 
 
+def _bounded_native_reply(stream):
+    """Refuse excessive first-light fragmentation before B3 can commit.
+
+    Only the held native host uses this candidate profile. The normal B2
+    transport and disposable continuation remain unchanged. No truncation,
+    fabricated COMPLETE, admission or evidence of actual token accounting.
+    """
+    count = size = 0
+    try:
+        for event in stream:
+            if type(event) is dict and event.get("event") == "DELTA":
+                text = event.get("text")
+                if type(text) is not str or not text or "\x00" in text:
+                    raise FirstLightRefusal("NATIVE_REPLY_WIRE_LIMIT")
+                try:
+                    size += len(text.encode("utf-8"))
+                except UnicodeError:
+                    raise FirstLightRefusal("NATIVE_REPLY_WIRE_LIMIT") from None
+                count += 1
+                if count > NATIVE_MAX_DELTAS or size > NATIVE_MAX_REPLY_BYTES:
+                    raise FirstLightRefusal("NATIVE_REPLY_WIRE_LIMIT")
+            yield event
+    finally:
+        stream.close()
+
+
 class RealLocalTrialHost(_SingleInputTrialHost):
     """Real B2 path composition, deliberately not executable under HOLD.
 
@@ -585,8 +615,9 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         if self._prepared is None or self._post_spent:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
         self._verify_original_reservation()
-        yield from stream_chat(**options, expected_request=self._prepared,
-                               before_post=self._before_original_post)
+        yield from _bounded_native_reply(stream_chat(
+            **options, expected_request=self._prepared,
+            before_post=self._before_original_post))
 
     def close(self):
         result = super().close()

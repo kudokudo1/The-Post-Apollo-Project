@@ -241,3 +241,59 @@ route and return a specific refusal to the Nurse. No automatic fallback
 to the workstation, shared service, broader artifact source or weaker
 isolation. A hosted pass would qualify only that exact hosted attempt,
 not the Fedora workstation or ordinary native session admission.
+
+
+## Revision 3 // Fixed first-light response wire budget (candidate)
+
+Nurse #7670163621 requests aggregate action/byte reconciliation for
+#3741. Review exact merged polling head ec6b780c and its matching
+Python/JS limits: 1024 actions, 512000 combined bytes, 180s lifetime,
+500ms repeated pending polling, 5s pending reply deadline. The
+previous 256-action limit is superseded only for this transport.
+
+The existing unrestricted B2/B3 output limit does not establish a
+successful wire-budget bound: 32 predicted tokens is not a guarantee
+of at most 32 nonempty DELTA packets; B3 permits up to 16000 UTF-8
+bytes and replacement snapshots repeat accumulated text. A hostile
+or unusually fragmented response can exhaust the protocol allowance
+before a normal terminal reply even when every individual frame fits.
+
+Proposed restricted profile for the exact public first-light workload
+only: at most 64 nonempty DELTAs, at most 512 cumulative UTF-8 reply
+bytes, no NUL or invalid UTF-8. This is a refusal boundary before
+B3 commits, not text truncation, a tokenizer limit, a model demand
+estimate, or a general Forest conversation setting. Preserve original
+stream closure on refusal and no automatic retry. Existing fixture
+continuation and generic B2 behavior unchanged.
+
+Conservative single-operation budget assuming the exact current
+parent schedule and accepted frame shapes:
+
+- HELLO/OBSERVE/SUBMIT_BEGIN/initial SUBMIT_POLL/ATTACH: 5 actions.
+- REQUESTED/RESERVED/STARTED/64 DELTAs/terminal: at most 68 internal
+  frames, each at most STEP_BEGIN, initial STEP_POLL and TAKE:
+  204 actions.
+- Repeated responsive PENDING polls: at most 360 over 180 seconds
+  at 500ms pacing, plus bounded exceptions for priority control.
+- STOP, withdrawal, CLOSE and priority bypass/early cancellation:
+  conservatively reserve 7 additional actions, yielding 576 actions.
+- Conservative per action+reply structural overhead allowance: 512
+  bytes for the fixed short public prompt/model, opaque 32-hex token,
+  safe integer fields, exact compact envelope/status shapes and LF.
+  No arbitrary large metadata is included in this scope.
+- At most 69 cumulative text-bearing snapshots (68 frame opportunities
+  plus one conservative extra), each <=512 UTF-8 bytes and at most
+  6x ASCII JSON escaping expansion. Worst-case arithmetic:
+  576*512 + 69*512*6 = 506880 bytes, below 512000 by 5120 bytes.
+  Each individual frame also fits the existing cap.
+
+This is a conservative analytic candidate for the fixed single
+operation, not measured throughput or a proof of native success.
+Unexpected extra traffic, malformed output, deadline exhaustion or
+an oversized response remains HOLD. Native admission remains
+unconditional HOLD and actual provider settlement is unavailable.
+Do not generalize the 512-byte profile to ordinary user conversations.
+A broader native chat contract needs its own explicit framing/byte
+budget (e.g. bounded incremental delivery rather than repeated full
+snapshots), independent review and corresponding integration tests.
+No cap increase or new sender is proposed here.

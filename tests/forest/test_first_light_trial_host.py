@@ -366,6 +366,42 @@ class FirstLightHostTests(unittest.TestCase):
         finally:
             gen.close()
 
+    def test_native_wire_profile_preserves_boundary_and_closes_original(self):
+        events = [{"event": "DELTA", "text": "é" * 4}
+                  for _ in range(fl.NATIVE_MAX_DELTAS)]
+        complete = {"event": "COMPLETE", "text": "é" * 256}
+        closed = []
+        def original():
+            try:
+                yield from events
+                yield complete
+            finally:
+                closed.append(True)
+        self.assertEqual(list(fl._bounded_native_reply(original())),
+                         events + [complete])
+        self.assertEqual(closed, [True])
+
+    def test_native_wire_profile_refuses_without_completion_or_truncation(self):
+        for deltas in (
+                ["x"] * (fl.NATIVE_MAX_DELTAS + 1),
+                ["é" * 257], ["x" + chr(0)], [""], [chr(0xD800)]):
+            closed, observed = [], []
+            def original():
+                try:
+                    for text in deltas:
+                        yield {"event": "DELTA", "text": text}
+                    yield {"event": "COMPLETE", "text": "".join(deltas)}
+                finally:
+                    closed.append(True)
+            with self.subTest(count=len(deltas), first=ascii(deltas[0])[:40]), self.assertRaisesRegex(
+                    fl.FirstLightRefusal, "NATIVE_REPLY_WIRE_LIMIT"):
+                observed.extend(fl._bounded_native_reply(original()))
+            self.assertEqual(closed, [True])
+            self.assertNotIn("COMPLETE", [e["event"] for e in observed])
+            self.assertLessEqual(len(observed), fl.NATIVE_MAX_DELTAS)
+            self.assertLessEqual(sum(len(e["text"].encode("utf-8"))
+                                     for e in observed), fl.NATIVE_MAX_REPLY_BYTES)
+
     def test_native_post_recheck_remains_held(self):
         host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:22114")
         try:

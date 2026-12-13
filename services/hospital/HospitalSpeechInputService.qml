@@ -305,7 +305,7 @@ Scope {
             // remaining partials while Whisper finishes its guarded queue.
             if (!root.liveStreaming || !root.recording)
                 return;
-            root.recordingClock.stop();
+            recordingClock.stop();
             root.voiceState = "transcribing";
         }
         function onLiveFinished() {
@@ -314,7 +314,7 @@ Scope {
             const shouldSubmit = root.submitAfterTranscription;
             root.submitAfterTranscription = false;
             root.stopRequested = false;
-            root.recordingClock.stop();
+            recordingClock.stop();
             root.recordingStartedAt = 0;
             root.recordingElapsedSeconds = 0;
             root.voiceState = root.backendReady ? "idle" : "unavailable";
@@ -324,7 +324,7 @@ Scope {
         function onVoiceError(message) {
             if (!root.liveStreaming || !root.busy)
                 return;
-            root.recordingClock.stop();
+            recordingClock.stop();
             root.stopRequested = false;
             root.submitAfterTranscription = false;
             root.voiceState = root.backendReady ? "idle" : "unavailable";
@@ -430,7 +430,7 @@ Scope {
 
             if (root.voiceState === "recording"
                     && autoStopped) {
-                root.recordingClock.stop();
+                recordingClock.stop();
                 root.startTranscription();
                 return;
             }
@@ -439,7 +439,7 @@ Scope {
                 const detail =
                     root.compactError(recordErr.text);
 
-                root.recordingClock.stop();
+                recordingClock.stop();
                 root.recordingStartedAt = 0;
                 root.recordingElapsedSeconds = 0;
                 root.voiceState =

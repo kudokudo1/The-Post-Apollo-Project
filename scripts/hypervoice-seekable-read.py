@@ -356,7 +356,7 @@ def emit(event, seq, **fields):
                      separators=(",", ":"), allow_nan=False), flush=True)
 
 
-def session(mpv):
+def session(mpv, *, output=None):
     pending = bytearray()
     first = read_frame(pending, time.monotonic()+IDLE_SECONDS)
     if (type(first) is not dict or set(first) not in
@@ -374,7 +374,7 @@ def session(mpv):
     deadline = time.monotonic()+SESSION_SECONDS
     with retained_wave(pcm, rate) as fd:
         del pcm
-        with open_player(mpv, fd) as player:
+        with open_player(mpv, fd, output=output) as player:
             emit("READY", 1, **player.status())
             for seq in range(2, 4097):
                 request = read_frame(pending, min(deadline, time.monotonic()+IDLE_SECONDS))

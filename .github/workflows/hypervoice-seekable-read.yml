@@ -5,6 +5,9 @@ on:
       - 'scripts/hypervoice-seekable-read.py'
       - 'scripts/hypervoice-piper-read.py'
       - 'tests/components/test_hypervoice_seekable_read.py'
+      - 'services/speech/HyperVoiceService.qml'
+      - 'tests/components/hypervoice-seekable-fixture.qml'
+      - 'tests/components/hypervoice-seekable-null-entry.py'
       - '.github/workflows/hypervoice-seekable-read.yml'
 permissions:
   contents: read
@@ -20,3 +23,42 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends espeak-ng mpv
       - run: python3 -B tests/components/test_hypervoice_seekable_read.py
+
+  shared-qml-null-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui python3 espeak-ng mpv git ripgrep
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Real shared QML service and private null-output player
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QS_DISABLE_FILE_WATCHER: '1'
+        run: |
+          set -eu
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/services/speech" "$config/scripts"
+          cp services/speech/HyperVoiceService.qml "$config/services/speech/"
+          cp scripts/hypervoice-seekable-read.py "$config/scripts/seekable-original.py"
+          cp tests/components/hypervoice-seekable-null-entry.py "$config/scripts/hypervoice-seekable-read.py"
+          cp tests/components/hypervoice-seekable-fixture.qml "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 45s quickshell --path "$config/shell.qml" --no-color > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          test "$(rg -c SEEKABLE_QML_PASS "$config/test.log")" -eq 1
+          ! rg 'SEEKABLE_QML_FAIL|ReferenceError:|TypeError:|SyntaxError:|Failed to load configuration' "$config/test.log"

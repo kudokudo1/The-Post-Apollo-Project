@@ -90,10 +90,10 @@ Scope {
     // A synchronous owner/editor acknowledgement is required for unified
     // Cherry insertion. A definite rejection preserves the reviewed text.
     // An exception is ambiguous: never automatically retry a possible write.
-    function insertVerified(candidateOwner,candidateLease,apply,authorized) {
+    function insertVerified(candidateOwner,candidateLease,apply,authorized,expectedRef) {
         if (authorized!==true || !current(candidateOwner,candidateLease)
                 || mode!=="TRANSCRIBE" || lockedInput.busy || !reviewedText
-                || typeof apply!=="function") return false;
+                || typeof apply!=="function" || (expectedRef!==undefined && expectedRef!==reviewRef)) return false;
         const value=reviewedText;
         inserting=true;
         let applied=false;

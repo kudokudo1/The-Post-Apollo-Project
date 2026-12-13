@@ -83,3 +83,9 @@ EnergyProgressFace 1.0 EnergyProgressFace.qml
 EnergyPressureField 1.0 EnergyPressureField.qml
 EnergyProgressBurnSequence 1.0 EnergyProgressBurnSequence.qml
 CursorSettingsPane 1.0 CursorSettingsPane.qml
+
+# CRT receiver hardware, extracted with original provenance.
+PlasticGrain 1.0 PlasticGrain.qml
+DeckButton 1.0 DeckButton.qml
+VerticalRockerSwitch 1.0 VerticalRockerSwitch.qml
+MediaTransportGlyph 1.0 MediaTransportGlyph.qml

@@ -84,13 +84,14 @@ ShellRoot {
             transcriptInserter: function(c,ref) { return mount.insert(c,ref); }
         }
     }
-    function findDraftEditor(item) {
-        if(item.objectName==="cherryDraftEditor")return item;
+    function findNamed(item,name) {
+        if(item.objectName===name)return item;
         for(const child of item.children||[]){
-            const found=findDraftEditor(child);if(found)return found;
+            const found=findNamed(child,name);if(found)return found;
         }
         return null;
     }
+    function findDraftEditor(item) { return findNamed(item,"cherryDraftEditor"); }
     function valid(lease,surface,revision) {
         return granted && !!lease && lease===currentLease && surface===cherry.surface
             && revision===cherry.currentRevision()
@@ -182,6 +183,19 @@ ShellRoot {
                 check(sharedEditor.text==="first line\nsecond line"
                     && sharedEditor.cursorRectangle.y>firstY,"multiline insertion geometry");
                 check(sends===0,"multiline editing does not submit");
+                const sendButton=findNamed(cherry,"cherryComposerSend");
+                const stopButton=findNamed(cherry,"cherryComposerStopReply");
+                check(!!sendButton && !!stopButton && sendButton.askLabel==="SEND"
+                    && stopButton.askLabel==="STOP","original shared primary controls");
+                check(!sendButton.enabledAction && !stopButton.enabledAction,"no default primary grant");
+                cherry.allowedActions=actions.concat(["SEND","STOP_REPLY"]);
+                cherry.conversationClient.refresh();
+                check(cherry.edit("spoken question"),"draft for stale primary capture");
+                sendButton.pressStateChanged(true);
+                check(cherry.edit("changed draft"),"change revision after press");
+                sendButton.primaryRequested();
+                check(sends===0,"stale primary button capture cannot submit");
+                cherry.allowedActions=actions;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

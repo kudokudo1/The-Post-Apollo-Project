@@ -10,7 +10,7 @@ function createViewLeaseGuard(binding) {
                 b[k].length>0 && b[k].length<=256 && !b[k].includes("\u0000") && b[k].trim()===b[k]) &&
             Number.isSafeInteger(b.revision) && b.revision>=0;
     }
-    const fixed = valid(binding) ? Object.freeze({...binding}) : null;
+    let fixed = valid(binding) ? Object.freeze({...binding}) : null;
     const clients = new Map();
     let serial=0, lease=null, closed=false;
     function matches(b) { return !closed && fixed!==null && valid(b) && keys.every(k=>b[k]===fixed[k]); }
@@ -50,7 +50,27 @@ function createViewLeaseGuard(binding) {
         return permitsInput(token,exactBinding) && Number.isSafeInteger(capturedRevision) &&
             capturedRevision>=0 && capturedRevision===currentRevision;
     }
+    // Called exclusively by the authenticated owner after canonical commit.
+    // No operation correlation is stored or changed by this guard.
+    // Recipients must be independently revalidated for the new revision.
+    function advanceRevision(previous, successor, verifiedRecipients) {
+        if (!matches(previous) || !valid(successor) ||
+                successor.revision <= fixed.revision ||
+                keys.filter(k=>k!=="revision").some(k=>successor[k]!==fixed[k]) ||
+                !Array.isArray(verifiedRecipients) || verifiedRecipients.length>2 ||
+                new Set(verifiedRecipients).size!==verifiedRecipients.length ||
+                !verifiedRecipients.every(live)) return false;
+        lease=null;
+        fixed=Object.freeze({...successor});
+        for(const sub of clients.keys()) {
+            if(!verifiedRecipients.includes(sub)) clients.delete(sub);
+        }
+        return true;
+    }
+    function permitsObservation(sub, exactBinding) {
+        return live(sub) && matches(exactBinding);
+    }
     function close() { closed=true; lease=null; clients.clear(); }
-    return {subscribe,detach,acquireInput,revokeInput,transferInput,permitsInput,permitsDraft,close};
+    return {subscribe,detach,acquireInput,revokeInput,transferInput,permitsInput,permitsDraft,advanceRevision,permitsObservation,close};
 }
 if(typeof module!=="undefined" && module.exports)module.exports={createViewLeaseGuard};

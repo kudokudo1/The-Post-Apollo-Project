@@ -8,7 +8,11 @@ state. Effective device policy, mount/root isolation, continuing enforcement,
 Heart prefix, original effect/recipient admission and retirement remain
 mandatory at the integrated owner boundary.
 """
+import ctypes
+import hashlib
 import os
+import struct
+import sys
 import re
 import select
 import stat
@@ -299,3 +303,116 @@ def verify_immutable_inputs(original, *, host_mount_fd, runtime_fd, models_fd,
                 and first == _mount_records(_read_at(proc, "mountinfo")),
                 "SPIRIT_MOUNTS_CHANGED")
         require(time.monotonic_ns() < original.prefix_ns, "SPIRIT_PREFIX_DEADLINE")
+
+
+# Linux x86-64 UAPI: only read-only BPF commands. No program load, attach,
+# detach, test-run or device-open probe. Struct layouts use explicit offsets
+# from linux/bpf.h; unsupported host ABI is a refusal, not a fallback.
+_BPF_GET_FD_BY_ID = 13
+_BPF_INFO_BY_FD = 15
+_BPF_QUERY = 16
+_BPF_DEVICE_ATTACH = 6
+_BPF_DEVICE_TYPE = 15
+_BPF_EFFECTIVE = 1
+_MAX_DEVICE_PROGRAMS = 16
+_MAX_PROGRAM_BYTES = 8192
+
+
+def _bpf(command, attr):
+    require(sys.platform == "linux" and os.uname().machine == "x86_64"
+            and struct.calcsize("P") == 8 and sys.byteorder == "little"
+            and command in (_BPF_GET_FD_BY_ID, _BPF_INFO_BY_FD, _BPF_QUERY),
+            "SPIRIT_BPF_ABI")
+    buf = (ctypes.c_ubyte * len(attr)).from_buffer(attr)
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    result = libc.syscall(ctypes.c_long(321), ctypes.c_uint(command),
+                          ctypes.byref(buf), ctypes.c_uint(len(attr)))
+    require(result >= 0, "SPIRIT_DEVICE_QUERY_UNAVAILABLE")
+    return result
+
+
+def _effective_device_ids(fd):
+    ids = (ctypes.c_uint32 * _MAX_DEVICE_PROGRAMS)()
+    attr = bytearray(32)
+    struct.pack_into("<IIIIQI", attr, 0, fd, _BPF_DEVICE_ATTACH,
+                     _BPF_EFFECTIVE, 0, ctypes.addressof(ids), len(ids))
+    require(_bpf(_BPF_QUERY, attr) == 0, "SPIRIT_DEVICE_QUERY")
+    count = struct.unpack_from("<I", attr, 24)[0]
+    require(0 < count <= len(ids), "SPIRIT_DEVICE_POLICY_MISSING")
+    result = tuple(ids[:count])
+    require(all(result) and len(set(result)) == count,
+            "SPIRIT_DEVICE_QUERY")
+    return result
+
+
+def _program_info(fd, *, instructions=None):
+    # Read the prefix through map_ids of struct bpf_prog_info. The
+    # kernel returns actual info_len; a short response is not evidence.
+    info = (ctypes.c_ubyte * 64)()
+    if instructions is not None:
+        struct.pack_into("<I", info, 20, len(instructions))
+        struct.pack_into("<Q", info, 32, ctypes.addressof(instructions))
+    attr = bytearray(struct.pack("<IIQ", fd, len(info), ctypes.addressof(info)))
+    require(_bpf(_BPF_INFO_BY_FD, attr) == 0
+            and struct.unpack_from("<I", attr, 4)[0] == len(info),
+            "SPIRIT_DEVICE_PROGRAM_INFO")
+    return (struct.unpack_from("<II", info, 0),
+            struct.unpack_from("<I", info, 20)[0],
+            struct.unpack_from("<Q", info, 40)[0],
+            struct.unpack_from("<I", info, 52)[0])
+
+
+def _read_device_program(program_id, stack):
+    fd = _bpf(_BPF_GET_FD_BY_ID, bytearray(struct.pack("<III", program_id, 0, 0)))
+    stack.callback(os.close, fd)
+    first = _program_info(fd)
+    identity, length, load_time, maps = first
+    require(identity == (_BPF_DEVICE_TYPE, program_id) and maps == 0
+            and 0 < length <= _MAX_PROGRAM_BYTES and length % 8 == 0
+            and load_time > 0, "SPIRIT_DEVICE_PROGRAM_UNSUPPORTED")
+    data = (ctypes.c_ubyte * length)()
+    require(_program_info(fd, instructions=data) == first,
+            "SPIRIT_DEVICE_PROGRAM_CHANGED")
+    return fd, first, bytes(data)
+
+
+def _reviewed_program_digest(data):
+    """Identity of translated instructions, NOT semantic validation.
+
+    Only a separately independently reviewed map-free profile can be used
+    as a positive comparison. Never enroll a digest discovered here as
+    approved, or accept program tag/ID alone.
+    """
+    require(type(data) is bytes and 0 < len(data) <= _MAX_PROGRAM_BYTES
+            and len(data) % 8 == 0, "SPIRIT_DEVICE_PROGRAM_UNSUPPORTED")
+    return hashlib.sha256(data).hexdigest()
+
+
+def observe_effective_device_policy(original):
+    """Read actual effective inherited cgroup-device program identities.
+
+    Returns internal bounded (ID, load-time, instruction SHA-256) tuples
+    for exact reviewed-profile comparison by the trusted supervisor.
+    No allow/deny authority follows from this observation. The supervisor
+    must independently prove the profile's semantics and prevention of
+    attachment mutation for the entire original lifetime.
+    """
+    require(type(original) is GatedOriginal and os.geteuid() == 0,
+            "SPIRIT_SUPERVISOR")
+    _live(original)
+    inner = original.inner
+    fd = inner.fds[-1]
+    with ExitStack() as stack:
+        ids = _effective_device_ids(fd)
+        programs = tuple(_read_device_program(i, stack) for i in ids)
+        require(_effective_device_ids(fd) == ids, "SPIRIT_DEVICE_POLICY_CHANGED")
+        for handle, first, data in programs:
+            reread = (ctypes.c_ubyte * len(data))()
+            require(_program_info(handle, instructions=reread) == first
+                    and bytes(reread) == data, "SPIRIT_DEVICE_PROGRAM_CHANGED")
+        require(_effective_device_ids(fd) == ids, "SPIRIT_DEVICE_POLICY_CHANGED")
+        _live(original)
+        require(time.monotonic_ns() < original.prefix_ns, "SPIRIT_PREFIX_DEADLINE")
+        return tuple((first[0][1], first[2], _reviewed_program_digest(data))
+                     for _, first, data in programs)

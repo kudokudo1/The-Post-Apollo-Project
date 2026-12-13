@@ -1,8 +1,33 @@
 import QtQuick
 import Quickshell
 import "modules" as Modules
+import "widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 
 ShellRoot {
+    id: fixture
+    property var recipient: null
+    property var owner: null
+    property var observer: Object.freeze({id:"forest-observer"})
+    property var observerSub: null
+    property var observerLease: null
+    property int submits: 0
+    property int stops: 0
+    property int withdrawals: 0
+    function prepareOwner() {
+        const host={observe:function(e){return e===1;},submit:function(){fixture.submits++;return null;},
+            attach:function(){return false;},stop:function(){fixture.stops++;return false;},
+            withdraw:function(){fixture.withdrawals++;return true;}};
+        owner=SharedOwner.createOwner(host,{ownerId:"desktop-held",sessionId:"desktop-session",treeKey:"cherry",revision:1,model:"fixture:local"},
+            function(v){return v===fixture.recipient||v===fixture.observer;},
+            function(v){return v===fixture.recipient?v.currentRevision():0;});
+        observerSub=owner.client.subscribe(observer);
+        observerLease=owner.client.acquire(observerSub);
+        return !!observerLease&&owner.start();
+    }
+    function authorize(o,v,s) {
+        if(o!==owner||s!=="desktop-session")return false;
+        recipient=v;return true;
+    }
     Modules.HyperVoice { id: cherry; screen: Quickshell.screens[0] || null }
     Timer {
         interval: 200; repeat: true; running: true
@@ -30,10 +55,24 @@ ShellRoot {
                     check(cherry.heldPreviewMounted && !cherry.heldPreviewInteractive
                         && !cherry.legacyReaderPresented && !cherry.talkAvailable,"compact held surface");
                     check(!cherry.selectHeldCompactPreview(false),"no swap while preview open");
+                    check(fixture.prepareOwner(),"actual shared owner with existing observer lease");
+                    check(!cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,false),"held auth refusal");
+                    check(!cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
+                        && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),"never steal Forest lease");
+                    check(fixture.owner.client.detach(fixture.observerSub),"release original observer lease explicitly");
+                    check(cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
+                        && cherry.heldPreviewBound && cherry.heldPreviewInteractive,"owner-verified desktop attachment");
+                    check(fixture.recipient.allowedActions.length===0 && !fixture.recipient.request("MIC",fixture.recipient.viewLease,"CHAT")
+                        && !cherry.tomographVoiceBusy && fixture.submits===0,"no physical audio grant");
+                    fixture.observerSub=fixture.recipient.conversationClient.subscription;
+                    fixture.observerLease=fixture.recipient.viewLease;
                     check(cherry.requestClose(true),"close held preview");
                     break;
                 case 4:
-                    check(!cherry.heldPreviewMounted && cherry.selectHeldCompactPreview(false),"preview retired");
+                    check(!cherry.heldPreviewMounted && !cherry.heldPreviewBound
+                        && !fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease)
+                        && fixture.submits===0 && fixture.stops===0 && fixture.withdrawals===0
+                        && cherry.selectHeldCompactPreview(false),"preview detached without canonical END");
                     check(cherry.toggle(),"reopen original reader");
                     break;
                 case 5:

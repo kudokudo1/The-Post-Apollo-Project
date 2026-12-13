@@ -71,7 +71,7 @@ ShellRoot {
             anchors.fill: parent
             inputReady: fixture.granted
             viewLease: fixture.currentLease
-            allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
+            allowedActions: ["MIC","READ","STOP_AUDIO","TALK","INSERT_TRANSCRIPT"]
         }
     }
     function valid(lease,surface,revision) {
@@ -144,6 +144,11 @@ ShellRoot {
                 check(cherry.request("MIC",leaseA,"CHAT") && !mount.lastAccepted
                     && !audioCoordinator.occupied,"independent verifier refuses gesture");
                 ownerPermitsAudio=true;
+                const actions=cherry.allowedActions;
+                cherry.allowedActions=[];
+                check(!mount.route(leaseA,"CHAT","MIC",cherry.currentText(),cherry.currentRevision())
+                    && !audioCoordinator.occupied,"lease does not grant audio");
+                cherry.allowedActions=actions;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

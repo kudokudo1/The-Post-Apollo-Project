@@ -20,6 +20,7 @@ Scope {
     readonly property string phase: machine.phase
     readonly property bool active: phase !== "IDLE"
     readonly property bool muted: machine.muted
+    readonly property bool detaching: machine.intent === "DETACH" || machine.intent === "DETACH_STOP"
     readonly property bool transcribing: phase === "LISTENING" && lockedInput !== null
         && lockedInput.state === "TRANSCRIBING"
     signal submitRequested(var request)
@@ -38,14 +39,25 @@ Scope {
     }
 
     function control(type, authorized) {
-        if (["MUTE","UNMUTE","RESUME","STOP","END"].indexOf(type) < 0 || !active)
+        if (["MUTE","UNMUTE","RESUME","STOP","END"].indexOf(type) < 0 || !active
+                || (detaching && type !== "END" && type !== "STOP"))
             return false;
         advance({type:type, authorized:authorized === true && !blocked});
         return true;
     }
 
+    // Called by the retained audio owner after visible control lease revocation.
+    // Not a Forest STOP/END; original settlement must still reach this owner.
+    // No view may restart the session until actual retirement.
+    function detachAudio() {
+        if (!active || blocked || detaching) return false;
+        pendingTranscript = "";
+        advance({type:"DETACH"});
+        return true;
+    }
+
     function finishInput() {
-        return phase === "LISTENING" && operation !== null && lockedInput
+        return !detaching && phase === "LISTENING" && operation !== null && lockedInput
             && lockedInput.epoch === expectedInputEpoch && lockedInput.finish();
     }
 
@@ -126,7 +138,7 @@ Scope {
     Connections {
         target: root.lockedInput
         function onTranscriptReady(text) {
-            if (root.phase === "LISTENING" && root.operation
+            if (!root.detaching && root.phase === "LISTENING" && root.operation
                     && root.lockedInput.epoch === root.expectedInputEpoch)
                 root.pendingTranscript = text;
         }

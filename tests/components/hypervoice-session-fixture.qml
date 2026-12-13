@@ -91,6 +91,36 @@ ShellRoot {
                 check(session.phase==="PAUSED" && !input.busy,"failed speech no rearm");
                 session.control("END",true);
                 check(!session.active,"no worker end");
+                // A lost visible audio lease must not synthesize a model STOP.
+                check(session.start("forest","cherry",true),"detach listening start");
+                const beforeDetachSends=sends;
+                const beforeDetachCancels=cancels;
+                const oldEpoch=input.epoch;
+                check(session.detachAudio() && session.detaching && input.busy,"detach mic waits");
+                check(!session.finishInput() && !session.control("RESUME",true),"detached controls fenced");
+                broker.partial(oldEpoch,"discard");
+                broker.finished(oldEpoch);
+                broker.retired(oldEpoch);
+                check(!session.active && sends===beforeDetachSends && cancels===beforeDetachCancels,"detached mic retired");
+                check(session.start("forest","cherry",true),"detach thinking start");
+                transcript();
+                const original=fixture.request;
+                const correlation=Object.freeze({token:"detach-original"});
+                session.forestEvent({type:"TURN_ACCEPTED",token:original.token,session:original.session,tree:original.tree,correlation:correlation});
+                const beforeReads=player.reads;
+                check(session.detachAudio() && session.detaching && cancels===beforeDetachCancels,"original turn retained");
+                check(!session.start("forest","cherry",true),"no replacement before settlement");
+                session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,
+                    settled:false,outcome:"COMMITTED",text:"provisional",nextTurnAllowed:true});
+                check(session.active && player.reads===beforeReads,"unsettled held");
+                session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,
+                    settled:true,outcome:"COMMITTED",text:"response",nextTurnAllowed:true});
+                check(!session.active && !input.busy && player.reads===beforeReads && cancels===beforeDetachCancels,"settled without speech or restart");
+                check(session.start("forest","cherry",true),"detach playback start");
+                transcript(); committed(true);
+                check(session.detachAudio() && session.detaching && player.busy,"playback retirement pending");
+                player.retire(true);
+                check(!session.active && !input.busy,"playback detached");
                 check(session.start("forest","cherry",true),"restart");
                 transcript(); committed(true);
                 session.control("STOP",true);

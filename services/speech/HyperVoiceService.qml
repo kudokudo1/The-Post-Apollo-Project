@@ -14,6 +14,41 @@ Scope {
     property string pendingText: ""
     property string selectedEngine: "espeak"
     property string activeEngine: "espeak"
+    property int speechSequence: 0
+    readonly property bool warm: engine.running && activeEngine === "piper" && state === "IDLE"
+    signal speechCompleted()
+    signal speechFailed(string reason)
+
+    function endSession() {
+        if (busy || warm)
+            return stop();
+        return false;
+    }
+
+    function sendPiperText() {
+        speechSequence++;
+        engine.write(JSON.stringify({op: "READ", seq: speechSequence, text: pendingText}) + "\n");
+        pendingText = "";
+        startDeadline.restart();
+    }
+
+    function receiveSpeechEvent(line) {
+        if (activeEngine !== "piper" || state === "STOPPING" || state === "FAILED")
+            return;
+        let event;
+        try { event = JSON.parse(line); } catch (_) { return; }
+        if (!event || event.seq !== speechSequence)
+            return;
+        if (event.event === "STARTED" && state === "STARTING") {
+            startDeadline.stop();
+            state = "SPEAKING";
+            statusText = "SPEAKING // PIPER";
+        } else if (event.event === "COMPLETE" && state === "SPEAKING") {
+            state = "IDLE";
+            statusText = "COMPLETE // PIPER WARM";
+            speechCompleted();
+        }
+    }
 
     function toggleEngine() {
         if (busy || engine.running)
@@ -26,16 +61,23 @@ Scope {
 
     function speak(text) {
         const value = String(text || "");
-        if (busy || engine.running)
+        if (busy || (engine.running && !warm))
             return false;
         if (!value.trim() || value.length > maximumTextLength || value.indexOf("\u0000") !== -1) {
             statusText = "TEXT EMPTY OR UNSUPPORTED // MAX 65536";
             return false;
         }
         pendingText = value;
+        if (warm) {
+            state = "STARTING";
+            statusText = "STARTING // PIPER WARM";
+            sendPiperText();
+            return true;
+        }
+        speechSequence = 0;
         activeEngine = selectedEngine;
         engine.command = activeEngine === "piper"
-            ? ["python3", Quickshell.shellPath("scripts/hypervoice-piper-read.py")]
+            ? ["python3", Quickshell.shellPath("scripts/hypervoice-piper-read.py"), "--session"]
             : ["sh", "-c", "exec espeak-ng --stdin"];
         state = "STARTING";
         statusText = "STARTING // " + activeEngine.toUpperCase();
@@ -46,7 +88,7 @@ Scope {
     }
 
     function stop() {
-        if (!busy)
+        if (!busy && !warm)
             return false;
         pendingText = "";
         state = "STOPPING";
@@ -65,11 +107,19 @@ Scope {
         command: ["sh", "-c", "exec espeak-ng --stdin"]
         stdinEnabled: false
 
+        stdout: SplitParser {
+            onRead: line => root.receiveSpeechEvent(line)
+        }
+
         onStarted: {
             startDeadline.stop();
             if (root.state !== "STARTING") {
                 stdinEnabled = false;
                 signal(9);
+                return;
+            }
+            if (root.activeEngine === "piper") {
+                root.sendPiperText();
                 return;
             }
             write(root.pendingText);
@@ -83,15 +133,19 @@ Scope {
             startDeadline.stop();
             stopDeadline.stop();
             root.pendingText = "";
+            const wasIdle = root.state === "IDLE";
             if (root.state === "STOPPING") {
                 root.state = "IDLE";
                 root.statusText = "STOPPED";
             } else if (root.state !== "FAILED") {
-                root.state = exitCode === 0 && exitStatus === 0 ? "IDLE" : "FAILED";
-                root.statusText = exitCode === 0 && exitStatus === 0 ? "COMPLETE"
+                const success = exitCode === 0 && exitStatus === 0 && (root.activeEngine !== "piper" || wasIdle);
+                root.state = success ? "IDLE" : "FAILED";
+                root.statusText = success ? (wasIdle ? "LOCAL // PIPER RELEASED" : "COMPLETE")
                     : root.activeEngine === "piper" && exitCode === 69 ? "PIPER UNAVAILABLE // SELECT ESPEAK"
                     : exitCode === 127 ? "SPEECH ENGINE NOT INSTALLED"
                     : "SPEECH FAILED // EXIT " + exitCode;
+                if (!success) root.speechFailed(root.statusText);
+                else if (!wasIdle) root.speechCompleted();
             }
         }
     }
@@ -99,7 +153,7 @@ Scope {
     // One-shot deadlines, armed only by a user request. No idle probes.
     Timer {
         id: startDeadline
-        interval: 5000
+        interval: root.activeEngine === "piper" ? 30000 : 5000
         repeat: false
         onTriggered: {
             if (root.state !== "STARTING")
@@ -107,6 +161,7 @@ Scope {
             root.pendingText = "";
             root.state = "FAILED";
             root.statusText = "SPEECH START TIMEOUT";
+            root.speechFailed(root.statusText);
             if (engine.running)
                 engine.signal(9);
         }

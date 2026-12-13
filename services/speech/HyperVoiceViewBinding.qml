@@ -27,9 +27,10 @@ Scope {
         retainedOwner = null;
         retainedSession = null;
     }
-    function begin(owner, lease, sessionId, treeId, authorized, verifyEffect) {
+    function begin(owner, lease, sessionId, treeId, authorized, verifyEffect, verifySpeechPreference) {
         if (occupied || checkingAcceptedV2 || !audioSession || audioSession.active || audioSession.blocked
-                || authorized !== true || (verifyEffect!==undefined && typeof verifyEffect!=="function") || !owner || typeof owner !== "object"
+                || authorized !== true || (verifyEffect!==undefined && typeof verifyEffect!=="function")
+                || (verifySpeechPreference!==undefined && typeof verifySpeechPreference!=="function") || !owner || typeof owner !== "object"
                 || !lease || typeof lease !== "object" || treeId !== "CHERRY")
             return false;
         retainedSession = audioSession;
@@ -38,6 +39,9 @@ Scope {
         const started = retainedSession.start(sessionId, treeId, true,
             verifyEffect===undefined ? undefined : function(type,token,session,tree) {
                 return root.matches(owner,lease) && verifyEffect(type,token,session,tree)===true
+                    && root.matches(owner,lease);
+            }, verifySpeechPreference===undefined ? undefined : function(token,session,tree) {
+                return root.matches(owner,lease) && verifySpeechPreference(token,session,tree)===true
                     && root.matches(owner,lease);
             });
         if (!started && retainedSession && !retainedSession.active) release();

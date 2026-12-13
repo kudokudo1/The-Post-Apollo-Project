@@ -16,6 +16,9 @@ Scope {
     property string sessionId: ""
     property var verifier: null
     property var replyResolver: null
+    // Owner-provided read-only preference verifier, not a grant. A missing,
+    // revoked or replaced callback suppresses automatic compact speech.
+    property var spokenReplyPreference: null
     property bool checking: false
     property bool lastAccepted: false
     readonly property bool bound: boundOwner!==null
@@ -105,7 +108,16 @@ Scope {
                 && session===s && tree==="CHERRY"
                 && root.permitted(surface,v.currentRevision(),"TALK");
         };
-        return c.routeSurface(o,l,s,surface,action,text,true,action==="TALK"?verifyEffect:undefined);
+        const preference=spokenReplyPreference;
+        const verifySpeechPreference=function(token,session,tree) {
+            if (typeof preference!=="function" || root.spokenReplyPreference!==preference
+                    || !verifyEffect("SPEAK",token,session,tree)) return false;
+            const allowed=preference(o,l,s,v,token)===true;
+            return allowed && root.spokenReplyPreference===preference
+                && verifyEffect("SPEAK",token,session,tree);
+        };
+        return c.routeSurface(o,l,s,surface,action,text,true,action==="TALK"?verifyEffect:undefined,
+            action==="TALK"?verifySpeechPreference:undefined);
     }
     // UI may request an ephemeral snapshot only through the current owner.
     // No canonical history or editor write occurs until explicit INSERT.

@@ -20,6 +20,8 @@ from turn_bridge_b3 import ForestTurnBridge, bootstrap_attempts_synthetic
 
 # Candidate public trial values, NOT selected/qualified native settings.
 PROMPT = "Reply with READY."
+# Bounded public continuation witness only; not native admission.
+FOLLOWUP_PROMPTS = ("What did you just reply?", "Repeat that reply.")
 MODEL = "granite3.3:2b"
 ENDPOINT = "http://127.0.0.1:11434"
 NUM_CTX = 2048
@@ -75,13 +77,54 @@ class _TrialSession:
             raise FirstLightRefusal("PUBLIC_INPUT_MISMATCH")
         # Spend the original slot before any journal mutation. Setup failure
         # cannot authorize another operation in this session.
+        return self._append_original(prompt, revision=0)
+
+    def begin_successor(self, previous, attempt, prompt):
+        """Explicit fixture successor after exact committed local predecessor.
+
+        No native provider-settlement authority follows from this method.
+        The owning host must first retire its stream and verify the original
+        committed bytes and history. Never rearm an aborted/unknown attempt.
+        """
+        self._owner()
+        if type(previous) is not OperationRef or previous is not self._operation:
+            raise FirstLightRefusal("PREDECESSOR_MISMATCH")
+        ref = previous.context_ref
+        revision = ref.expected_revision + 1
+        index = revision // 2 - 1
+        if (revision not in (2, 4) or prompt != FOLLOWUP_PROMPTS[index]
+                or ref.session_id != self.session_id):
+            raise FirstLightRefusal("CONTINUATION_REFUSED")
+        scope = self.db.execute(
+            "SELECT state,revision FROM forest_sessions "
+            "WHERE owner_key=? AND tree_key=? AND session_id=?",
+            (OWNER, TREE, self.session_id)).fetchone()
+        terminal = self.db.execute(
+            "SELECT a.status,a.reply_turn_id FROM forest_attempts_b3 AS a "
+            "JOIN forest_turns AS t ON t.turn_id=a.reply_turn_id "
+            "AND t.session_id=a.session_id "
+            "WHERE a.attempt_id=? AND a.session_id=? AND a.user_turn_id=? "
+            "AND a.owner_key=? AND a.expected_revision=? AND a.model_key=? "
+            "AND t.ordinal=? AND t.role='assistant' "
+            "AND t.provider_key='ollama' AND t.model_key=?",
+            (attempt, self.session_id, ref.user_turn_id, OWNER,
+             ref.expected_revision, MODEL, revision, MODEL)).fetchone()
+        outstanding = self.db.execute(
+            "SELECT 1 FROM forest_attempts_b3 WHERE session_id=? "
+            "AND status='RESERVED' LIMIT 1", (self.session_id,)).fetchone()
+        if (scope != ("OPEN", revision) or terminal is None
+                or terminal[0] != "COMMITTED" or outstanding is not None):
+            raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+        return self._append_original(prompt, revision=revision)
+
+    def _append_original(self, prompt, *, revision):
         self._operation = False
         turn = self.journal.append_turn(
-            OWNER, self.session_id, expected_revision=0,
+            OWNER, self.session_id, expected_revision=revision,
             role="user", body=prompt, now_ms=self.tick())
         nonce = uuid.uuid4().hex
         context = TaskContext(OWNER, TREE, None, "task-" + nonce,
-                              "execution-" + nonce, 1, "INTERACTIVE")
+                              "execution-" + nonce, revision // 2 + 1, "INTERACTIVE")
         ref = SessionContextRef(context, self.session_id,
                                 turn["revision"], turn["turn_id"])
         self._operation = OperationRef(ref, "first-light-" + nonce)
@@ -177,6 +220,8 @@ class _SingleInputTrialHost:
         self._closed = False
         self._local = "UNKNOWN_HOLD"
         self._committed_bytes = None
+        self._prefix = []
+        self._expected_messages = [{"role": "user", "content": PROMPT}]
 
     @property
     def phase(self):
@@ -205,19 +250,23 @@ class _SingleInputTrialHost:
             self._session = _TrialSession()
             self._db = self._session.db
             self._operation = self._session.begin(prompt)
-            self._resolve_context()
-            bridge = ForestTurnBridge(self._session.journal, clock_ms=self._tick,
-                                      streamer=self._exact_stream,
-                                      first_light_prompt=PROMPT)
-            self._runtime = RuntimeExchange(
-                bridge, self._operation,
-                resolve_current_context=self._resolve_context,
-                model=MODEL, num_ctx=NUM_CTX, max_predict=MAX_PREDICT,
-                endpoint=self._endpoint)
+            self._prepare_exchange(first_light=True)
         except Exception:
             raise FirstLightRefusal("TRIAL_SETUP_HOLD") from None
         self._phase = "PREPARED"
         return self._operation
+
+    def _prepare_exchange(self, *, first_light):
+        self._resolve_context()
+        bridge = ForestTurnBridge(
+            self._session.journal, clock_ms=self._tick,
+            streamer=self._exact_stream,
+            first_light_prompt=PROMPT if first_light else None)
+        self._runtime = RuntimeExchange(
+            bridge, self._operation,
+            resolve_current_context=self._resolve_context,
+            model=MODEL, num_ctx=NUM_CTX, max_predict=MAX_PREDICT,
+            endpoint=self._endpoint)
 
     def _resolve_context(self):
         # Read only metadata; M2 still owns full context validation. Check
@@ -227,11 +276,13 @@ class _SingleInputTrialHost:
             "SELECT session_id,owner_key,tree_key,state,revision "
             "FROM forest_sessions LIMIT 2").fetchall()
         turns = self._db.execute(
-            "SELECT turn_id,session_id,ordinal,role FROM forest_turns "
-            "LIMIT 2").fetchall()
-        if (sessions != [(ref.session_id, OWNER, TREE, "OPEN", 1)]
-                or turns != [(ref.user_turn_id, ref.session_id, 1, "user")]
-                or ref.expected_revision != 1):
+            "SELECT turn_id,session_id,ordinal,role,provider_key,model_key "
+            "FROM forest_turns ORDER BY ordinal LIMIT 8").fetchall()
+        revision = ref.expected_revision
+        user = (ref.user_turn_id, ref.session_id, revision, "user", "", "")
+        if (sessions != [(ref.session_id, OWNER, TREE, "OPEN", revision)]
+                or revision != len(self._prefix) + 1
+                or turns != self._prefix + [user]):
             raise FirstLightRefusal("TRIAL_CONTEXT_CHANGED")
         return ref
 
@@ -244,7 +295,7 @@ class _SingleInputTrialHost:
                 or options["model"] != MODEL or options["endpoint"] != self._endpoint
                 or options["num_ctx"] != NUM_CTX
                 or options["max_predict"] != MAX_PREDICT
-                or options["messages"] != [{"role": "user", "content": PROMPT}]
+                or options["messages"] != self._expected_messages
                 or type(options["cancel_event"]) is not threading.Event):
             raise FirstLightRefusal("TRIAL_INPUT_CHANGED")
         self._resolve_context()
@@ -298,24 +349,27 @@ class _SingleInputTrialHost:
         row = self._db.execute(
             "SELECT status,reply_turn_id FROM forest_attempts_b3 "
             "WHERE attempt_id=? AND session_id=? AND user_turn_id=? "
-            "AND owner_key=? AND expected_revision=1 AND model_key=?",
-            (self._attempt, ref.session_id, ref.user_turn_id, OWNER, MODEL),
+            "AND owner_key=? AND expected_revision=? AND model_key=?",
+            (self._attempt, ref.session_id, ref.user_turn_id, OWNER,
+             ref.expected_revision, MODEL),
         ).fetchone()
         session = self._db.execute(
             "SELECT session_id,owner_key,tree_key,state,revision "
             "FROM forest_sessions LIMIT 2").fetchall()
         turns = self._db.execute(
             "SELECT turn_id,session_id,ordinal,role,provider_key,model_key "
-            "FROM forest_turns ORDER BY ordinal LIMIT 3").fetchall()
-        user = (ref.user_turn_id, ref.session_id, 1, "user", "", "")
+            "FROM forest_turns ORDER BY ordinal LIMIT 8").fetchall()
+        revision = ref.expected_revision
+        user = (ref.user_turn_id, ref.session_id, revision, "user", "", "")
+        expected_turns = self._prefix + [user]
         if (row == ("ABORTED", None)
-                and session == [(ref.session_id, OWNER, TREE, "OPEN", 1)]
-                and turns == [user]):
+                and session == [(ref.session_id, OWNER, TREE, "OPEN", revision)]
+                and turns == expected_turns):
             return "ABORTED_LOCAL"
         if (row is not None and row[0] == "COMMITTED" and row[1] is not None
-                and session == [(ref.session_id, OWNER, TREE, "OPEN", 2)]
-                and turns == [user, (row[1], ref.session_id, 2, "assistant",
-                                     "ollama", MODEL)]):
+                and session == [(ref.session_id, OWNER, TREE, "OPEN", revision + 1)]
+                and turns == expected_turns + [
+                    (row[1], ref.session_id, revision + 1, "assistant", "ollama", MODEL)]):
             # Only after exact original metadata linkage and worker
             # retirement: independently compare bounded persisted bytes.
             # Do not return/read a body from a foreign or aborted row.
@@ -327,9 +381,9 @@ class _SingleInputTrialHost:
                 "AND length(CAST(body AS BLOB)) BETWEEN 1 AND ? "
                 "THEN CAST(body AS BLOB) ELSE NULL END "
                 "FROM forest_turns WHERE turn_id=? AND session_id=? "
-                "AND ordinal=2 AND role='assistant' "
+                "AND ordinal=? AND role='assistant' "
                 "AND provider_key='ollama' AND model_key=?",
-                (MAX_BODY, row[1], ref.session_id, MODEL),
+                (MAX_BODY, row[1], ref.session_id, revision + 1, MODEL),
             ).fetchone()
             if body == (expected,):
                 return "COMMITTED_LOCAL"
@@ -353,9 +407,52 @@ class _SingleInputTrialHost:
 
 
 class FirstLightTrialHost(_SingleInputTrialHost):
-    """Unchanged public test host; never an admitted native transport."""
+    """Public test host; explicit bounded continuation for injected transport.
+
+    This is the existing disposable test seam. The actual native host does
+    not inherit submit_next and its admission gate remains unchanged.
+    """
     def __init__(self, *, test_transport):
         super().__init__(transport=test_transport, endpoint=ENDPOINT)
+
+    def submit_next(self, prompt):
+        self._owner()
+        if (self._running or self._phase != "LOCAL_COMMITTED"
+                or self._session is None or self._operation is None):
+            raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+        previous = self._operation
+        revision = previous.context_ref.expected_revision + 1
+        if revision not in (2, 4) or prompt != FOLLOWUP_PROMPTS[revision // 2 - 1]:
+            raise FirstLightRefusal("CONTINUATION_REFUSED")
+        # Fence any ambiguous failure before a successor can mutate the
+        # journal. This includes a commit whose persisted body changed.
+        self._phase = "UNKNOWN_HOLD"
+        try:
+            if self.local_outcome() != "COMMITTED_LOCAL":
+                raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+            expected = self._expected_messages + [
+                {"role": "assistant", "content": self._committed_bytes.decode("utf-8")}]
+            rows = self._db.execute(
+                "SELECT role, CASE WHEN typeof(body)='text' "
+                "AND length(CAST(body AS BLOB)) BETWEEN 1 AND ? "
+                "THEN body ELSE NULL END FROM forest_turns "
+                "ORDER BY ordinal LIMIT 8", (MAX_BODY,)).fetchall()
+            if rows != [(m["role"], m["content"]) for m in expected]:
+                raise FirstLightRefusal("PREDECESSOR_HISTORY_CHANGED")
+            prefix = self._db.execute(
+                "SELECT turn_id,session_id,ordinal,role,provider_key,model_key "
+                "FROM forest_turns ORDER BY ordinal LIMIT 8").fetchall()
+            self._operation = self._session.begin_successor(
+                previous, self._attempt, prompt)
+            self._prefix = prefix
+            self._expected_messages = expected + [{"role": "user", "content": prompt}]
+            self._attempt = None
+            self._committed_bytes = None
+            self._prepare_exchange(first_light=False)
+        except Exception:
+            raise FirstLightRefusal("CONTINUATION_HOLD") from None
+        self._phase = "PREPARED"
+        return self._operation
 
 
 class RealLocalTrialHost(_SingleInputTrialHost):

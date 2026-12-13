@@ -12,15 +12,22 @@ Item {
     property string legacyMode: "weather"
     property bool dockArtwork: false
     property bool dockOpen: false
+    // Last-known art for a stale reading: dimmed so it never reads as live.
+    // Readouts keep their own stale/unavailable text and color.
+    property bool stale: false
+    readonly property real staleOpacity: 0.45
+    opacity: stale ? staleOpacity : 1
     // Keep SVG raster requests independent of live widget geometry. Qt scales
     // the cached texture while resizing; a genuine asset change still reloads.
     readonly property size artworkRasterSize: dockArtwork ? Qt.size(144,128) : Qt.size(288,256)
     readonly property bool dockCloud: dockArtwork && (/^(cloud-[123]|rain-(light|moderate|heavy))$/.test(candidate) || /^(live\/)?partly-sunny-/.test(candidate))
     readonly property bool dockMagenta: dockCloud && dockOpen
-    readonly property string foregroundAsset: (dockCloud ? (dockMagenta ? "dock/open/" : "dock/") : "") + (compositeNight ? "night/" : "") + candidate + ".svg"
+    readonly property bool clearNightStars: candidate === CandidatePolicy.CLEAR_NIGHT_STARS
+    readonly property string foregroundAsset: clearNightStars ? "night/stars.svg"
+        : (dockCloud ? (dockMagenta ? "dock/open/" : "dock/") : "") + (compositeNight ? "night/" : "") + candidate + ".svg"
     readonly property string starAsset: dockMagenta ? "dock/open/glow/white-stars.svg" : "glow/" + (attenuatedStars ? candidate + "-stars.svg" : "white-stars.svg")
     readonly property string nightStarAsset: dockMagenta ? "dock/open/night/stars.svg" : "night/" + (attenuatedStars ? candidate + "-stars.svg" : "stars.svg")
-    readonly property string semanticAsset: (dockMagenta ? "dock/open/glow/" : "glow/semantic/") + candidate + ".svg"
+    readonly property string semanticAsset: clearNightStars ? "" : (dockMagenta ? "dock/open/glow/" : "glow/semantic/") + candidate + ".svg"
     readonly property string moonAsset: (dockMagenta ? "dock/open/night/" : "night/") + lunarCandidate + ".svg"
     readonly property string moonGlowAsset: (dockMagenta ? "dock/open/glow/" : "glow/semantic/") + lunarCandidate + ".svg"
     readonly property string nightForeground: CandidatePolicy.nightForeground(conditionState, reading, cycle, legacyMode)
@@ -33,7 +40,7 @@ Item {
     // Diagnostic readiness includes optional glow planes; availability still
     // preserves the crisp source and the legacy fallback contract.
     readonly property bool layersReady: available && starGlow.status === Image.Ready
-        && semanticGlow.status === Image.Ready
+        && (semanticAsset === "" || semanticGlow.status === Image.Ready)
     readonly property bool attenuatedStars: ["mist","fog","fog-dense","haze-light","haze-moderate","haze-dense","smoke","smoke-dense","blizzard"].indexOf(candidate) !== -1
     visible: available
     // RGB-preserving native blur, never a single-color shadow of the
@@ -44,7 +51,7 @@ Item {
     readonly property real nativeGlowStrength: 0.9
     readonly property real nativeGlowBlur: Math.max(0.18,Math.min(0.65,width/220))
     readonly property bool nativeGlowReady: nativeStarHalo.item !== null
-        && nativeConditionHalo.item !== null
+        && (semanticAsset === "" || nativeConditionHalo.item !== null)
         && (!compositeNight || nativeMoonHalo.item !== null)
 
     component InkHalo: MultiEffect {
@@ -133,7 +140,7 @@ Item {
         anchors.fill: parent
         scale: artwork.compositeNight ? 0.78 : 1
         transform: Translate { x: artwork.compositeNight ? artwork.width * 0.10 : 0; y: artwork.compositeNight ? artwork.height * 0.12 : 0 }
-        source: artwork.candidate !== ""
+        source: artwork.candidate !== "" && artwork.semanticAsset !== ""
             ? Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/" + artwork.semanticAsset)
             : ""
         fillMode: Image.PreserveAspectFit

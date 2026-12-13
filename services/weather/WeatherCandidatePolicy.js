@@ -12,13 +12,19 @@ function moon(phase) {
             "waning-gibbous","last-quarter","waning-crescent"].indexOf(phase) >= 0
         ? "moon-" + phase : "";
 }
+// Stars-only clear night for an unknown lunar phase. Resolves to
+// night/stars.svg; never implies a moon.
+var CLEAR_NIGHT_STARS = "night-stars";
+function uvBand(uv) {
+    return uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme";
+}
 function select(state, reading, cycle, mode) {
     // Explicit astronomy-only slot, independent of weather readiness or time of day.
     if (mode === "moon") return cycle ? moon(cycle.moonPhase) : "";
     if (!state || !reading || !cycle) return "";
     const label = String(state.label || "");
     if (mode === "night-weather" && cycle.solar === "night" && label === "SUNNY / CLEAR")
-        return moon(cycle.moonPhase);
+        return moon(cycle.moonPhase) || CLEAR_NIGHT_STARS;
     // A missing lunar phase must not hide a measured non-solar condition.
     if (mode === "night-weather" && cycle.solar === "night" && !moon(cycle.moonPhase)) {
         if (label === "PARTLY SUNNY") {
@@ -28,15 +34,17 @@ function select(state, reading, cycle, mode) {
         mode = "weather";
     }
     if (mode !== "weather" && cycle.solar !== "day") return "";
+    // Unmeasured UV draws the low-band art as a neutral stand-in. This is
+    // artwork only: readouts keep reporting UV as unmeasured.
     const uv = measured(reading.uvIndex, 20);
-    if (mode === "sun" && label === "SUNNY / CLEAR" && uv >= 0)
-        return "sun-uv-" + (uv < 3 ? "low" : uv < 6 ? "moderate" :
-            uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme");
-    if (mode === "sun-cloud" && label === "PARTLY SUNNY" && uv >= 0) {
+    if (mode === "sun" && label === "SUNNY / CLEAR")
+        return "sun-uv-" + (uv >= 0 ? uvBand(uv) : "low");
+    if (mode === "sun-cloud" && label === "PARTLY SUNNY") {
         const cover = measured(reading.cloudCover, 100);
-        if (cover < 0) return "";
-        const n = cover < 35 ? "1" : cover < 70 ? "2" : "3";
-        const band = uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme";
+        // With UV also unmeasured, missing cover uses the middle composition.
+        if (cover < 0 && uv >= 0) return "";
+        const n = cover < 0 ? "2" : cover < 35 ? "1" : cover < 70 ? "2" : "3";
+        const band = uv >= 0 ? uvBand(uv) : "low";
         return band === "moderate" ? "partly-sunny-" + n + "-uv-moderate-preview"
             : "live/partly-sunny-" + n + "-uv-" + band;
     }

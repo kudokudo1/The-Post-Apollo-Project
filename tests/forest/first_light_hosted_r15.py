@@ -6,6 +6,7 @@ Native isolation/admission and actual systemd feasibility remain independent.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
+import ctypes
 import os
 from pathlib import Path
 import re
@@ -24,6 +25,14 @@ SOURCE = Path("/run/forest-first-light/source")
 SUPERVISOR = SOURCE / "tests/forest/first_light_hosted_r15.py"
 STAGING_PARENT = Path("/var/lib")
 SCRATCH_BYTES = 64 * 1024 * 1024
+HEADLESS_DEVICES = ("/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom")
+
+# Linux prctl constants; invoke only in the original single-threaded child.
+PR_SET_KEEPCAPS = 8
+PR_CAPBSET_DROP = 24
+PR_SET_NO_NEW_PRIVS = 38
+PR_CAP_AMBIENT = 47
+PR_CAP_AMBIENT_CLEAR_ALL = 4
 
 
 class HostedHold(ValueError):
@@ -196,6 +205,73 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
         yield UnitInputs(token, uid, gid, runtime, models, source, net, mnt, os.getpid())
 
 
+def _prctl(option, arg=0):
+    libc = ctypes.CDLL(None, use_errno=True)
+    call = libc.prctl
+    call.argtypes = (ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong,
+                     ctypes.c_ulong, ctypes.c_ulong)
+    call.restype = ctypes.c_int
+    if call(option, arg, 0, 0, 0) != 0:
+        raise HostedHold("R15_PRIVILEGE_TRANSITION")
+
+
+def _cap_last():
+    with open("/proc/sys/kernel/cap_last_cap", "rb") as source:
+        raw = source.read(32).strip()
+    require(re.fullmatch(rb"[0-9]{1,2}", raw), "R15_CAP_LAST")
+    value = int(raw)
+    require(0 <= value <= 63, "R15_CAP_LAST")
+    return value
+
+
+def _payload_status():
+    with open("/proc/self/status", "rb") as source:
+        raw = source.read(65537)
+    require(len(raw) <= 65536, "R15_STATUS_SIZE")
+    return raw
+
+
+def _check_payload_status(raw, uid, gid):
+    expected = {b"Uid": [str(uid).encode()] * 4,
+                b"Gid": [str(gid).encode()] * 4, b"Groups": [],
+                b"NoNewPrivs": [b"1"], b"Seccomp": [b"2"],
+                b"Threads": [b"1"], b"TracerPid": [b"0"]}
+    for name in (b"CapInh", b"CapPrm", b"CapEff", b"CapBnd", b"CapAmb"):
+        expected[name] = [b"0000000000000000"]
+    seen = {}
+    for line in raw.splitlines():
+        key, sep, value = line.partition(b":")
+        if key in expected:
+            require(bool(sep) and key not in seen, "R15_PAYLOAD_STATUS")
+            seen[key] = value.split()
+    require(seen == expected, "R15_PAYLOAD_STATUS")
+
+
+def drop_payload_credentials(*, uid, gid, supervisor_pid):
+    """Irreversible setup for the original gated child only, never the owner.
+
+    Called after placement and before the ready marker. Unit must already
+    supply its seccomp filter and no-new-privileges; independent Spirit
+    observation of the actual child remains mandatory. Any failure spends
+    this child; never retry with weaker credentials or in the supervisor.
+    """
+    uid, gid = _id(uid), _id(gid)
+    require(sys.platform == "linux" and os.getresuid() == (0, 0, 0)
+            and type(supervisor_pid) is int and supervisor_pid > 1
+            and os.getppid() == supervisor_pid and os.getpid() != supervisor_pid,
+            "R15_CHILD_OWNER")
+    last = _cap_last()
+    _prctl(PR_SET_NO_NEW_PRIVS, 1)
+    _prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL)
+    _prctl(PR_SET_KEEPCAPS, 0)
+    for cap in range(last + 1):
+        _prctl(PR_CAPBSET_DROP, cap)
+    os.setgroups([])
+    os.setresgid(gid, gid, gid)
+    os.setresuid(uid, uid, uid)
+    _check_payload_status(_payload_status(), uid, gid)
+
+
 def unit_argv(inputs):
     """Fixed unit invocation; no caller-defined flags, shell or executable.
 
@@ -217,9 +293,10 @@ def unit_argv(inputs):
         return "/proc/%d/fd/%d" % (inputs.coordinator_pid, fd)
     properties = (
         "Delegate=cpu cpuset memory pids",
-        "PrivateNetwork=yes", "PrivateDevices=yes", "DevicePolicy=closed",
+        "PrivateNetwork=yes", "PrivateDevices=yes", "DevicePolicy=strict",
+        *("DeviceAllow=" + path + " rw" for path in HEADLESS_DEVICES),
         "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateTmp=no",
-        "TemporaryFileSystem=/run:ro,size=16M,mode=0755 %s:rw,size=%d,mode=0700,uid=%d,gid=%d"
+        "TemporaryFileSystem=/run:ro,size=16M,mode=0755 %s:rw,size=%d,mode=0700,uid=%d,gid=%d,nodev,nosuid"
         % (SCRATCH, SCRATCH_BYTES, uid, gid),
         "BindReadOnlyPaths=%s:%s %s:%s %s:%s" % (
             original(inputs.runtime_fd), RUNTIME, original(inputs.models_fd), MODELS,

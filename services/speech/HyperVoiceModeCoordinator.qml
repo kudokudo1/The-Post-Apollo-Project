@@ -17,6 +17,7 @@ Scope {
     property bool revoking: false
     property bool transitioning: false
     property bool held: false
+    property bool resolvingReply: false
     readonly property bool occupied: owner !== null
     readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held ? manual.reviewedText : ""
     signal submitRequested(var owner, var request)
@@ -46,7 +47,7 @@ Scope {
         lease=null; mode=""; surfaceScope=""; surfaceSession=""; owner=null; revoking=false;
     }
     function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized) {
-        if (occupied || held || transitioning || authorized!==true || treeId!=="CHERRY"
+        if (occupied || held || transitioning || resolvingReply || authorized!==true || treeId!=="CHERRY"
                 || !candidateOwner || typeof candidateOwner!=="object"
                 || !candidateLease || typeof candidateLease!=="object"
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
@@ -69,7 +70,7 @@ Scope {
     // and call leaveSurface on surface/lease loss before publishing a new view.
     // These are audio operations only; no SEND or canonical STOP/END here.
     function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized) {
-        if (authorized!==true || ["CHAT","VOICE"].indexOf(surface)<0
+        if (authorized!==true || resolvingReply || ["CHAT","VOICE"].indexOf(surface)<0
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
                 || sessionId.indexOf("\u0000")>=0) return false;
         if (occupied && (!current(candidateOwner,candidateLease,mode)
@@ -109,6 +110,43 @@ Scope {
                 || inputService.state!=="LISTENING")) return false;
         return command(candidateOwner,candidateLease,requestedMode,operation,text,true);
     }
+    // Explicit CHAT reply playback, not conversational SEND and not VOICE
+    // editor READ. Only the mounting owner may resolve an opaque reference
+    // to exact authenticated committed text for the current session/lease.
+    // Never use display rows, arbitrary gesture text or a provisional delta.
+    // resolve must be synchronous, side-effect-free and independently verify
+    // current lease, recipient, revision, original receipt and committed text.
+    function speakCommittedReply(candidateOwner,candidateLease,sessionId,replyRef,resolve,authorized) {
+        if (authorized!==true || held || transitioning || resolvingReply
+                || !candidateOwner || typeof candidateOwner!=="object"
+                || !candidateLease || typeof candidateLease!=="object"
+                || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
+                || sessionId.indexOf("\u0000")>=0
+                || !replyRef || typeof replyRef!=="object" || typeof resolve!=="function"
+                || !inputService || !speechService || !talkSession) return false;
+        if (occupied && (!current(candidateOwner,candidateLease,"READ")
+                || surfaceScope!=="CHAT" || surfaceSession!==sessionId)) return false;
+        if (inputService.busy || talkSession.active || talkSession.blocked
+                || speechService.busy || speechService.retirementUnknown
+                || (speechService.workerOutstanding && !speechService.warm)) return false;
+        const priorOwner=owner, priorLease=lease, priorMode=mode;
+        let text=null;
+        resolvingReply=true;
+        try { text=resolve(replyRef,candidateOwner,candidateLease,sessionId); }
+        catch (_) { text=null; }
+        finally { resolvingReply=false; }
+        if (owner!==priorOwner || lease!==priorLease || mode!==priorMode
+                || held || revoking || transitioning
+                || typeof text!=="string" || !text.trim() || text.length>65536
+                || text.indexOf("\u0000")>=0) return false;
+        if (!occupied) {
+            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY","READ",true)) return false;
+            surfaceScope="CHAT"; surfaceSession=sessionId;
+        }
+        const ok=command(candidateOwner,candidateLease,"READ","READ",text,true);
+        if (!ok) revoke(candidateOwner,candidateLease);
+        return ok;
+    }
     // Capture is created by the current editor; the owner-supplied callback
     // must revalidate lease, surface, exact revision and source/selection
     // immediately before applying. Do not infer authority from capture data.
@@ -132,7 +170,7 @@ Scope {
             && candidateOwner===owner && candidateLease===lease && requestedMode===mode;
     }
     function command(candidateOwner,candidateLease,requestedMode,action,text,authorized) {
-        if (authorized!==true || !current(candidateOwner,candidateLease,requestedMode)) return false;
+        if (authorized!==true || resolvingReply || !current(candidateOwner,candidateLease,requestedMode)) return false;
         return mode==="TALK" ? talk.command(owner,lease,action,true)
             : manual.command(owner,lease,action,text,true);
     }

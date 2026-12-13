@@ -1,5 +1,6 @@
 """Offline adapter tests: no voice assets, microphone, or real audio device."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import signal
@@ -9,6 +10,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/hypervoice-piper-read.py"
@@ -92,6 +94,59 @@ a.play_chunk(SimpleNamespace(audio_int16_bytes=b'\\x01\\x00',
                         os.kill(pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
+
+    def test_session_reuses_model_and_correlates_requests(self):
+        frames = iter([b'{"op":"READ","seq":1,"text":"first"}',
+                       b'{"op":"READ","seq":2,"text":"second"}',
+                       b'{"op":"END","seq":3}'])
+        with patch.object(adapter, "read_frame", side_effect=lambda *_: next(frames)), \
+             patch.object(adapter, "load_voice", return_value=("voice", "config")) as load, \
+             patch.object(adapter, "speak_text", return_value=0) as speak, \
+             patch.object(adapter, "emit") as emit:
+            self.assertEqual(adapter.session("model", "player"), 0)
+        load.assert_called_once_with("model")
+        self.assertEqual([c.args for c in speak.call_args_list],
+                         [("first", "voice", "config", "player"), ("second", "voice", "config", "player")])
+        self.assertEqual([c.args for c in emit.call_args_list],
+                         [("STARTED", 1), ("COMPLETE", 1), ("STARTED", 2), ("COMPLETE", 2)])
+
+    def test_session_refuses_bad_frames_before_loading(self):
+        for frame in (b'{"op":"READ","seq":2,"text":"x"}',
+                      b'{"op":"READ","seq":1,"seq":1,"text":"x"}',
+                      b'{"op":"READ","seq":true,"text":"x"}',
+                      b'{"op":"READ","seq":1,"text":""}',
+                      b'{"op":"READ","seq":1,"text":"x","extra":1}'):
+            with self.subTest(frame=frame), patch.object(adapter, "read_frame", return_value=frame), \
+                 patch.object(adapter, "load_voice") as load:
+                self.assertEqual(adapter.session("model", "player"), 65)
+                load.assert_not_called()
+
+    def test_idle_expiry_does_not_load_model(self):
+        with patch.object(adapter, "read_frame", return_value=None), \
+             patch.object(adapter, "load_voice") as load:
+            self.assertEqual(adapter.session("model", "player"), 0)
+            load.assert_not_called()
+
+    def test_real_pipe_idle_deadline_and_fragmentation(self):
+        read, write = os.pipe()
+        try:
+            os.write(write, b'one\ntwo\npartial')
+            pending = bytearray()
+            self.assertEqual(adapter.read_frame(read, pending, time.monotonic()+1), b"one")
+            self.assertEqual(adapter.read_frame(read, pending, time.monotonic()+1), b"two")
+            self.assertIsNone(adapter.read_frame(read, pending, time.monotonic()+0.03))
+        finally:
+            os.close(read)
+            os.close(write)
+
+    def test_failed_playback_does_not_report_completion_or_retry(self):
+        with patch.object(adapter, "read_frame", return_value=b'{"op":"READ","seq":1,"text":"x"}'), \
+             patch.object(adapter, "load_voice", return_value=("voice", "config")), \
+             patch.object(adapter, "speak_text", return_value=70) as speak, \
+             patch.object(adapter, "emit") as emit:
+            self.assertEqual(adapter.session("model", "player"), 70)
+            speak.assert_called_once()
+            emit.assert_called_once_with("STARTED", 1)
 
     def test_existing_reader_contract(self):
         service = (ROOT / "services/speech/HyperVoiceService.qml").read_text()

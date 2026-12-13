@@ -278,10 +278,10 @@ Scope {
                         id: engineSelector
                         width: 100
                         height: parent.height
-                        label: speech.selectedEngine === "piper" ? "PIPER" : "ESPEAK"
+                        label: speech.warm ? "PIPER WARM" : speech.selectedEngine === "piper" ? "PIPER" : "ESPEAK"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: !speech.busy
+                        available: !speech.busy && !speech.warm
                         onLeftClicked: speech.toggleEngine()
                     }
                 }
@@ -376,7 +376,7 @@ Scope {
                         label: "STOP"
                         accentColor: Colors.red
                         acceptedButtons: Qt.LeftButton
-                        available: speech.busy && speech.state !== "STOPPING"
+                        available: (speech.busy || speech.warm) && speech.state !== "STOPPING"
                         onLeftClicked: speech.stop()
                     }
                 }

@@ -1,0 +1,21 @@
+name: HyperVoice seekable local reader
+on:
+  pull_request:
+    paths:
+      - 'scripts/hypervoice-seekable-read.py'
+      - 'tests/components/test_hypervoice_seekable_read.py'
+      - '.github/workflows/hypervoice-seekable-read.yml'
+permissions:
+  contents: read
+jobs:
+  real-null-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends espeak-ng mpv
+      - run: python3 -B tests/components/test_hypervoice_seekable_read.py

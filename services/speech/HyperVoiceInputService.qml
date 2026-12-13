@@ -16,7 +16,8 @@ Scope {
     property string statusText: "MICROPHONE // HOST NOT CONNECTED"
     property string transcript: ""
     property bool completed: false
-    readonly property bool busy: owner !== null
+    property bool custodyPending: false
+    readonly property bool busy: custodyPending
     readonly property bool available: !busy && microphoneHost !== null
         && microphoneHost.ready === true
     readonly property int maximumTranscript: 4096
@@ -29,15 +30,22 @@ Scope {
         epoch++;
         transcript = "";
         completed = false;
+        custodyPending = true;
         owner = microphoneHost;
         state = "LISTENING";
         statusText = "LISTENING";
         // A refusal must establish no custody; exceptions are uncertain.
         try {
-            if (owner.acquire(epoch) === false) {
+            const accepted = owner.acquire(epoch);
+            if (accepted === false && owner) {
+                custodyPending = false;
                 owner = null;
                 state = "IDLE";
                 statusText = "MICROPHONE REFUSED";
+                return false;
+            }
+            if (accepted !== true) {
+                cancel();
                 return false;
             }
         } catch (_) {
@@ -105,12 +113,22 @@ Scope {
         const text = completed && state !== "STOPPING" ? transcript : "";
         transcript = "";
         completed = false;
+        custodyPending = false;
         owner = null;
         state = "IDLE";
         statusText = text ? "TRANSCRIPT READY // REVIEW" : "MICROPHONE RELEASED";
         if (text)
             transcriptReady(text);
         inputRetired();
+    }
+
+    onOwnerChanged: {
+        if (!owner && custodyPending) {
+            transcript = "";
+            completed = false;
+            state = "STOPPING";
+            statusText = "MICROPHONE // CUSTODY UNKNOWN";
+        }
     }
 
     onMicrophoneHostChanged: {

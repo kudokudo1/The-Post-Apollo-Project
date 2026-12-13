@@ -127,13 +127,14 @@ Scope {
     // Never use display rows, arbitrary gesture text or a provisional delta.
     // resolve must be synchronous, side-effect-free and independently verify
     // current lease, recipient, revision, original receipt and committed text.
-    function speakCommittedReply(candidateOwner,candidateLease,sessionId,replyRef,resolve,authorized) {
+    function speakCommittedReply(candidateOwner,candidateLease,sessionId,replyRef,resolve,authorized,verifyPlayback) {
         if (authorized!==true || held || transitioning || resolvingReply
                 || !candidateOwner || typeof candidateOwner!=="object"
                 || !candidateLease || typeof candidateLease!=="object"
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
                 || sessionId.indexOf("\u0000")>=0
                 || !replyRef || typeof replyRef!=="object" || typeof resolve!=="function"
+                || (verifyPlayback!==undefined && typeof verifyPlayback!=="function")
                 || !inputService || !speechService || !talkSession) return false;
         if (occupied && (!current(candidateOwner,candidateLease,"READ")
                 || surfaceScope!=="CHAT" || surfaceSession!==sessionId)) return false;
@@ -153,6 +154,21 @@ Scope {
         if (!occupied) {
             if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY","READ",true)) return false;
             surfaceScope="CHAT"; surfaceSession=sessionId;
+        }
+        // Acquisition can synchronously change the recipient. Recheck the
+        // original mount immediately before handing text to the player.
+        if (verifyPlayback!==undefined) {
+            let allowed=false;
+            resolvingReply=true;
+            try { allowed=verifyPlayback()===true; }
+            catch (_) {}
+            finally { resolvingReply=false; }
+            if (!allowed || !current(candidateOwner,candidateLease,"READ")
+                    || surfaceScope!=="CHAT" || surfaceSession!==sessionId) {
+                if (owner===candidateOwner && lease===candidateLease && mode==="READ"
+                        && !revoking) revoke(candidateOwner,candidateLease);
+                return false;
+            }
         }
         const ok=command(candidateOwner,candidateLease,"READ","READ",text,true);
         if (!ok) revoke(candidateOwner,candidateLease);

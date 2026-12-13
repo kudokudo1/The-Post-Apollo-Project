@@ -11,7 +11,6 @@ Column {
     property bool clearEnabled: false
     signal clearRequested(string slot)
     spacing: 1
-    implicitHeight: 37
     Repeater {
         model: ["small", "big"]
         delegate: Item {

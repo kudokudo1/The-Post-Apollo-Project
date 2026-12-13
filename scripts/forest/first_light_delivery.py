@@ -11,7 +11,9 @@ from dataclasses import dataclass, asdict
 import secrets
 import threading
 
-from first_light_trial_host import FirstLightTrialHost, RealLocalTrialHost, FirstLightRefusal
+from first_light_trial_host import (
+    FirstLightTrialHost, RealLocalTrialHost, FirstLightRefusal, LocalCommitReference,
+)
 from session_journal_v0 import MAX_BODY
 
 
@@ -64,6 +66,7 @@ class _OwnerDelivery:
         self._terminal_taken = False
         self._used_views = []
         self._successor_view = None
+        self._commit_reference = None
 
     def _worker(self):
         if (threading.current_thread() is not self._owner_thread or self._closed
@@ -167,14 +170,27 @@ class _OwnerDelivery:
                 except Exception:
                     frame = None
             self._stream = None
+        reference = None
         try:
             local = self._host.local_outcome()
+            if local == "COMMITTED_LOCAL":
+                reference = self._host.local_commit_reference()
+                if (type(reference) is not LocalCommitReference
+                        or reference.operation is not self._operation
+                        or reference.attempt_id != self._attempt):
+                    local = "UNKNOWN_HOLD"
+                    reference = None
         except Exception:
             local = "UNKNOWN_HOLD"
+            reference = None
         with self._lock:
             committed = (frame is not None and frame.payload["event"] == "COMMITTED"
                          and local == "COMMITTED_LOCAL"
+                         and reference is not None
                          and frame.payload.get("text") == self._text)
+            # Independent of mailbox consumption and view lifetime. This
+            # is original local evidence, not provider settlement.
+            self._commit_reference = reference if committed else None
             self._local = local
             self._terminal = True
             self._status = "LOCAL_COMMITTED" if committed else "UNKNOWN_HOLD"
@@ -255,6 +271,37 @@ class _OwnerDelivery:
         self._worker()
         return self._status, self._local
 
+    def owner_commit_reference(self):
+        """Revalidate local terminal evidence on the original owner worker.
+
+        No recipient or view token is accepted. A detached UI cannot read
+        this method; it is internal custody, not a history projection or
+        permission to release text, settle a provider, or send again.
+        """
+        self._worker()
+        with self._lock:
+            original = self._commit_reference
+            if (original is None or self._stream is not None
+                    or not self._terminal or self._status != "LOCAL_COMMITTED"
+                    or original.operation is not self._operation
+                    or original.attempt_id != self._attempt):
+                return None
+        try:
+            current = self._host.local_commit_reference()
+        except Exception:
+            current = None
+        if current != original:
+            # Loss of original journal currentness is sticky for this
+            # operation. Do not restore the evidence from a later match.
+            with self._lock:
+                self._commit_reference = None
+                self._successor_view = None
+                self._local = self._status = "UNKNOWN_HOLD"
+                self._text = ""
+                self._mailbox = None
+            return None
+        return original
+
     def close(self):
         """Worker-only cleanup, no native quiescence or receipt claim."""
         self._worker()
@@ -267,6 +314,7 @@ class _OwnerDelivery:
                 self._closed = True
                 self._mailbox = None
                 self._text = ""
+                self._commit_reference = None
             return local
         finally:
             self._busy = False
@@ -286,8 +334,10 @@ class FirstLightDelivery(_OwnerDelivery):
         state is replaced before publication. Sequence stays monotonic.
         """
         self._worker()
+        reference = self.owner_commit_reference()
         with self._lock:
-            if (self._stream is not None or not self._terminal
+            if (reference is None or reference is not self._commit_reference
+                    or self._stream is not None or not self._terminal
                     or not self._terminal_taken
                     or self._status != "LOCAL_COMMITTED"
                     or self._local != "COMMITTED_LOCAL"
@@ -307,6 +357,7 @@ class FirstLightDelivery(_OwnerDelivery):
             self._terminal_taken = False
             self._operation = None
             self._attempt = None
+            self._commit_reference = None
             self._ordinal = 0
             self._mailbox = None
             self._text = ""

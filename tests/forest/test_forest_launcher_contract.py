@@ -400,11 +400,17 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_tree_corner_gradients_reuse_identity_and_resolved_state(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
+        heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
+        self.assertIn("ForestConversationHeading {", view)
+        self.assertIn("activeTree: root.activeTree", view)
+        view += "\n" + heading
         ring = (ROOT / "widgets/ForestCornerGradientBorder.qml").read_text()
         name = (ROOT / "widgets/ForestGradientName.qml").read_text()
 
-        self.assertEqual(view.count("ForestCornerGradientBorder {"), 3)
-        self.assertEqual(view.count("ForestGradientName {"), 5)
+        rail = (ROOT / "widgets/ForestReasoningRail.qml").read_text()
+        self.assertIn("ForestReasoningRail {", view)
+        self.assertEqual(view.count("ForestCornerGradientBorder {") + rail.count("ForestCornerGradientBorder {"), 3)
+        self.assertEqual(view.count("ForestGradientName {") + rail.count("ForestGradientName {"), 5)
         self.assertIn("baseColor: treeRow.foregroundColor", view)
         self.assertEqual(view.count("accentColor: treeRow.energized"), 3)
         self.assertEqual(view.count("? treeRow.foregroundColor : modelData.gradientAccentColor"), 3)
@@ -416,11 +422,11 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("pixelSize: 9", view)
         self.assertIn("bold: false", view)
         self.assertIn("height: 12", view)
-        self.assertIn('text: root.activeTree.name + " // CHAT"', view)
+        self.assertIn('text: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertIn("baseColor: root.activeTree.identityColor", view)
         self.assertIn("accentColor: root.activeTree.gradientAccentColor", view)
         self.assertIn("accentTopRight: root.activeTree.gradientTopRight", view)
-        self.assertIn('gradientText: root.activeTree.name + " // CHAT"', view)
+        self.assertIn('gradientText: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertIn("preferredGlowColor: root.activeTree.spiritualIdleGlowColor", view)
         self.assertIn("safeSource: treeName", view)
         self.assertIn("safeSource: chatHeading", view)
@@ -555,24 +561,32 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_tree_chat_header_shows_active_icon_and_glow(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
+        heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
+        self.assertIn("ForestConversationHeading {", view)
+        self.assertIn("activeTree: root.activeTree", view)
+        view += "\n" + heading
         self.assertIn("id: chatHeadingRow", view)
         self.assertIn("id: activeChatTreeIcon", view)
         self.assertIn("source: Qt.resolvedUrl(root.activeTree.iconPath)", view)
         self.assertIn("safeSource: activeChatTreeIcon", view)
         self.assertIn("foregroundColor: root.activeTree.identityColor", view)
         self.assertIn("preferredGlowColor: root.activeTree.iconIdleGlowColor", view)
-        self.assertIn('text: root.activeTree.name + " // CHAT"', view)
+        self.assertIn('text: root.activeTree.name + " // " + root.surfaceLabel', view)
+        self.assertIn('property string surfaceLabel: "CHAT"', heading)
+        cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
+        self.assertIn("ForestWidgets.ForestConversationHeading {", cherry)
+        self.assertIn("surfaceLabel:root.surface", cherry)
         self.assertIn("id: treeSelectorRepeater", view)
         self.assertIn("treeSelectorRepeater.itemAt(selectedTreeIndex)", view)
         self.assertIn("id: chatHeadingGlow", view)
         self.assertIn("safeSource: chatHeading", view)
         self.assertIn("foregroundColor: chatHeading.baseColor", view)
         self.assertIn("baseColor: root.activeTree.identityColor", view)
-        self.assertIn('gradientText: root.activeTree.name + " // CHAT"', view)
+        self.assertIn('gradientText: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertIn("accentColor: root.activeTree.gradientAccentColor", view)
         self.assertIn("preferredGlowColor: root.activeTree.spiritualIdleGlowColor", view)
-        self.assertIn('text: root.activeTree.name + " // CHAT"', view)
-        self.assertIn('gradientText: root.activeTree.name + " // CHAT"', view)
+        self.assertIn('text: root.activeTree.name + " // " + root.surfaceLabel', view)
+        self.assertIn('gradientText: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertNotIn("gradientText: root.activeTree.name" + chr(10), view)
         self.assertNotIn("root.selectedTreeButton.foregroundColor", view)
         self.assertNotIn("root.selectedTreeButton.contentGlowColor", view)
@@ -777,7 +791,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("handleGradientEnabled: true", git)
         self.assertNotIn("handleGradientEnabled: true", hospital)
         self.assertEqual(view.count("ForestCornerGradientBorder {"), 3)
-        self.assertEqual(view.count("ForestGradientName {"), 5)
+        heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
+        self.assertEqual(view.count("ForestGradientName {") + heading.count("ForestGradientName {"), 5)
         self.assertIn('gradientAccentColor: "#C7482F", gradientTopRight: false',
                       view)
 
@@ -1088,7 +1103,17 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("forestPromptInput.clear();", view)
         self.assertNotRegex(view, r"(?m)^\s*onAccepted\s*:")
         self.assertIn("trailingControl: voiceToTextButton", view)
-        self.assertIn("anchors.right: forestAskSendButton.left", view)
+        row = (ROOT / "components/PromptComposerRow.qml").read_text()
+        self.assertIn("PromptComposerRow {", view)
+        self.assertIn("anchors.fill: promptRow.fieldGuide", view)
+        self.assertIn("width: promptRow.primaryWidth", view)
+        self.assertIn("anchors.right: primaryGuide.left", row)
+        self.assertIn("anchors.rightMargin: row.primaryVisible ? 6 : 0", row)
+        self.assertIn("Math.max(54, Math.min(86, Math.round(width * 0.21)))", row)
+        self.assertIn("Shared.PromptComposerRow {", cherry)
+        self.assertIn("anchors.fill:composerRow.fieldGuide", cherry)
+        self.assertIn("anchors.fill:composerRow.primaryGuide", cherry)
+        self.assertIn('primaryVisible:root.surface==="CHAT"', cherry)
         self.assertIn("anchors.right: modelPickerButton.left", view)
         self.assertIn("anchors.right: parent.right", view)
         self.assertIn("available: root.voiceHostTrusted && !processing", view)
@@ -1438,7 +1463,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("{ width: 930, height: 99999 }", policy)
         self.assertIn("{ width: 99999, height: 99999 }", policy)
         self.assertIn("visible: root.frameHeight >= 540", view)
-        self.assertIn('text: root.fixtureOnly ? "DRAFT NOT SENT // SAMPLE THEN TEST"', view)
+        self.assertIn('placeholder: root.fixtureOnly ? "DRAFT NOT SENT // SAMPLE THEN TEST"', view)
         self.assertIn(": root.frameHeight < 540", view)
         self.assertIn("gitWidth", policy)
         self.assertIn("gitHeight", policy)
@@ -1525,9 +1550,21 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
                          "root.localViewWanted ? localConversationComponent : publicPreviewComponent",
                          "readonly property bool localTransportReady:",
                          "else if (localTransportReady && localRequestState.canSubmit",
-                         'objectName: "forestRealLocalFeed"', "showComposer: false",
-                         "streamingTailEnabled: true", "retireLocalRequestView()"):
+                         'feedObjectName: "forestRealLocalFeed"', "ForestConversationPanel {",
+                         "retireLocalRequestView()"):
             self.assertIn(contract, view)
+        panel = (ROOT / "components/ForestConversationPanel.qml").read_text()
+        client = (ROOT / "widgets/forest/ui2/SharedConversationClient.qml").read_text()
+        for contract in ("ConversationFeed {", "showComposer: false",
+                         "streamingTailEnabled: true", "sendEnabled: false",
+                         "richMessageActions: false", "messageTextFormat: Text.PlainText",
+                         "anchors.top: localStatus.bottom"):
+            self.assertIn(contract, panel)
+        self.assertIn("Shared.ForestConversationPanel {", client)
+        self.assertIn("property alias feed: panel.feed", client)
+        self.assertIn("statusVisible: !!root.rendered", client)
+        self.assertNotIn("ownerClient", panel)
+        self.assertNotIn("Process {", panel)
         self.assertNotIn("localRequestHost:", shell)
         self.assertNotIn("Process {", view)
         self.assertEqual(view.count("id: publicPreviewLoader"), 1)

@@ -972,7 +972,7 @@ PanelWindow {
             anchors.top: header.bottom
             anchors.bottom: footer.top
 
-            Item {
+            ForestConversationHeading {
                 id: chatHeadingRow
                 objectName: "forestChatHeading"
                 anchors.top: parent.top
@@ -982,66 +982,8 @@ PanelWindow {
                 anchors.right: parent.right
                 anchors.rightMargin: 85
                 height: 27
-
-                Item {
-                    id: chatTreeIconHost
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 25
-                    height: 25
-
-                    Image {
-                        id: activeChatTreeIcon
-                        anchors.fill: parent
-                        source: Qt.resolvedUrl(root.activeTree.iconPath)
-                        sourceSize: Qt.size(64, 64)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                    }
-                    TextHashGlow {
-                        safeSource: activeChatTreeIcon
-                        requestedVisible: root.menuOpen
-                        foregroundColor: root.activeTree.identityColor
-                        preferredGlowColor: root.activeTree.iconIdleGlowColor
-                        radius: 8
-                        samples: 17
-                        opacity: 0.82
-                        z: -1
-                    }
-                }
-
-                // The chat title is informational, not a selected button:
-                // retain the Tree's idle identity/gradient while its button
-                // can be open-magenta. The accent now spans the full
-                // NAME // CHAT label, including the suffix, for every Tree.
-                ForestGradientName {
-                    id: chatHeading
-                    anchors.left: chatTreeIconHost.right
-                    anchors.leftMargin: 8
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: 27
-                    text: root.activeTree.name + " // CHAT"
-                    gradientText: root.activeTree.name + " // CHAT"
-                    pixelSize: 15
-                    bold: true
-                    baseColor: root.activeTree.identityColor
-                    accentColor: root.activeTree.gradientAccentColor
-                    accentTopRight: root.activeTree.gradientTopRight
-                }
-                // The title keeps its independent Tree Spiritual Glow; it
-                // does not inherit the active selector's magenta open state.
-                TextHashGlow {
-                    id: chatHeadingGlow
-                    safeSource: chatHeading
-                    requestedVisible: root.menuOpen
-                    foregroundColor: chatHeading.baseColor
-                    preferredGlowColor: root.activeTree.spiritualIdleGlowColor
-                    radius: 7
-                    samples: 13
-                    opacity: 0.82
-                    z: -1
-                }
+                activeTree: root.activeTree
+                menuOpen: root.menuOpen
             }
             // Explicit local public preview, never a host/session request.
             ActionButton {
@@ -1635,39 +1577,17 @@ PanelWindow {
                 // the SAME Loader and conversation footprint. No composer.
                 Component {
                     id: localConversationComponent
-                    Item {
-                        property alias localConversationFeed: localFeed
-                        GohuText {
-                            id: localStatus
-                            objectName: "forestRealLocalStatus"
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 20
-                            text: "LOCAL // " + root.localRequestState.displayLabel
-                            textFormat: Text.PlainText
-                            font.pixelSize: 10
-                            color: Colors.orange
-                            elide: Text.ElideRight
-                        }
-                        ConversationFeed {
-                            id: localFeed
-                            objectName: "forestRealLocalFeed"
-                            anchors.top: localStatus.bottom
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            conversation: ({id:"forest-local-"+root.localViewEpoch,
-                                displayNameInProfile:root.activeTree.name})
-                            scopeId: "forest-local-" + root.localViewEpoch
-                            showHeader: false
-                            showComposer: false
-                            sendEnabled: false
-                            richMessageActions: false
-                            messageTextFormat: Text.PlainText
-                            streamingTailEnabled: true
-                            emptyConversationLabel: "LOCAL // NO RESPONSE YET"
-                        }
+                    ForestConversationPanel {
+                        property alias localConversationFeed: self.feed
+                        id: self
+                        statusObjectName: "forestRealLocalStatus"
+                        feedObjectName: "forestRealLocalFeed"
+                        statusVisible: true
+                        statusText: "LOCAL // " + root.localRequestState.displayLabel
+                        conversation: ({id:"forest-local-"+root.localViewEpoch,
+                            displayNameInProfile:root.activeTree.name})
+                        scopeId: "forest-local-" + root.localViewEpoch
+                        emptyConversationLabel: "LOCAL // NO RESPONSE YET"
                     }
                 }
 
@@ -1738,7 +1658,7 @@ PanelWindow {
                 onChooseTreeReasoningStep: step => root.chooseTreeReasoningStep(step)
             }
 
-            Item {
+            PromptComposerRow {
                 id: promptRow
                 objectName: "forestPromptRow"
                 z: 40
@@ -1754,11 +1674,7 @@ PanelWindow {
                 // ownership has been authorized; SEND and voice remain gated.
                 PromptComposerField {
                     id: sendGate
-                    anchors.left: parent.left
-                    anchors.right: forestAskSendButton.left
-                    anchors.rightMargin: 6
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.fill: promptRow.fieldGuide
                     enabled: root.menuOpen
                     trailingControl: voiceToTextButton
                     editorObjectName: "forestPromptInput"
@@ -1833,8 +1749,7 @@ PanelWindow {
 
                     anchors.bottom: parent.bottom
                     height: 40
-                    width: Math.max(54, Math.min(86,
-                        Math.round(promptRow.width * 0.21)))
+                    width: promptRow.primaryWidth
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop
                             || (root.localTransportReady && root.localRequestState.canSubmit && forestPromptInput.text.length > 0))

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../components" as Shared
+import "../.." as ForestWidgets
 import "CherryInputDraft.js" as Draft
 
 // Held presentation candidate. The mounting owner must authenticate each
@@ -290,11 +291,12 @@ Item {
         ColumnLayout {
             Layout.fillWidth:true
             Layout.fillHeight:true
-            Shared.GohuText {
+            ForestWidgets.ForestConversationHeading {
+                objectName:"cherryConversationHeading"
                 Layout.fillWidth:true
-                text:"CHERRY // "+root.surface
-                color:Shared.Colors.magenta
-                font.pixelSize:16
+                Layout.preferredHeight:27
+                menuOpen:root.visible
+                surfaceLabel:root.surface
             }
             // The original model button sits inside the chat composer.
             // When SETTINGS is open, retain that same instance as its return control.
@@ -310,16 +312,6 @@ Item {
                 Layout.fillWidth:true
                 Layout.fillHeight:true
                 visible:root.surface==="CHAT"
-            }
-            Shared.GohuText {
-                objectName:"cherryConversationStatus"
-                Layout.fillWidth:true
-                visible:root.surface==="CHAT"&&!!conversation.rendered
-                text:conversation.rendered&&conversation.rendered.state
-                    ?String(conversation.rendered.state.displayLabel||conversation.rendered.state.status||""):""
-                color:Shared.Colors.cyan
-                textFormat:Text.PlainText
-                wrapMode:Text.WordWrap
             }
             CherryHistoryPanel {
                 id:history
@@ -360,83 +352,126 @@ Item {
                 color:Shared.Colors.cyan
                 wrapMode:Text.WordWrap
             }
-            Shared.PromptComposerField {
-                id:draftField
+            Shared.PromptComposerRow {
+                id:composerRow
+                objectName:"cherryComposerRow"
                 Layout.fillWidth:true
                 Layout.preferredHeight:root.surface==="VOICE"?120:64
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
-                clip:true
-                leftInset:6
-                rightInset:6
-                verticalInset:6
-                trailingControl:cherryComposerMic
-                viewportObjectName:"cherryDraftScroll"
-                editorObjectName:"cherryDraftEditor"
-                text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
-                accessibleName:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
-                onTextChanged: {
-                    if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
-                        if(!root.edit(text))text=root.currentText();
-                    }
-                }
-                Shared.ForestModelPickerButton {
-                    id:cherryModelPicker
-                    objectName:"cherryModelPickerButton"
-                    parent:root.surface==="SETTINGS"?settingsPickerHost:draftField
-                    anchors.right:parent.right
-                    anchors.rightMargin:root.surface==="SETTINGS"?0:4
-                    anchors.bottom:parent.bottom
-                    anchors.bottomMargin:root.surface==="SETTINGS"?0:4
-                    visible:root.surface==="CHAT"||root.surface==="SETTINGS"
-                    open:root.surface==="SETTINGS"
-                    Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
-                    onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
-                }
-                Shared.VoiceToTextButton {
-                    id:cherryComposerMic
-                    objectName:"cherryComposerMic"
-                    anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
-                    anchors.rightMargin:4
-                    anchors.bottom:parent.bottom
-                    anchors.bottomMargin:4
-                    property var capturedLease:null
-                    property string capturedSurface:""
-                    property var capturedInput:null
-                    width:34
-                    height:32
-                    backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
-                    available:backendReady&&!processing
-                    glyphGlowEnabled:true
-                    contentGlowSource:contentItem
-                    onPressStateChanged:pressed=>{
-                        if(pressed){
-                            capturedLease=root.viewLease;capturedSurface=root.surface;
-                            capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                primaryVisible:root.surface==="CHAT"
+                Shared.PromptComposerField {
+                    id:draftField
+                    anchors.fill:composerRow.fieldGuide
+                    clip:true
+                    leftInset:6
+                    rightInset:6
+                    verticalInset:6
+                    trailingControl:cherryComposerMic
+                    viewportObjectName:"cherryDraftScroll"
+                    editorObjectName:"cherryDraftEditor"
+                    text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
+                    accessibleName:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
+                    onTextChanged: {
+                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                            if(!root.edit(text))text=root.currentText();
                         }
                     }
-                    onToggleRequested:{
-                        root.request("MIC",capturedLease,capturedSurface,capturedInput);
-                        capturedInput=null;capturedLease=null;capturedSurface="";
+                    Shared.ForestModelPickerButton {
+                        id:cherryModelPicker
+                        objectName:"cherryModelPickerButton"
+                        parent:root.surface==="SETTINGS"?settingsPickerHost:draftField
+                        anchors.right:parent.right
+                        anchors.rightMargin:root.surface==="SETTINGS"?0:4
+                        anchors.bottom:parent.bottom
+                        anchors.bottomMargin:root.surface==="SETTINGS"?0:4
+                        visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+                        open:root.surface==="SETTINGS"
+                        Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
+                        onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                    }
+                    Shared.VoiceToTextButton {
+                        id:cherryComposerMic
+                        objectName:"cherryComposerMic"
+                        anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
+                        anchors.rightMargin:4
+                        anchors.bottom:parent.bottom
+                        anchors.bottomMargin:4
+                        property var capturedLease:null
+                        property string capturedSurface:""
+                        property var capturedInput:null
+                        width:34
+                        height:32
+                        backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                        available:backendReady&&!processing
+                        glyphGlowEnabled:true
+                        contentGlowSource:contentItem
+                        onPressStateChanged:pressed=>{
+                            if(pressed){
+                                capturedLease=root.viewLease;capturedSurface=root.surface;
+                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                            }
+                        }
+                        onToggleRequested:{
+                            root.request("MIC",capturedLease,capturedSurface,capturedInput);
+                            capturedInput=null;capturedLease=null;capturedSurface="";
+                        }
+                    }
+                    Shared.PromptAttachmentIngress {
+                        id:attachmentIngress
+                        anchors.fill:draftField.viewport
+                        pickerTitle:"CHERRY // SELECT LOCAL FILES"
+                        dropEnabled:root.inputReady&&!!root.viewLease
+                        onFilesSelected:urls=>{
+                            const capture=root.pickerCapture;
+                            if(!root.acceptFileSelection(capture,urls))
+                                root.inputNotice="FILE SELECTION REFUSED";
+                        }
+                        onSelectionRejected:root.pickerCapture=null
+                        handleDrop:function(urls,text) {
+                            const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                            let accepted=false;
+                            if(urls!==null)accepted=root.requestFiles(urls,capture);
+                            else if(text!==null)accepted=root.applyInput(capture,text);
+                            if(!accepted)root.inputNotice="DROP REFUSED";
+                            return accepted;
+                        }
                     }
                 }
-                Shared.PromptAttachmentIngress {
-                    id:attachmentIngress
-                    anchors.fill:draftField.viewport
-                    pickerTitle:"CHERRY // SELECT LOCAL FILES"
-                    dropEnabled:root.inputReady&&!!root.viewLease
-                    onFilesSelected:urls=>{
-                        const capture=root.pickerCapture;
-                        if(!root.acceptFileSelection(capture,urls))
-                            root.inputNotice="FILE SELECTION REFUSED";
-                    }
-                    onSelectionRejected:root.pickerCapture=null
-                    handleDrop:function(urls,text) {
-                        const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
-                        let accepted=false;
-                        if(urls!==null)accepted=root.requestFiles(urls,capture);
-                        else if(text!==null)accepted=root.applyInput(capture,text);
-                        if(!accepted)root.inputNotice="DROP REFUSED";
-                        return accepted;
+                // The same primary composer control used by Forest. Keep
+                // the existing separate action identities and press captures;
+                // sharing artwork does not transfer owner or lease authority.
+                Column {
+                    id:primaryColumn
+                    anchors.fill:composerRow.primaryGuide
+                    visible:composerRow.primaryVisible
+                    spacing:4
+                    Repeater {
+                        model:root.surface==="CHAT"?["STOP_REPLY","SEND"]:[]
+                        Shared.AskSendButton {
+                            required property string modelData
+                            objectName:modelData==="SEND"?"cherryComposerSend":"cherryComposerStopReply"
+                            property var capturedLease:null
+                            property string capturedSurface:""
+                            property var capturedInput:null
+                            width:parent.width
+                            height:30
+                            askLabel:modelData==="STOP_REPLY"?"STOP":"SEND"
+                            idleAccent:Shared.Colors.green
+                            allowSecondaryAction:false
+                            enabledAction:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                                &&(!conversation.ownerClient||!!conversation.rendered&&(modelData==="SEND"
+                                    ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
+                            onPressStateChanged:pressed=>{
+                                if(pressed){
+                                    capturedLease=root.viewLease;capturedSurface=root.surface;
+                                    capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                                }
+                            }
+                            onPrimaryRequested:{
+                                root.request(modelData,capturedLease,capturedSurface,capturedInput);
+                                capturedInput=null;capturedLease=null;capturedSurface="";
+                            }
+                        }
                     }
                 }
             }
@@ -514,37 +549,7 @@ Item {
                         }
                     }
                 }
-                // The same primary composer control used by Forest. Keep
-                // the existing separate action identities and press captures;
-                // sharing artwork does not transfer owner or lease authority.
-                Repeater {
-                    model:root.surface==="CHAT"?["STOP_REPLY","SEND"]:[]
-                    Shared.AskSendButton {
-                        required property string modelData
-                        objectName:modelData==="SEND"?"cherryComposerSend":"cherryComposerStopReply"
-                        property var capturedLease:null
-                        property string capturedSurface:""
-                        property var capturedInput:null
-                        width:90
-                        height:32
-                        askLabel:modelData==="STOP_REPLY"?"STOP":"SEND"
-                        idleAccent:Shared.Colors.green
-                        allowSecondaryAction:false
-                        enabledAction:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
-                            &&(!conversation.ownerClient||!!conversation.rendered&&(modelData==="SEND"
-                                ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
-                        onPressStateChanged:pressed=>{
-                            if(pressed){
-                                capturedLease=root.viewLease;capturedSurface=root.surface;
-                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
-                            }
-                        }
-                        onPrimaryRequested:{
-                            root.request(modelData,capturedLease,capturedSurface,capturedInput);
-                            capturedInput=null;capturedLease=null;capturedSurface="";
-                        }
-                    }
-                }
+
             }
         }
     }

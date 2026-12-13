@@ -163,6 +163,14 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const sharedStatus=findNamed(cherry,"cherryConversationStatus");
+                const sharedFeed=cherry.conversationClient.feed;
+                check(!!sharedStatus&&!!sharedFeed&&sharedStatus.parent===sharedFeed.parent
+                    &&!sharedStatus.visible&&sharedFeed.y===0&&!sharedFeed.showComposer
+                    &&!sharedFeed.sendEnabled,"shared panel retains held feed and status geometry");
+                const heading=findNamed(cherry,"cherryConversationHeading");
+                check(!!heading&&heading.surfaceLabel==="CHAT"&&heading.activeTree.name==="CHERRY",
+                    "shared conversation heading uses original Cherry identity");
                 const modelButton=findNamed(cherry,"cherryModelPickerButton");
                 const composerMic=findNamed(cherry,"cherryComposerMic");
                 const draftViewport=findNamed(cherry,"cherryDraftScroll");
@@ -171,9 +179,18 @@ ShellRoot {
                     && composerMic.parent===draftViewport.parent
                     && composerMic.x+composerMic.width<=modelButton.x,
                     "original shared model picker mounted beside microphone in prompt");
+                const composer=findNamed(cherry,"cherryComposerRow");
+                const sendControl=findNamed(cherry,"cherryComposerSend");
+                const stopControl=findNamed(cherry,"cherryComposerStopReply");
+                check(!!composer && !!sendControl && !!stopControl
+                    && sendControl.parent===stopControl.parent
+                    && sendControl.parent.x>=composer.fieldGuide.x+composer.fieldGuide.width
+                    && sendControl.parent.width===composer.primaryWidth
+                    && !sendControl.enabledAction && !stopControl.enabledAction,
+                    "shared composer aligns both primary actions beside prompt without granting dispatch");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
-                check(cherry.surface==="SETTINGS" && modelButton.open
+                check(cherry.surface==="SETTINGS" && heading.surfaceLabel==="SETTINGS" && modelButton.open
                     && modelButton.parent!==composerParent && modelButton.visible
                     && !cherry.settingsPanel.ready,"same picker returns from existing held settings without granting access");
                 modelButton.leftClicked(null);

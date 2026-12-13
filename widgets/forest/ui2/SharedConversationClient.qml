@@ -9,7 +9,7 @@ Item {
     property var subscription: null
     property var inputLease: null
     property var rendered: null
-    property alias feed: feed
+    property alias feed: panel.feed
     onOwnerClientChanged: if(feed)refresh()
     onSubscriptionChanged: if(feed)refresh()
     onInputLeaseChanged: if(feed)refresh()
@@ -38,16 +38,16 @@ Item {
         const result=!!ownerClient && !!subscription && ownerClient.detach(subscription);
         subscription=null;inputLease=null;refresh();return result;
     }
-    Shared.ConversationFeed {
-        id: feed
+    Shared.ForestConversationPanel {
+        id: panel
         anchors.fill: parent
         conversation: root.subscription ? ({id:"held-shared-view"}) : null
         scopeId: root.subscription ? "held-shared-"+root.subscription.epoch : ""
-        showHeader:false
-        showComposer:false
-        sendEnabled:false
-        richMessageActions:false
-        streamingTailEnabled:true
-        messageTextFormat:Text.PlainText
+        statusObjectName: "cherryConversationStatus"
+        statusVisible: !!root.rendered
+        statusText: root.rendered&&root.rendered.state
+            ?String(root.rendered.state.displayLabel||root.rendered.state.status||""):""
+        statusColor: Shared.Colors.cyan
+        wrapStatus: true
     }
 }

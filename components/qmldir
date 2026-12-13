@@ -6,6 +6,7 @@ GohuText 1.0 GohuText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
 PromptTextEditor 1.0 PromptTextEditor.qml
 PromptComposerField 1.0 PromptComposerField.qml
+PromptComposerRow 1.0 PromptComposerRow.qml
 PromptAttachmentList 1.0 PromptAttachmentList.qml
 PromptAttachmentIngress 1.0 PromptAttachmentIngress.qml
 ForestModelPickerButton 1.0 ForestModelPickerButton.qml
@@ -14,6 +15,7 @@ ForestModelInventoryCard 1.0 ForestModelInventoryCard.qml
 ForestModelEquipmentSlots 1.0 ForestModelEquipmentSlots.qml
 NotoText 1.0 NotoText.qml
 ConversationFeed 1.0 ConversationFeed.qml
+ForestConversationPanel 1.0 ForestConversationPanel.qml
 SelectorDial 1.0 SelectorDial.qml
 InstrumentChassis 1.0 InstrumentChassis.qml
 AutomotiveDial 1.0 AutomotiveDial.qml

@@ -1241,7 +1241,7 @@ PanelWindow {
                     border.width: 1
                     border.color: Colors.magenta
 
-                    Row {
+                    ForestModelFormRow {
                         id: modelFormRow
                         anchors.top: parent.top
                         anchors.topMargin: 2
@@ -1249,93 +1249,27 @@ PanelWindow {
                         anchors.right: parent.right
                         anchors.leftMargin: 3
                         anchors.rightMargin: 3
-                        height: 20
-                        spacing: 3
-                        Repeater {
-                            model: ["SMALL", "AUTO", "BIG"]
-                            delegate: Rectangle {
-                                required property string modelData
-                                width: (modelFormRow.width - 6) / 3
-                                height: modelFormRow.height
-                                color: root.selectedModelForm === modelData ? Colors.yellow : Colors.black
-                                border.width: 1
-                                border.color: root.selectedModelForm === modelData ? Colors.magenta : Colors.cyan
-                                Accessible.name: "Model form " + modelData
-                                    + (modelData === "AUTO" ? ", routing not connected" : ", local selection")
-                                GohuText {
-                                    anchors.centerIn: parent
-                                    text: parent.modelData
-                                    color: root.selectedModelForm === parent.modelData ? Colors.magenta : Colors.cyan
-                                    font.pixelSize: 9
-                                }
-                                MouseArea {
-                                    id: formPointer
-                                    objectName: "forestModelForm-" + parent.modelData
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    property var gestureLatch: GestureLatch.createTargetLatch()
-                                    property var gestureTicket: null
-
-                                    function formTarget() {
-                                        return root.menuOpen && root.visible && root.modelPopupOpen
-                                            && visible && enabled && !preferenceStore.busy
-                                            && root.selectedTreeIndex >= 0
-                                            && root.selectedTreeIndex < root.selectedTreeEquipment.length
-                                            ? "tree-" + root.selectedTreeIndex : "";
-                                    }
-                                    function invalidateFormGesture() {
-                                        if (gestureLatch)
-                                            gestureLatch.clear();
-                                        gestureTicket = null;
-                                    }
-                                    function beginFormGesture() {
-                                        const target = formTarget();
-                                        gestureLatch.observe(target);
-                                        gestureTicket = gestureLatch.begin(target);
-                                    }
-                                    function commitFormGesture() {
-                                        const ticket = gestureTicket;
-                                        gestureTicket = null;
-                                        if (gestureLatch.finish(ticket, formTarget()))
-                                            return root.chooseModelForm(parent.modelData);
-                                        return false;
-                                    }
-                                    function cancelFormGesture(ticket) {
-                                        if (gestureLatch.cancel(ticket) && gestureTicket === ticket)
-                                            gestureTicket = null;
-                                    }
-                                    // Observe every owner transition, not just a changed form
-                                    // or final index. A -> B -> A must not revive a click.
-                                    onVisibleChanged: invalidateFormGesture()
-                                    onEnabledChanged: invalidateFormGesture()
-                                    Connections {
-                                        target: root
-                                        function onSelectedTreeIndexChanged() { formPointer.invalidateFormGesture(); }
-                                        function onSelectedTreeEquipmentChanged() { formPointer.invalidateFormGesture(); }
-                                        function onSelectedTreeReasoningStepsChanged() { formPointer.invalidateFormGesture(); }
-                                        function onMenuOpenChanged() { formPointer.invalidateFormGesture(); }
-                                        function onModelPopupOpenChanged() { formPointer.invalidateFormGesture(); }
-                                        function onVisibleChanged() { formPointer.invalidateFormGesture(); }
-                                    }
-                                    Connections {
-                                        target: preferenceStore
-                                        function onBusyChanged() { formPointer.invalidateFormGesture(); }
-                                        function onCommittedChanged() { formPointer.invalidateFormGesture(); }
-                                    }
-                                    onPressed: beginFormGesture()
-                                    onCanceled: invalidateFormGesture()
-                                    onClicked: commitFormGesture()
-                                    onReleased: {
-                                        // clicked follows released for a valid click.
-                                        // Retire a release without click after delivery;
-                                        // the captured ticket cannot cancel a newer press.
-                                        const released = gestureTicket;
-                                        Qt.callLater(function() {
-                                            formPointer.cancelFormGesture(released);
-                                        });
-                                    }
-                                }
-                            }
+                        selectedForm: root.selectedModelForm
+                        targetKey: root.menuOpen && root.visible && root.modelPopupOpen
+                            && !preferenceStore.busy && root.selectedTreeIndex >= 0
+                            && root.selectedTreeIndex < root.selectedTreeEquipment.length
+                            ? "tree-" + root.selectedTreeIndex : ""
+                        captureContext: () => modelFormRow.targetKey
+                        commitContext: (context, form) => context === modelFormRow.targetKey
+                            && root.chooseModelForm(form)
+                        Connections {
+                            target: root
+                            function onSelectedTreeIndexChanged() { modelFormRow.invalidateGestures(); }
+                            function onSelectedTreeEquipmentChanged() { modelFormRow.invalidateGestures(); }
+                            function onSelectedTreeReasoningStepsChanged() { modelFormRow.invalidateGestures(); }
+                            function onMenuOpenChanged() { modelFormRow.invalidateGestures(); }
+                            function onModelPopupOpenChanged() { modelFormRow.invalidateGestures(); }
+                            function onVisibleChanged() { modelFormRow.invalidateGestures(); }
+                        }
+                        Connections {
+                            target: preferenceStore
+                            function onBusyChanged() { modelFormRow.invalidateGestures(); }
+                            function onCommittedChanged() { modelFormRow.invalidateGestures(); }
                         }
                     }
                     Column {

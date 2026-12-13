@@ -100,15 +100,19 @@ class DeliveryTests(unittest.TestCase):
         self.assertIsNone(bridge.owner_local_evidence(acceptance))
         foreign = []
         def read_foreign():
-            try:
-                bridge.owner_original_acceptance()
-            except DeliveryRefusal as exc:
-                foreign.append(str(exc))
+            for action in (bridge.owner_original_acceptance,
+                           lambda: bridge.owner_local_evidence(acceptance),
+                           bridge.close):
+                try:
+                    action()
+                except DeliveryRefusal as exc:
+                    foreign.append(str(exc))
         worker = threading.Thread(target=read_foreign)
         worker.start()
         worker.join(timeout=2)
         self.assertFalse(worker.is_alive())
-        self.assertEqual(foreign, ["OWNER_ACTION_UNAVAILABLE"])
+        self.assertEqual(foreign, ["OWNER_ACTION_UNAVAILABLE"] * 3)
+        self.assertIs(bridge.owner_original_acceptance(), acceptance)
         fake.submit.assert_called_once_with(MODEL, PROMPT, 1)
         self.assertIsNone(bridge.take(corr))
         fake.take.assert_not_called()

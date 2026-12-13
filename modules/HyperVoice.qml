@@ -579,7 +579,8 @@ Scope {
             return !!o && o===root.preferenceOwner && !!v && v===compactPreviewLoader.item
                 && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
                 && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
-                && v.visible && v.surface==="SETTINGS";
+                && v.visible && ((v.surface==="SETTINGS" && v.preferenceScope==="SETTINGS")
+                    || (v.surface==="CHAT" && v.modelPopupOpen && v.preferenceScope==="MODELS"));
         }
     }
 

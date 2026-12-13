@@ -14,6 +14,10 @@ Item {
     // Optional visual mount only. Preference custody remains in this panel.
     property Item reasoningRailHost:null
     signal reasoningSettingsRequested()
+    property bool modelMenuVisible:true
+    property bool generalSettingsVisible:true
+    onModelMenuVisibleChanged: if(scroll)scroll.contentY=0
+    onGeneralSettingsVisibleChanged: { if(!generalSettingsVisible)coffeeExpanded=false; }
     property bool modelMenuCloseEnabled:false
     signal modelMenuCloseRequested()
     property double presentationEpoch:0
@@ -33,7 +37,7 @@ Item {
     readonly property bool voiceEngineKnown: !!voiceEngineObservation
         && ["espeak","piper"].indexOf(voiceEngineObservation.engine)>=0
         && typeof voiceEngineObservation.selectable==="boolean"
-    readonly property bool voiceEngineReady: visible&&voiceEngineKnown
+    readonly property bool voiceEngineReady: visible&&generalSettingsVisible&&voiceEngineKnown
         && voiceEngineObservation.selectable===true&&typeof voiceEngineSelector==="function"
     onVisibleChanged: { voiceEngineGeneration++; if(!visible)coffeeExpanded=false; }
     onVoiceEngineObservationChanged: voiceEngineGeneration++
@@ -101,6 +105,7 @@ Item {
             ForestWidgets.ForestModelMenu {
                 id:modelMenu
                 objectName:"cherrySharedModelMenu"
+                visible:root.modelMenuVisible
                 Layout.fillWidth:true
                 Layout.preferredHeight:headerItem.height+modelControls.implicitHeight+14
                 closeEnabled:root.modelMenuCloseEnabled
@@ -227,12 +232,12 @@ Item {
                 }
             }
             Shared.GohuText {
-                visible:!root.reasoningRailHost
+                visible:root.generalSettingsVisible&&!root.reasoningRailHost
                 text:"REASONING";color:Shared.Colors.magenta
             }
             Item {
                 id:internalReasoningHost
-                visible:!root.reasoningRailHost
+                visible:root.generalSettingsVisible&&!root.reasoningRailHost
                 Layout.alignment:Qt.AlignRight
                 Layout.preferredWidth:46
                 Layout.preferredHeight:220
@@ -241,6 +246,7 @@ Item {
                 property var captured:null
                 Layout.fillWidth:true
                 Layout.preferredHeight:32
+                visible:root.generalSettingsVisible
                 label:"SPOKEN REPLIES // "+(root.spokenReplies?"ON":"OFF")
                 accentColor:Shared.Colors.magenta
                 available:root.ready&&root.allowedActions.indexOf("SPOKEN_REPLIES")>=0
@@ -250,6 +256,7 @@ Item {
             Flow {
                 Layout.fillWidth:true
                 spacing:4
+                visible:root.generalSettingsVisible
                 // One acknowledged engine toggle beside the other footer actions.
                 Shared.ActionButton {
                     objectName:"cherryVoiceEngineToggle"
@@ -273,6 +280,7 @@ Item {
             }
             Shared.GohuText {
                 Layout.fillWidth:true
+                visible:root.generalSettingsVisible
                 text:"PREFERENCES ONLY // NO MODEL OR AUDIO ACTIVATION"
                 color:Shared.Colors.orange
                 wrapMode:Text.WordWrap
@@ -286,13 +294,13 @@ Item {
         anchors.fill:parent
         menuOpen:root.reasoningRailHost ? root.reasoningRailHost.visible : root.visible
         reasoningRailExpanded:root.coffeeExpanded
-        selectionEnabled:root.ready&&root.allowedActions.indexOf("REASONING")>=0
+        selectionEnabled:root.generalSettingsVisible&&root.ready&&root.allowedActions.indexOf("REASONING")>=0
         selectedReasoningStep:root.choice?root.choice.reasoning:0
         interactionMode:"preview-release"
         onExpandedRequested:expanded=>{
-            if(expanded&&!root.visible){
+            if(expanded&&(!root.visible||!root.generalSettingsVisible)){
                 root.reasoningSettingsRequested();
-                if(!root.visible)return;
+                if(!root.visible||!root.generalSettingsVisible)return;
             }
             root.coffeeExpanded=expanded;
         }

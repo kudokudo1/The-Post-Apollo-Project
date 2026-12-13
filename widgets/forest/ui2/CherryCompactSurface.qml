@@ -28,6 +28,14 @@ Item {
     }
     // One mounting preference owner; all values are observation-only.
     property alias settingsPanel: settings
+    property bool modelPopupOpen: false
+    readonly property string preferenceScope: surface==="SETTINGS" ? "SETTINGS"
+        : surface==="CHAT"&&modelPopupOpen ? "MODELS" : ""
+    function setModelPopup(open) {
+        if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===modelPopupOpen)return false;
+        if(!open)retireSettingsObservation();
+        modelPopupOpen=open;return true;
+    }
     // Mounted audio owner supplies these independently from Forest preferences.
     property var voiceEngineObservation: null
     property var voiceEngineSelector: null
@@ -172,8 +180,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
-    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();if(surface!=="CHAT")modelPopupOpen=false;}
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -292,6 +300,7 @@ Item {
             onSelectionRequested:index=>root.selectSurface(root.surfaces[index])
         }
         ColumnLayout {
+            id:contentColumn
             Layout.fillWidth:true
             Layout.fillHeight:true
             spacing:root.localTransportVisible?4:6
@@ -301,15 +310,6 @@ Item {
                 Layout.preferredHeight:27
                 menuOpen:root.visible
                 surfaceLabel:root.surface
-            }
-            // The original model button sits inside the chat composer.
-            // When SETTINGS is open, retain that same instance as its return control.
-            Item {
-                id:settingsPickerHost
-                Layout.alignment:Qt.AlignRight
-                Layout.preferredWidth:39
-                Layout.preferredHeight:32
-                visible:root.surface==="SETTINGS"
             }
             SharedConversationClient {
                 id:conversation
@@ -329,28 +329,11 @@ Item {
                 verifyObservation:root.verifyHistoryObservation
                 onConversationRequested:(o,id,revision)=>root.historyConversationRequested(o,id,revision)
             }
-            CherrySettingsPanel {
-                id:settings
+            Item {
+                id:settingsHost
                 Layout.fillWidth:true
                 Layout.fillHeight:true
                 visible:root.surface==="SETTINGS"
-                observation:root.settingsObservation
-                observationCurrent:root.settingsObservationCurrent
-                verifyObservation:root.verifySettingsObservation
-                trees:root.settingsTrees
-                revision:root.settingsRevision
-                inventoryStatus:root.settingsInventoryStatus
-                models:root.settingsModels
-                spokenReplies:root.settingsSpokenReplies
-                allowedActions:root.settingsAllowedActions
-                presentationEpoch:root.settingsGeneration
-                reasoningRailHost:coffeeRailHost
-                modelMenuCloseEnabled:true
-                onModelMenuCloseRequested:root.selectSurface("CHAT")
-                onReasoningSettingsRequested:root.selectSurface("SETTINGS")
-                voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
-                voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null
-                onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
             }
             Shared.GohuText {
                 Layout.fillWidth:true
@@ -390,15 +373,14 @@ Item {
                     Shared.ForestModelPickerButton {
                         id:cherryModelPicker
                         objectName:"cherryModelPickerButton"
-                        parent:root.surface==="SETTINGS"?settingsPickerHost:draftField
                         anchors.right:parent.right
-                        anchors.rightMargin:root.surface==="SETTINGS"?0:4
+                        anchors.rightMargin:4
                         anchors.bottom:parent.bottom
-                        anchors.bottomMargin:root.surface==="SETTINGS"?0:4
-                        visible:root.surface==="CHAT"||root.surface==="SETTINGS"
-                        open:root.surface==="SETTINGS"
-                        Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
-                        onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                        anchors.bottomMargin:4
+                        visible:root.surface==="CHAT"
+                        open:root.modelPopupOpen
+                        Accessible.name:open?"Close Cherry model menu":"Open Cherry model menu"
+                        onLeftClicked:root.setModelPopup(!open)
                     }
                     Shared.VoiceToTextButton {
                         id:cherryComposerMic
@@ -583,5 +565,58 @@ Item {
             Layout.fillHeight:true
             visible:root.surface==="CHAT"||root.surface==="SETTINGS"
         }
+    }
+    // Overlay stays in the existing CHAT workspace, above the composer.
+    // It neither switches mode nor changes conversation/audio custody.
+    MouseArea {
+        visible:root.preferenceScope==="MODELS"
+        z:20
+        x:contentColumn.x
+        y:contentColumn.y
+        width:contentColumn.width
+        height:composerRow.y
+        onClicked:root.setModelPopup(false)
+    }
+    Item {
+        id:modelOverlay
+        objectName:"cherryModelPopupHost"
+        visible:root.preferenceScope==="MODELS"
+        z:21
+        width:Math.min(390,Math.max(0,contentColumn.width))
+        height:Math.min(360,Math.max(0,composerRow.y-33))
+        x:contentColumn.x+contentColumn.width-width
+        y:contentColumn.y+composerRow.y-height-6
+        clip:true
+        MouseArea {
+            anchors.fill:parent
+            acceptedButtons:Qt.AllButtons
+            onPressed:mouse=>mouse.accepted=true
+            onWheel:wheel=>wheel.accepted=true
+        }
+    }
+    CherrySettingsPanel {
+        id:settings
+        parent:root.preferenceScope==="MODELS"?modelOverlay:settingsHost
+        anchors.fill:parent
+        visible:root.preferenceScope!==""
+        modelMenuVisible:root.preferenceScope==="MODELS"
+        generalSettingsVisible:root.preferenceScope==="SETTINGS"
+        observation:root.settingsObservation
+        observationCurrent:root.settingsObservationCurrent
+        verifyObservation:root.verifySettingsObservation
+        trees:root.settingsTrees
+        revision:root.settingsRevision
+        inventoryStatus:root.settingsInventoryStatus
+        models:root.settingsModels
+        spokenReplies:root.settingsSpokenReplies
+        allowedActions:root.settingsAllowedActions
+        presentationEpoch:root.settingsGeneration
+        reasoningRailHost:coffeeRailHost
+        modelMenuCloseEnabled:root.preferenceScope==="MODELS"
+        onModelMenuCloseRequested:root.setModelPopup(false)
+        onReasoningSettingsRequested:root.selectSurface("SETTINGS")
+        voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
+        voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null
+        onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
     }
 }

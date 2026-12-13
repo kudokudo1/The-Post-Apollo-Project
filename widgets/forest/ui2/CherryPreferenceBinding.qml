@@ -17,12 +17,17 @@ Scope {
     property var ticket: null
     property var installedVerifier: null
     property double viewGeneration: -1
+    property string boundScope: ""
+    function scopeActions(scope) {
+        return scope==="MODELS" ? ["SMALL","BIG","FORM","LOAD","SAVE"]
+            : scope==="SETTINGS" ? ["SMALL","BIG","FORM","REASONING","LOAD","SAVE","SPOKEN_REPLIES"] : [];
+    }
     property bool initialized: false
     property bool synchronizing: false
 
     function recipientCurrent(o,v) {
         if (!hostActive || !o || o!==owner || !v || v!==surfaceView
-                || !v.visible || v.surface!=="SETTINGS"
+                || !v.visible || !scopeActions(v.preferenceScope).length
                 || typeof verifyRecipient!=="function") return false;
         try { return verifyRecipient(o,v)===true; }
         catch (_) { return false; }
@@ -31,7 +36,7 @@ Scope {
         const o=boundOwner,v=boundView,s=boundSource;
         return !!token && token===ticket && !!s && s===sourceObservation
             && tree==="CHERRY" && revision===s.revision
-            && ["SMALL","BIG","FORM","REASONING","LOAD","SAVE","SPOKEN_REPLIES"].indexOf(action)>=0
+            && boundScope===v.preferenceScope && scopeActions(boundScope).indexOf(action)>=0
             && (action!=="SPOKEN_REPLIES" || (s.trees && s.trees.CHERRY
                 && typeof s.trees.CHERRY.spokenReplies==="boolean"))
             && s.actions.indexOf(action)>=0 && recipientCurrent(o,v)
@@ -67,7 +72,7 @@ Scope {
     function retire() {
         const v=boundView,verifier=installedVerifier,old=ticket;
         boundOwner=null; boundView=null; boundSource=null; ticket=null;
-        installedVerifier=null; viewGeneration=-1;
+        installedVerifier=null; viewGeneration=-1; boundScope="";
         // Do not retire an observation installed by a different owner.
         if (v && verifier && v.verifySettingsObservation===verifier) {
             if (v.settingsObservation===old) v.retireSettingsObservation();
@@ -87,13 +92,13 @@ Scope {
             }
             if (boundOwner===o && boundView===v && boundSource===s && ticket
                     && v.settingsObservation===ticket && v.settingsObservationCurrent
-                    && v.settingsGeneration===viewGeneration
+                    && v.settingsGeneration===viewGeneration && boundScope===v.preferenceScope
                     && v.verifySettingsObservation===installedVerifier) return true;
             retire();
             if (!recipientCurrent(o,v) || o!==owner || v!==surfaceView
                     || s!==sourceObservation || v.settingsObservation
                     || v.verifySettingsObservation) return false;
-            boundOwner=o; boundView=v; boundSource=s;
+            boundOwner=o; boundView=v; boundSource=s; boundScope=v.preferenceScope;
             ticket=Object.freeze({});
             installedVerifier=function(obs,rev,tree,action) {
                 return root.verify(obs,rev,tree,action);
@@ -108,10 +113,10 @@ Scope {
             const spokenKnown=!!s.trees && !!s.trees.CHERRY
                 && typeof s.trees.CHERRY.spokenReplies==="boolean";
             v.settingsSpokenReplies=spokenKnown && s.trees.CHERRY.spokenReplies===true;
-            v.settingsAllowedActions=s.actions.filter(a=>["SMALL","BIG","FORM","REASONING","LOAD","SAVE"].indexOf(a)>=0
-                || (a==="SPOKEN_REPLIES" && spokenKnown));
+            v.settingsAllowedActions=s.actions.filter(a=>scopeActions(boundScope).indexOf(a)>=0
+                && (a!=="SPOKEN_REPLIES" || spokenKnown));
             v.settingsObservationCurrent=true;
-            if (!recipientCurrent(o,v) || s!==sourceObservation) {
+            if (!recipientCurrent(o,v) || s!==sourceObservation || boundScope!==v.preferenceScope) {
                 retire(); return false;
             }
             return true;
@@ -127,6 +132,7 @@ Scope {
     Connections {
         target: root.surfaceView
         function onSurfaceChanged() { root.refresh(); }
+        function onPreferenceScopeChanged() { root.refresh(); }
         function onVisibleChanged() { root.refresh(); }
         function onSettingsPreferenceRequested(observation,revision,action,value) {
             root.request(observation,revision,action,value);

@@ -149,6 +149,7 @@ class UnitInputs:
     host_net_fd: int
     host_mount_fd: int
     coordinator_pid: int
+    root_fd: int
 
 
 @contextmanager
@@ -202,7 +203,10 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
         # this root-directory check alone is not a source attestation.
         net = keep("/proc/self/ns/net", lambda path: os.open(path, os.O_RDONLY | os.O_CLOEXEC))
         mnt = keep("/proc/self/ns/mnt", lambda path: os.open(path, os.O_RDONLY | os.O_CLOEXEC))
-        yield UnitInputs(token, uid, gid, runtime, models, source, net, mnt, os.getpid())
+        from first_light_root_r19 import prepare_payload_root
+        root = keep(prepare_payload_root(base), _dir)
+        yield UnitInputs(token, uid, gid, runtime, models, source, net, mnt,
+                         os.getpid(), root)
 
 
 def _prctl(option, arg=0):
@@ -284,8 +288,8 @@ def unit_argv(inputs):
             "R15_COORDINATOR")
     token, uid, gid = _token(inputs.token), _id(inputs.uid), _id(inputs.gid)
     fds = (inputs.runtime_fd, inputs.models_fd, inputs.source_fd,
-           inputs.host_net_fd, inputs.host_mount_fd)
-    require(len(set(fds)) == 5 and all(type(fd) is int and fd > 2 for fd in fds),
+           inputs.host_net_fd, inputs.host_mount_fd, inputs.root_fd)
+    require(len(set(fds)) == 6 and all(type(fd) is int and fd > 2 for fd in fds),
             "R15_INPUT_FDS")
     for fd in fds:
         os.fstat(fd)
@@ -298,9 +302,9 @@ def unit_argv(inputs):
         "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateTmp=no",
         "TemporaryFileSystem=/run:ro,size=16M,mode=0755 %s:rw,size=%d,mode=0700,uid=%d,gid=%d,nodev,nosuid"
         % (SCRATCH, SCRATCH_BYTES, uid, gid),
-        "BindReadOnlyPaths=%s:%s %s:%s %s:%s" % (
+        "BindReadOnlyPaths=%s:%s %s:%s %s:%s %s:/run/forest-first-light/payload-root" % (
             original(inputs.runtime_fd), RUNTIME, original(inputs.models_fd), MODELS,
-            original(inputs.source_fd), SOURCE),
+            original(inputs.source_fd), SOURCE, original(inputs.root_fd)),
         "InaccessiblePaths=-/tmp -/var/tmp",
         "NoNewPrivileges=yes", "RestrictSUIDSGID=yes",
         "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK",

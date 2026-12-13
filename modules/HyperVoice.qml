@@ -155,8 +155,8 @@ Scope {
         }
         if (!current()) return false;
         try {
-            return source.verifyCherrySpokenReplyPreference(observation,revision,function(o,r) {
-                return o===observation && r===revision && current();
+            return source.verifyCherrySpokenReplyPreference(observation,revision,function(o,r,tree) {
+                return o===observation && r===revision && tree==="CHERRY" && current();
             })===true && current();
         } catch (_) { return false; }
     }

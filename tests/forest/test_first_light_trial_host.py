@@ -83,6 +83,68 @@ class FirstLightHostTests(unittest.TestCase):
                 with self.assertRaisesRegex(fl.FirstLightRefusal, "HOSTED_ADMISSION_CHANNEL_REFUSED"):
                     fl.RealLocalTrialHost(hosted_admission=fake)
 
+    def test_hosted_autobind_accepts_only_original_peer_name_shape(self):
+        self.assertTrue(fl._hosted_peer_name(""))
+        self.assertTrue(fl._hosted_peer_name(b"\x001a2b3"))
+        for name in ("/run/foreign.sock", b"/run/foreign.sock", b"\x00foreign",
+                     b"\x00ABCDE", b"\x001234", b"\x00123456", b"\x0012345\0",
+                     None, b"", "\x0012345"):
+            with self.subTest(name=name):
+                self.assertFalse(fl._hosted_peer_name(name))
+
+        child, supervisor = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with child, supervisor:
+            for endpoint in (child, supervisor):
+                endpoint.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+            self.assertEqual(child.getpeername(), "")
+            end = fl.time.monotonic_ns() + 5_000_000_000
+            prepared = fl.prepare_chat_request(model=fl.MODEL,
+                messages=[{"role": "user", "content": fl.PROMPT}],
+                endpoint=fl.ENDPOINT, num_ctx=fl.NUM_CTX, max_predict=fl.MAX_PREDICT)
+            token = "a"*32
+            frame = fl._HOSTED_FRAME.pack(fl._HOSTED_ARM, bytes.fromhex(token),
+                bytes.fromhex(prepared.body_sha256), end, bytes(16), bytes(16))
+            supervisor.send(frame)
+            self.assertEqual(child.getsockname(), "")
+            self.assertRegex(child.getpeername(), rb"^\x00[0-9a-f]{5}$")
+            self.assertEqual(child.getpeername(), supervisor.getsockname())
+            # Simulate only the child-side credential transition and parent
+            # relationship, not kernel SO_PEERCRED or message credentials.
+            # A nonroot test runner must still be rejected as an issuer.
+            sender = (os.getpid(), os.getuid(), os.getgid())
+            with patch.object(fl.os, "getppid", return_value=sender[0]), \
+                 patch.object(fl.os, "getuid", return_value=31001), \
+                 patch.object(fl.os, "geteuid", return_value=31001), \
+                 patch.object(fl.os, "getresuid", return_value=(31001,)*3), \
+                 patch.object(fl.os, "getgid", return_value=31002), \
+                 patch.object(fl.os, "getresgid", return_value=(31002,)*3), \
+                 patch.object(fl.os, "getgroups", return_value=[]):
+                if sender[1:] == (0, 0):
+                    admission = fl.HostedOriginalAdmission(control=child,
+                        original_token=token, owner_deadline_ns=end)
+                    admission.arm(prepared, end)
+                    admission.require_current()
+                    admission.close()
+                else:
+                    with self.assertRaisesRegex(fl.FirstLightRefusal,
+                                                "HOSTED_ADMISSION_SUPERVISOR_REFUSED"):
+                        fl.HostedOriginalAdmission(control=child,
+                            original_token=token, owner_deadline_ns=end)
+                    self.assertEqual(fl._hosted_receive(child, end, sender), frame)
+            # No actual grant, provider execution or native authorization.
+
+    def test_hosted_refuses_already_bound_client_endpoint(self):
+        child, supervisor = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with child, supervisor:
+            for endpoint in (child, supervisor):
+                endpoint.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+            child.send(b"unexpected")
+            self.assertNotEqual(child.getsockname(), "")
+            with self.assertRaisesRegex(fl.FirstLightRefusal,
+                                        "HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                fl.HostedOriginalAdmission(control=child, original_token="a"*32,
+                    owner_deadline_ns=fl.time.monotonic_ns()+5_000_000_000)
+
     def test_actual_kernel_message_credentials_and_descriptor_refusal(self):
         left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         with left, right:

@@ -156,8 +156,8 @@ a.play_chunk(SimpleNamespace(audio_int16_bytes=b'\\x01\\x00',
         self.assertIn('write(root.pendingText)', service)
         self.assertIn('engine.signal(15)', service)
         self.assertIn('Only onExited confirms child retirement', service)
-        self.assertIn('onLeftClicked: speech.toggleEngine()', ui)
-        self.assertIn('onLeftClicked: speech.speak(editor.text)', ui)
+        self.assertRegex(ui, r'onLeftClicked:\s*\{\s*scroll\.releaseInputFocus\(\);\s*speech\.toggleEngine\(\);\s*\}')
+        self.assertIn('onLeftClicked: speech.speak(legacyDraftEditor.text)', ui)
         # Standalone READ retains direct STOP; active TALK delegates to
         # the single session coordinator rather than stopping only playback.
         self.assertRegex(ui, r'if \(voiceSession\.active\) voiceSession\.control\("STOP", false\);\s*else speech\.stop\(\);')

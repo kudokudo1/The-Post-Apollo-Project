@@ -684,6 +684,49 @@ raise AssertionError("original exit boundary not reached")
             self.assertLessEqual(sum(len(e["text"].encode("utf-8"))
                                      for e in observed), fl.NATIVE_MAX_REPLY_BYTES)
 
+    def test_original_transport_deadline_is_absolute_and_not_renewed(self):
+        ns = 1_000_000_000
+        with patch.object(fl.time, "monotonic_ns", return_value=100*ns) as clock:
+            for end, expected in ((280*ns, 220*ns), (150*ns, 140*ns)):
+                host = fl.RealLocalTrialHost(owner_lifetime_deadline_ns=end)
+                clock.return_value = 100*ns
+                host._bind_original_transport_deadline()
+                self.assertEqual(host._check_original_transport_deadline(), expected)
+                clock.return_value = expected - 1
+                self.assertEqual(host._check_original_transport_deadline(), expected)
+                with self.assertRaisesRegex(fl.FirstLightRefusal, "ORIGINAL_DEADLINE_ALREADY_BOUND"):
+                    host._bind_original_transport_deadline()
+                clock.return_value = expected
+                with self.assertRaisesRegex(fl.FirstLightRefusal, "ORIGINAL_DEADLINE_UNAVAILABLE"):
+                    host._check_original_transport_deadline()
+                self.assertIsNone(host._db)
+                self.assertFalse(host._post_spent)
+                self.assertEqual(host.close(), "UNKNOWN_HOLD")
+            for end in (None, True, 110*ns, 109*ns, 2**63):
+                clock.return_value = 100*ns
+                host = fl.RealLocalTrialHost(owner_lifetime_deadline_ns=end)
+                with self.assertRaisesRegex(fl.FirstLightRefusal, "OWNER_DEADLINE_UNAVAILABLE"):
+                    host._bind_original_transport_deadline()
+                self.assertIsNone(host._transport_deadline_ns)
+                host.close()
+
+    def test_native_deadline_binding_never_creates_admission(self):
+        with patch.object(fl.sqlite3, "connect", side_effect=AssertionError("storage")), \
+             patch.object(fl, "stream_chat", side_effect=AssertionError("network")):
+            host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:22114",
+                owner_lifetime_deadline_ns=fl.time.monotonic_ns()+180_000_000_000)
+            host._bind_original_transport_deadline()
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):
+                host.stage_submission(fl.MODEL, fl.PROMPT)
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):
+                host.submit(fl.PROMPT)
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):
+                list(host._native_stream())
+            self.assertIsNone(host._prepared)
+            self.assertIsNone(host._db)
+            self.assertFalse(host._post_spent)
+            host.close()
+
     def test_native_post_recheck_remains_held(self):
         host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:22114")
         try:

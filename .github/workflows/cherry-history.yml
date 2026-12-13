@@ -1,0 +1,52 @@
+name: Cherry shared history presentation
+on:
+  pull_request:
+    paths:
+      - 'widgets/ForestChatList.qml'
+      - 'widgets/ForestChatSessionPolicy.js'
+      - 'widgets/forest/ui2/CherryHistoryPanel.qml'
+      - 'tests/components/cherry-history-fixture.qml'
+      - '.github/workflows/cherry-history.yml'
+permissions:
+  contents: read
+jobs:
+  history-presentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui qt6-qt5compat git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual shared Forest chat list, isolated Cherry history
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/widgets/forest/ui2" "$config/components"
+          cp widgets/forest/ui2/CherryHistoryPanel.qml "$config/widgets/forest/ui2/"
+          cp widgets/{ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
+          cp components/{GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,NeonScrollBar.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
+          cp tests/components/cherry-history-fixture.qml "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q CHERRY_HISTORY_PASS "$config/test.log"
+          ! /usr/bin/grep -q CHERRY_HISTORY_FAIL "$config/test.log"
+          ! /usr/bin/grep -E -q 'ReferenceError:|TypeError:' "$config/test.log"

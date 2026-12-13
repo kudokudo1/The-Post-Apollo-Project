@@ -23,6 +23,10 @@ Item {
     property bool checking:false
     readonly property bool ready:visible&&granted&&!!scope&&!!reference
     readonly property string reviewedText:ready?reference.text:""
+    readonly property bool reviewOverBudget:ready&&!Draft.bounded(reviewedText,4096)
+    function fitsDraft(c,text){
+        return !!c&&Draft.insert(c.source,c.source,c.from,c.to,text,4096)!==null;
+    }
     implicitHeight:ready?content.implicitHeight:0
     function clearPreview(){
         reference=null;scope=null;notice="";editor.text="";
@@ -41,7 +45,7 @@ Item {
             const c=captureProvider();
             if(!current(c))return false;
             const ref=reviewer(c);
-            if(!current(c)||!ref||typeof ref!=="object"||!Draft.bounded(ref.text,4096)||!ref.text.trim())return false;
+            if(!current(c)||!ref||typeof ref!=="object"||!Draft.reviewBounded(ref.text,4096)||!ref.text.trim())return false;
             scope=c;reference=ref;editor.text=ref.text;return true;
         }catch(_){clearPreview();return false;}
         finally{checking=false;}
@@ -60,13 +64,13 @@ Item {
             // Re-observe exact custody at the gesture, not just equal text.
             if(reviewer(c)!==ref||!current(c))return false;
             if(action==="EDIT_TRANSCRIPT"){
-                if(typeof changer!=="function"||!Draft.bounded(text,4096)||!text.trim())return false;
+                if(typeof changer!=="function"||!Draft.reviewBounded(text,4096)||!text.trim())return false;
                 accepted=changer(c,ref,action,text)===true;
             }else if(action==="CLEAR_TRANSCRIPT"){
                 if(typeof changer!=="function"||text!=="")return false;
                 accepted=changer(c,ref,action,"")===true;
             }else if(action==="INSERT_TRANSCRIPT"){
-                if(typeof inserter!=="function"||text!==ref.text)return false;
+                if(typeof inserter!=="function"||text!==ref.text||!fitsDraft(c,text))return false;
                 // Mount must revalidate this exact ref and synchronously
                 // acknowledge the existing owner's insertion, never SEND.
                 accepted=inserter(c,ref)===true;
@@ -92,6 +96,13 @@ Item {
             Layout.fillWidth:true
             text:"REVIEW TRANSCRIPT // NOT SENT"
             color:Shared.Colors.magenta
+        }
+        Shared.GohuText {
+            Layout.fillWidth:true
+            visible:root.reviewOverBudget
+            text:"OVER DRAFT BYTE LIMIT // EDIT DOWN OR CLEAR"
+            color:Shared.Colors.orange
+            wrapMode:Text.WordWrap
         }
         Rectangle {
             Layout.fillWidth:true
@@ -133,7 +144,7 @@ Item {
                     label:modelData==="EDIT_TRANSCRIPT"?"APPLY EDIT":modelData==="CLEAR_TRANSCRIPT"?"CLEAR":"INSERT"
                     accentColor:modelData==="CLEAR_TRANSCRIPT"?Shared.Colors.red:Shared.Colors.cyan
                     available:root.ready&&root.allowedActions.indexOf(modelData)>=0
-                        &&(modelData!=="INSERT_TRANSCRIPT"||editor.text===root.reviewedText)
+                        &&(modelData!=="INSERT_TRANSCRIPT"||(editor.text===root.reviewedText&&!root.reviewOverBudget))
                     onPressStateChanged:p=>{
                         if(p){captured=typeof root.captureProvider==="function"?root.captureProvider():null;reviewed=root.reference;}
                     }

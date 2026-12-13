@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import "../../../components" as Shared
 import "CherryInputDraft.js" as Draft
 
@@ -146,7 +145,7 @@ Item {
     }
     function cancelPicker() {
         pickerCapture=null;
-        if(picker.visible)picker.close();
+        attachmentIngress.closePicker();
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
@@ -158,23 +157,12 @@ Item {
         const capture=captureInput(editor.selectionStart,editor.selectionEnd);
         if(!capture)return false;
         pickerCapture=capture;
-        picker.open();return true;
+        attachmentIngress.openPicker();return true;
     }
     function acceptFileSelection(capture,urls) {
         if(!capture||capture!==pickerCapture)return false;
         pickerCapture=null;
         return requestFiles(urls,capture);
-    }
-    FileDialog {
-        id:picker
-        title:"CHERRY // SELECT LOCAL FILES"
-        fileMode:FileDialog.OpenFiles
-        onAccepted: {
-            const capture=root.pickerCapture;
-            if(!root.acceptFileSelection(capture,Array.from(selectedFiles)))
-                root.inputNotice="FILE SELECTION REFUSED";
-        }
-        onRejected: root.pickerCapture=null
     }
     function selectSurface(next) {
         if(surfaces.indexOf(next)<0 || next===surface)return false;
@@ -369,16 +357,24 @@ Item {
                         }
                     }
                 }
-                DropArea {
+                Shared.PromptAttachmentIngress {
+                    id:attachmentIngress
                     anchors.fill:parent
-                    enabled:root.inputReady&&!!root.viewLease
-                    onDropped:drop=>{
+                    pickerTitle:"CHERRY // SELECT LOCAL FILES"
+                    dropEnabled:root.inputReady&&!!root.viewLease
+                    onFilesSelected:urls=>{
+                        const capture=root.pickerCapture;
+                        if(!root.acceptFileSelection(capture,urls))
+                            root.inputNotice="FILE SELECTION REFUSED";
+                    }
+                    onSelectionRejected:root.pickerCapture=null
+                    handleDrop:function(urls,text) {
                         const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
                         let accepted=false;
-                        if(drop.hasUrls)accepted=root.requestFiles(Array.from(drop.urls),capture);
-                        else if(drop.hasText)accepted=root.applyInput(capture,drop.text);
-                        if(accepted)drop.acceptProposedAction();
-                        else root.inputNotice="DROP REFUSED";
+                        if(urls!==null)accepted=root.requestFiles(urls,capture);
+                        else if(text!==null)accepted=root.applyInput(capture,text);
+                        if(!accepted)root.inputNotice="DROP REFUSED";
+                        return accepted;
                     }
                 }
             }
@@ -403,50 +399,17 @@ Item {
                 color:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
-            ColumnLayout {
+            Shared.PromptAttachmentList {
+                objectName:"cherryComposerAttachments"
                 Layout.fillWidth:true
-                visible:root.visibleAttachments.length>0
-                spacing:2
-                Repeater {
-                    model:root.visibleAttachments
-                    RowLayout {
-                        required property var modelData
-                        Layout.fillWidth:true
-                        Shared.GohuText {
-                            Layout.fillWidth:true
-                            text:modelData.label+(root.pendingImport&&root.pendingImport.id===modelData.id?" // READING":" // NOT LOADED")
-                            color:Shared.Colors.orange
-                            elide:Text.ElideRight
-                        }
-                        Shared.ActionButton {
-                            property var capturedLease:null
-                            property string capturedSurface:""
-                            Layout.preferredWidth:64
-                            Layout.preferredHeight:28
-                            visible:/[.](txt|md|markdown)$/i.test(modelData.label)
-                            label:"INSERT"
-                            accentColor:Shared.Colors.cyan
-                            available:root.inputReady&&!!root.viewLease&&!root.pendingImport&&root.allowedActions.indexOf("IMPORT_TEXT")>=0
-                            onPressStateChanged:pressed=>{
-                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
-                            }
-                            onLeftClicked:root.beginTextImport(modelData.id,capturedLease,capturedSurface,editor.selectionStart,editor.selectionEnd)
-                        }
-                        Shared.ActionButton {
-                            property var capturedLease:null
-                            property string capturedSurface:""
-                            Layout.preferredWidth:64
-                            Layout.preferredHeight:28
-                            label:"REMOVE"
-                            accentColor:Shared.Colors.red
-                            available:root.inputReady&&!!root.viewLease
-                            onPressStateChanged:pressed=>{
-                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
-                            }
-                            onLeftClicked:root.removeAttachment(modelData.id,capturedLease,capturedSurface)
-                        }
-                    }
-                }
+                rows:root.visibleAttachments
+                pendingImport:root.pendingImport
+                lease:root.viewLease
+                surface:root.surface
+                inputReady:root.inputReady
+                importAllowed:root.allowedActions.indexOf("IMPORT_TEXT")>=0
+                onInsertRequested:(rowId,lease,surface)=>root.beginTextImport(rowId,lease,surface,editor.selectionStart,editor.selectionEnd)
+                onRemoveRequested:(rowId,lease,surface)=>root.removeAttachment(rowId,lease,surface)
             }
             Flow {
                 Layout.fillWidth:true

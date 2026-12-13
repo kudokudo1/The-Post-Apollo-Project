@@ -595,8 +595,8 @@ def retire_original(child, trial):
 
 
 def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
-                     cancelled):
-    """Monitor one already released original; no execution/admission issuer.
+                     cancelled, admission=None):
+    """Monitor one already released original; no independent admission issuer.
 
     The caller retains exact prefix and independently authorized release.
     Poll original pidfd and Heart Reader, stop by original deadline or on
@@ -610,6 +610,12 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
     samples = [first]
     expected = trial.outer.expected[-1]
     try:
+        if admission is not None:
+            # Fixed hosted integration only, never a generic callback.
+            from first_light_supervisor_r17 import HostedAdmissionMonitor
+            require(type(admission) is HostedAdmissionMonitor
+                    and admission.exchange.original is child
+                    and admission.trial is trial, "R18_MONITOR_ADMISSION")
         from h14d_resource_witness import (evaluate, validate_next_sample,
                                            validate_prefix, MAX_SAMPLES)
         child._require_watchdog()
@@ -623,6 +629,8 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
             ready, _, _ = select.select([child.pidfd], [], [],
                                         min(0.5, (child.stop_ns - now) / 1e9))
             if ready:
+                if admission is not None:
+                    admission.require_granted()
                 require(child.reap(child.final_ns) == 0, "R13_CHILD_FAILED")
                 # Original direct child terminal is observed before final
                 # read; descendants must also have independently retired.
@@ -641,6 +649,11 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                     and len(samples) < MAX_SAMPLES - 1,
                     "R13_SAMPLE_CONTINUITY")
             samples.append(sample)
+            if admission is not None:
+                # Same original sample, no clock renewal or alternate loop.
+                require(not cancelled.is_set() and time.monotonic_ns() < child.stop_ns,
+                        "R13_STOP_REQUESTED")
+                admission.observe_after_sample(sample)
         result = evaluate(parent_sample, tuple(samples), selected=selected,
                           launch_ns=child.launch_ns, expected_leaf=expected,
                           scope="RETAINED_OUTER", baseline=baseline)

@@ -13,6 +13,8 @@ Rectangle {
     property string scanLabel: "SCAN OFF"
     property bool scanEnabled: false
     property alias headerItem: popupHeader
+    signal preferencePressed()
+    signal preferenceCanceled()
     signal preferenceRequested()
     signal scanRequested()
     signal closeRequested()
@@ -60,6 +62,8 @@ Rectangle {
                 anchors.fill: parent
                 enabled: menu.preferenceEnabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPressed: menu.preferencePressed()
+                onCanceled: menu.preferenceCanceled()
                 onClicked: menu.preferenceRequested()
             }
         }

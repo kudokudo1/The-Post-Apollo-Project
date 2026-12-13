@@ -147,6 +147,14 @@ class RealStdioTests(unittest.TestCase):
                 self.assertEqual(reply["seq"],seq)
                 return reply["result"]
             try:
+                hello = command("HELLO")
+                self.assertEqual(set(hello), {"protocol", "ownerId", "sessionId",
+                                              "admission", "nextTurnAllowed"})
+                self.assertEqual(hello["protocol"], 1)
+                self.assertRegex(hello["ownerId"], r"^[0-9a-f]{32}$")
+                self.assertIsNone(hello["sessionId"])
+                self.assertEqual(hello["admission"], "HOLD")
+                self.assertIs(hello["nextTurnAllowed"], False)
                 self.assertTrue(command("OBSERVE",epoch=1))
                 self.assertEqual(command("SUBMIT_BEGIN",epoch=1,model=MODEL,prompt=PROMPT),"PENDING")
                 end = time.monotonic()+4
@@ -169,9 +177,26 @@ class RealStdioTests(unittest.TestCase):
             finally:
                 if p.poll() is None: p.kill(); p.wait(timeout=5)
 
+    def test_actual_child_identity_is_unique_and_hello_cannot_repeat(self):
+        ids = []
+        with tempfile.TemporaryDirectory() as home:
+            for _ in range(2):
+                with self.launch(home) as p:
+                    out, err = p.communicate(frame(1, "HELLO", {}) +
+                                             frame(2, "HELLO", {}), timeout=5)
+                    self.assertEqual(p.returncode, 2)
+                    self.assertEqual(err, b"")
+                    replies = out.splitlines()
+                    self.assertEqual(len(replies), 1)
+                    ids.append(json.loads(replies[0])["result"]["ownerId"])
+            self.assertNotEqual(ids[0], ids[1])
+            self.assertEqual(os.listdir(home), [])
+
     def test_malformed_and_extra_argv_fail_closed(self):
         with tempfile.TemporaryDirectory() as home:
             for args, raw in [((), frame(2,"OBSERVE",{"epoch":1})),
+                              ((), frame(1,"OBSERVE",{"epoch":1})),
+                              ((), frame(1,"HELLO",{"extra":1})),
                               (("endpoint",), b""),
                               ((), b"x"*(INPUT_CAP+1)+b"\n")]:
                 with self.launch(home,*args) as p:

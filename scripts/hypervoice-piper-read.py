@@ -181,6 +181,8 @@ def session(model, player):
         if result != 0:
             return result
         emit("COMPLETE", seq)
+        if seq == MAX_REQUESTS:
+            return 0
     return 0
 
 def main():
@@ -198,6 +200,8 @@ def main():
             and model.is_file() and Path(str(model) + ".json").is_file()):
         return UNAVAILABLE
     if sys.argv[1:] in ([], ["--session"]):
+        if sys.argv[1:]:
+            parent_guard(os.getppid())
         mode = "--session-worker" if sys.argv[1:] else "--worker"
         os.execv(str(python), [str(python), str(Path(__file__).resolve()), mode])
     if sys.argv[1:] == ["--session-worker"]:

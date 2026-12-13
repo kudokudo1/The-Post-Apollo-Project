@@ -5,8 +5,8 @@ import "widgets/forest/ui2" as UI
 import "widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 import "services/speech" as Speech
 
-// Actual editor, coordinator and shared conversation owner. The held mount
-// tracks its own issued leases; recipient and transport are fixture-only.
+// Actual editor, coordinator and shared conversation owner. Independent
+// owner-issued lease/draft checks; recipient and transport are fixture-only.
 // No Runtime, physical audio, file read or inference.
 ShellRoot {
     id: fixture
@@ -75,10 +75,10 @@ ShellRoot {
         }
     }
     function valid(lease,surface,revision) {
-        // This fixture is the sole lease mutator. The production mount
-        // still requires the owner-side independent audio verifier.
         return granted && !!lease && lease===currentLease && surface===cherry.surface
-            && revision===cherry.currentRevision() && !!owner.client.read(lease.subscription,lease);
+            && revision===cherry.currentRevision()
+            && owner.client.verifyLease(cherry.conversationClient.subscription,lease)
+            && owner.client.verifyDraft(cherry.conversationClient.subscription,lease,revision);
     }
     function mountOwner() {
         host={
@@ -94,8 +94,8 @@ ShellRoot {
         };
         const binding={ownerId:"held-owner",sessionId:"held-session",treeKey:"cherry",revision:1,model:"fixture:local"};
         owner=SharedOwner.createOwner(host,binding,
-            function(v){return v===cherry || v===fixture.observer;},
-            function(v){return v===cherry?cherry.chatRevision:0;});
+            function(v){return (v===cherry && fixture.ownerPermitsAudio) || v===fixture.observer;},
+            function(v){return v===cherry?cherry.currentRevision():0;});
         const sub=owner.client.subscribe(cherry);
         observerSub=owner.client.subscribe(observer);
         leaseA=owner.client.acquire(sub);
@@ -112,12 +112,9 @@ ShellRoot {
         check(acknowledgements===1 && audioCoordinator.accept(owner,{type:"TURN_ACCEPTED",token:request.token,
             session:request.session,tree:request.tree,correlation:correlation}),"original accepted by shared owner");
     }
-    function verifyAudio(o,l,s,v,surface,revision,action) {
-        return ownerPermitsAudio && o===owner && s==="held-session" && v===cherry
-            && valid(l,surface,revision);
-    }
     function bindAudio() {
-        return mount.bind(owner,currentLease,"held-session",verifyAudio,null);
+        return mount.bindSharedOwner(owner,cherry.conversationClient.subscription,
+            currentLease,"held-session",null,true);
     }
     function insert(capture) { return mount.insert(capture); }
     function check(ok,msg) { if (!ok) throw Error(msg); }
@@ -168,6 +165,21 @@ ShellRoot {
                 player.retire();
                 check(!audioCoordinator.occupied && cherry.chatDraft==="new chat: hello"
                     && cherry.voiceDraft==="say exactly this" && sends===0,"drafts preserved without inference");
+                // Leave the visual token intentionally unchanged after
+                // the canonical owner transfers input. The independent
+                // verifier must refuse the stale gesture even then.
+                const old=leaseA;
+                const other=owner.client.transfer(old,observerSub);
+                check(!!other && !owner.client.verifyLease(old.subscription,old),"owner transfer");
+                check(cherry.viewLease===old && mount.bound
+                    && cherry.request("MIC",old,"CHAT") && !mount.lastAccepted
+                    && !audioCoordinator.occupied,"stale visual token cannot capture");
+                check(mount.unbind(),"explicit stale mount withdrawal");
+                leaseA=owner.client.transfer(other,old.subscription);
+                check(!!leaseA && leaseA!==old,"fresh owner-issued lease");
+                currentLease=leaseA;
+                cherry.conversationClient.inputLease=leaseA;
+                check(bindAudio(),"fresh verified mount");
                 gesture("MIC");
                 const captureEpoch=input.epoch;
                 granted=false;

@@ -14,7 +14,49 @@ Scope {
     // No default recorder. Only an admitted host may provide this broker.
     property var microphoneHost: null
     property string reviewedTranscript: ""
-    onMenuOpenChanged: if (!menuOpen && voiceInput.busy) voiceInput.cancel()
+    // Candidate Forest host seam; default null keeps TALK unavailable.
+    // The original Forest owner must verify session/tree, admission and receipts.
+    property var voiceConversationHost: null
+    property var voiceOwner: null
+    readonly property bool voiceHostReady: voiceConversationHost !== null
+        && voiceConversationHost.ready === true
+    readonly property bool talkAvailable: menuOpen && voiceHostReady && !voiceSession.active
+        && !voiceSession.blocked && voiceInput.available && !reviewedTranscript
+        && !speech.busy && !speech.retirementUnknown
+        && (!speech.workerOutstanding || speech.warm)
+    signal talkRequested(var owner)
+    signal voiceSubmitRequested(var owner, var request)
+    signal voiceCancelRequested(var owner, var request)
+    signal voiceResumeRequested(var owner, bool unmute)
+    function startVoiceConversation(owner, sessionId, treeId, authorized) {
+        if (!talkAvailable || owner !== voiceConversationHost || authorized !== true)
+            return false;
+        voiceOwner = owner;
+        const started = voiceSession.start(sessionId, treeId, true);
+        if (!started) voiceOwner = null;
+        return started;
+    }
+    function acceptVoiceForestEvent(owner, event) {
+        if (!voiceSession.active || !voiceOwner || owner !== voiceOwner) return false;
+        return voiceSession.forestEvent(event);
+    }
+    function resumeVoiceConversation(owner, unmute, authorized) {
+        if (!menuOpen || !voiceHostReady || !voiceOwner || owner !== voiceOwner
+                || owner !== voiceConversationHost || authorized !== true
+                || voiceSession.phase !== "PAUSED" || !voiceSession.machine.rearm)
+            return false;
+        return voiceSession.control(unmute ? "UNMUTE" : "RESUME", true);
+    }
+    onVoiceConversationHostChanged: {
+        if (voiceSession.active && voiceOwner !== voiceConversationHost)
+            voiceSession.control("END", false);
+    }
+    onMenuOpenChanged: {
+        if (!menuOpen) {
+            if (voiceSession.active) voiceSession.control("END", false);
+            else if (voiceInput.busy) voiceInput.cancel();
+        }
+    }
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
     property bool dimensionLocked: false
@@ -150,7 +192,21 @@ Scope {
     Speech.HyperVoiceInputService {
         id: voiceInput
         microphoneHost: root.microphoneHost
-        onTranscriptReady: text => { root.reviewedTranscript = text; }
+        onTranscriptReady: text => {
+            if (!voiceSession.active) root.reviewedTranscript = text;
+        }
+    }
+    Speech.HyperVoiceSession {
+        id: voiceSession
+        inputService: voiceInput
+        speechService: speech
+        onSubmitRequested: request => {
+            if (root.voiceOwner) root.voiceSubmitRequested(root.voiceOwner, request);
+        }
+        onCancelTurnRequested: request => {
+            if (root.voiceOwner) root.voiceCancelRequested(root.voiceOwner, request);
+        }
+        onActiveChanged: if (!active) root.voiceOwner = null
     }
 
     PanelWindow {
@@ -235,8 +291,8 @@ Scope {
             managed: true
             widgetName: "CHERRY"
             widgetHeading: "CHERRY // HYPER VOICE"
-            soulExplanation: "Local text-to-speech reader. READ starts speech; STOP cancels it. Closing the panel does not stop speech."
-            prismExplanation: "Magenta identifies Cherry. Orange READ starts the requested speech; red STOP cancels it. Close only hides the panel."
+            soulExplanation: "READ starts local speech. TALK requests a Forest voice session. Closing ends TALK; standalone READ keeps its original STOP control."
+            prismExplanation: "Magenta identifies Cherry. Orange READ or TALK requests speech or a conversation; red STOP cancels the active operation."
             currentSize: root.chassisLevel
             sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
             dimensionLocked: root.dimensionLocked
@@ -276,9 +332,9 @@ Scope {
                     height: 26
                     spacing: 6
                     GohuText {
-                        width: Math.max(0, parent.width - engineSelector.width - parent.spacing)
+                        width: Math.max(0, parent.width - engineSelector.width - talkButton.width - 2 * parent.spacing)
                         height: parent.height
-                        text: "TEXT TO SPEECH // LOCAL"
+                        text: voiceSession.active ? "VOICE // FOREST" : "TEXT TO SPEECH // LOCAL"
                         color: Colors.cyan
                         font.pixelSize: 12
                         elide: Text.ElideRight
@@ -290,8 +346,18 @@ Scope {
                         label: speech.warm ? "PIPER WARM" : speech.selectedEngine === "piper" ? "PIPER" : "ESPEAK"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: !speech.busy && !speech.warm
+                        available: !voiceSession.active && !speech.busy && !speech.warm && !speech.retirementUnknown
                         onLeftClicked: speech.toggleEngine()
+                    }
+                    ActionButton {
+                        id: talkButton
+                        width: 62
+                        height: parent.height
+                        label: "TALK"
+                        accentColor: Colors.magenta
+                        acceptedButtons: Qt.LeftButton
+                        available: root.talkAvailable
+                        onLeftClicked: root.talkRequested(root.voiceConversationHost)
                     }
                 }
 
@@ -376,7 +442,7 @@ Scope {
                         label: "READ"
                         accentColor: Colors.orange
                         acceptedButtons: Qt.LeftButton
-                        available: !voiceInput.busy && !speech.busy && editor.text.trim().length > 0
+                        available: !voiceSession.active && !voiceInput.busy && !speech.busy && !speech.retirementUnknown && editor.text.trim().length > 0
                         onLeftClicked: speech.speak(editor.text)
                     }
                     ActionButton {
@@ -385,8 +451,12 @@ Scope {
                         label: "STOP"
                         accentColor: Colors.red
                         acceptedButtons: Qt.LeftButton
-                        available: (speech.busy || speech.warm) && speech.state !== "STOPPING"
-                        onLeftClicked: speech.stop()
+                        available: voiceSession.active ? !voiceSession.blocked && voiceSession.phase !== "CLOSING"
+                            : (speech.busy || speech.warm) && speech.state !== "STOPPING"
+                        onLeftClicked: {
+                            if (voiceSession.active) voiceSession.control("STOP", false);
+                            else speech.stop();
+                        }
                     }
                 }
 
@@ -397,11 +467,16 @@ Scope {
                     ActionButton {
                         width: (parent.width - 18) / 4
                         height: parent.height
-                        label: "LISTEN"
+                        label: voiceSession.active ? (voiceSession.muted ? "UNMUTE" : "MUTE") : "LISTEN"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: voiceInput.available && !speech.busy && !root.reviewedTranscript
-                        onLeftClicked: voiceInput.listen()
+                        available: voiceSession.active ? !voiceSession.blocked && (!voiceSession.muted || (root.voiceHostReady && voiceSession.phase === "PAUSED" && voiceSession.machine.rearm))
+                            : voiceInput.available && !speech.busy && !speech.retirementUnknown && !root.reviewedTranscript
+                        onLeftClicked: {
+                            if (!voiceSession.active) voiceInput.listen();
+                            else if (voiceSession.muted) root.voiceResumeRequested(root.voiceOwner, true);
+                            else voiceSession.control("MUTE", false);
+                        }
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
@@ -409,8 +484,11 @@ Scope {
                         label: "FINISH"
                         accentColor: Colors.orange
                         acceptedButtons: Qt.LeftButton
-                        available: voiceInput.state === "LISTENING"
-                        onLeftClicked: voiceInput.finish()
+                        available: voiceInput.state === "LISTENING" && (!voiceSession.active || !voiceSession.blocked)
+                        onLeftClicked: {
+                            if (voiceSession.active) voiceSession.finishInput();
+                            else voiceInput.finish();
+                        }
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
@@ -418,26 +496,34 @@ Scope {
                         label: "END"
                         accentColor: Colors.red
                         acceptedButtons: Qt.LeftButton
-                        available: voiceInput.busy && voiceInput.state !== "STOPPING"
-                        onLeftClicked: voiceInput.cancel()
+                        available: voiceSession.active ? !voiceSession.blocked : voiceInput.busy && voiceInput.state !== "STOPPING"
+                        onLeftClicked: {
+                            if (voiceSession.active) voiceSession.control("END", false);
+                            else voiceInput.cancel();
+                        }
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
                         height: parent.height
-                        label: "INSERT"
+                        label: voiceSession.active ? "RESUME" : "INSERT"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: !!root.reviewedTranscript && !voiceInput.busy
+                        available: voiceSession.active ? !voiceSession.blocked && !voiceSession.muted && root.voiceHostReady && voiceSession.phase === "PAUSED" && voiceSession.machine.rearm
+                            : !!root.reviewedTranscript && !voiceInput.busy
                         onLeftClicked: {
-                            editor.insert(editor.cursorPosition, root.reviewedTranscript);
-                            root.reviewedTranscript = "";
+                            if (voiceSession.active) root.voiceResumeRequested(root.voiceOwner, false);
+                            else {
+                                editor.insert(editor.cursorPosition, root.reviewedTranscript);
+                                root.reviewedTranscript = "";
+                            }
                         }
                     }
                 }
                 GohuText {
                     width: parent.width
                     height: 18
-                    text: root.reviewedTranscript ? "TRANSCRIPT READY // INSERT TO REVIEW" : voiceInput.statusText
+                    text: voiceSession.active ? (voiceSession.blocked ? "VOICE // CUSTODY UNKNOWN" : "VOICE // " + (voiceSession.transcribing ? "TRANSCRIBING" : voiceSession.phase) + (voiceSession.muted ? " // MUTED" : ""))
+                        : root.reviewedTranscript ? "TRANSCRIPT READY // INSERT TO REVIEW" : voiceInput.statusText
                     color: Colors.cyan
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -446,7 +532,8 @@ Scope {
                 GohuText {
                     width: parent.width
                     height: 18
-                    text: speech.statusText
+                    text: !voiceSession.active && !root.voiceHostReady && !speech.busy && !speech.warm
+                        ? speech.statusText + " // TALK HOST NOT CONNECTED" : speech.statusText
                     color: speech.state === "FAILED" ? Colors.red
                         : speech.busy ? Colors.orange : Colors.cyan
                     font.pixelSize: 12
@@ -456,6 +543,6 @@ Scope {
         }
     }
 
-    // Closing the panel only hides it; STOP owns cancellation. No implicit
-    // speech is started by opening, pasting, focusing or closing the panel.
+    // Standalone READ survives closing as before. Closing TALK requests END.
+    // Opening, pasting and focusing do not initiate audio or model work.
 }

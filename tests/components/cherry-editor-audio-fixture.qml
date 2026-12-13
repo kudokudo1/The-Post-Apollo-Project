@@ -203,11 +203,12 @@ ShellRoot {
                     "shared composer aligns both primary actions beside prompt without granting dispatch");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
-                check(cherry.surface==="SETTINGS" && heading.surfaceLabel==="SETTINGS" && modelButton.open
-                    && modelButton.parent!==composerParent && modelButton.visible
-                    && !cherry.settingsPanel.ready,"same picker returns from existing held settings without granting access");
+                check(cherry.surface==="CHAT" && heading.surfaceLabel==="CHAT" && modelButton.open
+                    && cherry.modelPopupOpen && cherry.preferenceScope==="MODELS"
+                    && modelButton.parent===composerParent && modelButton.visible
+                    && !cherry.settingsPanel.ready,"same picker opens independent held model menu without granting access");
                 modelButton.leftClicked(null);
-                check(cherry.surface==="CHAT" && !modelButton.open
+                check(cherry.surface==="CHAT" && !modelButton.open && !cherry.modelPopupOpen
                     && modelButton.parent===composerParent
                     && !input.busy && sends===0,"picker returns to composer without dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");

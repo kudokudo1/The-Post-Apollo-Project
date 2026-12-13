@@ -209,6 +209,31 @@ ShellRoot {
                 check(!routeSurface("VOICE","MIC","",true),"pending original keeps audio occupied");
                 check(coordinator.accept(originalOwner,{type:"TURN_RESULT",token:req2.token,session:req2.session,tree:req2.tree,correlation:corr2,settled:true,outcome:"COMMITTED",text:"late reply",nextTurnAllowed:true}),"original settles after surface loss");
                 check(!coordinator.occupied && player.reads===2 && submits===2,"no late speech or automatic rearm");
+                // An explicit CHAT replay must resolve a canonical reference,
+                // never play draft/gesture text or a projection by itself.
+                const replyRef=Object.freeze({id:"fixture-committed"});
+                const projectionOnly=Object.freeze({id:"fixture-projection"});
+                let resolveCalls=0;
+                function resolveReply(ref,o,l,s) {
+                    resolveCalls++;
+                    if(ref!==replyRef || o!==originalOwner || l!==leaseD || s!=="fixture-session") return null;
+                    check(!routeSurface("CHAT","MIC","",true),"no reentrant capture during resolution");
+                    return "exact authenticated fixture reply";
+                }
+                function replay(ref,l,authorized) {
+                    return coordinator.speakCommittedReply(originalOwner,l,"fixture-session",ref,resolveReply,authorized);
+                }
+                check(!routeSurface("CHAT","SPEAK_REPLY","untrusted draft",true)
+                    && !replay(replyRef,leaseD,false) && resolveCalls===0,"no raw or held playback");
+                check(!replay(projectionOnly,leaseD,true) && !replay(replyRef,leaseB,true)
+                    && !coordinator.occupied && player.reads===2,"projection and stale lease refuse");
+                check(replay(replyRef,leaseD,true) && player.lastRead==="exact authenticated fixture reply"
+                    && player.reads===3 && submits===2 && coordinator.surfaceScope==="CHAT","exact reply playback only");
+                check(!replay(replyRef,leaseD,true) && !routeSurface("VOICE","READ","other",true)
+                    && !routeSurface("CHAT","TALK","",true),"exclusive speech");
+                check(routeSurface("CHAT","STOP_AUDIO","",true) && coordinator.occupied,"stop waits original playback retirement");
+                player.retire();
+                check(!coordinator.occupied && submits===2,"no model send or automatic listening");
                 check(routeSurface("VOICE","MIC","",true),"fresh manual capture");
                 check(routeSurface("VOICE","MIC","",true),"finish manual capture");
                 broker.partial(input.epoch,"retain me"); broker.finished(input.epoch); broker.retired(input.epoch);

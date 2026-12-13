@@ -57,15 +57,17 @@ assert "onGestureRequested" not in preview
 assert "localReaderObservation: root.localReaderMount" in preview
 assert "return root.requestLocalReader(heldCompactSurface,c,action);" in preview
 local = src.split("function requestLocalReader(", 1)[1].split("function retireLocalReader(", 1)[0]
-assert 'action!=="READ"' in local and 'action==="STOP_AUDIO"' in local
-assert '"cherry-local-reader","VOICE","READ",capture.text,true' in local
+assert '["READ","READ_SEEKABLE"].indexOf(action)<0' in local and 'action==="STOP_AUDIO"' in local
+assert '"cherry-local-reader","VOICE",action,capture.text,true' in local
+assert "localTransportComponent: readerTransport" in preview
 assert "capture.revision!==view.currentRevision()" in local
 assert "capture.text!==view.currentText()" in local
 assert "speech.speak(" not in local
 assert "onSurfaceRequested" not in preview
 assert "visible: !root.heldCompactPreview" in src
 assert "enabled: !root.heldCompactPreview" in src
-assert "onLeftClicked: speech.speak(legacyDraftEditor.text)" in src
+assert "speech.speakSeekable(capture.text):speech.speak(capture.text)" in src
+assert "sourceComponent:readerTransport" in src
 assert "scroll.releaseInputFocus();\n                            speech.toggleEngine();" in src
 assert "PromptTextEditor {" in src
 assert "onLeftClicked: root.talkRequested(root.voiceConversationHost)" in src

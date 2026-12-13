@@ -53,6 +53,8 @@ Item {
     property var allowedActions: []
     // Separate local editor playback capability. No canonical input lease,
     // SEND, TALK, microphone, file access or reply settlement is granted.
+    property Component localTransportComponent: null
+    readonly property bool localTransportVisible: surface==="VOICE" && !!localTransportComponent && !!localReaderObservation
     property var localReaderObservation: null
     property bool localReaderReadAvailable: false
     property bool localReaderStopAvailable: false
@@ -289,6 +291,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth:true
             Layout.fillHeight:true
+            spacing:root.localTransportVisible?4:6
             ForestWidgets.ForestConversationHeading {
                 objectName:"cherryConversationHeading"
                 Layout.fillWidth:true
@@ -346,7 +349,8 @@ Item {
             }
             Shared.GohuText {
                 Layout.fillWidth:true
-                Layout.fillHeight:true
+                Layout.fillHeight:!root.localTransportVisible
+                Layout.preferredHeight:root.localTransportVisible?14:implicitHeight
                 visible:root.surface==="VOICE"
                 text:"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE"
                 color:Shared.Colors.cyan
@@ -357,6 +361,8 @@ Item {
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
                 Layout.preferredHeight:root.surface==="VOICE"?120:64
+                Layout.fillHeight:root.localTransportVisible
+                Layout.minimumHeight:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 primaryVisible:root.surface==="CHAT"
                 Shared.PromptComposerField {
@@ -475,6 +481,16 @@ Item {
                     }
                 }
             }
+            Loader {
+                id:localTransport
+                objectName:"cherryLocalTransportMount"
+                Layout.fillWidth:true
+                Layout.preferredHeight:item?item.implicitHeight:0
+                visible:root.localTransportVisible
+                active:visible
+                sourceComponent:root.localTransportComponent
+                onLoaded:item.compactView=root
+            }
             CherryTranscriptReview {
                 id:reviewPanel
                 Layout.fillWidth:true
@@ -516,7 +532,7 @@ Item {
                 // audio owner still controls capture, stopping and admission.
                 Repeater {
                     model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
-                        :root.surface==="VOICE"?["ATTACH","READ","STOP_AUDIO","COPY"]:[]
+                        :root.surface==="VOICE"?(root.localTransportVisible?["ATTACH","COPY"]:["ATTACH","READ","STOP_AUDIO","COPY"]):[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
@@ -525,7 +541,7 @@ Item {
                         property var capturedReply:null
                         property var capturedLocalRead:null
                         width:90
-                        height:32
+                        height:root.localTransportVisible?24:32
                         label:modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan
                         available:(root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0

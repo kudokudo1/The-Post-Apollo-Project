@@ -94,6 +94,10 @@ Scope {
             requestedMode="TALK"; operation="FINISH";
         } else if (action==="MIC") {
             requestedMode="TRANSCRIBE"; operation="LISTEN";
+        } else if (action==="READ_SEEKABLE" && surface==="VOICE") {
+            if (typeof text!=="string" || !text.trim() || text.length>4096
+                    || text.indexOf("\u0000")>=0) return false;
+            requestedMode="READ"; operation="READ_SEEKABLE";
         } else if (action==="READ" && surface==="VOICE") {
             if (typeof text!=="string" || !text.trim() || text.length>65536
                     || text.indexOf("\u0000")>=0) return false;

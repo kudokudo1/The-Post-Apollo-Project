@@ -80,7 +80,14 @@ Scope {
         if (lease!==boundLease || ["MIC","READ","TALK","STOP_AUDIO"].indexOf(action)<0
                 || !permitted(surface,revision,action)) return false;
         if (text!==boundView.currentText()) return false;
-        return boundCoordinator.routeSurface(boundOwner,lease,sessionId,surface,action,text,true);
+        const o=boundOwner,l=boundLease,s=sessionId,v=boundView,c=boundCoordinator;
+        const verifyEffect=function(type,token,session,tree) {
+            return root.boundOwner===o && root.boundLease===l && root.boundView===v
+                && root.boundCoordinator===c && root.sessionId===s
+                && session===s && tree==="CHERRY"
+                && root.permitted(surface,v.currentRevision(),"TALK");
+        };
+        return c.routeSurface(o,l,s,surface,action,text,true,action==="TALK"?verifyEffect:undefined);
     }
     // UI may request an ephemeral snapshot only through the current owner.
     // No canonical history or editor write occurs until explicit INSERT.
@@ -98,15 +105,15 @@ Scope {
         return boundCoordinator.changeSurfaceTranscript(boundOwner,boundLease,sessionId,
             capture.surface,ref,action,text,true);
     }
-    function insert(capture) {
+    function insert(capture,expectedRef) {
         if (!capture || capture.lease!==boundLease || !boundView
                 || boundView.currentCapture(capture)!==true
-                || !permitted(capture.surface,capture.revision,"INSERT_TRANSCRIPT")) return false;
+                || !expectedRef || !permitted(capture.surface,capture.revision,"INSERT_TRANSCRIPT")) return false;
         return boundCoordinator.insertSurfaceTranscript(boundOwner,boundLease,sessionId,
             capture.surface,capture,function(c,text) {
                 return root.permitted(c.surface,c.revision,"INSERT_TRANSCRIPT")
                     && root.boundView.applyInput(c,text);
-            },true);
+            },true,expectedRef);
     }
     function speakReply(replyRef,revision) {
         if (!boundView || !replyRef || replyRef!==boundView.committedReplyRef
@@ -145,11 +152,11 @@ Scope {
         function onGestureRequested(lease,surface,action,text,revision) {
             root.lastAccepted=root.route(lease,surface,action,text,revision);
         }
-        function onTranscriptInsertRequested(capture) {
+        function onTranscriptInsertRequested(capture,reviewRef) {
             root.lastAccepted=!!root.boundView
                 && root.boundView.allowedActions.indexOf("INSERT_TRANSCRIPT")>=0
                 && root.boundView.currentCapture(capture)===true
-                && root.insert(capture);
+                && root.insert(capture,reviewRef);
         }
         function onReplySpeakRequested(lease,replyRef,revision) {
             root.lastAccepted=!!root.boundView && lease===root.boundLease

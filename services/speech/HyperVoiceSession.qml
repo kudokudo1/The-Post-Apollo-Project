@@ -14,6 +14,7 @@ Scope {
     property var machine: Interaction.initialState()
     property var operation: null
     property var retainedEffectVerifier: null
+    property var retainedSpeechPreference: null
     property bool verifyingEffect: false
     property int expectedInputEpoch: 0
     property string pendingTranscript: ""
@@ -28,17 +29,20 @@ Scope {
     signal submitRequested(var request)
     signal cancelTurnRequested(var request)
 
-    function start(session, tree, authorized, verifyEffect) {
+    function start(session, tree, authorized, verifyEffect, verifySpeechPreference) {
         if (active || blocked || verifyingEffect || authorized !== true
-                || (verifyEffect!==undefined && typeof verifyEffect!=="function") || !inputService || !speechService
+                || (verifyEffect!==undefined && typeof verifyEffect!=="function")
+                || (verifySpeechPreference!==undefined && typeof verifySpeechPreference!=="function")
+                || !inputService || !speechService
                 || !inputService.available || speechService.busy || speechService.retirementUnknown
                 || (speechService.workerOutstanding && !speechService.warm))
             return false;
         retainedEffectVerifier=verifyEffect===undefined ? null : verifyEffect;
+        retainedSpeechPreference=verifySpeechPreference===undefined ? null : verifySpeechPreference;
         lockedInput = inputService;
         lockedSpeech = speechService;
         advance({type:"START", session:session, tree:tree, authorized:true});
-        if (!active) { lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null; }
+        if (!active) { lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null; retainedSpeechPreference=null; }
         return active;
     }
 
@@ -87,7 +91,7 @@ Scope {
             || Object.keys(previous).some(key => previous[key] !== result.state[key]);
         machine = result.state;
         if (phase === "IDLE") {
-            operation = null; lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null;
+            operation = null; lockedInput = null; lockedSpeech = null; retainedEffectVerifier=null; retainedSpeechPreference=null;
             pendingTranscript = ""; speechOutcome = "";
         } else if (phase === "PAUSED") {
             operation = null; pendingTranscript = ""; speechOutcome = "";
@@ -150,6 +154,23 @@ Scope {
         } else if (effect.type === "SUBMIT") {
             submitRequested(effect);
         } else if (effect.type === "SPEAK") {
+            // A preference is not authority to speak. The current effect
+            // verifier above remains mandatory on the compact path.
+            if (retainedSpeechPreference) {
+                const preference=retainedSpeechPreference, prior=machine;
+                verifyingEffect=true;
+                let allowed=false;
+                try { allowed=preference(effect.token,effect.session,effect.tree)===true; }
+                catch (_) {}
+                finally { verifyingEffect=false; }
+                if (operation!==effect || machine!==prior || retainedSpeechPreference!==preference) {
+                    blocked=true; return;
+                }
+                if (!allowed) {
+                    advance({type:"SPEECH_SKIPPED",token:effect.token,session:effect.session,tree:effect.tree});
+                    return;
+                }
+            }
             speechOutcome = "";
             if (!lockedSpeech || !lockedInput || lockedInput.busy || lockedSpeech.retirementUnknown) {
                 blocked = true; return;

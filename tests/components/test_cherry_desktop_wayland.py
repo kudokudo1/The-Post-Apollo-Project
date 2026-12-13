@@ -67,8 +67,25 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
         stream.write(original_pref)
     config = work / "sway.conf"
     config.write_text("xwayland disable\noutput * mode 1366x768\n", encoding="utf-8")
+    # Actual HyperVoiceService starts and reaps a real process. Substitute
+    # only its audio output executable; never open an audio device in CI.
+    bin_dir = work / "bin"
+    bin_dir.mkdir(mode=0o700)
+    reader_log = work / "local-reader.jsonl"
+    reader = bin_dir / "espeak-ng"
+    reader.write_text("""#!/usr/bin/python3
+import json, os, signal, sys, time
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+assert sys.argv[1:] == ["--stdin"]
+text = sys.stdin.read()
+with open(os.environ["CHERRY_READER_LOG"], "a", encoding="utf-8") as stream:
+    stream.write(json.dumps(text) + "\\n")
+time.sleep(4 if text == "Local reader stop phrase." else 0.3)
+""", encoding="utf-8")
+    reader.chmod(0o700)
     env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PATH": str(bin_dir) + ":" + os.environ.get("PATH", "/usr/bin:/bin"),
+        "CHERRY_READER_LOG": str(reader_log),
         "LANG": "C.UTF-8", "HOME": str(work / "home"),
         "XDG_RUNTIME_DIR": str(work / "run"), "XDG_CONFIG_HOME": str(work / "config"),
         "XDG_CACHE_HOME": str(work / "cache"), "XDG_DATA_HOME": str(work / "data"),
@@ -106,10 +123,14 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
         output = qs_log.read_text(errors="replace")
         if (code != 0 or output.count("CHERRY_DESKTOP_REAL_PREFERENCE_PASS") != 1
                 or output.count("CHERRY_DESKTOP_WAYLAND_PASS") != 1
+                or output.count("CHERRY_LOCAL_READER_PASS") != 1
                 or any(s in output for s in ("CHERRY_DESKTOP_WAYLAND_FAIL",
                     "ReferenceError:", "TypeError:", "SyntaxError:",
                     "Failed to load configuration"))):
             raise AssertionError("CHERRY_DESKTOP_WAYLAND_INCOMPLETE")
+        if [json.loads(line) for line in reader_log.read_text().splitlines()] != [
+                "Local reader first phrase.", "Local reader stop phrase."]:
+            raise AssertionError("LOCAL_READER_EXACT_STDIN_MISMATCH")
         if pref.read_bytes() != original_pref:
             raise AssertionError("DESKTOP_PREFERENCE_READ_WROTE_RECORD")
     finally:

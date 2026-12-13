@@ -2,6 +2,8 @@ name: Cherry native preference persistence
 on:
   pull_request:
     paths:
+      - 'shell.qml'
+      - 'modules/HyperVoice.qml'
       - 'widgets/ForestW.qml'
       - 'widgets/forest/ui2/**'
       - 'services/forest/ForestPreference*'

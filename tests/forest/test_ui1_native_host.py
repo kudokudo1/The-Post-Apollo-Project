@@ -225,7 +225,8 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
             inventory = {"schema_version": 1, "provider": "ollama", "status": "REACHABLE",
                          "generation_enabled": False, "tools_enabled": False,
                          "sessions_enabled": False, "capabilities": ["list_models"],
-                         "model_count": 1, "models": [{"name": "fixture:local", "size_bytes": 1}]}
+                         "model_count": 2, "models": [{"name": "fixture:local", "size_bytes": 1},
+                             {"name": "granite3.3:2b", "size_bytes": 1}]}
             (scene / "scripts/forest/test_inventory_probe.py").write_text(
                 "print(" + repr(json.dumps(inventory)) + ")\n", encoding="utf-8")
             (scene / "scripts/forest/performance_snapshot_p0.py").write_text(

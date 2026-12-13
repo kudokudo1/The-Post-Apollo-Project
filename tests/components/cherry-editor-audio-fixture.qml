@@ -163,6 +163,11 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const sharedStatus=findNamed(cherry,"cherryConversationStatus");
+                const sharedFeed=cherry.conversationClient.feed;
+                check(!!sharedStatus&&!!sharedFeed&&sharedStatus.parent===sharedFeed.parent
+                    &&!sharedStatus.visible&&sharedFeed.y===0&&!sharedFeed.showComposer
+                    &&!sharedFeed.sendEnabled,"shared panel retains held feed and status geometry");
                 const heading=findNamed(cherry,"cherryConversationHeading");
                 check(!!heading&&heading.surfaceLabel==="CHAT"&&heading.activeTree.name==="CHERRY",
                     "shared conversation heading uses original Cherry identity");

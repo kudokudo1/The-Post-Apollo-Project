@@ -1,0 +1,61 @@
+name: Cherry joint editor and audio
+on:
+  pull_request:
+    paths:
+      - 'tests/components/cherry-editor-audio-fixture.qml'
+      - 'services/speech/HyperVoice*.qml'
+      - 'services/speech/HyperVoiceInteraction.js'
+      - 'widgets/forest/ui2/CherryCompactSurface.qml'
+      - 'widgets/forest/ui2/CherryInputDraft.js'
+      - '.github/workflows/cherry-editor-audio.yml'
+permissions:
+  contents: read
+jobs:
+  editor-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui qt6-qt5compat git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Temporary exact UI candidate dependency (#3753). Remove this pin
+      # and use the checked-out tree once the UI contract is merged.
+      - uses: actions/checkout@v4
+        with:
+          ref: 230bcea8e568f46e6a69eadf06b96b34d93f6d90
+          path: held-ui-source
+          persist-credentials: false
+          sparse-checkout: widgets/forest/ui2
+      - name: Actual Cherry editor and audio coordinator, held endpoints
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_LOGGING_RULES: 'qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
+          QS_DISABLE_FILE_WATCHER: '1'
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech"
+          cp held-ui-source/widgets/forest/ui2/{CherryCompactSurface.qml,CherryInputDraft.js,SharedConversationClient.qml} "$config/widgets/forest/ui2/"
+          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
+          cp services/speech/{HyperVoiceInputService.qml,HyperVoiceSession.qml,HyperVoiceInteraction.js,HyperVoiceViewBinding.qml,HyperVoiceManualModes.qml,HyperVoiceModeCoordinator.qml} "$config/services/speech/"
+          cp tests/components/cherry-editor-audio-fixture.qml "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q CHERRY_EDITOR_AUDIO_PASS "$config/test.log"
+          ! /usr/bin/grep -q CHERRY_EDITOR_AUDIO_FAIL "$config/test.log"

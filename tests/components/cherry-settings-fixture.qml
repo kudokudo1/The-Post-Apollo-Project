@@ -119,6 +119,12 @@ ShellRoot {
             root.check(compact.edit("preserve chat")&&compact.selectSurface("VOICE")&&compact.edit("preserve voice"),"separate drafts");
             root.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.visible&&!compact.settingsPanel.capture(),"mounted default held");
             root.supplyMounted(trees);
+            const modelMenu=root.findItem(compact,"cherrySharedModelMenu");
+            root.check(!!modelMenu&&modelMenu.visible&&modelMenu.closeEnabled
+                &&modelMenu.preferenceLabel==="SAVE"&&!modelMenu.scanEnabled
+                &&modelMenu.scanLabel==="SCAN OFF","shared model menu acknowledges only offered actions");
+            if(modelMenu){modelMenu.preferencePressed();modelMenu.preferenceRequested();}
+            root.check(root.mountedEvents.length===0,"shared header cannot bypass recipient verifier");
             const slots=root.findItem(compact,"cherryModelEquipmentSlots");
             root.check(!!slots&&slots.smallLabel==="EMPTY"&&slots.bigLabel==="EMPTY"
                 &&!slots.clearOffered&&!slots.clearEnabled,"shared equipment rows retain held clear permission");
@@ -139,8 +145,11 @@ ShellRoot {
             const voice=settings.captureVoiceEngine();
             root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
                 &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different existing engine");
-            root.check(settings.requestVoiceEngine(voice,"piper")&&root.voiceSelections===1
-                &&settings.voiceEngineObservation.engine==="piper","owner-supplied selection reflected");
+            const toggle=root.findItem(compact,"cherryVoiceEngineToggle");
+            root.check(!!toggle&&toggle.label==="ESPEAK NG"&&toggle.available,"single footer engine toggle reflects owner");
+            if(toggle){toggle.pressStateChanged(true);toggle.leftClicked(null);}
+            root.check(root.voiceSelections===1&&settings.voiceEngineObservation.engine==="piper"
+                &&!!toggle&&toggle.label==="PIPER // FORTUNE","one toggle uses owner-acknowledged engine");
             root.check(!settings.requestVoiceEngine(voice,"espeak"),"stale voice observation rejected");
             const captured=settings.captureVoiceEngine();
             root.voiceAllowed=false;
@@ -155,7 +164,8 @@ ShellRoot {
             root.check(root.mountedEvents.length===1&&root.mountedEvents[0].observation===root.ticket&&
                 root.mountedEvents[0].revision===2&&root.mountedEvents[0].action==="FORM"&&
                 root.mountedEvents[0].value==="BIG"&&compact.settingsPanel.choice.form==="AUTO","exact forwarded request");
-            root.check(compact.selectSurface("CHAT")&&!compact.settingsPanel.visible&&
+            if(modelMenu)modelMenu.closeRequested();
+            root.check(compact.surface==="CHAT"&&!compact.settingsPanel.visible&&
                 compact.settingsObservation===null&&compact.settingsTrees===null&&!compact.settingsPanel.request(mounted,"FORM","BIG"),"leave retires observation");
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
             root.check(!!rightHost&&coffee.parent===rightHost&&coffee.visible&&coffee.menuOpen

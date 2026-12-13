@@ -345,6 +345,8 @@ Item {
                 allowedActions:root.settingsAllowedActions
                 presentationEpoch:root.settingsGeneration
                 reasoningRailHost:coffeeRailHost
+                modelMenuCloseEnabled:true
+                onModelMenuCloseRequested:root.selectSurface("CHAT")
                 onReasoningSettingsRequested:root.selectSurface("SETTINGS")
                 voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
                 voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null

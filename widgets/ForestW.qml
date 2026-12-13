@@ -663,28 +663,12 @@ PanelWindow {
             Row {
                 objectName: "forestHeaderExtras"
                 spacing: 7
-                Rectangle {
-                    id: workshopButton
+                ForestWorkshopButton {
                     objectName: "forestHeaderWorkshop"
                     enabled: !root.fixtureOnly
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 54
-                    height: 32
-                    color: root.workshopOpen ? Colors.yellow : Colors.black
-                    border.width: 1
-                    border.color: root.workshopOpen ? Colors.magenta : Colors.cyan
-                    Accessible.name: "Open Forest Workshop capability reference"
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: "WORK"
-                        font.pixelSize: 10
-                        color: root.workshopOpen ? Colors.magenta : Colors.cyan
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.workshopOpen = !root.workshopOpen
-                    }
+                    workshopOpen: root.workshopOpen
+                    onWorkshopToggleRequested: root.workshopOpen = !root.workshopOpen
                 }
                 DiagnosticsDockButton {
                     id: forestDiagnosticsButton
@@ -882,7 +866,7 @@ PanelWindow {
                 onClicked: root.modelPopupOpen = false
             }
 
-            Rectangle {
+            ForestModelMenu {
                 id: modelPopup
                 objectName: "forestModelPopup"
                 visible: root.modelPopupOpen
@@ -894,110 +878,32 @@ PanelWindow {
                 // Compact stages retain a scrollable list without covering
                 // the Forest header or escaping the 340px viewport.
                 height: Math.max(120, Math.min(360, promptRow.y - 42))
-                color: Colors.black
-                border.width: 1
-                border.color: Colors.magenta
-                // The ListView clips its own content. Keep this outer popup
-                // unclipped so the shared red CloseButton halos remain intact.
-                clip: false
-
-                Item {
-                    id: popupHeader
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    height: 33
-
-                    GohuText {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 9
-                        anchors.right: preferenceSaveButton.left
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "FOREST // MODELS"
-                        color: Colors.magenta
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-
-                    Rectangle {
-                        id: preferenceSaveButton
-                        anchors.right: scanAllButton.left
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 49
-                        height: 23
-                        color: Colors.dark
-                        border.width: 1
-                        border.color: preferenceStore.status === "FAILED" ? Colors.red
-                            : root.preferenceDirty ? Colors.yellow : Colors.cyan
-                        Accessible.name: preferenceStore.status === "READY"
-                            ? "Save all five Trees' local equipment and reasoning preferences"
-                            : "Load saved preferences, replacing current local choices"
-                        GohuText {
-                            anchors.centerIn: parent
-                            text: root.fixtureOnly ? "OFF"
-                                : preferenceStore.busy ? "..."
-                                : preferenceStore.status !== "READY" ? "LOAD"
-                                : root.preferenceDirty ? "SAVE"
-                                : preferenceStore.committed.revision > 0 ? "SAVED" : "DEFAULT"
-                            font.pixelSize: 8
-                            color: preferenceSaveButton.border.color
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.fixtureOnly && !preferenceStore.busy
-                                && (preferenceStore.status !== "READY" || root.preferenceDirty)
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.saveModelPreferences()
-                        }
-                    }
-                    Rectangle {
-                        id: scanAllButton
-                        anchors.right: closeModelPopupButton.left
-                        anchors.rightMargin: 5
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 66
-                        height: 23
-                        color: Colors.dark
-                        border.width: 1
-                        border.color: Colors.cyan
-                        Accessible.name: "Scan local Ollama models, read-only"
-                        GohuText {
-                            anchors.centerIn: parent
-                            text: root.fixtureOnly ? "SCAN OFF"
-                                : localInventory.scanning || modelResidency.scanning ? "..." : "SCAN ALL"
-                            color: Colors.cyan
-                            font.pixelSize: 9
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !localInventory.scanning && !modelResidency.scanning && !root.fixtureOnly
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                root.lastScannedModel = "";
-                                root.lastModelScanResult = "";
-                                root.refreshLocalModelEvidence();
-                            }
-                        }
-                    }
-                    // Reuse the ordinary red CloseButton contract:
-                    // U+00D7, red border/foreground/glow, yellow hover,
-                    // 17:16 ratio, and guarded ActionButton illumination.
-                    CrossCloseButton {
-                        id: closeModelPopupButton
-                        anchors.right: parent.right
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 24
-                        Accessible.name: "Close Forest model selector"
-                        onCloseRequested: root.modelPopupOpen = false
-                    }
+                preferenceColor: preferenceStore.status === "FAILED" ? Colors.red
+                    : root.preferenceDirty ? Colors.yellow : Colors.cyan
+                preferenceAccessibleName: preferenceStore.status === "READY"
+                    ? "Save all five Trees' local equipment and reasoning preferences"
+                    : "Load saved preferences, replacing current local choices"
+                preferenceLabel: root.fixtureOnly ? "OFF"
+                    : preferenceStore.busy ? "..."
+                    : preferenceStore.status !== "READY" ? "LOAD"
+                    : root.preferenceDirty ? "SAVE"
+                    : preferenceStore.committed.revision > 0 ? "SAVED" : "DEFAULT"
+                preferenceEnabled: !root.fixtureOnly && !preferenceStore.busy
+                    && (preferenceStore.status !== "READY" || root.preferenceDirty)
+                scanLabel: root.fixtureOnly ? "SCAN OFF"
+                    : localInventory.scanning || modelResidency.scanning ? "..." : "SCAN ALL"
+                scanEnabled: !localInventory.scanning && !modelResidency.scanning && !root.fixtureOnly
+                onPreferenceRequested: root.saveModelPreferences()
+                onScanRequested: {
+                    root.lastScannedModel = "";
+                    root.lastModelScanResult = "";
+                    root.refreshLocalModelEvidence();
                 }
+                onCloseRequested: root.modelPopupOpen = false
 
                 GohuText {
                     id: popupProviderStatus
-                    anchors.top: popupHeader.bottom
+                    anchors.top: modelPopup.headerItem.bottom
                     anchors.left: parent.left
                     anchors.leftMargin: 9
                     anchors.right: parent.right
@@ -1705,8 +1611,9 @@ PanelWindow {
             }
         }
 
-        Rectangle {
+        ForestWorkshopMenu {
             id: forestWorkshopPopup
+            objectName: "forestWorkshopPopup"
             visible: root.workshopOpen && !root.fixtureOnly
             z: 40
             anchors.top: header.bottom
@@ -1716,50 +1623,8 @@ PanelWindow {
             anchors.bottom: footer.top
             anchors.bottomMargin: 7
             width: Math.max(0, Math.min(390, chatPane.x + modelPopup.x - 20))
-            color: "#110319"
-            border.width: 1
-            border.color: Colors.magenta
-            clip: true
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onPressed: function(mouse) { mouse.accepted = true; }
-                onWheel: function(wheel) { wheel.accepted = true; }
-            }
-            Item {
-                id: workshopHeader
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: 7
-                height: 34
-                GohuText {
-                    anchors.left: parent.left
-                    anchors.right: workshopClose.left
-                    anchors.rightMargin: 5
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "FOREST // WORKSHOPS"
-                    font.pixelSize: 12
-                    color: Colors.magenta
-                    elide: Text.ElideRight
-                }
-                CrossCloseButton {
-                    id: workshopClose
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 28
-                    Accessible.name: "Close Forest Workshops"
-                    onCloseRequested: root.workshopOpen = false
-                }
-            }
-            ForestWorkshopReferenceView {
-                anchors.top: workshopHeader.bottom
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: 7
-                profileSupported: root.activeTree.sessionKey === "BRISTLECONE_PINE"
-            }
+            profileSupported: root.activeTree.sessionKey === "BRISTLECONE_PINE"
+            onCloseRequested: root.workshopOpen = false
         }
 
         Rectangle {

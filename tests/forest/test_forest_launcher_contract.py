@@ -38,11 +38,22 @@ class ForestLauncherContract(unittest.TestCase):
         import re
         local_closes = re.findall(r"CrossCloseButton\s*\{\s*id:\s*(\w+)([^{}]*)\}", text)
         self.assertEqual([name for name, _ in local_closes],
-                         ["closeModelPopupButton", "diagnosticsClose", "workshopClose"])
+                         ["diagnosticsClose"])
         for (_, block), state in zip(local_closes,
-                                     ("modelPopupOpen", "diagnosticsOpen", "workshopOpen")):
+                                     ("diagnosticsOpen",)):
             self.assertIn("onCloseRequested: root." + state + " = false", block)
             self.assertNotIn("root.menuOpen", block)
+        model_menu = (ROOT / "widgets/ForestModelMenu.qml").read_text()
+        self.assertIn("ForestModelMenu {", text)
+        self.assertIn("id: closeModelPopupButton", model_menu)
+        self.assertIn("onCloseRequested: root.modelPopupOpen = false", text)
+        self.assertIn("if (menu.closeEnabled) menu.closeRequested();", model_menu)
+        workshop = (ROOT / "widgets/ForestWorkshopMenu.qml").read_text()
+        self.assertIn("ForestWorkshopMenu {", text)
+        self.assertIn("ForestWorkshopButton {", text)
+        self.assertIn("onCloseRequested: root.workshopOpen = false", text)
+        self.assertIn("id: workshopClose", workshop)
+        self.assertIn("onCloseRequested: menu.closeRequested()", workshop)
 
     def test_no_active_ai_or_host_mutation_in_scaffold(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
@@ -1191,7 +1202,9 @@ class ForestLauncherContract(unittest.TestCase):
         policy = (ROOT / "services/forest/ForestInventoryPolicy.js").read_text()
         self.assertIn("ForestInventoryAdapter {", view)
         self.assertIn("root.refreshLocalModelEvidence();", view)
-        self.assertIn("id: scanAllButton", view)
+        model_menu = (ROOT / "widgets/ForestModelMenu.qml").read_text()
+        self.assertIn("id: scanAllButton", model_menu)
+        self.assertIn("onScanRequested: {", view)
         self.assertIn("SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED", view)
         self.assertIn("LOCAL DRAFT ONLY // SEND LOCKED", view)
         self.assertNotIn("B1 / B2 / B3 READY AS CONTRACTS", view)
@@ -1333,7 +1346,8 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn('text: "⊹"', picker)
         self.assertIn('text: "⭑"', picker)
         self.assertNotIn('text: "๋࣭⭑"', picker)
-        self.assertIn("clip: false", view)
+        model_menu = (ROOT / "widgets/ForestModelMenu.qml").read_text()
+        self.assertIn("clip: false", model_menu)
         self.assertIn("boundsBehavior: Flickable.StopAtBounds", view)
         self.assertIn("id: modelPickerArt", picker)
         self.assertIn("id: pickerFlower", picker)
@@ -1380,9 +1394,9 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("if (!fixtureOnly && !localInventory.scanning && !modelResidency.scanning)", view)
         self.assertIn("root.refreshLocalModelEvidence();", view)
         self.assertNotIn("onMenuOpenChanged: localInventory.scanModels()", view)
-        self.assertIn("id: closeModelPopupButton", view)
-        self.assertIn("CloseButton {\n                        id: closeModelPopupButton", view)
-        self.assertIn("width: 24", view)
+        self.assertIn("id: closeModelPopupButton", model_menu)
+        self.assertIn("CrossCloseButton {\n            id: closeModelPopupButton", model_menu)
+        self.assertIn("width: 24", model_menu)
         self.assertIn("onCloseRequested: root.modelPopupOpen = false", view)
         # The popup uses the same ordinary red close control as other
         # Post-Apollo menus, at a reduced size.
@@ -1400,7 +1414,8 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("id: modelList", view)
         self.assertIn("clip: true", view)
         self.assertIn("boundsBehavior: Flickable.StopAtBounds", view)
-        self.assertIn('text: "FOREST // MODELS"', view)
+        self.assertIn('property string heading: "FOREST // MODELS"', model_menu)
+        self.assertIn("ForestModelMenu {", view)
         self.assertIn("DiagnosticsDockButton {", view)
         self.assertIn("managedHeaderExtras: forestHeaderExtras", view)
         self.assertIn("onToggleRequested: root.diagnosticsOpen = !root.diagnosticsOpen", view)
@@ -1417,6 +1432,9 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn('modelEntry.equipRequested("big", modelEntry.modelName, context)', inventory_card)
         self.assertIn("delegate: ForestModelInventoryCard {", view)
         settings = (ROOT / "widgets/forest/ui2/CherrySettingsPanel.qml").read_text()
+        self.assertIn("ForestWidgets.ForestModelMenu {", settings)
+        self.assertIn("scanEnabled:false", settings)
+        self.assertIn("root.request(capturedPreference,capturedAction,null)", settings)
         self.assertIn("delegate:Shared.ForestModelInventoryCard {", settings)
         self.assertIn("root.request(context,slot.toUpperCase(),name)", settings)
         self.assertIn('property string observedState: "UNKNOWN"', inventory_card)

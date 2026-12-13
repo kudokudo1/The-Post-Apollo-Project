@@ -1,0 +1,58 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../../services/forest/ForestRuntimeParentController.js"),"utf8"),ctx);
+function fixture(){
+    const sent=[],events=[];let retired=0,t=0;
+    const names=["observed","submissionFinished","attachmentFinished","snapshotReceived","cancellationFinished","stopFinished","fault"];
+    const c=ctx.createController({write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])));
+    c.start(0);
+    function reply(result){const raw=JSON.stringify({seq:sent.at(-1).seq,result})+"\n";return c.receive(raw);}
+    function tick(){return c.tick(t+=25);}
+    function begin(){assert.equal(c.observe(1),"PENDING");assert.equal(reply(true),true);assert.equal(c.submit("model","draft",1),"PENDING");assert.equal(reply("PENDING"),true);}
+    return {c,sent,events,reply,tick,begin,retired:()=>retired};
+}
+const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
+{
+    const f=fixture();f.begin();f.tick();assert.equal(f.sent.at(-1).op,"SUBMIT_POLL");
+    assert.equal(f.reply("HELD"),true);assert.equal(f.events.at(-1)[2],"HELD");
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("UNKNOWN_HOLD");
+    assert.equal(f.c.exit(0,true),true);assert.equal(f.c.state().phase,"REAPED");
+}
+{
+    const f=fixture();f.begin();assert.equal(f.c.cancelPending(1),"PENDING");f.tick();
+    assert.equal(f.sent.at(-1).op,"SUBMIT_CANCEL");f.reply("CANCEL_REQUESTED");
+    f.tick();f.reply("PENDING");f.tick();f.reply("UNKNOWN_HOLD");
+    assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.events.some(e=>e[2]?.accepted),false);
+}
+{
+    const f=fixture();f.begin();f.tick();f.c.cancelPending(1);f.reply(accepted);
+    assert.equal(f.events.at(-1)[2],"UNKNOWN_HOLD");f.tick();
+    assert.equal(f.sent.at(-1).op,"WITHDRAW");f.reply(true);f.tick();
+    assert.equal(f.sent.at(-1).op,"CLOSE");
+}
+{
+    const f=fixture();f.begin();f.tick();f.reply(accepted);
+    const corr=f.events.at(-1)[2].correlation;
+    assert.equal(f.c.attach({token:corr.token}),false);
+    assert.equal(f.c.attach(corr),"PENDING");f.reply(true);
+    assert.equal(f.events.at(-1)[2],corr);
+    f.tick();assert.equal(f.sent.at(-1).op,"STEP_BEGIN");f.reply("PENDING");
+    f.c.stop(corr);f.tick();assert.equal(f.sent.at(-1).op,"STOP");f.reply(true);
+    f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");f.reply("DONE");
+    f.tick();assert.equal(f.sent.at(-1).op,"TAKE");
+    f.reply({epoch:1,correlation:{token:corr.token},snapshot:{sequence:1,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}});
+    assert.equal(f.events.at(-1)[2],corr);
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+}
+{
+    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,"seq":1,"result":true}\n'),false);assert.equal(f.retired(),1);
+}
+{
+    const f=fixture();f.c.observe(1);assert.equal(f.c.tick(5000),false);assert.equal(f.retired(),1);
+}
+{
+    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,'),true);assert.equal(f.c.receive('"result":true}\n'),true);
+    assert.equal(f.c.state().phase,"READY");
+}
+console.log("7 Runtime parent controller cases PASS");

@@ -44,17 +44,33 @@ ShellRoot {
         property int stops: 0
         property int withdrawals: 0
         property var correlation: ({token:"test-control-only"})
-        function observe(v) { epoch = v === null ? 0 : v; return true; }
+        signal observed(double epoch, var result)
+        signal submissionFinished(double epoch, var result)
+        signal attachmentFinished(double epoch, var correlation, bool acknowledged)
+        signal snapshotReceived(double epoch, var correlation, var snapshot)
+        signal cancellationFinished(double epoch, var result)
+        function observe(v) {
+            epoch = v === null ? 0 : v;
+            if (v === null) return true;
+            const original = v;
+            Qt.callLater(function() { controlHost.observed(original,true); });
+            return "PENDING";
+        }
         function submit(model,prompt,e) {
             test.check(model === "fixture:local" && prompt === test.draft && e === epoch,
                 "accepted control host received exact original input");
-            return {accepted:true,correlation:correlation};
+            const original = e;
+            Qt.callLater(function() { controlHost.submissionFinished(original,{accepted:true,correlation:controlHost.correlation}); });
+            return "PENDING";
         }
         function attach(c) {
             const f = test.find(forest.contentItem,"forestRealLocalFeed");
             test.check(c === correlation && f && f.messages.length === 1
                 && f.messages[0].body === test.draft,"feed attaches before ACK");
-            attaches++; return true;
+            attaches++;
+            const original = epoch;
+            Qt.callLater(function() { controlHost.attachmentFinished(original,c,true); });
+            return "PENDING";
         }
         function stop(c) { stops++; return c === correlation; }
         function withdraw(c) { withdrawals++; return c === correlation; }
@@ -100,6 +116,11 @@ ShellRoot {
             case 3:
                 if (!send.enabledAction) break;
                 send.primaryRequested();
+                test.check(input.text === test.draft && forest.localRequestState.status === "SUBMITTING","pending SEND retains exact draft");
+                test.phase = 30;
+                break;
+            case 30:
+                if (forest.localRequestState.status !== "ACCEPTED") break;
                 test.check(controlHost.attaches === 1 && input.text === ""
                     && send.askLabel === "STOP" && !forest.chatHostTrusted,
                     "original acceptance attaches and changes composer action");
@@ -119,7 +140,7 @@ ShellRoot {
                      provisional:false,native_admitted:false}),"original terminal accepted");
                 test.check(statusLabel && statusLabel.text === "LOCAL // LOCAL TURN ABORTED // PROVIDER STATE UNKNOWN", "actual local abort label");
                 forest.menuOpen = false;
-                test.phase++;
+                test.phase = 4;
                 break;
             case 4:
                 test.check(!loader.active && !send.enabledAction && controlHost.withdrawals === 1,

@@ -8,6 +8,7 @@
 // Every Tree/model/host/view withdrawal must be observed by the mounted owner.
 function createLocalRequestOwner() {
     let current = null, active = null, lastEpoch = 0, pending = false;
+    let attempt = null;
     let status = "HELD";
     function bounded(s, max) {
         if (typeof s !== "string" || !s || s.length > max || s.indexOf("\x00") !== -1)
@@ -30,9 +31,14 @@ function createLocalRequestOwner() {
         try { record.host.withdraw(record.correlation); } catch (_) {}
     }
     function withdraw() {
-        const old = current, original = active;
+        const old = current, original = active, submission = attempt;
         current = null;
         active = null;
+        attempt = null;
+        if (submission && !submission.cancelled) {
+            submission.cancelled = true;
+            try { submission.view.host.cancelPending(submission.view.epoch); } catch (_) {}
+        }
         status = "HELD";
         if (old) {
             try { old.presentation.observe(null); } catch (_) {}
@@ -46,19 +52,31 @@ function createLocalRequestOwner() {
         if (current && current.host === host && current.epoch === epoch
                 && current.model === model && current.presentation === presentation)
             return true;
-        withdraw();
         if (pending || !validHost(host) || !validPresentation(presentation)
                 || !Number.isSafeInteger(epoch) || epoch <= lastEpoch || !bounded(model,256))
             return false;
+        withdraw();
         lastEpoch = epoch;
         current = {host,epoch,model,presentation,used:false};
+        const view = current;
+        status = "OBSERVING";
         try {
-            if (host.observe(epoch) !== true) { withdraw(); return false; }
             presentation.observe(epoch);
-        } catch (_) { withdraw(); return false; }
-        if (!current || current.epoch !== epoch) return false;
+            const result = host.observe(epoch);
+            if (current !== view) return false;
+            if (result === "PENDING") return true;
+            if (result !== true) { withdraw(); return false; }
+        } catch (_) { if (current === view) withdraw(); return false; }
         status = "READY";
         return true;
+    }
+    function matchesView(host, epoch) {
+        return !!current && current.host === host && current.epoch === epoch;
+    }
+    function observed(host, epoch, result) {
+        if (!matchesView(host,epoch) || status !== "OBSERVING") return false;
+        status = result === true ? "READY" : "UNKNOWN_HOLD";
+        return result === true;
     }
     function submit(model, draft, epoch) {
         const view = current;
@@ -68,16 +86,41 @@ function createLocalRequestOwner() {
         // Mark before crossing owner seam; no second submit from a
         // synchronous callback, even if view changes during acceptance.
         view.used = true;
+        const originalAttempt = {view,draft,cancelled:false};
+        attempt = originalAttempt;
         pending = true;
         status = "SUBMITTING";
         let result;
         try { result = view.host.submit(model,draft,epoch); }
         catch (_) {
             pending = false;
-            if (current === view) status = "UNKNOWN_HOLD";
+            if (current === view && attempt === originalAttempt) {
+                attempt = null;
+                status = "UNKNOWN_HOLD";
+            }
             return false;
         }
         pending = false;
+        if (result === "PENDING") return false;
+        return finishSubmission(originalAttempt,result);
+    }
+    function submissionFinished(host, epoch, result) {
+        if (!matchesView(host,epoch) || !attempt || attempt.view !== current)
+            return false; // retired host owns disposal of any late acceptance
+        if (result === "PENDING") return false;
+        return finishSubmission(attempt,result);
+    }
+    function finishSubmission(a,result) {
+        const view = a.view, epoch = view.epoch, draft = a.draft;
+        if (attempt === a) attempt = null;
+        if (a.cancelled || current !== view) {
+            if (result && result.accepted === true && result.correlation
+                    && typeof result.correlation === "object") {
+                try { view.host.withdraw(result.correlation); } catch (_) {}
+            }
+            if (current === view) status = "UNKNOWN_HOLD";
+            return false;
+        }
         if (result === null) {
             if (current === view) status = "REFUSED";
             return false;
@@ -95,7 +138,8 @@ function createLocalRequestOwner() {
             return false;
         }
         const original = {host:view.host, epoch:view.epoch, presentation:view.presentation,
-            correlation:result.correlation, stopRequested:false, terminal:false};
+            correlation:result.correlation, stopRequested:false, terminal:false,
+            acknowledged:false};
         if (current !== view) { retireRecord(original); return false; }
         active = original;
         let attached = false;
@@ -109,24 +153,60 @@ function createLocalRequestOwner() {
         }
         // Runtime may release its mailbox only after the original feed
         // has successfully attached. No early output from an unbound view.
+        status = "ATTACHING";
         let acknowledged = false;
-        try { acknowledged = view.host.attach(original.correlation) === true; } catch (_) {}
+        try { acknowledged = view.host.attach(original.correlation); } catch (_) {}
         if (current !== view || active !== original) return false;
+        if (acknowledged === "PENDING") return false;
+        return finishAttachment(original,acknowledged === true);
+    }
+    function attachmentFinished(host, epoch, correlation, acknowledged) {
+        const original = active;
+        if (!matchesView(host,epoch) || !original || original.correlation !== correlation
+                || original.acknowledged || status !== "ATTACHING") return false;
+        return finishAttachment(original,acknowledged === true);
+    }
+    function finishAttachment(original,acknowledged) {
         if (!acknowledged) {
             active = null;
             status = "UNKNOWN_HOLD";
             retireRecord(original);
             return false;
         }
+        original.acknowledged = true;
         status = "ACCEPTED";
         return true;
     }
+    function cancellationFinished(host, epoch, result) {
+        if (!matchesView(host,epoch) || !attempt || !attempt.cancelled)
+            return false;
+        if (result !== "CANCEL_REQUESTED") status = "UNKNOWN_HOLD";
+        return result === "CANCEL_REQUESTED";
+    }
     function stop() {
+        if (attempt && !attempt.cancelled && status === "SUBMITTING") {
+            const a = attempt;
+            a.cancelled = true;
+            status = "STOP_REQUESTED";
+            let result;
+            try { result = a.view.host.cancelPending(a.view.epoch); } catch (_) {}
+            if (attempt === a && result !== "PENDING" && result !== "CANCEL_REQUESTED")
+                status = "UNKNOWN_HOLD";
+            return result === "PENDING" || result === "CANCEL_REQUESTED";
+        }
         const original = active;
         if (!original || original.stopRequested || original.terminal)
             return false;
         original.stopRequested = true;
         status = "STOP_REQUESTED";
+        if (!original.acknowledged) {
+            // Attachment not yet acknowledged: never consume the draft or
+            // deliver a snapshot. Retire the accepted correlation instead.
+            active = null;
+            status = "UNKNOWN_HOLD";
+            retireRecord(original);
+            return true;
+        }
         // Freeze the display before the control call, including a
         // synchronous callback or uncertain STOP result.
         let frozen = false;
@@ -136,12 +216,16 @@ function createLocalRequestOwner() {
             try { original.presentation.withdraw(original.epoch); } catch (_) {}
         }
         if (active !== original) return false;
-        try { return original.host.stop(original.correlation) === true; }
-        catch (_) { if (active === original) status = "UNKNOWN_HOLD"; return false; }
+        try {
+            const result = original.host.stop(original.correlation);
+            if (result === true || result === "PENDING") return true;
+            if (active === original) status = "UNKNOWN_HOLD";
+            return false;
+        } catch (_) { if (active === original) status = "UNKNOWN_HOLD"; return false; }
     }
     function receive(epoch, correlation, snapshot) {
         const original = active;
-        if (!original || original.terminal || original.epoch !== epoch
+        if (!original || !original.acknowledged || original.terminal || original.epoch !== epoch
                 || original.correlation !== correlation || !current || current.epoch !== epoch)
             return false;
         let received = false, state;
@@ -181,7 +265,9 @@ function createLocalRequestOwner() {
         return {status, displayLabel:label, localOutcome, provisional,
             epoch:current ? current.epoch : null,
             canSubmit:!!current && !current.used && !pending && status === "READY",
-            canStop:!!active && !active.stopRequested && !active.terminal};
+            canStop: (!!attempt && !attempt.cancelled && status === "SUBMITTING")
+                || (!!active && !active.stopRequested && !active.terminal)};
     }
-    return {observe,submit,stop,receive,withdraw,state};
+    return {observe,observed,submit,submissionFinished,attachmentFinished,
+        cancellationFinished,stop,receive,withdraw,state};
 }

@@ -50,6 +50,8 @@ PanelWindow {
     property var localRequestOwner: LocalRequest.createLocalRequestOwner()
     property var localRequestState: ({status:"HELD",displayLabel:"HELD",canSubmit:false,canStop:false})
     property double localViewEpoch: 0
+    property var localPendingDraft: null
+    property double localDraftRevision: 0
     property bool localMountCompleted: false
     readonly property bool localViewWanted: !fixtureOnly && menuOpen && visible
         && !!localRequestHost && localRequestHost.ready === true
@@ -61,6 +63,7 @@ PanelWindow {
     function retireLocalRequestView() {
         if (!localRequestOwner)
             return;
+        localPendingDraft = null;
         localRequestOwner.withdraw();
         publishLocalRequestState();
     }
@@ -91,12 +94,51 @@ PanelWindow {
             accepted = localRequestOwner.stop();
         else if (localRequestState.canSubmit && forestPromptInput) {
             const exactDraft = forestPromptInput.text;
+            localPendingDraft = {host:localRequestHost, epoch:localViewEpoch,
+                text:exactDraft, revision:localDraftRevision};
             accepted = localRequestOwner.submit(selectedLocalModel, exactDraft, localViewEpoch);
             if (accepted && forestPromptInput.text === exactDraft)
-                forestPromptInput.clear();
+                consumeLocalDraft(localRequestHost,localViewEpoch);
+            if (localRequestOwner.state().status !== "SUBMITTING"
+                    && localRequestOwner.state().status !== "ATTACHING")
+                localPendingDraft = null;
         }
         publishLocalRequestState();
         return accepted;
+    }
+    function consumeLocalDraft(host,epoch) {
+        const draft = localPendingDraft;
+        localPendingDraft = null;
+        if (draft && draft.host === host && draft.epoch === epoch
+                && forestPromptInput.text === draft.text && localDraftRevision === draft.revision)
+            forestPromptInput.clear();
+    }
+    // Only events from the currently bound Runtime facade are connected.
+    // The facade owns disposal of retired acceptance, including after unbind.
+    Connections {
+        target: root.localRequestHost
+        ignoreUnknownSignals: true
+        function onObserved(epoch,result) {
+            root.localRequestOwner.observed(target,epoch,result);
+            root.publishLocalRequestState();
+        }
+        function onSubmissionFinished(epoch,result) {
+            const accepted = root.localRequestOwner.submissionFinished(target,epoch,result);
+            if (accepted) root.consumeLocalDraft(target,epoch);
+            root.publishLocalRequestState();
+        }
+        function onAttachmentFinished(epoch,correlation,acknowledged) {
+            const accepted = root.localRequestOwner.attachmentFinished(target,epoch,correlation,acknowledged);
+            if (accepted) root.consumeLocalDraft(target,epoch);
+            root.publishLocalRequestState();
+        }
+        function onSnapshotReceived(epoch,correlation,snapshot) {
+            root.receiveLocalSnapshot(epoch,correlation,snapshot);
+        }
+        function onCancellationFinished(epoch,result) {
+            root.localRequestOwner.cancellationFinished(target,epoch,result);
+            root.publishLocalRequestState();
+        }
     }
     // Adapter supplies original epoch and canonical correlation object.
     // No packet establishes the current view or native admission.
@@ -2278,6 +2320,7 @@ PanelWindow {
 
                     TextInput {
                         id: forestPromptInput
+                        onTextChanged: root.localDraftRevision += 1
                         objectName: "forestPromptInput"
                         anchors.left: parent.left
                         anchors.leftMargin: 11

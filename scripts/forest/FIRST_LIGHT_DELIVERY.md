@@ -366,3 +366,28 @@ The future admission path must reserve that exact reviewed allocation
 against both actual counters before append or POST and keep it
 non-renewable. An arithmetic fit result is never a positive grant.
 v1 remains one-shot and held; no simulated settlement or native use.
+
+
+### R8e // Bind the original child clock to the B2 transport
+
+The existing actual child Pipe now captures its absolute monotonic
+nanosecond lifetime deadline once at construction. The same original
+deadline travels through Worker, RealLocalRequestBridge, RealLocalDelivery
+and RealLocalTrialHost, without UI or wire input. A future admitted
+initial native stage must bind the earlier of the existing B2 120s
+transport ceiling (measured from stage) and original child deadline
+minus 10s local retirement allowance (existing 5s child close, 4s parent
+fault cleanup, 1s margin). This allowance is a local candidate bound,
+not independently demonstrated whole-provider cleanup or settlement.
+No deadline renewal at append, HTTP start or POST; missing, expired
+or already-bound time refuses. The existing B2 owner_deadline_ns
+argument receives the exact bound; its watchdog cannot extend it.
+The actual native admission check still refuses before storage or
+network, even with a valid deadline. No change to v1 wire, ordinary B2
+transport ceiling, provider resource limits, or successor permission.
+
+This is not the final two-turn allocation. It does not guarantee a
+second full turn within 180s. The approved R8 direction still needs a
+reviewed per-turn transport/whole-provider profile and complete byte,
+action and cleanup reservation; preserve the independent settlement
+gate and no retry on uncertain original effects.

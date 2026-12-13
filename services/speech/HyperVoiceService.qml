@@ -257,15 +257,17 @@ Scope {
                 const canceled=root.transportCanceled && exitStatus===0 && (exitCode===0 || exitCode===143);
                 // The worker returns only after its original child cleanup.
                 // Unknown/forced termination is never evidence of retirement.
-                const clean=exitStatus===0 && [0,143,65,69].includes(exitCode);
+                const clean=exitStatus===0 && [0,143,65,69,71].includes(exitCode);
                 const priorFailure=root.state==="FAILED";
                 root.seekableActive=false; root.transportPending="";
                 root.transportEnding=false; root.transportRetired=false; root.transportCanceled=false;
                 root.workerOutstanding=false;
                 if (!clean) root.retirementUnknown=true;
                 root.state=complete||canceled?"IDLE":"FAILED";
-                root.statusText=complete?"PLAYBACK COMPLETE":canceled?"STOPPED"
-                    :exitCode===69?"SEEKABLE ENGINE UNAVAILABLE":priorFailure?root.statusText:"PLAYBACK FAILED";
+                root.statusText=!clean?"AUDIO CUSTODY UNKNOWN // RESTART REQUIRED"
+                    :complete?"PLAYBACK COMPLETE":canceled?"STOPPED"
+                    :exitCode===69?"SEEKABLE ENGINE UNAVAILABLE // SELECT DIRECT"
+                    :priorFailure?root.statusText:"PLAYBACK FAILED // READY TO RETRY";
                 if (!complete) { root.playbackPosition=0; root.playbackDuration=0; }
                 if (complete) root.speechCompleted();
                 else if (!canceled && !priorFailure) root.speechFailed(root.statusText);

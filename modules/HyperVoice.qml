@@ -269,6 +269,21 @@ Scope {
     property var deckRun: null
     readonly property var legacyDeckMount: menuOpen && !heldCompactPreview
         ? Object.freeze({legacy:true}) : null
+    function clearReaderDraft(view) {
+        const mount=deckMount(view);
+        if (!mount) return false;
+        // CLEAR is explicit local cancellation, never a conversation STOP.
+        if (view) {
+            if (localReaderCustody===mount && !compactAudioCoordinator.revoking)
+                retireLocalReader();
+            return view.edit("");
+        }
+        if (!voiceSession.active && (speech.busy || speech.warm) && speech.state!=="STOPPING")
+            speech.stop();
+        legacyDraftEditor.clear();
+        reviewedTranscript="";
+        return true;
+    }
     function deckMount(view) {
         return view ? (view===compactPreviewLoader.item ? localReaderMount : null) : legacyDeckMount;
     }
@@ -302,6 +317,7 @@ Scope {
         if (!capture || capture.mount!==deckMount(view) || capture.run!==deckRun
                 || capture.preferred!==seekableReaderPreferred) return false;
         const action=capture.action;
+        if (action==="CLEAR") return clearReaderDraft(view);
         if (action==="START") {
             if (view && capture.revision!==view.currentRevision()
                     || capture.text!==(view?view.currentText():legacyDraftEditor.text)
@@ -886,6 +902,14 @@ Scope {
                             viewLease: null
                             allowedActions: []
                             localTransportComponent: readerTransport
+                            localReaderStatus: speech.retirementUnknown ? "AUDIO CUSTODY UNKNOWN // RESTART REQUIRED"
+                                : speech.statusText
+                            localReaderClear: function(c) {
+                                return root.requestDeck(heldCompactSurface,c);
+                            }
+                            localReaderClearCapture: function() {
+                                return root.captureDeck(heldCompactSurface,"CLEAR");
+                            }
                             localReaderObservation: root.localReaderMount
                             localReaderReadAvailable: root.localReaderCanRead
                             localReaderStopAvailable: root.localReaderCanStop
@@ -1047,7 +1071,7 @@ Scope {
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
                         available: legacyDraftEditor.length > 0 || !!root.reviewedTranscript
-                        onLeftClicked: { legacyDraftEditor.clear(); root.reviewedTranscript = ""; }
+                        onLeftClicked: root.clearReaderDraft(null)
                     }
                 }
                 Loader {
@@ -1131,8 +1155,7 @@ Scope {
                     id:legacySpeechStatus
                     width: parent.width
                     height: 18
-                    text: !voiceSession.active && !root.voiceHostReady && !speech.busy && !speech.warm
-                        ? speech.statusText + " // TALK HOST NOT CONNECTED" : speech.statusText
+                    text: speech.retirementUnknown ? "AUDIO CUSTODY UNKNOWN // RESTART REQUIRED" : speech.statusText
                     color: speech.state === "FAILED" ? Colors.red
                         : speech.busy ? Colors.orange : Colors.cyan
                     font.pixelSize: 12

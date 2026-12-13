@@ -66,7 +66,9 @@ assert '"cherry-local-reader","VOICE",action,capture.text,true' in local
 assert "localTransportComponent: readerTransport" in preview
 assert "capture.revision!==view.currentRevision()" in local
 assert "capture.text!==view.currentText()" in local
-assert "speech.speak(" not in local
+assert "return view.edit(\"\");" in local
+assert "speech.stop();" in local
+assert "heldCompactPreview: true" in (root / "shell.qml").read_text()
 assert "onSurfaceRequested" not in preview
 assert "visible: !root.heldCompactPreview" in src
 assert "enabled: !root.heldCompactPreview" in src

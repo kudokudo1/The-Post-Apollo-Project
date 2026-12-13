@@ -62,6 +62,29 @@ Item {
     // Separate local editor playback capability. No canonical input lease,
     // SEND, TALK, microphone, file access or reply settlement is granted.
     property Component localTransportComponent: null
+    property string localReaderStatus: ""
+    property var localReaderClear: null
+    property var localReaderClearCapture: null
+    // These are local editor actions, not file attachment or provider grants.
+    function captureLocalEdit(action) {
+        if (!localTransportVisible || !visible || surface!=="VOICE") return null;
+        return Object.freeze({mount:localReaderObservation,revision:currentRevision(),action:action,
+            clear:action==="CLEAR" && typeof localReaderClearCapture==="function"?localReaderClearCapture():null});
+    }
+    function performLocalEdit(c,action) {
+        if (!c || !localTransportVisible || !visible || surface!=="VOICE"
+                || c.mount!==localReaderObservation || c.revision!==currentRevision() || c.action!==action) return false;
+        if (action==="CLEAR") return !!c.clear && typeof localReaderClear==="function" && localReaderClear(c.clear)===true;
+        if (action==="PASTE" && editor.canPaste) { editor.paste(); return true; }
+        if (action==="COPY" && currentText().length>0) {
+            const from=editor.selectionStart, to=editor.selectionEnd;
+            if (from===to) editor.selectAll();
+            editor.copy();
+            editor.select(from,to);
+            return true;
+        }
+        return false;
+    }
     readonly property bool localTransportVisible: surface==="VOICE" && !!localTransportComponent && !!localReaderObservation
     readonly property bool localTransportMounted: localTransport.status===Loader.Ready && localTransportVisible
     readonly property bool localTransportFits: localTransportMounted
@@ -340,9 +363,11 @@ Item {
                 Layout.fillHeight:!root.localTransportVisible
                 Layout.preferredHeight:root.localTransportVisible?14:implicitHeight
                 visible:root.surface==="VOICE"
-                text:"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE"
-                color:Shared.Colors.cyan
-                wrapMode:Text.WordWrap
+                text:root.localTransportVisible && root.localReaderStatus ? root.localReaderStatus : "SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE"
+                color:root.localReaderStatus.indexOf("UNKNOWN")>=0||root.localReaderStatus.indexOf("FAILED")>=0
+                    ?Shared.Colors.red:Shared.Colors.cyan
+                elide:Text.ElideRight
+                wrapMode:root.localTransportVisible?Text.NoWrap:Text.WordWrap
             }
             Shared.PromptComposerRow {
                 id:composerRow
@@ -520,7 +545,7 @@ Item {
                 // audio owner still controls capture, stopping and admission.
                 Repeater {
                     model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
-                        :root.surface==="VOICE"?(root.localTransportVisible?["ATTACH","COPY"]:["ATTACH","READ","STOP_AUDIO","COPY"]):[]
+                        :root.surface==="VOICE"?(root.localTransportVisible?["PASTE","CLEAR","COPY","ATTACH"]:["ATTACH","READ","STOP_AUDIO","COPY"]):[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
@@ -528,11 +553,15 @@ Item {
                         property var capturedInput:null
                         property var capturedReply:null
                         property var capturedLocalRead:null
-                        width:90
+                        property var capturedLocalEdit:null
+                        width:root.localTransportVisible?Math.max(44,(actionFlow.width-12)/4):90
                         height:root.localTransportVisible?24:32
                         label:modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan
-                        available:(root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                        available:(root.localTransportVisible && (modelData==="PASTE"?editor.canPaste
+                            :modelData==="CLEAR"?!!root.voiceDraft.trim()||root.localReaderStopAvailable
+                            :modelData==="COPY"?root.voiceDraft.length>0:false))
+                            || (root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
                             &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef))
                             || (root.surface==="VOICE" && !!root.localReaderObservation
                                 && (modelData==="READ"?root.localReaderReadAvailable&&!!root.voiceDraft.trim()
@@ -543,13 +572,16 @@ Item {
                                 capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
                                 capturedReply=root.committedReplyRef;
                                 capturedLocalRead=root.captureLocalReader(modelData);
+                                capturedLocalEdit=root.captureLocalEdit(modelData);
                             }
                         }
                         onLeftClicked:{
-                            if(capturedLocalRead)root.requestLocalReader(capturedLocalRead,modelData);
+                            if(capturedLocalEdit && ["PASTE","CLEAR","COPY"].indexOf(modelData)>=0)
+                                root.performLocalEdit(capturedLocalEdit,modelData);
+                            else if(capturedLocalRead)root.requestLocalReader(capturedLocalRead,modelData);
                             else if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
                             else root.request(modelData,capturedLease,capturedSurface,capturedInput);
-                            capturedInput=null;capturedReply=null;capturedLocalRead=null;
+                            capturedInput=null;capturedReply=null;capturedLocalRead=null;capturedLocalEdit=null;
                         }
                     }
                 }

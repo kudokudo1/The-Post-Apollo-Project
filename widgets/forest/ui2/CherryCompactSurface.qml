@@ -338,6 +338,8 @@ Item {
                 spokenReplies:root.settingsSpokenReplies
                 allowedActions:root.settingsAllowedActions
                 presentationEpoch:root.settingsGeneration
+                reasoningRailHost:coffeeRailHost
+                onReasoningSettingsRequested:root.selectSurface("SETTINGS")
                 voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
                 voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null
                 onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
@@ -549,6 +551,15 @@ Item {
                 }
 
             }
+        }
+        Item {
+            id:coffeeRailHost
+            objectName:"cherryRightCoffeeRailHost"
+            Layout.preferredWidth:46
+            Layout.minimumWidth:46
+            Layout.maximumWidth:46
+            Layout.fillHeight:true
+            visible:root.surface==="CHAT"||root.surface==="SETTINGS"
         }
     }
 }

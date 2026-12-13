@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
+      - 'scripts/forest/first_light_trial_host.py'
+      - 'tests/forest/test_first_light_trial_host.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
       - 'tests/forest/h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_gated_isolation.py'
@@ -19,6 +21,8 @@ on:
       - main
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
+      - 'scripts/forest/first_light_trial_host.py'
+      - 'tests/forest/test_first_light_trial_host.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
       - 'tests/forest/h14d_gated_isolation.py'
       - 'tests/forest/test_h14d_gated_isolation.py'
@@ -66,3 +70,6 @@ jobs:
 
       - name: Independent original gate isolation tests (no provider)
         run: python3 -m unittest discover -s tests/forest -p 'test_h14d_gated_isolation.py' -v
+
+      - name: Original Spirit admission client and B2/B3 hooks (no native POST)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_trial_host.py' -v

@@ -19,7 +19,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
-from first_light_trial_host import RealLocalTrialHost, MODEL, PROMPT
+from first_light_trial_host import HostedOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT
 from first_light_materialize_r12 import BINARY_SHA
 from first_light_stage1 import MANIFEST_SHA, MANIFEST_LIMIT, CHUNK
 
@@ -185,17 +185,30 @@ def original_provider(*, deadline_ns):
                 os.close(pidfd)
 
 
-def run_public_turn(*, deadline_ns):
-    """Actual B2/B3/R3 fixed public turn; return only committed local result.
+def run_public_turn(*, deadline_ns, control_fd=None, original_token=None):
+    """Use Spirit's original credentialed client, never a substitute grant.
 
-    Spirit owns RealLocalTrialHost admission at its existing hooks. The
-    current integrated main refuses there; do not replace it with a mock
-    in a native execution. No result publication or success from provider
-    metadata, local commit alone, or direct-process cleanup.
+    Supervisor must independently release the gated child before calling
+    this fixed payload and issue the matching one-use original admission.
+    Without its exact channel this path refuses before launching Ollama.
+    Returned local result remains provisional pending outer retirement.
     """
+    require(type(control_fd) is int and control_fd > 2
+            and type(original_token) is str, "NATIVE_ADMISSION_HOLD")
+    with socket.socket(fileno=control_fd) as control:
+        admission = HostedOriginalAdmission(control=control,
+            original_token=original_token, owner_deadline_ns=deadline_ns)
+        try:
+            return _run_admitted_turn(deadline_ns=deadline_ns, admission=admission)
+        finally:
+            admission.close()
+
+
+def _run_admitted_turn(*, deadline_ns, admission):
     with original_provider(deadline_ns=deadline_ns) as provider:
         host = RealLocalTrialHost(endpoint=ENDPOINT,
-                                  owner_lifetime_deadline_ns=deadline_ns)
+                                  owner_lifetime_deadline_ns=deadline_ns,
+                                  hosted_admission=admission)
         try:
             host.stage_submission(MODEL, PROMPT)
             host.submit(PROMPT)

@@ -55,10 +55,37 @@ class ProviderTests(unittest.TestCase):
             proc.wait.assert_called_once()
 
     def test_real_native_host_hold_preserved(self):
-        from contextlib import contextmanager
-        @contextmanager
-        def fixture(**kwargs):
-            yield MagicMock()
-        with patch.object(p, "original_provider", fixture):
+        with patch.object(p, "original_provider") as launch:
             with self.assertRaisesRegex(ValueError, "NATIVE_ADMISSION_HOLD"):
                 p.run_public_turn(deadline_ns=time.monotonic_ns()+50*10**9)
+            launch.assert_not_called()
+
+    def test_rejected_original_channel_never_starts_provider(self):
+        import socket
+        first, second = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with first, second, patch.object(p, "original_provider") as launch:
+            # No passcred and no independently dropped credentials: actual
+            # Spirit constructor refuses before provider startup.
+            fd = first.detach()
+            with self.assertRaisesRegex(ValueError, "HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                p.run_public_turn(deadline_ns=time.monotonic_ns()+50*10**9,
+                                  control_fd=fd, original_token="a"*32)
+            launch.assert_not_called()
+
+    def test_existing_host_receives_same_original_admission_and_deadline(self):
+        deadline = time.monotonic_ns()+50*10**9
+        admission = MagicMock()
+        provider = MagicMock()
+        provider.poll.return_value = None
+        with patch.object(p, "original_provider") as launch, patch.object(
+                p, "RealLocalTrialHost") as factory:
+            launch.return_value.__enter__.return_value = provider
+            host = factory.return_value
+            host.stage_submission.side_effect = ValueError("fixture refusal")
+            with self.assertRaisesRegex(ValueError, "fixture refusal"):
+                p._run_admitted_turn(deadline_ns=deadline, admission=admission)
+            factory.assert_called_once_with(endpoint=p.ENDPOINT,
+                owner_lifetime_deadline_ns=deadline, hosted_admission=admission)
+            host.stage_submission.assert_called_once_with(p.MODEL, p.PROMPT)
+            host.submit.assert_not_called()
+            host.close.assert_called_once()

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
+      - 'tests/forest/first_light_supervisor_r17.py'
+      - 'tests/forest/test_first_light_supervisor_r17.py'
       - 'scripts/forest/first_light_trial_host.py'
       - 'tests/forest/test_first_light_trial_host.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
@@ -21,6 +23,8 @@ on:
       - main
     paths:
       - 'tests/forest/h14d_runtime_sequence.py'
+      - 'tests/forest/first_light_supervisor_r17.py'
+      - 'tests/forest/test_first_light_supervisor_r17.py'
       - 'scripts/forest/first_light_trial_host.py'
       - 'tests/forest/test_first_light_trial_host.py'
       - 'tests/forest/h14d_runtime_gate_r13.py'
@@ -73,3 +77,6 @@ jobs:
 
       - name: Original Spirit admission client and B2/B3 hooks (no native POST)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_trial_host.py' -v
+
+      - name: Original supervisor admission exchange (no grant or provider)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_supervisor_r17.py' -v

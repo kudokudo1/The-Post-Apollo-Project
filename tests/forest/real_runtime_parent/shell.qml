@@ -41,7 +41,12 @@ ShellRoot {
         onFinished: {
             if (!witness.failed && witness.sawHeld && witness.observedCount === 1
                     && reaped && !ready && outcome === "CLOSED"
-                    && controller.state().phase === "REAPED" && !start()) {
+                    && controller.state().phase === "REAPED"
+                    && retirementReceipt !== null && retirementReceipt.epoch === 1
+                    && retirementReceipt.correlation === null
+                    && retirementReceipt.submission === "HELD"
+                    && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
+                    && retirementReceipt.nextTurnAllowed === false && !start()) {
                 console.info("CHERRY_RUNTIME_PROCESS_PASS held actual child reaped");
             } else if (!witness.failed) witness.fail("exit evidence");
             Qt.quit();

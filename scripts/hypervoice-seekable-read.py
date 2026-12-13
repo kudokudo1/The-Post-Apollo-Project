@@ -10,6 +10,7 @@ import contextlib
 import ctypes
 import fcntl
 import io
+import importlib.util
 import json
 import math
 import os
@@ -80,15 +81,19 @@ def checked_text(text):
     return text.encode("utf-8")
 
 
-def synthesize_espeak(text, executable):
-    """Capture actual local synthesizer output; bound bytes DURING collection."""
+class Unavailable(RuntimeError):
+    pass
+
+
+def capture_synthesis(text, argv):
+    """Capture a fixed original synthesizer; bound bytes DURING collection."""
     raw = checked_text(text)
     fd = os.memfd_create("hypervoice-text", os.MFD_CLOEXEC)
     try:
         with os.fdopen(os.dup(fd), "wb") as stream:
             stream.write(raw)
         os.lseek(fd, 0, os.SEEK_SET)
-        with original_child([executable, "--stdout", "--stdin"], stdin=fd,
+        with original_child(argv, stdin=fd,
                             stdout=subprocess.PIPE) as child:
             deadline = time.monotonic() + SYNTH_SECONDS
             data = bytearray()
@@ -102,7 +107,10 @@ def synthesize_espeak(text, executable):
                 data.extend(block)
                 if len(data) > MAX_PCM + 4096:
                     raise ValueError("audio size")
-            if child.wait(timeout=max(0.01, deadline-time.monotonic())) != 0:
+            code = child.wait(timeout=max(0.01, deadline-time.monotonic()))
+            if code == 69:
+                raise Unavailable("synthesizer unavailable")
+            if code != 0:
                 raise RuntimeError("synthesis failed")
         # eSpeak uses a streaming WAV header; normalize to the observed frames.
         with wave.open(io.BytesIO(data), "rb") as audio:
@@ -115,6 +123,74 @@ def synthesize_espeak(text, executable):
         return pcm, rate
     finally:
         os.close(fd)
+
+
+def synthesize_espeak(text, executable):
+    if not executable:
+        raise Unavailable("eSpeak unavailable")
+    return capture_synthesis(text, [executable, "--stdout", "--stdin"])
+
+
+def piper_installation():
+    lab = Path.home() / ".local/share/cherry-lab"
+    model = lab / "fortune-en-multi.onnx"
+    python = lab / ".venv/bin/python"
+    if not (python.is_file() and os.access(python, os.X_OK)
+            and model.is_file() and Path(str(model) + ".json").is_file()):
+        raise Unavailable("Piper unavailable")
+    return python, model
+
+
+def collect_piper_pcm(text, voice, config, segments):
+    """Retain one consistent PCM timeline, never play chunks during synthesis."""
+    checked_text(text)
+    data = bytearray()
+    rate = None
+    for part in segments(text):
+        for chunk in voice.synthesize(part, syn_config=config):
+            pcm = chunk.audio_int16_bytes
+            current_rate = chunk.sample_rate
+            if (type(current_rate) is not int or not 8000 <= current_rate <= 48000
+                    or chunk.sample_channels != 1 or chunk.sample_width != 2
+                    or not isinstance(pcm, bytes) or not pcm or len(pcm) % 2
+                    or (rate is not None and rate != current_rate)
+                    or len(data) + len(pcm) > MAX_PCM):
+                raise ValueError("Piper audio format or size")
+            rate = current_rate
+            data.extend(pcm)
+    if not data:
+        raise ValueError("empty Piper audio")
+    return data, rate
+
+
+def piper_synthesis_worker():
+    """Run only in the existing local Piper environment, under parent custody."""
+    _, model = piper_installation()
+    text = sys.stdin.buffer.read(MAX_TEXT * 4 + 1).decode("utf-8")
+    checked_text(text)
+    # Use the same existing loader, model and segmentation as the direct reader.
+    helper = Path(__file__).with_name("hypervoice-piper-read.py")
+    spec = importlib.util.spec_from_file_location("hypervoice_existing_piper", helper)
+    adapter = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stdout(sys.stderr):
+        spec.loader.exec_module(adapter)
+        loaded = adapter.load_voice(model)
+        if loaded is None:
+            raise Unavailable("Piper unavailable")
+        pcm, rate = collect_piper_pcm(text, *loaded, adapter.segments)
+    # stdout is private binary transport to the original owner, not a log.
+    with wave.open(sys.stdout.buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(pcm)
+    return 0
+
+
+def synthesize_piper(text):
+    python, _ = piper_installation()
+    return capture_synthesis(text, [str(python), "-B", str(Path(__file__).resolve()),
+                                    "--piper-synthesis"])
 
 
 @contextlib.contextmanager
@@ -280,13 +356,20 @@ def emit(event, seq, **fields):
                      separators=(",", ":"), allow_nan=False), flush=True)
 
 
-def session(espeak, mpv):
+def session(mpv):
     pending = bytearray()
     first = read_frame(pending, time.monotonic()+IDLE_SECONDS)
-    if (type(first) is not dict or set(first) != {"op", "seq", "text"}
+    if (type(first) is not dict or set(first) not in
+            ({"op", "seq", "text"}, {"op", "seq", "text", "engine"})
             or first["op"] != "LOAD" or type(first["seq"]) is not int or first["seq"] != 1):
         return 65
-    pcm, rate = synthesize_espeak(first["text"], espeak)
+    engine = first.get("engine", "espeak")
+    if engine == "espeak":
+        pcm, rate = synthesize_espeak(first["text"], shutil.which("espeak-ng"))
+    elif engine == "piper":
+        pcm, rate = synthesize_piper(first["text"])
+    else:
+        return 65
     del first
     deadline = time.monotonic()+SESSION_SECONDS
     with retained_wave(pcm, rate) as fd:
@@ -321,20 +404,24 @@ def main():
         parent_guard(int(sys.argv[2]))
         signal.pthread_sigmask(signal.SIG_UNBLOCK, SIGNALS)
         os.execv(sys.argv[3], sys.argv[3:])
-    if sys.argv[1:] != ["--session"]:
+    if sys.argv[1:] not in (["--session"], ["--piper-synthesis"]):
         return 64
     parent_guard(os.getppid())
     signal.signal(signal.SIGTERM, stop_handler)
     signal.signal(signal.SIGINT, stop_handler)
-    espeak, mpv = shutil.which("espeak-ng"), shutil.which("mpv")
-    if not espeak or not mpv:
+    if sys.argv[1:] == ["--piper-synthesis"]:
+        return piper_synthesis_worker()
+    mpv = shutil.which("mpv")
+    if not mpv:
         return 69
-    return session(espeak, mpv)
+    return session(mpv)
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except Unavailable:
+        sys.exit(69)
     except (ValueError, UnicodeError, RecursionError):
         sys.exit(65)
     except Exception:

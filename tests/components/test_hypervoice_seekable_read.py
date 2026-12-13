@@ -6,6 +6,8 @@ from pathlib import Path
 import shutil
 import time
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("seekable", ROOT/"scripts/hypervoice-seekable-read.py")
@@ -46,6 +48,40 @@ class Seekable(unittest.TestCase):
             self.assertEqual(player.channel.fileno(), -1)
         with self.assertRaises(OSError):
             os.fstat(fd)
+
+    def test_piper_segments_share_one_exact_timeline(self):
+        chunks = [SimpleNamespace(audio_int16_bytes=b"\x01\x00\x02\x00",
+                    sample_rate=22050, sample_channels=1, sample_width=2),
+                  SimpleNamespace(audio_int16_bytes=b"\x03\x00",
+                    sample_rate=22050, sample_channels=1, sample_width=2)]
+        calls = []
+        def synthesize(part, syn_config):
+            calls.append((part, syn_config))
+            return iter([chunks[len(calls)-1]])
+        voice = SimpleNamespace(synthesize=synthesize)
+        config = object()
+        pcm, rate = reader.collect_piper_pcm("first second", voice, config,
+                                              lambda _: ["first ", "second"])
+        self.assertEqual(bytes(pcm), b"\x01\x00\x02\x00\x03\x00")
+        self.assertEqual(rate, 22050)
+        self.assertEqual(calls, [("first ", config), ("second", config)])
+        chunks[1].sample_rate = 16000
+        calls.clear()
+        with self.assertRaises(ValueError):
+            reader.collect_piper_pcm("first second", voice, config,
+                                     lambda _: ["first ", "second"])
+        chunks[1].sample_rate = 22050
+        calls.clear()
+        with patch.object(reader, "MAX_PCM", 4), self.assertRaises(ValueError):
+            reader.collect_piper_pcm("first second", voice, config,
+                                     lambda _: ["first ", "second"])
+
+    def test_piper_missing_local_installation_refuses(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as home, patch.object(reader.Path, "home",
+                                                         return_value=Path(home)):
+            with self.assertRaises(reader.Unavailable):
+                reader.synthesize_piper("local phrase")
 
     def test_invalid_input_and_audio(self):
         for value in ("", " ", "x"*4097, "x\0y"):

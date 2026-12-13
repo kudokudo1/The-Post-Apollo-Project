@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/hypervoice-seekable-read.py'
+      - 'scripts/hypervoice-piper-read.py'
       - 'tests/components/test_hypervoice_seekable_read.py'
       - '.github/workflows/hypervoice-seekable-read.yml'
 permissions:

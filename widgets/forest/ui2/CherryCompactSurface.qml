@@ -16,6 +16,15 @@ Item {
     property double chatRevision: 0
     property double voiceRevision: 0
     property alias conversationClient: conversation
+    property alias historyPanel: history
+    property var historyRecords: []
+    property var historyObservation: null
+    property var verifyHistoryObservation: null
+    property bool historyObservationCurrent: false
+    signal historyConversationRequested(var observation, string sessionId, double revision)
+    function retireHistoryObservation() {
+        historyObservationCurrent=false;historyObservation=null;historyRecords=[];
+    }
     property bool inputReady: false
     property var viewLease: null
     property var allowedActions: []
@@ -106,8 +115,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();}
-    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(surface!=="HISTORY")retireHistoryObservation();}
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -225,12 +234,23 @@ Item {
                 Layout.fillHeight:true
                 visible:root.surface==="CHAT"
             }
+            CherryHistoryPanel {
+                id:history
+                Layout.fillWidth:true
+                Layout.fillHeight:true
+                visible:root.surface==="HISTORY"
+                treeKey:"CHERRY"
+                records:root.historyRecords
+                observation:root.historyObservation
+                observationCurrent:root.historyObservationCurrent
+                verifyObservation:root.verifyHistoryObservation
+                onConversationRequested:(o,id,revision)=>root.historyConversationRequested(o,id,revision)
+            }
             Shared.GohuText {
                 Layout.fillWidth:true
                 Layout.fillHeight:true
-                visible:root.surface!=="CHAT"
-                text:root.surface==="VOICE"?"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE"
-                    :root.surface==="HISTORY"?"SHARED HISTORY // HELD":"PREFERENCES // HELD"
+                visible:root.surface==="VOICE"||root.surface==="SETTINGS"
+                text:root.surface==="VOICE"?"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE":"PREFERENCES // HELD"
                 color:Shared.Colors.cyan
                 wrapMode:Text.WordWrap
             }

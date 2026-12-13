@@ -244,6 +244,31 @@ ShellRoot {
         cherry.selectSurface("CHAT");
         test.check(cherry.visibleAttachments.length===1&&cherry.visibleAttachments[0].label==="fixture.txt",
             "CHAT selection retained on surface switch");
+        const observation=Object.freeze({id:"held-history"});
+        let historyRequests=0;
+        cherry.historyConversationRequested.connect((o,id,rev)=>{
+            test.check(o===observation&&id==="history-fixture"&&rev===2,"exact history selection forwarded");
+            historyRequests++;
+        });
+        cherry.selectSurface("HISTORY");
+        test.check(cherry.historyPanel.visible&&cherry.historyPanel.matchingSessions.length===0,
+            "actual HISTORY rail mounts default held");
+        cherry.historyRecords=[{session_id:"history-fixture",tree_key:"CHERRY",title:"Fixture conversation",
+            state:"OPEN",revision:2,created_at_ms:1,updated_at_ms:2}];
+        cherry.verifyHistoryObservation=(o,k)=>o===observation&&k==="CHERRY";
+        cherry.historyObservation=observation;cherry.historyObservationCurrent=true;
+        test.check(cherry.historyPanel.matchingSessions.length===1&&
+            cherry.historyPanel.requestOpen("history-fixture",2)&&historyRequests===1,
+            "mounted history uses owner observation and exact session intent");
+        test.check(!cherry.request("SEND",token,"HISTORY")&&actions.length===2,
+            "history selection does not dispatch");
+        cherry.selectSurface("CHAT");
+        test.check(!cherry.historyPanel.visible&&cherry.historyRecords.length===0&&!cherry.historyObservation&&
+            cherry.chatDraft==="prefix conversation draft","history retirement preserves original chat draft");
+        cherry.selectSurface("HISTORY");
+        test.check(cherry.historyPanel.matchingSessions.length===0&&!cherry.historyPanel.requestOpen("history-fixture",2),
+            "reopen requires fresh history observation");
+        cherry.selectSurface("CHAT");
         cherry.inputReady=false;cherry.viewLease=null;
         test.check(cherry.visibleAttachments.length===0,"lost lease clears unresolved selections");
         test.check(!cherry.request("SEND",token,"CHAT"),"held controls refuse");

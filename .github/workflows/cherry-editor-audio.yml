@@ -6,6 +6,9 @@ on:
       - 'services/speech/HyperVoice*.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
+      - 'widgets/forest/ui2/CherryHistoryPanel.qml'
+      - 'widgets/ForestChatList.qml'
+      - 'widgets/ForestChatSessionPolicy.js'
       - 'widgets/forest/ui2/CherryInputDraft.js'
       - 'widgets/forest/ui2/SharedConversation*.js'
       - 'widgets/forest/ui2/SharedConversationClient.qml'
@@ -45,8 +48,8 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech"
-          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
-          cp widgets/ForestLocalRequestOwner.js "$config/widgets/"
+          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
+          cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
           cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
           printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
           cp services/speech/{HyperVoiceInputService.qml,HyperVoiceSession.qml,HyperVoiceInteraction.js,HyperVoiceViewBinding.qml,HyperVoiceManualModes.qml,HyperVoiceModeCoordinator.qml,HyperVoiceSurfaceBinding.qml} "$config/services/speech/"

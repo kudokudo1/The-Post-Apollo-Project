@@ -82,6 +82,22 @@ Scope {
         if (text!==boundView.currentText()) return false;
         return boundCoordinator.routeSurface(boundOwner,lease,sessionId,surface,action,text,true);
     }
+    // UI may request an ephemeral snapshot only through the current owner.
+    // No canonical history or editor write occurs until explicit INSERT.
+    function reviewTranscript(capture) {
+        if (!capture || capture.lease!==boundLease || !boundView
+                || boundView.currentCapture(capture)!==true
+                || !permitted(capture.surface,capture.revision,"REVIEW_TRANSCRIPT")) return null;
+        return boundCoordinator.reviewSurfaceTranscript(boundOwner,boundLease,sessionId,capture.surface,true);
+    }
+    function changeTranscript(capture,ref,action,text) {
+        if (["EDIT_TRANSCRIPT","CLEAR_TRANSCRIPT"].indexOf(action)<0
+                || !capture || capture.lease!==boundLease || !boundView
+                || boundView.currentCapture(capture)!==true
+                || !permitted(capture.surface,capture.revision,action)) return false;
+        return boundCoordinator.changeSurfaceTranscript(boundOwner,boundLease,sessionId,
+            capture.surface,ref,action,text,true);
+    }
     function insert(capture) {
         if (!capture || capture.lease!==boundLease || !boundView
                 || boundView.currentCapture(capture)!==true

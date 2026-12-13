@@ -5,13 +5,13 @@ const hello={protocol:1,ownerId:"b".repeat(32),sessionId:null,admission:"HOLD",n
 function fixture(autoHello=true){
     const sent=[],events=[];let retired=0,t=0;
     const names=["identified","observed","submissionFinished","attachmentFinished","snapshotReceived","cancellationFinished","stopFinished","fault"];
-    const c=ctx.createController({write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])));
+    const c=ctx.createController({monotonicNow:()=>t,write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])));
     c.start(0);
     function reply(result){const raw=JSON.stringify({seq:sent.at(-1).seq,result})+"\n";return c.receive(raw);}
     if(autoHello){assert.equal(sent.at(-1).op,"HELLO");assert.equal(reply(hello),true);}
     function tick(ms=25){return c.tick(t+=ms);}
     function begin(){assert.equal(c.observe(1),"PENDING");assert.equal(reply(true),true);assert.equal(c.submit("model","draft",1),"PENDING");assert.equal(reply("PENDING"),true);}
-    return {c,sent,events,reply,tick,begin,retired:()=>retired};
+    return {c,sent,events,reply,tick,begin,elapse:ms=>{t+=ms;},retired:()=>retired};
 }
 const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
 {
@@ -236,4 +236,35 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
         assert.equal(f.retired(),0);
     }
 }
-console.log("24 Runtime parent controller cases PASS");
+{
+    // A valid HELLO arriving after its deadline cannot win against a
+    // delayed scheduler tick.
+    const f=fixture(false);f.elapse(5000);
+    assert.equal(f.reply(hello),false);assert.equal(f.retired(),1);
+    assert.equal(f.c.ownerIdentity(),null);
+}
+{
+    // A fragment received in time cannot renew the original frame deadline.
+    const f=fixture();f.c.observe(1);f.elapse(4999);
+    assert.equal(f.c.receive('{"seq":2,'),true);f.elapse(1);
+    assert.equal(f.c.receive('"result":true}\n'),false);
+    assert.equal(f.events.some(e=>e[0]==="observed"),false);
+}
+{
+    // Send timestamp must be sampled at actual command issue, not last tick.
+    const f=fixture();f.elapse(4000);f.c.observe(1);f.elapse(4999);
+    assert.equal(f.reply(true),true);assert.equal(f.c.state().phase,"READY");
+}
+{
+    // No command may be issued after the absolute lifetime without a tick.
+    const f=fixture();f.elapse(180000);const count=f.sent.length;
+    assert.equal(f.c.observe(1),"UNKNOWN_HOLD");
+    assert.equal(f.sent.length,count);assert.equal(f.retired(),1);
+}
+{
+    // Clean exit cannot create a receipt after the absolute lifetime.
+    const f=fixture();f.c.end();f.tick();f.reply("UNKNOWN_HOLD");
+    f.elapse(180000);assert.equal(f.c.exit(0,true),false);
+    assert.equal(f.c.retirement(),null);
+}
+console.log("29 Runtime parent controller cases PASS");

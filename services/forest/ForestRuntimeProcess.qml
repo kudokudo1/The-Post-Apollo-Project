@@ -52,6 +52,7 @@ Item {
         outcome = "STARTING";
         lifetime.restartMs();
         controller = Parent.createController({
+            monotonicNow: function() { return lifetime.elapsedMs(); },
             write: function(raw) {
                 if (!root.currentProcess()) return false;
                 worker.write(raw);

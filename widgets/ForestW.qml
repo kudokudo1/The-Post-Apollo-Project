@@ -1273,59 +1273,20 @@ PanelWindow {
                             function onCommittedChanged() { modelFormRow.invalidateGestures(); }
                         }
                     }
-                    Column {
+                    ForestModelEquipmentSlots {
                         anchors.top: modelFormRow.bottom
                         anchors.topMargin: 1
                         anchors.left: modelFormRow.left
                         anchors.right: modelFormRow.right
                         visible: modelEquipmentPanel.height >= 62
-                        spacing: 1
-                        Repeater {
-                            model: ["small", "big"]
-                            delegate: Item {
-                                required property string modelData
-                                width: modelFormRow.width
-                                height: 18
-                                readonly property string assignedName: root.selectedEquipment
-                                    ? String(root.selectedEquipment[modelData] || "") : ""
-                                GohuText {
-                                    anchors.left: parent.left
-                                    anchors.right: clearEquipmentButton.left
-                                    anchors.rightMargin: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: parent.modelData.toUpperCase() + " // " +
-                                        ModelFormPolicy.slotLabel(root.selectedEquipment, parent.modelData,
-                                            localInventory.status, localInventory.models)
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    font.pixelSize: 9
-                                    color: parent.assignedName ? Colors.cyan : Colors.orange
-                                }
-                                Rectangle {
-                                    id: clearEquipmentButton
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 19
-                                    height: 16
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: parent.assignedName ? Colors.red : Colors.dark
-                                    Accessible.name: "Clear " + parent.modelData + " model slot"
-                                    GohuText {
-                                        anchors.centerIn: parent
-                                        text: "×"
-                                        color: parent.parent.assignedName ? Colors.red : Colors.dark
-                                        font.pixelSize: 10
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: clearEquipmentButton.parent.assignedName !== ""
-                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onClicked: root.clearLocalModel(clearEquipmentButton.parent.modelData)
-                                    }
-                                }
-                            }
-                        }
+                        equipment: root.selectedEquipment
+                        smallLabel: ModelFormPolicy.slotLabel(root.selectedEquipment, "small",
+                            localInventory.status, localInventory.models)
+                        bigLabel: ModelFormPolicy.slotLabel(root.selectedEquipment, "big",
+                            localInventory.status, localInventory.models)
+                        clearOffered: true
+                        clearEnabled: root.menuOpen && root.modelPopupOpen && !preferenceStore.busy
+                        onClearRequested: slot => root.clearLocalModel(slot)
                     }
                 }
 

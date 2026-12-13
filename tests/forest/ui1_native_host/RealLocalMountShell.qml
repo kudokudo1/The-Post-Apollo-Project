@@ -49,6 +49,8 @@ ShellRoot {
         signal attachmentFinished(double epoch, var correlation, bool acknowledged)
         signal snapshotReceived(double epoch, var correlation, var snapshot)
         signal cancellationFinished(double epoch, var result)
+        signal stopFinished(double epoch, var correlation, bool stopped)
+        signal fault(double epoch, var correlation)
         function observe(v) {
             epoch = v === null ? 0 : v;
             if (v === null) return true;
@@ -72,7 +74,12 @@ ShellRoot {
             Qt.callLater(function() { controlHost.attachmentFinished(original,c,true); });
             return "PENDING";
         }
-        function stop(c) { stops++; return c === correlation; }
+        function stop(c) {
+            stops++;
+            const original = epoch;
+            Qt.callLater(function() { controlHost.stopFinished(original,c,c === controlHost.correlation); });
+            return "PENDING";
+        }
         function withdraw(c) { withdrawals++; return c === correlation; }
     }
     Widgets.ForestW { id: forest; menuOpen: true }

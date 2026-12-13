@@ -139,6 +139,15 @@ PanelWindow {
             root.localRequestOwner.cancellationFinished(target,epoch,result);
             root.publishLocalRequestState();
         }
+        function onStopFinished(epoch,correlation,stopped) {
+            root.localRequestOwner.stopFinished(target,epoch,correlation,stopped);
+            root.publishLocalRequestState();
+        }
+        function onFault(epoch,correlation) {
+            if (root.localRequestOwner.fault(target,epoch,correlation))
+                root.localPendingDraft = null;
+            root.publishLocalRequestState();
+        }
     }
     // Adapter supplies original epoch and canonical correlation object.
     // No packet establishes the current view or native admission.

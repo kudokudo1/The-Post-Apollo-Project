@@ -231,4 +231,47 @@ for (const result of ["HELD", "REFUSED"]) {
     assert.equal(owner.submissionFinished(host,1,"UNKNOWN_HOLD"),false);
     assert.equal(owner.state().status,"HELD");
 }
-console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 18");
+{
+    const {owner,host,presentation,correlation,calls}=setup();
+    owner.observe(host,1,"granite",presentation);
+    owner.submit("granite","hello",1);
+    host.stop=()=> "PENDING";
+    assert.equal(owner.stop(),true);
+    assert.equal(owner.stopFinished({},1,correlation,false),false);
+    assert.equal(owner.stopFinished(host,2,correlation,false),false);
+    assert.equal(owner.stopFinished(host,1,{},false),false);
+    assert.equal(owner.stopFinished(host,1,correlation,true),true);
+    assert.equal(owner.state().status,"STOP_REQUESTED");
+    assert.equal(owner.stopFinished(host,1,correlation,false),false);
+    assert.equal(owner.state().status,"UNKNOWN_HOLD");
+    assert.equal(owner.state().canStop,false);
+    assert.equal(owner.receive(1,correlation,{terminal:true}),true);
+    assert.equal(owner.state().status,"LOCAL_COMMITTED");
+}
+{
+    const {owner,host,presentation,correlation,calls}=setup();
+    host.attach=()=> "PENDING";
+    owner.observe(host,1,"granite",presentation);
+    owner.submit("granite","hello",1);
+    assert.equal(owner.fault(host,1,{}),false);
+    assert.equal(owner.fault(host,1,correlation),true);
+    assert.equal(owner.state().status,"UNKNOWN_HOLD");
+    assert.equal(owner.state().canSubmit,false);
+    assert.equal(owner.state().canStop,false);
+    assert.equal(owner.attachmentFinished(host,1,correlation,true),false);
+    assert.equal(owner.receive(1,correlation,{}),false);
+    assert.equal(calls.find(c=>c[0]==="clear")[1],1);
+}
+{
+    const {owner,host,presentation}=setup();
+    host.submit=()=> "PENDING";
+    owner.observe(host,1,"granite",presentation);
+    owner.submit("granite","hello",1);
+    assert.equal(owner.fault(host,2,null),false);
+    assert.equal(owner.fault(host,1,null),true);
+    assert.equal(owner.state().status,"UNKNOWN_HOLD");
+    assert.equal(owner.state().canStop,false);
+    assert.equal(owner.submissionFinished(host,1,"HELD"),false);
+    assert.equal(owner.state().canSubmit,false);
+}
+console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 21");

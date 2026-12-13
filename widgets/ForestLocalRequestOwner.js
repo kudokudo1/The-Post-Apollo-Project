@@ -223,6 +223,33 @@ function createLocalRequestOwner() {
             return false;
         } catch (_) { if (active === original) status = "UNKNOWN_HOLD"; return false; }
     }
+    // Transport loss is not a terminal provider receipt. Fence the original
+    // display and disable all controls without rearming this view.
+    function fault(host, epoch, correlation) {
+        if (!matchesView(host,epoch)) return false;
+        const original = active;
+        if (original && original.correlation !== correlation) return false;
+        if (!original && correlation !== null) return false;
+        const a = attempt;
+        attempt = null;
+        if (a) a.cancelled = true;
+        active = null;
+        current.used = true;
+        status = "UNKNOWN_HOLD";
+        if (original) {
+            try { original.presentation.withdraw(epoch); } catch (_) {}
+        }
+        return true;
+    }
+    function stopFinished(host, epoch, correlation, stopped) {
+        const original = active;
+        if (!matchesView(host,epoch) || !original || original.correlation !== correlation
+                || !original.stopRequested || original.terminal)
+            return false;
+        // ACK only acknowledges original STOP, not provider exit.
+        if (stopped !== true) status = "UNKNOWN_HOLD";
+        return stopped === true;
+    }
     function receive(epoch, correlation, snapshot) {
         const original = active;
         if (!original || !original.acknowledged || original.terminal || original.epoch !== epoch
@@ -269,5 +296,5 @@ function createLocalRequestOwner() {
                 || (!!active && !active.stopRequested && !active.terminal)};
     }
     return {observe,observed,submit,submissionFinished,attachmentFinished,
-        cancellationFinished,stop,receive,withdraw,state};
+        cancellationFinished,stop,stopFinished,fault,receive,withdraw,state};
 }

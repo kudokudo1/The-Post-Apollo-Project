@@ -252,6 +252,9 @@ ShellRoot {
                     console.info("CHERRY_DESKTOP_ENGINE_SELECTION_PASS");
                     preferenceEndpoint.cherryPreferenceObservation=fixture.preferenceSnapshot(0,["LOAD"]);
                     cherry.preferenceOwner=preferenceEndpoint;
+                    check(fixture.recipient.selectSurface("CHAT") && fixture.recipient.setModelPopup(true)
+                        && fixture.recipient.surface==="CHAT" && fixture.recipient.preferenceScope==="MODELS",
+                        "model popup independently mounted through actual HyperVoice owner");
                     check(fixture.recipient.settingsPanel.ready && !fixture.recipient.inputReady
                         && fixture.recipient.allowedActions.length===0,"settings observed without audio or chat grant");
                     const unloaded=fixture.recipient.settingsPanel.capture();
@@ -275,7 +278,10 @@ ShellRoot {
                     check(fixture.recipient.settingsPanel.ready
                         && !fixture.recipient.settingsPanel.request(fixture.recipient.settingsPanel.capture(),"SPOKEN_REPLIES",true),
                         "spoken reply persistence remains held");
-                    check(fixture.recipient.selectSurface("CHAT") && !fixture.recipient.settingsObservation
+                    const popupTicket=fixture.recipient.settingsPanel.capture();
+                    check(fixture.recipient.setModelPopup(false) && fixture.recipient.surface==="CHAT"
+                        && !fixture.recipient.settingsObservation
+                        && !fixture.recipient.settingsPanel.request(popupTicket,"FORM","BIG")
                         && !cherry.heldPreviewBound && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
                         "leaving settings retires ticket without touching conversation");
                     cherry.preferenceOwner=null;

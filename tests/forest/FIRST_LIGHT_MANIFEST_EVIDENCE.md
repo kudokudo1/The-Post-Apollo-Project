@@ -50,3 +50,76 @@ workflow executes only these synthetic tests. Actual pinned bytes are
 not available; no evidence of exact rejected field or manifest role
 structure yet. Future actual evidence adapter must be separately
 reviewed; no need to rerun original Stage 1 to learn the predicate.
+
+
+## December 13 // Historical predicate and upstream schema reconciliation
+
+Nurse #2161 comment 7670163621 permits public metadata/documentation
+and existing evidence reconciliation only. This supplement records that
+inspection, not a new retrieval grant or change to the strict parser.
+
+### Exact recovered historical evidence
+
+- Run 46039275672, job 140642552500, raw log: actual checked-out
+  revision a1b697191e939a3483028ac8c0ebdce9773b69e7, then
+  STAGE1_HOLD BLOB_DESCRIPTOR. The source at that revision,
+  tests/forest/first_light_stage1.py blob
+  56fc81d565f1df3d913d61d7270cf203609c39a5, combines five
+  predicates under that single refusal: object type, exact three-key
+  set, media-type string, digest string/format, and positive integer
+  size within MODEL_LIMIT. The raw manifest hash and top-level shape
+  checks precede that failure. Duplicate digest and aggregate/config
+  size have distinct subsequent refusal codes. The observed label
+  cannot identify a specific descriptor, field or failing value.
+- GitHub run artifact metadata for both spent runs 46027506290 and
+  46039275672 currently reports total_count=0. No preserved raw
+  manifest is available through those artifact lists. This does not
+  prove that no copy exists anywhere else.
+- Ollama's public model catalog continues to advertise granite3.3:2b
+  with short digest 07bd1f170855, approximately 1.5 GB, Q4_K_M,
+  and Granite model metadata:
+  https://ollama.com/library/granite3.3/tags
+  https://registry.ollama.com/library/granite3.3%3A2b
+  The displayed prefix and rounded size cannot reconstruct raw
+  manifest bytes or establish the full digest, descriptor layout,
+  executable identity, loaded model or memory demand.
+- Exact upstream release source v0.32.14, manifest/layer.go blob
+  9088a31876f22e00f8855557a3ab844875fa71ef, defines two additional
+  optional string members serialized as from and name when nonempty.
+  NewLayerFromLayer preserves the supplied from value. Status is
+  excluded from JSON. manifest/manifest.go blob
+  c0277e9a572cf6cbca414e4e94b6a07afd1d03bd uses the Layer type
+  for both config and layers, and serializes its Manifest as JSON.
+  https://github.com/ollama/ollama/blob/v0.32.14/manifest/layer.go
+  https://github.com/ollama/ollama/blob/v0.32.14/manifest/manifest.go
+
+### Result
+
+The historic strict key-set check and upstream optional-field schema
+are demonstrably different. A descriptor with either optional key
+would fail the old exact-key predicate even if the other required
+fields were valid. This is a concrete compatibility hypothesis,
+not a demonstrated cause of the historical granite3.3:2b failure.
+The current offline classifier already separates optional metadata
+kinds from unknown keys without changing acceptance. Do not change
+the parser to accept from/name on this hypothesis alone; do not use
+either field as a path, URL, artifact locator or authority.
+
+### Smallest remaining diagnostic, proposed only
+
+Reuse the existing offline classifier with an already-held exact
+pinned public manifest if a separately authorized custodian can
+provide one. If no such copy exists, the previously documented
+single metadata-only GET proposal is the minimum additional evidence
+operation, subject to separate exact review; it must not fetch blobs,
+the archive or any redirect, persist artifacts, or launch a provider.
+Do not infer permission for this operation from the present
+documentation/reconciliation scope. A hash mismatch remains HOLD,
+not a reason to update the pin. A matching report identifies the
+original failed predicate for a narrow subsequent policy review.
+Even a clean report does not qualify the runner, effective device
+controls, actual resource demand, native dispatch or settlement.
+
+No eligible native route established, no staging retry, no artifact
+acquisition, no host probe, no executable change. The existing
+Stage1b parser and metadata-only classifier remain unchanged.

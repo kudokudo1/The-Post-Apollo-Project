@@ -1,0 +1,116 @@
+import QtQuick
+import Quickshell
+
+// Held mounting seam for the existing Cherry presentation and coordinator.
+// No physical services, conversation owner, transport or grant created here.
+// The host owns input lease mutation, verified reply resolution and original
+// submit/cancel/settlement routing. A surface is not an admission authority.
+Scope {
+    id: root
+    property var coordinator: null
+    property var surfaceView: null
+    property var boundCoordinator: null
+    property var boundView: null
+    property var boundOwner: null
+    property var boundLease: null
+    property string sessionId: ""
+    property var verifier: null
+    property var replyResolver: null
+    property bool checking: false
+    property bool lastAccepted: false
+    readonly property bool bound: boundOwner!==null
+
+    function bind(owner,lease,session,verify,resolve) {
+        if (bound || checking || !coordinator || coordinator.occupied || coordinator.held
+                || !surfaceView || !surfaceView.visible || !surfaceView.inputReady
+                || !owner || typeof owner!=="object" || !lease || typeof lease!=="object"
+                || surfaceView.viewLease!==lease || typeof session!=="string"
+                || !session.trim() || session.length>256 || session.indexOf("\u0000")>=0
+                || typeof verify!=="function") return false;
+        boundCoordinator=coordinator; boundView=surfaceView; boundOwner=owner;
+        boundLease=lease; sessionId=session; verifier=verify; replyResolver=resolve;
+        if (!permitted(boundView.surface,boundView.currentRevision(),"BIND")) {
+            unbind(); return false;
+        }
+        return true;
+    }
+    function matches(surface,revision) {
+        return bound && boundCoordinator===coordinator && boundView===surfaceView
+            && !!boundView && boundView.visible && boundView.inputReady
+            && boundView.viewLease===boundLease && boundView.surface===surface
+            && ["CHAT","VOICE"].indexOf(surface)>=0
+            && Number.isSafeInteger(revision) && revision===boundView.currentRevision();
+    }
+    function permitted(surface,revision,action) {
+        if (checking || !matches(surface,revision)) return false;
+        const o=boundOwner, l=boundLease, v=boundView, c=boundCoordinator, s=sessionId;
+        checking=true;
+        let ok=false;
+        try { ok=verifier(o,l,s,v,surface,revision,action)===true; }
+        catch (_) { ok=false; }
+        finally { checking=false; }
+        return ok && boundOwner===o && boundLease===l && boundView===v
+            && boundCoordinator===c && sessionId===s && matches(surface,revision);
+    }
+    function route(lease,surface,action,text,revision) {
+        if (lease!==boundLease || ["MIC","READ","TALK","STOP_AUDIO"].indexOf(action)<0
+                || !permitted(surface,revision,action)) return false;
+        if (text!==boundView.currentText()) return false;
+        return boundCoordinator.routeSurface(boundOwner,lease,sessionId,surface,action,text,true);
+    }
+    function insert(capture) {
+        if (!capture || capture.lease!==boundLease
+                || !permitted(capture.surface,capture.revision,"INSERT_TRANSCRIPT")) return false;
+        return boundCoordinator.insertSurfaceTranscript(boundOwner,boundLease,sessionId,
+            capture.surface,capture,function(c,text) {
+                return root.permitted(c.surface,c.revision,"INSERT_TRANSCRIPT")
+                    && root.boundView.applyInput(c,text);
+            },true);
+    }
+    function speakReply(replyRef,revision) {
+        if (!permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
+        const o=boundOwner, l=boundLease, s=sessionId, resolve=replyResolver;
+        return boundCoordinator.speakCommittedReply(o,l,s,replyRef,function(ref,owner,lease,session) {
+            if(owner!==o || lease!==l || session!==s
+                    || !root.permitted("CHAT",revision,"SPEAK_REPLY")) return null;
+            const text=resolve(ref,owner,lease,session);
+            return root.permitted("CHAT",revision,"SPEAK_REPLY") ? text : null;
+        },true);
+    }
+    function leave(lease,surface) {
+        if (!bound || lease!==boundLease || !boundCoordinator) return false;
+        if (!boundCoordinator.occupied) return true;
+        if (boundCoordinator.owner!==boundOwner || boundCoordinator.lease!==boundLease) return false;
+        if (boundCoordinator.revoking) return true;
+        return boundCoordinator.leaveSurface(boundOwner,boundLease,surface);
+    }
+    function unbind() {
+        if (!bound) return false;
+        const c=boundCoordinator, o=boundOwner, l=boundLease;
+        // Fence the visible view before invoking retirement. Original owner
+        // still receives its correlation through the coordinator, not here.
+        boundOwner=null; boundLease=null; boundCoordinator=null; boundView=null;
+        verifier=null; replyResolver=null; sessionId=""; lastAccepted=false;
+        if (!c || !c.occupied || c.revoking) return true;
+        if (c.owner!==o || c.lease!==l) return false;
+        return c.leaveSurface(o,l,c.surfaceScope);
+    }
+    onCoordinatorChanged: if (bound && coordinator!==boundCoordinator) unbind()
+    onSurfaceViewChanged: if (bound && surfaceView!==boundView) unbind()
+    Connections {
+        target: root.boundView
+        function onGestureRequested(lease,surface,action,text,revision) {
+            root.lastAccepted=root.route(lease,surface,action,text,revision);
+        }
+        function onSurfaceLeaving(lease,surface) { root.leave(lease,surface); }
+        function onViewLeaseChanged() {
+            if (root.bound && root.boundView.viewLease!==root.boundLease) root.unbind();
+        }
+        function onInputReadyChanged() {
+            if (root.bound && !root.boundView.inputReady) root.unbind();
+        }
+        function onVisibleChanged() {
+            if (root.bound && !root.boundView.visible) root.unbind();
+        }
+    }
+}

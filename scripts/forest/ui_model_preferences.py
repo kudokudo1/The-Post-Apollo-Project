@@ -29,11 +29,16 @@ def valid_name(value):
         r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", value) is not None)
 
 
-def validate_preferences(value):
+def validate_preferences(value, version):
     if not exact(value, TREES):
         raise Refusal("INVALID_TREES")
-    for entry in value.values():
-        if (not exact(entry, ("small", "big", "form", "reasoning"))
+    for tree, entry in value.items():
+        fields = ("small", "big", "form", "reasoning")
+        spoken = tree == "CHERRY" and version == 2
+        if spoken:
+            fields += ("spokenReplies",)
+        if (not exact(entry, fields)
+                or (spoken and type(entry["spokenReplies"]) is not bool)
                 or not valid_name(entry["small"]) or not valid_name(entry["big"])
                 or type(entry["form"]) is not str
                 or entry["form"] not in ("SMALL", "AUTO", "BIG")
@@ -44,18 +49,19 @@ def validate_preferences(value):
 
 
 def defaults():
-    return {"version": 1, "revision": 0, "trees": {
-        tree: {"small": "", "big": "", "form": "AUTO", "reasoning": 0}
-        for tree in TREES}}
+    trees = {tree: {"small": "", "big": "", "form": "AUTO", "reasoning": 0}
+             for tree in TREES}
+    trees["CHERRY"]["spokenReplies"] = False
+    return {"version": 2, "revision": 0, "trees": trees}
 
 
 def validate_document(doc):
     if (not exact(doc, ("version", "revision", "trees"))
-            or type(doc["version"]) is not int or doc["version"] != 1
+            or type(doc["version"]) is not int or doc["version"] not in (1, 2)
             or type(doc["revision"]) is not int
             or not 1 <= doc["revision"] <= MAX_REVISION):
         raise Refusal("INVALID_DOCUMENT")
-    validate_preferences(doc["trees"])
+    validate_preferences(doc["trees"], doc["version"])
     return doc
 
 
@@ -157,7 +163,7 @@ def run(path, command):
             or type(command["expectedRevision"]) is not int
             or not 0 <= command["expectedRevision"] < MAX_REVISION):
         raise Refusal("INVALID_COMMAND")
-    validate_preferences(command["trees"])
+    validate_preferences(command["trees"], 2)
     directory = open_directory(path, True)
     try:
         lock = os.open(LOCK, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK,
@@ -171,9 +177,13 @@ def run(path, command):
             old = read_doc(directory)
             if old["revision"] != command["expectedRevision"]:
                 raise Refusal("STALE_REVISION")
-            if old["trees"] == command["trees"]:
+            # Compare against the v1 default without ever rewriting on LOAD.
+            previous = {tree: dict(entry) for tree, entry in old["trees"].items()}
+            if old["version"] == 1:
+                previous["CHERRY"]["spokenReplies"] = False
+            if previous == command["trees"]:
                 return old
-            doc = {"version": 1, "revision": old["revision"] + 1,
+            doc = {"version": 2, "revision": old["revision"] + 1,
                    "trees": command["trees"]}
             write_doc(directory, doc)
             return doc

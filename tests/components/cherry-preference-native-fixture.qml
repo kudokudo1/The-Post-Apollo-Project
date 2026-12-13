@@ -42,6 +42,7 @@ ShellRoot {
                     if(fixture.restoring){
                         fixture.check(obs.revision===1&&compact.settingsPanel.choice.form==="BIG"
                             &&compact.settingsPanel.choice.reasoning===2
+                            &&compact.settingsPanel.spokenReplies===true
                             &&obs.trees.MAPLE.reasoning===3&&obs.actions.indexOf("SAVE")<0,
                             "fresh owner restored exact five-tree receipt");
                         console.info("CHERRY_NATIVE_PREFERENCE_RESTORE_PASS");stop();Qt.quit();return;
@@ -66,6 +67,13 @@ ShellRoot {
                 if(fixture.phase===2){
                     if(!compact.settingsPanel.ready)return;
                     fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"REASONING",2),"Cherry reasoning routed");
+                    fixture.phase=25;return;
+                }
+                if(fixture.phase===25){
+                    if(!compact.settingsPanel.ready)return;
+                    fixture.check(!compact.settingsPanel.spokenReplies,"default spoken replies off");
+                    fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true),"explicit spoken preference routed");
+                    fixture.check(!compact.inputReady&&compact.allowedActions.length===0,"preference is not audio grant");
                     fixture.phase=3;return;
                 }
                 if(fixture.phase===3){
@@ -77,6 +85,7 @@ ShellRoot {
                 if(fixture.phase===4){
                     if(!obs||obs.revision!==1||!compact.settingsPanel.ready)return;
                     fixture.check(obs.trees.CHERRY.form==="BIG"&&obs.trees.CHERRY.reasoning===2
+                        &&obs.trees.CHERRY.spokenReplies===true
                         &&obs.trees.MAPLE.reasoning===3&&obs.actions.indexOf("SAVE")<0,"validated save receipt");
                     console.info("CHERRY_NATIVE_PREFERENCE_SAVE_PASS");stop();Qt.quit();
                 }

@@ -217,9 +217,11 @@ PanelWindow {
     // Per-Tree local visual preference only. No Ollama/Hermes transport
     // consumes this setting while the trusted Forest host is disconnected.
     property var selectedTreeReasoningSteps: [0, 0, 0, 0, 0]
+    // Local choice only, not permission to play a reply.
+    property bool cherrySpokenReplies: false
     readonly property var preferenceKeys: treeSlots.map(function(tree) { return tree.sessionKey; })
     readonly property var currentPreferences: Preferences.pack(
-        preferenceKeys, selectedTreeEquipment, selectedTreeReasoningSteps)
+        preferenceKeys, selectedTreeEquipment, selectedTreeReasoningSteps, cherrySpokenReplies)
     readonly property bool preferenceDirty: preferenceStore.committed
         ? !Preferences.same(currentPreferences, preferenceStore.committed.trees) : false
     // Shared local preference owner. No second store or runtime grant.
@@ -248,6 +250,7 @@ PanelWindow {
         if (!projected) return false;
         selectedTreeEquipment = projected.equipment;
         selectedTreeReasoningSteps = projected.reasoning;
+        cherrySpokenReplies = projected.spokenReplies;
         return true;
     }
     ForestPreferenceStore {
@@ -257,6 +260,7 @@ PanelWindow {
             if (projected) {
                 root.selectedTreeEquipment = projected.equipment;
                 root.selectedTreeReasoningSteps = projected.reasoning;
+                root.cherrySpokenReplies = projected.spokenReplies;
             }
         }
     }

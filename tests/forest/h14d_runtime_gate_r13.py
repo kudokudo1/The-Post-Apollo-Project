@@ -5,8 +5,10 @@ admission, namespace policy, or new resource manager. Heart owns the pinned
 inner/outer scopes; Spirit independently authorizes actual progression.
 """
 from contextlib import ExitStack
+import errno
+import fcntl
+import stat
 import os
-from pathlib import Path
 import re
 import select
 import signal
@@ -90,29 +92,88 @@ def _expect(fd, marker, end_ns):
     require(os.read(fd, 1) == marker, "R13_GATE_CLOSED")
 
 
+def _open_fds():
+    result = set()
+    for name in os.listdir("/proc/self/fd"):
+        fd = int(name)
+        try:
+            os.fstat(fd)
+        except OSError as exc:
+            # listdir itself opens and then closes its enumeration FD.
+            if exc.errno != errno.EBADF:
+                raise
+        else:
+            result.add(fd)
+    return result
+
+
+def _close_except(keep):
+    for fd in _open_fds() - keep:
+        # Unexpected close failures are fatal, not silently ignored.
+        os.close(fd)
+    require(_open_fds() == keep, "R13_FD_SET")
+
+
+def _pipe_identity(fd, access):
+    st = os.fstat(fd)
+    require(stat.S_ISFIFO(st.st_mode)
+            and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == access
+            and not os.get_inheritable(fd), "R13_HANDSHAKE_FD")
+    return st.st_dev, st.st_ino
+
+
+def _verify_child_fds(gate, ready, identities):
+    keep = {0, 1, 2, gate}
+    require(gate > 2 and _pipe_identity(gate, os.O_RDONLY) == identities[0],
+            "R13_HANDSHAKE_FD")
+    if ready is not None:
+        require(ready > 2 and ready != gate
+                and _pipe_identity(ready, os.O_WRONLY) == identities[1],
+                "R13_HANDSHAKE_FD")
+        keep.add(ready)
+    require(_open_fds() == keep, "R13_FD_SET")
+    for fd in (0, 1, 2):
+        st = os.fstat(fd)
+        require(stat.S_ISCHR(st.st_mode) and os.major(st.st_rdev) == 1
+                and os.minor(st.st_rdev) == 3
+                and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDWR,
+                "R13_STDIO_FD")
+
+
+def _sanitize_child_fds(gate, ready):
+    require(gate > 2 and ready > 2 and gate != ready, "R13_HANDSHAKE_FD")
+    identities = (_pipe_identity(gate, os.O_RDONLY),
+                  _pipe_identity(ready, os.O_WRONLY))
+    require(identities[0] != identities[1], "R13_HANDSHAKE_FD")
+    # Install null stdio before closing the rest, including inherited
+    # host sockets, cgroup writers and any other non-handshake handle.
+    null = os.open("/dev/null", os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        for fd in (0, 1, 2):
+            if fd != null:
+                os.dup2(null, fd)
+    finally:
+        if null > 2:
+            os.close(null)
+    _close_except({0, 1, 2, gate, ready})
+    _verify_child_fds(gate, ready, identities)
+    return identities
+
+
 def _child(gate, ready, deadline, setup, run):
     # This is trusted internal Python, not an arbitrary process sandbox.
     # Retain only the two handshake endpoints and sanitized null stdio.
     try:
-        keep = {gate, ready}
-        for name in os.listdir("/proc/self/fd"):
-            fd = int(name)
-            if fd > 2 and fd not in keep:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-        null = os.open("/dev/null", os.O_RDWR | os.O_CLOEXEC)
-        for fd in (0, 1, 2):
-            os.dup2(null, fd)
-        if null > 2:
-            os.close(null)
+        identities = _sanitize_child_fds(gate, ready)
         _expect(gate, b"P", deadline)
         setup()  # Trusted namespace/UID setup, never provider progression.
+        _verify_child_fds(gate, ready, identities)
         require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
         os.close(ready)
         _expect(gate, b"G", deadline)
+        _verify_child_fds(gate, None, identities)
         os.close(gate)
+        require(_open_fds() == {0, 1, 2}, "R13_FD_SET")
         run()  # Future fixed provider payload; only a benign fixture today.
         os._exit(0)
     except BaseException:
@@ -136,6 +197,7 @@ class GatedOriginal:
         self.stop_ns = self.launch_ns + STOP_NS
         self.final_ns = self.launch_ns + FINAL_NS
         self.inner = None
+        self.watchdog = None
         self.phase = "GATED"
         self.status = None
         self.gate = self.ready = self.pidfd = None
@@ -211,6 +273,7 @@ class GatedOriginal:
         self._check_placement()
         require(os.write(self.gate, b"P") == 1, "R13_GATE_WRITE")
         _expect(self.ready, b"R", self.prefix_ns)
+        _expect(self.ready, b"", self.prefix_ns)
         self._close_pipe("ready")
         self._check_placement()
         self.phase = "SETUP_COMPLETE"
@@ -222,9 +285,15 @@ class GatedOriginal:
         # Caller owns actual Heart/Spirit authorization at this boundary.
         self.phase = "RELEASE_SPENT"
         self._check_placement()
+        self._require_watchdog()
         require(time.monotonic_ns() < self.prefix_ns, "R13_DEADLINE")
         require(os.write(self.gate, b"G") == 1, "R13_GATE_WRITE")
         self._close_pipe("gate")
+
+    def _require_watchdog(self):
+        require(self.watchdog is not None and self.watchdog.child is self,
+                "R13_WATCHDOG_REQUIRED")
+        self.watchdog.check_armed()
 
     def abort(self):
         """Terminate direct child through original pidfd, never a recycled PID."""
@@ -252,3 +321,253 @@ class GatedOriginal:
         self._close_pipe("ready")
         self._close_pipe("pidfd")
         return self.status
+
+
+def observe_prefix(child, parent, trial, parent_sample, baseline, *, selected):
+    """Actual retained Heart sample before release; never grants admission."""
+    from h14d_resource_witness import validate_prefix
+    child._owner()
+    require(child.phase == "SETUP_COMPLETE" and child.inner is trial.inner
+            and trial.outer.expected[:-1] == parent.expected
+            and trial.inner.expected[:-1] == trial.outer.expected,
+            "R13_SCOPE_JOIN")
+    parent._check()
+    trial.inner._check()
+    trial.outer._check()
+    first = trial.outer.sample()
+    validate_prefix(parent_sample, first, selected=selected,
+                    launch_ns=child.launch_ns,
+                    expected_leaf=trial.outer.expected[-1],
+                    scope="RETAINED_OUTER", baseline=baseline)
+    require(time.monotonic_ns() < child.prefix_ns, "R13_PREFIX_LATE")
+    return first
+
+
+def _kill_original_scope(trial):
+    # Heart opens cgroup.kill on the original retained outer before launch.
+    trial.outer._check()
+    require(os.write(trial.kill_fd, b"1") == 1, "R13_SCOPE_KILL")
+
+
+
+def _empty_original(trial):
+    """Heart owns original occupancy checks, including after audit loss."""
+    return trial.outer.retirement_empty()
+
+
+def _watchdog_worker(control, ack, kill_fd, child_pidfd, stop_ns):
+    """Independent process: parent EOF/deadline kills original scope.
+
+    Only these four descriptors survive; no network, command or path input.
+    Exit 0 disarmed, 1 stop attempted successfully, 2 unknown/failure.
+    """
+    try:
+        _close_except({control, ack, kill_fd, child_pidfd})
+        require(os.write(ack, b"A") == 1, "R13_WATCHDOG_ACK")
+        os.close(ack)
+        left = max(0, stop_ns - time.monotonic_ns())
+        readable, _, _ = select.select([control], [], [], left / 1e9)
+        if (readable and os.read(control, 1) == b"D"
+                and time.monotonic_ns() < stop_ns):
+            os._exit(0)
+    except BaseException:
+        pass
+    # No path re-resolution; this is the already pinned original kill FD.
+    # Try the direct original as well even if the scope write fails.
+    ok = True
+    try:
+        ok = os.write(kill_fd, b"1") == 1
+    except BaseException:
+        ok = False
+    try:
+        signal.pidfd_send_signal(child_pidfd, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except BaseException:
+        ok = False
+    os._exit(1 if ok else 2)
+
+
+class OriginalWatchdog:
+    """Trusted sibling process, armed before payload progression.
+
+    The systemd unit remains the external backstop. A watchdog kill request
+    is not final empty/terminal evidence, and a stuck kernel write is not
+    bounded by a Python clock.
+    """
+    def __init__(self, child, trial):
+        child._owner()
+        require(child.phase == "SETUP_COMPLETE" and child.watchdog is None
+                and child.inner is trial.inner
+                and threading.active_count() == 1,
+                "R13_WATCHDOG_SCOPE")
+        child._check_placement()
+        trial.outer._check()
+        require(trial.inner.expected[:-1] == trial.outer.expected,
+                "R13_WATCHDOG_SCOPE")
+        check = os.open("cgroup.kill", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                        dir_fd=trial.outer.fds[-1])
+        try:
+            require(I5._identity(check) == I5._identity(trial.kill_fd)
+                    and fcntl.fcntl(trial.kill_fd, fcntl.F_GETFL)
+                    & os.O_ACCMODE == os.O_WRONLY, "R13_WATCHDOG_KILL_FD")
+        finally:
+            os.close(check)
+        self.child, self.trial = child, trial
+        self.control = self.pidfd = None
+        self.status = None
+        control_r, control_w = os.pipe2(os.O_CLOEXEC)
+        try:
+            ack_r, ack_w = os.pipe2(os.O_CLOEXEC)
+        except BaseException:
+            os.close(control_r)
+            os.close(control_w)
+            raise
+        try:
+            pid = os.fork()
+        except BaseException:
+            for fd in (control_r, control_w, ack_r, ack_w):
+                os.close(fd)
+            raise
+        if pid == 0:
+            os.close(control_w)
+            os.close(ack_r)
+            _watchdog_worker(control_r, ack_w, trial.kill_fd, child.pidfd,
+                             child.stop_ns)
+        os.close(control_r)
+        os.close(ack_w)
+        self.pid = pid
+        self.control = control_w
+        child.watchdog = self  # Retain even if arming fails; no second arm.
+        try:
+            self.pidfd = os.pidfd_open(pid)
+            _expect(ack_r, b"A", child.prefix_ns)
+            _expect(ack_r, b"", child.prefix_ns)
+            self.check_armed()
+        except BaseException:
+            self.trigger()
+            raise
+        finally:
+            os.close(ack_r)
+
+    def check_armed(self):
+        self.child._owner()
+        require(self.control is not None and self.pidfd is not None
+                and self.status is None
+                and time.monotonic_ns() < self.child.stop_ns
+                and not select.select([self.pidfd], [], [], 0)[0],
+                "R13_WATCHDOG_NOT_ARMED")
+
+    def trigger(self):
+        self.child._owner()
+        if self.control is not None:
+            fd, self.control = self.control, None
+            os.close(fd)  # EOF independently requests original kill.
+
+    def finish(self):
+        """Disarm only after original direct reap and retained empty read."""
+        self.child._owner()
+        require(self.child.status is not None and _empty_original(self.trial),
+                "R13_WATCHDOG_RETIREMENT_UNKNOWN")
+        if self.status is not None:
+            return self.status
+        if self.control is not None:
+            try:
+                require(os.write(self.control, b"D") == 1, "R13_WATCHDOG_DISARM")
+            except BrokenPipeError:
+                pass  # Already fired/exited; inspect original status.
+            finally:
+                self.trigger()
+        require(self.pidfd is not None, "R13_WATCHDOG_IDENTITY_UNKNOWN")
+        _until(self.pidfd, self.child.final_ns)
+        pid, status = os.waitpid(self.pid, os.WNOHANG)
+        require(pid == self.pid, "R13_WATCHDOG_NOT_REAPED")
+        self.status = os.waitstatus_to_exitcode(status)
+        os.close(self.pidfd)
+        self.pidfd = None
+        return self.status
+
+
+def retire_original(child, trial):
+    """Cancel original whole subtree and reap direct child, retain readers.
+
+    Even if the scope kill fails, attempt original pidfd termination.
+    No disposal or success claim from the kill write or direct reap alone.
+    """
+    child._owner()
+    if child.watchdog is not None:
+        child.watchdog.trigger()
+    try:
+        _kill_original_scope(trial)
+    finally:
+        if child.status is None:
+            child.abort()
+            child.reap(child.final_ns)
+    while time.monotonic_ns() < child.final_ns:
+        if _empty_original(trial) and time.monotonic_ns() <= child.final_ns:
+            if child.watchdog is not None:
+                child.watchdog.finish()
+            return {"status": "EMPTY_AFTER_FAILURE",
+                    "full_resource_audit": False,
+                    "child_exit": child.status}
+        time.sleep(0.05)
+    raise Hold("R13_SCOPE_RETIREMENT_UNKNOWN")
+
+
+def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
+                     cancelled):
+    """Monitor one already released original; no execution/admission issuer.
+
+    The caller retains exact prefix and independently authorized release.
+    Poll original pidfd and Heart Reader, stop by original deadline or on
+    cancellation/refusal. This is a bounded cooperative supervisor loop,
+    not a hard real-time watchdog against a hung supervisor/kernel read.
+    Caller retains the outer scope on every unknown outcome.
+    """
+    child._owner()
+    require(child.phase == "RELEASE_SPENT" and child.inner is trial.inner
+            and type(cancelled) is threading.Event, "R13_MONITOR_SCOPE")
+    samples = [first]
+    expected = trial.outer.expected[-1]
+    try:
+        from h14d_resource_witness import (evaluate, validate_next_sample,
+                                           validate_prefix, MAX_SAMPLES)
+        child._require_watchdog()
+        validate_prefix(parent_sample, first, selected=selected,
+                        launch_ns=child.launch_ns, expected_leaf=expected,
+                        scope="RETAINED_OUTER", baseline=baseline)
+        while True:
+            now = time.monotonic_ns()
+            require(now < child.stop_ns and not cancelled.is_set(),
+                    "R13_STOP_REQUESTED")
+            ready, _, _ = select.select([child.pidfd], [], [],
+                                        min(0.5, (child.stop_ns - now) / 1e9))
+            if ready:
+                require(child.reap(child.final_ns) == 0, "R13_CHILD_FAILED")
+                # Original direct child terminal is observed before final
+                # read; descendants must also have independently retired.
+                terminal_ns = time.monotonic_ns()
+                final = trial.outer.sample()
+                require(final.start_ns >= terminal_ns
+                        and final.populated == 0 and final.levels[-1].tasks == 0,
+                        "R13_DESCENDANTS_REMAIN")
+                samples.append(final)
+                break
+            sample = trial.outer.sample()
+            validate_next_sample(parent_sample, samples[-1], sample,
+                                 selected=selected, launch_ns=child.launch_ns,
+                                 expected_leaf=expected)
+            require(sample.populated == 1 and sample.levels[-1].tasks > 0
+                    and len(samples) < MAX_SAMPLES - 1,
+                    "R13_SAMPLE_CONTINUITY")
+            samples.append(sample)
+        result = evaluate(parent_sample, tuple(samples), selected=selected,
+                          launch_ns=child.launch_ns, expected_leaf=expected,
+                          scope="RETAINED_OUTER", baseline=baseline)
+        require(child.watchdog.finish() == 0, "R13_WATCHDOG_FIRED")
+        return result
+    except BaseException:
+        # Do not convert failure or cancellation into successful inference.
+        # The retained original scope is never silently substituted.
+        retire_original(child, trial)
+        raise

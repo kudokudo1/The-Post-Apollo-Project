@@ -195,4 +195,24 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     for(let i=0;i<100;i++){f.tick(500);f.reply("PENDING");}
     assert.equal(f.c.tick(180000),false);assert.equal(f.retired(),1);
 }
-console.log("20 Runtime parent controller cases PASS");
+{
+    for(const action of ["withdraw","observe"]){
+        const f=fixture();f.begin();f.tick();f.reply(accepted);
+        const corr=f.events.at(-1)[2].correlation;
+        f.c.attach(corr);f.reply(true);f.tick();f.reply("PENDING");
+        f.tick();f.reply("PENDING");
+        assert.equal(f.c.withdraw({token:corr.token}),false);
+        assert.equal(action==="withdraw"?f.c.withdraw(corr):f.c.observe(null),"PENDING");
+        // Bypass pending-poll pacing for explicit original withdrawal.
+        f.tick();assert.equal(f.sent.at(-1).op,"STOP");f.reply(true);
+        f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");f.reply("DONE");
+        f.tick();assert.equal(f.sent.at(-1).op,"WITHDRAW");f.reply(true);
+        f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("ABORTED_LOCAL");
+        assert.equal(f.c.exit(0,true),true);
+        assert.equal(f.c.retirement().correlation,corr);
+        assert.equal(f.c.retirement().nextTurnAllowed,false);
+        assert.equal(f.events.some(e=>e[0]==="snapshotReceived"),false);
+        assert.equal(f.sent.filter(x=>x.op==="STOP").length,1);
+    }
+}
+console.log("22 Runtime parent controller cases PASS");

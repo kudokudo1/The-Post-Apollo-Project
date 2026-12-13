@@ -1,9 +1,9 @@
 """First Light FL3: single-use owner-side public trial host.
 
-Development-only integration seam. No default transport, executable entry
-point, installed host, native admission, UI sender or protected authority.
-The explicit injected transport is for disposable verification only.
-Never connect this candidate to a real provider or unqualified recipient.
+Development-only integration seam. No default native transport authority,
+installed host, UI sender or protected authority. Explicit injected transport
+is disposable verification only. Hosted admission requires the independently
+authorized original supervisor; no actual execution is enabled by this module.
 """
 from __future__ import annotations
 
@@ -661,10 +661,13 @@ def _hosted_receive(control, deadline_ns, sender):
     left = (deadline_ns - time.monotonic_ns()) / 1e9
     if left <= 0:
         raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
-    control.settimeout(left)
-    data, ancillary, flags, _ = control.recvmsg(
-        _HOSTED_FRAME.size, socket.CMSG_SPACE(_HOSTED_CRED.size)
-        + socket.CMSG_SPACE(8 * struct.calcsize("i")), socket.MSG_CMSG_CLOEXEC)
+    try:
+        control.settimeout(left)
+        data, ancillary, flags, _ = control.recvmsg(
+            _HOSTED_FRAME.size, socket.CMSG_SPACE(_HOSTED_CRED.size)
+            + socket.CMSG_SPACE(8 * struct.calcsize("i")), socket.MSG_CMSG_CLOEXEC)
+    except OSError:
+        raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED") from None
     # Reject and close unexpected descriptor transfers, even on bad frames.
     credentials = []
     unexpected = False
@@ -705,9 +708,13 @@ class HostedOriginalAdmission:
                 or control.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_SEQPACKET
                 or not control.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED)
                 or control.get_inheritable()
+                or control.getsockname() != "" or control.getpeername() != ""
                 or type(owner_deadline_ns) is not int
                 or not time.monotonic_ns() < owner_deadline_ns <= 2**63 - 1
-                or not 1000 <= os.getuid() == os.geteuid() <= 60000):
+                or not 1000 <= os.getuid() == os.geteuid() <= 60000
+                or os.getresuid() != (os.getuid(),)*3
+                or not 1000 <= os.getgid() <= 60000
+                or os.getresgid() != (os.getgid(),)*3 or os.getgroups()):
             raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
         parent = os.getppid()
         sender = (parent, 0, 0)
@@ -753,9 +760,13 @@ class HostedOriginalAdmission:
             raise
 
     def require_current(self):
-        self._current()
-        if self._state != "ARMED" or select.select([self._control], [], [], 0)[0]:
-            raise FirstLightRefusal("HOSTED_ADMISSION_NOT_CURRENT")
+        try:
+            self._current()
+            if self._state != "ARMED" or select.select([self._control], [], [], 0)[0]:
+                raise FirstLightRefusal("HOSTED_ADMISSION_NOT_CURRENT")
+        except BaseException:
+            self.close()
+            raise
 
     def before_post(self, prepared, operation, attempt, deadline_ns):
         self.require_current()
@@ -785,6 +796,8 @@ class HostedOriginalAdmission:
             self._current()
             if time.monotonic_ns() >= deadline_ns:
                 raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
+        except OSError:
+            raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED") from None
         finally:
             # The channel carries no second authorization or model data.
             self.close()

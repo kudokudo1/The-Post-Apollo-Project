@@ -60,8 +60,13 @@ Scope {
             && ["CHAT","VOICE"].indexOf(surface)>=0
             && Number.isSafeInteger(revision) && revision===boundView.currentRevision();
     }
+    function actionAllowed(action) {
+        // A verified input lease does not itself authorize an audio operation.
+        return action==="BIND" || (!!boundView && Array.isArray(boundView.allowedActions)
+            && boundView.allowedActions.indexOf(action)>=0);
+    }
     function permitted(surface,revision,action) {
-        if (checking || !matches(surface,revision)) return false;
+        if (checking || !matches(surface,revision) || !actionAllowed(action)) return false;
         const o=boundOwner, l=boundLease, v=boundView, c=boundCoordinator, s=sessionId;
         checking=true;
         let ok=false;
@@ -69,7 +74,7 @@ Scope {
         catch (_) { ok=false; }
         finally { checking=false; }
         return ok && boundOwner===o && boundLease===l && boundView===v
-            && boundCoordinator===c && sessionId===s && matches(surface,revision);
+            && boundCoordinator===c && sessionId===s && matches(surface,revision) && actionAllowed(action);
     }
     function route(lease,surface,action,text,revision) {
         if (lease!==boundLease || ["MIC","READ","TALK","STOP_AUDIO"].indexOf(action)<0
@@ -78,7 +83,8 @@ Scope {
         return boundCoordinator.routeSurface(boundOwner,lease,sessionId,surface,action,text,true);
     }
     function insert(capture) {
-        if (!capture || capture.lease!==boundLease
+        if (!capture || capture.lease!==boundLease || !boundView
+                || boundView.currentCapture(capture)!==true
                 || !permitted(capture.surface,capture.revision,"INSERT_TRANSCRIPT")) return false;
         return boundCoordinator.insertSurfaceTranscript(boundOwner,boundLease,sessionId,
             capture.surface,capture,function(c,text) {
@@ -87,13 +93,15 @@ Scope {
             },true);
     }
     function speakReply(replyRef,revision) {
-        if (!permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
+        if (!boundView || !replyRef || replyRef!==boundView.committedReplyRef
+                || !permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
         const o=boundOwner, l=boundLease, s=sessionId, resolve=replyResolver;
         return boundCoordinator.speakCommittedReply(o,l,s,replyRef,function(ref,owner,lease,session) {
             if(owner!==o || lease!==l || session!==s
                     || !root.permitted("CHAT",revision,"SPEAK_REPLY")) return null;
             const text=resolve(ref,owner,lease,session);
-            return root.permitted("CHAT",revision,"SPEAK_REPLY") ? text : null;
+            return root.permitted("CHAT",revision,"SPEAK_REPLY")
+                && root.boundView.committedReplyRef===ref ? text : null;
         },true);
     }
     function leave(lease,surface) {

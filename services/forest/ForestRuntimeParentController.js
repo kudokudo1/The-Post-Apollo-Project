@@ -29,8 +29,20 @@ function createController(io, events) {
         try{io.retire();}finally{emit("fault",epoch,corr);}
         return false;
     }
+    // Sample the same monotonic clock at effect/receipt boundaries, not
+    // only on the periodic scheduler tick (which can be delayed by Qt).
+    function checkTime(t){
+        if(!Number.isFinite(t)||t<now)return fail();
+        now=t;
+        if(now-started>=180000||(pending&&now-pending.at>=5000))return fail();
+        return true;
+    }
+    function sampleTime(){
+        try{return checkTime(io.monotonicNow());}catch(_){return fail();}
+    }
     function send(op,data){
         if(failed||expectedExit||pending||seq>=ACTIONS)return fail();
+        if(!sampleTime())return false;
         let raw=JSON.stringify({seq:seq+1,op,data}).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))+"\n";
         if(raw.length>INPUT||bytes+raw.length>TOTAL)return fail();
         seq++;bytes+=raw.length;pending={op,seq,at:now};
@@ -143,6 +155,7 @@ function createController(io, events) {
     }
     function receive(chunk){
         if(failed||receiving||expectedExit||phase==="NEW"||phase==="REAPED")return fail();
+        if(!sampleTime())return false;
         receiving=true;
         try{
             if(typeof chunk!=="string"||chunk.length>TOTAL-bytes)return fail();
@@ -152,7 +165,7 @@ function createController(io, events) {
                 if(c===10){
                     if(!partial)return fail();
                     const o=decode(partial);partial="";
-                    if(!consume(o))return false;
+                    if(!sampleTime()||!consume(o))return false;
                     if(expectedExit&&i+1<chunk.length)return fail();
                 }else{
                     if(c<32||c>126||partial.length>=OUTPUT-1)return fail();
@@ -165,8 +178,7 @@ function createController(io, events) {
     function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="HELLO";return send("HELLO",{});}
     function tick(t){
         if(failed||phase==="NEW"||phase==="REAPED")return false;
-        if(!Number.isFinite(t)||t<now)return fail();now=t;
-        if(now-started>=180000||(pending&&now-pending.at>=5000))return fail();
+        if(!checkTime(t))return false;
         if(expectedExit||pending||receiving)return true;
         if(phase==="SUBMIT"){
             if(cancelled&&!cancelSent){cancelSent=true;return send("SUBMIT_CANCEL",{epoch});}
@@ -239,7 +251,7 @@ function createController(io, events) {
     }
     function exit(code,normal){
         if(failed)return false;
-        if(!expectedExit||pending||partial||code!==0||!normal)return fail();
+        if(!sampleTime()||!expectedExit||pending||partial||code!==0||!normal)return fail();
         phase="REAPED";
         // One-shot child retirement only. No provider release, native grant,
         // session rearm or claim that a hidden acceptance was delivered.

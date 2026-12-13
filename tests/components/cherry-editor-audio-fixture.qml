@@ -153,6 +153,11 @@ ShellRoot {
                     && !audioCoordinator.occupied,"independent verifier refuses gesture");
                 ownerPermitsAudio=true;
                 cherry.allowedActions=["MIC","READ","STOP_AUDIO","TALK","INSERT_TRANSCRIPT","SPEAK_REPLY"];
+                const actions=cherry.allowedActions;
+                cherry.allowedActions=[];
+                check(!mount.route(leaseA,"CHAT","MIC",cherry.currentText(),cherry.currentRevision())
+                    && !audioCoordinator.occupied,"lease does not grant audio");
+                cherry.allowedActions=actions;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

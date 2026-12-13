@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "./widgets" as Widgets
 import "./services/forest" as Runtime
 import "./widgets/forest/ui2/ConversationViewLease.js" as Lease
@@ -14,6 +15,60 @@ ShellRoot {
     property int phase: 0
     property int ticks: 0
     property bool failed: false
+    property bool importDone: false
+    property var importOwner: null
+    property var importSub: null
+    property var importOriginal: null
+    property bool importExited: false
+    property bool importStreamed: false
+    property int importExitCode: -1
+    property string importOutput: ""
+    function settleCherryImport() {
+        if(!importExited||!importStreamed||importDone)return;
+        let result=null;
+        try{result=JSON.parse(importOutput);}catch(_){}
+        test.check(importExitCode===0&&result&&result.text==="exact fixture text",
+            "actual read-only helper returned exact fixture");
+        test.check(cherry.finishTextImport(importOriginal,result)&&cherry.chatDraft==="exact fixture text",
+            "actual reader inserted exact draft once");
+        test.check(!cherry.finishTextImport(importOriginal,result)&&cherry.visibleAttachments.length===0,
+            "reader result consumed once");
+        importDone=true;cherry.viewLease=null;cherry.inputReady=false;
+        if(!test.failed)console.info("FOREST_CHERRY_TEXT_IMPORT_PASS");
+    }
+    Process {
+        id: reader
+        stdinEnabled:true
+        onStarted: {
+            reader.write(JSON.stringify({url:test.importOriginal.url})+"\n");
+        }
+        stdout:StdioCollector {
+            onStreamFinished:{test.importOutput=String(text);test.importStreamed=true;test.settleCherryImport();}
+        }
+        stderr:StdioCollector {}
+        onExited:function(code,status){test.importExitCode=code;test.importExited=true;test.settleCherryImport();}
+    }
+    function beginCherryImport() {
+        const b={ownerId:"fixture-import",sessionId:"fixture-import-session",treeKey:"cherry",revision:1,model:"fixture:local"};
+        importOwner=SharedOwner.createOwner({},b,v=>v===cherry,v=>cherry.chatRevision);
+        importSub=importOwner.client.subscribe(cherry);
+        cherry.viewLease=importOwner.client.acquire(importSub);
+        cherry.inputReady=true;
+        cherry.allowedActions=["ATTACH","IMPORT_TEXT"];
+        cherry.edit("");
+        cherry.verifyImport=c=>importOwner.client.verifyDraft(importSub,c.lease,c.revision);
+        const path=Quickshell.shellPath("cherry-import-fixture.txt");
+        const url="file://"+path;
+        test.check(cherry.requestFiles([url],cherry.captureInput(0,0)),"actual text fixture selected");
+        cherry.textImportRequested.connect(function(req){
+            test.check(req.url===url&&importOwner.client.verifyDraft(importSub,req.capture.lease,req.capture.revision),
+                "mount authorizes only exact disposable file and current owner");
+            test.importOriginal=req;
+            reader.exec({command:["/usr/bin/python3","-I","-B",Quickshell.shellPath("scripts/forest/cherry_text_file.py")]});
+        });
+        test.check(cherry.beginTextImport(cherry.visibleAttachments[0].id,cherry.viewLease,"CHAT",0,0),
+            "explicit import request");
+    }
     readonly property string draft: "  Reply with READY.  "
     readonly property string actualDraft: "Reply with READY."
     readonly property string actualModel: "granite3.3:2b"
@@ -189,6 +244,10 @@ ShellRoot {
         clientA.subscription=c.subscribe(clientA);clientB.subscription=c.subscribe(clientB);
         test.check(clientA.subscription&&clientB.subscription&&!c.subscribe({}),"two verified presentation clients");
         clientA.inputLease=c.acquire(clientA.subscription);
+        test.check(c.verifyLease(clientA.subscription,clientA.inputLease)&&
+            !c.verifyLease(clientB.subscription,clientA.inputLease)&&
+            c.verifyDraft(clientA.subscription,clientA.inputLease,4)&&
+            !c.verifyDraft(clientA.subscription,clientA.inputLease,3),"independent exact lease/draft validation");
         test.check(o.start()&&!o.start(),"one original owner observe");
         test.check(!clientA.send("stale",3)&&!clientB.send("observer",4),"stale draft and observer refused");
         test.check(clientA.send("shared exact draft",4)&&sends===1&&acks===1,"one original SEND ACK");
@@ -197,7 +256,7 @@ ShellRoot {
             &&clientB.feed.messages[0].body==="shared exact draft","both actual feeds display original");
         const old=clientA.inputLease;
         clientB.inputLease=c.transfer(old,clientB.subscription);
-        test.check(clientB.inputLease&&!clientA.stop(),"old lease STOP refused");
+        test.check(clientB.inputLease&&!clientA.stop()&&!c.verifyLease(clientA.subscription,old),"old lease STOP refused");
         test.check(clientA.detach()&&withdraws===0,"view detachment preserves operation");
         test.check(clientB.stop()&&stops===1,"current client original STOP");
         test.check(o.transport.receive(host,1,corr,{sequence:1,status:"UNKNOWN_HOLD",text:"",
@@ -267,11 +326,13 @@ ShellRoot {
                 test.verifySharedOwner();
                 test.verifyComposition();
                 test.verifyCherrySurface();
+                test.beginCherryImport();
                 test.check(!send.enabledAction && !forest.chatHostTrusted,"default held");
                 forest.modelPopupOpen = true;
                 test.phase++;
                 break;
             case 1:
+                if (!test.importDone)break;
                 if (!forest.equipLocalModel("small","fixture:local")) break;
                 forest.chooseModelForm("SMALL");
                 forest.modelPopupOpen = false;

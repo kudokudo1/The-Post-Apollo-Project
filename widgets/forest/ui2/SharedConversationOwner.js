@@ -34,6 +34,15 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision) {
     function permits(token) {
         return !!token && live(token.subscription) && guard.permitsInput(token,fixed);
     }
+    // Independent current input custody, not operation readiness.
+    function verifyLease(sub,token) {
+        return !!token && token.subscription===sub && permits(token);
+    }
+    function verifyDraft(sub,token,revision) {
+        if(!verifyLease(sub,token))return false;
+        try {return guard.permitsDraft(token,fixed,revision,currentDraftRevision(clients.get(sub)));}
+        catch(_){return false;}
+    }
     function transfer(token,sub) {
         if(!permits(token))return null;
         if(!live(sub)){guard.revokeInput(token);return null;}
@@ -73,5 +82,5 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision) {
         receive:function(h,e,c,s){return !closed&&h===host&&request.receive(e,c,s);}
     };
     return {start:start,transport:transport,client:{subscribe:subscribe,detach:detach,
-        acquire:acquire,transfer:transfer,read:read,submit:submit,stop:stop,end:end}};
+        acquire:acquire,transfer:transfer,read:read,verifyLease:verifyLease,verifyDraft:verifyDraft,submit:submit,stop:stop,end:end}};
 }

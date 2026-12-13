@@ -33,14 +33,47 @@ Item {
     readonly property var visibleAttachments: surface==="CHAT"?chatAttachments:
         surface==="VOICE"?voiceAttachments:[]
     signal attachmentRemoved(var lease, string surface, double id)
+    // The mount supplies independently authorized reader custody. Never
+    // launch a filesystem operation from this presentation component.
+    property var verifyImport: null
+    property var pendingImport: null
+    signal textImportRequested(var request)
+    function importAuthorized(capture) {
+        if(typeof verifyImport!=="function")return false;
+        try{return verifyImport(capture)===true;}catch(_){return false;}
+    }
+    function beginTextImport(id,capturedLease,capturedSurface,from,to) {
+        if(pendingImport||capturedLease!==viewLease||capturedSurface!==surface||
+            allowedActions.indexOf("IMPORT_TEXT")<0)return false;
+        const capture=captureInput(from,to);
+        const row=visibleAttachments.find(r=>r.id===id);
+        if(!capture||!row||!/[.](txt|md|markdown)$/i.test(row.label)||!importAuthorized(capture))return false;
+        const req=Object.freeze({capture:capture,id:id,url:row.url});
+        pendingImport=req;inputNotice="READ REQUESTED";
+        textImportRequested(req);return true;
+    }
+    function finishTextImport(req,result) {
+        if(!req||req!==pendingImport)return false;
+        pendingImport=null;
+        const c=req.capture;
+        if(!visibleAttachments.some(r=>r.id===req.id&&r.url===req.url)||
+            !importAuthorized(c)||!result||result.ok!==true||typeof result.text!=="string"||
+            !applyInput(c,result.text)){
+            inputNotice="IMPORT NOT APPLIED";return false;
+        }
+        removeAttachment(req.id,c.lease,c.surface);
+        inputNotice="TEXT INSERTED";return true;
+    }
+    function cancelImport(){pendingImport=null;}
     function clearAttachmentSelections() {
-        chatAttachments=[];voiceAttachments=[];
+        cancelImport();chatAttachments=[];voiceAttachments=[];
     }
     function removeAttachment(id,capturedLease,capturedSurface) {
         if(!inputReady||!viewLease||capturedLease!==viewLease||
             capturedSurface!==surface||["CHAT","VOICE"].indexOf(surface)<0)return false;
         const current=visibleAttachments;
         if(!current.some(row=>row.id===id))return false;
+        if(pendingImport&&pendingImport.id===id)cancelImport();
         const next=current.filter(row=>row.id!==id);
         if(surface==="CHAT")chatAttachments=next;else voiceAttachments=next;
         attachmentRemoved(viewLease,surface,id);return true;
@@ -51,7 +84,7 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: cancelPicker()
+    onSurfaceChanged: {cancelPicker();cancelImport();}
     onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
@@ -231,9 +264,23 @@ Item {
                         Layout.fillWidth:true
                         Shared.GohuText {
                             Layout.fillWidth:true
-                            text:modelData.label+" // NOT LOADED"
+                            text:modelData.label+(root.pendingImport&&root.pendingImport.id===modelData.id?" // READING":" // NOT LOADED")
                             color:Shared.Colors.orange
                             elide:Text.ElideRight
+                        }
+                        Shared.ActionButton {
+                            property var capturedLease:null
+                            property string capturedSurface:""
+                            Layout.preferredWidth:64
+                            Layout.preferredHeight:28
+                            visible:/[.](txt|md|markdown)$/i.test(modelData.label)
+                            label:"INSERT"
+                            accentColor:Shared.Colors.cyan
+                            available:root.inputReady&&!!root.viewLease&&!root.pendingImport&&root.allowedActions.indexOf("IMPORT_TEXT")>=0
+                            onPressStateChanged:pressed=>{
+                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
+                            }
+                            onLeftClicked:root.beginTextImport(modelData.id,capturedLease,capturedSurface,editor.selectionStart,editor.selectionEnd)
                         }
                         Shared.ActionButton {
                             property var capturedLease:null

@@ -638,7 +638,7 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         enabled: root.menuOpen && root.heldCompactPreview
                         workshopOpen: panel.workshopOpen
-                        onToggleRequested: panel.workshopOpen = !panel.workshopOpen
+                        onWorkshopToggleRequested: panel.workshopOpen = !panel.workshopOpen
                     }
                     ActionButton {
                         objectName: "cherryExitPreview"

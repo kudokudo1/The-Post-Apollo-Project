@@ -1,0 +1,52 @@
+name: Cherry shared settings presentation
+on:
+  pull_request:
+    paths:
+      - 'widgets/forest/ui2/CherrySettingsPanel.qml'
+      - 'services/forest/ForestPreferencePolicy.js'
+      - 'services/forest/ForestModelFormPolicy.js'
+      - 'tests/components/cherry-settings-fixture.qml'
+      - '.github/workflows/cherry-settings.yml'
+permissions:
+  contents: read
+jobs:
+  settings-presentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui qt6-qt5compat git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Isolated shared preference presentation
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
+        run: |
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/widgets/forest/ui2" "$config/services/forest" "$config/components"
+          cp widgets/forest/ui2/CherrySettingsPanel.qml "$config/widgets/forest/ui2/"
+          cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
+          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
+          cp tests/components/cherry-settings-fixture.qml "$config/shell.qml"
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s quickshell --path "$config/shell.qml" --no-color > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          test "$status" -eq 0
+          /usr/bin/grep -q CHERRY_SETTINGS_PASS "$config/test.log"
+          ! /usr/bin/grep -q CHERRY_SETTINGS_FAIL "$config/test.log"
+          ! /usr/bin/grep -E -q 'ReferenceError:|TypeError:' "$config/test.log"

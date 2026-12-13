@@ -79,8 +79,20 @@ ShellRoot {
             panel.trees=trees;
             panel.allowedActions=["FORM","SMALL","BIG","REASONING","SPOKEN_REPLIES","SAVE"];
             root.check(!panel.capture()&&!panel.request(null,"FORM","BIG"),"default held");
+            root.check(panel.persistenceNotice==="SETTINGS NOT CURRENT"&&panel.inventoryNotice==="","no invented status while held");
             panel.observation=root.ticket;panel.observationCurrent=true;panel.revision=2;
-            panel.inventoryStatus="REACHABLE";panel.models=[{name:"fixture:local"}];
+            const actions=panel.allowedActions;
+            panel.allowedActions=["LOAD"];
+            root.check(panel.persistenceNotice==="LOAD REQUIRED // READ EXISTING PREFERENCES"
+                &&panel.inventoryNotice==="MODEL INVENTORY UNAVAILABLE // FOREST: SCAN ALL","explicit recovery guidance");
+            panel.allowedActions=["FORM"];
+            root.check(panel.persistenceNotice==="REV 2 // NO SAVE OFFERED","no fabricated save receipt");
+            panel.allowedActions=actions;
+            panel.inventoryStatus="REACHABLE";panel.models=[];
+            root.check(panel.inventoryNotice==="NO INSTALLED MODELS IN CURRENT INVENTORY","empty inventory distinct from unchecked");
+            panel.models=[{name:"fixture:local"}];
+            root.check(panel.inventoryNotice==="1 INSTALLED MODEL // FOREST INVENTORY"
+                &&panel.persistenceNotice==="REV 2 // SAVE AVAILABLE"&&root.events.length===0,"status is presentation only");
             const c=panel.capture();
             root.check(panel.request(c,"SMALL","fixture:local")&&!panel.request(c,"BIG","unknown"),"installed model only");
             root.check(panel.request(c,"FORM","AUTO")&&!panel.request(c,"FORM","INVALID"),"existing form policy");

@@ -69,12 +69,18 @@ Scope {
                 || event.token !== operation.token || event.session !== operation.session
                 || event.tree !== operation.tree)
             return false;
-        advance(event);
-        return true;
+        // A matching token alone is not acceptance: the pure controller
+        // may ignore a copied correlation, duplicate or unsettled receipt.
+        // Determine acknowledgement before executing effects, which may
+        // synchronously advance the machine again.
+        return advance(event);
     }
 
     function advance(event) {
-        const result = Interaction.step(machine, event);
+        const previous = machine;
+        const result = Interaction.step(previous, event);
+        const changed = result.effects.length > 0
+            || Object.keys(previous).some(key => previous[key] !== result.state[key]);
         machine = result.state;
         if (phase === "IDLE") {
             operation = null; lockedInput = null; lockedSpeech = null;
@@ -83,6 +89,7 @@ Scope {
             operation = null; pendingTranscript = ""; speechOutcome = "";
         }
         for (const effect of result.effects) execute(effect);
+        return changed;
     }
 
     function receipt(effect, type, outcome, extra) {

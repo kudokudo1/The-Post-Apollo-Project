@@ -7,6 +7,8 @@ function createController(io, events) {
     let attached=false, stepping=false, stopWanted=false, withdrawing=false;
     let cancelSent=false, stopSent=false, used=false, receiving=false, failed=false;
     let expectedExit=false, lastSnapshot=0;
+    let submission=null, terminalStatus=null, terminalOutcome=null, closeOutcome=null;
+    let receipt=null;
     const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
         && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
     const positive=v=>Number.isSafeInteger(v)&&v>0;
@@ -19,7 +21,7 @@ function createController(io, events) {
     function emit(name,...args){if(typeof events[name]==="function")events[name](...args);}
     function fail(){
         if(failed)return false;
-        failed=true;phase="HOLD";pending=null;partial="";attached=false;
+        failed=true;phase="HOLD";pending=null;partial="";attached=false;receipt=null;
         try{io.retire();}finally{emit("fault",epoch,corr);}
         return false;
     }
@@ -78,14 +80,16 @@ function createController(io, events) {
             if(r==="PENDING")break;
             if(cancelSent){
                 if(r!=="UNKNOWN_HOLD")return fail();
+                submission="UNKNOWN_HOLD";
                 expectedExit=true;phase="EXIT";emit("submissionFinished",epoch,"UNKNOWN_HOLD");break;
             }
             if(["HELD","REFUSED","UNKNOWN_HOLD"].includes(r)){
-                phase="CLOSE";emit("submissionFinished",epoch,r);break;
+                submission=r;phase="CLOSE";emit("submissionFinished",epoch,r);break;
             }
             if(!exact(r,["accepted","correlation"])||r.accepted!==true||!exact(r.correlation,["token"])||!token(r.correlation.token))return fail();
             corr=Object.freeze({token:r.correlation.token});phase="ACCEPTED";
-            if(cancelled||withdrawing){withdrawing=true;emit("submissionFinished",epoch,"UNKNOWN_HOLD");}
+            submission="ACCEPTED";
+            if(cancelled||withdrawing){withdrawing=true;submission="UNKNOWN_HOLD";emit("submissionFinished",epoch,"UNKNOWN_HOLD");}
             else emit("submissionFinished",epoch,{accepted:true,correlation:corr});
             break;
         case "ATTACH":
@@ -106,7 +110,7 @@ function createController(io, events) {
                 const terminal=["LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(r.snapshot.status);
                 if(!withdrawing&&(!stopWanted||terminal||r.snapshot.status==="STOP_REQUESTED"))
                     emit("snapshotReceived",epoch,corr,r.snapshot);
-                if(terminal){phase="CLOSE";attached=false;break;}
+                if(terminal){terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;phase="CLOSE";attached=false;break;}
             }
             phase="ACTIVE";break;
         case "STOP":
@@ -116,7 +120,10 @@ function createController(io, events) {
             if(r!==true)return fail();attached=false;phase="CLOSE";break;
         case "CLOSE":
             if(!["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(r))return fail();
-            expectedExit=true;phase="EXIT";break;
+            // A contradictory local close report cannot establish a clean original.
+            if(terminalOutcome!==null&&r!==terminalOutcome)return fail();
+            if(submission==="HELD"&&r!=="UNKNOWN_HOLD")return fail();
+            closeOutcome=r;expectedExit=true;phase="EXIT";break;
         default:return fail();
         }
         return !failed;
@@ -190,8 +197,14 @@ function createController(io, events) {
     function exit(code,normal){
         if(failed)return false;
         if(!expectedExit||pending||partial||code!==0||!normal)return fail();
-        phase="REAPED";return true;
+        phase="REAPED";
+        // One-shot child retirement only. No provider release, native grant,
+        // session rearm or claim that a hidden acceptance was delivered.
+        receipt=Object.freeze({epoch,correlation:corr,submission,terminalStatus,
+            closeOutcome,nextTurnAllowed:false});
+        return true;
     }
+    function retirement(){return phase==="REAPED"&&!failed?receipt:null;}
     function state(){return {phase,epoch,failed,expectedExit,bytes,pending:pending?pending.op:null};}
-    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,fail};
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,retirement,fail};
 }

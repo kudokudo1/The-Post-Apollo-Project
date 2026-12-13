@@ -16,7 +16,13 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     const f=fixture();f.begin();f.tick();assert.equal(f.sent.at(-1).op,"SUBMIT_POLL");
     assert.equal(f.reply("HELD"),true);assert.equal(f.events.at(-1)[2],"HELD");
     f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("UNKNOWN_HOLD");
+    assert.equal(f.c.retirement(),null);
     assert.equal(f.c.exit(0,true),true);assert.equal(f.c.state().phase,"REAPED");
+    const receipt=f.c.retirement();
+    assert.equal(receipt.epoch,1);assert.equal(receipt.correlation,null);
+    assert.equal(receipt.submission,"HELD");assert.equal(receipt.terminalStatus,null);
+    assert.equal(receipt.closeOutcome,"UNKNOWN_HOLD");assert.equal(receipt.nextTurnAllowed,false);
+    assert.ok(Object.isFrozen(receipt));assert.equal(f.c.observe(2),"REFUSED");
 }
 {
     const f=fixture();f.begin();assert.equal(f.c.cancelPending(1),"PENDING");f.tick();
@@ -24,6 +30,8 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     f.tick();f.reply("PENDING");f.tick();f.reply("UNKNOWN_HOLD");
     assert.equal(f.c.exit(0,true),true);
     assert.equal(f.events.some(e=>e[2]?.accepted),false);
+    assert.equal(f.c.retirement().submission,"UNKNOWN_HOLD");
+    assert.equal(f.c.retirement().closeOutcome,null);
 }
 {
     const f=fixture();f.begin();f.tick();f.c.cancelPending(1);f.reply(accepted);
@@ -44,6 +52,14 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     f.reply({epoch:1,correlation:{token:corr.token},snapshot:{sequence:1,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}});
     assert.equal(f.events.at(-1)[2],corr);
     f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+    assert.equal(f.reply("ABORTED_LOCAL"),true);
+    assert.equal(f.c.retirement(),null);
+    assert.equal(f.c.exit(0,true),true);
+    const receipt=f.c.retirement();
+    assert.equal(receipt.correlation,corr);
+    assert.equal(receipt.terminalStatus,"UNKNOWN_HOLD");
+    assert.equal(receipt.closeOutcome,"ABORTED_LOCAL");
+    assert.equal(receipt.nextTurnAllowed,false);
 }
 {
     const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,"seq":1,"result":true}\n'),false);assert.equal(f.retired(),1);
@@ -55,4 +71,17 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,'),true);assert.equal(f.c.receive('"result":true}\n'),true);
     assert.equal(f.c.state().phase,"READY");
 }
-console.log("7 Runtime parent controller cases PASS");
+{
+    const f=fixture();f.begin();f.tick();f.reply(accepted);
+    const corr=f.events.at(-1)[2].correlation;
+    f.c.attach(corr);f.reply(true);
+    f.tick();f.reply("PENDING");f.tick();f.reply("DONE");f.tick();
+    f.reply({epoch:1,correlation:{token:corr.token},snapshot:{sequence:1,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}});
+    f.tick();assert.equal(f.reply("COMMITTED_LOCAL"),false);
+    assert.equal(f.c.retirement(),null);assert.equal(f.retired(),1);
+}
+{
+    const f=fixture();f.begin();f.tick();f.reply("HELD");f.tick();f.reply("UNKNOWN_HOLD");
+    assert.equal(f.c.exit(1,true),false);assert.equal(f.c.retirement(),null);
+}
+console.log("9 Runtime parent controller cases PASS");

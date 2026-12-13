@@ -26,14 +26,33 @@ Item {
     property string inputNotice: ""
     signal filesRequested(var lease, string surface, var urls, double revision)
     property var pickerCapture: null
+    // Unresolved selection metadata only, never file bytes or transport grants.
+    property var chatAttachments: []
+    property var voiceAttachments: []
+    property double attachmentSerial: 0
+    readonly property var visibleAttachments: surface==="CHAT"?chatAttachments:
+        surface==="VOICE"?voiceAttachments:[]
+    signal attachmentRemoved(var lease, string surface, double id)
+    function clearAttachmentSelections() {
+        chatAttachments=[];voiceAttachments=[];
+    }
+    function removeAttachment(id,capturedLease,capturedSurface) {
+        if(!inputReady||!viewLease||capturedLease!==viewLease||
+            capturedSurface!==surface||["CHAT","VOICE"].indexOf(surface)<0)return false;
+        const current=visibleAttachments;
+        if(!current.some(row=>row.id===id))return false;
+        const next=current.filter(row=>row.id!==id);
+        if(surface==="CHAT")chatAttachments=next;else voiceAttachments=next;
+        attachmentRemoved(viewLease,surface,id);return true;
+    }
     function cancelPicker() {
         pickerCapture=null;
         if(picker.visible)picker.close();
     }
-    onViewLeaseChanged: cancelPicker()
-    onInputReadyChanged: if(!inputReady)cancelPicker()
+    onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
+    onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
     onSurfaceChanged: cancelPicker()
-    onVisibleChanged: if(!visible)cancelPicker()
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -91,7 +110,20 @@ Item {
             !Array.isArray(urls)||!urls.length||urls.length>8)return false;
         const exact=urls.map(u=>String(u));
         if(!exact.every(u=>u.indexOf("file:///")===0&&Draft.bounded(u,4096)))return false;
-        // Intent only: the host must resolve file identity and content authority.
+        const next=visibleAttachments.slice();
+        if(new Set(exact).size!==exact.length||exact.some(u=>next.some(row=>row.url===u))||
+            next.length+exact.length>8||!Number.isSafeInteger(attachmentSerial+exact.length))return false;
+        for(const url of exact) {
+            let label=url.slice(url.lastIndexOf("/")+1);
+            try{label=decodeURIComponent(label);}catch(_){return false;}
+            if(!label||!Draft.bounded(label,1024)||/[\x00-\x1f\x7f]/.test(label))return false;
+            next.push(Object.freeze({id:attachmentSerial+next.length-visibleAttachments.length+1,
+                url:url,label:label}));
+        }
+        attachmentSerial+=exact.length;
+        if(surface==="CHAT")chatAttachments=next;else voiceAttachments=next;
+        // Selection metadata remains unresolved. The host must independently
+        // authenticate file identity, content authority and any future dispatch.
         filesRequested(viewLease,surface,exact,currentRevision());return true;
     }
     function request(action, capturedLease, capturedSurface) {
@@ -187,6 +219,37 @@ Item {
                 text:root.inputNotice
                 color:Shared.Colors.orange
                 wrapMode:Text.WordWrap
+            }
+            ColumnLayout {
+                Layout.fillWidth:true
+                visible:root.visibleAttachments.length>0
+                spacing:2
+                Repeater {
+                    model:root.visibleAttachments
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth:true
+                        Shared.GohuText {
+                            Layout.fillWidth:true
+                            text:modelData.label+" // NOT LOADED"
+                            color:Shared.Colors.orange
+                            elide:Text.ElideRight
+                        }
+                        Shared.ActionButton {
+                            property var capturedLease:null
+                            property string capturedSurface:""
+                            Layout.preferredWidth:64
+                            Layout.preferredHeight:28
+                            label:"REMOVE"
+                            accentColor:Shared.Colors.red
+                            available:root.inputReady&&!!root.viewLease
+                            onPressStateChanged:pressed=>{
+                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
+                            }
+                            onLeftClicked:root.removeAttachment(modelData.id,capturedLease,capturedSurface)
+                        }
+                    }
+                }
             }
             Flow {
                 Layout.fillWidth:true

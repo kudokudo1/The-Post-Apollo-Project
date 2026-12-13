@@ -33,6 +33,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
+          QS_DISABLE_FILE_WATCHER: '1'
+          WAYLAND_DISPLAY: ''
+          DISPLAY: ''
         run: |
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
@@ -42,7 +45,15 @@ jobs:
           # The entry point must be at the root of the Quickshell config.
           # Rewrite only the fixture import, not the service or assertions.
           sed 's|"../../services/speech"|"services/speech"|' "$config/tests/components/hypervoice-input-fixture.qml" > "$config/shell.qml"
-          timeout 30s quickshell --path "$config/shell.qml" > /tmp/hv-input.log 2>&1 || { /usr/bin/cat /tmp/hv-input.log; exit 1; }
-          /usr/bin/cat /tmp/hv-input.log
-          /usr/bin/grep -q HYPERVOICE_INPUT_PASS /tmp/hv-input.log
-          ! /usr/bin/grep -q HYPERVOICE_INPUT_FAIL /tmp/hv-input.log
+          for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+            mkdir -m 700 "$config/$key"
+            export "$key=$config/$key"
+          done
+          status=0
+          timeout 30s qs -p "$config/shell.qml" --no-color > "$config/test.log" 2>&1 || status=$?
+          /usr/bin/cat "$config/test.log"
+          printf 'Quickshell exit status: %s\n' "$status"
+          test "$status" -eq 0
+          /usr/bin/grep -q HYPERVOICE_INPUT_STARTED "$config/test.log"
+          /usr/bin/grep -q HYPERVOICE_INPUT_PASS "$config/test.log"
+          ! /usr/bin/grep -q HYPERVOICE_INPUT_FAIL "$config/test.log"

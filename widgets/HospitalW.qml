@@ -20,6 +20,9 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    // Cherry receives only the exclusive broker, never the raw recorder.
+    property bool cherryMicrophoneEnabled: false
+    readonly property var cherryMicrophoneBroker: workforceSpeechInputService.cherryMicrophoneBroker
     readonly property bool receptionistVoiceBusy: speechInputService.busy
     property bool keyboardActive: true
     property bool keyboardLock: false
@@ -2666,6 +2669,7 @@ PanelWindow {
     // Front-desk wrappers retain their own UI/submit state; no parallel mics.
     HospitalLiveDictationService {
         id: workforceSpeechInputService
+        cherryMicrophoneEnabled: root.cherryMicrophoneEnabled
         // Operator observed no host crash with the one-chunk trial, but it
         // auto-closed capture before the first partial could appear.
         // Continue recording across guarded sequential Whisper chunks; the
@@ -6437,6 +6441,7 @@ PanelWindow {
                     speechInputService: workforceSpeechInputService
                     otherVoiceBusy: root.receptionistVoiceBusy
                         || intercomSpeechInputService.busy
+                        || workforceSpeechInputService.cherryEpoch>0
                     rooms: responsibilityService.durableRooms
                     sessions: responsibilityService.durableSessions
                     knownBeds: floorService.allBeds

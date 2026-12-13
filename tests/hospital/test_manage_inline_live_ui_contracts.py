@@ -26,7 +26,9 @@ check('stdout: SplitParser {' in live
       "Must receive incremental lines before the recording process exits")
 check('stdinEnabled: true' in live
       and 'liveProcess.write("STOP\\n")' in live
-      and 'scriptPath, whisperHelper' in live
+      and 'custodyScriptPath, whisperHelper' in live
+      and 'custody_retired' in live
+      and 'retirementUnknown' in live
       and 'liveProcess.write("CANCEL\\n")' in live
       and 'cancelWatchdog.restart()' in live
       and 'liveProcess.running = false' in live,

@@ -206,6 +206,7 @@ def _sanitize_child_fds(gate, ready, client_fds=()):
 def _child(gate, ready, deadline, setup, run, client_fds=(), stop_ns=None):
     # Trusted internal Python; no arbitrary payload sandbox. Optional
     # admission socket is for the original B2 owner, not Ollama.
+    payload = False
     try:
         identities, admission_ids = _sanitize_child_fds(gate, ready, client_fds)
         _expect(gate, b"P", deadline)
@@ -222,12 +223,16 @@ def _child(gate, ready, deadline, setup, run, client_fds=(), stop_ns=None):
                 "R13_FD_SET")
         # No approval is issued here. The future fixed B2 client must
         # implement bounded one-use admission; offline tests use benign bytes.
+        payload = True
         if stop_ns is None:
             run(*client_fds)
         else:
             run(*client_fds, stop_ns)
         os._exit(0)
-    except BaseException:
+    except BaseException as exc:
+        if stop_ns is not None:
+            from first_light_diagnostics_r25 import child_exit
+            os._exit(child_exit(exc, payload=payload))
         os._exit(2)
 
 
@@ -592,6 +597,10 @@ def retire_original(child, trial):
         if _empty_original(trial) and time.monotonic_ns() <= child.final_ns:
             if child.watchdog is not None:
                 child.watchdog.finish()
+            if getattr(child, "hosted_diagnostic", False) is True:
+                from first_light_diagnostics_r25 import emit, report_child_exit
+                report_child_exit(child.status)
+                emit("CHILD_EMPTY")
             return {"status": "EMPTY_AFTER_FAILURE",
                     "full_resource_audit": False,
                     "child_exit": child.status}

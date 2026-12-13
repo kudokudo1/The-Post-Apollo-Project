@@ -19,6 +19,7 @@ from first_light_authority_r24 import (validate_dispatch, new_disposition,
 from first_light_coordinator_r21 import (prepare_coordinator, _invoke_original_unit,
     HOST_KEYS)
 from first_light_hosted_r15 import require
+from first_light_diagnostics_r25 import emit, reason
 
 
 def run(argv):
@@ -45,6 +46,7 @@ def run(argv):
     # Must be available before acquiring or launching anything.
     require_spirit_observers()
     metadata = {key:os.environ[key] for key in HOST_KEYS}
+    emit("DISPATCH_VALIDATED")
     token = secrets.token_hex(16)
     with prepare_coordinator(token=token, reviewed_sha=sha,checkout=workspace,
             reader_uid=int(uid),reader_gid=int(gid),metadata=metadata) as (inputs,_):
@@ -67,6 +69,7 @@ def run(argv):
 if __name__ == "__main__":
     try:
         run(sys.argv[1:])
-    except Exception:
+    except Exception as exc:
+        emit(reason(exc), failure=True)
         print("FIRST_LIGHT_HOLD",flush=True)
         raise SystemExit(2)

@@ -160,6 +160,46 @@ Scope {
             })===true && current();
         } catch (_) { return false; }
     }
+    // Local engine configuration only. No service start, preference write,
+    // model acquisition or conversation admission.
+    readonly property bool compactEngineIdle: speech.engineSelectionReady
+        && !voiceSession.active && !voiceSession.blocked && !voiceInput.busy
+        && !reviewedTranscript && !compactAudioCoordinator.occupied && !compactAudioCoordinator.held
+        && !heldPreviewAttaching && !heldPreviewDetaching && !heldPreviewDetachUnknown
+    readonly property var compactEngineObservation: observeCompactEngine(
+        compactPreviewLoader.item, menuOpen, heldCompactPreview, heldPreviewMounted,
+        compactPreviewLoader.item ? compactPreviewLoader.item.surfaceEpoch : -1,
+        compactPreviewLoader.item ? compactPreviewLoader.item.surface : "",
+        compactPreviewLoader.item ? compactPreviewLoader.item.visible : false,
+        speech.selectedEngine, compactEngineIdle)
+    function observeCompactEngine(view,open,preview,mounted,epoch,surface,visible,engine,idle) {
+        if (!view || !open || !preview || !mounted || !visible || surface!=="SETTINGS"
+                || !Number.isSafeInteger(epoch) || epoch<0 || !["espeak","piper"].includes(engine)) return null;
+        return Object.freeze({engine:engine,selectable:idle===true});
+    }
+    function selectCompactEngine(view,observation,target) {
+        if (!view || view!==compactPreviewLoader.item || !menuOpen || !heldCompactPreview
+                || !heldPreviewMounted || !view.visible || view.surface!=="SETTINGS"
+                || !observation || observation!==compactEngineObservation
+                || observation.selectable!==true || !compactEngineIdle
+                || observation.engine!==speech.selectedEngine
+                || !["espeak","piper"].includes(target) || target===observation.engine) return false;
+        // When an attached conversation recipient exists, do not use an
+        // expired lease to exercise local settings controls.
+        if (heldPreviewOwner) {
+            const client=heldPreviewClient, sub=heldPreviewSubscription, lease=heldPreviewLease;
+            try {
+                if (!client || heldPreviewOwner.client!==client || !sub || !lease
+                        || view.viewLease!==lease || view.conversationClient.ownerClient!==client
+                        || view.conversationClient.subscription!==sub || client.verifyLease(sub,lease)!==true) return false;
+            } catch (_) { return false; }
+            if (heldPreviewClient!==client || heldPreviewSubscription!==sub || heldPreviewLease!==lease) return false;
+        }
+        if (view!==compactPreviewLoader.item || observation!==compactEngineObservation
+                || !compactEngineIdle || view.surface!=="SETTINGS" || !view.visible
+                || speech.selectedEngine!==observation.engine) return false;
+        return speech.selectEngine(observation.engine,target);
+    }
     readonly property bool previewSwitchIdle: !voiceSession.active
         && !voiceSession.blocked && !voiceInput.busy && !reviewedTranscript
         && !speech.busy && !speech.workerOutstanding && !speech.retirementUnknown
@@ -575,6 +615,10 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            voiceEngineObservation: root.compactEngineObservation
+                            voiceEngineSelector: function(observation,target) {
+                                return root.selectCompactEngine(heldCompactSurface,observation,target);
+                            }
                             // No grant is created by this connection. The
                             // existing host must explicitly authorize each
                             // action; the binding revalidates every capture.

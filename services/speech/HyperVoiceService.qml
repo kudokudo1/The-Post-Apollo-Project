@@ -60,12 +60,18 @@ Scope {
         }
     }
 
-    function toggleEngine() {
-        if (busy || engine.running || workerOutstanding || retirementUnknown)
-            return false;
-        selectedEngine = selectedEngine === "espeak" ? "piper" : "espeak";
+    readonly property bool engineSelectionReady: !busy && !engine.running && !workerOutstanding && !retirementUnknown
+        && ["espeak","piper"].includes(selectedEngine)
+
+    function selectEngine(expected, target) {
+        if (!engineSelectionReady || expected!==selectedEngine || target===expected
+                || !["espeak","piper"].includes(target)) return false;
+        selectedEngine = target;
         statusText = selectedEngine === "piper" ? "LOCAL // PIPER (FORTUNE)" : "LOCAL // ESPEAK NG";
         return true;
+    }
+    function toggleEngine() {
+        return selectEngine(selectedEngine, selectedEngine==="espeak" ? "piper" : "espeak");
     }
     readonly property int maximumTextLength: 65536
 

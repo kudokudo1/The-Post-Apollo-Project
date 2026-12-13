@@ -221,6 +221,32 @@ ShellRoot {
                     // Settings remain separate from the transferred chat lease.
                     check(!cherry.preferenceOwner && fixture.recipient.selectSurface("SETTINGS")
                         && !fixture.recipient.settingsPanel.ready,"settings held without owner");
+                    const enginePanel=fixture.recipient.settingsPanel;
+                    const initialEngine=enginePanel.captureVoiceEngine();
+                    check(!!initialEngine && initialEngine.engine==="espeak"
+                        && fixture.recipient.voiceEngineObservation===cherry.compactEngineObservation,
+                        "actual desktop selector displays single existing service");
+                    check(!cherry.selectCompactEngine(fixture.recipient,Object.freeze({engine:"espeak",selectable:true}),"piper")
+                        && !enginePanel.requestVoiceEngine(initialEngine,"unknown"),"copied observation and unknown engine refused");
+                    check(enginePanel.requestVoiceEngine(initialEngine,"piper")
+                        && cherry.compactEngineObservation.engine==="piper"
+                        && !enginePanel.requestVoiceEngine(initialEngine,"espeak"),"explicit selection retires old observation");
+                    const beforeBusy=enginePanel.captureVoiceEngine();
+                    cherry.reviewedTranscript="pending review";
+                    check(!enginePanel.captureVoiceEngine() && !enginePanel.requestVoiceEngine(beforeBusy,"espeak")
+                        && !cherry.compactEngineObservation.selectable,"review custody fences engine change");
+                    cherry.reviewedTranscript="";
+                    const afterBusy=enginePanel.captureVoiceEngine();
+                    check(!!afterBusy && afterBusy.observation!==beforeBusy.observation
+                        && enginePanel.requestVoiceEngine(afterBusy,"espeak"),"fresh idle selection restores original engine");
+                    const beforeLeave=enginePanel.captureVoiceEngine();
+                    check(fixture.recipient.selectSurface("CHAT") && !cherry.compactEngineObservation
+                        && !enginePanel.requestVoiceEngine(beforeLeave,"piper"),"leaving settings retires engine observation");
+                    check(fixture.recipient.selectSurface("SETTINGS")
+                        && !!enginePanel.captureVoiceEngine()
+                        && enginePanel.captureVoiceEngine().observation!==beforeLeave.observation
+                        && !cherry.tomographVoiceBusy && fixture.submits===0,"fresh settings scope; no speech or inference");
+                    console.info("CHERRY_DESKTOP_ENGINE_SELECTION_PASS");
                     preferenceEndpoint.cherryPreferenceObservation=fixture.preferenceSnapshot(0,["LOAD"]);
                     cherry.preferenceOwner=preferenceEndpoint;
                     check(fixture.recipient.settingsPanel.ready && !fixture.recipient.inputReady

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../components" as Shared
+import "../.." as ForestWidgets
 import "CherryInputDraft.js" as Draft
 
 // Held presentation candidate. The mounting owner must authenticate each
@@ -290,11 +291,12 @@ Item {
         ColumnLayout {
             Layout.fillWidth:true
             Layout.fillHeight:true
-            Shared.GohuText {
+            ForestWidgets.ForestConversationHeading {
+                objectName:"cherryConversationHeading"
                 Layout.fillWidth:true
-                text:"CHERRY // "+root.surface
-                color:Shared.Colors.magenta
-                font.pixelSize:16
+                Layout.preferredHeight:27
+                menuOpen:root.visible
+                surfaceLabel:root.surface
             }
             // The original model button sits inside the chat composer.
             // When SETTINGS is open, retain that same instance as its return control.

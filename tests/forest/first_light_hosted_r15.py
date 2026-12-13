@@ -69,7 +69,7 @@ def stage_same_run(root):
     No auto retry. Original stage timeout must also be enforced externally.
     """
     deadline = time.monotonic() + stage.TOTAL_SECONDS
-    stage.run(root)
+    stage.run(root, diagnostic=True)
     emit("STAGE_ACQUISITION_VERIFIED")
     emit("MATERIALIZE_BEGIN")
     result = layout.materialize(root, deadline)

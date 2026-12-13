@@ -54,7 +54,7 @@ class HostedTests(unittest.TestCase):
                 h.stage, "run") as stage, patch.object(
                 h.layout, "materialize", return_value=("runtime", "models")) as materialize:
             self.assertEqual(h.stage_same_run(root), ("runtime", "models"))
-        stage.assert_called_once_with(root)
+        stage.assert_called_once_with(root, diagnostic=True)
         materialize.assert_called_once_with(root, 100+h.stage.TOTAL_SECONDS)
 
     def test_original_directory_mount_id_is_actual(self):

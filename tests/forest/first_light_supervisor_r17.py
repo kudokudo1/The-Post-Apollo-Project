@@ -397,7 +397,10 @@ class HostedAdmissionMonitor:
             return
         if not self.exchange.receive_post_if_ready():
             return
+        from first_light_diagnostics_r25 import emit
+        emit("PROVIDER_POST_RECEIVED")
         with retain_post_provider(self.exchange, runtime_fd=self.runtime_fd) as provider:
+            emit("PROVIDER_WITNESSED")
             require(self.grant_policy is not None, "R18_FINAL_AUTHORITY_HOLD")
             self._grant_original(provider, sample)
 
@@ -407,6 +410,8 @@ class HostedAdmissionMonitor:
         require(type(provider) is ProviderObservation and exchange._state == "POST_RECEIVED",
                 "R24_PROVIDER_WITNESS")
         self.grant_policy.verify_before_post()
+        from first_light_diagnostics_r25 import emit
+        emit("POST_ISOLATION_VERIFIED")
         provider.recheck()
         exchange._live("RELEASE_SPENT")
         self.grant_policy.check_live()
@@ -423,6 +428,7 @@ class HostedAdmissionMonitor:
                     and time.monotonic_ns() < exchange.deadline_ns,
                     "R24_GRANT_SEND")
         exchange._state = "GRANTED"
+        emit("GRANT_SENT")
 
     def require_granted(self):
         # Prevent even an unexpectedly clean child exit from being

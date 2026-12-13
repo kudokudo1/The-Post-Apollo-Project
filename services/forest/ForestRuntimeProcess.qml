@@ -9,6 +9,9 @@ Item {
     id: root
     required property string privateDirectory
     property bool ready: false
+    // Child owner identity is not a journal/session admission reference.
+    readonly property var runtimeIdentity: identityState.value
+    QtObject { id: identityState; property var value: null }
     property bool reaped: false
     // Available only after verified exit AND original Process retirement.
     // Not a provider settlement or authorization for a successive turn.
@@ -38,6 +41,7 @@ Item {
         if (retiring || exitSeen) return;
         retiring = true;
         outcome = "UNKNOWN_HOLD";
+        ready = false;
         cleanup.restartMs();
         if (worker.running && (!started || worker.processId === originalPid)) worker.signal(15);
     }
@@ -53,6 +57,14 @@ Item {
             },
             retire: function() { root.retire(); }
         }, {
+            identified: function(identity) {
+                if (!root.currentProcess() || identityState.value !== null) {
+                    root.controller.fail(); return;
+                }
+                identityState.value = identity;
+                root.outcome = "RUNNING";
+                root.ready = true;
+            },
             observed: function(e,r) { root.observed(e,r); },
             submissionFinished: function(e,r) { root.submissionFinished(e,r); },
             attachmentFinished: function(e,c,r) { root.attachmentFinished(e,c,r); },
@@ -93,8 +105,6 @@ Item {
             if (!root.controller.start(lifetime.elapsedMs())) {
                 root.controller.fail(); return;
             }
-            root.outcome = "RUNNING";
-            root.ready = true;
         }
         stdout: SplitParser {
             splitMarker: ""

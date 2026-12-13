@@ -1,12 +1,14 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const ctx=vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../../services/forest/ForestRuntimeParentController.js"),"utf8"),ctx);
-function fixture(){
+const hello={protocol:1,ownerId:"b".repeat(32),sessionId:null,admission:"HOLD",nextTurnAllowed:false};
+function fixture(autoHello=true){
     const sent=[],events=[];let retired=0,t=0;
-    const names=["observed","submissionFinished","attachmentFinished","snapshotReceived","cancellationFinished","stopFinished","fault"];
+    const names=["identified","observed","submissionFinished","attachmentFinished","snapshotReceived","cancellationFinished","stopFinished","fault"];
     const c=ctx.createController({write:s=>{sent.push(JSON.parse(s));return true;},retire:()=>retired++},Object.fromEntries(names.map(n=>[n,(...a)=>events.push([n,...a])])));
     c.start(0);
     function reply(result){const raw=JSON.stringify({seq:sent.at(-1).seq,result})+"\n";return c.receive(raw);}
+    if(autoHello){assert.equal(sent.at(-1).op,"HELLO");assert.equal(reply(hello),true);}
     function tick(){return c.tick(t+=25);}
     function begin(){assert.equal(c.observe(1),"PENDING");assert.equal(reply(true),true);assert.equal(c.submit("model","draft",1),"PENDING");assert.equal(reply("PENDING"),true);}
     return {c,sent,events,reply,tick,begin,retired:()=>retired};
@@ -19,7 +21,7 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     assert.equal(f.c.retirement(),null);
     assert.equal(f.c.exit(0,true),true);assert.equal(f.c.state().phase,"REAPED");
     const receipt=f.c.retirement();
-    assert.equal(receipt.epoch,1);assert.equal(receipt.correlation,null);
+    assert.equal(receipt.ownerId,hello.ownerId);assert.equal(receipt.epoch,1);assert.equal(receipt.correlation,null);
     assert.equal(receipt.submission,"HELD");assert.equal(receipt.terminalStatus,null);
     assert.equal(receipt.closeOutcome,"UNKNOWN_HOLD");assert.equal(receipt.nextTurnAllowed,false);
     assert.ok(Object.isFrozen(receipt));assert.equal(f.c.observe(2),"REFUSED");
@@ -62,13 +64,13 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     assert.equal(receipt.nextTurnAllowed,false);
 }
 {
-    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,"seq":1,"result":true}\n'),false);assert.equal(f.retired(),1);
+    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":2,"seq":2,"result":true}\n'),false);assert.equal(f.retired(),1);
 }
 {
     const f=fixture();f.c.observe(1);assert.equal(f.c.tick(5000),false);assert.equal(f.retired(),1);
 }
 {
-    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":1,'),true);assert.equal(f.c.receive('"result":true}\n'),true);
+    const f=fixture();f.c.observe(1);assert.equal(f.c.receive('{"seq":2,'),true);assert.equal(f.c.receive('"result":true}\n'),true);
     assert.equal(f.c.state().phase,"READY");
 }
 {
@@ -84,4 +86,26 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     const f=fixture();f.begin();f.tick();f.reply("HELD");f.tick();f.reply("UNKNOWN_HOLD");
     assert.equal(f.c.exit(1,true),false);assert.equal(f.c.retirement(),null);
 }
-console.log("9 Runtime parent controller cases PASS");
+{
+    const f=fixture(false);
+    assert.equal(f.c.ownerIdentity(),null);
+    assert.equal(f.c.observe(1),"REFUSED");
+    assert.equal(f.c.submit("model","draft",1),"REFUSED");
+    assert.equal(f.reply(hello),true);
+    assert.equal(f.c.ownerIdentity().ownerId,hello.ownerId);
+    assert.ok(Object.isFrozen(f.c.ownerIdentity()));
+    assert.equal(f.events.at(-1)[0],"identified");
+    assert.equal(f.c.observe(1),"PENDING");
+}
+{
+    for(const bad of [{...hello,protocol:2},{...hello,sessionId:"invented"},
+        {...hello,admission:"READY"},{...hello,nextTurnAllowed:true}]){
+        const f=fixture(false);assert.equal(f.reply(bad),false);
+        assert.equal(f.c.ownerIdentity(),null);assert.equal(f.retired(),1);
+    }
+}
+{
+    const f=fixture(false);assert.equal(f.c.tick(5000),false);
+    assert.equal(f.c.ownerIdentity(),null);assert.equal(f.retired(),1);
+}
+console.log("12 Runtime parent controller cases PASS");

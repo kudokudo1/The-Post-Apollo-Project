@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import select
 import sys
 import time
@@ -28,6 +29,7 @@ FRAME_SECONDS = 5
 MAX_EPOCH = 2**53 - 1
 TOKEN = re.compile(r"[0-9a-f]{32}\Z", re.ASCII)
 FIELDS = {
+    "HELLO": set(),
     "OBSERVE": {"epoch"}, "SUBMIT_BEGIN": {"epoch", "model", "prompt"},
     "SUBMIT_POLL": set(), "SUBMIT_CANCEL": {"epoch"},
     "ATTACH": {"correlation"},
@@ -192,6 +194,8 @@ class Pipe:
 class Worker:
     """Original owner thread only for submit, advance and close."""
     def __init__(self):
+        self.owner_id = secrets.token_hex(16)
+        self.hello_sent = False
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.bridge = self.pool.submit(RealLocalRequestBridge).result(timeout=5)
         self.pending = None
@@ -204,6 +208,14 @@ class Worker:
 
     def command(self, op, data):
         b = self.bridge
+        if op == "HELLO":
+            # Opaque child lifetime reference, not a journal ID or authority.
+            # No late or repeated handshake can replace original custody.
+            if self.hello_sent or self.pending is not None or self.observed_epoch is not None:
+                return "REFUSED"
+            self.hello_sent = True
+            return {"protocol": 1, "ownerId": self.owner_id,
+                    "sessionId": None, "admission": "HOLD", "nextTurnAllowed": False}
         if op == "SUBMIT_CANCEL":
             # Control thread never acquires the potentially held bridge lock.
             # This acknowledges custody of a cancellation, not provider exit.
@@ -314,6 +326,10 @@ def main():
             if raw is None:
                 return 2  # no clean close receipt
             op, data = decode(raw, seq)
+            # Every actual process must identify itself before any control
+            # operation; direct owner unit methods are not the wire entry.
+            if (seq == 1) != (op == "HELLO"):
+                raise Refusal()
             result = worker.command(op, data)
             pipe.write(seq, result)
             if worker.closed:

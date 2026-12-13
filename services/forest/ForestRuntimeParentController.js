@@ -8,7 +8,7 @@ function createController(io, events) {
     let cancelSent=false, stopSent=false, used=false, receiving=false, failed=false;
     let expectedExit=false, lastSnapshot=0;
     let submission=null, terminalStatus=null, terminalOutcome=null, closeOutcome=null;
-    let receipt=null;
+    let receipt=null, identity=null;
     const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
         && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
     const positive=v=>Number.isSafeInteger(v)&&v>0;
@@ -68,6 +68,13 @@ function createController(io, events) {
         if(!pending||o.seq!==pending.seq)return fail();
         const op=pending.op,r=o.result;pending=null;
         switch(op){
+        case "HELLO":
+            if(phase!=="HELLO"||identity!==null||!exact(r,["protocol","ownerId","sessionId","admission","nextTurnAllowed"])
+                ||r.protocol!==1||!token(r.ownerId)||r.sessionId!==null
+                ||r.admission!=="HOLD"||r.nextTurnAllowed!==false)return fail();
+            identity=Object.freeze({protocol:r.protocol,ownerId:r.ownerId,
+                sessionId:null,admission:"HOLD",nextTurnAllowed:false});
+            phase="IDLE";emit("identified",identity);break;
         case "OBSERVE":
             if(typeof r!=="boolean")return fail();
             phase=r?"READY":"HOLD";emit("observed",epoch,r);if(!r)return fail();break;
@@ -149,7 +156,7 @@ function createController(io, events) {
             return true;
         }catch(_){return fail();}finally{receiving=false;}
     }
-    function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="IDLE";return true;}
+    function start(t){if(phase!=="NEW"||!Number.isFinite(t))return false;started=now=t;phase="HELLO";return send("HELLO",{});}
     function tick(t){
         if(failed||phase==="NEW"||phase==="REAPED")return false;
         if(!Number.isFinite(t)||t<now)return fail();now=t;
@@ -200,11 +207,12 @@ function createController(io, events) {
         phase="REAPED";
         // One-shot child retirement only. No provider release, native grant,
         // session rearm or claim that a hidden acceptance was delivered.
-        receipt=Object.freeze({epoch,correlation:corr,submission,terminalStatus,
+        receipt=Object.freeze({ownerId:identity.ownerId,epoch,correlation:corr,submission,terminalStatus,
             closeOutcome,nextTurnAllowed:false});
         return true;
     }
     function retirement(){return phase==="REAPED"&&!failed?receipt:null;}
+    function ownerIdentity(){return failed?null:identity;}
     function state(){return {phase,epoch,failed,expectedExit,bytes,pending:pending?pending.op:null};}
-    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,retirement,fail};
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,retirement,ownerIdentity,fail};
 }

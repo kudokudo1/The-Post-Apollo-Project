@@ -313,16 +313,6 @@ Item {
                 Layout.fillHeight:true
                 visible:root.surface==="CHAT"
             }
-            Shared.GohuText {
-                objectName:"cherryConversationStatus"
-                Layout.fillWidth:true
-                visible:root.surface==="CHAT"&&!!conversation.rendered
-                text:conversation.rendered&&conversation.rendered.state
-                    ?String(conversation.rendered.state.displayLabel||conversation.rendered.state.status||""):""
-                color:Shared.Colors.cyan
-                textFormat:Text.PlainText
-                wrapMode:Text.WordWrap
-            }
             CherryHistoryPanel {
                 id:history
                 Layout.fillWidth:true

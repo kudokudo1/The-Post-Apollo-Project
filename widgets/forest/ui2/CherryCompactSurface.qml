@@ -50,6 +50,23 @@ Item {
     property bool inputReady: false
     property var viewLease: null
     property var allowedActions: []
+    // Separate local editor playback capability. No canonical input lease,
+    // SEND, TALK, microphone, file access or reply settlement is granted.
+    property var localReaderObservation: null
+    property bool localReaderReadAvailable: false
+    property bool localReaderStopAvailable: false
+    property var localReaderRequest: null
+    function captureLocalReader(action) {
+        if (surface!=="VOICE" || !visible || !localReaderObservation
+                || (action==="READ" ? !localReaderReadAvailable
+                    : action==="STOP_AUDIO" ? !localReaderStopAvailable : true)) return null;
+        return Object.freeze({mount:localReaderObservation,revision:currentRevision(),text:currentText()});
+    }
+    function requestLocalReader(capture,action) {
+        if (!capture || capture.mount!==localReaderObservation || surface!=="VOICE" || !visible
+                || typeof localReaderRequest!=="function") return false;
+        return localReaderRequest(capture,action)===true;
+    }
     // Supplied by the mounting owner only; never inferred from displayed rows.
     property var committedReplyRef: null
     property double surfaceEpoch: 0
@@ -458,23 +475,29 @@ Item {
                         property string capturedSurface:""
                         property var capturedInput:null
                         property var capturedReply:null
+                        property var capturedLocalRead:null
                         width:90
                         height:32
                         label:modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan
-                        available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
-                            &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
+                        available:(root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                            &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef))
+                            || (root.surface==="VOICE" && !!root.localReaderObservation
+                                && (modelData==="READ"?root.localReaderReadAvailable&&!!root.voiceDraft.trim()
+                                    :modelData==="STOP_AUDIO"&&root.localReaderStopAvailable))
                         onPressStateChanged:pressed=>{
                             if(pressed){
                                 capturedLease=root.viewLease;capturedSurface=root.surface;
                                 capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
                                 capturedReply=root.committedReplyRef;
+                                capturedLocalRead=root.captureLocalReader(modelData);
                             }
                         }
                         onLeftClicked:{
-                            if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
+                            if(capturedLocalRead)root.requestLocalReader(capturedLocalRead,modelData);
+                            else if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
                             else root.request(modelData,capturedLease,capturedSurface,capturedInput);
-                            capturedInput=null;capturedReply=null;
+                            capturedInput=null;capturedReply=null;capturedLocalRead=null;
                         }
                     }
                 }

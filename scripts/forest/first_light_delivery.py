@@ -684,6 +684,8 @@ class RealLocalRequestBridge:
         self._runtime.advance()
 
     def close(self):
+        if threading.current_thread() is not self._owner_thread:
+            raise DeliveryRefusal("OWNER_ACTION_UNAVAILABLE")
         with self._lock:
             self._retire_locked()
             self._closed = True

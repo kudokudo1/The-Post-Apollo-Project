@@ -111,6 +111,33 @@ ShellRoot {
         visible: true
         SharedUI.SharedConversationClient { id: clientB; anchors.fill: parent }
     }
+    PanelWindow {
+        width: 480
+        height: 340
+        visible: true
+        SharedUI.CherryCompactSurface { id: cherry; anchors.fill:parent }
+    }
+    function verifyCherrySurface() {
+        let actions=[];
+        cherry.gestureRequested.connect(function(l,m,a,t,r){actions.push([m,a,t]);});
+        const token={id:"held-fixture"};
+        cherry.viewLease=token;cherry.inputReady=true;
+        cherry.allowedActions=["SEND","READ","MIC","ATTACH","STOP_AUDIO"];
+        cherry.edit("conversation draft");
+        test.check(cherry.request("SEND",token,"CHAT"),"CHAT routes explicit SEND");
+        test.check(cherry.selectSurface("VOICE"),"select one VOICE surface");
+        cherry.edit("exact supplied text");
+        test.check(!cherry.request("SEND",token,"VOICE")&&!cherry.request("READ",token,"CHAT"),
+            "VOICE refuses inference and stale surface gesture");
+        test.check(cherry.request("READ",token,"VOICE"),"VOICE routes exact read back");
+        test.check(actions.length===2&&actions[1][2]==="exact supplied text","no implicit action or rewrite");
+        cherry.selectSurface("CHAT");
+        test.check(cherry.chatDraft==="conversation draft"&&cherry.voiceDraft==="exact supplied text",
+            "independent drafts preserved on mode switch");
+        cherry.inputReady=false;cherry.viewLease=null;
+        test.check(!cherry.request("SEND",token,"CHAT"),"held controls refuse");
+        if(!test.failed)console.info("FOREST_CHERRY_SURFACE_PASS");
+    }
     function verifyComposition() {
         const b={ownerId:"fixture-shared",sessionId:"fixture-session",treeKey:"cherry",revision:1,model:"fixture:local"};
         let sends=0,acks=0,stops=0,withdraws=0;
@@ -205,6 +232,7 @@ ShellRoot {
             case 0:
                 test.verifySharedOwner();
                 test.verifyComposition();
+                test.verifyCherrySurface();
                 test.check(!send.enabledAction && !forest.chatHostTrusted,"default held");
                 forest.modelPopupOpen = true;
                 test.phase++;

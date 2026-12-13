@@ -84,3 +84,54 @@ class SupervisorWireTests(unittest.TestCase):
         self.assertTrue(gate._kernel_abstract(b"\x001a2b3"))
         for name in ("", "/tmp/foreign", b"\x00foreign", b"\x001A2B3"):
             self.assertFalse(gate._kernel_abstract(name))
+
+    @staticmethod
+    def _tcp_fixture(*rows):
+        return (b"sl local_address rem_address st tx_queue rx_queue tr tm->when "
+                b"retrnsmt uid timeout inode\n" + b"".join(
+                    b"%d: %s %s %s 00000000:00000000 00:00000000 00000000 "
+                    b"31001 0 %d\n" % (i, local, remote, state, inode)
+                    for i, (local, remote, state, inode) in enumerate(rows)))
+
+    def test_exact_listener_and_original_connected_client(self):
+        server, client = b"0100007F:2CAA", b"0100007F:C001"
+        rows = ((server, b"00000000:0000", b"0A", 11),
+                (client, server, b"01", 12), (server, client, b"01", 13))
+        raw = self._tcp_fixture(*rows)
+        empty = self._tcp_fixture()
+        self.assertEqual(s._listener_and_client(raw, empty,
+            provider_fds={11, 13}, client_fds={12}), (11, 12))
+        # A not-yet-accepted connection can be queued with inode zero.
+        self.assertEqual(s._listener_and_client(self._tcp_fixture(
+            *rows[:2], (server, client, b"01", 0)), empty,
+            provider_fds={11}, client_fds={12}), (11, 12))
+
+    def test_foreign_listener_or_connection_refused(self):
+        server, client = b"0100007F:2CAA", b"0100007F:C001"
+        rows = ((server, b"00000000:0000", b"0A", 11),
+                (client, server, b"01", 12), (server, client, b"01", 13))
+        raw = self._tcp_fixture(*rows)
+        empty = self._tcp_fixture()
+        for bad, pfds, cfds in (
+            (raw, {13}, {12}), (raw, {11}, {12}), (raw, {11,13}, {99}),
+            (self._tcp_fixture(*rows, (b"00000000:2CAA", b"00000000:0000", b"0A", 14)),
+                {11,13,14}, {12}),
+            (self._tcp_fixture(rows[0], (client, b"0100007F:2CAB", b"01", 12), rows[2]),
+                {11,13}, {12}),
+        ):
+            with self.subTest(bad=bad, provider=pfds, client=cfds):
+                with self.assertRaises(ValueError):
+                    s._listener_and_client(bad, empty, provider_fds=pfds, client_fds=cfds)
+        ipv6 = self._tcp_fixture((b"0"*32 + b":2CAA", b"0"*32 + b":0000", b"0A", 14))
+        with self.assertRaisesRegex(ValueError, "R17_LISTENER_INVENTORY"):
+            s._listener_and_client(raw, ipv6, provider_fds={11,13}, client_fds={12})
+
+    def test_socket_inode_observation_is_actual_kernel_readback(self):
+        a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with a, b:
+            proc = os.open("/proc/self", os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                self.assertTrue({os.fstat(a.fileno()).st_ino,
+                                 os.fstat(b.fileno()).st_ino} <= s._socket_inodes(proc))
+            finally:
+                os.close(proc)

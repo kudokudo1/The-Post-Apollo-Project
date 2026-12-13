@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/speech/HyperVoice*.qml'
+      - 'modules/HyperVoice.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'tests/components/hypervoice-session-fixture.qml'
       - '.github/workflows/hypervoice-session.yml'
@@ -10,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'services/speech/HyperVoice*.qml'
+      - 'modules/HyperVoice.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'tests/components/hypervoice-session-fixture.qml'
       - '.github/workflows/hypervoice-session.yml'

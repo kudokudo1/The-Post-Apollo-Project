@@ -445,6 +445,9 @@ Item {
                         }
                     }
                 }
+                // The same primary composer control used by Forest. Keep
+                // the existing separate action identities and press captures;
+                // sharing artwork does not transfer owner or lease authority.
                 Column {
                     id:primaryColumn
                     anchors.fill:composerRow.primaryGuide
@@ -554,9 +557,6 @@ Item {
                         }
                     }
                 }
-                // The same primary composer control used by Forest. Keep
-                // the existing separate action identities and press captures;
-                // sharing artwork does not transfer owner or lease authority.
 
             }
         }

@@ -29,7 +29,8 @@ MAX_EPOCH = 2**53 - 1
 TOKEN = re.compile(r"[0-9a-f]{32}\Z", re.ASCII)
 FIELDS = {
     "OBSERVE": {"epoch"}, "SUBMIT_BEGIN": {"epoch", "model", "prompt"},
-    "SUBMIT_POLL": set(), "ATTACH": {"correlation"},
+    "SUBMIT_POLL": set(), "SUBMIT_CANCEL": {"epoch"},
+    "ATTACH": {"correlation"},
     "TAKE": {"correlation"}, "STOP": {"correlation"},
     "WITHDRAW": {"correlation"}, "STEP_BEGIN": set(),
     "STEP_POLL": set(), "CLOSE": set(),
@@ -116,6 +117,8 @@ def decode(raw, expected):
     op, data = value["op"], value["data"]
     if op == "OBSERVE" and data["epoch"] is not None and not epoch(data["epoch"]):
         raise Refusal()
+    if op == "SUBMIT_CANCEL" and not epoch(data["epoch"]):
+        raise Refusal()
     if op == "SUBMIT_BEGIN" and (not epoch(data["epoch"])
             or not bounded(data["model"], 256) or not bounded(data["prompt"], 4096)):
         raise Refusal()
@@ -195,22 +198,58 @@ class Worker:
         self.kind = None
         self.attached = False
         self.observed_epoch = None
+        self.submit_epoch = None
+        self.cancel_requested = False
         self.closed = False
 
     def command(self, op, data):
         b = self.bridge
+        if op == "SUBMIT_CANCEL":
+            # Control thread never acquires the potentially held bridge lock.
+            # This acknowledges custody of a cancellation, not provider exit.
+            if (self.kind != "SUBMIT_BEGIN" or self.pending is None
+                    or not epoch(data["epoch"])
+                    or data["epoch"] != self.submit_epoch):
+                return "REFUSED"
+            self.cancel_requested = True
+            return "CANCEL_REQUESTED"
         if op in ("SUBMIT_BEGIN", "STEP_BEGIN"):
             if self.pending is not None or (op == "STEP_BEGIN" and not self.attached):
                 return "REFUSED"
+            if op == "SUBMIT_BEGIN":
+                if data["epoch"] != self.observed_epoch:
+                    return "REFUSED"
+                self.submit_epoch = data["epoch"]
+                self.cancel_requested = False
             self.kind = op
             self.pending = self.pool.submit(
                 b.submit, data["model"], data["prompt"], data["epoch"]
             ) if op == "SUBMIT_BEGIN" else self.pool.submit(b.advance)
             return "PENDING"
+        if op == "SUBMIT_POLL" and self.kind == "CANCEL_CLOSE":
+            if not self.pending.done():
+                return "PENDING"
+            self.pending.result()
+            self.pending = None
+            self.kind = None
+            self.closed = True
+            self.attached = False
+            self.observed_epoch = None
+            return "UNKNOWN_HOLD"
         if op in ("SUBMIT_POLL", "STEP_POLL"):
             if self.pending is None or self.kind != op.replace("POLL", "BEGIN"):
                 return "REFUSED"
             if not self.pending.done():
+                return "PENDING"
+            if op == "SUBMIT_POLL" and self.cancel_requested:
+                # Even a completed acceptance is private until POLL. Retire
+                # on the original owner thread; never attach or step it.
+                try:
+                    self.pending.result()
+                except Exception:
+                    pass
+                self.pending = self.pool.submit(b.close)
+                self.kind = "CANCEL_CLOSE"
                 return "PENDING"
             future, self.pending = self.pending, None
             self.kind = None
@@ -218,7 +257,7 @@ class Worker:
             return result if op == "SUBMIT_POLL" else "DONE"
         # A pending submit may hold the bridge lock. Never block control
         # on that lock; parent must retire/reap the exact child on loss.
-        if self.kind == "SUBMIT_BEGIN":
+        if self.kind in ("SUBMIT_BEGIN", "CANCEL_CLOSE"):
             return "PENDING"
         if op == "OBSERVE":
             epoch = data["epoch"]
@@ -256,6 +295,8 @@ class Worker:
         # independently enforce whole-process deadline and provider cleanup.
         if self.pending is not None:
             self.pending.result(timeout=5)
+            if self.kind == "CANCEL_CLOSE":
+                self.closed = True
         if not self.closed:
             self.pool.submit(self.bridge.close).result(timeout=5)
         self.pool.shutdown(wait=True)

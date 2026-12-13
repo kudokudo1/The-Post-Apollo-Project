@@ -80,6 +80,32 @@ ShellRoot {
                     check(!cherry.requestVisiblePreviewMode(false)&&cherry.heldPreviewBound,"attached owner prevents view switch");
                     check(fixture.recipient.allowedActions.length===0 && !fixture.recipient.request("MIC",fixture.recipient.viewLease,"CHAT")
                         && !cherry.tomographVoiceBusy && fixture.submits===0,"no physical audio grant");
+                    const reviewCapture=fixture.recipient.captureEditorSelection();
+                    const reviewPanel=fixture.recipient.transcriptReviewPanel;
+                    check(!!reviewCapture && !!reviewPanel
+                        && typeof fixture.recipient.transcriptCaptureVerifier==="function"
+                        && typeof fixture.recipient.transcriptReviewer==="function"
+                        && typeof fixture.recipient.transcriptChanger==="function"
+                        && typeof fixture.recipient.transcriptInserter==="function",
+                        "actual desktop supplies all review callbacks");
+                    check(!fixture.recipient.transcriptReviewGranted && !reviewPanel.ready
+                        && !fixture.recipient.transcriptCaptureVerifier(reviewCapture)
+                        && fixture.recipient.transcriptReviewer(reviewCapture)===null,
+                        "attachment alone grants no review");
+                    // Held read-only review permission for this fixture, never
+                    // microphone, speech, submit or provider admission.
+                    fixture.recipient.allowedActions=["REVIEW_TRANSCRIPT"];
+                    check(fixture.recipient.transcriptReviewGranted
+                        && fixture.recipient.transcriptCaptureVerifier(reviewCapture)
+                        && fixture.recipient.transcriptReviewer(reviewCapture)===null
+                        && !reviewPanel.ready,"verified desktop review callback without audio");
+                    check(!fixture.recipient.transcriptChanger(reviewCapture,Object.freeze({text:"fake"}),"CLEAR_TRANSCRIPT","")
+                        && !fixture.recipient.transcriptInserter(reviewCapture,Object.freeze({text:"fake"})),
+                        "review-only permission cannot mutate or insert");
+                    const previousGeneration=fixture.recipient.transcriptReviewGeneration;
+                    check(cherry.notifyHeldPreviewAuthorityChanged(fixture.owner)
+                        && fixture.recipient.transcriptReviewGeneration!==previousGeneration,"owner invalidation reaches actual panel");
+                    fixture.recipient.allowedActions=[];
                     const oldSub=fixture.recipient.conversationClient.subscription;
                     const oldLease=fixture.recipient.viewLease;
                     fixture.observerSub=fixture.owner.client.subscribe(fixture.observer);
@@ -93,6 +119,11 @@ ShellRoot {
                         && fixture.recipient.conversationClient.feed.messages.length===0
                         && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
                         "canonical transfer fences desktop without touching successor");
+                    check(!fixture.recipient.transcriptReviewGranted && !reviewPanel.ready
+                        && !fixture.recipient.transcriptCaptureVerifier(reviewCapture)
+                        && fixture.recipient.transcriptReviewer(reviewCapture)===null
+                        && !fixture.recipient.transcriptInserter(reviewCapture,Object.freeze({text:"fake"})),
+                        "old desktop callbacks fenced on transfer");
                     check(!cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
                         && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
                         "no automatic or stolen rebind");

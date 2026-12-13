@@ -12,6 +12,9 @@ on:
       - 'widgets/forest/ui2/ConversationViewLease.js'
       - 'widgets/forest/ui2/LocalConversationPresentation.js'
       - 'widgets/ForestLocalRequestOwner.js'
+      - 'components/VisualLanguage.qml'
+      - 'components/ActionButton.qml'
+      - 'components/ConversationFeed.qml'
       - '.github/workflows/cherry-editor-audio.yml'
 permissions:
   contents: read
@@ -44,8 +47,8 @@ jobs:
           mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech"
           cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
           cp widgets/ForestLocalRequestOwner.js "$config/widgets/"
-          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
+          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
           cp services/speech/{HyperVoiceInputService.qml,HyperVoiceSession.qml,HyperVoiceInteraction.js,HyperVoiceViewBinding.qml,HyperVoiceManualModes.qml,HyperVoiceModeCoordinator.qml} "$config/services/speech/"
           cp tests/components/cherry-editor-audio-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
@@ -58,3 +61,4 @@ jobs:
           test "$status" -eq 0
           /usr/bin/grep -q CHERRY_EDITOR_AUDIO_PASS "$config/test.log"
           ! /usr/bin/grep -q CHERRY_EDITOR_AUDIO_FAIL "$config/test.log"
+          if /usr/bin/grep -E -q "ReferenceError:|TypeError:" "$config/test.log"; then exit 1; fi

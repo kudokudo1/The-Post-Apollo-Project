@@ -1,0 +1,254 @@
+"""R13: actual original child gate and pidfd retirement for the hosted trial.
+
+Trusted single-threaded supervisor only. No CLI, native provider launch,
+admission, namespace policy, or new resource manager. Heart owns the pinned
+inner/outer scopes; Spirit independently authorizes actual progression.
+"""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import threading
+import time
+
+from h14d_resource_witness import Reader, I5, Hold, require, _read
+
+_UNIT = re.compile(r"forest-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
+_CONTROLLERS = {b"cpu", b"cpuset", b"memory", b"pids"}
+PREFIX_NS = 1_000_000_000
+STOP_NS = 50_000_000_000
+FINAL_NS = 60_000_000_000
+
+
+def _write(fd, name, value):
+    handle = os.open(name, os.O_WRONLY | os.O_CLOEXEC | os.O_NOFOLLOW,
+                     dir_fd=fd)
+    try:
+        require(os.write(handle, value) == len(value), "R13_CONTROL_WRITE")
+    finally:
+        os.close(handle)
+
+
+def _membership(pid, parts):
+    expected = b"0::/" + "/".join(parts).encode("ascii")
+    with open("/proc/%d/cgroup" % pid, "rb") as source:
+        require(source.read(4097).strip() == expected, "R13_MEMBERSHIP")
+
+
+def prepare_supervisor_parent(unit):
+    """Move only this trusted supervisor into its fresh management sibling.
+
+    Caller must have created and independently verified the original exclusive
+    delegated systemd service. No systemd-run invocation or privilege change
+    here. Refusal is spent; caller retains original unit for disposal.
+    """
+    require(type(unit) is str and _UNIT.fullmatch(unit)
+            and os.geteuid() == 0 and threading.active_count() == 1,
+            "R13_SUPERVISOR_SCOPE")
+    parts = ("system.slice", unit)
+    pid = os.getpid()
+    _membership(pid, parts)
+    mount = I5._mount()
+    with ExitStack() as stack:
+        fds = []
+        for i in (1, 2):
+            fd = I5._open_group(parts[:i])
+            stack.callback(os.close, fd)
+            fds.append(fd)
+        parent = fds[-1]
+        require(_read(parent, "cgroup.procs").split() == [str(pid).encode()]
+                and _read(parent, "cgroup.type", 64).strip() == b"domain"
+                and _CONTROLLERS <= set(_read(parent, "cgroup.controllers").split())
+                and not _read(parent, "cgroup.subtree_control").strip()
+                and not any(os.path.isdir("/proc/self/fd/%d/%s" % (parent, n))
+                            for n in os.listdir(parent)), "R13_PARENT_NOT_FRESH")
+        os.mkdir("management", dir_fd=parent)
+        management = os.open("management", I5._DIR_FLAGS, dir_fd=parent)
+        stack.callback(os.close, management)
+        _write(management, "cgroup.procs", str(pid).encode())
+        _membership(pid, (*parts, "management"))
+        require(not _read(parent, "cgroup.procs").strip(), "R13_PARENT_NOT_EMPTY")
+        _write(parent, "cgroup.subtree_control", b"+cpu +cpuset +memory +pids")
+        require(_CONTROLLERS <= set(_read(parent, "cgroup.subtree_control").split())
+                and I5._mount() == mount, "R13_DELEGATION")
+        # The service owner must retain this Reader through Heart setup.
+        expected = tuple(I5._identity(fd) for fd in fds)
+        return Reader("/" + "/".join(parts), expected, leaf=False)
+
+
+def _until(fd, end_ns):
+    left = end_ns - time.monotonic_ns()
+    require(left > 0, "R13_DEADLINE")
+    ready, _, _ = select.select([fd], [], [], left / 1e9)
+    require(bool(ready) and time.monotonic_ns() < end_ns, "R13_DEADLINE")
+
+
+def _expect(fd, marker, end_ns):
+    _until(fd, end_ns)
+    require(os.read(fd, 1) == marker, "R13_GATE_CLOSED")
+
+
+def _child(gate, ready, deadline, setup, run):
+    # This is trusted internal Python, not an arbitrary process sandbox.
+    # Retain only the two handshake endpoints and sanitized null stdio.
+    try:
+        keep = {gate, ready}
+        for name in os.listdir("/proc/self/fd"):
+            fd = int(name)
+            if fd > 2 and fd not in keep:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        null = os.open("/dev/null", os.O_RDWR | os.O_CLOEXEC)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+        if null > 2:
+            os.close(null)
+        _expect(gate, b"P", deadline)
+        setup()  # Trusted namespace/UID setup, never provider progression.
+        require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
+        os.close(ready)
+        _expect(gate, b"G", deadline)
+        os.close(gate)
+        run()  # Future fixed provider payload; only a benign fixture today.
+        os._exit(0)
+    except BaseException:
+        os._exit(2)
+
+
+class GatedOriginal:
+    """One real child with independent placement and progression barriers.
+
+    Not an admission issuer: only the trusted supervisor may call release,
+    after Heart prefix and independent Spirit evidence. The supervisor must
+    retain outer cgroup.kill for descendants and a hard stop timer; pidfd
+    retirement alone is only proof of this direct child.
+    """
+    def __init__(self, *, setup, run):
+        require(threading.active_count() == 1 and callable(setup) and callable(run),
+                "R13_OWNER")
+        self.owner = threading.current_thread()
+        self.launch_ns = time.monotonic_ns()
+        self.prefix_ns = self.launch_ns + PREFIX_NS
+        self.stop_ns = self.launch_ns + STOP_NS
+        self.final_ns = self.launch_ns + FINAL_NS
+        self.inner = None
+        self.phase = "GATED"
+        self.status = None
+        self.gate = self.ready = self.pidfd = None
+        gate_r, gate_w = os.pipe2(os.O_CLOEXEC)
+        try:
+            ready_r, ready_w = os.pipe2(os.O_CLOEXEC)
+        except BaseException:
+            os.close(gate_r)
+            os.close(gate_w)
+            raise
+        try:
+            pid = os.fork()
+        except BaseException:
+            for fd in (gate_r, gate_w, ready_r, ready_w):
+                os.close(fd)
+            raise
+        if pid == 0:
+            os.close(gate_w)
+            os.close(ready_r)
+            _child(gate_r, ready_w, self.prefix_ns, setup, run)
+        os.close(gate_r)
+        os.close(ready_w)
+        self.pid = pid
+        self.gate, self.ready = gate_w, ready_r
+        try:
+            self.pidfd = os.pidfd_open(pid)
+        except BaseException:
+            # Original unreaped direct child cannot be PID-reused. Close
+            # gate first, then terminate and reap it; no provider release.
+            self._close_pipe("gate")
+            self._close_pipe("ready")
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
+            raise
+
+    def _owner(self):
+        require(threading.current_thread() is self.owner, "R13_OWNER")
+
+    def _close_pipe(self, name):
+        fd = getattr(self, name)
+        if fd is not None:
+            setattr(self, name, None)
+            os.close(fd)
+
+    def _check_placement(self):
+        inner = self.inner
+        require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
+                and inner.parts[0] == "system.slice"
+                and _UNIT.fullmatch(inner.parts[1])
+                and inner.parts[2:] == ("trial", "payload"),
+                "R13_INNER_SCOPE")
+        inner._check()
+        _membership(self.pid, inner.parts)
+        require(_read(inner.fds[-1], "cgroup.procs").split()
+                == [str(self.pid).encode()], "R13_INNER_MEMBERS")
+
+    def place_and_setup(self, inner):
+        self._owner()
+        require(self.phase == "GATED" and time.monotonic_ns() < self.prefix_ns,
+                "R13_ORIGINAL_SPENT")
+        self.phase = "PLACEMENT_HOLD"
+        require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
+                and inner.parts[0] == "system.slice" and _UNIT.fullmatch(inner.parts[1])
+                and inner.parts[2:] == ("trial", "payload"), "R13_INNER_SCOPE")
+        inner._check()
+        require(not _read(inner.fds[-1], "cgroup.procs").strip(),
+                "R13_INNER_NOT_EMPTY")
+        _write(inner.fds[-1], "cgroup.procs", str(self.pid).encode())
+        self.inner = inner
+        self._check_placement()
+        require(os.write(self.gate, b"P") == 1, "R13_GATE_WRITE")
+        _expect(self.ready, b"R", self.prefix_ns)
+        self._close_pipe("ready")
+        self._check_placement()
+        self.phase = "SETUP_COMPLETE"
+
+    def release(self):
+        self._owner()
+        require(self.phase == "SETUP_COMPLETE"
+                and time.monotonic_ns() < self.prefix_ns, "R13_ORIGINAL_SPENT")
+        # Caller owns actual Heart/Spirit authorization at this boundary.
+        self.phase = "RELEASE_SPENT"
+        self._check_placement()
+        require(time.monotonic_ns() < self.prefix_ns, "R13_DEADLINE")
+        require(os.write(self.gate, b"G") == 1, "R13_GATE_WRITE")
+        self._close_pipe("gate")
+
+    def abort(self):
+        """Terminate direct child through original pidfd, never a recycled PID."""
+        self._owner()
+        self._close_pipe("gate")
+        self._close_pipe("ready")
+        if self.pidfd is not None and self.status is None:
+            try:
+                signal.pidfd_send_signal(self.pidfd, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.phase = "ABORTED" if self.status is None else "REAPED"
+
+    def reap(self, deadline_ns):
+        self._owner()
+        require(self.status is None and self.pidfd is not None
+                and type(deadline_ns) is int and deadline_ns <= self.final_ns,
+                "R13_REAP_SCOPE")
+        _until(self.pidfd, deadline_ns)
+        pid, status = os.waitpid(self.pid, os.WNOHANG)
+        require(pid == self.pid, "R13_ORIGINAL_NOT_REAPED")
+        self.status = os.waitstatus_to_exitcode(status)
+        self.phase = "REAPED"
+        self._close_pipe("gate")
+        self._close_pipe("ready")
+        self._close_pipe("pidfd")
+        return self.status

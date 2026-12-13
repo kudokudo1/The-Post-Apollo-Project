@@ -28,12 +28,13 @@ Scope {
     property var heldPreviewClient: null
     property var heldPreviewLease: null
     property bool heldPreviewDetaching: false
+    property bool heldPreviewDetachUnknown: false
     property bool heldPreviewAttaching: false
     readonly property bool heldPreviewBound: compactAudioBinding.bound
     function attachHeldPreviewOwner(owner,session,authorize,authorized) {
         const view=compactPreviewLoader.item;
         if (authorized!==true || !heldCompactPreview || !menuOpen || !heldPreviewMounted
-                || heldPreviewOwner || heldPreviewAttaching || heldPreviewDetaching || !view || !owner || !owner.client
+                || heldPreviewOwner || heldPreviewAttaching || heldPreviewDetaching || heldPreviewDetachUnknown || !view || !owner || !owner.client
                 || typeof authorize!=="function" || compactAudioCoordinator.occupied
                 || typeof session!=="string" || !session.trim()) return false;
         const client=owner.client;
@@ -66,7 +67,13 @@ Scope {
             heldPreviewAttaching=false;
             if (!accepted) {
                 if (heldPreviewOwner===owner) releaseHeldPreviewOwner();
-                else if (sub) client.detach(sub);
+                else if (sub) {
+                    // Even a partially attached subscription needs an exact
+                    // retirement acknowledgement. Keep failed cleanup held.
+                    heldPreviewOwner=owner; heldPreviewSubscription=sub;
+                    heldPreviewClient=client; heldPreviewLease=null;
+                    releaseHeldPreviewOwner();
+                }
             }
         }
     }
@@ -75,7 +82,7 @@ Scope {
     // acquire a new lease or retain old controls on that notification.
     function notifyHeldPreviewAuthorityChanged(candidateOwner) {
         if (!heldPreviewOwner || candidateOwner!==heldPreviewOwner
-                || heldPreviewAttaching || heldPreviewDetaching) return false;
+                || heldPreviewAttaching || heldPreviewDetaching || heldPreviewDetachUnknown) return false;
         const owner=heldPreviewOwner,client=heldPreviewClient,sub=heldPreviewSubscription;
         const lease=heldPreviewLease,view=compactPreviewLoader.item;
         let valid=false;
@@ -92,7 +99,7 @@ Scope {
     }
     function releaseHeldPreviewOwner() {
         const owner=heldPreviewOwner, sub=heldPreviewSubscription, client=heldPreviewClient;
-        if (!owner || !sub || !client || heldPreviewDetaching) return false;
+        if (!owner || !sub || !client || heldPreviewDetaching || heldPreviewDetachUnknown) return false;
         heldPreviewDetaching=true;
         // Fence the view first. Detach only the exact original client and
         // subscription, not whichever client the owner happens to expose now.
@@ -115,7 +122,7 @@ Scope {
             if (detached) {
                 heldPreviewOwner=null; heldPreviewSubscription=null;
                 heldPreviewClient=null; heldPreviewLease=null;
-            }
+            } else heldPreviewDetachUnknown=true;
             heldPreviewDetaching=false;
         }
         return detached;
@@ -124,7 +131,8 @@ Scope {
         if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
                 || voiceSession.blocked || voiceInput.busy || reviewedTranscript
                 || speech.busy || speech.workerOutstanding || speech.retirementUnknown
-                || compactAudioCoordinator.occupied || compactAudioCoordinator.held || heldPreviewOwner) return false;
+                || compactAudioCoordinator.occupied || compactAudioCoordinator.held || heldPreviewOwner
+                || heldPreviewDetachUnknown) return false;
         heldCompactPreview = enabled;
         return true;
     }

@@ -307,6 +307,7 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
             if real_mount:
                 if (code != 0 or output.count("FOREST_REAL_LOCAL_MOUNT_PASS") != 1
                         or output.count("FOREST_REAL_RUNTIME_MOUNT_PASS") != 1
+                        or output.count("FOREST_CHERRY_REAL_RUNTIME_ROUTE_PASS") != 1
                         or output.count("FOREST_SHARED_OWNER_HELD_PASS") != 1
                         or output.count("FOREST_SHARED_CLIENTS_PASS") != 1
                         or output.count("FOREST_CHERRY_SURFACE_PASS") != 1

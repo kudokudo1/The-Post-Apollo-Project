@@ -55,6 +55,11 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
     helper = "scripts/forest/ui_model_preferences.py"
     (scene / helper).parent.mkdir(parents=True)
     shutil.copyfile(ROOT / helper, scene / helper)
+    # Same real seekable worker with only its physical output redirected to null.
+    shutil.copyfile(ROOT / "scripts/hypervoice-seekable-read.py",
+                    scene / "scripts/seekable-original.py")
+    shutil.copyfile(ROOT / "tests/components/hypervoice-seekable-null-entry.py",
+                    scene / "scripts/hypervoice-seekable-read.py")
     pref = work / "data/post-apollo/forest/ui-preferences/model-preferences-v1.json"
     pref.parent.mkdir(mode=0o700, parents=True)
     trees = {k: {"small": "", "big": "", "form": "AUTO", "reasoning": 0}
@@ -76,6 +81,8 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
     reader.write_text("""#!/usr/bin/python3
 import json, os, signal, sys, time
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+if sys.argv[1:] == ["--stdout", "--stdin"]:
+    os.execv("/usr/bin/espeak-ng", ["/usr/bin/espeak-ng", *sys.argv[1:]])
 assert sys.argv[1:] == ["--stdin"]
 text = sys.stdin.read()
 with open(os.environ["CHERRY_READER_LOG"], "a", encoding="utf-8") as stream:
@@ -119,11 +126,12 @@ time.sleep(4 if text == "Local reader stop phrase." else 0.3)
                 "--no-color", "--log-rules", env["QT_LOGGING_RULES"]],
                 env=env, cwd=work, stdin=subprocess.DEVNULL, stdout=log,
                 stderr=subprocess.STDOUT, start_new_session=True)
-            code = qs.wait(timeout=30)
+            code = qs.wait(timeout=45)
         output = qs_log.read_text(errors="replace")
         if (code != 0 or output.count("CHERRY_DESKTOP_REAL_PREFERENCE_PASS") != 1
                 or output.count("CHERRY_DESKTOP_WAYLAND_PASS") != 1
                 or output.count("CHERRY_LOCAL_READER_PASS") != 1
+                or output.count("CHERRY_CRT_TRANSPORT_PASS") != 1
                 or any(s in output for s in ("CHERRY_DESKTOP_WAYLAND_FAIL",
                     "ReferenceError:", "TypeError:", "SyntaxError:",
                     "Failed to load configuration"))):

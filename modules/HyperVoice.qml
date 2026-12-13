@@ -22,6 +22,10 @@ Scope {
         && (compactPreviewLoader.item.inputReady || !!compactPreviewLoader.item.viewLease
             || compactPreviewLoader.item.allowedActions.length > 0)
     readonly property bool legacyReaderPresented: legacyReaderBody.visible && legacyReaderBody.enabled
+    readonly property bool legacyTransportMounted: legacyTransport.status===Loader.Ready && legacyReaderPresented
+    readonly property bool legacyTransportFits: legacyTransportMounted
+        && legacyTransport.y+legacyTransport.height<=legacyReaderBody.height
+        && legacySpeechStatus.y+legacySpeechStatus.height<=legacyReaderBody.height
     // Held owner attachment only. The owner verifies the actual recipient
     // before subscribe; this mount never transfers another client's lease.
     // The shell supplies the existing ForestW preference owner. Settings
@@ -277,8 +281,8 @@ Scope {
     }
     function deckOwnsPlayback(view) {
         const mount=deckMount(view);
-        return !!mount && !!deckRun && deckRun.mount===mount && speech.seekableActive
-            && (!view || (localReaderCustody===mount
+        return !!mount && !!deckRun && (view?deckRun.mount===mount:deckRun.mount.legacy===true)
+            && speech.seekableActive && (!view || (localReaderCustody===mount
                 && compactAudioCoordinator.current(mount,mount,"READ")));
     }
     function deckCanStop(view) {
@@ -1088,6 +1092,7 @@ Scope {
                 }
 
                 GohuText {
+                    id:legacySpeechStatus
                     width: parent.width
                     height: 18
                     text: !voiceSession.active && !root.voiceHostReady && !speech.busy && !speech.warm

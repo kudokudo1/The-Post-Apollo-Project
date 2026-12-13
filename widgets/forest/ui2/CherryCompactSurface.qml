@@ -55,6 +55,9 @@ Item {
     // SEND, TALK, microphone, file access or reply settlement is granted.
     property Component localTransportComponent: null
     readonly property bool localTransportVisible: surface==="VOICE" && !!localTransportComponent && !!localReaderObservation
+    readonly property bool localTransportMounted: localTransport.status===Loader.Ready && localTransportVisible
+    readonly property bool localTransportFits: localTransportMounted
+        && localTransport.y+localTransport.height<=height && actionFlow.y+actionFlow.height<=height
     property var localReaderObservation: null
     property bool localReaderReadAvailable: false
     property bool localReaderStopAvailable: false
@@ -525,6 +528,7 @@ Item {
                 onRemoveRequested:(rowId,lease,surface)=>root.removeAttachment(rowId,lease,surface)
             }
             Flow {
+                id:actionFlow
                 Layout.fillWidth:true
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4

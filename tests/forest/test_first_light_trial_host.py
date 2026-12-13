@@ -1,4 +1,6 @@
 """Actual FL3 owner host with disposable transports; no installed model."""
+import hashlib
+import json
 import sqlite3
 import sys
 import threading
@@ -139,6 +141,17 @@ class FirstLightHostTests(unittest.TestCase):
             self.assertEqual(host.local_outcome(), "COMMITTED_LOCAL")
             self.assertEqual(peer.observed[-1][2]["messages"], expected)
             expected.append({"role": "assistant", "content": "READY"})
+            committed = host.local_commit_reference()
+            self.assertIs(committed.operation, op)
+            self.assertEqual(committed.attempt_id, attempts[-1])
+            self.assertEqual(committed.committed_revision, (index + 1) * 2)
+            self.assertEqual(committed.history_digest, hashlib.sha256(
+                json.dumps(expected, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+            ).hexdigest())
+            self.assertEqual(committed.reply_turn_id, session.db.execute(
+                "SELECT turn_id FROM forest_turns WHERE ordinal=?",
+                ((index + 1) * 2,)).fetchone()[0])
+            self.assertFalse(hasattr(committed, "nextTurnAllowed"))
         self.assertEqual(len({o.operation_id for o in operations}), 3)
         self.assertEqual(len(set(attempts)), 3)
         self.assertEqual(session.db.execute(
@@ -163,6 +176,8 @@ class FirstLightHostTests(unittest.TestCase):
         host._db.execute("UPDATE forest_turns SET body=? WHERE turn_id=?",
                          ("changed", op.context_ref.user_turn_id))
         host._db.commit()
+        self.assertIsNone(host.local_commit_reference())
+        self.assertEqual(host.local_outcome(), "UNKNOWN_HOLD")
         with self.assertRaisesRegex(fl.FirstLightRefusal, "CONTINUATION_HOLD"):
             host.submit_next(fl.FOLLOWUP_PROMPTS[0])
         self.assertEqual(host.phase, "UNKNOWN_HOLD")
@@ -194,6 +209,38 @@ class FirstLightHostTests(unittest.TestCase):
         native = fl.RealLocalTrialHost()
         self.assertFalse(hasattr(native, "submit_next"))
         self.assertEqual(native.close(), "UNKNOWN_HOLD")
+
+    def test_local_commit_reference_requires_retired_original_and_current_history(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        first = host.submit(fl.PROMPT)
+        self.assertIsNone(host.local_commit_reference())
+        gen = host.run_internal()
+        try:
+            while next(gen).payload["event"] != "COMMITTED":
+                pass
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "ORIGINAL_ACTIVE"):
+                host.local_commit_reference()
+        finally:
+            gen.close()
+        receipt = host.local_commit_reference()
+        self.assertIs(receipt.operation, first)
+        with self.assertRaises(AttributeError):
+            receipt.committed_revision = 7
+        successor = host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertIsNone(host.local_commit_reference())
+        self.assertIsNot(receipt.operation, successor)
+        list(host.run_internal())
+        next_receipt = host.local_commit_reference()
+        self.assertEqual(next_receipt.committed_revision, 4)
+        self.assertNotEqual(next_receipt.history_digest, receipt.history_digest)
+        host._db.execute("UPDATE forest_turns SET body=? WHERE turn_id=?",
+                         ("changed", receipt.reply_turn_id))
+        host._db.commit()
+        self.assertIsNone(host.local_commit_reference())
+        self.assertEqual(host.close(), "UNKNOWN_HOLD")
+        self.assertEqual(len(peer.observed), 2)
 
     def test_real_owner_requires_explicit_endpoint_and_no_test_transport(self):
         host = fl.RealLocalTrialHost()

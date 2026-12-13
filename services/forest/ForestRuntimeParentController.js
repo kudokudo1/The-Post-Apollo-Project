@@ -261,6 +261,25 @@ function createController(io, events) {
     }
     function retirement(){return phase==="REAPED"&&!failed?receipt:null;}
     function ownerIdentity(){return failed?null:identity;}
+    // R8 internal accounting: remaining cumulative capacity, not a turn
+    // reservation, settlement, permission or public wire/UI capability.
+    function remainingBudget(){
+        if(failed||expectedExit||ending||pending||receiving
+                ||!["IDLE","READY"].includes(phase))return null;
+        let t;
+        try{t=io.monotonicNow();}catch(_){return null;}
+        if(!Number.isFinite(t)||t<now||t-started>=180000)return null;
+        return Object.freeze({bytes:TOTAL-bytes,actions:ACTIONS-seq,
+            milliseconds:Math.floor(180000-(t-started))});
+    }
+    function fitsContinuationBudget(turn,cleanup){
+        const remaining=remainingBudget();
+        const valid=v=>exact(v,["bytes","actions","milliseconds"])
+            &&["bytes","actions","milliseconds"].every(k=>positive(v[k]));
+        return remaining!==null&&valid(turn)&&valid(cleanup)
+            &&["bytes","actions","milliseconds"].every(k=>
+                turn[k]<=remaining[k]&&cleanup[k]<=remaining[k]-turn[k]);
+    }
     function state(){return {phase,epoch,failed,expectedExit,ending,bytes,pending:pending?pending.op:null};}
-    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,end,exit,state,retirement,ownerIdentity,fail};
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,end,exit,state,retirement,ownerIdentity,remainingBudget,fitsContinuationBudget,fail};
 }

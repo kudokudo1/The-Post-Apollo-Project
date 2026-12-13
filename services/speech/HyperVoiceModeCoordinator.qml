@@ -19,6 +19,7 @@ Scope {
     property bool held: false
     property bool resolvingReply: false
     readonly property bool occupied: owner !== null
+    readonly property bool transcriptReviewHeld: mode === "TRANSCRIBE" && manual.blocked
     readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held && !manual.blocked ? manual.reviewedText : ""
     signal submitRequested(var owner, var request)
     signal cancelRequested(var owner, var request)

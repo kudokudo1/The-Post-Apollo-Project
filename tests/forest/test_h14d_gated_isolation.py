@@ -212,5 +212,39 @@ class IsolationTests(unittest.TestCase):
                 spirit._verify_headless_device_program(bad)
 
 
+    def test_scratch_is_private_bounded_empty_tmpfs(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        raw = (b"21 1 8:1 / / ro - ext4 /dev/root rw\n"
+               b"25 21 0:44 / /run/forest-first-light/scratch rw,nosuid,nodev - tmpfs tmpfs rw\n")
+        records = spirit._mount_records(raw)
+        mode = SimpleNamespace(st_mode=0o040700, st_uid=31001, st_gid=31002)
+        usage = SimpleNamespace(f_frsize=4096, f_blocks=16384,
+                                f_flag=os.ST_NOSUID | os.ST_NODEV)
+        with patch.object(spirit, "_mount_id", return_value=25), \
+             patch.object(spirit.os, "fstat", return_value=mode), \
+             patch.object(spirit.os, "fstatvfs", return_value=usage), \
+             patch.object(spirit.os, "listdir", return_value=[]):
+            spirit._scratch_view(records, raw, 19, uid=31001, gid=31002)
+            for bad in (raw.replace(b"- tmpfs tmpfs", b"- ext4 /dev/root"),
+                        raw + b"26 25 0:45 / /run/forest-first-light/scratch/nested rw - tmpfs tmpfs rw\n"):
+                with self.assertRaises(Hold):
+                    spirit._scratch_view(spirit._mount_records(bad), bad, 19,
+                                         uid=31001, gid=31002)
+            with self.assertRaises(Hold):
+                spirit._scratch_view(records, raw, 19, uid=31000, gid=31002)
+            usage.f_blocks += 1
+            with self.assertRaises(Hold):
+                spirit._scratch_view(records, raw, 19, uid=31001, gid=31002)
+            usage.f_blocks -= 1
+            usage.f_flag = os.ST_NOSUID
+            with self.assertRaises(Hold):
+                spirit._scratch_view(records, raw, 19, uid=31001, gid=31002)
+            usage.f_flag |= os.ST_NODEV
+            with patch.object(spirit.os, "listdir", return_value=["unexpected"]):
+                with self.assertRaises(Hold):
+                    spirit._scratch_view(records, raw, 19, uid=31001, gid=31002)
+
+
 if __name__ == "__main__":
     unittest.main()

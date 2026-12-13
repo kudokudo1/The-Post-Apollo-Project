@@ -64,6 +64,7 @@ class DeliveryTests(unittest.TestCase):
             bridge = RealLocalRequestBridge(endpoint="http://127.0.0.1:22114")
             self.assertTrue(bridge.observe(1))
             self.assertEqual(bridge.submit(MODEL, PROMPT, 1), "HELD")
+            self.assertIsNone(bridge.owner_original_acceptance())
             self.assertFalse(bridge.attach({"token": "x"}))
             self.assertIsNone(bridge.take({"token": "x"}))
             self.assertFalse(bridge.stop({"token": "x"}))
@@ -86,6 +87,21 @@ class DeliveryTests(unittest.TestCase):
         result = bridge.submit(MODEL, PROMPT, 1)
         self.assertIs(result["accepted"], True)
         corr = result["correlation"]
+        acceptance = bridge.owner_original_acceptance()
+        self.assertEqual((acceptance.epoch, acceptance.token), (1, corr["token"]))
+        self.assertFalse(hasattr(acceptance, "settled"))
+        self.assertFalse(hasattr(acceptance, "nextTurnAllowed"))
+        foreign = []
+        def read_foreign():
+            try:
+                bridge.owner_original_acceptance()
+            except DeliveryRefusal as exc:
+                foreign.append(str(exc))
+        worker = threading.Thread(target=read_foreign)
+        worker.start()
+        worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(foreign, ["OWNER_ACTION_UNAVAILABLE"])
         fake.submit.assert_called_once_with(MODEL, PROMPT, 1)
         self.assertIsNone(bridge.take(corr))
         fake.take.assert_not_called()
@@ -109,8 +125,10 @@ class DeliveryTests(unittest.TestCase):
         self.assertTrue(bridge.observe(2))
         fake.withdraw.assert_called_once_with(1)
         self.assertFalse(bridge.withdraw(corr))
+        self.assertIs(bridge.owner_original_acceptance(), acceptance)
         self.assertEqual(bridge.submit(MODEL,PROMPT,2),"REFUSED")
         bridge.close()
+        self.assertIsNone(bridge.owner_original_acceptance())
 
     def test_bridge_stale_observe_preserves_original_custody(self):
         from unittest.mock import Mock
@@ -163,6 +181,7 @@ class DeliveryTests(unittest.TestCase):
         fake.submit.side_effect = RuntimeError("uncertain")
         self.assertTrue(bridge.observe(1))
         self.assertEqual(bridge.submit(MODEL,PROMPT,1),"UNKNOWN_HOLD")
+        self.assertIsNone(bridge.owner_original_acceptance())
         self.assertEqual(bridge.submit(MODEL,PROMPT,1),"REFUSED")
         fake.submit.assert_called_once()
         bridge.close()

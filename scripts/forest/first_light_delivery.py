@@ -480,6 +480,17 @@ class RealLocalDelivery:
         return self._delivery.close()
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class OriginalTurnAcceptance:
+    """Internal original transport identity; not provider settlement.
+
+    Retained separately from the revocable presentation/control token.
+    Never serialize this reference or treat it as authority.
+    """
+    epoch: int
+    token: str
+
+
 class RealLocalRequestBridge:
     """Runtime-owned typed boundary for the UI1 original request owner.
 
@@ -492,6 +503,8 @@ class RealLocalRequestBridge:
     """
     def __init__(self, *, endpoint=None):
         self._runtime = RealLocalDelivery(endpoint=endpoint)
+        self._owner_thread = threading.current_thread()
+        self._original_acceptance = None
         self._lock = threading.Lock()
         self._epoch = None
         self._last_epoch = 0
@@ -549,6 +562,7 @@ class RealLocalRequestBridge:
                 # request effect. Entropy failure cannot orphan an acceptance.
                 token = secrets.token_hex(16)
                 accepted = {"accepted": True, "correlation": {"token": token}}
+                original = OriginalTurnAcceptance(epoch, token)
                 result = self._runtime.submit(model, prompt, epoch)
             except Exception:
                 return "UNKNOWN_HOLD"
@@ -556,8 +570,21 @@ class RealLocalRequestBridge:
                 return result
             if result != "ACCEPTED":
                 return "UNKNOWN_HOLD"
+            self._original_acceptance = original
             self._token = token
             return accepted
+
+    def owner_original_acceptance(self):
+        """Worker-only correlation custody, independent of presentation.
+
+        No reply, provider receipt, or next-turn permission is returned.
+        Withdrawal revokes the control token but not this original identity.
+        The current one-shot bridge cannot rearm from this reference.
+        """
+        if threading.current_thread() is not self._owner_thread:
+            raise DeliveryRefusal("OWNER_ACTION_UNAVAILABLE")
+        with self._lock:
+            return None if self._closed else self._original_acceptance
 
     def attach(self, correlation):
         """Explicit successful original UI attachment, not a native grant."""
@@ -609,4 +636,5 @@ class RealLocalRequestBridge:
         with self._lock:
             self._retire_locked()
             self._closed = True
+            self._original_acceptance = None
         return self._runtime.close()

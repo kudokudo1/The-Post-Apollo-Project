@@ -1550,9 +1550,21 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
                          "root.localViewWanted ? localConversationComponent : publicPreviewComponent",
                          "readonly property bool localTransportReady:",
                          "else if (localTransportReady && localRequestState.canSubmit",
-                         'objectName: "forestRealLocalFeed"', "showComposer: false",
-                         "streamingTailEnabled: true", "retireLocalRequestView()"):
+                         'feedObjectName: "forestRealLocalFeed"', "ForestConversationPanel {",
+                         "retireLocalRequestView()"):
             self.assertIn(contract, view)
+        panel = (ROOT / "components/ForestConversationPanel.qml").read_text()
+        client = (ROOT / "widgets/forest/ui2/SharedConversationClient.qml").read_text()
+        for contract in ("ConversationFeed {", "showComposer: false",
+                         "streamingTailEnabled: true", "sendEnabled: false",
+                         "richMessageActions: false", "messageTextFormat: Text.PlainText",
+                         "anchors.top: localStatus.bottom"):
+            self.assertIn(contract, panel)
+        self.assertIn("Shared.ForestConversationPanel {", client)
+        self.assertIn("property alias feed: panel.feed", client)
+        self.assertIn("statusVisible: !!root.rendered", client)
+        self.assertNotIn("ownerClient", panel)
+        self.assertNotIn("Process {", panel)
         self.assertNotIn("localRequestHost:", shell)
         self.assertNotIn("Process {", view)
         self.assertEqual(view.count("id: publicPreviewLoader"), 1)

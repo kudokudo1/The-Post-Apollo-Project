@@ -389,14 +389,60 @@ def _reviewed_program_digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+# Narrow systemd v255 straight-line allowlist recognizer, not an eBPF
+# interpreter. Reference: src/core/bpf-devices.c at systemd v255.
+# The admitted profile is a headless CPU-only service: exactly the five
+# standard memory pseudo-devices, read/write only; no wildcard, block
+# device, mknod, maps, calls, arithmetic beyond this exact grammar, or
+# alternative exit. Unknown kernel-translated instruction forms refuse.
+_DEVICE_MINORS = frozenset((3, 5, 7, 8, 9))
+
+
+def _insn(code, dst=0, src=0, offset=0, immediate=0):
+    return (code, dst | src << 4, offset, immediate)
+
+
+def _verify_headless_device_program(data):
+    require(type(data) is bytes and 0 < len(data) <= _MAX_PROGRAM_BYTES
+            and len(data) % 8 == 0, "SPIRIT_DEVICE_PROGRAM_UNSUPPORTED")
+    code = tuple(struct.iter_unpack("<BBhi", data))
+    # The only context reads are access_type (twice), major and minor.
+    header = (_insn(0x61, 2, 1), _insn(0x54, 2, immediate=65535),
+              _insn(0x61, 3, 1), _insn(0x74, 3, immediate=16),
+              _insn(0x61, 4, 1, 4), _insn(0x61, 5, 1, 8))
+    footer = (_insn(0xb7, immediate=0), _insn(0x05, offset=1),
+              _insn(0xb7, immediate=1), _insn(0x95))
+    require(len(code) == len(header) + 7 * len(_DEVICE_MINORS) + len(footer)
+            and code[:len(header)] == header and code[-len(footer):] == footer,
+            "SPIRIT_DEVICE_PROFILE_SHAPE")
+    allowed = set()
+    end = len(code) - len(footer)
+    for pos in range(len(header), end, 7):
+        rule = code[pos:pos + 7]
+        minor = rule[5][3]
+        # Only r/w (bits 2 and 4), char type (2), memory major 1.
+        # A mismatch skips exactly this rule; its sole success branch
+        # goes directly to the fixed ALLOW return in the footer.
+        expected = (_insn(0xbc, 1, 3), _insn(0x54, 1, immediate=6),
+                    _insn(0x5d, 1, 3, 4),
+                    _insn(0x55, 2, offset=3, immediate=2),
+                    _insn(0x55, 4, offset=2, immediate=1),
+                    _insn(0x55, 5, offset=1, immediate=minor),
+                    _insn(0x05, offset=len(code) - 2 - (pos + 6) - 1))
+        require(rule == expected and minor in _DEVICE_MINORS and minor not in allowed,
+                "SPIRIT_DEVICE_PROFILE_RULE")
+        allowed.add(minor)
+    require(allowed == _DEVICE_MINORS, "SPIRIT_DEVICE_PROFILE_INCOMPLETE")
+
+
 def observe_effective_device_policy(original):
     """Read actual effective inherited cgroup-device program identities.
 
-    Returns internal bounded (ID, load-time, instruction SHA-256) tuples
-    for exact reviewed-profile comparison by the trusted supervisor.
-    No allow/deny authority follows from this observation. The supervisor
-    must independently prove the profile's semantics and prevention of
-    attachment mutation for the entire original lifetime.
+    Requires the exact reviewed, map-free headless profile in the actual
+    translated instructions. Additional inherited programs or unfamiliar
+    encodings refuse. Returns only internal bounded identity tuples, not
+    permission; prevention of attachment mutation for the original
+    lifetime and all other admission conditions remain mandatory.
     """
     require(type(original) is GatedOriginal and os.geteuid() == 0,
             "SPIRIT_SUPERVISOR")
@@ -405,9 +451,11 @@ def observe_effective_device_policy(original):
     fd = inner.fds[-1]
     with ExitStack() as stack:
         ids = _effective_device_ids(fd)
+        require(len(ids) == 1, "SPIRIT_DEVICE_PROFILE_COMPOSITION")
         programs = tuple(_read_device_program(i, stack) for i in ids)
         require(_effective_device_ids(fd) == ids, "SPIRIT_DEVICE_POLICY_CHANGED")
         for handle, first, data in programs:
+            _verify_headless_device_program(data)
             reread = (ctypes.c_ubyte * len(data))()
             require(_program_info(handle, instructions=reread) == first
                     and bytes(reread) == data, "SPIRIT_DEVICE_PROGRAM_CHANGED")

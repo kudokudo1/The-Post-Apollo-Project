@@ -15,6 +15,8 @@ on:
       - 'tests/forest/test_first_light_provider_r14.py'
       - 'tests/forest/first_light_hosted_r15.py'
       - 'tests/forest/first_light_root_r19.py'
+      - 'tests/forest/first_light_supervisor_r20.py'
+      - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -37,6 +39,8 @@ on:
       - 'tests/forest/test_first_light_provider_r14.py'
       - 'tests/forest/first_light_hosted_r15.py'
       - 'tests/forest/first_light_root_r19.py'
+      - 'tests/forest/first_light_supervisor_r20.py'
+      - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -87,3 +91,6 @@ jobs:
 
       - name: Restricted payload root construction (no mount or provider)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_root_r19.py' -v
+
+      - name: Original restricted unit startup composition (no invocation)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_supervisor_r20.py' -v

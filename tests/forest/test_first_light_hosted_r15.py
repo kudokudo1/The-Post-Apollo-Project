@@ -32,7 +32,9 @@ class HostedTests(unittest.TestCase):
         scratch = next(a for a in argv if a.startswith("--property=TemporaryFileSystem="))
         self.assertIn("%s:rw,size=67108864,mode=0700,uid=31001,gid=31001" % h.SCRATCH, scratch)
         self.assertIn(",nodev,nosuid", scratch)
-        self.assertEqual(argv[-5:], ("--", "/usr/bin/python3", "-I", "-B", str(h.SUPERVISOR)))
+        self.assertEqual(argv[-15:], ("--", "/usr/bin/python3", "-I", "-B",
+            str(h.SUPERVISOR), "a"*32, "31001", "31001", str(os.getpid()),
+            "10", "11", "12", "13", "14", "15"))
 
     def test_refuse_foreign_coordinator_and_malformed_inputs(self):
         good = ("a"*32, 31001, 31001, 10, 11, 12, 13, 14)

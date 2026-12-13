@@ -22,7 +22,7 @@ TOKEN = re.compile(r"[0-9a-f]{32}\Z", re.ASCII)
 SYSTEMD_RUN = "/usr/bin/systemd-run"
 PYTHON = "/usr/bin/python3"
 SOURCE = Path("/run/forest-first-light/source")
-SUPERVISOR = SOURCE / "tests/forest/first_light_hosted_r15.py"
+SUPERVISOR = SOURCE / "tests/forest/first_light_supervisor_r20.py"
 STAGING_PARENT = Path("/var/lib")
 SCRATCH_BYTES = 64 * 1024 * 1024
 HEADLESS_DEVICES = ("/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom")
@@ -317,8 +317,11 @@ def unit_argv(inputs):
     return (SYSTEMD_RUN, "--system", "--wait", "--quiet",
             "--unit=forest-first-light-" + token + ".service", "--service-type=exec",
             *("--property=" + prop for prop in properties),
-            "--", PYTHON, "-I", "-B", str(SUPERVISOR))
+            "--", PYTHON, "-I", "-B", str(SUPERVISOR),
+            token, str(uid), str(gid), str(inputs.coordinator_pid),
+            *(str(fd) for fd in fds))
 
 
-# No invocation entrypoint until the joint Spirit supervisor/admission
-# seam is integrated. Do not execute the candidate unit command yet.
+# The fixed supervisor entrypoint performs gated preparation only.
+# No invocation/dispatch authority until independent root and final
+# original recipient policy are integrated. Do not execute this candidate.

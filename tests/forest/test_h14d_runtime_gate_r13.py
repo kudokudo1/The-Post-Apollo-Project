@@ -292,3 +292,26 @@ class GateTests(unittest.TestCase):
             with first as sock, second:
                 with self.assertRaisesRegex(gate.Hold, "R13_ADMISSION_SOCKET"):
                     gate._admission_identities((sock.fileno(),))
+
+    def test_hosted_child_receives_original_exact_stop_deadline(self):
+        def payload(fd, stop_ns):
+            with socket.socket(fileno=fd) as sock:
+                sock.send(struct.pack("!Q", stop_ns))
+        child = gate.GatedOriginal(setup=lambda: None, run=payload,
+                                   admission_socket=True, hosted_deadline=True)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        os.write(child.gate, b"P")
+        gate._expect(child.ready, b"R", child.prefix_ns)
+        gate._expect(child.ready, b"", child.prefix_ns)
+        child._close_pipe("ready")
+        child.phase = "SETUP_COMPLETE"
+        with patch.object(child, "_check_placement"), patch.object(child, "_require_watchdog"):
+            child.release()
+        sock = socket.socket(fileno=child.admission_control)
+        try:
+            sock.settimeout(1)
+            self.assertEqual(struct.unpack("!Q", sock.recv(8))[0], child.stop_ns)
+        finally:
+            sock.detach()
+        self.assertEqual(child.reap(child.final_ns), 0)

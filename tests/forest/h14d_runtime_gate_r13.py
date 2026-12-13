@@ -203,7 +203,7 @@ def _sanitize_child_fds(gate, ready, client_fds=()):
     return identities, admission_ids
 
 
-def _child(gate, ready, deadline, setup, run, client_fds=()):
+def _child(gate, ready, deadline, setup, run, client_fds=(), stop_ns=None):
     # Trusted internal Python; no arbitrary payload sandbox. Optional
     # admission socket is for the original B2 owner, not Ollama.
     try:
@@ -222,7 +222,10 @@ def _child(gate, ready, deadline, setup, run, client_fds=()):
                 "R13_FD_SET")
         # No approval is issued here. The future fixed B2 client must
         # implement bounded one-use admission; offline tests use benign bytes.
-        run(*client_fds)
+        if stop_ns is None:
+            run(*client_fds)
+        else:
+            run(*client_fds, stop_ns)
         os._exit(0)
     except BaseException:
         os._exit(2)
@@ -236,9 +239,10 @@ class GatedOriginal:
     retain outer cgroup.kill for descendants and a hard stop timer; pidfd
     retirement alone is only proof of this direct child.
     """
-    def __init__(self, *, setup, run, admission_socket=False):
+    def __init__(self, *, setup, run, admission_socket=False, hosted_deadline=False):
         require(threading.active_count() == 1 and callable(setup) and callable(run)
-                and type(admission_socket) is bool, "R13_OWNER")
+                and type(admission_socket) is bool and type(hosted_deadline) is bool
+                and (not hosted_deadline or admission_socket), "R13_OWNER")
         self.owner = threading.current_thread()
         self.launch_ns = time.monotonic_ns()
         self.prefix_ns = self.launch_ns + PREFIX_NS
@@ -289,7 +293,8 @@ class GatedOriginal:
             raise
         if pid == 0:
             # Sanitizer closes every complementary endpoint and unrelated FD.
-            _child(gate_r, ready_w, self.prefix_ns, setup, run, client_fds)
+            _child(gate_r, ready_w, self.prefix_ns, setup, run, client_fds,
+                   self.stop_ns if hosted_deadline else None)
         os.close(gate_r)
         os.close(ready_w)
         for fd in client_fds:

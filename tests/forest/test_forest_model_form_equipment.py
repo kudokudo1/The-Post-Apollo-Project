@@ -17,7 +17,16 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn("ModelFormPolicy.clearSlot(selectedTreeEquipment, selectedTreeIndex", view)
         self.assertIn("ModelFormPolicy.chooseForm(selectedTreeEquipment, selectedTreeIndex", view)
         self.assertIn('model: ["SMALL", "AUTO", "BIG"]', (ROOT / "components/ForestModelFormRow.qml").read_text())
-        self.assertIn('model: ["small", "big"]', view)
+        slots = (ROOT / "components/ForestModelEquipmentSlots.qml").read_text()
+        self.assertIn('model: ["small", "big"]', slots)
+        self.assertIn("ForestModelEquipmentSlots {", view)
+        self.assertIn("onClearRequested: slot => root.clearLocalModel(slot)", view)
+        self.assertIn("property bool clearOffered: false", slots)
+        self.assertIn("property bool clearEnabled: false", slots)
+        cherry = (ROOT / "widgets/forest/ui2/CherrySettingsPanel.qml").read_text()
+        self.assertIn("Shared.ForestModelEquipmentSlots {", cherry)
+        self.assertNotIn("clearOffered: true", cherry)
+        self.assertNotIn("onClearRequested:", cherry)
         self.assertIn("id: modelEquipmentPanel", view)
         card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()
         self.assertIn("id: equipSmallButton", card)
@@ -118,7 +127,7 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
             self.assertIn(witness, button)
         self.assertLess(button.index("gestureLatch.finish(ticket, formTarget())"),
                         button.index("formRow.commitContext(context, parent.modelData)"))
-        row = view.split("id: modelFormRow", 1)[1].split("Column {", 1)[0]
+        row = view.split("id: modelFormRow", 1)[1].split("ForestModelEquipmentSlots {", 1)[0]
         for witness in ("onSelectedTreeIndexChanged()", "onSelectedTreeEquipmentChanged()",
                         "onSelectedTreeReasoningStepsChanged()", "onMenuOpenChanged()",
                         "onModelPopupOpenChanged()", "onVisibleChanged()", "onBusyChanged()",

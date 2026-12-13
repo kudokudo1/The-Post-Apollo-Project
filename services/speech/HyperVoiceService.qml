@@ -16,6 +16,10 @@ Scope {
     property string activeEngine: "espeak"
     property int speechSequence: 0
     readonly property bool warm: engine.running && activeEngine === "piper" && state === "IDLE"
+    // Worker lifetime is distinct from audible playback completion.
+    property bool workerOutstanding: false
+    property bool retirementUnknown: false
+    signal speechRetired(bool clean)
     signal speechCompleted()
     signal speechFailed(string reason)
 
@@ -57,7 +61,7 @@ Scope {
     }
 
     function toggleEngine() {
-        if (busy || engine.running)
+        if (busy || engine.running || workerOutstanding || retirementUnknown)
             return false;
         selectedEngine = selectedEngine === "espeak" ? "piper" : "espeak";
         statusText = selectedEngine === "piper" ? "LOCAL // PIPER (FORTUNE)" : "LOCAL // ESPEAK NG";
@@ -67,7 +71,7 @@ Scope {
 
     function speak(text) {
         const value = String(text || "");
-        if (busy || (engine.running && !warm))
+        if (busy || retirementUnknown || (workerOutstanding && !warm) || (engine.running && !warm))
             return false;
         if (!value.trim() || value.length > maximumTextLength || value.indexOf("\u0000") !== -1) {
             statusText = "TEXT EMPTY OR UNSUPPORTED // MAX 65536";
@@ -88,6 +92,7 @@ Scope {
         state = "STARTING";
         statusText = "STARTING // " + activeEngine.toUpperCase();
         engine.stdinEnabled = true;
+        workerOutstanding = true;
         engine.running = true;
         startDeadline.restart();
         return true;
@@ -142,6 +147,10 @@ Scope {
             warmDeadline.stop();
             root.pendingText = "";
             const wasIdle = root.state === "IDLE";
+            // A forced death does not prove the playback descendant was reaped.
+            const clean = exitStatus === 0 && (exitCode === 0 || exitCode === 143 || exitCode === 65 || exitCode === 69 || exitCode === 127);
+            root.workerOutstanding = false;
+            if (!clean) root.retirementUnknown = true;
             if (root.state === "STOPPING") {
                 root.state = "IDLE";
                 root.statusText = "STOPPED";
@@ -155,6 +164,7 @@ Scope {
                 if (!success) root.speechFailed(root.statusText);
                 else if (!wasIdle) root.speechCompleted();
             }
+            root.speechRetired(clean);
         }
     }
 

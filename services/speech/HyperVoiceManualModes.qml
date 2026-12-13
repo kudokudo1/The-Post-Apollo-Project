@@ -1,0 +1,111 @@
+import QtQuick
+import Quickshell
+
+// Held adapter for manual audio modes. Inject existing services only.
+// Host must own the exclusive audio lease and revalidate every gesture.
+// No direct Forest dispatch, clipboard polling or persistent transcript store.
+Scope {
+    id: root
+    property var inputService: null
+    property var speechService: null
+    property var talkSession: null
+    property var owner: null
+    property var lease: null
+    property var lockedInput: null
+    property var lockedSpeech: null
+    property string mode: ""
+    property string reviewedText: ""
+    property int captureEpoch: -1
+    property bool revoked: false
+    property bool blocked: false
+    readonly property bool occupied: owner !== null
+    signal insertRequested(var owner, var lease, string text)
+
+    function current(candidateOwner, candidateLease) {
+        return occupied && !revoked && !blocked && owner === candidateOwner
+            && lease === candidateLease && lockedInput === inputService
+            && lockedSpeech === speechService && talkSession && !talkSession.active
+            && !talkSession.blocked;
+    }
+    function acquire(candidateOwner, candidateLease, requestedMode, authorized) {
+        if (occupied || blocked || authorized !== true || !candidateOwner
+                || typeof candidateOwner !== "object" || !candidateLease
+                || typeof candidateLease !== "object" || ["READ","TRANSCRIBE"].indexOf(requestedMode)<0
+                || !inputService || !speechService || !talkSession || talkSession.active
+                || talkSession.blocked || inputService.busy || speechService.busy
+                || speechService.workerOutstanding || speechService.retirementUnknown) return false;
+        lockedInput=inputService; lockedSpeech=speechService;
+        owner=candidateOwner; lease=candidateLease; mode=requestedMode;
+        revoked=false; reviewedText=""; captureEpoch=-1;
+        return true;
+    }
+    function releaseIfSettled() {
+        if (!revoked || blocked || !lockedInput || !lockedSpeech
+                || lockedInput.busy || lockedSpeech.busy || lockedSpeech.workerOutstanding
+                || lockedSpeech.retirementUnknown) return false;
+        reviewedText=""; captureEpoch=-1; mode=""; lease=null;
+        owner=null; lockedInput=null; lockedSpeech=null; revoked=false;
+        return true;
+    }
+    function revoke(candidateOwner,candidateLease) {
+        if (!occupied || revoked || candidateOwner!==owner || candidateLease!==lease) return false;
+        revoked=true; reviewedText="";
+        if (lockedInput && lockedInput.busy) lockedInput.cancel();
+        if (lockedSpeech && (lockedSpeech.busy || lockedSpeech.warm)) lockedSpeech.endSession();
+        releaseIfSettled();
+        return true;
+    }
+    function command(candidateOwner,candidateLease,action,text,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease)) return false;
+        if (mode==="READ") {
+            if (action==="STOP") return lockedSpeech.endSession();
+            if (action!=="READ" || lockedInput.busy || lockedSpeech.busy
+                    || lockedSpeech.retirementUnknown || (lockedSpeech.workerOutstanding&&!lockedSpeech.warm)
+                    || typeof text!=="string" || !text.trim() || text.length>65536
+                    || text.indexOf("\u0000")>=0) return false;
+            return lockedSpeech.speak(text);
+        }
+        if (action==="LISTEN") {
+            if (!lockedInput.available || lockedSpeech.busy || lockedSpeech.workerOutstanding
+                    || lockedSpeech.retirementUnknown || reviewedText) return false;
+            captureEpoch=lockedInput.epoch+1;
+            return lockedInput.listen();
+        }
+        if (action==="FINISH") return captureEpoch===lockedInput.epoch && lockedInput.finish();
+        if (action==="CANCEL") {
+            reviewedText="";
+            return lockedInput.busy ? lockedInput.cancel() : true;
+        }
+        if (action==="INSERT" && !lockedInput.busy && reviewedText) {
+            const value=reviewedText;
+            reviewedText="";
+            insertRequested(owner,lease,value);
+            return true;
+        }
+        return false;
+    }
+    function edit(candidateOwner,candidateLease,text,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease) || mode!=="TRANSCRIBE"
+                || lockedInput.busy || typeof text!=="string" || text.length>4096
+                || text.indexOf("\u0000")>=0) return false;
+        reviewedText=text; return true;
+    }
+    onInputServiceChanged: if (occupied && lockedInput!==inputService) revoke(owner,lease)
+    onSpeechServiceChanged: if (occupied && lockedSpeech!==speechService) revoke(owner,lease)
+    Connections {
+        target: root.lockedInput
+        function onTranscriptReady(text) {
+            if (root.occupied && !root.revoked && root.mode==="TRANSCRIBE"
+                    && root.lockedInput.epoch===root.captureEpoch && !root.lockedInput.busy)
+                root.reviewedText=text;
+        }
+        function onInputRetired() { root.releaseIfSettled(); }
+    }
+    Connections {
+        target: root.lockedSpeech
+        function onSpeechRetired(clean) {
+            if (!clean) root.blocked=true;
+            root.releaseIfSettled();
+        }
+    }
+}

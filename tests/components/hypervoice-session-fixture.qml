@@ -49,6 +49,15 @@ ShellRoot {
         id: binding
         audioSession: session
     }
+    property int inserts: 0
+    property string inserted: ""
+    Speech.HyperVoiceManualModes {
+        id: manual
+        inputService: input
+        speechService: player
+        talkSession: session
+        onInsertRequested: (owner,lease,text) => { fixture.inserts++; fixture.inserted=text; }
+    }
     function check(ok,msg) { if (!ok) throw new Error(msg); }
     function transcript() {
         const before=sends;
@@ -153,7 +162,32 @@ ShellRoot {
                 const turnB=fixture.request;
                 check(binding.accept(ownerB,{type:"TURN_RESULT",token:turnB.token,session:turnB.session,tree:turnB.tree,settled:true,outcome:"CANCELED"}),"original cancellation settled");
                 check(!binding.occupied && !session.active,"view B retired");
+                check(!manual.acquire(ownerA,leaseA,"TRANSCRIBE",false),"manual held");
+                check(manual.acquire(ownerA,leaseA,"TRANSCRIBE",true),"manual lease");
+                const priorSends=sends;
+                check(manual.command(ownerA,leaseA,"LISTEN","",true),"manual listen");
+                broker.partial(input.epoch,"dictated"); broker.finished(input.epoch);
+                check(!manual.reviewedText && !manual.command(ownerA,leaseA,"INSERT","",true),"retirement first");
+                broker.retired(input.epoch);
+                check(manual.reviewedText==="dictated" && sends===priorSends,"no auto send");
+                check(manual.edit(ownerA,leaseA,"reviewed",true),"editable");
+                check(!manual.command(ownerB,leaseB,"INSERT","",true),"wrong lease");
+                check(manual.command(ownerA,leaseA,"INSERT","",true) && inserts===1 && inserted==="reviewed","insert once");
+                check(!manual.command(ownerA,leaseA,"INSERT","",true),"no duplicate");
+                check(manual.command(ownerA,leaseA,"LISTEN","",true),"next manual listen");
+                check(manual.revoke(ownerA,leaseA) && manual.occupied,"wait mic retirement");
+                check(!manual.acquire(ownerB,leaseB,"READ",true),"no competing read");
+                broker.retired(input.epoch);
+                check(!manual.occupied,"manual mic released");
+                check(manual.acquire(ownerB,leaseB,"READ",true),"read lease");
+                check(!manual.command(ownerA,leaseA,"READ","stale",true),"stale read");
+                check(manual.command(ownerB,leaseB,"READ","read this",true),"read existing player");
+                player.complete();
+                check(manual.revoke(ownerB,leaseB) && manual.occupied,"warm release pending");
+                player.retire(true);
+                check(!manual.occupied && sends===priorSends,"manual modes no model submit");
                 check(session.start("forest","cherry",true),"restart");
+                check(!manual.acquire(ownerA,leaseA,"READ",true),"talk exclusive");
                 transcript(); committed(true);
                 session.control("STOP",true);
                 player.retire(false);

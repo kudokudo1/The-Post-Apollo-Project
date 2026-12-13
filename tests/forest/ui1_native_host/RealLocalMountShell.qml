@@ -196,11 +196,15 @@ ShellRoot {
                 break;
             case 41:
                 if (!actualHost.reaped) break;
-                test.check(actualHost.outcome === "CLOSED" && !actualHost.ready
-                    && forest.localRequestState.status === "HELD" && input.text === test.draft
-                    && !send.enabledAction && !forest.chatHostTrusted
-                    && loader.active && !actualHost.start(),
-                    "actual held child reaped, original draft retained, no restart or admission");
+                test.check(actualHost.outcome === "CLOSED" && !actualHost.ready,
+                    "actual process exit: " + actualHost.outcome + " ready=" + actualHost.ready);
+                test.check(forest.localRequestState.status === "HELD",
+                    "actual owner status: " + forest.localRequestState.status);
+                test.check(input.text === test.draft,"actual original draft retained");
+                test.check(!send.enabledAction && !forest.chatHostTrusted,
+                    "actual controls held: send=" + send.enabledAction + " trust=" + forest.chatHostTrusted);
+                test.check(loader.active,"actual display retained");
+                test.check(!actualHost.start(),"actual child cannot restart");
                 if (!test.failed) console.info("FOREST_REAL_RUNTIME_MOUNT_PASS");
                 forest.menuOpen = false;
                 stop(); Qt.quit();

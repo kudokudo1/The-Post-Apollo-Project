@@ -71,13 +71,22 @@ ShellRoot {
         onTriggered:{
             endpoint.cherryPreferenceObservation=fixture.snapshot(0,["LOAD"]);
             fixture.check(!compact.settingsObservation&&!compact.settingsPanel.capture(),"outside settings held");
-            fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"actual settings observed");
+            fixture.check(compact.setModelPopup(true)&&compact.surface==="CHAT"&&compact.preferenceScope==="MODELS"&&compact.settingsPanel.ready,"explicit model popup observed");
             const unloaded=compact.settingsPanel.capture();
             fixture.check(!compact.settingsPanel.request(unloaded,"FORM","BIG"),"unloaded edit refused");
             fixture.check(compact.settingsPanel.request(unloaded,"LOAD",null)&&fixture.loads===1,"explicit load routed");
             const before=compact.settingsPanel.capture();
             fixture.check(before&&before.revision===2&&!mount.request(unloaded.observation,0,"LOAD",null),"old ticket refused");
-            fixture.check(compact.selectSurface("CHAT")&&!compact.settingsObservation,"leave retires recipient");
+            fixture.check(!compact.settingsAllowedActions.includes("REASONING")
+                &&!mount.verify(before.observation,2,"CHERRY","REASONING")
+                &&!compact.settingsPanel.request(before,"REASONING",3),"popup scope cannot request reasoning");
+            fixture.check(compact.setModelPopup(false)&&compact.surface==="CHAT"&&!compact.settingsObservation
+                &&!mount.request(before.observation,2,"FORM","BIG"),"close retires popup recipient");
+            fixture.check(compact.setModelPopup(true)&&compact.settingsPanel.ready
+                &&compact.settingsPanel.capture().observation!==before.observation,"reopen issues fresh ticket");
+            const reopened=compact.settingsPanel.capture();
+            fixture.check(compact.selectSurface("VOICE")&&!compact.modelPopupOpen&&!compact.settingsObservation
+                &&!mount.request(reopened.observation,2,"FORM","BIG"),"mode change retires popup ticket");
             fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"re-entry obtains fresh ticket");
             const after=compact.settingsPanel.capture();
             fixture.check(after&&after.observation!==before.observation

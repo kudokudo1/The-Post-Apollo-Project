@@ -220,3 +220,121 @@ quiescence. This does not interrupt arbitrary blocked preflight itself:
 parent deadlines and future native provider containment still required.
 After acceptance has already been polled, use original correlation STOP
 or WITHDRAW instead. Same child and original worker; no new sender.
+
+
+## Continuous native owner — candidate contract for joint disposition
+
+DOC 2F, coordination #2161 comment 7670696791. Source audit main
+19d525b644a5b5147812117b9753f4bc0a68b8be. Development ACTIVE,
+native inference / protected / production / Stage1 HOLD. Design only:
+the v1 child, current parent, admission gate and public wire remain
+unchanged. No new provider, store, scheduler or permission producer.
+
+### Existing seams that actually need revision
+
+- RealLocalTrialHost is single-input; its stage_submission/submit and
+  native transport independently refuse before any real effect.
+- RealLocalDelivery.observe and RealLocalRequestBridge.observe retire
+  the old scope with original STOP/withdrawal. These epochs belong to
+  the Runtime operation, not the currently visible Cherry/ForestW
+  client. SharedConversationOwner must continue owning view leases.
+- RealLocalRequestBridge._used and the parent controller's used latch
+  are lifetime-scoped. Worker has one pending owner-thread future.
+  Parent TAKE of any terminal sets CLOSE; clean exit supplies only
+  retirementReceipt with nextTurnAllowed:false. Do not reset these
+  fields piecemeal or reinterpret process exit as provider settlement.
+- LocalCommitReference and the B4f/B4g local outbox evidence do not
+  authenticate provider quiescence, resource release, recipient or
+  successor authority. The proposed lifecycle must keep these separate.
+
+### Candidate bounded same-child route (preferred for first qualification)
+
+Keep one canonical session and original worker, independently of view.
+Candidate states: SESSION_IDLE -> ORIGINAL_PENDING -> ORIGINAL_ACTIVE
+-> TERMINAL_PENDING_SETTLEMENT -> SESSION_IDLE, with absorbing HOLD
+on unknown effects and explicit END -> RETIRING -> REAPED. No
+SESSION_IDLE return on local COMMIT alone. The original terminal record
+and provider evidence must refer to the same original operation,
+attempt, session, exact model/settings, dispatch claim and expected
+revision; require current committed revision and exact persisted reply.
+The independently qualified provider/Heart/Spirit evidence producer
+must establish original terminal/quiescence and resource custody
+disposition; its interface and actual producer are not approved here.
+A local record cannot authenticate that producer.
+
+At terminal observation keep original correlation and cancellation
+custody until settlement is accepted or classified unknown. On positive
+settlement retire ONLY the old turn's transport capability, not the
+canonical session. Keep one current owner-approved recipient and
+canonical history. Next user gesture or authorized audio input requests
+a fresh admission using current durable revision. Do not allocate a new
+operation or append a user turn automatically on settle. Fresh
+correlation object, never reuse old tokens, never retarget late frames.
+Independent authority must be revalidated before the next actual POST.
+No second provider or concurrently active turn.
+
+HyperVoice's TURN_RESULT must carry the exact accepted correlation
+object retained by the shared owner and independently settled outcome.
+nextTurnAllowed is a separate successor-readiness decision, not a
+property of COMMITTED text or process retirement. Automatic listening
+is not automatic model admission. Reply text must be resolved through
+the exact current owner/recipient/session/revision-bound committed reply
+seam; never copy draft or provisional text. View switch/detach does not
+issue STOP or END. Explicit STOP targets only the original operation;
+uncertain effects block successor, even if UI disappears. END suppresses
+future input, retires original effects and session, and verifies exact
+process retirement separately.
+
+### Finite process budget is a real constraint
+
+Current actual v1 child and parent limits: 32768 input bytes, 100000
+output bytes, 512000 combined wire bytes, 1024 actions, 180 seconds
+absolute lifetime, 5 seconds per frame, 500ms repeated pending polling.
+Existing First Light native candidate additionally caps 64 DELTAs and
+512 UTF-8 reply bytes. None of these is a demonstrated resource demand.
+Cumulative action, byte and elapsed budgets must not reset on a turn,
+view switch, or audio mode change. A 512-byte reply can encode to at
+most 3072 ASCII JSON escape bytes; complete growing snapshots can
+repeat those bytes across many TAKE responses. 64 such full-size
+snapshots alone have a conservative text-only bound of 196608 bytes
+per turn (before envelope, commands, other frames or cleanup).
+Do not promise three turns within 512000 bytes on that bound. A
+single turn can also consume the remaining lifetime. Before a new
+admission, independently reserve enough budget for its entire reviewed
+worst-case protocol and terminal/cleanup path; otherwise refuse
+without append or POST. Never reset deadlines or weaken framing.
+Actual whole-provider lifetime/containment remains a different gate.
+No unrestricted resident process or automatic successor spawn proposed.
+
+If finite process budget is exhausted, explicit retirement must
+preserve the canonical session. Reopen requires separately authorized
+durable session/attempt custody, independent currentness and correct
+history; do not recover private context from QML or reconstruct an
+operation from visible text. Current fresh-only fixture journal is not
+a native reopen implementation.
+
+### Implementation order after disposition
+
+1. Joint Nurse/Runtime/UI/HyperVoice agreement on same-child versus
+   qualified reopen, original settlement evidence and authority source,
+   independent recipient and successor policy. Freeze exact versioned
+   wire fields before altering parser. v1 remains held and one-shot.
+2. Adapt existing session owner and worker bridge, with one original
+   operation slot and terminal custody separate from view lifetime.
+   Do not add an alternate sender or journal. Retire correlation only
+   after exact settled original and current durable continuity.
+3. Extend existing parent/child protocol together for settled idle,
+   fresh operation/ACK and explicit session END. Keep stale input,
+   cancellation priority, cumulative cap and old-process isolation
+   regression coverage. Reject copied, missing, mismatched, late or
+   ambiguous evidence; no retry or release on timeout.
+4. Bind shared owner to original accepted and independently settled
+   event; UI and HyperVoice consume only that owner route. Test same
+   session across two requests, view transfer, STOP during original,
+   budget exhaustion, lost settlement and END. Real provider testing
+   is separate and requires qualified artifact, containment, admission
+   and Nurse disposition. No simulated positive native settlement.
+
+The manifest diagnostic is still outstanding. This supplement does
+not resolve it, authorize retrieval, or implement continuous native
+inference. Existing R7 persistence tests only establish local evidence.

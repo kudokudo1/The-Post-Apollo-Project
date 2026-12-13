@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
           test "$GITHUB_SHA" = "$REVIEWED_SHA"
-          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(git status --porcelain --untracked-files=all)"
           sudo -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
             RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" RUNNER_ARCH="$RUNNER_ARCH" \
             ImageOS="$ImageOS" ImageVersion="$ImageVersion" GITHUB_ACTIONS="$GITHUB_ACTIONS" \

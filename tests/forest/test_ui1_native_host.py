@@ -209,6 +209,7 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
             # the disposable UI inventory probe to its existing fixture.
             shutil.copytree(ROOT / "scripts/forest", scene / "scripts/forest", dirs_exist_ok=True)
             (scene / "privateRealRuntime").mkdir(mode=0o700)
+            (scene / "cherry-import-fixture.txt").write_bytes(b"exact fixture text")
             for relative in ("services/forest/ForestRuntimeProcess.qml",
                              "services/forest/ForestRuntimeParentController.js",
                              "scripts/forest/real_local_runtime_stdio.py",
@@ -308,6 +309,7 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
                         or output.count("FOREST_SHARED_OWNER_HELD_PASS") != 1
                         or output.count("FOREST_SHARED_CLIENTS_PASS") != 1
                         or output.count("FOREST_CHERRY_SURFACE_PASS") != 1
+                        or output.count("FOREST_CHERRY_TEXT_IMPORT_PASS") != 1
                         or any((scene / "privateRealRuntime").iterdir())
                         or "FOREST_HOST_FAIL" in output
                         or (work / "data" / "post-apollo" / "forest" / "ui-preferences").exists()):

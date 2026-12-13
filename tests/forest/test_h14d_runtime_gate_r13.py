@@ -69,3 +69,46 @@ class GateTests(unittest.TestCase):
                 gate.retire_original(child, trial)
         self.assertIsNotNone(child.status)
         self.assertFalse(mark.exists())
+
+    def test_child_closes_inherited_fd_without_affecting_parent(self):
+        fd = os.open("/dev/null", os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        def setup():
+            if fd in gate._open_fds():
+                raise AssertionError("inherited descriptor")
+        child = gate.GatedOriginal(setup=setup, run=lambda: None)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        os.write(child.gate, b"P")
+        gate._expect(child.ready, b"R", child.prefix_ns)
+        child._close_pipe("ready")
+        child.phase = "SETUP_COMPLETE"
+        with patch.object(child, "_check_placement"):
+            child.release()
+        self.assertEqual(child.reap(child.final_ns), 0)
+        os.fstat(fd)
+
+    def test_unexpected_close_error_never_releases_child(self):
+        fd = os.open("/dev/null", os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        real_close = os.close
+        def close(value):
+            if value == fd:
+                raise OSError(5, "fixture")
+            real_close(value)
+        with patch.object(gate.os, "close", side_effect=close):
+            child = gate.GatedOriginal(setup=lambda: None, run=lambda: None)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        self.assertEqual(child.reap(child.final_ns), 2)
+        os.fstat(fd)
+
+    def test_setup_leaked_descriptor_refuses_before_ready(self):
+        child = gate.GatedOriginal(setup=lambda: os.open("/dev/null", os.O_RDONLY),
+                                   run=lambda: None)
+        self.addCleanup(lambda: (child.abort(), child.reap(child.final_ns))
+                        if child.status is None else None)
+        os.write(child.gate, b"P")
+        with self.assertRaisesRegex(gate.Hold, "R13_GATE_CLOSED"):
+            gate._expect(child.ready, b"R", child.prefix_ns)
+        self.assertEqual(child.reap(child.final_ns), 2)

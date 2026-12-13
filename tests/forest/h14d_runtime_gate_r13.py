@@ -5,6 +5,9 @@ admission, namespace policy, or new resource manager. Heart owns the pinned
 inner/outer scopes; Spirit independently authorizes actual progression.
 """
 from contextlib import ExitStack
+import errno
+import fcntl
+import stat
 import os
 import re
 import select
@@ -89,29 +92,88 @@ def _expect(fd, marker, end_ns):
     require(os.read(fd, 1) == marker, "R13_GATE_CLOSED")
 
 
+def _open_fds():
+    result = set()
+    for name in os.listdir("/proc/self/fd"):
+        fd = int(name)
+        try:
+            os.fstat(fd)
+        except OSError as exc:
+            # listdir itself opens and then closes its enumeration FD.
+            if exc.errno != errno.EBADF:
+                raise
+        else:
+            result.add(fd)
+    return result
+
+
+def _close_except(keep):
+    for fd in _open_fds() - keep:
+        # Unexpected close failures are fatal, not silently ignored.
+        os.close(fd)
+    require(_open_fds() == keep, "R13_FD_SET")
+
+
+def _pipe_identity(fd, access):
+    st = os.fstat(fd)
+    require(stat.S_ISFIFO(st.st_mode)
+            and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == access
+            and not os.get_inheritable(fd), "R13_HANDSHAKE_FD")
+    return st.st_dev, st.st_ino
+
+
+def _verify_child_fds(gate, ready, identities):
+    keep = {0, 1, 2, gate}
+    require(gate > 2 and _pipe_identity(gate, os.O_RDONLY) == identities[0],
+            "R13_HANDSHAKE_FD")
+    if ready is not None:
+        require(ready > 2 and ready != gate
+                and _pipe_identity(ready, os.O_WRONLY) == identities[1],
+                "R13_HANDSHAKE_FD")
+        keep.add(ready)
+    require(_open_fds() == keep, "R13_FD_SET")
+    for fd in (0, 1, 2):
+        st = os.fstat(fd)
+        require(stat.S_ISCHR(st.st_mode) and os.major(st.st_rdev) == 1
+                and os.minor(st.st_rdev) == 3
+                and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDWR,
+                "R13_STDIO_FD")
+
+
+def _sanitize_child_fds(gate, ready):
+    require(gate > 2 and ready > 2 and gate != ready, "R13_HANDSHAKE_FD")
+    identities = (_pipe_identity(gate, os.O_RDONLY),
+                  _pipe_identity(ready, os.O_WRONLY))
+    require(identities[0] != identities[1], "R13_HANDSHAKE_FD")
+    # Install null stdio before closing the rest, including inherited
+    # host sockets, cgroup writers and any other non-handshake handle.
+    null = os.open("/dev/null", os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        for fd in (0, 1, 2):
+            if fd != null:
+                os.dup2(null, fd)
+    finally:
+        if null > 2:
+            os.close(null)
+    _close_except({0, 1, 2, gate, ready})
+    _verify_child_fds(gate, ready, identities)
+    return identities
+
+
 def _child(gate, ready, deadline, setup, run):
     # This is trusted internal Python, not an arbitrary process sandbox.
     # Retain only the two handshake endpoints and sanitized null stdio.
     try:
-        keep = {gate, ready}
-        for name in os.listdir("/proc/self/fd"):
-            fd = int(name)
-            if fd > 2 and fd not in keep:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-        null = os.open("/dev/null", os.O_RDWR | os.O_CLOEXEC)
-        for fd in (0, 1, 2):
-            os.dup2(null, fd)
-        if null > 2:
-            os.close(null)
+        identities = _sanitize_child_fds(gate, ready)
         _expect(gate, b"P", deadline)
         setup()  # Trusted namespace/UID setup, never provider progression.
+        _verify_child_fds(gate, ready, identities)
         require(os.write(ready, b"R") == 1, "R13_GATE_WRITE")
         os.close(ready)
+        _verify_child_fds(gate, None, identities)
         _expect(gate, b"G", deadline)
         os.close(gate)
+        require(_open_fds() == {0, 1, 2}, "R13_FD_SET")
         run()  # Future fixed provider payload; only a benign fixture today.
         os._exit(0)
     except BaseException:
@@ -311,8 +373,8 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
     not a hard real-time watchdog against a hung supervisor/kernel read.
     Caller retains the outer scope on every unknown outcome.
     """
-    from h14d_resource_witness import (_scope_sample, _continuity, evaluate,
-                                       validate_prefix, MAX_GAP_NS, MAX_SAMPLES)
+    from h14d_resource_witness import (evaluate, validate_next_sample,
+                                       validate_prefix, MAX_SAMPLES)
     child._owner()
     require(child.phase == "RELEASE_SPENT" and child.inner is trial.inner
             and type(cancelled) is threading.Event, "R13_MONITOR_SCOPE")
@@ -340,12 +402,12 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                 samples.append(final)
                 break
             sample = trial.outer.sample()
+            validate_next_sample(parent_sample, samples[-1], sample,
+                                 selected=selected, launch_ns=child.launch_ns,
+                                 expected_leaf=expected)
             require(sample.populated == 1 and sample.levels[-1].tasks > 0
-                    and 0 <= sample.start_ns - samples[-1].end_ns <= MAX_GAP_NS
                     and len(samples) < MAX_SAMPLES - 1,
                     "R13_SAMPLE_CONTINUITY")
-            _scope_sample(parent_sample, sample, selected, expected)
-            _continuity(samples[-1], sample)
             samples.append(sample)
         return evaluate(parent_sample, tuple(samples), selected=selected,
                         launch_ns=child.launch_ns, expected_leaf=expected,

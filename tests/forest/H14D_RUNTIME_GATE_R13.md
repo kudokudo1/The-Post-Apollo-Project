@@ -30,3 +30,12 @@ requires a separately enforced outer watchdog. Actual Spirit observations
 and independent descendant attribution remain required. CI does not write
 cgroups; new failure test uses actual benign direct child and mocked
 scope-kill failure.
+
+## Descriptor correction and shared active predicate
+Child verifies exact retained descriptor set, original FIFO identities,
+null stdio and access modes before setup and again before readiness.
+Unexpected close errors or setup-retained descriptors refuse; no
+provider progression. Active monitoring now calls Heart's
+validate_next_sample from #3817, also used by its final evaluator.
+This is an explicit merge dependency, not a local fallback predicate.
+Combined CI after Heart lands is required before functional use.

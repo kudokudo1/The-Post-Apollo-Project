@@ -279,6 +279,16 @@ Item {
                 color:Shared.Colors.magenta
                 font.pixelSize:16
             }
+            Shared.ForestModelPickerButton {
+                objectName:"cherryModelPickerButton"
+                Layout.alignment:Qt.AlignRight
+                Layout.preferredWidth:39
+                Layout.preferredHeight:32
+                visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+                open:root.surface==="SETTINGS"
+                Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
+                onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+            }
             SharedConversationClient {
                 id:conversation
                 Layout.fillWidth:true

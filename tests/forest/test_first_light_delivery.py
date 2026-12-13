@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 from first_light_delivery import (FirstLightDelivery, RealLocalDelivery,
     RealLocalRequestBridge, TrialSnapshot, DeliveryRefusal)
-from first_light_trial_host import PROMPT, MODEL
+from first_light_trial_host import PROMPT, MODEL, FOLLOWUP_PROMPTS
 import test_first_light_trial_host as host_tests
 from test_ollama_chat_transport import packet
 
@@ -189,6 +189,85 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(len(peer.observed), 1)
         with self.assertRaisesRegex(DeliveryRefusal, "SUBMIT_UNAVAILABLE"):
             d.submit(view, PROMPT)
+
+    def test_successive_delivery_uses_new_view_and_retains_original_session(self):
+        d, view, peer = self.setup_trial([packet("READY", done=True)])
+        session = d._host._session
+        self.finish(d)
+        terminal = d.take(view)
+        self.assertEqual(terminal.status, "LOCAL_COMMITTED")
+        old = view
+        for prompt in FOLLOWUP_PROMPTS:
+            view = object()
+            d.observe_view(view)
+            d.submit_next(old, view, prompt)
+            self.assertIsNone(d.take(old))
+            self.assertEqual(d.request_stop(old), "STOP_UNAVAILABLE")
+            prepared = d.take(view)
+            self.assertEqual((prepared.status, prepared.text,
+                              prepared.native_admitted), ("PREPARED", "", False))
+            self.assertGreater(prepared.sequence, terminal.sequence)
+            self.assertIs(d._host._session, session)
+            self.finish(d)
+            terminal = d.take(view)
+            self.assertEqual((terminal.status, terminal.text,
+                              terminal.native_admitted), ("LOCAL_COMMITTED", "READY", False))
+            self.assertGreater(terminal.sequence, prepared.sequence)
+            old = view
+        self.assertEqual(len(peer.observed), 3)
+        self.assertEqual(peer.observed[-1][2]["messages"], [
+            {"role": "user", "content": PROMPT},
+            {"role": "assistant", "content": "READY"},
+            {"role": "user", "content": FOLLOWUP_PROMPTS[0]},
+            {"role": "assistant", "content": "READY"},
+            {"role": "user", "content": FOLLOWUP_PROMPTS[1]}])
+        self.assertEqual(session.db.execute(
+            "SELECT revision FROM forest_sessions").fetchone(), (6,))
+
+    def test_successor_requires_consumed_terminal_before_view_transition(self):
+        d, view, peer = self.setup_trial([packet("READY", done=True)])
+        self.finish(d)
+        new = object()
+        d.observe_view(new)
+        with self.assertRaisesRegex(DeliveryRefusal, "SUCCESSOR_UNAVAILABLE"):
+            d.submit_next(view, new, FOLLOWUP_PROMPTS[0])
+        self.assertIsNone(d.take(view))
+        self.assertIsNone(d.take(new))
+        self.assertEqual(len(peer.observed), 1)
+
+    def test_successor_transition_cannot_retarget_after_intervening_view(self):
+        d, view, peer = self.setup_trial([packet("READY", done=True)])
+        self.finish(d)
+        self.assertEqual(d.take(view).status, "LOCAL_COMMITTED")
+        new = object()
+        d.observe_view(new)
+        d.observe_view(None)
+        d.observe_view(new)
+        with self.assertRaisesRegex(DeliveryRefusal, "SUCCESSOR_UNAVAILABLE"):
+            d.submit_next(view, new, FOLLOWUP_PROMPTS[0])
+        self.assertEqual(len(peer.observed), 1)
+        self.assertIsNone(d.take(new))
+
+    def test_successor_stop_cannot_retarget_or_rearm_aborted_operation(self):
+        d, view, peer = self.setup_trial([packet("part"), packet(" end", done=True)])
+        self.finish(d)
+        self.assertEqual(d.take(view).status, "LOCAL_COMMITTED")
+        new = object()
+        d.observe_view(new)
+        d.submit_next(view, new, FOLLOWUP_PROMPTS[0])
+        for _ in range(4):
+            d.advance()
+        self.assertEqual(d.request_stop(view), "STOP_UNAVAILABLE")
+        self.assertEqual(d.request_stop(new), "STOP_LATCHED")
+        self.finish(d)
+        final = d.take(new)
+        self.assertEqual((final.status, final.local_outcome),
+                         ("UNKNOWN_HOLD", "ABORTED_LOCAL"))
+        third = object()
+        d.observe_view(third)
+        with self.assertRaisesRegex(DeliveryRefusal, "SUCCESSOR_UNAVAILABLE"):
+            d.submit_next(new, third, FOLLOWUP_PROMPTS[1])
+        self.assertEqual(len(peer.observed), 2)
 
     def test_committed_delivery_requires_exact_persisted_utf8_body(self):
         d, view, peer = self.setup_trial([packet("RÉ"), packet("ADY", done=True)])

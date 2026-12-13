@@ -61,6 +61,9 @@ class _OwnerDelivery:
         self._local = "UNKNOWN_HOLD"
         self._stop_requested = False
         self._terminal = False
+        self._terminal_taken = False
+        self._used_views = []
+        self._successor_view = None
 
     def _worker(self):
         if (threading.current_thread() is not self._owner_thread or self._closed
@@ -75,6 +78,20 @@ class _OwnerDelivery:
     def observe_view(self, view):
         """Independent owner observation; opaque incarnation object or None."""
         with self._lock:
+            if view is not self._observed:
+                # Only the first direct observation after consumption of a
+                # committed terminal can designate a successor. Any intervening
+                # loss/replacement (including ABA) spends that transition.
+                if (self._successor_view is None
+                        and self._current_locked(self._view)
+                        and self._terminal_taken
+                        and self._status == "LOCAL_COMMITTED"
+                        and self._local == "COMMITTED_LOCAL"
+                        and view is not None
+                        and all(view is not v for v in self._used_views)):
+                    self._successor_view = view
+                else:
+                    self._successor_view = None
             self._observed = view
             if self._view is not None and view is not self._view:
                 self._withdrawn = True
@@ -96,6 +113,7 @@ class _OwnerDelivery:
                 raise DeliveryRefusal("SUBMIT_UNAVAILABLE")
             self._used = True
             self._view = view
+            self._used_views.append(view)
             self._busy = True
         try:
             operation = self._host.submit(prompt)
@@ -125,6 +143,8 @@ class _OwnerDelivery:
                 return None
             snapshot = self._mailbox
             self._mailbox = None
+            if snapshot is not None and snapshot.status == "LOCAL_COMMITTED":
+                self._terminal_taken = True
             return snapshot
 
     def _finish(self, frame=None):
@@ -253,9 +273,61 @@ class _OwnerDelivery:
 
 
 class FirstLightDelivery(_OwnerDelivery):
-    """Existing offline fixture, with unchanged methods and false admission."""
+    """Existing offline fixture; explicit successor with false admission."""
     def __init__(self, *, test_transport):
         super().__init__(host=FirstLightTrialHost(test_transport=test_transport))
+
+    def submit_next(self, previous_view, next_view, prompt):
+        """Owner worker only, no native admission or new product sender.
+
+        Requires the exact consumed terminal and independently observed
+        direct replacement view. Never reset the mailbox for a stale view.
+        The journal stays with the original host; all per-operation control
+        state is replaced before publication. Sequence stays monotonic.
+        """
+        self._worker()
+        with self._lock:
+            if (self._stream is not None or not self._terminal
+                    or not self._terminal_taken
+                    or self._status != "LOCAL_COMMITTED"
+                    or self._local != "COMMITTED_LOCAL"
+                    or previous_view is not self._view
+                    or next_view is None or next_view is not self._observed
+                    or next_view is not self._successor_view
+                    or any(next_view is v for v in self._used_views)):
+                raise DeliveryRefusal("SUCCESSOR_UNAVAILABLE")
+            # Consume transition before any journal mutation. View change
+            # during setup stays sticky and cannot expose a late acceptance.
+            self._successor_view = None
+            self._view = next_view
+            self._used_views.append(next_view)
+            self._withdrawn = False
+            self._busy = True
+            self._terminal = False
+            self._terminal_taken = False
+            self._operation = None
+            self._attempt = None
+            self._ordinal = 0
+            self._mailbox = None
+            self._text = ""
+            self._status = "IDLE"
+            self._local = "UNKNOWN_HOLD"
+            self._stop_requested = False
+        try:
+            operation = self._host.submit_next(prompt)
+            stream = self._host.run_internal()
+            with self._lock:
+                self._operation = operation
+                self._stream = stream
+                self._status = "PREPARED"
+                self._publish_locked()
+        except Exception:
+            with self._lock:
+                self._status = "UNKNOWN_HOLD"
+                self._terminal = True
+                self._publish_locked()
+        finally:
+            self._busy = False
 
 
 class RealLocalDelivery:

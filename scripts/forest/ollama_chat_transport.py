@@ -157,6 +157,7 @@ def stream_chat(
     cancel_event: threading.Event | None = None,
     expected_request: PreparedChatRequest | None = None,
     before_post: Callable[[PreparedChatRequest], None] | None = None,
+    owner_deadline_ns: int | None = None,
 ) -> Iterator[dict[str, object]]:
     """Yields STARTED, DELTA*, COMPLETE. Raises ChatRefusal on any failure.
 
@@ -168,6 +169,10 @@ def stream_chat(
     before connect. Matching bytes do not establish execution authority.
     An optional owner-side before_post recheck can refuse the original
     effect immediately before POST. It is not an admission or grant.
+    An owner may supply an earlier absolute monotonic-ns transport deadline
+    for the exact prepared request. Never renew or extend the B2 ceiling.
+    The caller must use the same monotonic clock domain; this is not a
+    whole-provider lifetime bound, containment proof or admission.
     """
     prepared = prepare_chat_request(model=model, messages=messages,
                                     endpoint=endpoint, max_predict=max_predict,
@@ -181,17 +186,26 @@ def stream_chat(
         raise ChatRefusal("INVALID_POST_RECHECK")
     if cancel_event is not None and type(cancel_event) is not threading.Event:
         raise ChatRefusal("INVALID_CANCEL_EVENT")
-    deadline = time.monotonic() + TOTAL_SECONDS
+    if owner_deadline_ns is not None and (
+            expected_request is None or type(owner_deadline_ns) is not int
+            or not 0 < owner_deadline_ns <= 2**63 - 1):
+        raise ChatRefusal("INVALID_OWNER_DEADLINE")
+    deadline = time.monotonic_ns() + int(TOTAL_SECONDS * 1_000_000_000)
+    if owner_deadline_ns is not None:
+        deadline = min(deadline, owner_deadline_ns)
 
     def check_interrupt() -> None:
         if cancel_event is not None and cancel_event.is_set():
             raise ChatRefusal("OLLAMA_CANCELLED")
-        if time.monotonic() >= deadline:
+        if time.monotonic_ns() >= deadline:
             raise ChatRefusal("OLLAMA_STREAM_DEADLINE")
 
     check_interrupt()
+    remaining = (deadline - time.monotonic_ns()) / 1_000_000_000
+    if remaining <= 0:
+        raise ChatRefusal("OLLAMA_STREAM_DEADLINE")
     connection = http.client.HTTPConnection(
-        host, port, timeout=min(CONNECT_TIMEOUT, TOTAL_SECONDS))
+        host, port, timeout=min(CONNECT_TIMEOUT, remaining))
     # Duplicate this exchange's connected socket so HTTPResponse ownership
     # transfers (including Connection: close) cannot invalidate the watchdog.
     # Shutdown interrupts blocked reads/writes on the same TCP connection.
@@ -203,7 +217,7 @@ def stream_chat(
 
     def watch() -> None:
         while not stop_watch.is_set():
-            remaining = deadline - time.monotonic()
+            remaining = (deadline - time.monotonic_ns()) / 1_000_000_000
             if ((cancel_event is not None and cancel_event.is_set())
                     or remaining <= 0):
                 try:
@@ -220,6 +234,13 @@ def stream_chat(
         try:
             # Literal loopback connect is separately bounded. No request is
             # dispatched if cancellation/deadline was observed during connect.
+            check_interrupt()
+            # Account for elapsed setup time, rather than granting a fresh
+            # connect interval from construction of the HTTPConnection.
+            remaining = (deadline - time.monotonic_ns()) / 1_000_000_000
+            if remaining <= 0:
+                raise ChatRefusal("OLLAMA_STREAM_DEADLINE")
+            connection.timeout = min(CONNECT_TIMEOUT, remaining)
             connection.connect()
             check_interrupt()
             original_socket = connection.sock

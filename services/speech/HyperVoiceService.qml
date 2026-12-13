@@ -12,6 +12,16 @@ Scope {
     property string state: "IDLE"
     property string statusText: "LOCAL // ESPEAK NG"
     property string pendingText: ""
+    property string selectedEngine: "espeak"
+    property string activeEngine: "espeak"
+
+    function toggleEngine() {
+        if (busy || engine.running)
+            return false;
+        selectedEngine = selectedEngine === "espeak" ? "piper" : "espeak";
+        statusText = selectedEngine === "piper" ? "LOCAL // PIPER (FORTUNE)" : "LOCAL // ESPEAK NG";
+        return true;
+    }
     readonly property int maximumTextLength: 65536
 
     function speak(text) {
@@ -23,8 +33,12 @@ Scope {
             return false;
         }
         pendingText = value;
+        activeEngine = selectedEngine;
+        engine.command = activeEngine === "piper"
+            ? ["python3", Quickshell.shellPath("scripts/hypervoice-piper-read.py")]
+            : ["sh", "-c", "exec espeak-ng --stdin"];
         state = "STARTING";
-        statusText = "STARTING // LOCAL";
+        statusText = "STARTING // " + activeEngine.toUpperCase();
         engine.stdinEnabled = true;
         engine.running = true;
         startDeadline.restart();
@@ -38,7 +52,8 @@ Scope {
         state = "STOPPING";
         statusText = "STOPPING";
         startDeadline.stop();
-        engine.running = false;
+        // Retain custody until the child actually exits.
+        engine.signal(15);
         stopDeadline.restart();
         return true;
     }
@@ -61,7 +76,7 @@ Scope {
             root.pendingText = "";
             stdinEnabled = false;
             root.state = "SPEAKING";
-            root.statusText = "SPEAKING // LOCAL";
+            root.statusText = "SPEECH REQUEST // " + root.activeEngine.toUpperCase();
         }
 
         onExited: function(exitCode, exitStatus) {
@@ -74,7 +89,8 @@ Scope {
             } else if (root.state !== "FAILED") {
                 root.state = exitCode === 0 && exitStatus === 0 ? "IDLE" : "FAILED";
                 root.statusText = exitCode === 0 && exitStatus === 0 ? "COMPLETE"
-                    : exitCode === 127 ? "ESPEAK-NG NOT INSTALLED"
+                    : root.activeEngine === "piper" && exitCode === 69 ? "PIPER UNAVAILABLE // SELECT ESPEAK"
+                    : exitCode === 127 ? "SPEECH ENGINE NOT INSTALLED"
                     : "SPEECH FAILED // EXIT " + exitCode;
             }
         }
@@ -91,7 +107,6 @@ Scope {
             root.pendingText = "";
             root.state = "FAILED";
             root.statusText = "SPEECH START TIMEOUT";
-            engine.running = false;
             if (engine.running)
                 engine.signal(9);
         }
@@ -106,10 +121,7 @@ Scope {
                 return;
             if (engine.running)
                 engine.signal(9);
-            else {
-                root.state = "IDLE";
-                root.statusText = "STOPPED";
-            }
+            // Only onExited confirms child retirement.
         }
     }
 }

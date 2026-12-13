@@ -394,6 +394,7 @@ class RealLocalDelivery:
     def __init__(self, *, endpoint=None):
         self._host = RealLocalTrialHost(endpoint=endpoint)
         self._delivery = _OwnerDelivery(host=self._host)
+        self._accepted_operation = None
         self._view_lock = threading.Lock()
         self._epoch = None
         self._last_epoch = 0
@@ -442,7 +443,21 @@ class RealLocalDelivery:
             # Staging may already have claimed the original attempt.
             return "UNKNOWN_HOLD"
         status, _ = self._delivery.owner_outcome()
-        return "ACCEPTED" if status == "PREPARED" else "UNKNOWN_HOLD"
+        if status != "PREPARED" or self._delivery._operation is None:
+            return "UNKNOWN_HOLD"
+        self._accepted_operation = self._delivery._operation
+        return "ACCEPTED"
+
+    def owner_commit_reference(self):
+        """Original worker only; recheck exact accepted operation's local commit."""
+        self._delivery._worker()
+        if self._accepted_operation is None:
+            return None
+        reference = self._delivery.owner_commit_reference()
+        if (type(reference) is not LocalCommitReference
+                or reference.operation is not self._accepted_operation):
+            return None
+        return reference
 
     def advance(self):
         self._delivery.advance()
@@ -476,8 +491,12 @@ class RealLocalDelivery:
             return True
 
     def close(self):
+        self._delivery._worker()
         self.observe(None)
-        return self._delivery.close()
+        try:
+            return self._delivery.close()
+        finally:
+            self._accepted_operation = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -489,6 +508,14 @@ class OriginalTurnAcceptance:
     """
     epoch: int
     token: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class OriginalTurnLocalEvidence:
+    """Version 1 internal evidence pair, NOT a settlement receipt or wire frame."""
+    acceptance: OriginalTurnAcceptance
+    commit: LocalCommitReference
+    version: int = 1
 
 
 class RealLocalRequestBridge:
@@ -586,6 +613,30 @@ class RealLocalRequestBridge:
         with self._lock:
             return None if self._closed else self._original_acceptance
 
+    def owner_local_evidence(self, acceptance):
+        """Revalidate exact original acceptance and commit on the owner worker.
+
+        No current view/control token is needed, and no caller-supplied
+        operation, reply, session or revision is used. Never expose the
+        pair to presentation or infer provider settlement from it.
+        """
+        if threading.current_thread() is not self._owner_thread:
+            raise DeliveryRefusal("OWNER_ACTION_UNAVAILABLE")
+        with self._lock:
+            if (self._closed or self._original_acceptance is None
+                    or acceptance is not self._original_acceptance):
+                return None
+        try:
+            reference = self._runtime.owner_commit_reference()
+        except Exception:
+            return None
+        if type(reference) is not LocalCommitReference:
+            return None
+        with self._lock:
+            if self._closed or acceptance is not self._original_acceptance:
+                return None
+            return OriginalTurnLocalEvidence(acceptance, reference)
+
     def attach(self, correlation):
         """Explicit successful original UI attachment, not a native grant."""
         with self._lock:
@@ -633,6 +684,8 @@ class RealLocalRequestBridge:
         self._runtime.advance()
 
     def close(self):
+        if threading.current_thread() is not self._owner_thread:
+            raise DeliveryRefusal("OWNER_ACTION_UNAVAILABLE")
         with self._lock:
             self._retire_locked()
             self._closed = True

@@ -45,6 +45,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertTrue(d.observe(1))
             self.assertEqual(d.submit(MODEL, "changed text", 1), "REFUSED")
             self.assertEqual(d.submit(MODEL, PROMPT, 1), "HELD")
+            self.assertIsNone(d.owner_commit_reference())
             self.assertIsNone(d.take(1))
             self.assertEqual(d.stop(1), "STOP_UNAVAILABLE")
             self.assertTrue(d.withdraw(1))
@@ -65,6 +66,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertTrue(bridge.observe(1))
             self.assertEqual(bridge.submit(MODEL, PROMPT, 1), "HELD")
             self.assertIsNone(bridge.owner_original_acceptance())
+            self.assertIsNone(bridge.owner_local_evidence(None))
             self.assertFalse(bridge.attach({"token": "x"}))
             self.assertIsNone(bridge.take({"token": "x"}))
             self.assertFalse(bridge.stop({"token": "x"}))
@@ -91,17 +93,26 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual((acceptance.epoch, acceptance.token), (1, corr["token"]))
         self.assertFalse(hasattr(acceptance, "settled"))
         self.assertFalse(hasattr(acceptance, "nextTurnAllowed"))
+        from dataclasses import replace
+        self.assertIsNone(bridge.owner_local_evidence(replace(acceptance)))
+        fake.owner_commit_reference.assert_not_called()
+        fake.owner_commit_reference.return_value = None
+        self.assertIsNone(bridge.owner_local_evidence(acceptance))
         foreign = []
         def read_foreign():
-            try:
-                bridge.owner_original_acceptance()
-            except DeliveryRefusal as exc:
-                foreign.append(str(exc))
+            for action in (bridge.owner_original_acceptance,
+                           lambda: bridge.owner_local_evidence(acceptance),
+                           bridge.close):
+                try:
+                    action()
+                except DeliveryRefusal as exc:
+                    foreign.append(str(exc))
         worker = threading.Thread(target=read_foreign)
         worker.start()
         worker.join(timeout=2)
         self.assertFalse(worker.is_alive())
-        self.assertEqual(foreign, ["OWNER_ACTION_UNAVAILABLE"])
+        self.assertEqual(foreign, ["OWNER_ACTION_UNAVAILABLE"] * 3)
+        self.assertIs(bridge.owner_original_acceptance(), acceptance)
         fake.submit.assert_called_once_with(MODEL, PROMPT, 1)
         self.assertIsNone(bridge.take(corr))
         fake.take.assert_not_called()
@@ -126,9 +137,11 @@ class DeliveryTests(unittest.TestCase):
         fake.withdraw.assert_called_once_with(1)
         self.assertFalse(bridge.withdraw(corr))
         self.assertIs(bridge.owner_original_acceptance(), acceptance)
+        self.assertIsNone(bridge.owner_local_evidence(acceptance))
         self.assertEqual(bridge.submit(MODEL,PROMPT,2),"REFUSED")
         bridge.close()
         self.assertIsNone(bridge.owner_original_acceptance())
+        self.assertIsNone(bridge.owner_local_evidence(acceptance))
 
     def test_bridge_stale_observe_preserves_original_custody(self):
         from unittest.mock import Mock

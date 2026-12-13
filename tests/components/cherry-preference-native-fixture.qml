@@ -71,7 +71,7 @@ ShellRoot {
                     fixture.check(fixture.spoken()===fixture.restoring,"actual desktop owner reads exact saved preference");
                     compact.allowedActions=[];
                     fixture.check(cherry.releaseHeldPreviewOwner(),"release held conversation before settings");
-                    fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"actual mounted desktop settings");
+                    fixture.check(compact.setModelPopup(true)&&compact.settingsPanel.ready,"actual mounted model popup");
                     fixture.check(!compact.inputReady&&compact.allowedActions.length===0,"no conversation or audio grant");
                     if(fixture.restoring){
                         fixture.check(obs.revision===1&&compact.settingsPanel.choice.form==="BIG"
@@ -100,6 +100,7 @@ ShellRoot {
                 }
                 if(fixture.phase===2){
                     if(!compact.settingsPanel.ready)return;
+                    fixture.check(compact.setCoffeeExpanded(true)&&compact.preferenceScope==="COFFEE","Coffee expands in CHAT");
                     fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"REASONING",2),"Cherry reasoning routed");
                     fixture.phase=25;return;
                 }
@@ -115,7 +116,7 @@ ShellRoot {
                 if(fixture.phase===26){
                     if(!compact.settingsPanel.ready)return;
                     const current=forest.cherryPreferenceObservation;
-                    fixture.check(compact.selectSurface("CHAT"),"leave settings for read-only check");
+                    fixture.check(compact.setCoffeeExpanded(false),"close Coffee for read-only check");
                     const verify=(o,r,t)=>o===current&&r===current.revision&&t==="CHERRY"&&compact.surface==="CHAT";
                     fixture.check(forest.verifyCherrySpokenReplyPreference(current,current.revision,verify),"exact current choice outside SETTINGS");
                     fixture.check(fixture.attach(),"attach held desktop view for preference check");
@@ -135,7 +136,7 @@ ShellRoot {
                     compact.allowedActions=[];
                     fixture.check(cherry.releaseHeldPreviewOwner()&&fixture.submits===0&&!cherry.tomographVoiceBusy,
                         "held checks never submit or start audio");
-                    fixture.check(compact.selectSurface("SETTINGS"),"return to settings");
+                    fixture.check(compact.setCoffeeExpanded(true),"return to Coffee");
                     fixture.phase=27;return;
                 }
                 if(fixture.phase===27){
@@ -147,6 +148,7 @@ ShellRoot {
                 if(fixture.phase===3){
                     if(!compact.settingsPanel.ready)return;
                     fixture.check(forest.cherryPreferenceObservation.revision===0,"no implicit save");
+                    fixture.check(compact.setModelPopup(true),"open MODELS for save");
                     fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"SAVE",null),"explicit save routed");
                     fixture.phase=4;return;
                 }

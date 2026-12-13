@@ -40,6 +40,11 @@ FIELDS = {
     "WITHDRAW": {"correlation"}, "STEP_BEGIN": set(),
     "STEP_POLL": set(), "CLOSE": set(),
 }
+V2_RECONCILE_FIELDS = {
+    "SETTLE_BEGIN": {"correlation"},
+    "SETTLE_POLL": set(),
+    "SUCCESSOR_READY": {"correlation"},
+}
 
 
 class Refusal(ValueError):
@@ -115,13 +120,15 @@ def decode(raw, expected, *, protocol=1):
         raise Refusal() from None
     if (type(value) is not dict or set(value) != {"seq", "op", "data"}
             or type(value["seq"]) is not int or value["seq"] != expected
-            or type(value["op"]) is not str or value["op"] not in FIELDS
+            or type(value["op"]) is not str
+            or (value["op"] not in FIELDS and
+                (protocol != 2 or value["op"] not in V2_RECONCILE_FIELDS))
             or type(value["data"]) is not dict):
         raise Refusal()
     op, data = value["op"], value["data"]
     if type(protocol) is not int or protocol not in (1, 2):
         raise Refusal()
-    fields = FIELDS[op]
+    fields = FIELDS[op] if op in FIELDS else V2_RECONCILE_FIELDS[op]
     if op == "HELLO" and expected == 1 and set(data) == {"version"}:
         if type(data["version"]) is not int or data["version"] != 2:
             raise Refusal()
@@ -328,6 +335,14 @@ class Worker:
             self.hello_sent = True
             return {"protocol": self.protocol, "ownerId": self.owner_id,
                     "sessionId": None, "admission": "HOLD", "nextTurnAllowed": False}
+        if op in V2_RECONCILE_FIELDS:
+            # No original v2 acceptance or independently authenticated
+            # settlement can currently exist. Refuse without touching
+            # the original worker, pending submit or resource custody.
+            # No fake pending reconciliation or positive readiness.
+            if getattr(self, "protocol", 1) != 2:
+                raise Refusal()
+            return "REFUSED" if op == "SETTLE_POLL" else "UNKNOWN_HOLD"
         if op == "SUBMIT_CANCEL":
             # Control thread never acquires the potentially held bridge lock.
             # This acknowledges custody of a cancellation, not provider exit.

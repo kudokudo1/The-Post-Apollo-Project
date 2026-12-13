@@ -25,12 +25,15 @@ Scope {
     // before subscribe; this mount never transfers another client's lease.
     property var heldPreviewOwner: null
     property var heldPreviewSubscription: null
+    property var heldPreviewClient: null
+    property var heldPreviewLease: null
+    property bool heldPreviewDetaching: false
     property bool heldPreviewAttaching: false
     readonly property bool heldPreviewBound: compactAudioBinding.bound
     function attachHeldPreviewOwner(owner,session,authorize,authorized) {
         const view=compactPreviewLoader.item;
         if (authorized!==true || !heldCompactPreview || !menuOpen || !heldPreviewMounted
-                || heldPreviewOwner || heldPreviewAttaching || !view || !owner || !owner.client
+                || heldPreviewOwner || heldPreviewAttaching || heldPreviewDetaching || !view || !owner || !owner.client
                 || typeof authorize!=="function" || compactAudioCoordinator.occupied
                 || typeof session!=="string" || !session.trim()) return false;
         const client=owner.client;
@@ -46,8 +49,9 @@ Scope {
             if (!sub) return false;
             const lease=client.acquire(sub);
             if (!lease || !client.verifyLease(sub,lease) || !menuOpen
-                    || compactPreviewLoader.item!==view) return false;
+                    || owner.client!==client || compactPreviewLoader.item!==view) return false;
             heldPreviewOwner=owner; heldPreviewSubscription=sub;
+            heldPreviewClient=client; heldPreviewLease=lease;
             view.conversationClient.ownerClient=client;
             view.conversationClient.subscription=sub;
             view.conversationClient.inputLease=lease;
@@ -66,19 +70,55 @@ Scope {
             }
         }
     }
+    // The canonical host notifies us when ownership changes independently
+    // of QML (transfer, recipient revocation, owner replacement). Never
+    // acquire a new lease or retain old controls on that notification.
+    function notifyHeldPreviewAuthorityChanged(candidateOwner) {
+        if (!heldPreviewOwner || candidateOwner!==heldPreviewOwner
+                || heldPreviewAttaching || heldPreviewDetaching) return false;
+        const owner=heldPreviewOwner,client=heldPreviewClient,sub=heldPreviewSubscription;
+        const lease=heldPreviewLease,view=compactPreviewLoader.item;
+        let valid=false;
+        try {
+            valid=!!view && !!client && owner.client===client && !!sub && !!lease
+                && view.viewLease===lease && view.conversationClient.ownerClient===client
+                && view.conversationClient.subscription===sub && client.verifyLease(sub,lease)===true;
+        } catch (_) {}
+        if (!valid || !compactAudioBinding.bound) {
+            releaseHeldPreviewOwner();
+            return false;
+        }
+        return compactAudioBinding.notifyReviewAuthorityChanged(candidateOwner);
+    }
     function releaseHeldPreviewOwner() {
-        const owner=heldPreviewOwner, sub=heldPreviewSubscription;
-        if (!owner || !sub) return false;
-        heldPreviewOwner=null; heldPreviewSubscription=null;
+        const owner=heldPreviewOwner, sub=heldPreviewSubscription, client=heldPreviewClient;
+        if (!owner || !sub || !client || heldPreviewDetaching) return false;
+        heldPreviewDetaching=true;
+        // Fence the view first. Detach only the exact original client and
+        // subscription, not whichever client the owner happens to expose now.
         compactAudioBinding.unbind();
         const view=compactPreviewLoader.item;
         if (view) {
             view.inputReady=false; view.allowedActions=[]; view.viewLease=null;
+            view.committedReplyRef=null;
             view.conversationClient.inputLease=null;
             view.conversationClient.subscription=null;
             view.conversationClient.ownerClient=null;
+            view.conversationClient.refresh();
         }
-        return owner.client.detach(sub);
+        let detached=false;
+        try { detached=client.detach(sub)===true; }
+        catch (_) {}
+        finally {
+            // A refused/uncertain detach cannot establish custody release.
+            // Retain the original pair, with all controls fenced.
+            if (detached) {
+                heldPreviewOwner=null; heldPreviewSubscription=null;
+                heldPreviewClient=null; heldPreviewLease=null;
+            }
+            heldPreviewDetaching=false;
+        }
+        return detached;
     }
     function selectHeldCompactPreview(enabled) {
         if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
@@ -125,11 +165,11 @@ Scope {
         return voiceSession.control(unmute ? "UNMUTE" : "RESUME", true);
     }
     onVoiceConversationHostChanged: {
-        if (voiceSession.active && voiceOwner !== voiceConversationHost)
+        if (!heldCompactPreview && voiceSession.active && voiceOwner !== voiceConversationHost)
             voiceSession.control("END", false);
     }
     onVoiceHostReadyChanged: {
-        if (!voiceHostReady && voiceSession.active) voiceSession.control("END", false);
+        if (!heldCompactPreview && !voiceHostReady && voiceSession.active) voiceSession.control("END", false);
     }
     onMenuOpenChanged: {
         if (!menuOpen) {

@@ -432,7 +432,7 @@ test("P4i: same animated writing cursor, donor search geometry and star list rai
 
 test("P4i startup: animated cursor is registered in the shared QML module", () => {
     assert.match(read("components/qmldir"), /^AnimatedTextCursor 1\.0 AnimatedTextCursor\.qml$/m);
-    assert.match(read("components/AnimatedTextCursor.qml"), /required property TextInput input/);
+    assert.match(read("components/AnimatedTextCursor.qml"), /required property Item input/);
 });
 
 test("P4j: single and captured review live on the right, with bounded body and independent footer", () => {

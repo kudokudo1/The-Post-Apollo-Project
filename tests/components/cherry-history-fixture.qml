@@ -8,6 +8,13 @@ ShellRoot {
     property bool failed:false
     property int requests:0
     property var ticket:Object.freeze({id:"held-observation"})
+    // Nested test hook deliberately does not trigger a QML binding change.
+    property var verificationHook:({run:null})
+    function verify(o,t){
+        const action=verificationHook.run;
+        if(action){verificationHook.run=null;action();}
+        return o===ticket&&t==="cherry";
+    }
     function check(ok,reason){if(!ok){failed=true;console.error("CHERRY_HISTORY_FAIL "+reason);}}
     function row(id,tree,title,state,rev,updated){
         return {session_id:id,tree_key:tree,title:title,state:state,revision:rev,created_at_ms:1,updated_at_ms:updated};
@@ -18,7 +25,7 @@ ShellRoot {
             id:history
             anchors.fill:parent
             treeKey:"cherry"
-            verifyObservation:(o,t)=>o===root.ticket&&t==="cherry"
+            verifyObservation:(o,t)=>root.verify(o,t)
             onConversationRequested:(o,id,rev)=>{
                 root.check(o===root.ticket&&id==="a"&&rev===2,"exact history intent");
                 root.requests++;
@@ -51,8 +58,20 @@ ShellRoot {
             history.searchText="FIRST";
             root.check(history.matchingSessions.length===1&&!history.requestOpen("b",4),"search exact matching view");
             root.check(!history.requestOpen("a",1)&&history.requestOpen("a",2)&&root.requests===1,"current exact revision only");
-            history.observationCurrent=false;
+            const priorRecords=history.records;
+            root.verificationHook.run=()=>{history.records=priorRecords.slice();};
+            root.check(!history.requestOpen("a",2)&&root.requests===1,"record replacement during verification refused");
+            root.verificationHook.run=()=>{history.observationCurrent=false;};
+            root.check(!history.requestOpen("a",2)&&root.requests===1,"reentrant revocation refused");
             root.check(history.matchingSessions.length===0&&!history.requestOpen("a",2),"revoked observation");
+            history.observationCurrent=true;
+            root.verificationHook.run=()=>{history.observation={id:"replacement"};};
+            root.check(!history.requestOpen("a",2)&&root.requests===1,"reentrant observation replacement refused");
+            history.observation=root.ticket;history.observationCurrent=true;
+            history.treeKey="maple";
+            root.check(!history.current()&&history.matchingSessions.length===0&&!history.requestOpen("c",2),"foreign tree refused");
+            history.treeKey="cherry";
+            history.observationCurrent=false;
             history.observation={id:"held-observation"};history.observationCurrent=true;
             root.check(history.matchingSessions.length===0,"copied observation refused");
             if(!root.failed)console.info("CHERRY_HISTORY_PASS");

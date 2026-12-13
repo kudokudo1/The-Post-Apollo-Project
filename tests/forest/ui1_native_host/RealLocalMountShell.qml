@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "./widgets" as Widgets
+import "./services/forest" as Runtime
 
 // Hosted control-only interface witness. No real provider or native admission.
 ShellRoot {
@@ -9,6 +10,8 @@ ShellRoot {
     property int ticks: 0
     property bool failed: false
     readonly property string draft: "  Reply with READY.  "
+    readonly property string actualDraft: "Reply with READY."
+    readonly property string actualModel: "granite3.3:2b"
     function check(ok, reason) {
         if (!ok) { failed = true; console.error("FOREST_HOST_FAIL // " + reason); }
     }
@@ -81,6 +84,13 @@ ShellRoot {
             return "PENDING";
         }
         function withdraw(c) { withdrawals++; return c === correlation; }
+    }
+    Runtime.ForestRuntimeProcess {
+        id: actualHost
+        privateDirectory: Quickshell.shellPath("privateRealRuntime")
+        onAttachmentFinished: test.check(false,"actual held child cannot attach")
+        onSnapshotReceived: test.check(false,"actual held child cannot emit output")
+        onFault: test.check(false,"actual held child fault")
     }
     Widgets.ForestW { id: forest; menuOpen: true }
     Timer {
@@ -171,6 +181,43 @@ ShellRoot {
                 test.check(!loader.active && !send.enabledAction && controlHost.withdrawals === 1,
                     "close withdraws original and removes feed");
                 if (!test.failed) console.info("FOREST_REAL_LOCAL_MOUNT_PASS");
+                forest.localRequestHost = null;
+                forest.menuOpen = true;
+                forest.modelPopupOpen = true;
+                test.phase = 39;
+                break;
+            case 39:
+                if (!forest.equipLocalModel("small",test.actualModel)) break;
+                forest.chooseModelForm("SMALL");
+                forest.modelPopupOpen = false;
+                test.check(forest.selectedLocalModel === test.actualModel,"actual public model selected");
+                forest.localRequestHost = actualHost;
+                input.text = test.actualDraft;
+                test.check(actualHost.start(),"explicit actual held child start");
+                test.phase = 40;
+                break;
+            case 40:
+                if (!send.enabledAction) break;
+                test.check(actualHost.ready && forest.localRequestState.status === "READY",
+                    "actual child observed through existing Forest composer");
+                send.primaryRequested();
+                test.check(input.text === test.actualDraft && forest.localRequestState.status === "SUBMITTING",
+                    "actual child pending SEND retains draft");
+                test.phase = 41;
+                break;
+            case 41:
+                if (!actualHost.reaped) break;
+                test.check(actualHost.outcome === "CLOSED" && !actualHost.ready,
+                    "actual process exit: " + actualHost.outcome + " ready=" + actualHost.ready);
+                test.check(forest.localRequestState.status === "HELD",
+                    "actual owner status: " + forest.localRequestState.status);
+                test.check(input.text === test.actualDraft,"actual original draft retained");
+                test.check(!send.enabledAction && !forest.chatHostTrusted,
+                    "actual controls held: send=" + send.enabledAction + " trust=" + forest.chatHostTrusted);
+                test.check(loader.active,"actual display retained");
+                test.check(!actualHost.start(),"actual child cannot restart");
+                if (!test.failed) console.info("FOREST_REAL_RUNTIME_MOUNT_PASS");
+                forest.menuOpen = false;
                 stop(); Qt.quit();
                 break;
             }

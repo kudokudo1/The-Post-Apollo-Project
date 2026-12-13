@@ -204,12 +204,30 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
         shell_name = ("RealLocalMountShell.qml" if real_mount else
                       "FixtureVisualShell.qml" if fixture_only else "shell.qml")
         if real_mount:
+            # Stage exact real Runtime sources; keep the inventory module
+            # unmodified because the actual child imports it. Redirect only
+            # the disposable UI inventory probe to its existing fixture.
+            shutil.copytree(ROOT / "scripts/forest", scene / "scripts/forest", dirs_exist_ok=True)
+            (scene / "privateRealRuntime").mkdir(mode=0o700)
+            for relative in ("services/forest/ForestRuntimeProcess.qml",
+                             "services/forest/ForestRuntimeParentController.js",
+                             "scripts/forest/real_local_runtime_stdio.py",
+                             "scripts/forest/ollama_inventory.py"):
+                if (ROOT / relative).read_bytes() != (scene / relative).read_bytes():
+                    raise AssertionError("REAL_RUNTIME_SOURCE_MISMATCH " + relative)
+            adapter = scene / "services/forest/ForestInventoryAdapter.qml"
+            original = adapter.read_text(encoding="utf-8")
+            probe = "scripts/forest/ollama_inventory.py"
+            if original.count(probe) != 1:
+                raise AssertionError("INVENTORY_FIXTURE_REDIRECT")
+            adapter.write_text(original.replace(probe, "scripts/forest/test_inventory_probe.py"), encoding="utf-8")
             # Test-only inventory response, no actual Ollama or network.
             inventory = {"schema_version": 1, "provider": "ollama", "status": "REACHABLE",
                          "generation_enabled": False, "tools_enabled": False,
                          "sessions_enabled": False, "capabilities": ["list_models"],
-                         "model_count": 1, "models": [{"name": "fixture:local", "size_bytes": 1}]}
-            (scene / "scripts/forest/ollama_inventory.py").write_text(
+                         "model_count": 2, "models": [{"name": "fixture:local", "size_bytes": 1},
+                             {"name": "granite3.3:2b", "size_bytes": 1}]}
+            (scene / "scripts/forest/test_inventory_probe.py").write_text(
                 "print(" + repr(json.dumps(inventory)) + ")\n", encoding="utf-8")
             (scene / "scripts/forest/performance_snapshot_p0.py").write_text(
                 "raise SystemExit(2)\n", encoding="utf-8")
@@ -286,6 +304,8 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
             output = qs_log.read_text(errors="replace")
             if real_mount:
                 if (code != 0 or output.count("FOREST_REAL_LOCAL_MOUNT_PASS") != 1
+                        or output.count("FOREST_REAL_RUNTIME_MOUNT_PASS") != 1
+                        or any((scene / "privateRealRuntime").iterdir())
                         or "FOREST_HOST_FAIL" in output
                         or (work / "data" / "post-apollo" / "forest" / "ui-preferences").exists()):
                     raise AssertionError("REAL_LOCAL_MOUNT_INCOMPLETE")

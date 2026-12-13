@@ -171,4 +171,64 @@ for (const result of ["HELD", "REFUSED"]) {
     assert.equal(owner.submit("granite","hello",1),false);
     assert.equal(owner.state().displayLabel,"UNKNOWN_HOLD");
 }
-console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 14");
+{
+    const {owner,host,presentation,correlation,calls}=setup();
+    host.observe=()=> "PENDING";
+    host.submit=()=> "PENDING";
+    host.attach=()=> "PENDING";
+    assert.equal(owner.observe(host,1,"granite",presentation),true);
+    assert.equal(owner.state().canSubmit,false);
+    assert.equal(owner.observed({},1,true),false);
+    assert.equal(owner.observed(host,1,true),true);
+    assert.equal(owner.submit("granite","  exact  ",1),false);
+    assert.equal(owner.state().status,"SUBMITTING");
+    assert.equal(owner.state().canStop,true);
+    assert.equal(owner.submissionFinished(host,2,{accepted:true,correlation}),false);
+    assert.equal(owner.submissionFinished(host,1,{accepted:true,correlation}),false);
+    assert.equal(owner.state().status,"ATTACHING");
+    assert.deepEqual(calls.find(c=>c[0]==="attach"),["attach",1,"  exact  "]);
+    assert.equal(owner.receive(1,correlation,{}),false);
+    assert.equal(owner.attachmentFinished(host,1,{},true),false);
+    assert.equal(owner.attachmentFinished(host,1,correlation,true),true);
+    assert.equal(owner.attachmentFinished(host,1,correlation,true),false);
+    assert.equal(owner.receive(1,correlation,{}),true);
+}
+{
+    const {owner,host,presentation,correlation,calls}=setup();
+    host.submit=()=> "PENDING";
+    host.cancelPending=e=>{calls.push(["cancel",e]);return "PENDING";};
+    owner.observe(host,1,"granite",presentation);
+    owner.submit("granite","hello",1);
+    assert.equal(owner.stop(),true);
+    assert.equal(owner.stop(),false);
+    assert.equal(owner.cancellationFinished(host,1,"CANCEL_REQUESTED"),true);
+    assert.equal(owner.state().status,"STOP_REQUESTED");
+    assert.equal(owner.submissionFinished(host,1,{accepted:true,correlation}),false);
+    assert.equal(owner.state().status,"UNKNOWN_HOLD");
+    assert.equal(calls.some(c=>c[0]==="attach"),false);
+    assert.equal(calls.find(c=>c[0]==="withdraw")[1],correlation);
+}
+{
+    const {owner,host,presentation,correlation,calls}=setup();
+    host.attach=()=> "PENDING";
+    owner.observe(host,1,"granite",presentation);
+    assert.equal(owner.submit("granite","hello",1),false);
+    assert.equal(owner.stop(),true);
+    assert.equal(owner.attachmentFinished(host,1,correlation,true),false);
+    assert.equal(owner.receive(1,correlation,{}),false);
+    assert.equal(calls.find(c=>c[0]==="withdraw")[1],correlation);
+}
+{
+    const {owner,host,presentation,calls}=setup();
+    host.submit=()=> "PENDING";
+    host.cancelPending=e=>{calls.push(["cancel",e]);return "PENDING";};
+    owner.observe(host,1,"granite",presentation);
+    owner.submit("granite","hello",1);
+    assert.equal(owner.observe(host,0,"granite",presentation),false);
+    assert.equal(owner.state().epoch,1);
+    owner.withdraw();
+    assert.deepEqual(calls.find(c=>c[0]==="cancel"),["cancel",1]);
+    assert.equal(owner.submissionFinished(host,1,"UNKNOWN_HOLD"),false);
+    assert.equal(owner.state().status,"HELD");
+}
+console.log("FOREST_LOCAL_REQUEST_OWNER_PASS 18");

@@ -72,7 +72,7 @@ def main():
     signal.signal(signal.SIGINT, stop)
     try:
         child = subprocess.Popen(
-            [sys.executable, str(original), *sys.argv[1:]], stdin=subprocess.PIPE)
+            [sys.executable, str(original), *sys.argv[1:]], stdin=subprocess.PIPE, bufsize=0)
     except OSError:
         return UNKNOWN
     pending = bytearray()

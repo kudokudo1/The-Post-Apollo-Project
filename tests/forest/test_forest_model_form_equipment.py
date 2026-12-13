@@ -55,7 +55,8 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         slider = (ROOT / "components/SelectorSlider.qml").read_text()
         rail = view.split("id: modelFormSlider", 1)[1].split(
             "visible: !root.autoPreviewOpen && !root.benchmarkReportsOpen && localInventory.modelCount === 0", 1)[0]
-        self.assertEqual(view.count("SelectorSlider {"), 2)
+        self.assertEqual(view.count("SelectorSlider {"), 1)
+        self.assertEqual((ROOT / "widgets/ForestReasoningRail.qml").read_text().count("SelectorSlider {"), 1)
         self.assertIn('indexInteraction: "preview-release"', rail)
         self.assertIn('optionLabels: ["BIG", "AUTO", "SMALL"]', rail)
         self.assertIn('currentIndex: root.selectedModelForm === "BIG" ? 0', rail)

@@ -504,8 +504,8 @@ PanelWindow {
     // follows the Tree name's real foreground/content-glow state.
     // Repeater.count makes delegate creation reactive at initial startup.
     readonly property var selectedTreeButton:
-        treeSelectorRepeater.count > selectedTreeIndex
-        ? treeSelectorRepeater.itemAt(selectedTreeIndex) : null
+        treeColumn.selectorRepeater.count > selectedTreeIndex
+        ? treeColumn.selectorRepeater.itemAt(selectedTreeIndex) : null
     readonly property int glowGutter: 12
     readonly property int frameTopInset: 9
     readonly property int bottomScreenGap: 8
@@ -771,7 +771,7 @@ PanelWindow {
                 font.pixelSize: 12
                 color: Colors.cyan
             }
-            Column {
+            ForestNavigationRail {
                 id: treeColumn
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -779,149 +779,10 @@ PanelWindow {
                 anchors.topMargin: 14
                 anchors.leftMargin: 9
                 anchors.rightMargin: 9
-                spacing: 7
-                Repeater {
-                    id: treeSelectorRepeater
-                    model: root.treeSlots
-                    DockButton {
-                        id: treeRow
-                        width: treeColumn.width
-                        height: 59
-                        open: index === root.selectedTreeIndex
-                        // Three independent idle channels: identity sets the
-                        // outline/name/border ink; icon glow illuminates only
-                        // the image; spiritual glow illuminates name and button
-                        // border/perimeter. Shared hover/open states still win.
-                        readonly property color iconIdentityColor: modelData.identityColor
-                        readonly property color iconIdleGlowColor: modelData.iconIdleGlowColor
-                        readonly property color spiritualIdleGlowColor: modelData.spiritualIdleGlowColor
-                        readonly property color resolvedIconGlowColor:
-                            treeRow.open || treeRow.pressed || treeRow.hovered
-                                ? treeRow.contentGlowColor : treeRow.iconIdleGlowColor
-                        normalForegroundColor: iconIdentityColor
-                        hoverForegroundColor: Colors.orange
-                        pressedForegroundColor: Colors.magenta
-                        normalDockGlowColor: spiritualIdleGlowColor
-                        normalContentGlowColor: spiritualIdleGlowColor
-                        // DockButton owns the two perimeter halos; separate
-                        // text and icon samples avoid duplicate full-row glow.
-                        contentGlowEnabled: false
-                        // The original DockButton supplies fill, pointer,
-                        // sampled glows and semantic state transitions. The
-                        // local 1px ring is the only visible border ink.
-                        // The corner accent is idle-only; energized states
-                        // become solid orange or magenta like DockButton.
-                        border.width: 0
-                        Accessible.name: modelData.name + " Tree"
-                        ForestCornerGradientBorder {
-                            id: treeGradientBorder
-                            anchors.fill: parent
-                            baseColor: treeRow.foregroundColor
-                            accentColor: treeRow.energized
-                                ? treeRow.foregroundColor : modelData.gradientAccentColor
-                            accentTopRight: modelData.gradientTopRight
-                            z: 4
-                        }
-                        onLeftClicked: root.selectedTreeIndex = index
-
-                        Item {
-                            id: treeTitleRow
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.topMargin: 6
-                            anchors.leftMargin: 9
-                            anchors.rightMargin: 9
-                            height: 26
-
-                            Image {
-                                id: treeGlyph
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 26
-                                height: 26
-                                // Same vector silhouette in identity, hover,
-                                // and open palettes: no overlay tint or font fallback.
-                                source: Qt.resolvedUrl(
-                                    treeRow.open || treeRow.pressed
-                                    ? modelData.openIconPath
-                                    : treeRow.hovered
-                                      ? modelData.hoverIconPath : modelData.iconPath)
-                                sourceSize: Qt.size(64, 64)
-                                fillMode: Image.PreserveAspectFit
-                                smooth: true
-                            }
-
-                            TextHashGlow {
-                                id: treeGlyphGlow
-                                safeSource: treeGlyph
-                                requestedVisible: root.menuOpen
-                                foregroundColor: treeRow.foregroundColor
-                                preferredGlowColor: treeRow.resolvedIconGlowColor
-                                radius: 8
-                                samples: 17
-                                opacity: treeRow.contentGlowOpacity
-                                z: -1
-                            }
-
-                            ForestGradientName {
-                                id: treeName
-                                anchors.left: treeGlyph.right
-                                anchors.leftMargin: 6
-                                anchors.right: parent.right
-                                anchors.rightMargin: 20
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 26
-                                text: modelData.name
-                                pixelSize: 12
-                                bold: true
-                                baseColor: treeRow.foregroundColor
-                                accentColor: treeRow.energized
-                                    ? treeRow.foregroundColor : modelData.gradientAccentColor
-                                accentTopRight: modelData.gradientTopRight
-                            }
-                            // Neutral until a separately approved lifecycle source exists.
-                            PublicPreview.PublicSeasonIndicator {
-                                objectName: "forestTreeSeasonIndicator"
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 16
-                                height: 16
-                            }
-                            TextHashGlow {
-                                id: treeNameGlow
-                                safeSource: treeName
-                                requestedVisible: root.menuOpen
-                                foregroundColor: treeRow.foregroundColor
-                                preferredGlowColor: treeRow.contentGlowColor
-                                radius: 7
-                                samples: 13
-                                opacity: treeRow.contentGlowOpacity
-                                z: -1
-                            }
-                        }
-                        // Role labels use the same measured, tree-specific
-                        // idle gradient as the Tree name. Normal DockButton
-                        // hover/open foreground replaces both colors, so
-                        // selected roles stay solid magenta on yellow.
-                        ForestGradientName {
-                            id: treeRole
-                            anchors.left: parent.left
-                            anchors.leftMargin: 9
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 9
-                            width: parent.width - 18
-                            height: 12
-                            text: modelData.role
-                            pixelSize: 9
-                            bold: false
-                            baseColor: treeRow.foregroundColor
-                            accentColor: treeRow.energized
-                                ? treeRow.foregroundColor : modelData.gradientAccentColor
-                            accentTopRight: modelData.gradientTopRight
-                        }
-                    }
-                }
+                entries: root.treeSlots
+                selectedIndex: root.selectedTreeIndex
+                menuOpen: root.menuOpen
+                onSelectionRequested: index => root.selectedTreeIndex = index
             }
             GohuText {
                 anchors.left: parent.left

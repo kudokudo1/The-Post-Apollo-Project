@@ -1,9 +1,9 @@
 """R20 fixed unit-side original supervisor startup.
 
 Only the reviewed hosted coordinator may invoke the unit. Arguments locate
-original retained handles, not operator authority. Actual root/recipient
-approval is not integrated yet, so the entrypoint stops before release.
-No shell, generic commands, provider fallback, acquisition or grant.
+original retained handles, not operator authority. Missing R24 disposition
+or independent Spirit observers refuses before release.
+No shell, generic commands, provider fallback or acquisition.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -149,9 +149,9 @@ def _child_setup(inp, *, supervisor_pid, root_identity):
 def prepare_original(inp):
     """Join actual existing startup operations in one retained lifetime.
 
-    Deliberately never opens the progression barrier until independent
-    complete restricted-root verification and original execution disposition
-    exist. All failure/hold paths retire original scope; no automatic retry.
+    Never opens progression before independent restricted-root verification
+    and original execution disposition. All failure/hold paths retain
+    original retirement custody; no automatic retry.
     """
     require(type(inp) is UnitOriginal and threading.active_count() == 1,
             "R20_SUPERVISOR")

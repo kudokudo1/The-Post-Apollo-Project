@@ -29,7 +29,9 @@ def run(argv):
             "tests/forest/first_light_dispatch_r24.py"
             and os.environ.get("GITHUB_SHA") == sha
             and os.environ.get("GITHUB_REF") == "refs/heads/main"
-            and os.environ.get("GITHUB_RUN_ID") == run_id,
+            and os.environ.get("GITHUB_RUN_ID") == run_id
+            and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and os.environ.get("GITHUB_RUN_ATTEMPT") == "1",
             "R24_DISPATCH_SOURCE")
     fd = os.open(event_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:

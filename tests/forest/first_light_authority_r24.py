@@ -45,7 +45,7 @@ def validate_dispatch(event, *, reviewed_sha, run_id, actor, triggering_actor):
     require(type(repository) is dict and repository.get("full_name") == REPOSITORY
             and repository.get("private") is False
             and type(sender) is dict and sender.get("login") == OPERATOR
-            and event.get("ref") == "main"
+            and event.get("ref") in ("main", "refs/heads/main")
             and type(inputs) is dict and inputs == {
                 "reviewed_sha": reviewed_sha, "disposition": DISPOSITION},
             "R24_DISPATCH_EVENT")

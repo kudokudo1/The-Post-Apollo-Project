@@ -1,9 +1,9 @@
 """R17: original supervisor-side First Light admission exchange.
 
-Transport only, not a policy issuer. No CLI, dispatch or native execution.
-The trusted supervisor must establish original operator authority and complete
-isolation before ARM. A POST receipt is not permission; the final grant path
-remains held until independent current-provider/recipient checks are integrated.
+The trusted supervisor must establish original operator authority and
+complete isolation before ARM. Final grant is one-use and conditional on
+the retained R24 disposition, independent Spirit checks, live provider
+and resource evidence. No standalone invocation or authority.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
@@ -370,7 +370,11 @@ class HostedAdmissionMonitor:
             from first_light_authority_r24 import HostedGrantPolicy
             require(type(grant_policy) is HostedGrantPolicy
                     and grant_policy.original is exchange.original
-                    and grant_policy.runtime_fd == runtime_fd,
+                    and grant_policy.runtime_fd == runtime_fd
+                    and grant_policy.inp.uid == exchange.uid
+                    and grant_policy.inp.gid == exchange.gid
+                    and grant_policy.inp.token == exchange.token.hex()
+                    and grant_policy.disposition["request_sha256"] == exchange.digest.hex(),
                     "R24_GRANT_POLICY")
         self.grant_policy = grant_policy
 

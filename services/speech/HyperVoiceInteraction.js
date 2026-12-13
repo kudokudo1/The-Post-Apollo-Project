@@ -25,11 +25,23 @@ function step(state,event){
    s.session=event.session;s.tree=event.tree;s.muted=false;s.rearm=true;listen();
   }return result();
  }
+ // Closing a presentation is not a canonical Forest END or STOP.
+ // Retire audio; an already submitted turn remains with its original owner.
+ if(event.type==="DETACH"){
+  if(s.phase==="IDLE"||s.phase==="HELD"||s.intent==="END"||s.intent==="DETACH"||s.intent==="DETACH_STOP")return result();
+  const prior=s.intent;
+  // Retain an explicit STOP already in progress, then retire after settlement.
+  s.intent=prior==="STOP"?"DETACH_STOP":"DETACH";s.rearm=false;
+  if(s.phase==="PAUSED")close();
+  else if((s.phase==="LISTENING"||s.phase==="SPEAKING")&&!prior)cancel();
+  // THINKING: await independently settled original result without canceling it.
+  return result();
+ }
  if(event.type==="STOP"||event.type==="END"){
   if(s.phase==="IDLE"||s.phase==="HELD")return result();
   const prior=s.intent;s.intent=event.type==="END"||prior==="END"?"END":"STOP";
   if(s.phase==="CLOSING")return result();
-  if(s.phase==="PAUSED")close();else if(!prior)cancel();
+  if(s.phase==="PAUSED")close();else if(!prior||(prior==="DETACH"&&s.phase==="THINKING"))cancel();
   return result();
  }
  if(event.type==="MUTE"){
@@ -56,7 +68,7 @@ function step(state,event){
   // Original accepted object identity is required, not a reconstructed token.
   if(s.correlation!==null&&event.correlation!==s.correlation)return result();
   if(s.correlation===null&&event.outcome!=="REFUSED"&&event.outcome!=="CANCELED")return result();
-  s.rearm=event.nextTurnAllowed===true&&s.correlation!==null&&event.outcome==="COMMITTED";
+  s.rearm=!s.intent&&event.nextTurnAllowed===true&&s.correlation!==null&&event.outcome==="COMMITTED";
   if(s.intent){afterCancel();return result();}
   if(event.outcome==="COMMITTED"&&valid(event.text,65536))issue("SPEAKING","SPEAK",{text:event.text});
   else{s.rearm=false;pause();}
@@ -64,7 +76,7 @@ function step(state,event){
   if(s.intent){afterCancel();return result();}
   if(event.outcome==="COMPLETE")listen();else{s.rearm=false;pause();}
  }else if(event.type==="CLOSE_RESULT"&&s.phase==="CLOSING"&&event.outcome==="RELEASED"){
-  const end=s.intent==="END";pause();
+  const end=s.intent==="END"||s.intent==="DETACH"||s.intent==="DETACH_STOP";pause();
   if(end){s.phase="IDLE";s.session=null;s.tree=null;s.muted=false;s.rearm=false;}
  }
  return result();

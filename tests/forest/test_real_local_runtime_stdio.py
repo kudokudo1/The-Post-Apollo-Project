@@ -51,6 +51,56 @@ class RealStdioTests(unittest.TestCase):
             self.assertIsNone(pipe.remaining_budget())
             self.assertFalse(pipe.fits_continuation_budget(turn, cleanup))
 
+    def test_nonrenewable_reservation_and_cleanup_boundary(self):
+        from unittest.mock import patch
+        from real_local_runtime_stdio import Pipe
+        with patch("real_local_runtime_stdio.os.set_blocking"), \
+             patch("real_local_runtime_stdio.time.monotonic_ns", return_value=100_000_000_000) as clock:
+            pipe = Pipe()
+            pipe.charge(160)
+            pipe.begin_action(1)
+            turn = {"bytes": 1000, "actions": 4, "milliseconds": 1000}
+            cleanup = {"bytes": 500, "actions": 2, "milliseconds": 10000}
+            reservation = pipe.reserve_continuation_budget(turn, cleanup)
+            self.assertIsNotNone(reservation)
+            self.assertIsNone(pipe.reserve_continuation_budget(turn, cleanup))
+            self.assertIsNone(pipe.remaining_budget())
+            turn["bytes"] = 500000
+            self.assertEqual(reservation.turn.bytes, 1160)
+            pipe.charge(1000)
+            with self.assertRaises(Refusal):
+                pipe.charge(1)
+            for seq in range(2, 6):
+                pipe.begin_action(seq)
+            with self.assertRaises(Refusal):
+                pipe.begin_action(6)
+            from dataclasses import replace
+            self.assertFalse(pipe.begin_reserved_cleanup(replace(reservation)))
+            self.assertTrue(pipe.begin_reserved_cleanup(reservation))
+            self.assertFalse(pipe.begin_reserved_cleanup(reservation))
+            pipe.charge(500)
+            pipe.begin_action(6)
+            pipe.begin_action(7)
+            with self.assertRaises(Refusal):
+                pipe.charge(1)
+            clock.return_value = reservation.cleanup.deadline_ns
+            with self.assertRaises(Refusal):
+                pipe._check_reserved(0, 0)
+
+    def test_expired_reservation_cannot_enter_cleanup(self):
+        from unittest.mock import patch
+        from real_local_runtime_stdio import Pipe
+        with patch("real_local_runtime_stdio.os.set_blocking"), \
+             patch("real_local_runtime_stdio.time.monotonic_ns", return_value=100_000_000_000) as clock:
+            pipe = Pipe()
+            budget = {"bytes": 1000, "actions": 4, "milliseconds": 1000}
+            reservation = pipe.reserve_continuation_budget(budget, budget)
+            clock.return_value = reservation.turn.deadline_ns
+            with self.assertRaises(Refusal):
+                pipe.begin_reserved_cleanup(reservation)
+            self.assertFalse(pipe._cleanup_only)
+            self.assertIsNone(pipe.reserve_continuation_budget(budget, budget))
+
     def test_actual_worker_carries_original_pipe_deadline_to_host(self):
         from unittest.mock import patch
         from real_local_runtime_stdio import Pipe, Worker

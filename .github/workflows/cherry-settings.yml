@@ -10,6 +10,7 @@ on:
       - 'components/DockButton.qml'
       - 'components/DockPerimeterGlow.qml'
       - 'components/ForestModelFormRow.qml'
+      - 'components/ForestModelInventoryCard.qml'
       - 'widgets/forest/ui2/InteractionTargetLatch.js'
       - 'components/PromptTextEditor.qml'
       - 'components/AnimatedTextCursor.qml'
@@ -57,8 +58,8 @@ jobs:
           cp widgets/forest/ui2/{CherrySettingsPanel.qml,CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryTranscriptReview.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js,InteractionTargetLatch.js} "$config/widgets/forest/ui2/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
           cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
-          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml,PromptTextEditor.qml,AnimatedTextCursor.qml,AskSendButton.qml,VoiceToTextButton.qml,PromptAttachmentList.qml,PromptAttachmentIngress.qml,ForestModelPickerButton.qml,DockButton.qml,DockPerimeterGlow.qml,ForestModelFormRow.qml} "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\nPromptTextEditor 1.0 PromptTextEditor.qml\nAnimatedTextCursor 1.0 AnimatedTextCursor.qml\nAskSendButton 1.0 AskSendButton.qml\nVoiceToTextButton 1.0 VoiceToTextButton.qml\nPromptAttachmentList 1.0 PromptAttachmentList.qml\nPromptAttachmentIngress 1.0 PromptAttachmentIngress.qml\nForestModelPickerButton 1.0 ForestModelPickerButton.qml\nDockButton 1.0 DockButton.qml\nDockPerimeterGlow 1.0 DockPerimeterGlow.qml\nForestModelFormRow 1.0 ForestModelFormRow.qml\n' > "$config/components/qmldir"
+          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml,PromptTextEditor.qml,AnimatedTextCursor.qml,AskSendButton.qml,VoiceToTextButton.qml,PromptAttachmentList.qml,PromptAttachmentIngress.qml,ForestModelPickerButton.qml,DockButton.qml,DockPerimeterGlow.qml,ForestModelFormRow.qml,ForestModelInventoryCard.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\nPromptTextEditor 1.0 PromptTextEditor.qml\nAnimatedTextCursor 1.0 AnimatedTextCursor.qml\nAskSendButton 1.0 AskSendButton.qml\nVoiceToTextButton 1.0 VoiceToTextButton.qml\nPromptAttachmentList 1.0 PromptAttachmentList.qml\nPromptAttachmentIngress 1.0 PromptAttachmentIngress.qml\nForestModelPickerButton 1.0 ForestModelPickerButton.qml\nDockButton 1.0 DockButton.qml\nDockPerimeterGlow 1.0 DockPerimeterGlow.qml\nForestModelFormRow 1.0 ForestModelFormRow.qml\nForestModelInventoryCard 1.0 ForestModelInventoryCard.qml\n' > "$config/components/qmldir"
           cp tests/components/cherry-settings-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"

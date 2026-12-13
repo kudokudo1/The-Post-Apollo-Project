@@ -246,5 +246,58 @@ class IsolationTests(unittest.TestCase):
                     spirit._scratch_view(records, raw, 19, uid=31001, gid=31002)
 
 
+    def test_actual_gated_original_socket_descriptor_identity(self):
+        from unittest.mock import patch
+        import socket
+        child = GatedOriginal(setup=lambda: None, run=lambda fd: None,
+                              admission_socket=True)
+        try:
+            os.write(child.gate, b"P")
+            _expect(child.ready, b"R", child.prefix_ns)
+            _expect(child.ready, b"", child.prefix_ns)
+            child._close_pipe("ready")
+            with ExitStack() as stack:
+                proc = os.open("/proc/%d" % child.pid, spirit._DIR)
+                stack.callback(os.close, proc)
+                ids = spirit._descriptors(proc, child.gate, original=child)
+                self.assertEqual(set(ids), {child.admission_child_identity[1],
+                                            child.admission_parent_identity[1]})
+                # This is a benign host-namespace pair, not proof that
+                # the test runner itself has an exclusive network namespace.
+                with open("/proc/net/unix", "rb") as source:
+                    rows = source.read().splitlines()
+                pair = b"\n".join([rows[0], *(r for r in rows[1:]
+                    if len(r.split()) >= 7 and r.split()[6] in
+                    {str(i).encode() for i in ids})])
+                spirit._unix_inventory(pair, ids)
+                with self.assertRaises(Hold):
+                    spirit._descriptors(proc, child.gate)
+                with patch.object(child, "admission_child_identity",
+                                  child.admission_parent_identity):
+                    with self.assertRaises(Hold):
+                        spirit._descriptors(proc, child.gate, original=child)
+                left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+                with left, right, patch.object(child, "admission_control", left.fileno()):
+                    with self.assertRaises(Hold):
+                        spirit._descriptors(proc, child.gate, original=child)
+        finally:
+            child.abort()
+            self.assertNotEqual(child.reap(child.final_ns), 0)
+
+    def test_only_exact_unnamed_connected_admission_pair(self):
+        raw = (b"Num RefCount Protocol Flags Type St Inode Path\n"
+               b"00000000: 00000003 00000000 00000000 0005 03 41\n"
+               b"00000000: 00000003 00000000 00000000 0005 03 42\n")
+        spirit._unix_inventory(raw, (42, 41))
+        for bad in (raw.replace(b" 42\n", b" 43\n"),
+                    raw.replace(b" 42\n", b" 42 /host/socket\n"),
+                    raw.replace(b"0005 03", b"0001 03"),
+                    raw.replace(b"0005 03", b"0005 01"),
+                    raw + raw.splitlines()[-1] + b"\n",
+                    b"\n".join(raw.splitlines()[:2])):
+            with self.assertRaises(Hold):
+                spirit._unix_inventory(bad, (41, 42))
+
+
 if __name__ == "__main__":
     unittest.main()

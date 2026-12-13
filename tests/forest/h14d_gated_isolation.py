@@ -16,6 +16,7 @@ import sys
 import re
 import select
 import stat
+import socket
 import time
 from contextlib import ExitStack
 
@@ -69,34 +70,113 @@ def _credentials(raw, uid, gid):
             "SPIRIT_CREDENTIALS")
 
 
-def _descriptors(proc, gate_fd):
-    """Check all pre-release descriptors, not just those marked CLOEXEC."""
+def _admission_identity(original):
+    """Bind only the exact pre-fork socket pair retained by R13."""
+    require(type(original) is GatedOriginal, "SPIRIT_ADMISSION_ORIGINAL")
+    names = original.admission_child_fds
+    parent = original.admission_control
+    child_id = original.admission_child_identity
+    parent_id = original.admission_parent_identity
+    require(type(names) is tuple and len(names) == 1
+            and type(names[0]) is int and names[0] > 2
+            and type(parent) is int and parent > 2
+            and all(type(i) is tuple and len(i) == 2
+                    and all(type(v) is int and v > 0 for v in i)
+                    for i in (child_id, parent_id))
+            and child_id != parent_id, "SPIRIT_ADMISSION_ORIGINAL")
+    st = os.fstat(parent)
+    require(stat.S_ISSOCK(st.st_mode)
+            and (st.st_dev, st.st_ino) == parent_id
+            and not os.get_inheritable(parent), "SPIRIT_ADMISSION_PARENT")
+    sock = socket.socket(fileno=parent)
+    try:
+        require(sock.family == socket.AF_UNIX
+                and sock.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) == socket.SOCK_SEQPACKET
+                and sock.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED) == 1
+                and sock.getsockname() == "" and sock.getpeername() == "",
+                "SPIRIT_ADMISSION_PARENT")
+    finally:
+        sock.detach()
+    return str(names[0]), child_id, parent_id
+
+
+def _fd_flags(info, name):
+    value = _fields(_read_at(info, name, 4096), (b"flags",))[b"flags"]
+    require(re.fullmatch(b"[0-7]{1,16}", value), "SPIRIT_FD_FLAGS")
+    return int(value, 8)
+
+
+def _descriptors(proc, gate_fd, *, original=None):
+    """Check actual gated descriptors and the one original admission socket.
+
+    The no-socket form exists for benign R13 primitive tests only. The
+    actual verify_gated_isolation always requires the original socket.
+    """
+    admission = None if original is None else _admission_identity(original)
     with ExitStack() as stack:
         fds = os.open("fd", _DIR, dir_fd=proc)
         stack.callback(os.close, fds)
         info = os.open("fdinfo", _DIR, dir_fd=proc)
         stack.callback(os.close, info)
         names = set(os.listdir(fds))
-        require(len(names) == 4 and {"0", "1", "2"} <= names,
+        fixed = {"0", "1", "2"}
+        if admission is not None:
+            name, child_id, _ = admission
+            fixed.add(name)
+            target = os.stat(name, dir_fd=fds)
+            flags = _fd_flags(info, name)
+            require(stat.S_ISSOCK(target.st_mode)
+                    and (target.st_dev, target.st_ino) == child_id
+                    and flags & os.O_ACCMODE == os.O_RDWR
+                    and flags & os.O_CLOEXEC, "SPIRIT_ADMISSION_CHILD")
+        require(len(names) == len(fixed) + 1 and fixed <= names,
                 "SPIRIT_FD_SET")
-        extra, = names - {"0", "1", "2"}
+        extra, = names - fixed
         require(re.fullmatch(r"[0-9]{1,10}", extra) and int(extra) > 2,
                 "SPIRIT_FD_SET")
         for n in ("0", "1", "2"):
             target = os.stat(n, dir_fd=fds)
             require(stat.S_ISCHR(target.st_mode)
-                    and (os.major(target.st_rdev), os.minor(target.st_rdev)) == (1, 3),
+                    and (os.major(target.st_rdev), os.minor(target.st_rdev)) == (1, 3)
+                    and _fd_flags(info, n) & os.O_ACCMODE == os.O_RDWR,
                     "SPIRIT_STDIO")
         target = os.stat(extra, dir_fd=fds)
         gate = os.fstat(gate_fd)
         require(stat.S_ISFIFO(target.st_mode) and stat.S_ISFIFO(gate.st_mode)
                 and (target.st_dev, target.st_ino) == (gate.st_dev, gate.st_ino),
                 "SPIRIT_GATE_FD")
-        flags = _fields(_read_at(info, extra, 4096), (b"flags",))[b"flags"]
-        require(re.fullmatch(b"[0-7]{1,16}", flags)
-                and int(flags, 8) & os.O_ACCMODE == os.O_RDONLY,
+        flags = _fd_flags(info, extra)
+        require(flags & os.O_ACCMODE == os.O_RDONLY and flags & os.O_CLOEXEC,
                 "SPIRIT_GATE_FD")
         require(set(os.listdir(fds)) == names, "SPIRIT_FD_CHANGED")
+        if admission is not None:
+            require(_admission_identity(original) == admission,
+                    "SPIRIT_ADMISSION_CHANGED")
+            return (admission[1][1], admission[2][1])
+
+
+def _unix_inventory(raw, expected):
+    """Only the original unnamed connected SOCK_SEQPACKET pair is allowed."""
+    rows = raw.splitlines()
+    require(type(expected) is tuple and len(expected) == 2
+            and len(set(expected)) == 2
+            and all(type(v) is int and v > 0 for v in expected)
+            and len(rows) == 3
+            and rows[0].split() == [b"Num", b"RefCount", b"Protocol", b"Flags",
+                                    b"Type", b"St", b"Inode", b"Path"],
+            "SPIRIT_UNIX_INVENTORY")
+    found = []
+    for row in rows[1:]:
+        fields = row.split()
+        require(len(fields) == 7
+                and re.fullmatch(b"[0-9a-fA-F]+:", fields[0])
+                and re.fullmatch(b"[0-9a-fA-F]{8}", fields[1])
+                and fields[2:6] == [b"00000000", b"00000000", b"0005", b"03"]
+                and re.fullmatch(b"[1-9][0-9]{0,19}", fields[6]),
+                "SPIRIT_UNIX_SOCKET")
+        found.append(int(fields[6]))
+    require(len(set(found)) == 2 and set(found) == set(expected),
+            "SPIRIT_UNIX_ORIGINAL")
 
 
 def _network(dev, route, route6):
@@ -157,13 +237,15 @@ def verify_gated_isolation(original, *, uid, gid, host_net_fd):
         require((host.st_dev, host.st_ino) != (private.st_dev, private.st_ino),
                 "SPIRIT_HOST_NETWORK_SHARED")
         _credentials(_read_at(proc, "status"), uid, gid)
-        _descriptors(proc, original.gate)
+        pair = _descriptors(proc, original.gate, original=original)
         network = os.open("net", _DIR, dir_fd=proc)
         stack.callback(os.close, network)
         _network(_read_at(network, "dev"), _read_at(network, "route"),
                  _read_at(network, "ipv6_route"))
-        # No existing TCP/UDP/raw/Unix sockets at the gated pre-start boundary.
-        for name in ("tcp", "tcp6", "udp", "udp6", "raw", "raw6", "unix", "packet"):
+        # No existing network sockets except the independently pinned
+        # anonymous supervisor/client Unix pair in this private namespace.
+        _unix_inventory(_read_at(network, "unix"), pair)
+        for name in ("tcp", "tcp6", "udp", "udp6", "raw", "raw6", "packet"):
             rows = _read_at(network, name).splitlines()
             require(len(rows) == 1 and bool(rows[0].strip()),
                     "SPIRIT_NETWORK_SOCKET")

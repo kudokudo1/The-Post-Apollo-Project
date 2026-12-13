@@ -172,8 +172,11 @@ function createController(io, events) {
             if(cancelled&&!cancelSent){cancelSent=true;return send("SUBMIT_CANCEL",{epoch});}
             return now>=pollAfter?send("SUBMIT_POLL",{}):true;
         }
-        // END must send original STOP before waiting for a blocked STEP.
-        if(ending&&stopWanted&&!stopSent&&attached&&phase!=="CLOSE"){
+        // Explicit withdrawal and END must send original STOP before
+        // waiting for a blocked STEP. View-only detachment belongs to the
+        // shared conversation owner and must not call withdrawal.
+        if((ending||withdrawing)&&!stopSent&&attached&&phase!=="CLOSE"){
+            stopWanted=true;
             stopSent=true;return send("STOP",{correlation:corr});
         }
         if(withdrawing&&corr&&phase!=="CLOSE"){
@@ -194,7 +197,7 @@ function createController(io, events) {
             if(ending)return "PENDING";
             if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
             if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
-            else if(corr)withdrawing=true;
+            else if(corr){withdrawing=true;stopWanted=true;}
             else if(phase!=="NEW"&&!expectedExit)fail();
             return "PENDING";
         }
@@ -214,7 +217,7 @@ function createController(io, events) {
         cancelled=true;return "PENDING";
     }
     function stop(c){if(!corr||c!==corr||!attached||stopWanted||failed||expectedExit)return false;stopWanted=true;return "PENDING";}
-    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;return "PENDING";}
+    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;stopWanted=true;return "PENDING";}
     function end(){
         if(failed)return false;
         if(ending||phase==="REAPED"||phase==="EXIT"||phase==="CLOSE")return true;

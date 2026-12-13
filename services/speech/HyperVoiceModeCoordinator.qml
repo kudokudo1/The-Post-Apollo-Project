@@ -75,10 +75,8 @@ Scope {
         if (occupied && (!current(candidateOwner,candidateLease,mode)
                 || surfaceScope!==surface || surfaceSession!==sessionId)) return false;
         if (action==="STOP_AUDIO") return occupied && revoke(candidateOwner,candidateLease);
-        if (action==="INSERT_TRANSCRIPT") {
-            if (!current(candidateOwner,candidateLease,"TRANSCRIBE")) return false;
-            return command(candidateOwner,candidateLease,"TRANSCRIBE","INSERT","",true);
-        }
+        // Unified insertion must use the acknowledged editor seam below.
+        if (action==="INSERT_TRANSCRIPT") return false;
         let requestedMode="", operation="";
         if (action==="TALK" && surface==="CHAT") {
             requestedMode="TALK"; operation="FINISH";
@@ -110,6 +108,19 @@ Scope {
         if (requestedMode==="TALK" && (talkSession.phase!=="LISTENING"
                 || inputService.state!=="LISTENING")) return false;
         return command(candidateOwner,candidateLease,requestedMode,operation,text,true);
+    }
+    // Capture is created by the current editor; the owner-supplied callback
+    // must revalidate lease, surface, exact revision and source/selection
+    // immediately before applying. Do not infer authority from capture data.
+    function insertSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,capture,apply,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease,"TRANSCRIBE")
+                || surfaceScope!==surface || surfaceSession!==sessionId
+                || !capture || capture.lease!==candidateLease || capture.surface!==surface
+                || !Number.isSafeInteger(capture.revision) || capture.revision<0
+                || typeof capture.source!=="string" || typeof apply!=="function") return false;
+        return manual.insertVerified(candidateOwner,candidateLease,function(value) {
+            return apply(capture,value);
+        },true);
     }
     // View retirement is not a conversation retirement. Retain original result
     // custody even if the owner has already revoked the visible input lease.

@@ -18,7 +18,7 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_standalone_mapped_window_and_closed_mask(self):
         text = (ROOT / "widgets/ForestW.qml").read_text()
-        for phrase in ("PanelWindow {", "WindowPanelFrame {", "visible: true",
+        for phrase in ("PanelWindow {", "ForestWorkspaceFrame {", "visible: true",
                        "root.menuOpen ? root.frameWidth : 0",
                        "root.menuOpen ? root.frameHeight : 0",
                        "WlrKeyboardFocus.OnDemand",
@@ -672,7 +672,11 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(view.count("height: 1\n                color: Colors.green"), 2)
         # The third horizontal divider now belongs to the shared header.
         self.assertIn("managed: true", view)
-        self.assertIn("managedDividerColor: Colors.green", view)
+        shared = (ROOT / "components/ForestWorkspaceFrame.qml").read_text()
+        self.assertIn("ForestWorkspaceFrame {", view)
+        self.assertIn("borderColor: Colors.green", view)
+        self.assertIn("managedDividerColor: borderColor", shared)
+        self.assertIn("WindowPanelFrame {", shared)
         frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
         chrome = (ROOT / "components/WidgetChrome.qml").read_text()
         self.assertIn("dividerColor: panelFrame.managedDividerColor", frame)

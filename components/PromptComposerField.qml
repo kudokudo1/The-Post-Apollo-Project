@@ -1,0 +1,54 @@
+import QtQuick
+
+// Original Forest prompt chassis and shared editor. The caller supplies
+// its own action controls, draft binding and authorization callbacks.
+Rectangle {
+    id: frame
+    property alias editor: viewport.editor
+    property alias viewport: viewport
+    property alias text: viewport.text
+    property alias editorObjectName: viewport.editorObjectName
+    property alias viewportObjectName: viewport.objectName
+    property alias accessibleName: viewport.accessibleName
+    property alias accessibleDescription: viewport.accessibleDescription
+    property Item trailingControl: null
+    property int leftInset: 11
+    property int rightInset: 6
+    property int verticalInset: 4
+    property string placeholder: ""
+    readonly property color promptBorderColor:
+        editor.activeFocus ? Colors.magenta
+        : promptHover.hovered ? Colors.orange : Colors.cyan
+    color: Colors.dark
+    border.width: editor.activeFocus ? 2 : 1
+    border.color: promptBorderColor
+    HoverHandler {
+        id: promptHover
+        enabled: frame.enabled
+    }
+    PromptTextEditor {
+        id: viewport
+        anchors.left: parent.left
+        anchors.leftMargin: frame.leftInset
+        anchors.right: frame.trailingControl ? frame.trailingControl.left : parent.right
+        anchors.rightMargin: frame.rightInset
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: frame.verticalInset
+        anchors.bottomMargin: frame.verticalInset
+    }
+    GohuText {
+        anchors.left: viewport.left
+        anchors.right: viewport.right
+        anchors.verticalCenter: viewport.verticalCenter
+        height: viewport.height
+        verticalAlignment: Text.AlignVCenter
+        visible: frame.placeholder !== "" && frame.text.length === 0
+            && !frame.editor.activeFocus
+        text: frame.placeholder
+        color: Colors.magenta
+        opacity: 0.74
+        font.pixelSize: 11
+        elide: Text.ElideRight
+    }
+}

@@ -1,0 +1,40 @@
+name: HyperVoice microphone consumer
+on:
+  pull_request:
+    paths:
+      - 'services/speech/HyperVoiceInputService.qml'
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/hypervoice-input-fixture.qml'
+      - '.github/workflows/hypervoice-input.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/speech/HyperVoiceInputService.qml'
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/hypervoice-input-fixture.qml'
+      - '.github/workflows/hypervoice-input.yml'
+permissions:
+  contents: read
+jobs:
+  qml-consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Held input consumer (no device access)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          timeout 30s quickshell --path tests/components/hypervoice-input-fixture.qml > /tmp/hv-input.log 2>&1 || { /usr/bin/cat /tmp/hv-input.log; exit 1; }
+          /usr/bin/cat /tmp/hv-input.log
+          /usr/bin/grep -q HYPERVOICE_INPUT_PASS /tmp/hv-input.log
+          ! /usr/bin/grep -q HYPERVOICE_INPUT_FAIL /tmp/hv-input.log

@@ -33,6 +33,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
+          QT_LOGGING_RULES: 'qml.debug=true;qml.info=true;qml.warning=true;qml.critical=true'
           QS_DISABLE_FILE_WATCHER: '1'
           WAYLAND_DISPLAY: ''
           DISPLAY: ''
@@ -50,7 +51,8 @@ jobs:
             export "$key=$config/$key"
           done
           status=0
-          timeout 30s qs -p "$config/shell.qml" --no-color > "$config/test.log" 2>&1 || status=$?
+          # QML console receipts must be enabled explicitly, as in the Forest native host witness.
+          timeout 30s quickshell --path "$config/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" > "$config/test.log" 2>&1 || status=$?
           /usr/bin/cat "$config/test.log"
           printf 'Quickshell exit status: %s\n' "$status"
           test "$status" -eq 0

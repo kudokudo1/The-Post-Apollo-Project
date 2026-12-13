@@ -1,0 +1,54 @@
+name: Forest Cherry real Runtime parent process
+on:
+  pull_request:
+    paths:
+      - 'services/forest/ForestRuntimeProcess.qml'
+      - 'services/forest/ForestRuntimeParentController.js'
+      - 'scripts/forest/**'
+      - 'tests/forest/real_runtime_parent/**'
+      - '.github/workflows/forest-cherry-runtime-process.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  held-real-child:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:44
+    steps:
+      - name: Install coherent Quickshell stack
+        run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtbase-gui python3 git coreutils shadow-utils util-linux diffutils ripgrep
+          quickshell --version
+          quickshell --version | rg '0\.3\.'
+          useradd --create-home --shell /bin/sh forest-cherry-ci
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run actual held child from fixed nonroot scene
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/scene/scripts" "$work/home" "$work/run" "$work/config" "$work/cache" "$work/data"
+          mkdir -m 700 "$work/scene/private"
+          cp -R scripts/forest "$work/scene/scripts/"
+          cp services/forest/ForestRuntimeProcess.qml services/forest/ForestRuntimeParentController.js "$work/scene/"
+          cp tests/forest/real_runtime_parent/shell.qml "$work/scene/"
+          cmp services/forest/ForestRuntimeProcess.qml "$work/scene/ForestRuntimeProcess.qml"
+          cmp services/forest/ForestRuntimeParentController.js "$work/scene/ForestRuntimeParentController.js"
+          diff -r scripts/forest "$work/scene/scripts/forest"
+          chown -R forest-cherry-ci:forest-cherry-ci "$work"
+          chmod 700 "$work/run"
+          set +e
+          runuser -u forest-cherry-ci -- setpriv --no-new-privs env -i PATH=/usr/bin:/bin HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LANG=C.UTF-8 timeout --signal=TERM --kill-after=3s 20s quickshell --path "$work/scene/shell.qml" --no-color > "$work/log" 2>&1
+          code=$?
+          set -e
+          /usr/bin/cat "$work/log"
+          test "$code" -eq 0
+          if rg -q CHERRY_RUNTIME_PROCESS_FAIL "$work/log"; then exit 1; fi
+          test "$(rg -c 'CHERRY_RUNTIME_PROCESS_PASS' "$work/log")" -eq 1
+          test -z "$(find "$work/scene/private" -mindepth 1 -print -quit)"

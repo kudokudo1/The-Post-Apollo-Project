@@ -453,7 +453,7 @@ Item {
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
+                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO"]
                         :root.surface==="VOICE"?["ATTACH","MIC","READ","STOP_AUDIO","COPY"]:[]
                     Shared.ActionButton {
                         required property string modelData
@@ -482,6 +482,37 @@ Item {
                             if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
                             else root.request(modelData,capturedLease,capturedSurface,capturedInput);
                             capturedInput=null;capturedReply=null;
+                        }
+                    }
+                }
+                // The same primary composer control used by Forest. Keep
+                // the existing separate action identities and press captures;
+                // sharing artwork does not transfer owner or lease authority.
+                Repeater {
+                    model:root.surface==="CHAT"?["STOP_REPLY","SEND"]:[]
+                    Shared.AskSendButton {
+                        required property string modelData
+                        objectName:modelData==="SEND"?"cherryComposerSend":"cherryComposerStopReply"
+                        property var capturedLease:null
+                        property string capturedSurface:""
+                        property var capturedInput:null
+                        width:90
+                        height:32
+                        askLabel:modelData==="STOP_REPLY"?"STOP":"SEND"
+                        idleAccent:Shared.Colors.green
+                        allowSecondaryAction:false
+                        enabledAction:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                            &&(!conversation.ownerClient||!!conversation.rendered&&(modelData==="SEND"
+                                ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
+                        onPressStateChanged:pressed=>{
+                            if(pressed){
+                                capturedLease=root.viewLease;capturedSurface=root.surface;
+                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                            }
+                        }
+                        onPrimaryRequested:{
+                            root.request(modelData,capturedLease,capturedSurface,capturedInput);
+                            capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
                 }

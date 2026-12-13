@@ -1,10 +1,13 @@
 """Offline H14-D Heart resource tests; no Docker/kernel/host calls."""
 from dataclasses import replace
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, call
 from h14d_resource_witness import (
     CAP, GIB, QUOTA, MIN_HOST_MIB, Hold, Level, Sample, Reader, evaluate, preflight, preflight_outer, validate_prefix,
 )
+
+
+import h14d_resource_witness as witness
 
 
 class ResourceWitnessTests(unittest.TestCase):
@@ -336,6 +339,34 @@ class ResourceWitnessTests(unittest.TestCase):
                     evaluate(self.parent, (f,z), **args)
 
 
+class LiveSampleTests(unittest.TestCase):
+    setUp = ResourceWitnessTests.setUp
+    check = ResourceWitnessTests.check
+    def test_live_active_and_final_match_audit(self):
+        active2 = replace(self.active, start_ns=410, end_ns=420, cpu_usec=150)
+        args = dict(selected=(0, 1), launch_ns=200, expected_leaf=(1, 11))
+        self.assertEqual(witness.validate_next_sample(self.parent, self.active,
+                         active2, **args), self.child)
+        self.assertEqual(witness.validate_next_sample(self.parent, active2,
+                         self.final, **args).tasks, 0)
+        self.check(samples=(self.active, active2, self.final))
+
+    def test_live_refuses_resource_loss_gap_and_empty_reentry(self):
+        args = dict(selected=(0, 1), launch_ns=200, expected_leaf=(1, 11))
+        for bad in (
+            replace(self.final, host_available_mib=10239),
+            replace(self.final, start_ns=1_000_000_401, end_ns=1_000_000_500),
+            replace(self.final, cpu_usec=99),
+            replace(self.final, populated=1),
+            replace(self.final, levels=(self.ancestor, replace(self.child, hard=CAP+1, tasks=0))),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(Hold):
+                witness.validate_next_sample(self.parent, self.active, bad, **args)
+        with self.assertRaises(Hold):
+            witness.validate_next_sample(self.parent, self.final,
+                                         replace(self.active, start_ns=610, end_ns=620), **args)
+
+
 class ReaderPinTests(unittest.TestCase):
     def test_original_path_replacement_refuses_and_closes(self):
         with patch("h14d_resource_witness.I5._mount", return_value=(b"1", b"0:1")), \
@@ -397,6 +428,102 @@ class ReaderPinTests(unittest.TestCase):
                     self.assertEqual(read.call_count, 2)
             with self.assertRaisesRegex(Hold, "SCOPE_NOT_ACTIVE"):
                 reader.sample()
+
+
+
+
+    def test_retirement_read_does_not_restore_failed_audit(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        reader.failed = True
+        with patch.object(reader, "_check") as check, \
+             patch.object(witness, "_read", side_effect=[b"populated 0\n"] * 2), \
+             patch.object(witness, "_scalar", side_effect=[0, 0]):
+            self.assertTrue(reader.retirement_empty())
+            self.assertEqual(check.call_count, 2)
+        self.assertTrue(reader.failed)
+        with self.assertRaisesRegex(Hold, "OBSERVATION_LOST"):
+            reader.sample()
+
+    def test_retirement_refuses_nonempty_or_changing_counters(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        for events, tasks in (
+            ([b"populated 1\n"] * 2, [1, 1]),
+            ([b"populated 0\n", b"populated 1\n"], [0, 1]),
+            ([b"populated 0\n"] * 2, [0, 1]),
+        ):
+            with self.subTest(events=events, tasks=tasks), \
+                 patch.object(reader, "_check"), \
+                 patch.object(witness, "_read", side_effect=events), \
+                 patch.object(witness, "_scalar", side_effect=tasks):
+                self.assertFalse(reader.retirement_empty())
+
+    def test_retirement_missing_counter_or_replaced_scope_refuses(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        with patch.object(reader, "_check"), \
+             patch.object(witness, "_read", return_value=b""), \
+             patch.object(witness, "_scalar", return_value=0):
+            with self.assertRaisesRegex(Hold, "RETIREMENT_COUNTER_UNKNOWN"):
+                reader.retirement_empty()
+        with patch.object(reader, "_check", side_effect=[None, Hold("SCOPE_CHANGED")]), \
+             patch.object(witness, "_read", return_value=b"populated 0\n"), \
+             patch.object(witness, "_scalar", return_value=0):
+            with self.assertRaisesRegex(Hold, "SCOPE_CHANGED"):
+                reader.retirement_empty()
+        reader.fds = ()
+        with self.assertRaisesRegex(Hold, "RETIREMENT_SCOPE_NOT_ACTIVE"):
+            reader.retirement_empty()
+
+
+class PreventiveSetupTests(unittest.TestCase):
+    def test_exact_fixed_writes_before_readback(self):
+        with patch.object(witness, "_empty_domain") as empty, \
+             patch.object(witness, "_write_control") as write, \
+             patch.object(witness, "_check_empty_limits") as check:
+            witness._configure_empty(19, (0, 3))
+            empty.assert_called_once_with(19)
+            self.assertEqual(write.call_args_list, [
+                call(19, "memory.max", b"6442450944"),
+                call(19, "memory.swap.max", b"0"),
+                call(19, "cpu.max", b"200000 100000"),
+                call(19, "cpuset.cpus", b"0,3"),
+                call(19, "pids.max", b"128"),
+                call(19, "memory.oom.group", b"1"),
+            ])
+            check.assert_called_once_with(19, (0, 3))
+
+    def test_existing_child_never_opened(self):
+        with patch.object(witness.os, "mkdir", side_effect=FileExistsError), \
+             patch.object(witness.os, "open") as opened:
+            with self.assertRaises(FileExistsError):
+                witness._fresh_child(19, "trial", None)
+            opened.assert_not_called()
+
+    def test_short_write_refuses_and_closes(self):
+        with patch.object(witness.os, "open", return_value=20), \
+             patch.object(witness.os, "write", return_value=0), \
+             patch.object(witness.os, "close") as close:
+            with self.assertRaisesRegex(Hold, "CONTROL_WRITE_SHORT"):
+                witness._write_control(19, "memory.max", b"1")
+            close.assert_called_once_with(20)
+
+    def test_shared_parent_refused_before_io(self):
+        parent = Reader("/system.slice/ollama.service", ((1, 10), (1, 11)), leaf=False)
+        with patch.object(parent, "_check") as check:
+            with self.assertRaisesRegex(Hold, "DEDICATED_PARENT_REQUIRED"):
+                with witness.prepare_retained_trial(parent, selected=(0, 1)):
+                    self.fail("adopted shared provider")
+            check.assert_not_called()
+
+    def test_readback_mismatch_refuses(self):
+        level = Level((1, 11), 0, CAP, "unlimited", QUOTA, ((0, 1),), 0,
+                      129, (0,) * 6)
+        with patch.object(witness, "_empty_domain"), \
+             patch.object(witness, "_level", return_value=level):
+            with self.assertRaisesRegex(Hold, "PREVENTIVE_LIMIT_READBACK"):
+                witness._check_empty_limits(19, (0, 1))
 
 
 if __name__ == "__main__":

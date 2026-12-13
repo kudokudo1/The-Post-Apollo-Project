@@ -12,6 +12,7 @@ import "../services/forest/ForestResidencyPolicy.js" as ResidencyPolicy
 import "../services/forest/ForestInventoryPolicy.js" as InventoryPolicy
 import "../services/forest/ForestModelFormPolicy.js" as ModelFormPolicy
 import "../services/forest/ForestPreferencePolicy.js" as Preferences
+import "forest/ui2/CherryPreferenceAccess.js" as CherryPreferences
 
 // FOREST V0: self-contained visual workspace. No model, PX or Hospital calls.
 PanelWindow {
@@ -221,6 +222,34 @@ PanelWindow {
         preferenceKeys, selectedTreeEquipment, selectedTreeReasoningSteps)
     readonly property bool preferenceDirty: preferenceStore.committed
         ? !Preferences.same(currentPreferences, preferenceStore.committed.trees) : false
+    // Shared local preference owner. No second store or runtime grant.
+    readonly property var cherryPreferenceObservation: CherryPreferences.observe(
+        Preferences, ModelFormPolicy, currentPreferences, preferenceStore.committed,
+        preferenceStore.status, preferenceStore.busy, localInventory.status,
+        localInventory.models, localInventory.scanning, fixtureOnly)
+    function verifyCherryPreference(observation, revision, tree, action, verifyRecipient) {
+        if (tree !== "CHERRY" || !observation || observation !== cherryPreferenceObservation
+                || revision !== observation.revision || observation.actions.indexOf(action) < 0
+                || typeof verifyRecipient !== "function") return false;
+        let allowed = false;
+        try { allowed = verifyRecipient(observation, revision, tree, action) === true; }
+        catch (_) {}
+        return allowed && observation === cherryPreferenceObservation;
+    }
+    function requestCherryPreference(observation, revision, action, value, verifyRecipient) {
+        if (!verifyCherryPreference(observation, revision, "CHERRY", action, verifyRecipient))
+            return false;
+        const intent = CherryPreferences.plan(Preferences, ModelFormPolicy,
+            cherryPreferenceObservation, observation, revision, action, value);
+        if (!intent) return false;
+        if (intent.kind === "LOAD") return preferenceStore.load();
+        if (intent.kind === "SAVE") return preferenceStore.save(observation.trees);
+        const projected = Preferences.unpack(preferenceKeys, intent.trees);
+        if (!projected) return false;
+        selectedTreeEquipment = projected.equipment;
+        selectedTreeReasoningSteps = projected.reasoning;
+        return true;
+    }
     ForestPreferenceStore {
         id: preferenceStore
         onLoaded: function(trees) {

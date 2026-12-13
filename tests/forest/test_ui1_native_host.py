@@ -306,6 +306,7 @@ def trial(width, height, count, fixture_only=False, real_mount=False):
                 if (code != 0 or output.count("FOREST_REAL_LOCAL_MOUNT_PASS") != 1
                         or output.count("FOREST_REAL_RUNTIME_MOUNT_PASS") != 1
                         or output.count("FOREST_SHARED_OWNER_HELD_PASS") != 1
+                        or output.count("FOREST_SHARED_CLIENTS_PASS") != 1
                         or any((scene / "privateRealRuntime").iterdir())
                         or "FOREST_HOST_FAIL" in output
                         or (work / "data" / "post-apollo" / "forest" / "ui-preferences").exists()):

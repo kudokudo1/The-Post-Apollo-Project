@@ -5,6 +5,8 @@ import "./services/forest" as Runtime
 import "./widgets/forest/ui2/ConversationViewLease.js" as Lease
 import "./widgets/forest/ui2/SharedConversationProjection.js" as Projection
 import "./widgets/ForestLocalRequestOwner.js" as Request
+import "./widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
+import "./widgets/forest/ui2" as SharedUI
 
 // Hosted control-only interface witness. No real provider or native admission.
 ShellRoot {
@@ -96,6 +98,57 @@ ShellRoot {
         onFault: test.check(false,"actual held child fault")
     }
     Widgets.ForestW { id: forest; menuOpen: true }
+    // Two actual presentation clients, separate from existing ForestW.
+    PanelWindow {
+        width: 360
+        height: 220
+        visible: true
+        SharedUI.SharedConversationClient { id: clientA; anchors.fill: parent }
+    }
+    PanelWindow {
+        width: 360
+        height: 220
+        visible: true
+        SharedUI.SharedConversationClient { id: clientB; anchors.fill: parent }
+    }
+    function verifyComposition() {
+        const b={ownerId:"fixture-shared",sessionId:"fixture-session",treeKey:"cherry",revision:1,model:"fixture:local"};
+        let sends=0,acks=0,stops=0,withdraws=0;
+        const corr={token:"shared-control"};
+        const host={
+            observe:function(e){return true;},
+            submit:function(m,d,e){sends++;return {accepted:true,correlation:corr};},
+            attach:function(c){acks++;return c===corr;},
+            stop:function(c){stops++;return c===corr;},
+            withdraw:function(c){withdraws++;return c===corr;}
+        };
+        const o=SharedOwner.createOwner(host,b,function(v){return v===clientA||v===clientB;},function(v){return 4;});
+        const c=o.client;
+        clientA.ownerClient=c;clientB.ownerClient=c;
+        clientA.subscription=c.subscribe(clientA);clientB.subscription=c.subscribe(clientB);
+        test.check(clientA.subscription&&clientB.subscription&&!c.subscribe({}),"two verified presentation clients");
+        clientA.inputLease=c.acquire(clientA.subscription);
+        test.check(o.start()&&!o.start(),"one original owner observe");
+        test.check(!clientA.send("stale",3)&&!clientB.send("observer",4),"stale draft and observer refused");
+        test.check(clientA.send("shared exact draft",4)&&sends===1&&acks===1,"one original SEND ACK");
+        clientA.refresh();clientB.refresh();
+        test.check(clientA.feed.messages.length===1&&clientB.feed.messages.length===1
+            &&clientB.feed.messages[0].body==="shared exact draft","both actual feeds display original");
+        const old=clientA.inputLease;
+        clientB.inputLease=c.transfer(old,clientB.subscription);
+        test.check(clientB.inputLease&&!clientA.stop(),"old lease STOP refused");
+        test.check(clientA.detach()&&withdraws===0,"view detachment preserves operation");
+        test.check(clientB.stop()&&stops===1,"current client original STOP");
+        test.check(o.transport.receive(host,1,corr,{sequence:1,status:"UNKNOWN_HOLD",text:"",
+            local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}),"original terminal");
+        clientB.refresh();
+        test.check(clientB.rendered.state.status==="UNKNOWN_HOLD"&&!clientB.rendered.canSubmit,
+            "terminal shown without rearm");
+        test.check(c.end(clientB.inputLease)&&withdraws===1,"explicit owner END");
+        clientB.refresh();
+        test.check(clientB.feed.messages.length===0,"retired recipient cleared");
+        if(!test.failed)console.info("FOREST_SHARED_CLIENTS_PASS");
+    }
     // Separate held owner witness; no second ForestW, no provider or audio.
     function verifySharedOwner() {
         const b={ownerId:"fixture-owner",sessionId:"fixture-session",treeKey:"cherry",revision:1,model:"fixture:local"};
@@ -151,6 +204,7 @@ ShellRoot {
             switch (test.phase) {
             case 0:
                 test.verifySharedOwner();
+                test.verifyComposition();
                 test.check(!send.enabledAction && !forest.chatHostTrusted,"default held");
                 forest.modelPopupOpen = true;
                 test.phase++;

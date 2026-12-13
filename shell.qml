@@ -1874,6 +1874,8 @@ PanelWindow {
     // Independent masked reader; preserve Power at the far-right corner.
     HyperVoice {
         id: hyperVoiceReader
+        // Operator-selected primary Cherry interface; EXIT PREVIEW retains legacy.
+        heldCompactPreview: true
         geometryStore: widgetGeometryStore
         // Reuse the existing ForestW local preference owner. Settings access
         // does not provide a conversation, microphone or inference grant.

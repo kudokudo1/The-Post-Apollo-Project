@@ -392,14 +392,29 @@ ShellRoot {
                     if (!cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"PLAY"))) return;
                     break;
                 case 22:
-                    check(fixture.recipient.selectSurface("CHAT"),"leave VOICE while playback is owned");
+                    check(fixture.recipient.performLocalEdit(fixture.recipient.captureLocalEdit("CLEAR"),"CLEAR")
+                        && fixture.recipient.currentText()==="","CLEAR retires original reader and clears draft");
+                    check(fixture.recipient.edit("Replacement local text. ".repeat(15)),"replacement draft during retirement");
                     break;
                 case 23:
                     if (cherry.tomographVoiceBusy || cherry.localReaderCustody) return;
                     check(cherry.tomographVoiceState==="IDLE"
                         && !cherry.requestDeck(fixture.recipient,fixture.localReadCapture)
-                        && cherry.requestVisiblePreviewMode(false),"preview playback retired before switch");
+                        && fixture.recipient.localReaderReadAvailable
+                        && cherry.requestDeck(fixture.recipient,cherry.captureDeck(fixture.recipient,"START")),
+                        "replacement plays after CLEAR without reopening");
+                    phase=29; return;
+                case 29:
+                    if (cherry.tomographVoiceState==="FAILED") throw Error("replacement playback failed");
+                    if (cherry.tomographVoiceState!=="SPEAKING") return;
+                    check(fixture.recipient.selectSurface("CHAT"),"leave VOICE while replacement playback is owned");
                     break;
+                case 30:
+                    if (cherry.tomographVoiceBusy || cherry.localReaderCustody) return;
+                    check(cherry.tomographVoiceState==="IDLE" && cherry.requestVisiblePreviewMode(false),
+                        "replacement retired before switching");
+                    console.info("CHERRY_CLEAR_REPLAY_PASS");
+                    phase=24; return;
                 case 24:
                     if (!cherry.legacyTransportMounted) return;
                     check(cherry.legacyTransportFits,"normal deck fits existing chassis");

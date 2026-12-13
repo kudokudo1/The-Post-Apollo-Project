@@ -31,6 +31,8 @@ SYNTH_SECONDS = 30
 SESSION_SECONDS = 600
 IDLE_SECONDS = 120
 SIGNALS = {signal.SIGTERM, signal.SIGINT}
+# A cleanup exception must not masquerade as a safely retired audio error.
+ORIGINAL_CHILDREN = set()
 
 
 def stop_handler(*_):
@@ -53,6 +55,7 @@ def original_child(argv, *, fds=(), stdin=subprocess.DEVNULL, stdout=subprocess.
             [sys.executable, str(Path(__file__).resolve()), "--child",
              str(os.getpid()), *argv], stdin=stdin, stdout=stdout,
             stderr=subprocess.DEVNULL, pass_fds=fds, close_fds=True)
+        ORIGINAL_CHILDREN.add(child)
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
         yield child
     finally:
@@ -68,6 +71,7 @@ def original_child(argv, *, fds=(), stdin=subprocess.DEVNULL, stdout=subprocess.
                         child.wait(timeout=2)
                 else:
                     child.wait()
+                ORIGINAL_CHILDREN.remove(child)
                 if child.stdout is not None:
                     child.stdout.close()
         finally:
@@ -258,10 +262,12 @@ class Player:
                 raise PlayerError("IPC deadline")
 
     def status(self):
-        position = self.command("get_property", "time-pos")
+        # At actual EOF mpv can withdraw time-pos before the final poll.
+        # Only explicit eof-reached authorizes using the terminal position.
+        eof = self.command("get_property", "eof-reached")
         duration = self.command("get_property", "duration")
         paused = self.command("get_property", "pause")
-        eof = self.command("get_property", "eof-reached")
+        position = duration if eof is True else self.command("get_property", "time-pos")
         if (type(position) not in (int, float) or type(duration) not in (int, float)
                 or not math.isfinite(position) or not math.isfinite(duration)
                 or duration <= 0 or not 0 <= position <= duration + 0.25
@@ -417,13 +423,20 @@ def main():
     return session(mpv)
 
 
-if __name__ == "__main__":
+def exit_with_custody(operation):
     try:
-        sys.exit(main())
+        code = operation()
     except Unavailable:
-        sys.exit(69)
+        code = 69
     except (ValueError, UnicodeError, RecursionError):
-        sys.exit(65)
+        code = 65
+    except SystemExit as exc:
+        code = exc.code if type(exc.code) is int else 70
     except Exception:
-        # Never echo text, PCM, paths or player error payloads.
-        sys.exit(70)
+        # Failure after reaping every original child is retryable.
+        code = 71
+    return 70 if ORIGINAL_CHILDREN else code
+
+
+if __name__ == "__main__":
+    sys.exit(exit_with_custody(main))

@@ -132,6 +132,7 @@ time.sleep(4 if text == "Local reader stop phrase." else 0.3)
                 or output.count("CHERRY_DESKTOP_WAYLAND_PASS") != 1
                 or output.count("CHERRY_LOCAL_READER_PASS") != 1
                 or output.count("CHERRY_CRT_TRANSPORT_PASS") != 1
+                or output.count("CHERRY_CLEAR_REPLAY_PASS") != 1
                 or any(s in output for s in ("CHERRY_DESKTOP_WAYLAND_FAIL",
                     "ReferenceError:", "TypeError:", "SyntaxError:",
                     "Failed to load configuration"))):

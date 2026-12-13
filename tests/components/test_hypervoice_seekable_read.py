@@ -49,6 +49,30 @@ class Seekable(unittest.TestCase):
         with self.assertRaises(OSError):
             os.fstat(fd)
 
+    def test_natural_end_and_clean_retry(self):
+        pcm, rate = reader.synthesize_espeak("Hello Cherry.", shutil.which("espeak-ng"))
+        with reader.retained_wave(pcm, rate) as fd:
+            with reader.open_player(shutil.which("mpv"), fd, output="null") as player:
+                player.apply("PLAY")
+                deadline = time.monotonic()+10
+                while time.monotonic()<deadline:
+                    state=player.status()
+                    if state["eof"]:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(state["eof"])
+                self.assertAlmostEqual(state["position"],state["duration"])
+        self.assertFalse(reader.ORIGINAL_CHILDREN)
+        def fail():
+            raise reader.PlayerError("test failure after cleanup")
+        self.assertEqual(reader.exit_with_custody(fail),71)
+        with patch.object(reader,"ORIGINAL_CHILDREN",{object()}):
+            self.assertEqual(reader.exit_with_custody(fail),70)
+        with reader.retained_wave(pcm,rate) as fd:
+            with reader.open_player(shutil.which("mpv"),fd,output="null") as player:
+                self.assertTrue(player.status()["paused"])
+        self.assertFalse(reader.ORIGINAL_CHILDREN)
+
     def test_piper_segments_share_one_exact_timeline(self):
         chunks = [SimpleNamespace(audio_int16_bytes=b"\x01\x00\x02\x00",
                     sample_rate=22050, sample_channels=1, sample_width=2),

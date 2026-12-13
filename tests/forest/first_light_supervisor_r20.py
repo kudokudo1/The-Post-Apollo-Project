@@ -1,0 +1,193 @@
+"""R20 fixed unit-side original supervisor startup.
+
+Only the reviewed hosted coordinator may invoke the unit. Arguments locate
+original retained handles, not operator authority. Actual root/recipient
+approval is not integrated yet, so the entrypoint stops before release.
+No shell, generic commands, provider fallback, acquisition or grant.
+"""
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import select
+import stat
+import sys
+import threading
+import time
+
+# -I deliberately excludes the script directory. Only this exact reviewed
+# readonly source view is added by the actual unit entrypoint.
+if __name__ == "__main__":
+    fixed = Path("/run/forest-first-light/source/tests/forest")
+    if Path(__file__) != fixed / "first_light_supervisor_r20.py":
+        raise SystemExit(2)
+    sys.path.insert(0, str(fixed))
+
+from first_light_hosted_r15 import (require, _token, _id, _identity,
+                                    drop_payload_credentials, SOURCE)
+from first_light_root_r19 import ROOT_VIEW, enter_payload_root
+from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH, run_public_turn
+from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
+    observe_prefix, OriginalWatchdog, retire_original)
+from h14d_resource_witness import prepare_retained_trial, preflight_outer
+from h14d_gated_isolation import (verify_gated_isolation,
+    verify_immutable_inputs, observe_effective_device_policy)
+
+
+@dataclass(frozen=True, slots=True)
+class UnitOriginal:
+    token: str
+    uid: int
+    gid: int
+    coordinator_pid: int
+    coordinator_pidfd: int
+    runtime_fd: int
+    models_fd: int
+    source_fd: int
+    host_net_fd: int
+    host_mount_fd: int
+    root_fd: int
+
+    def check_live(self):
+        require(not select.select([self.coordinator_pidfd], [], [], 0)[0],
+                "R20_COORDINATOR_LOST")
+
+
+def _decimal(value):
+    require(type(value) is str and re.fullmatch(r"[1-9][0-9]{0,9}", value),
+            "R20_ORIGINAL_ARGUMENTS")
+    return int(value)
+
+
+def _args(argv):
+    require(len(argv) == 10, "R20_ORIGINAL_ARGUMENTS")
+    token = _token(argv[0])
+    uid, gid = _id(_decimal(argv[1])), _id(_decimal(argv[2]))
+    pid = _decimal(argv[3])
+    fds = tuple(map(_decimal, argv[4:]))
+    require(pid > 1 and pid != os.getpid() and len(set(fds)) == 6
+            and all(fd > 2 for fd in fds), "R20_ORIGINAL_ARGUMENTS")
+    return token, uid, gid, pid, fds
+
+
+@contextmanager
+def retain_original_handles(argv):
+    """Reopen only the original external coordinator's pinned descriptors.
+
+    PID and FD numbers locate custody; actual identities are compared to
+    mounted views and original namespace links. Coordinator must stay live.
+    The root-owned reviewed launcher remains a prerequisite, not a token
+    inferred from argv. No path or action supplied by a prompt.
+    """
+    require(sys.platform == "linux" and os.getresuid() == (0, 0, 0),
+            "R20_SUPERVISOR")
+    token, uid, gid, pid, fds = _args(argv)
+    with ExitStack() as stack:
+        def keep(path, flags):
+            fd = os.open(path, flags | os.O_CLOEXEC)
+            stack.callback(os.close, fd)
+            return fd
+        pidfd = os.pidfd_open(pid)
+        stack.callback(os.close, pidfd)
+        require(not select.select([pidfd], [], [], 0)[0], "R20_COORDINATOR_LOST")
+        proc = Path("/proc") / str(pid)
+        require(proc.stat().st_uid == 0, "R20_COORDINATOR_OWNER")
+        original = []
+        for index, number in enumerate(fds):
+            path = proc / "fd" / str(number)
+            if index in (3, 4):
+                kind = "net" if index == 3 else "mnt"
+                require(re.fullmatch(kind + r":\[[0-9]+\]", os.readlink(path)),
+                        "R20_NAMESPACE_HANDLE")
+                fd = keep(path, os.O_RDONLY)
+            else:
+                fd = keep(path, os.O_RDONLY | os.O_DIRECTORY)
+                require(os.fstat(fd).st_uid == 0, "R20_INPUT_OWNER")
+            original.append(fd)
+        inp = UnitOriginal(token, uid, gid, pid, pidfd, *original)
+        for path, fd in ((RUNTIME, inp.runtime_fd), (MODELS, inp.models_fd),
+                         (SOURCE, inp.source_fd), (ROOT_VIEW, inp.root_fd)):
+            mounted = keep(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            require(_identity(mounted) == _identity(fd)
+                    and os.fstatvfs(mounted).f_flag & os.ST_RDONLY,
+                    "R20_MOUNT_IDENTITY")
+        inp.check_live()
+        yield inp
+        inp.check_live()
+
+
+def _selected_cpus():
+    available = sorted(os.sched_getaffinity(0))
+    require(len(available) >= 4, "R20_CPU_SELECTION")
+    return tuple(available[:2])
+
+
+def _child_setup(inp, *, supervisor_pid, root_identity):
+    # Capture only scalar configuration; no inherited root/host FD is
+    # available inside the original child after R13 descriptor sanitization.
+    enter_payload_root(supervisor_pid=supervisor_pid, expected_root=root_identity)
+    drop_payload_credentials(uid=inp.uid, gid=inp.gid, supervisor_pid=supervisor_pid)
+    # B2 inherits no ambient unit secrets or host temporary path. No file is
+    # created before the original provider preflight checks empty scratch.
+    os.environ.clear()
+    os.environ.update({"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+                       "HOME": str(SCRATCH), "TMPDIR": str(SCRATCH)})
+
+
+def prepare_original(inp):
+    """Join actual existing startup operations in one retained lifetime.
+
+    Deliberately never opens the progression barrier until independent
+    complete restricted-root verification and original execution disposition
+    exist. All failure/hold paths retire original scope; no automatic retry.
+    """
+    require(type(inp) is UnitOriginal and threading.active_count() == 1,
+            "R20_SUPERVISOR")
+    inp.check_live()
+    selected = _selected_cpus()
+    supervisor_pid = os.getpid()
+    root_identity = _identity(inp.root_fd)
+    unit = "forest-first-light-" + inp.token + ".service"
+    with prepare_supervisor_parent(unit) as parent:
+        with prepare_retained_trial(parent, selected=selected) as trial:
+            parent_sample, baseline = parent.sample(), trial.outer.sample()
+            preflight_outer(parent_sample, baseline, selected=selected,
+                now_ns=time.monotonic_ns(), expected_leaf=trial.outer.expected[-1])
+            child = GatedOriginal(
+                setup=lambda: _child_setup(inp, supervisor_pid=supervisor_pid,
+                                           root_identity=root_identity),
+                run=lambda fd, deadline: run_public_turn(deadline_ns=deadline,
+                    control_fd=fd, original_token=inp.token),
+                admission_socket=True, hosted_deadline=True)
+            try:
+                child.place_and_setup(trial.inner)
+                OriginalWatchdog(child, trial)
+                observe_prefix(child, parent, trial, parent_sample, baseline,
+                               selected=selected)
+                verify_gated_isolation(child, uid=inp.uid, gid=inp.gid,
+                                       host_net_fd=inp.host_net_fd)
+                verify_immutable_inputs(child, host_mount_fd=inp.host_mount_fd,
+                    runtime_fd=inp.runtime_fd, models_fd=inp.models_fd,
+                    source_fd=inp.source_fd, uid=inp.uid, gid=inp.gid,
+                    runtime_path=str(RUNTIME), models_path=str(MODELS))
+                observe_effective_device_policy(child)
+                inp.check_live()
+                # Spirit must observe complete root inventory and the
+                # independently disposed original recipient before ARM/release.
+                raise ValueError("R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
+            finally:
+                retire_original(child, trial)
+
+
+def main(argv):
+    with retain_original_handles(argv) as inp:
+        prepare_original(inp)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (ValueError, OSError):
+        # Never expose arguments, request bytes, credentials, or host paths.
+        raise SystemExit(2)

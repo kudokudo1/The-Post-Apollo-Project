@@ -142,8 +142,17 @@ ShellRoot {
         const fresh=cherry.captureInput(0,0);
         test.check(cherry.requestFiles(["file:///tmp/fixture.svg"],fresh)&&files.length===1,"local file intent only");
         test.check(!cherry.requestFiles(["https://example.invalid/a"],fresh),"remote file intent refused");
+        // Selection callback uses same capture contract as drop. No desktop
+        // picker invocation in this isolated hosted test.
+        cherry.pickerCapture=fresh;
+        test.check(cherry.acceptFileSelection(fresh,["file:///tmp/fixture.txt"])&&files.length===2,
+            "explicit file selection emits local intent once");
+        test.check(!cherry.acceptFileSelection(fresh,["file:///tmp/fixture.txt"]),
+            "duplicate selection refused");
+        cherry.pickerCapture=fresh;
         cherry.selectSurface("VOICE");
         test.check(!cherry.applyInput(fresh,"foreign"),"stale surface insert refused");
+        test.check(!cherry.acceptFileSelection(fresh,["file:///tmp/late.txt"]),"surface change retires picker selection");
         const voice=cherry.captureInput(0,5);
         test.check(cherry.applyInput(voice,"verbatim")&&cherry.voiceDraft==="verbatim supplied text","VOICE exact editable insertion");
         test.check(!cherry.edit("x".repeat(4097)),"bounded input refused");

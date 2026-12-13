@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../../../components" as Shared
 import "CherryInputDraft.js" as Draft
 
@@ -24,6 +25,39 @@ Item {
     readonly property int draftLimit: 4096
     property string inputNotice: ""
     signal filesRequested(var lease, string surface, var urls, double revision)
+    property var pickerCapture: null
+    function cancelPicker() {
+        pickerCapture=null;
+        if(picker.visible)picker.close();
+    }
+    onViewLeaseChanged: cancelPicker()
+    onInputReadyChanged: if(!inputReady)cancelPicker()
+    onSurfaceChanged: cancelPicker()
+    onVisibleChanged: if(!visible)cancelPicker()
+    function chooseFiles(capturedLease,capturedSurface) {
+        if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
+            allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
+        const capture=captureInput(editor.selectionStart,editor.selectionEnd);
+        if(!capture)return false;
+        pickerCapture=capture;
+        picker.open();return true;
+    }
+    function acceptFileSelection(capture,urls) {
+        if(!capture||capture!==pickerCapture)return false;
+        pickerCapture=null;
+        return requestFiles(urls,capture);
+    }
+    FileDialog {
+        id:picker
+        title:"CHERRY // SELECT LOCAL FILES"
+        fileMode:FileDialog.OpenFiles
+        onAccepted: {
+            const capture=root.pickerCapture;
+            if(!root.acceptFileSelection(capture,Array.from(selectedFiles)))
+                root.inputNotice="FILE SELECTION REFUSED";
+        }
+        onRejected: root.pickerCapture=null
+    }
     function selectSurface(next) {
         if(surfaces.indexOf(next)<0 || next===surface)return false;
         surfaceLeaving(viewLease,surface);
@@ -67,6 +101,7 @@ Item {
         const permitted=surface==="CHAT"?common.concat(["SEND","TALK","STOP_REPLY","SPEAK_REPLY"])
             :surface==="VOICE"?common.concat(["READ","COPY"]):[];
         if(permitted.indexOf(action)<0)return false;
+        if(action==="ATTACH")return chooseFiles(capturedLease,capturedSurface);
         gestureRequested(capturedLease,surface,action,surface==="CHAT"?chatDraft:voiceDraft,
             surface==="CHAT"?chatRevision:voiceRevision);
         return true;

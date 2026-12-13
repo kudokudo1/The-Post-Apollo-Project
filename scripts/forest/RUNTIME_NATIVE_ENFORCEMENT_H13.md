@@ -498,3 +498,92 @@ Runtime owns existing parent/child/host changes after reconciliation;
 no duplicate sender or store. Manifest GET scope spent, no retry
 or artifact acquisition; a different evidence route requires separate
 review. Native inference, protected/production and Stage1 HOLD.
+
+
+## Revision 5 // R10a selected first-turn provider lifetime
+
+Sole Nurse #7671762727 selects route A as qualification/design:
+one independently qualified public provider scope per explicit
+original turn; canonical Runtime session remains separate.
+Resident route B deferred. This is not actual acquisition, launch,
+native admission, model calibration or workstation authority.
+First-turn qualification must not depend on successful two-turn
+v2 execution. R9 continues held independently.
+
+### Original provider and child clocks are distinct
+
+Retain existing candidate H13 whole-provider 180s envelope,
+30s startup / at most 120s transport / 30s terminal accounting.
+Do not substitute the H14-D 60s no-model lifetime or the R8 65s
+candidate turn allocation. A 180s provider envelope and a 180s
+Runtime child lifetime are separate monotonic deadlines, not a
+shared automatically renewable timer.
+
+Proposed order, pending actual authority/runner/observer review:
+independent custodian creates and pins original empty provider
+scope and baseline before approved startup; captures P0 from the
+actual provider launch in the same authoritative monotonic clock
+domain. Provider startup readiness must be observed by P0+30s
+with exact loaded artifact, immutable runner, preventive limits,
+no foreign workload and original scope identity. Do not infer
+readiness from an HTTP socket or process name.
+
+Runtime owner may attach the original child to that exact
+independent attempt only through separately reviewed admission
+and custody handoff. Child C0 is its actual Pipe clock origin,
+not a provider start timestamp. No caller-supplied time or
+mutable QML field qualifies the provider. Original B2 absolute
+deadline must be no later than all of:
+  - original stage time + existing 120s ceiling;
+  - original provider P0 + 150s (preserve 30s terminal interval);
+  - original child C0 + 170s (preserve R8e local 10s retirement);
+  - any earlier independently enforced permit/dispatch deadline.
+If the exact remaining approved turn allocation plus terminal
+accounting cannot fit both lifetimes, refuse before append/POST.
+No extension at connect, poll, STOP, local COMMIT or detach.
+
+Provider startup before child construction may preserve child
+transport capacity, but does not extend the provider clock.
+The initial single-turn proof must explicitly account for actual
+startup/handshake/journal/reservation/HTTP/terminal durations;
+120s is a ceiling, not a guaranteed usable interval. Parent
+startup and frame limits remain independent. Do not let the
+child's local reaping destroy the independent provider custody.
+On child crash/timeout/STOP, external custodian retains exact
+provider identity and original effect fence, independently
+terminates/observes descendants and final retained empty scope,
+and accounts after terminal before disposal. Unknown stays held
+even if the journal shows COMMITTED or the UI shows closed.
+No automatic restart, retry, successor or physical-resource
+release based on local state.
+
+### First-turn exact sequence and blockers
+
+1. Resolve the exact manifest predicate: R10a separate metadata
+   route proposed in tests/forest/FIRST_LIGHT_MANIFEST_EVIDENCE.md.
+   Previous diagnostic spent. No retrieval approval here.
+2. Review narrow descriptor rule on exact pinned evidence, then
+   separately approve acquisition/staging of exact pinned blobs,
+   runtime archive and verified executable layout; immutable
+   runner and independent observer selection remain unresolved.
+3. Qualify effective original provider scope, artifact/runtime/
+   placement and finite resource controls, independent original
+   process/descendant custody and retained terminal accounting.
+   H14-D offline sequence is not a real model observer or grant.
+4. Independently authorize one exact fixed public B2 request,
+   with original session/operation/attempt/model/settings/claim
+   and recipient, real pre-POST deadline and preventive effect
+   fence. No caller booleans or fixture reference result accepted.
+5. Verify one actual request, exact canonical terminal reply,
+   original provider termination, final empty scope and separately
+   authenticated settlement. Keep local commit distinct from
+   provider/effect outcome. No second turn authorized by that pass.
+6. Reconcile observed timings against actual lifetime and resource
+   budgets before selecting a real multi-turn profile. Retain the
+   same canonical session owner independently of later provider
+   scopes; each successor requires a new explicit admission and
+   independently qualified original provider scope.
+
+R10a is a concrete qualification proposal only. No executable
+adapter, provider launcher, observer, admission or positive
+settlement issuer is added; no native operation authorized.

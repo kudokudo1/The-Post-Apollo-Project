@@ -123,3 +123,79 @@ controls, actual resource demand, native dispatch or settlement.
 No eligible native route established, no staging retry, no artifact
 acquisition, no host probe, no executable change. The existing
 Stage1b parser and metadata-only classifier remain unchanged.
+
+
+## R10a // Separate hosted metadata diagnostic proposal (not authorized)
+
+Nurse #7671762727 selects independent per-turn provider scope for
+initial qualification and explicitly preserves the manifest retrieval
+HOLD. The one diagnostic under #7670758646 failed in the assistant
+environment before body bytes (DIRECT_TLS_OR_NETWORK_UNAVAILABLE,
+#7670784254). Do not retry it. The historical GitHub-hosted Stage 1
+run 46039275672, job 140642552500, did reach the pinned manifest and
+reported BLOB_DESCRIPTOR. Neither run preserved a raw manifest
+artifact. A hosted metadata-only diagnostic is a materially different
+execution environment with historical reachability evidence, not
+proof of current reachability and not a provider-qualified runner.
+
+### Request for separate exact approval
+
+Prefer an independently held exact public manifest, if one becomes
+available without acquisition; no workstation scan or user command
+is requested. Otherwise propose a new source-only diagnostic adapter
+and a separately reviewed manual-only workflow on a fresh standard
+GitHub-hosted ubuntu-24.04 x64 runner. No pull-request/push/schedule
+network step, no use of the spent Stage1 workflow or grants. Before
+any dispatch, Nurse must approve the exact integrated SHA and
+one original run identity; operator approval remains separate.
+GitHub workflow inputs and run_attempt==1 are not a durable one-use
+authority or prevention of a second manual dispatch. Operator/Nurse
+must retain the original authorization and spent state independently;
+no automatic dispatch, retry, rerun or fallback.
+
+- Fixed exact URL and GET, existing MANIFEST_SHA and MANIFEST_LIMIT.
+  Reuse the existing strict target check with kind="manifest" and
+  the offline classifier. Existing Stage1 fetch writes a file and
+  accepts a generic archive/blob path; do not call it or run Stage1.
+  A narrow in-memory adapter is required, no URL/input/path option.
+- Direct TLS verification with hostname, no proxy, cookies,
+  credentials, compression, redirects or retry. Fixed Accept
+  application/vnd.docker.distribution.manifest.v2+json and
+  Accept-Encoding identity. Accept HTTP 200 only. Reject duplicate
+  or ambiguous framing headers, transfer-encoding/content-length
+  conflicts, nondecimal/zero/oversize declared lengths, compressed
+  encoding, incomplete transfer or trailing unexpected bytes.
+  At most 65536 body bytes plus one refusal-detection byte; no
+  archive, layer, token endpoint or alternate registry request.
+- Existing fixed clean environment/null stdin/closed-nonstdio-FD
+  launcher pattern, nonroot hosted Ubuntu 24.04 x64 identity checks,
+  no checkout credentials retained. No model/disk staging, zstd,
+  cgroup mutation, provider process, host probe or privilege change.
+  Source checkout and diagnostic stdout are the only expected
+  retained run data. No raw manifest file, artifact, cache or upload.
+- Outer GNU timeout 30s plus at most 5s forced retirement; connect
+  at most 8s and absolute monotonic body/overall deadline 25s,
+  with remaining-time checks, finite socket reads, no unbounded
+  DNS fallback or second GET. Outer process timeout is an additional
+  bound, not independent provider containment. Reject unknown
+  deadline/EOF/framing and return a fixed reason without exceptions,
+  URLs, headers, raw body, digest or arbitrary metadata values.
+- Hash exact bytes before JSON; unchanged offline classifier
+  returns only its bounded category/count report. A fixed
+  HOLD code on failure. No parser or allowlist modification.
+  Matching raw pin plus category report resolves the historical
+  predicate only, not model/runtime qualification.
+- Offline CI must test the actual bounded adapter with injected
+  response objects and forbidden-network guards, redirect/status/
+  framing/length/deadline/hash refusal, exactly one request,
+  close/cleanup and output redaction. Actual network path only
+  under the separately approved manual workflow. No executable
+  adapter or workflow is added by this proposal.
+
+If the Nurse does not approve this separate route, do not retrieve.
+If a later authorized run fails, the diagnostic is spent; return
+the exact category and stop. A matching report permits narrow
+review of the existing descriptor rule, not automatic staging.
+Further artifact acquisition, verified installation, original
+provider containment, dispatch and terminal settlement each need
+their own review. No actual network or host action in R10a.

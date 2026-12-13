@@ -1151,7 +1151,9 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("OLLAMA / HERMES ADAPTER NOT CONNECTED", view)
         self.assertIn('SEND LOCKED // HOST NOT CONNECTED', view)
         self.assertIn('Accessible.name: "Scan local Ollama models, read-only"', view)
-        self.assertIn('Accessible.name: "Open Forest model selector"', view)
+        picker = (ROOT / "components/ForestModelPickerButton.qml").read_text()
+        self.assertIn("ForestModelPickerButton {", view)
+        self.assertIn('Accessible.name: "Open Forest model selector"', picker)
         self.assertNotIn("id: modelStrip", view)
         self.assertNotIn("id: nextModelButton", view)
         # Popups are bounded to the local chat panel even at the 340px stage.
@@ -1382,7 +1384,11 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("parent: root.statusHeaderOrder ? statusCubeHost", chrome)
         self.assertIn("id: liveIndicator", text)
         self.assertIn('root.selectedModelLoadState === "LOADED" ? "LOAD"', text)
-        self.assertIn("border.color: Colors.green", text)
+        card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()
+        self.assertIn("delegate: ForestModelInventoryCard {", text)
+        found = card.split('text: "FOUND"', 1)[0].rsplit("Rectangle {", 1)[-1]
+        self.assertIn("border.color: Colors.green", found)
+        self.assertIn("border.color: observedColor", card)
         # Header reflects only last explicit P0 model residency observation.
         self.assertIn("last Ollama residency scan, not active inference", text)
         self.assertIn('readonly property bool chatHostTrusted: false', text)

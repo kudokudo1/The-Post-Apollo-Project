@@ -1,0 +1,163 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import "../../../components" as Shared
+import "../../../services/forest/ForestPreferencePolicy.js" as Preferences
+import "../../../services/forest/ForestModelFormPolicy.js" as Forms
+
+// Presentation only. Use the one existing Forest preference owner/store.
+// No private settings file, inventory scan, model load or audio start here.
+Item {
+    id:root
+    property var observation:null
+    property bool observationCurrent:false
+    property var verifyObservation:null
+    property var trees:null
+    property double revision:-1
+    property string inventoryStatus:"NOT_CHECKED"
+    property var models:[]
+    property bool spokenReplies:false
+    property var allowedActions:[]
+    readonly property var checkedTrees:Preferences.normalizeTrees(trees)
+    readonly property var choice:checkedTrees?checkedTrees.CHERRY:null
+    readonly property bool ready:visible&&observationCurrent&&!!observation&&!!choice
+        &&Number.isSafeInteger(revision)&&revision>=0
+    readonly property var modelNames:inventoryStatus==="REACHABLE"&&Array.isArray(models)&&models.length<=512
+        ? models.filter(row=>row&&Forms.installed(inventoryStatus,models,row.name)).map(row=>row.name):[]
+    signal preferenceRequested(var observation,double revision,string action,var value)
+    function capture(){
+        if(!ready)return null;
+        return Object.freeze({observation:observation,revision:revision,tree:JSON.stringify(choice),
+            spoken:spokenReplies});
+    }
+    function request(c,action,value){
+        if(!c||!ready||c.observation!==observation||c.revision!==revision
+            ||c.tree!==JSON.stringify(choice)||c.spoken!==spokenReplies
+            ||allowedActions.indexOf(action)<0||typeof verifyObservation!=="function")return false;
+        let ok=false;
+        try{ok=verifyObservation(c.observation,c.revision,"CHERRY",action)===true;}catch(_){}
+        if(!ok||!ready||c.observation!==observation||c.revision!==revision
+            ||c.tree!==JSON.stringify(choice)||c.spoken!==spokenReplies)return false;
+        if(action==="FORM"){if(!Forms.validForm(value))return false;}
+        else if(action==="REASONING"){if(!Number.isInteger(value)||value<0||value>3)return false;}
+        else if(action==="SMALL"||action==="BIG"){
+            if(!Forms.installed(inventoryStatus,models,value))return false;
+        }else if(action==="SPOKEN_REPLIES"){if(typeof value!=="boolean")return false;}
+        else if(action==="SAVE"||action==="LOAD"){if(value!==null)return false;}
+        else return false;
+        preferenceRequested(c.observation,c.revision,action,value);return true;
+    }
+    Flickable {
+        id:scroll
+        anchors.fill:parent
+        contentWidth:width
+        contentHeight:settings.implicitHeight
+        clip:true
+        ColumnLayout {
+            id:settings
+            width:scroll.width
+            spacing:6
+            Shared.GohuText {
+                Layout.fillWidth:true
+                text:root.ready?"CHERRY // MODEL PREFERENCES":"SETTINGS OWNER OFFLINE"
+                color:root.ready?Shared.Colors.cyan:Shared.Colors.orange
+                wrapMode:Text.WordWrap
+            }
+            Repeater {
+                model:["SMALL","BIG"]
+                ColumnLayout {
+                    required property string modelData
+                    property var captured:null
+                    Layout.fillWidth:true
+                    Shared.GohuText {
+                        Layout.fillWidth:true
+                        text:parent.modelData+" // "+(root.choice?Forms.slotLabel(root.choice,parent.modelData.toLowerCase(),root.inventoryStatus,root.models):"HELD")
+                        color:Shared.Colors.cyan
+                        textFormat:Text.PlainText
+                        elide:Text.ElideRight
+                    }
+                    ComboBox {
+                        Layout.fillWidth:true
+                        model:root.modelNames
+                        currentIndex:-1
+                        enabled:root.ready&&root.allowedActions.indexOf(parent.modelData)>=0
+                        onPressedChanged:if(pressed)parent.captured=root.capture()
+                        onActivated:index=>{
+                            root.request(parent.captured,parent.modelData,root.modelNames[index]);
+                            parent.captured=null;currentIndex=-1;
+                        }
+                    }
+                }
+            }
+            Shared.GohuText {text:"MODEL FORM";color:Shared.Colors.magenta}
+            Flow {
+                Layout.fillWidth:true
+                spacing:4
+                Repeater {
+                    model:["SMALL","AUTO","BIG"]
+                    Shared.ActionButton {
+                        required property string modelData
+                        property var captured:null
+                        width:80;height:30
+                        label:modelData
+                        available:root.ready&&root.allowedActions.indexOf("FORM")>=0
+                        accentColor:root.choice&&root.choice.form===modelData?Shared.Colors.magenta:Shared.Colors.cyan
+                        onPressStateChanged:p=>{if(p)captured=root.capture();}
+                        onLeftClicked:{root.request(captured,"FORM",modelData);captured=null;}
+                    }
+                }
+            }
+            Shared.GohuText {text:"REASONING";color:Shared.Colors.magenta}
+            Flow {
+                Layout.fillWidth:true
+                spacing:4
+                Repeater {
+                    model:["NONE","LOW","MED","HIGH"]
+                    Shared.ActionButton {
+                        required property string modelData
+                        required property int index
+                        property var captured:null
+                        width:64;height:30
+                        label:modelData
+                        available:root.ready&&root.allowedActions.indexOf("REASONING")>=0
+                        accentColor:root.choice&&root.choice.reasoning===index?Shared.Colors.magenta:Shared.Colors.cyan
+                        onPressStateChanged:p=>{if(p)captured=root.capture();}
+                        onLeftClicked:{root.request(captured,"REASONING",index);captured=null;}
+                    }
+                }
+            }
+            Shared.ActionButton {
+                property var captured:null
+                Layout.fillWidth:true
+                Layout.preferredHeight:32
+                label:"SPOKEN REPLIES // "+(root.spokenReplies?"ON":"OFF")
+                accentColor:Shared.Colors.magenta
+                available:root.ready&&root.allowedActions.indexOf("SPOKEN_REPLIES")>=0
+                onPressStateChanged:p=>{if(p)captured=root.capture();}
+                onLeftClicked:{root.request(captured,"SPOKEN_REPLIES",!root.spokenReplies);captured=null;}
+            }
+            RowLayout {
+                Repeater {
+                    model:["LOAD","SAVE"]
+                    Shared.ActionButton {
+                        required property string modelData
+                        property var captured:null
+                        Layout.preferredWidth:80
+                        Layout.preferredHeight:30
+                        label:modelData
+                        accentColor:Shared.Colors.cyan
+                        available:root.ready&&root.allowedActions.indexOf(modelData)>=0
+                        onPressStateChanged:p=>{if(p)captured=root.capture();}
+                        onLeftClicked:{root.request(captured,modelData,null);captured=null;}
+                    }
+                }
+            }
+            Shared.GohuText {
+                Layout.fillWidth:true
+                text:"PREFERENCES ONLY // NO MODEL OR AUDIO ACTIVATION"
+                color:Shared.Colors.orange
+                wrapMode:Text.WordWrap
+            }
+        }
+    }
+}

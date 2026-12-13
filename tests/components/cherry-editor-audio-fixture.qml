@@ -152,7 +152,8 @@ ShellRoot {
                 check(cherry.request("MIC",leaseA,"CHAT") && !mount.lastAccepted
                     && !audioCoordinator.occupied,"independent verifier refuses gesture");
                 ownerPermitsAudio=true;
-                cherry.allowedActions=["MIC","READ","STOP_AUDIO","TALK","INSERT_TRANSCRIPT","SPEAK_REPLY"];
+                cherry.allowedActions=["MIC","READ","STOP_AUDIO","TALK","INSERT_TRANSCRIPT","SPEAK_REPLY",
+                    "REVIEW_TRANSCRIPT","EDIT_TRANSCRIPT","CLEAR_TRANSCRIPT"];
                 const actions=cherry.allowedActions;
                 cherry.allowedActions=[];
                 check(!mount.route(leaseA,"CHAT","MIC",cherry.currentText(),cherry.currentRevision())
@@ -161,11 +162,32 @@ ShellRoot {
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");
+                const originalReview=mount.reviewTranscript(stale);
+                check(!!originalReview && originalReview.text==="hello","exact reviewed text");
+                check(!mount.changeTranscript(stale,Object.freeze({text:"hello"}),"CLEAR_TRANSCRIPT",""),
+                    "copied review identity refused");
+                ownerPermitsAudio=false;
+                check(mount.reviewTranscript(stale)===null
+                    && !mount.changeTranscript(stale,originalReview,"EDIT_TRANSCRIPT","bad"),"owner refusal");
+                ownerPermitsAudio=true;
+                check(mount.changeTranscript(stale,originalReview,"EDIT_TRANSCRIPT","hello edited"),"edit reviewed transcript");
+                const editedReview=mount.reviewTranscript(stale);
+                check(!!editedReview && editedReview!==originalReview && editedReview.text==="hello edited"
+                    && !mount.changeTranscript(stale,originalReview,"CLEAR_TRANSCRIPT",""),"stale review cannot clear edit");
+                check(mount.changeTranscript(stale,editedReview,"CLEAR_TRANSCRIPT","")
+                    && mount.reviewTranscript(stale)===null && cherry.chatDraft==="chat: " && sends===0,
+                    "clear only reviewed transcript");
+                captureSpeech("hello");
+                const newReview=mount.reviewTranscript(stale);
+                check(!!newReview && newReview!==originalReview && newReview.text==="hello"
+                    && !mount.changeTranscript(stale,originalReview,"CLEAR_TRANSCRIPT",""),"same text new capture identity");
                 check(cherry.edit("new chat: "),"edit during review");
+                check(mount.reviewTranscript(stale)===null
+                    && !mount.changeTranscript(stale,newReview,"CLEAR_TRANSCRIPT",""),"stale draft cannot clear review");
                 check(!insert(stale) && audioCoordinator.reviewedText==="hello","stale capture retained");
                 const current=cherry.captureInput(10,10);
                 check(insert(current) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
-                check(!insert(current) && sends===0,"no duplicate or SEND");
+                check(!insert(current) && mount.reviewTranscript(cherry.captureInput(0,0))===null && sends===0,"no duplicate or SEND");
                 gesture("STOP_AUDIO");
                 check(!audioCoordinator.occupied,"manual lease retired");
                 const replyCapture=cherry.captureInput(0,0);

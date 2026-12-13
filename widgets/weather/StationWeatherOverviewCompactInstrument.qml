@@ -13,6 +13,11 @@ Rectangle {
     property var weatherService: null
     property real runtimeNowMs: Date.now()
     readonly property bool currentReady: Boolean(weatherService && weatherService.ready)
+    readonly property bool currentArtworkStale: Boolean(weatherService)
+        && WeatherDockPolicy.staleArtwork(weatherService.ready,
+            weatherService.errorText,
+            weatherService.lastUpdated ? weatherService.lastUpdated.getTime() : 0,
+            runtimeNowMs)
     readonly property bool airReady: Boolean(weatherService && weatherService.aqiReady)
     readonly property var hourlySamples: weatherService && weatherService.forecastReady
         && weatherService.hourlyForecast ? weatherService.hourlyForecast : []
@@ -229,6 +234,7 @@ Rectangle {
                         reading: panel.weatherService
                         cycle: panel.observationCycle
                         legacyMode: panel.currentArt
+                        stale: panel.currentArtworkStale
                     }
                 }
                 GohuText {

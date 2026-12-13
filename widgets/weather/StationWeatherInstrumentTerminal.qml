@@ -233,6 +233,7 @@ Rectangle {
                         reading: terminal.sky ? terminal.sky.weatherService : null
                         cycle: terminal.sky ? terminal.sky.skyCycle : null
                         legacyMode: terminal.sky ? terminal.sky.currentCelestialMode : "weather"
+                        stale: Boolean(terminal.sky && terminal.sky.currentArtworkStale)
                     }
                 }
                 SafeDropShadow {

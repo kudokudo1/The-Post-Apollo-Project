@@ -200,6 +200,13 @@ Rectangle {
 
     readonly property bool weatherReady: weatherService && weatherService.ready
     readonly property bool weatherLoading: weatherService && weatherService.loading
+    // The SKY keeps showing the last ready reading; dim its W1 artwork once
+    // that reading is past the dock's freshness window.
+    readonly property bool currentArtworkStale: Boolean(weatherService)
+        && WeatherDockPolicy.staleArtwork(weatherService.ready,
+            weatherService.errorText,
+            weatherService.lastUpdated ? weatherService.lastUpdated.getTime() : 0,
+            cycleClockMs)
     readonly property bool aqiReady: weatherService && weatherService.aqiReady
 
     readonly property real temperatureValue:
@@ -927,6 +934,7 @@ Rectangle {
                             reading: sky.weatherService
                             cycle: sky.skyCycle
                             legacyMode: sky.currentCelestialMode
+                            stale: sky.currentArtworkStale
                         }
 
                         SafeDropShadow {

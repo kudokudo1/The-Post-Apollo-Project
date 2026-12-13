@@ -13,16 +13,16 @@ test("cloud coverage selects all three compositions and absent coverage uses con
     assert.equal(select("CLOUDS / FOG",{weatherCode:122,cloudCover:-1}),"cloud-3");
     assert.equal(select("CLOUDS / FOG",{weatherCode:119,cloudCover:null}),"cloud-2");
 });
-test("sun UV bands and missing readings", () => {
+test("sun UV bands, with unmeasured UV drawn as the low-band stand-in", () => {
     for (const [uv, suffix] of [[0,"low"],[2,"low"],[3,"moderate"],[5,"moderate"],[6,"high"],[7,"high"],[8,"very-high"],[10,"very-high"],[11,"extreme"],[20,"extreme"]])
         assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"sun-uv-"+suffix);
     for (const uv of [null,undefined,"",-1,NaN,21])
-        assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"");
+        assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"sun-uv-low");
 });
-test("eight clear-night phases and legacy composite fallback", () => {
+test("eight clear-night phases, stars-only clear night and legacy composite fallback", () => {
     for (const moonPhase of ["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])
         assert.equal(select("SUNNY / CLEAR",{}, {solar:"night",moonPhase},"night-weather"),"moon-"+moonPhase);
-    assert.equal(select("SUNNY / CLEAR",{}, {solar:"night",moonPhase:"unknown"},"night-weather"),"");
+    assert.equal(select("SUNNY / CLEAR",{}, {solar:"night",moonPhase:"unknown"},"night-weather"),"night-stars");
     assert.equal(select("RAIN",{weatherCode:296},night,"night-weather"),"");
 });
 test("partly sunny moderate-UV artwork uses actual cloud coverage", () => {
@@ -210,10 +210,11 @@ test("dock and daily lunar phase slots use shared recovered artwork", () => {
     const dock = fs.readFileSync("modules/Weather.qml","utf8");
     const slot = dock.slice(dock.indexOf("id: weatherConditionSlot"),dock.indexOf("id: weatherReadout"));
     assert.match(slot,/WeatherCandidateArtwork\s*\{\s*id: dockCandidateArtwork/);
-    assert.match(slot,/conditionState: weatherDock\.weatherFresh \? weatherDock\.weatherState : null/);
+    assert.match(slot,/conditionState: weatherDock\.artworkState/);
     assert.match(slot,/reading: weatherDock\.weatherService/);
     assert.match(slot,/cycle: weatherDock\.skyCycle/);
-    assert.match(slot,/legacyMode: weatherDock\.celestialMode/);
+    assert.match(slot,/legacyMode: weatherDock\.artworkMode/);
+    assert.match(slot,/stale: weatherDock\.artworkStale/);
     assert.equal((slot.match(/visible: !dockCandidateArtwork\.available/g)||[]).length,2);
     const sky = fs.readFileSync("widgets/weather/StationSky.qml","utf8");
     assert.match(sky,/WeatherCandidateArtwork\s*\{\s*id: dailyMoonArtwork[\s\S]*?legacyMode: "moon"/);
@@ -236,7 +237,7 @@ test("known non-solar conditions remain recovered when astronomical data is miss
         assert.equal(select("WEATHER UNAVAILABLE",reading,{solar:"unknown"},"weather"),"");
     }
     assert.equal(select("PARTLY SUNNY",{cloudCover:40},{solar:"night",moonPhase:"unknown"},"night-weather"),"cloud-2");
-    assert.equal(select("SUNNY / CLEAR",{},{solar:"night",moonPhase:"unknown"},"night-weather"),"");
+    assert.equal(select("SUNNY / CLEAR",{},{solar:"night",moonPhase:"unknown"},"night-weather"),"night-stars");
     assert.equal(select("VERY HIGH UV 9",{weatherCode:119},{solar:"unknown"},"weather"),"");
 });
 test("daily representative cloud coverage reaches the artwork selector", () => {
@@ -333,4 +334,97 @@ test("menu native glow preserves RGB and never samples dark cloud interiors", ()
     assert.doesNotMatch(renderer,/safeSource: image\b/);
     const full=fs.readFileSync("widgets/weather/StationWeatherInstrumentTerminal.qml","utf8");
     assert.match(full,/requestedVisible: terminal.currentReady && !w1Artwork0.available/);
+});
+
+// Gaps 2-4: the W1 set displays for unmeasured UV, unknown lunar phase and
+// stale readings; only never-valid, unknown and warning states keep glyphs.
+const w1dir = "BUILD/assets/weather/w1-candidates/";
+test("unmeasured UV keeps W1 sun and partly-sunny art without inventing a UV value", () => {
+    for (const uv of [null,undefined,"",-1])
+        assert.equal(select("SUNNY / CLEAR",{uvIndex:uv},day,"sun"),"sun-uv-low");
+    for (const [cover,n] of [[20,1],[50,2],[80,3]])
+        assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:cover},day,"sun-cloud"),"live/partly-sunny-"+n+"-uv-low");
+    for (const cover of [-1,null,undefined,""])
+        assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:cover},day,"sun-cloud"),"live/partly-sunny-2-uv-low");
+    // A measured UV with missing cover keeps its existing legacy fallback.
+    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"");
+    // Sun art never leaks into night or twilight.
+    for (const solar of ["night","dawn","dusk","unknown"]) {
+        assert.equal(select("SUNNY / CLEAR",{uvIndex:-1},{solar,moonPhase:"unknown"},"sun"),"");
+        assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:50},{solar,moonPhase:"unknown"},"sun-cloud"),"");
+    }
+    for (const label of ["SUNNY / CLEAR","PARTLY SUNNY"]) {
+        const fg = policy.nightForeground({label},{uvIndex:-1,cloudCover:50},night,"night-weather");
+        assert.ok(!/sun/.test(fg),label+" "+fg);
+    }
+    for (const id of ["sun-uv-low","live/partly-sunny-1-uv-low","live/partly-sunny-2-uv-low","live/partly-sunny-3-uv-low"])
+        assert.ok(fs.existsSync(w1dir+id+".svg"),id);
+    // Dock variants still exist for the live partly-sunny low band.
+    for (const n of [1,2,3])
+        for (const prefix of ["dock/","dock/open/"])
+            assert.ok(fs.existsSync(w1dir+prefix+"live/partly-sunny-"+n+"-uv-low.svg"),prefix+n);
+    // Readouts still report unmeasured UV: the dock never classifies it as low.
+    const dock = {};
+    vm.runInNewContext(fs.readFileSync("services/weather/WeatherDockPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),dock);
+    const now = 1_800_000_000_000;
+    const state = dock.classify({ready:true,errorText:"",weatherTimeMs:now,nowMs:now,weatherCode:113,condition:"Sunny",uvIndex:-1});
+    assert.equal(state.label,"SUNNY / CLEAR");
+    assert.ok(!/UV/.test(JSON.stringify(state)));
+});
+test("clear night with unknown lunar phase draws stars only, never a moon", () => {
+    for (const moonPhase of ["unknown","",undefined,null,"blue"]) {
+        const cycle = {solar:"night",moonPhase};
+        assert.equal(select("SUNNY / CLEAR",{},cycle,"night-weather"),"night-stars");
+        assert.equal(policy.nightForeground({label:"SUNNY / CLEAR"},{},cycle,"night-weather"),"");
+    }
+    assert.equal(policy.CLEAR_NIGHT_STARS,"night-stars");
+    for (const moonPhase of ["new","full","waning-crescent"])
+        assert.equal(select("SUNNY / CLEAR",{},{solar:"night",moonPhase},"night-weather"),"moon-"+moonPhase);
+    assert.ok(fs.existsSync(w1dir+"night/stars.svg"));
+    assert.ok(!/moon/.test(fs.readFileSync(w1dir+"night/stars.svg","utf8")));
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.match(renderer,/readonly property bool clearNightStars: candidate === CandidatePolicy\.CLEAR_NIGHT_STARS/);
+    assert.match(renderer,/foregroundAsset: clearNightStars \? "night\/stars\.svg"/);
+    assert.match(renderer,/semanticAsset: clearNightStars \? ""/);
+    // The stars candidate never takes the dock-cloud path, and compositeNight
+    // stays off because nightForeground returns "" without a lunar phase.
+    const dockCloud = /^(cloud-[123]|rain-(light|moderate|heavy))$|^(live\/)?partly-sunny-/;
+    assert.ok(!dockCloud.test("night-stars"));
+    assert.match(renderer,/dockCloud: dockArtwork && \(\/\^\(cloud-\[123\]\|rain-\(light\|moderate\|heavy\)\)\$\/\.test\(candidate\) \|\| \/\^\(live\\\/\)\?partly-sunny-\/\.test\(candidate\)\)/);
+});
+test("stale readings keep dimmed last-known W1 art; never-valid readings do not", () => {
+    const dock = {};
+    vm.runInNewContext(fs.readFileSync("services/weather/WeatherDockPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),dock);
+    const t = 1_800_000_000_000, later = t + 3 * 3600000;
+    const stale = {ready:true,errorText:"",weatherTimeMs:t,nowMs:later,weatherCode:116,condition:"Partly cloudy",uvIndex:-1,windMph:5};
+    assert.equal(dock.classify(stale).label,"WEATHER UNAVAILABLE");
+    const known = dock.lastKnown(stale);
+    assert.equal(known.label,"PARTLY SUNNY");
+    assert.equal(policy.select(known,{uvIndex:-1,cloudCover:80},day,"sun-cloud"),"live/partly-sunny-3-uv-low");
+    const rain = dock.lastKnown({ready:true,weatherTimeMs:t,weatherCode:296,condition:"Light rain"});
+    assert.equal(policy.select(rain,{weatherCode:296},day,"weather"),"rain-light");
+    // Never valid: cold start, cleared location or hard error.
+    assert.equal(dock.lastKnown({ready:false,weatherTimeMs:t,weatherCode:116}),null);
+    assert.equal(dock.lastKnown({ready:true,weatherTimeMs:0,weatherCode:116}),null);
+    assert.equal(dock.lastKnown({ready:false,weatherTimeMs:0,errorText:"weather providers unavailable"}),null);
+    assert.equal(policy.select(null,{},day,"weather"),"");
+    assert.equal(dock.lastKnown({ready:true,weatherTimeMs:t,weatherCode:"",condition:"UNKNOWN"}),null);
+    // Stale dimming uses the dock freshness window.
+    assert.equal(dock.staleArtwork(true,"",t,t+60000),false);
+    assert.equal(dock.staleArtwork(true,"",t,later),true);
+    assert.equal(dock.staleArtwork(true,"parse failed",t,t),true);
+    assert.equal(dock.staleArtwork(false,"",t,later),false);
+
+    const renderer = fs.readFileSync("components/WeatherCandidateArtwork.qml","utf8");
+    assert.match(renderer,/property bool stale: false/);
+    assert.match(renderer,/opacity: stale \? staleOpacity : 1/);
+    const module = fs.readFileSync("modules/Weather.qml","utf8");
+    assert.match(module,/readonly property bool artworkStale: !weatherFresh && lastKnownState !== null/);
+    assert.match(module,/artworkState:\s*weatherFresh \? weatherState : lastKnownState/);
+    // The legacy glyph and readouts still follow the live classification.
+    assert.match(module,/text: weatherDock\.weatherState\.icon/);
+    assert.match(module,/visible: !dockCandidateArtwork\.available && weatherDock\.celestialMode === "weather"/);
+    assert.match(fs.readFileSync("widgets/weather/StationSky.qml","utf8"),/stale: sky\.currentArtworkStale/);
+    assert.match(fs.readFileSync("widgets/weather/StationWeatherInstrumentTerminal.qml","utf8"),/stale: Boolean\(terminal\.sky && terminal\.sky\.currentArtworkStale\)/);
+    assert.match(fs.readFileSync("widgets/weather/StationWeatherOverviewCompactInstrument.qml","utf8"),/stale: panel\.currentArtworkStale/);
 });

@@ -57,6 +57,26 @@ DockButton {
     readonly property string celestialMode:
         weatherFresh ? WeatherCyclePolicy.artworkFor(weatherState, skyCycle) : "weather"
 
+    // Stale but previously valid: the W1 artwork keeps the last known
+    // condition, dimmed. Text, color and the legacy glyph stay on
+    // weatherState, which still reports the reading as unavailable.
+    readonly property var lastKnownState: weatherFresh ? null
+        : WeatherDockPolicy.lastKnown({
+            "ready": weatherService ? weatherService.ready : false,
+            "weatherTimeMs": weatherTimeMs,
+            "weatherCode": weatherService ? weatherService.weatherCode : "",
+            "condition": weatherService ? weatherService.condition : "",
+            "windMph": weatherService ? weatherService.windMph : "",
+            "uvIndex": weatherService ? weatherService.uvIndex : -1
+        })
+    readonly property bool artworkStale: !weatherFresh && lastKnownState !== null
+    readonly property var artworkState:
+        weatherFresh ? weatherState : lastKnownState
+    readonly property string artworkMode:
+        weatherFresh ? celestialMode
+        : artworkStale ? WeatherCyclePolicy.artworkFor(lastKnownState, skyCycle)
+        : "weather"
+
     readonly property color weatherColor: {
         switch (weatherState.color) {
         case "red": return Colors.red;
@@ -221,10 +241,11 @@ DockButton {
                         anchors.centerIn: parent
                         width: 42
                         height: 42
-                        conditionState: weatherDock.weatherFresh ? weatherDock.weatherState : null
+                        conditionState: weatherDock.artworkState
                         reading: weatherDock.weatherService
                         cycle: weatherDock.skyCycle
-                        legacyMode: weatherDock.celestialMode
+                        legacyMode: weatherDock.artworkMode
+                        stale: weatherDock.artworkStale
                         dockArtwork: true
                         dockOpen: weatherDock.open
                     }

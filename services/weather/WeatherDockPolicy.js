@@ -107,3 +107,33 @@ function classify(reading) {
 
     return state("white", "?", "UNKNOWN CONDITION");
 }
+
+// Artwork-only: classify the last valid reading at its own timestamp so a
+// stale dock can keep drawing the last known condition, dimmed. Returns null
+// when no valid reading was ever received. Live readouts, colors and labels
+// must keep using classify(), which reports stale data as unavailable.
+function lastKnown(reading) {
+    const timestamp = Number(reading.weatherTimeMs);
+    if (reading.ready !== true || !isFinite(timestamp) || timestamp <= 0)
+        return null;
+    const known = classify({
+        "nowMs": timestamp,
+        "ready": true,
+        "errorText": "",
+        "weatherTimeMs": timestamp,
+        "weatherCode": reading.weatherCode,
+        "condition": reading.condition,
+        "windMph": reading.windMph,
+        "uvIndex": reading.uvIndex,
+        "aqiReady": false
+    });
+    return known.label === "UNKNOWN CONDITION" ? null : known;
+}
+
+// A ready reading the dock would no longer call fresh. Widget surfaces that
+// keep showing the last reading use this to dim its W1 artwork, with the
+// same freshness rule as the dock module.
+function staleArtwork(ready, errorText, weatherTimeMs, nowMs) {
+    return ready === true && (String(errorText || "").length > 0
+        || !fresh(weatherTimeMs, nowMs));
+}

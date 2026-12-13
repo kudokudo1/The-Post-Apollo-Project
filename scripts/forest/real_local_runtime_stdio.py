@@ -23,7 +23,8 @@ from first_light_delivery import RealLocalRequestBridge
 INPUT_CAP = 32768
 OUTPUT_CAP = 100000
 TOTAL_CAP = 512000
-ACTIONS = 256
+# Match the paced parent command ceiling. Byte and lifetime caps remain.
+ACTIONS = 1024
 LIFETIME = 180
 FRAME_SECONDS = 5
 MAX_EPOCH = 2**53 - 1

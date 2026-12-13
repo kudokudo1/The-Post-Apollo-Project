@@ -2,6 +2,9 @@ import QtQuick
 import Quickshell
 import "./widgets" as Widgets
 import "./services/forest" as Runtime
+import "./widgets/forest/ui2/ConversationViewLease.js" as Lease
+import "./widgets/forest/ui2/SharedConversationProjection.js" as Projection
+import "./widgets/ForestLocalRequestOwner.js" as Request
 
 // Hosted control-only interface witness. No real provider or native admission.
 ShellRoot {
@@ -93,6 +96,47 @@ ShellRoot {
         onFault: test.check(false,"actual held child fault")
     }
     Widgets.ForestW { id: forest; menuOpen: true }
+    // Separate held owner witness; no second ForestW, no provider or audio.
+    function verifySharedOwner() {
+        const b={ownerId:"fixture-owner",sessionId:"fixture-session",treeKey:"cherry",revision:1,model:"fixture:local"};
+        const guard=Lease.createViewLeaseGuard(b);
+        const first=guard.subscribe({},b,true), second=guard.subscribe({},b,true);
+        const lease=guard.acquireInput(first,b);
+        const projection=Projection.createProjection();
+        const owner=Request.createLocalRequestOwner();
+        let submits=0, attaches=0, stops=0, withdrawals=0;
+        const correlation={token:"held-control"};
+        const host={
+            observe:function(e){return true;},
+            submit:function(model,prompt,e){submits++;return {accepted:true,correlation:correlation};},
+            attach:function(c){attaches++;return c===correlation && projection.snapshot().rows.length===1;},
+            stop:function(c){stops++;return c===correlation;},
+            withdraw:function(c){withdrawals++;return true;}
+        };
+        test.check(first && second && lease && guard.permitsInput(lease,b),"QML guard initial identity");
+        test.check(owner.observe(host,1,b.model,projection),"shared original observe");
+        test.check(owner.submit(b.model,"held exact draft",1),"shared original attach");
+        test.check(submits===1 && attaches===1,"shared original ACK once");
+        const next=guard.transferInput(lease,second,b);
+        test.check(next && !guard.permitsInput(lease,b) && guard.permitsInput(next,b),"QML exclusive transfer");
+        test.check(guard.detach(first) && !guard.detach(first),"QML stale detach");
+        test.check(withdrawals===0 && owner.state().canStop && !owner.state().canSubmit,"detach preserves original operation");
+        const copy=projection.snapshot();
+        test.check(copy.rows.length===1 && copy.rows[0].body==="held exact draft","shared exact draft projection");
+        copy.rows[0].body="foreign";
+        test.check(projection.snapshot().rows[0].body==="held exact draft","projection read copy");
+        test.check(owner.stop() && stops===1,"original STOP after transfer");
+        test.check(owner.receive(1,correlation,{sequence:1,status:"UNKNOWN_HOLD",text:"",
+            local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}),"original held terminal");
+        test.check(projection.snapshot().state.terminal && !owner.state().canSubmit,"no rearm from terminal");
+        const b2=Object.assign({},b,{revision:2});
+        // Pure guard compatibility only; this is not a commit or settlement grant.
+        test.check(guard.advanceRevision(b,b2,[second]),"QML revision rebind");
+        test.check(!guard.permitsInput(next,b2) && guard.permitsObservation(second,b2),"QML revision invalidates lease");
+        owner.withdraw(); guard.close();
+        test.check(withdrawals===1 && projection.snapshot().rows.length===0,"explicit owner withdrawal");
+        if(!test.failed) console.info("FOREST_SHARED_OWNER_HELD_PASS");
+    }
     Timer {
         interval: 250
         running: true
@@ -106,6 +150,7 @@ ShellRoot {
             if (test.failed) { stop(); Qt.quit(); return; }
             switch (test.phase) {
             case 0:
+                test.verifySharedOwner();
                 test.check(!send.enabledAction && !forest.chatHostTrusted,"default held");
                 forest.modelPopupOpen = true;
                 test.phase++;

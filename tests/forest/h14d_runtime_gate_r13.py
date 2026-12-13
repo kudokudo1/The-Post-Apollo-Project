@@ -327,7 +327,7 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
             require(now < child.stop_ns and not cancelled.is_set(),
                     "R13_STOP_REQUESTED")
             ready, _, _ = select.select([child.pidfd], [], [],
-                                        min(0.25, (child.stop_ns - now) / 1e9))
+                                        min(0.5, (child.stop_ns - now) / 1e9))
             if ready:
                 require(child.reap(child.final_ns) == 0, "R13_CHILD_FAILED")
                 # Original direct child terminal is observed before final

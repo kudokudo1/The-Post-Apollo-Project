@@ -15,6 +15,8 @@ Scope {
     property var lockedSpeech: null
     property string mode: ""
     property string reviewedText: ""
+    // Identity changes with reviewed content; copying text is not custody.
+    readonly property var reviewRef: reviewedText ? Object.freeze({text:reviewedText}) : null
     property int captureEpoch: -1
     property bool revoked: false
     property bool blocked: false
@@ -105,6 +107,23 @@ Scope {
         else if (applied!==true && applied!==false
                 && owner===candidateOwner && lease===candidateLease) blocked=true;
         return applied===true;
+    }
+    function reviewSnapshot(candidateOwner,candidateLease,authorized) {
+        if (authorized!==true || !current(candidateOwner,candidateLease)
+                || mode!=="TRANSCRIBE" || lockedInput.busy || !reviewRef) return null;
+        return reviewRef;
+    }
+    function changeReviewed(candidateOwner,candidateLease,ref,action,text,authorized) {
+        const exact=reviewSnapshot(candidateOwner,candidateLease,authorized);
+        if (!exact || ref!==exact) return false;
+        if (action==="CLEAR_TRANSCRIPT") {
+            reviewedText="";
+            return true;
+        }
+        if (action!=="EDIT_TRANSCRIPT" || typeof text!=="string" || !text.trim()
+                || text.length>4096 || text.indexOf("\u0000")>=0) return false;
+        reviewedText=text;
+        return true;
     }
     function edit(candidateOwner,candidateLease,text,authorized) {
         if (authorized!==true || !current(candidateOwner,candidateLease) || mode!=="TRANSCRIBE"

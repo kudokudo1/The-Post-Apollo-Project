@@ -1,0 +1,105 @@
+import QtQuick
+import QtQuick.Window
+import Quickshell
+import "widgets/forest/ui2" as UI
+
+// Actual compact panel and actual recipient adapter. The endpoint is a
+// deterministic held fixture, not ForestW storage or a provider.
+ShellRoot {
+    id: fixture
+    property bool failed:false
+    property bool hostAllowed:true
+    property int writes:0
+    property int loads:0
+    property int saves:0
+    property var trees: ({
+        CHERRY:{small:"",big:"",form:"AUTO",reasoning:0},
+        MAPLE:{small:"",big:"",form:"AUTO",reasoning:3},
+        BRISTLECONE_PINE:{small:"",big:"",form:"AUTO",reasoning:0},
+        CEDAR:{small:"",big:"",form:"AUTO",reasoning:0},
+        MACINTOSH:{small:"",big:"",form:"AUTO",reasoning:0}
+    })
+    function check(ok,msg) {
+        if(!ok){failed=true;console.error("CHERRY_PREFERENCE_BINDING_FAIL "+msg);}
+    }
+    function snapshot(revision,actions) {
+        return Object.freeze({revision:revision,trees:JSON.parse(JSON.stringify(trees)),
+            inventoryStatus:"REACHABLE",models:[{name:"fixture:model"}],actions:actions});
+    }
+    QtObject {
+        id: endpoint
+        property var cherryPreferenceObservation:null
+        function verifyCherryPreference(obs,revision,tree,action,verify) {
+            return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
+                && tree==="CHERRY" && obs.actions.indexOf(action)>=0
+                && verify(obs,revision,tree,action)===true;
+        }
+        function requestCherryPreference(obs,revision,action,value,verify) {
+            if(!verifyCherryPreference(obs,revision,"CHERRY",action,verify))return false;
+            if(action==="LOAD" && value===null) {
+                fixture.loads++;
+                cherryPreferenceObservation=fixture.snapshot(2,["FORM","REASONING","SMALL"]);
+                return true;
+            }
+            if(action==="FORM" && value==="BIG") {
+                const next=JSON.parse(JSON.stringify(fixture.trees));
+                next.CHERRY.form=value;fixture.trees=next;fixture.writes++;
+                cherryPreferenceObservation=fixture.snapshot(2,["FORM","SAVE"]);
+                return true;
+            }
+            if(action==="SAVE" && value===null) {
+                fixture.saves++;
+                cherryPreferenceObservation=null;
+                return true;
+            }
+            return false;
+        }
+    }
+    Window {
+        width:540;height:440;visible:true
+        UI.CherryCompactSurface {id:compact;anchors.fill:parent}
+    }
+    UI.CherryPreferenceBinding {
+        id:mount
+        owner:endpoint
+        surfaceView:compact
+        hostActive:fixture.hostAllowed
+        verifyRecipient:(o,v)=>o===endpoint&&v===compact&&fixture.hostAllowed
+    }
+    Timer {
+        interval:200;running:true;repeat:false
+        onTriggered:{
+            endpoint.cherryPreferenceObservation=fixture.snapshot(0,["LOAD"]);
+            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.capture(),"outside settings held");
+            fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"actual settings observed");
+            const unloaded=compact.settingsPanel.capture();
+            fixture.check(!compact.settingsPanel.request(unloaded,"FORM","BIG"),"unloaded edit refused");
+            fixture.check(compact.settingsPanel.request(unloaded,"LOAD",null)&&fixture.loads===1,"explicit load routed");
+            const before=compact.settingsPanel.capture();
+            fixture.check(before&&before.revision===2&&!mount.request(unloaded.observation,0,"LOAD",null),"old ticket refused");
+            fixture.check(compact.selectSurface("CHAT")&&!compact.settingsObservation,"leave retires recipient");
+            fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"re-entry obtains fresh ticket");
+            const after=compact.settingsPanel.capture();
+            fixture.check(after&&after.observation!==before.observation
+                && !mount.request(before.observation,2,"FORM","BIG"),"same owner snapshot cannot replay old recipient");
+            fixture.check(compact.settingsPanel.request(after,"FORM","BIG")&&fixture.writes===1
+                && compact.settingsPanel.choice.form==="BIG"&&fixture.trees.MAPLE.reasoning===3,"shared edit reflected without save");
+            fixture.check(fixture.saves===0&&!mount.request(after.observation,2,"FORM","BIG"),"no autosave and stale edit refused");
+            const dirty=compact.settingsPanel.capture();
+            fixture.hostAllowed=false;
+            fixture.check(!compact.settingsPanel.ready&&!mount.request(dirty.observation,2,"SAVE",null),"host revocation retires recipient");
+            fixture.hostAllowed=true;
+            const fresh=compact.settingsPanel.capture();
+            fixture.check(fresh&&fresh.observation!==dirty.observation,"fresh scope after revocation");
+            fixture.check(compact.settingsPanel.request(fresh,"SAVE",null)&&fixture.saves===1
+                && !compact.settingsPanel.ready,"explicit save and busy observation retirement");
+            endpoint.cherryPreferenceObservation=fixture.snapshot(3,["FORM","SPOKEN_REPLIES"]);
+            fixture.check(compact.settingsPanel.ready&&!compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true)
+                && !compact.inputReady&&compact.allowedActions.length===0,"no audio grant");
+            compact.visible=false;
+            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.ready,"hidden recipient retired");
+            if(!fixture.failed)console.info("CHERRY_PREFERENCE_BINDING_PASS");
+            Qt.quit();
+        }
+    }
+}

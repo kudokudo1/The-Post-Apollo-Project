@@ -146,6 +146,24 @@ ShellRoot {
                     {sequence:2,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",
                      provisional:false,native_admitted:false}),"original terminal accepted");
                 test.check(statusLabel && statusLabel.text === "LOCAL // LOCAL TURN ABORTED // PROVIDER STATE UNKNOWN", "actual local abort label");
+                controlHost.ready = false;
+                test.phase = 31;
+                break;
+            case 31:
+                const retained = test.find(loader.item,"forestRealLocalFeed");
+                const retainedStatus = test.find(loader.item,"forestRealLocalStatus");
+                test.check(loader.active && retained && retained.messages.length === 1
+                    && retained.messages[0].body === test.draft && retainedStatus
+                    && retainedStatus.text === "LOCAL // LOCAL TURN ABORTED // PROVIDER STATE UNKNOWN",
+                    "transport readiness loss preserves terminal view");
+                test.check(!send.enabledAction && controlHost.withdrawals === 0,
+                    "transport readiness loss does not rearm or withdraw");
+                controlHost.ready = true;
+                test.phase = 32;
+                break;
+            case 32:
+                test.check(loader.active && !send.enabledAction && controlHost.withdrawals === 0,
+                    "readiness recovery cannot rearm used original");
                 forest.menuOpen = false;
                 test.phase = 4;
                 break;

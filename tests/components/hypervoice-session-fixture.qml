@@ -233,6 +233,41 @@ ShellRoot {
                 check(session.phase==="PAUSED" && !input.busy && !player.busy && player.reads===silentReads,"silent reply without successor admission");
                 session.control("END",true);
                 check(!session.active,"silent session retirement");
+                // A held owner can revoke independently of a stale view.
+                // Revalidate immediately before every effect, including
+                // automatic listening after playback.
+                let permittedEffect=false;
+                const verify=function(type,token,s,t) {
+                    return permittedEffect && s==="forest" && t==="CHERRY";
+                };
+                const startEpoch=input.epoch, startSends=sends, startReads=player.reads, startCancels=cancels;
+                check(!binding.begin(ownerA,leaseA,"forest","CHERRY",true,verify)
+                    && !binding.occupied && input.epoch===startEpoch,"no initial capture without current authority");
+                permittedEffect=true;
+                check(binding.begin(ownerA,leaseA,"forest","CHERRY",true,verify),"verified capture");
+                permittedEffect=false;
+                broker.partial(input.epoch,"do not submit"); broker.finished(input.epoch); broker.retired(input.epoch);
+                check(!binding.occupied && sends===startSends && cancels===startCancels,"revoked before submit: no dispatch or cancel");
+                permittedEffect=true;
+                check(binding.begin(ownerA,leaseA,"forest","CHERRY",true,verify),"verified turn");
+                transcript();
+                const guardedTurn=fixture.request;
+                const guardedCorr=Object.freeze({token:"guarded-original"});
+                check(binding.accept(ownerA,{type:"TURN_ACCEPTED",token:guardedTurn.token,session:guardedTurn.session,tree:guardedTurn.tree,correlation:guardedCorr}),"retain original");
+                permittedEffect=false;
+                check(binding.accept(ownerA,{type:"TURN_RESULT",token:guardedTurn.token,session:guardedTurn.session,tree:guardedTurn.tree,correlation:guardedCorr,
+                    settled:true,outcome:"COMMITTED",text:"not for stale view",nextTurnAllowed:true})
+                    && !binding.occupied && player.reads===startReads && cancels===startCancels,"original settled but revoked playback suppressed");
+                permittedEffect=true;
+                check(binding.begin(ownerA,leaseA,"forest","CHERRY",true,verify),"verified playback turn");
+                transcript(); committed(true);
+                const beforeRearm=input.epoch;
+                permittedEffect=false;
+                player.complete();
+                check(session.phase==="CLOSING" && input.epoch===beforeRearm && !input.busy,"revoked before automatic listening");
+                player.retire(true);
+                check(!binding.occupied && cancels===startCancels && sends===startSends+2
+                    && player.reads===startReads+1,"cleanup permitted after revoke");
                 check(session.start("forest","cherry",true),"restart");
                 check(!manual.acquire(ownerA,leaseA,"READ",true),"talk exclusive");
                 transcript(); committed(true);

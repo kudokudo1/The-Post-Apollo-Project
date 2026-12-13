@@ -7,6 +7,7 @@ on:
       - 'services/speech/HyperVoiceInteraction.js'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
       - 'widgets/forest/ui2/CherryHistoryPanel.qml'
+      - 'widgets/forest/ui2/CherryTranscriptReview.qml'
       - 'widgets/forest/ui2/CherrySettingsPanel.qml'
       - 'services/forest/ForestPreferencePolicy.js'
       - 'services/forest/ForestModelFormPolicy.js'
@@ -51,7 +52,7 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/components" "$config/services/speech" "$config/services/forest"
-          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryHistoryPanel.qml,CherrySettingsPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
+          cp widgets/forest/ui2/{CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryTranscriptReview.qml,CherrySettingsPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
           cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
           cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"

@@ -27,6 +27,7 @@ ShellRoot {
     property int sends: 0
     property var fixtureReply: Object.freeze({id:"synthetic-held-reply"})
     property bool replyAuthorized: false
+    onOwnerPermitsAudioChanged: mount.notifyReviewAuthorityChanged(owner)
     QtObject {
         id: broker
         property bool ready: true
@@ -67,13 +68,33 @@ ShellRoot {
         surfaceView: cherry
     }
     Window {
-        width: 480; height: 340; visible: true
+        width: 840; height: 440; visible: true
         UI.CherryCompactSurface {
             id: cherry
-            anchors.fill: parent
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: reviewPanel.left }
             inputReady: fixture.granted
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
+        }
+        // Actual UI Doctor component, mounted alongside the actual editor
+        // in this held witness. The desktop layout remains UI-owned.
+        UI.CherryTranscriptReview {
+            id: reviewPanel
+            anchors { right: parent.right; top: parent.top }
+            width: 300
+            height: implicitHeight
+            granted: mount.bound && cherry.inputReady
+            visible: cherry.visible && ["CHAT","VOICE"].includes(cherry.surface)
+            allowedActions: cherry.allowedActions
+            reviewGeneration: mount.reviewGeneration
+            captureProvider: function() {
+                const end=cherry.currentText().length;
+                return cherry.captureInput(end,end);
+            }
+            captureVerifier: function(c) { return mount.verifyReviewCapture(c); }
+            reviewer: function(c) { return mount.reviewTranscript(c); }
+            changer: function(c,ref,action,text) { return mount.changeTranscript(c,ref,action,text); }
+            inserter: function(c,ref) { return mount.insert(c,ref); }
         }
     }
     function valid(lease,surface,revision) {
@@ -162,18 +183,19 @@ ShellRoot {
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");
                 const originalReview=mount.reviewTranscript(stale);
-                check(!!originalReview && originalReview.text==="hello","exact reviewed text");
+                check(!!originalReview && originalReview.text==="hello" && reviewPanel.ready
+                    && reviewPanel.reference===originalReview && reviewPanel.reviewedText==="hello","actual panel shows exact review");
                 check(!mount.changeTranscript(stale,Object.freeze({text:"hello"}),"CLEAR_TRANSCRIPT",""),
                     "copied review identity refused");
                 ownerPermitsAudio=false;
-                check(mount.reviewTranscript(stale)===null
-                    && !mount.changeTranscript(stale,originalReview,"EDIT_TRANSCRIPT","bad"),"owner refusal");
+                check(mount.reviewTranscript(stale)===null && !reviewPanel.ready && !reviewPanel.reviewedText
+                    && !mount.changeTranscript(stale,originalReview,"EDIT_TRANSCRIPT","bad"),"owner refusal clears visible review");
                 ownerPermitsAudio=true;
-                check(mount.changeTranscript(stale,originalReview,"EDIT_TRANSCRIPT","hello edited"),"edit reviewed transcript");
+                check(reviewPanel.ready && reviewPanel.perform("EDIT_TRANSCRIPT",stale,originalReview,"hello edited"),"actual panel edits review");
                 const editedReview=mount.reviewTranscript(stale);
                 check(!!editedReview && editedReview!==originalReview && editedReview.text==="hello edited"
                     && !mount.changeTranscript(stale,originalReview,"CLEAR_TRANSCRIPT",""),"stale review cannot clear edit");
-                check(mount.changeTranscript(stale,editedReview,"CLEAR_TRANSCRIPT","")
+                check(reviewPanel.perform("CLEAR_TRANSCRIPT",stale,editedReview,"") && !reviewPanel.ready
                     && mount.reviewTranscript(stale)===null && cherry.chatDraft==="chat: " && sends===0,
                     "clear only reviewed transcript");
                 captureSpeech("hello");
@@ -191,7 +213,9 @@ ShellRoot {
                 check(!insert(current,originalReview) && !insert(current,editedReview)
                     && !insert(current,Object.freeze({text:"hello"}))
                     && !mount.insert(current),"old copied or missing review cannot insert");
-                check(insert(current,newReview) && cherry.chatDraft==="new chat: hello","actual CHAT insertion");
+                check(reviewPanel.ready && reviewPanel.reference===newReview
+                    && reviewPanel.perform("INSERT_TRANSCRIPT",current,newReview,"hello")
+                    && !reviewPanel.ready && cherry.chatDraft==="new chat: hello","actual panel CHAT insertion");
                 check(!insert(current) && mount.reviewTranscript(cherry.captureInput(0,0))===null && sends===0,"no duplicate or SEND");
                 gesture("STOP_AUDIO");
                 check(!audioCoordinator.occupied,"manual lease retired");
@@ -214,7 +238,8 @@ ShellRoot {
                 check(cherry.edit("say: "),"VOICE editor");
                 captureSpeech("read me");
                 const voiceCapture=cherry.captureInput(5,5);
-                check(insert(voiceCapture) && cherry.voiceDraft==="say: read me","actual VOICE insertion");
+                check(reviewPanel.ready && reviewPanel.perform("INSERT_TRANSCRIPT",voiceCapture,reviewPanel.reference,"read me")
+                    && !reviewPanel.ready && cherry.voiceDraft==="say: read me","actual panel VOICE insertion");
                 check(cherry.edit("say exactly this"),"review edit");
                 gesture("READ");
                 check(player.lastRead==="say exactly this" && sends===0,"read exact editor text only");

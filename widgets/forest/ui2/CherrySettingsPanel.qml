@@ -11,6 +11,9 @@ import "../../../services/forest/ForestModelFormPolicy.js" as Forms
 Item {
     id:root
     property bool coffeeExpanded:false
+    // Optional visual mount only. Preference custody remains in this panel.
+    property Item reasoningRailHost:null
+    signal reasoningSettingsRequested()
     property double presentationEpoch:0
     property var observation:null
     property bool observationCurrent:false
@@ -183,32 +186,16 @@ Item {
                     function onVisibleChanged(){formRow.invalidateGestures();}
                 }
             }
-            Shared.GohuText {text:"REASONING";color:Shared.Colors.magenta}
-            ForestWidgets.ForestReasoningRail {
-                id:coffeeRail
-                objectName:"cherryReasoningRail"
+            Shared.GohuText {
+                visible:!root.reasoningRailHost
+                text:"REASONING";color:Shared.Colors.magenta
+            }
+            Item {
+                id:internalReasoningHost
+                visible:!root.reasoningRailHost
                 Layout.alignment:Qt.AlignRight
                 Layout.preferredWidth:46
                 Layout.preferredHeight:220
-                menuOpen:root.visible
-                reasoningRailExpanded:root.coffeeExpanded
-                selectionEnabled:root.ready&&root.allowedActions.indexOf("REASONING")>=0
-                selectedReasoningStep:root.choice?root.choice.reasoning:0
-                interactionMode:"preview-release"
-                onExpandedRequested:expanded=>root.coffeeExpanded=expanded
-                onChooseTreeReasoningStep:step=>root.request(root.capture(),"REASONING",step)
-                Connections {
-                    target:root
-                    function onObservationChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onObservationCurrentChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onRevisionChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onPresentationEpochChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onTreesChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onSpokenRepliesChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onAllowedActionsChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onVerifyObservationChanged(){coffeeRail.invalidateReasoningGesture();}
-                    function onVisibleChanged(){coffeeRail.invalidateReasoningGesture();}
-                }
             }
             Shared.ActionButton {
                 property var captured:null
@@ -274,6 +261,37 @@ Item {
                 color:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
+        }
+    }
+    ForestWidgets.ForestReasoningRail {
+        id:coffeeRail
+        objectName:"cherryReasoningRail"
+        parent:root.reasoningRailHost || internalReasoningHost
+        anchors.fill:parent
+        menuOpen:root.reasoningRailHost ? root.reasoningRailHost.visible : root.visible
+        reasoningRailExpanded:root.coffeeExpanded
+        selectionEnabled:root.ready&&root.allowedActions.indexOf("REASONING")>=0
+        selectedReasoningStep:root.choice?root.choice.reasoning:0
+        interactionMode:"preview-release"
+        onExpandedRequested:expanded=>{
+            if(expanded&&!root.visible){
+                root.reasoningSettingsRequested();
+                if(!root.visible)return;
+            }
+            root.coffeeExpanded=expanded;
+        }
+        onChooseTreeReasoningStep:step=>root.request(root.capture(),"REASONING",step)
+        Connections {
+            target:root
+            function onObservationChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onObservationCurrentChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onRevisionChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onPresentationEpochChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onTreesChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onSpokenRepliesChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onAllowedActionsChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onVerifyObservationChanged(){coffeeRail.invalidateReasoningGesture();}
+            function onVisibleChanged(){coffeeRail.invalidateReasoningGesture();}
         }
     }
 }

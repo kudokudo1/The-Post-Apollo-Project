@@ -71,6 +71,64 @@ class RealStdioTests(unittest.TestCase):
         self.assertFalse(worker.attached)
         self.assertIsNone(worker.observed_epoch)
 
+    def test_pending_cancel_fences_late_acceptance_and_closes_on_owner(self):
+        # Control-path unit witness; no native provider or admission.
+        import threading
+        from unittest.mock import Mock
+        from concurrent.futures import ThreadPoolExecutor
+        from real_local_runtime_stdio import Worker
+        worker = Worker.__new__(Worker)
+        worker.pool = ThreadPoolExecutor(max_workers=1)
+        worker.bridge = Mock()
+        worker.kind = worker.pending = worker.submit_epoch = None
+        worker.observed_epoch = 3
+        worker.attached = worker.closed = worker.cancel_requested = False
+        entered, release = threading.Event(), threading.Event()
+        threads = []
+        def submit(*args):
+            threads.append(threading.current_thread())
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test deadline")
+            return {"accepted": True, "correlation": {"token": "a" * 32}}
+        def close():
+            threads.append(threading.current_thread())
+            return "UNKNOWN_HOLD"
+        worker.bridge.submit.side_effect = submit
+        worker.bridge.close.side_effect = close
+        try:
+            self.assertEqual(worker.command("SUBMIT_BEGIN", dict(
+                epoch=2, model=MODEL, prompt=PROMPT)), "REFUSED")
+            self.assertEqual(worker.command("SUBMIT_BEGIN", dict(
+                epoch=3, model=MODEL, prompt=PROMPT)), "PENDING")
+            self.assertTrue(entered.wait(2))
+            self.assertEqual(worker.command("SUBMIT_CANCEL", {"epoch": 2}), "REFUSED")
+            self.assertEqual(worker.command("SUBMIT_CANCEL", {"epoch": 3}), "CANCEL_REQUESTED")
+            self.assertEqual(worker.command("SUBMIT_POLL", {}), "PENDING")
+            self.assertEqual(worker.command("ATTACH", {"correlation": {"token": "a" * 32}}), "PENDING")
+            worker.bridge.attach.assert_not_called()
+            worker.bridge.advance.assert_not_called()
+            release.set()
+            worker.pending.result(timeout=3)
+            self.assertEqual(worker.command("SUBMIT_POLL", {}), "PENDING")
+            worker.pending.result(timeout=3)
+            self.assertEqual(worker.command("SUBMIT_POLL", {}), "UNKNOWN_HOLD")
+            self.assertTrue(worker.closed)
+            self.assertEqual(len(threads), 2)
+            self.assertIs(threads[0], threads[1])
+            self.assertIsNot(threads[0], threading.current_thread())
+            worker.bridge.close.assert_called_once()
+        finally:
+            release.set()
+            worker.pool.shutdown(wait=True)
+
+    def test_cancel_frame_requires_exact_positive_epoch(self):
+        self.assertEqual(decode(frame(1, "SUBMIT_CANCEL", {"epoch": 3}), 1),
+                         ("SUBMIT_CANCEL", {"epoch": 3}))
+        for data in ({}, {"epoch": True}, {"epoch": 0}, {"epoch": 3, "extra": 1}):
+            with self.assertRaises(Refusal):
+                decode(frame(1, "SUBMIT_CANCEL", data), 1)
+
     def launch(self, home, *args):
         return subprocess.Popen([sys.executable,"-I","-B","-u",
             str(SCRIPTS/"real_local_runtime_stdio.py"),*args],

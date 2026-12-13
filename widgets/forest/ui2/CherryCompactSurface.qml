@@ -279,15 +279,14 @@ Item {
                 color:Shared.Colors.magenta
                 font.pixelSize:16
             }
-            Shared.ForestModelPickerButton {
-                objectName:"cherryModelPickerButton"
+            // The original model button sits inside the chat composer.
+            // When SETTINGS is open, retain that same instance as its return control.
+            Item {
+                id:settingsPickerHost
                 Layout.alignment:Qt.AlignRight
                 Layout.preferredWidth:39
                 Layout.preferredHeight:32
-                visible:root.surface==="CHAT"||root.surface==="SETTINGS"
-                open:root.surface==="SETTINGS"
-                Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
-                onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                visible:root.surface==="SETTINGS"
             }
             SharedConversationClient {
                 id:conversation
@@ -363,10 +362,23 @@ Item {
                         if(!root.edit(text))text=root.currentText();
                     }
                 }
+                Shared.ForestModelPickerButton {
+                    id:cherryModelPicker
+                    objectName:"cherryModelPickerButton"
+                    parent:root.surface==="SETTINGS"?settingsPickerHost:draftField
+                    anchors.right:parent.right
+                    anchors.rightMargin:root.surface==="SETTINGS"?0:4
+                    anchors.bottom:parent.bottom
+                    anchors.bottomMargin:root.surface==="SETTINGS"?0:4
+                    visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+                    open:root.surface==="SETTINGS"
+                    Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
+                    onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                }
                 Shared.VoiceToTextButton {
                     id:cherryComposerMic
                     objectName:"cherryComposerMic"
-                    anchors.right:parent.right
+                    anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
                     anchors.rightMargin:4
                     anchors.bottom:parent.bottom
                     anchors.bottomMargin:4

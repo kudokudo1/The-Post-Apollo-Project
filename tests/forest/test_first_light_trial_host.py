@@ -1,6 +1,9 @@
 """Actual FL3 owner host with disposable transports; no installed model."""
 import hashlib
 import json
+import os
+import socket
+import struct
 import sqlite3
 import subprocess
 import tempfile
@@ -67,6 +70,120 @@ class FirstLightHostTests(unittest.TestCase):
             self.assertIsNone(host._db)
             self.assertEqual(host.phase, "IDLE")
             self.assertEqual(host.close(), "UNKNOWN_HOLD")
+
+    def test_hosted_channel_rejects_untrusted_parent_and_fake_admission(self):
+        left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with left, right:
+            for endpoint in (left, right):
+                endpoint.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+            with self.assertRaises(fl.FirstLightRefusal):
+                fl.HostedOriginalAdmission(control=left, original_token="a"*32,
+                    owner_deadline_ns=fl.time.monotonic_ns()+30_000_000_000)
+            for fake in (True, object(), lambda: True):
+                with self.assertRaisesRegex(fl.FirstLightRefusal, "HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                    fl.RealLocalTrialHost(hosted_admission=fake)
+
+    def test_actual_kernel_message_credentials_and_descriptor_refusal(self):
+        left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        with left, right:
+            right.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+            sender = (os.getpid(), os.getuid(), os.getgid())
+            end = fl.time.monotonic_ns() + 5_000_000_000
+            frame = b"x"*fl._HOSTED_FRAME.size
+            left.send(frame)
+            self.assertEqual(fl._hosted_receive(right, end, sender), frame)
+            left.send(frame)
+            with self.assertRaises(fl.FirstLightRefusal):
+                fl._hosted_receive(right, end, (sender[0]+1, *sender[1:]))
+            left.send(frame+b"x")
+            with self.assertRaises(fl.FirstLightRefusal):
+                fl._hosted_receive(right, end, sender)
+            fd = os.open("/dev/null", os.O_RDONLY)
+            try:
+                count = len(os.listdir("/proc/self/fd"))
+                left.sendmsg([frame], [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                                       struct.pack("=i", fd))])
+                with self.assertRaises(fl.FirstLightRefusal):
+                    fl._hosted_receive(right, end, sender)
+                self.assertEqual(len(os.listdir("/proc/self/fd")), count)
+            finally:
+                os.close(fd)
+
+    def test_hosted_one_use_exact_post_wire_and_real_local_reservation(self):
+        # Fixture substitutes ONLY the trusted root issuer identity. Real
+        # kernel socket credentials, B3 reservation and owner hooks are
+        # exercised. No Ollama, network POST, generated response or grant
+        # from an actual approved supervisor is claimed.
+        for valid in (True, False):
+            with self.subTest(valid=valid):
+                child, supervisor = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+                with child, supervisor:
+                    for endpoint in (child, supervisor):
+                        endpoint.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+                    actual_sender = (os.getpid(), os.getuid(), os.getgid())
+                    end = fl.time.monotonic_ns() + 30_000_000_000
+                    original = bytes.fromhex("a"*32)
+                    prepared = fl.prepare_chat_request(model=fl.MODEL,
+                        messages=[{"role":"user", "content":fl.PROMPT}],
+                        endpoint=fl.ENDPOINT, num_ctx=fl.NUM_CTX, max_predict=fl.MAX_PREDICT)
+                    digest = bytes.fromhex(prepared.body_sha256)
+                    admission = object.__new__(fl.HostedOriginalAdmission)
+                    admission._control = child
+                    admission._sender = actual_sender
+                    admission._thread = threading.current_thread()
+                    admission._token = original
+                    admission._deadline = end
+                    admission._state = "FRESH"
+                    admission._digest = None
+                    supervisor.send(fl._HOSTED_FRAME.pack(fl._HOSTED_ARM, original,
+                        digest, end, b"\0"*16, b"\0"*16))
+                    host = fl.RealLocalTrialHost(endpoint=fl.ENDPOINT,
+                        owner_lifetime_deadline_ns=end, hosted_admission=admission)
+                    frames_seen = []
+                    failures = []
+                    approvals = []
+                    def answer():
+                        try:
+                            raw = fl._hosted_receive(supervisor, end, actual_sender)
+                            marker, token, body, deadline, op, attempt = fl._HOSTED_FRAME.unpack(raw)
+                            frames_seen.append((marker, token, body, deadline, op, attempt))
+                            supervisor.send(fl._HOSTED_FRAME.pack(fl._HOSTED_GRANT,
+                                token, body if valid else b"!"*32, deadline, op, attempt))
+                        except BaseException as exc:
+                            failures.append(exc)
+                    def no_post(**kw):
+                        kw["before_post"](kw["expected_request"])
+                        approvals.append(True)
+                        raise fl.ChatRefusal("FIXTURE_NO_NETWORK_POST")
+                    try:
+                        with patch.object(fl.os, "getppid", return_value=actual_sender[0]):
+                            host.stage_submission(fl.MODEL, fl.PROMPT)
+                            operation = host.submit(fl.PROMPT)
+                            thread = threading.Thread(target=answer)
+                            thread.start()
+                            try:
+                                with patch.object(fl, "stream_chat", side_effect=no_post):
+                                    frames = list(host.run_internal())
+                                self.assertEqual(frames[-1].payload["event"], "UNKNOWN_HOLD")
+                            finally:
+                                thread.join(timeout=5)
+                            self.assertFalse(thread.is_alive())
+                            self.assertEqual(failures, [])
+                            self.assertEqual(len(frames_seen), 1)
+                            self.assertEqual(frames_seen[0][:4],
+                                (fl._HOSTED_POST, original, digest, end))
+                            self.assertEqual(frames_seen[0][4],
+                                bytes.fromhex(operation.operation_id[len("first-light-"):]))
+                            self.assertEqual(frames_seen[0][5],
+                                bytes.fromhex(host._attempt[len("a_"):]))
+                            self.assertEqual(approvals, [True] if valid else [])
+                            self.assertTrue(host._post_spent)
+                            self.assertEqual(admission._state, "SPENT")
+                            self.assertEqual(child.fileno(), -1)
+                            with self.assertRaises(fl.FirstLightRefusal):
+                                host._before_original_post(prepared)
+                    finally:
+                        host.close()
 
     def test_session_owner_retains_canonical_journal_until_explicit_close(self):
         peer, transport = self.peer([packet("READY", done=True)])

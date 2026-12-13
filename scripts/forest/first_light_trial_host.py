@@ -690,6 +690,15 @@ def _hosted_receive(control, deadline_ns, sender):
     return data
 
 
+def _hosted_peer_name(name):
+    # Linux SO_PASSCRED may autobind the supervisor on its queued ARM send.
+    # This name shape is transport compatibility only, never authority.
+    # The client's own endpoint must still be unnamed at construction;
+    # root direct-parent SO_PEERCRED and every SCM_CREDENTIALS check remain.
+    return name == "" or (type(name) is bytes
+                          and re.fullmatch(rb"\x00[0-9a-f]{5}", name) is not None)
+
+
 class HostedOriginalAdmission:
     """Consume permission only from the original trusted supervisor.
 
@@ -708,7 +717,8 @@ class HostedOriginalAdmission:
                 or control.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_SEQPACKET
                 or not control.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED)
                 or control.get_inheritable()
-                or control.getsockname() != "" or control.getpeername() != ""
+                or control.getsockname() != ""
+                or not _hosted_peer_name(control.getpeername())
                 or type(owner_deadline_ns) is not int
                 or not time.monotonic_ns() < owner_deadline_ns <= 2**63 - 1
                 or not 1000 <= os.getuid() == os.geteuid() <= 60000

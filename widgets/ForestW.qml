@@ -1577,39 +1577,17 @@ PanelWindow {
                 // the SAME Loader and conversation footprint. No composer.
                 Component {
                     id: localConversationComponent
-                    Item {
-                        property alias localConversationFeed: localFeed
-                        GohuText {
-                            id: localStatus
-                            objectName: "forestRealLocalStatus"
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 20
-                            text: "LOCAL // " + root.localRequestState.displayLabel
-                            textFormat: Text.PlainText
-                            font.pixelSize: 10
-                            color: Colors.orange
-                            elide: Text.ElideRight
-                        }
-                        ConversationFeed {
-                            id: localFeed
-                            objectName: "forestRealLocalFeed"
-                            anchors.top: localStatus.bottom
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            conversation: ({id:"forest-local-"+root.localViewEpoch,
-                                displayNameInProfile:root.activeTree.name})
-                            scopeId: "forest-local-" + root.localViewEpoch
-                            showHeader: false
-                            showComposer: false
-                            sendEnabled: false
-                            richMessageActions: false
-                            messageTextFormat: Text.PlainText
-                            streamingTailEnabled: true
-                            emptyConversationLabel: "LOCAL // NO RESPONSE YET"
-                        }
+                    ForestConversationPanel {
+                        property alias localConversationFeed: self.feed
+                        id: self
+                        statusObjectName: "forestRealLocalStatus"
+                        feedObjectName: "forestRealLocalFeed"
+                        statusVisible: true
+                        statusText: "LOCAL // " + root.localRequestState.displayLabel
+                        conversation: ({id:"forest-local-"+root.localViewEpoch,
+                            displayNameInProfile:root.activeTree.name})
+                        scopeId: "forest-local-" + root.localViewEpoch
+                        emptyConversationLabel: "LOCAL // NO RESPONSE YET"
                     }
                 }
 

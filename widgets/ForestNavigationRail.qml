@@ -89,7 +89,7 @@ Column {
                 TextHashGlow {
                     id: treeGlyphGlow
                     safeSource: treeGlyph
-                    requestedVisible: nav.menuOpen
+                    requestedVisible: nav.menuOpen && !nav.compact
                     foregroundColor: treeRow.foregroundColor
                     preferredGlowColor: treeRow.resolvedIconGlowColor
                     radius: 8

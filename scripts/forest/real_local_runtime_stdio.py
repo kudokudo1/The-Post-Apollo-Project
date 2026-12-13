@@ -15,6 +15,7 @@ import select
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 # A reviewed absolute script under Python -I imports only its siblings.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -130,6 +131,19 @@ def decode(raw, expected):
     return op, data
 
 
+@dataclass(frozen=True, slots=True)
+class _BudgetLimit:
+    bytes: int
+    actions: int
+    deadline_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class _ContinuationReservation:
+    turn: _BudgetLimit
+    cleanup: _BudgetLimit
+
+
 class Pipe:
     """No unbounded readline, write, queue, or exception output."""
     def __init__(self):
@@ -137,33 +151,78 @@ class Pipe:
         self.end = self.end_ns / 1_000_000_000
         self.total = 0
         self.actions = 0
+        self._reservation = None
+        self._cleanup_only = False
         os.set_blocking(0, False)
         os.set_blocking(1, False)
 
     def wait(self, fd, writing, end):
+        limit = self._active_limit()
+        if limit is not None:
+            end = min(end, limit.deadline_ns / 1_000_000_000)
         remaining = min(end, self.end) - time.monotonic()
         if remaining <= 0:
             raise Refusal()
         ready = select.select([] if writing else [fd],
                               [fd] if writing else [], [], remaining)
-        if not ready[1 if writing else 0]:
+        if not ready[1 if writing else 0] or time.monotonic() >= min(end, self.end):
             raise Refusal()
 
     def charge(self, n):
-        self.total += n
-        if self.total > TOTAL_CAP:
+        if type(n) is not int or n < 0 or n > TOTAL_CAP - self.total:
             raise Refusal()
+        self._check_reserved(n, 0)
+        self.total += n
 
     def begin_action(self, seq):
         # Charge each decoded original command once; never reset per turn.
         if type(seq) is not int or seq != self.actions + 1 or seq > ACTIONS:
             raise Refusal()
+        self._check_reserved(0, 1)
         self.actions = seq
+
+    def _active_limit(self):
+        if self._reservation is None:
+            return None
+        return self._reservation.cleanup if self._cleanup_only else self._reservation.turn
+
+    def _check_reserved(self, extra_bytes, extra_actions):
+        limit = self._active_limit()
+        if limit is not None and (
+                extra_bytes > limit.bytes - self.total
+                or extra_actions > limit.actions - self.actions
+                or time.monotonic_ns() >= limit.deadline_ns):
+            raise Refusal()
+
+    def reserve_continuation_budget(self, turn, cleanup):
+        """Pin original absolute counters; no wire input or grant."""
+        if not self.fits_continuation_budget(turn, cleanup):
+            return None
+        now = time.monotonic_ns()
+        turn_limit = _BudgetLimit(self.total + turn["bytes"],
+                                  self.actions + turn["actions"],
+                                  now + turn["milliseconds"] * 1_000_000)
+        cleanup_limit = _BudgetLimit(turn_limit.bytes + cleanup["bytes"],
+                                     turn_limit.actions + cleanup["actions"],
+                                     turn_limit.deadline_ns + cleanup["milliseconds"] * 1_000_000)
+        if cleanup_limit.deadline_ns > self.end_ns:
+            return None
+        self._reservation = _ContinuationReservation(turn_limit, cleanup_limit)
+        return self._reservation
+
+    def begin_reserved_cleanup(self, original):
+        """One-way local retirement transition, never successor permission."""
+        if self._reservation is None or original is not self._reservation or self._cleanup_only:
+            return False
+        self._check_reserved(0, 0)
+        self._cleanup_only = True
+        return True
 
     def remaining_budget(self):
         """Internal cumulative accounting; no admission or reservation."""
         milliseconds = (self.end_ns - time.monotonic_ns()) // 1_000_000
-        if milliseconds <= 0 or self.total > TOTAL_CAP or self.actions > ACTIONS:
+        if (self._reservation is not None or milliseconds <= 0
+                or self.total > TOTAL_CAP or self.actions > ACTIONS):
             return None
         return {"bytes": TOTAL_CAP - self.total, "actions": ACTIONS - self.actions,
                 "milliseconds": milliseconds}
@@ -361,6 +420,9 @@ def main():
             if (seq == 1) != (op == "HELLO"):
                 raise Refusal()
             pipe.begin_action(seq)
+            # Future reserved cleanup cannot issue another original SEND.
+            if pipe._cleanup_only and op in ("OBSERVE", "SUBMIT_BEGIN", "ATTACH"):
+                raise Refusal()
             result = worker.command(op, data)
             pipe.write(seq, result)
             if worker.closed:

@@ -144,6 +144,61 @@ class TransportTests(unittest.TestCase):
                         self.run_chat(**params)
         self.assertEqual(FakeOllama.observed, [])
 
+    def test_original_connection_loss_does_not_open_replacement(self):
+        original = chat.http.client.HTTPConnection
+        connects = []
+        class LostConnection(original):
+            def connect(self):
+                connects.append(True)
+                super().connect()
+
+            def request(self, *args, **kwargs):
+                # Lose the original socket inside request, after the
+                # watchdog and final pre-POST check are established.
+                self.sock.close()
+                self.sock = None
+                return super().request(*args, **kwargs)
+
+        with patch.object(chat.http.client, "HTTPConnection", LostConnection):
+            with self.assertRaisesRegex(chat.ChatRefusal, "^OLLAMA_UNAVAILABLE$"):
+                self.run_chat()
+        self.assertEqual(connects, [True])
+        self.assertEqual(FakeOllama.observed, [])
+
+    def test_provider_model_claim_cannot_contradict_original(self):
+        for reported in ("different:latest", None, True):
+            with self.subTest(reported=reported):
+                FakeOllama.lines = [packet("wrong", done=True, model=reported)]
+                events = []
+                with self.assertRaisesRegex(chat.ChatRefusal,
+                                            "^OLLAMA_RESPONSE_MODEL_MISMATCH$"):
+                    events.extend(chat.stream_chat(model="qwen3:1.7b",
+                        messages=[{"role": "user", "content": "hi"}],
+                        endpoint=self.endpoint))
+                self.assertEqual([e["event"] for e in events], ["STARTED"])
+        FakeOllama.lines = [packet("good", done=True, model="qwen3:1.7b")]
+        self.assertEqual(self.run_chat()[-1]["text"], "good")
+
+    def test_reported_token_limits_refuse_before_final_packet_publication(self):
+        for field, value, code in (
+                ("eval_count", 33, "OLLAMA_RESPONSE_OUTPUT_LIMIT"),
+                ("eval_count", True, "OLLAMA_RESPONSE_OUTPUT_LIMIT"),
+                ("eval_count", -1, "OLLAMA_RESPONSE_OUTPUT_LIMIT"),
+                ("prompt_eval_count", 2049, "OLLAMA_RESPONSE_CONTEXT_LIMIT"),
+                ("prompt_eval_count", "2048", "OLLAMA_RESPONSE_CONTEXT_LIMIT")):
+            with self.subTest(field=field, value=value):
+                FakeOllama.lines = [packet("partial"), packet(" final", done=True,
+                                                            **{field: value})]
+                events = []
+                with self.assertRaisesRegex(chat.ChatRefusal, "^" + code + "$"):
+                    events.extend(chat.stream_chat(model="qwen3:1.7b",
+                        messages=[{"role": "user", "content": "hi"}],
+                        endpoint=self.endpoint, num_ctx=2048, max_predict=32))
+                self.assertEqual([e["event"] for e in events], ["STARTED", "DELTA"])
+        FakeOllama.lines = [packet("good", done=True, model="qwen3:1.7b",
+                                   prompt_eval_count=2048, eval_count=32)]
+        self.assertEqual(self.run_chat(num_ctx=2048, max_predict=32)[-1]["text"], "good")
+
     def test_no_network_for_bad_model_prompt_or_history(self):
         cases = [
             dict(model="bad model"), dict(model="../../bad"),

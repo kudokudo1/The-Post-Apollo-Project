@@ -217,11 +217,20 @@ def stream_chat(
             # dispatched if cancellation/deadline was observed during connect.
             connection.connect()
             check_interrupt()
-            interrupt_socket = connection.sock.dup()
+            original_socket = connection.sock
+            if original_socket is None:
+                raise ChatRefusal("OLLAMA_CONNECTION_LOST")
+            # HTTPConnection.send normally reconnects automatically when
+            # sock is None. The watchdog and this original operation must
+            # never migrate to a replacement connection.
+            connection.auto_open = False
+            interrupt_socket = original_socket.dup()
             watcher = threading.Thread(target=watch, name="forest-b2-watch",
                                        daemon=True)
             watcher.start()
             check_interrupt()
+            if connection.sock is not original_socket:
+                raise ChatRefusal("OLLAMA_CONNECTION_CHANGED")
             connection.request("POST", "/api/chat", body=payload, headers={
                 "Content-Type": "application/json", "Accept": "application/x-ndjson"
             })
@@ -250,6 +259,22 @@ def stream_chat(
                     raise ChatRefusal("OLLAMA_STREAM_SCHEMA")
                 if packet.get("error"):
                     raise ChatRefusal("OLLAMA_STREAM_ERROR")
+                # Provider-reported label is not an artifact attestation.
+                # Reject a contradictory claim before exposing this packet.
+                # Legacy peers may omit it; absence proves no identity.
+                if "model" in packet and (type(packet["model"]) is not str
+                                          or packet["model"] != model):
+                    raise ChatRefusal("OLLAMA_RESPONSE_MODEL_MISMATCH")
+                # Reported counts are retrospective consistency checks,
+                # not preventive resource or tokenizer enforcement.
+                if "eval_count" in packet and (
+                        type(packet["eval_count"]) is not int
+                        or not 0 <= packet["eval_count"] <= max_predict):
+                    raise ChatRefusal("OLLAMA_RESPONSE_OUTPUT_LIMIT")
+                if "prompt_eval_count" in packet and (
+                        type(packet["prompt_eval_count"]) is not int
+                        or not 0 <= packet["prompt_eval_count"] <= num_ctx):
+                    raise ChatRefusal("OLLAMA_RESPONSE_CONTEXT_LIMIT")
                 message = packet.get("message", {})
                 if type(message) is not dict:
                     raise ChatRefusal("OLLAMA_STREAM_SCHEMA")

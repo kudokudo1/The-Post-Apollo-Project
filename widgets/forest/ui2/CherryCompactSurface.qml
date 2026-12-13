@@ -8,7 +8,7 @@ import "CherryInputDraft.js" as Draft
 // Changing surface never sends, plays, captures or ends a conversation.
 Item {
     id: root
-    property alias editor: draftScroll.editor
+    property alias editor: draftField.editor
     readonly property var surfaces: ["CHAT","VOICE","HISTORY","SETTINGS"]
     property string surface: "CHAT"
     property string chatDraft: ""
@@ -166,7 +166,7 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftScroll)draftScroll.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
     onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
@@ -296,15 +296,14 @@ Item {
                 color:Shared.Colors.magenta
                 font.pixelSize:16
             }
-            Shared.ForestModelPickerButton {
-                objectName:"cherryModelPickerButton"
+            // The original model button sits inside the chat composer.
+            // When SETTINGS is open, retain that same instance as its return control.
+            Item {
+                id:settingsPickerHost
                 Layout.alignment:Qt.AlignRight
                 Layout.preferredWidth:39
                 Layout.preferredHeight:32
-                visible:root.surface==="CHAT"||root.surface==="SETTINGS"
-                open:root.surface==="SETTINGS"
-                Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
-                onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                visible:root.surface==="SETTINGS"
             }
             SharedConversationClient {
                 id:conversation
@@ -361,32 +360,68 @@ Item {
                 color:Shared.Colors.cyan
                 wrapMode:Text.WordWrap
             }
-            Rectangle {
+            Shared.PromptComposerField {
+                id:draftField
                 Layout.fillWidth:true
                 Layout.preferredHeight:root.surface==="VOICE"?120:64
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
-                color:Shared.Colors.black
-                border.color:editor.activeFocus?Shared.Colors.orange:Shared.Colors.cyan
                 clip:true
-                // Same bounded, wrapped editor presentation as legacy Cherry.
-                // Scrolling changes only the viewport, never the draft revision.
-                Shared.PromptTextEditor {
-                    id:draftScroll
-                    objectName:"cherryDraftScroll"
-                    anchors.fill:parent
-                    anchors.margins:6
-                    editorObjectName:"cherryDraftEditor"
-                    text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
-                    accessibleName:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
-                    onTextChanged: {
-                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
-                            if(!root.edit(text))text=root.currentText();
+                leftInset:6
+                rightInset:6
+                verticalInset:6
+                trailingControl:cherryComposerMic
+                viewportObjectName:"cherryDraftScroll"
+                editorObjectName:"cherryDraftEditor"
+                text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
+                accessibleName:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
+                onTextChanged: {
+                    if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                        if(!root.edit(text))text=root.currentText();
+                    }
+                }
+                Shared.ForestModelPickerButton {
+                    id:cherryModelPicker
+                    objectName:"cherryModelPickerButton"
+                    parent:root.surface==="SETTINGS"?settingsPickerHost:draftField
+                    anchors.right:parent.right
+                    anchors.rightMargin:root.surface==="SETTINGS"?0:4
+                    anchors.bottom:parent.bottom
+                    anchors.bottomMargin:root.surface==="SETTINGS"?0:4
+                    visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+                    open:root.surface==="SETTINGS"
+                    Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
+                    onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+                }
+                Shared.VoiceToTextButton {
+                    id:cherryComposerMic
+                    objectName:"cherryComposerMic"
+                    anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
+                    anchors.rightMargin:4
+                    anchors.bottom:parent.bottom
+                    anchors.bottomMargin:4
+                    property var capturedLease:null
+                    property string capturedSurface:""
+                    property var capturedInput:null
+                    width:34
+                    height:32
+                    backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                    available:backendReady&&!processing
+                    glyphGlowEnabled:true
+                    contentGlowSource:contentItem
+                    onPressStateChanged:pressed=>{
+                        if(pressed){
+                            capturedLease=root.viewLease;capturedSurface=root.surface;
+                            capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
                         }
+                    }
+                    onToggleRequested:{
+                        root.request("MIC",capturedLease,capturedSurface,capturedInput);
+                        capturedInput=null;capturedLease=null;capturedSurface="";
                     }
                 }
                 Shared.PromptAttachmentIngress {
                     id:attachmentIngress
-                    anchors.fill:parent
+                    anchors.fill:draftField.viewport
                     pickerTitle:"CHERRY // SELECT LOCAL FILES"
                     dropEnabled:root.inputReady&&!!root.viewLease
                     onFilesSelected:urls=>{
@@ -444,28 +479,6 @@ Item {
                 spacing:4
                 // Same voice-to-text presentation as Forest. The mounting
                 // audio owner still controls capture, stopping and admission.
-                Shared.VoiceToTextButton {
-                    objectName:"cherryComposerMic"
-                    property var capturedLease:null
-                    property string capturedSurface:""
-                    property var capturedInput:null
-                    width:34
-                    height:32
-                    backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
-                    available:backendReady&&!processing
-                    glyphGlowEnabled:true
-                    contentGlowSource:contentItem
-                    onPressStateChanged:pressed=>{
-                        if(pressed){
-                            capturedLease=root.viewLease;capturedSurface=root.surface;
-                            capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
-                        }
-                    }
-                    onToggleRequested:{
-                        root.request("MIC",capturedLease,capturedSurface,capturedInput);
-                        capturedInput=null;capturedLease=null;capturedSurface="";
-                    }
-                }
                 Repeater {
                     model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
                         :root.surface==="VOICE"?["ATTACH","READ","STOP_AUDIO","COPY"]:[]

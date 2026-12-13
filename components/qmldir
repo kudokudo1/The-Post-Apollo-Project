@@ -5,11 +5,13 @@ singleton GohuFont 1.0 GohuFont.qml
 GohuText 1.0 GohuText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
 PromptTextEditor 1.0 PromptTextEditor.qml
+PromptComposerField 1.0 PromptComposerField.qml
 PromptAttachmentList 1.0 PromptAttachmentList.qml
 PromptAttachmentIngress 1.0 PromptAttachmentIngress.qml
 ForestModelPickerButton 1.0 ForestModelPickerButton.qml
 ForestModelFormRow 1.0 ForestModelFormRow.qml
 ForestModelInventoryCard 1.0 ForestModelInventoryCard.qml
+ForestModelEquipmentSlots 1.0 ForestModelEquipmentSlots.qml
 NotoText 1.0 NotoText.qml
 ConversationFeed 1.0 ConversationFeed.qml
 SelectorDial 1.0 SelectorDial.qml

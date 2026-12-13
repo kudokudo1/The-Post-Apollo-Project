@@ -119,6 +119,19 @@ ShellRoot {
             root.check(compact.edit("preserve chat")&&compact.selectSurface("VOICE")&&compact.edit("preserve voice"),"separate drafts");
             root.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.visible&&!compact.settingsPanel.capture(),"mounted default held");
             root.supplyMounted(trees);
+            const slots=root.findItem(compact,"cherryModelEquipmentSlots");
+            root.check(!!slots&&slots.smallLabel==="EMPTY"&&slots.bigLabel==="EMPTY"
+                &&!slots.clearOffered&&!slots.clearEnabled,"shared equipment rows retain held clear permission");
+            const coffee=root.findItem(compact,"cherryReasoningRail");
+            const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
+            root.check(!!coffee&&!!coffeeButton&&!coffee.reasoningRailExpanded
+                &&!coffee.selectionEnabled,"shared coffee defaults to held reasoning");
+            if(coffee&&coffeeButton){
+                coffeeButton.leftClicked(null);
+                root.check(coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"held coffee expands without granting reasoning");
+                coffeeButton.leftClicked(null);
+                root.check(!coffee.reasoningRailExpanded,"shared coffee collapses");
+            }
             const mounted=compact.settingsPanel.capture();
             const settings=compact.settingsPanel;
             root.check(!settings.voiceEngineKnown&&!settings.captureVoiceEngine(),"voice unavailable by default");

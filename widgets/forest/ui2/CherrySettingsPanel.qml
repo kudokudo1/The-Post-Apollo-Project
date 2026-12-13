@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import "../../../components" as Shared
+import "../.." as ForestWidgets
 import "../../../services/forest/ForestPreferencePolicy.js" as Preferences
 import "../../../services/forest/ForestModelFormPolicy.js" as Forms
 
@@ -9,6 +10,7 @@ import "../../../services/forest/ForestModelFormPolicy.js" as Forms
 // No private settings file, inventory scan, model load or audio start here.
 Item {
     id:root
+    property bool coffeeExpanded:false
     property double presentationEpoch:0
     property var observation:null
     property bool observationCurrent:false
@@ -28,7 +30,7 @@ Item {
         && typeof voiceEngineObservation.selectable==="boolean"
     readonly property bool voiceEngineReady: visible&&voiceEngineKnown
         && voiceEngineObservation.selectable===true&&typeof voiceEngineSelector==="function"
-    onVisibleChanged: voiceEngineGeneration++
+    onVisibleChanged: { voiceEngineGeneration++; if(!visible)coffeeExpanded=false; }
     onVoiceEngineObservationChanged: voiceEngineGeneration++
     onVoiceEngineSelectorChanged: voiceEngineGeneration++
     function captureVoiceEngine(){
@@ -112,16 +114,14 @@ Item {
                 color:root.inventoryStatus==="REACHABLE"&&root.modelNames.length>0?Shared.Colors.cyan:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
-            Repeater {
-                model:["SMALL","BIG"]
-                Shared.GohuText {
-                    required property string modelData
-                    Layout.fillWidth:true
-                    text:modelData+" // "+(root.choice?Forms.slotLabel(root.choice,modelData.toLowerCase(),root.inventoryStatus,root.models):"HELD")
-                    color:Shared.Colors.cyan
-                    textFormat:Text.PlainText
-                    elide:Text.ElideRight
-                }
+            Shared.ForestModelEquipmentSlots {
+                objectName:"cherryModelEquipmentSlots"
+                Layout.fillWidth:true
+                Layout.preferredHeight:37
+                equipment:root.choice
+                smallLabel:root.choice?Forms.slotLabel(root.choice,"small",root.inventoryStatus,root.models):"HELD"
+                bigLabel:root.choice?Forms.slotLabel(root.choice,"big",root.inventoryStatus,root.models):"HELD"
+                // The compact preference owner does not offer clear-slot authority.
             }
             ListView {
                 id:inventoryList
@@ -184,22 +184,30 @@ Item {
                 }
             }
             Shared.GohuText {text:"REASONING";color:Shared.Colors.magenta}
-            Flow {
-                Layout.fillWidth:true
-                spacing:4
-                Repeater {
-                    model:["NONE","LOW","MED","HIGH"]
-                    Shared.ActionButton {
-                        required property string modelData
-                        required property int index
-                        property var captured:null
-                        width:64;height:30
-                        label:modelData
-                        available:root.ready&&root.allowedActions.indexOf("REASONING")>=0
-                        accentColor:root.choice&&root.choice.reasoning===index?Shared.Colors.magenta:Shared.Colors.cyan
-                        onPressStateChanged:p=>{if(p)captured=root.capture();}
-                        onLeftClicked:{root.request(captured,"REASONING",index);captured=null;}
-                    }
+            ForestWidgets.ForestReasoningRail {
+                id:coffeeRail
+                objectName:"cherryReasoningRail"
+                Layout.alignment:Qt.AlignRight
+                Layout.preferredWidth:46
+                Layout.preferredHeight:220
+                menuOpen:root.visible
+                reasoningRailExpanded:root.coffeeExpanded
+                selectionEnabled:root.ready&&root.allowedActions.indexOf("REASONING")>=0
+                selectedReasoningStep:root.choice?root.choice.reasoning:0
+                interactionMode:"preview-release"
+                onExpandedRequested:expanded=>root.coffeeExpanded=expanded
+                onChooseTreeReasoningStep:step=>root.request(root.capture(),"REASONING",step)
+                Connections {
+                    target:root
+                    function onObservationChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onObservationCurrentChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onRevisionChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onPresentationEpochChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onTreesChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onSpokenRepliesChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onAllowedActionsChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onVerifyObservationChanged(){coffeeRail.invalidateReasoningGesture();}
+                    function onVisibleChanged(){coffeeRail.invalidateReasoningGesture();}
                 }
             }
             Shared.ActionButton {

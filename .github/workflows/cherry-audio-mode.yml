@@ -10,6 +10,7 @@ on:
       - '.github/workflows/cherry-audio-mode.yml'
       - 'components/ActionButton.qml'
       - 'components/Colors.qml'
+      - 'components/VisualLanguage.qml'
       - 'components/GohuText.qml'
       - 'components/SafeDropShadow.qml'
   push:
@@ -50,8 +51,8 @@ jobs:
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/hypervoice" "$config/components"
           cp widgets/hypervoice/CherryAudioModeControls.qml "$config/widgets/hypervoice/"
-          cp components/ActionButton.qml components/GohuText.qml components/Colors.qml components/SafeDropShadow.qml "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
+          cp components/ActionButton.qml components/GohuText.qml components/Colors.qml components/VisualLanguage.qml components/SafeDropShadow.qml "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
           cp tests/components/cherry-audio-mode-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"
@@ -63,6 +64,7 @@ jobs:
           test "$status" -eq 0
           /usr/bin/grep -q CHERRY_AUDIO_MODE_PASS "$config/test.log"
           ! /usr/bin/grep -q CHERRY_AUDIO_MODE_FAIL "$config/test.log"
+          if /usr/bin/grep -E -q "ReferenceError:|TypeError:" "$config/test.log"; then exit 1; fi
           mkdir -p "$config/services/speech"
           cp services/speech/HyperVoiceInputService.qml services/speech/HyperVoiceSession.qml services/speech/HyperVoiceInteraction.js services/speech/HyperVoiceViewBinding.qml services/speech/HyperVoiceManualModes.qml services/speech/HyperVoiceModeCoordinator.qml "$config/services/speech/"
           cp tests/components/cherry-audio-integration-fixture.qml "$config/shell.qml"
@@ -72,3 +74,4 @@ jobs:
           test "$status" -eq 0
           /usr/bin/grep -q CHERRY_AUDIO_INTEGRATION_PASS "$config/integration.log"
           ! /usr/bin/grep -q CHERRY_AUDIO_INTEGRATION_FAIL "$config/integration.log"
+          if /usr/bin/grep -E -q "ReferenceError:|TypeError:" "$config/integration.log"; then exit 1; fi

@@ -238,7 +238,10 @@ ShellRoot {
                 check(routeSurface("VOICE","MIC","",true),"finish manual capture");
                 broker.partial(input.epoch,"retain me"); broker.finished(input.epoch); broker.retired(input.epoch);
                 check(!coordinator.insertSurfaceTranscript(originalOwner,leaseD,"fixture-session","VOICE",exactCapture,function(c,v){throw Error("uncertain editor write");},true),"uncertain insert held");
-                check(!insertCapture(exactCapture,true) && coordinator.occupied && coordinator.reviewedText==="retain me","no retry after uncertain write");
+                check(!insertCapture(exactCapture,true) && coordinator.occupied && coordinator.transcriptReviewHeld
+                    && !coordinator.reviewedText
+                    && coordinator.reviewSurfaceTranscript(originalOwner,leaseD,"fixture-session","VOICE",true)===null
+                    && !routeSurface("VOICE","MIC","",true),"no exposure or retry after uncertain write");
                 console.log("CHERRY_AUDIO_INTEGRATION_PASS"); Qt.quit();
             } catch(e) { console.error("CHERRY_AUDIO_INTEGRATION_FAIL "+e.message); Qt.exit(1); }
         }

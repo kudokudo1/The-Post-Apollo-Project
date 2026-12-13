@@ -3,6 +3,7 @@ import Quickshell
 import "./widgets/forest/ui2/ConversationViewLease.js" as Lease
 import "./widgets/forest/ui2/SharedConversationProjection.js" as Projection
 import "./widgets/ForestLocalRequestOwner.js" as Request
+import "./widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 
 ShellRoot {
     id: witness
@@ -20,6 +21,10 @@ ShellRoot {
     property var projection: null
     property var requestOwner: null
     property bool transferred: false
+    property var idleOwner: null
+    property var idleSubscription: null
+    property var idleLease: null
+    property var idleView: ({})
     function fail(reason) {
         if (failed) return;
         failed = true;
@@ -126,9 +131,28 @@ ShellRoot {
         onReadyChanged: {
             if (ready && !witness.failed) {
                 if (!runtimeIdentity || runtimeIdentity.ownerId === host.runtimeIdentity.ownerId
-                        || !end() || ready || !ending || !end()
-                        || observe(1) !== "REFUSED")
-                    witness.fail("idle end");
+                        || runtimeIdentity.sessionId !== null) {
+                    witness.fail("idle identity"); return;
+                }
+                const b={ownerId:runtimeIdentity.ownerId,sessionId:"held-idle-fixture",
+                    treeKey:"cherry",revision:0,model:"granite3.3:2b"};
+                witness.idleOwner=SharedOwner.createOwner(idleHost,b,
+                    function(v){return v===witness.idleView;},function(v){return 0;});
+                const c=witness.idleOwner.client;
+                witness.idleSubscription=c.subscribe(witness.idleView);
+                witness.idleLease=c.acquire(witness.idleSubscription);
+                if (!witness.idleLease || !witness.idleOwner.start())
+                    witness.fail("idle shared observe");
+            }
+        }
+        onObserved: function(epoch,result) {
+            const o=witness.idleOwner, c=o.client;
+            if (epoch!==1 || !o.transport.observed(idleHost,epoch,result)
+                    || !c.read(witness.idleSubscription,witness.idleLease).canSubmit
+                    || !c.end(witness.idleLease) || ready || !ending || !end()
+                    || observe(2)!=="REFUSED" || c.read(witness.idleSubscription,witness.idleLease)!==null
+                    || c.submit(witness.idleLease,"Reply with READY.",0)) {
+                witness.fail("idle shared end");
             }
         }
         onFault: witness.fail("idle end fault")
@@ -137,11 +161,12 @@ ShellRoot {
             if (!witness.failed && reaped && !ready && outcome === "CLOSED"
                     && retirementReceipt !== null
                     && retirementReceipt.ownerId === runtimeIdentity.ownerId
-                    && retirementReceipt.epoch === null
+                    && retirementReceipt.epoch === 1
                     && retirementReceipt.submission === null
                     && retirementReceipt.correlation === null
                     && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
                     && retirementReceipt.nextTurnAllowed === false && !start()) {
+                console.info("CHERRY_SHARED_OWNER_END_PASS original unsent owner reaped");
                 console.info("CHERRY_RUNTIME_PROCESS_PASS held actual child and idle END reaped");
             } else if (!witness.failed) witness.fail("idle end evidence");
             Qt.quit();

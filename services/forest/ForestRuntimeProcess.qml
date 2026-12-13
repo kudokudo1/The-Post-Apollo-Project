@@ -80,7 +80,18 @@ Item {
         worker.running = true;
         return true;
     }
-    function observe(epoch) { return controller ? controller.observe(epoch) : "REFUSED"; }
+    function observe(epoch) {
+        if (!controller) return "REFUSED";
+        const result = controller.observe(epoch);
+        // A shared owner may retire before any SEND. Mirror the controller
+        // END latch without reissuing or replacing the original operation.
+        if (epoch === null && controller.state().ending && !exitSeen && !retiring) {
+            shutdownState.requested = true;
+            outcome = "ENDING";
+            ready = false;
+        }
+        return result;
+    }
     function submit(model,prompt,epoch) { return controller ? controller.submit(model,prompt,epoch) : "REFUSED"; }
     function attach(correlation) { return controller ? controller.attach(correlation) : false; }
     function cancelPending(epoch) { return controller ? controller.cancelPending(epoch) : "REFUSED"; }

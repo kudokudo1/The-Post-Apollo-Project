@@ -198,7 +198,10 @@ function createController(io, events) {
             if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
             if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
             else if(corr){withdrawing=true;stopWanted=true;}
-            else if(phase!=="NEW"&&!expectedExit)fail();
+            // The shared owner can explicitly retire an observed but
+            // unsent operation. Close normally after the original pending
+            // handshake, rather than treating absence of a token as fault.
+            else if(phase!=="NEW"&&!expectedExit)end();
             return "PENDING";
         }
         if(ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";

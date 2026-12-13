@@ -10,6 +10,10 @@ Item {
     required property string privateDirectory
     property bool ready: false
     property bool reaped: false
+    // Available only after verified exit AND original Process retirement.
+    // Not a provider settlement or authorization for a successive turn.
+    readonly property var retirementReceipt: reaped && outcome === "CLOSED" && controller
+        ? controller.retirement() : null
     property string outcome: "NEW"
     property var controller: null
     property int originalPid: 0

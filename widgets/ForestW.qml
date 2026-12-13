@@ -1399,217 +1399,40 @@ PanelWindow {
                     boundsBehavior: Flickable.StopAtBounds
                     model: localInventory.status === "REACHABLE"
                         ? localInventory.models : []
-                    delegate: Rectangle {
+                    delegate: ForestModelInventoryCard {
                         id: modelEntry
-                        property string modelName: String(modelData.name || "")
-                        readonly property var diskProfile:
-                            InventoryPolicy.diskProfile(root.modelDiskComparison, modelName)
-                        readonly property var contextProfile: ResidencyPolicy.modelProfile(
-                            modelResidency.status, modelResidency.records, modelName)
+                        required property var modelData
+                        modelName: String(modelData.name || "")
                         width: modelList.width
-                        height: 82
-                        color: root.selectedLocalModel === modelName ? Colors.dark : Colors.black
-                        border.width: 1
-                        border.color: root.selectedLocalModel === modelName ? Colors.magenta : Colors.cyan
-
-                        GohuText {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 7
-                            anchors.top: parent.top
-                            anchors.topMargin: 7
-                            anchors.right: equipSmallButton.left
-                            anchors.rightMargin: 5
-                            font.pixelSize: 11
-                            font.bold: root.selectedLocalModel === modelEntry.modelName
-                            color: root.selectedLocalModel === modelEntry.modelName ? Colors.magenta : Colors.white
-                            text: modelEntry.modelName
-                            elide: Text.ElideRight
+                        selectedModelName: root.selectedLocalModel
+                        equipment: root.selectedEquipment
+                        diskProfile: InventoryPolicy.diskProfile(root.modelDiskComparison, modelName)
+                        contextProfile: ResidencyPolicy.modelProfile(
+                            modelResidency.status, modelResidency.records, modelName)
+                        observedState: ResidencyPolicy.modelState(
+                            modelResidency.status, modelResidency.models, modelName)
+                        canEquipSmall: !localInventory.scanning
+                        canEquipBig: !localInventory.scanning
+                        scanOffered: true
+                        scanEnabled: !localInventory.scanning && !modelResidency.scanning
+                        captureContext: () => root.selectedTreeIndex
+                        onEquipRequested: (slot, name, context) => {
+                            if (context === root.selectedTreeIndex)
+                                root.equipLocalModel(slot, name);
                         }
-
-                        Rectangle {
-                            id: equipSmallButton
-                            anchors.right: equipBigButton.left
-                            anchors.rightMargin: 4
-                            anchors.top: parent.top
-                            anchors.topMargin: 4
-                            width: 43
-                            height: 23
-                            readonly property bool equipped: root.selectedEquipment
-                                && root.selectedEquipment.small === modelEntry.modelName
-                            color: equipped ? Colors.yellow : Colors.black
-                            border.width: 1
-                            border.color: Colors.magenta
-                            Accessible.name: "Equip " + modelEntry.modelName + " in Small slot"
-                            GohuText {
-                                anchors.centerIn: parent
-                                text: "SMALL"
-                                font.pixelSize: 9
-                                color: Colors.magenta
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: !localInventory.scanning
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: root.equipLocalModel("small", modelEntry.modelName)
-                            }
+                        onScanRequested: name => root.scanModel(name)
+                        Connections {
+                            target: root
+                            function onSelectedTreeIndexChanged() { modelEntry.invalidateGestures(); }
+                            function onSelectedTreeEquipmentChanged() { modelEntry.invalidateGestures(); }
+                            function onMenuOpenChanged() { modelEntry.invalidateGestures(); }
+                            function onModelPopupOpenChanged() { modelEntry.invalidateGestures(); }
+                            function onVisibleChanged() { modelEntry.invalidateGestures(); }
                         }
-                        Rectangle {
-                            id: equipBigButton
-                            anchors.right: scanModelButton.left
-                            anchors.rightMargin: 4
-                            anchors.top: parent.top
-                            anchors.topMargin: 4
-                            width: 32
-                            height: 23
-                            readonly property bool equipped: root.selectedEquipment
-                                && root.selectedEquipment.big === modelEntry.modelName
-                            color: equipped ? Colors.yellow : Colors.black
-                            border.width: 1
-                            border.color: Colors.magenta
-                            Accessible.name: "Equip " + modelEntry.modelName + " in Big slot"
-                            GohuText {
-                                anchors.centerIn: parent
-                                text: "BIG"
-                                font.pixelSize: 9
-                                color: Colors.magenta
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: !localInventory.scanning
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: root.equipLocalModel("big", modelEntry.modelName)
-                            }
-                        }
-                        Rectangle {
-                            id: scanModelButton
-                            anchors.right: parent.right
-                            anchors.rightMargin: 5
-                            anchors.top: parent.top
-                            anchors.topMargin: 4
-                            width: 45
-                            height: 23
-                            color: Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-                            Accessible.name: "Recheck Ollama inventory for " + modelEntry.modelName
-                            GohuText {
-                                anchors.centerIn: parent
-                                text: "SCAN"
-                                font.pixelSize: 9
-                                color: Colors.cyan
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: !localInventory.scanning && !modelResidency.scanning
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: root.scanModel(modelEntry.modelName)
-                            }
-                        }
-
-                        // Reported artifact size, normalized to the largest listed model.
-                        // This is not intelligence, unique disk consumption, or VRAM.
-                        GohuText {
-                            id: diskSizeLabel
-                            anchors.left: parent.left
-                            anchors.leftMargin: 7
-                            anchors.right: parent.right
-                            anchors.rightMargin: 7
-                            anchors.top: parent.top
-                            anchors.topMargin: 29
-                            height: 12
-                            text: "DISK REP // " + modelEntry.diskProfile.label
-                                + (modelEntry.diskProfile.comparable ? " / REL MAX" : "")
-                                + " / CTX REP " + modelEntry.contextProfile.context
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.pixelSize: 9
-                            color: Colors.cyan
-                        }
-                        Rectangle {
-                            id: diskSizeTrack
-                            anchors.left: diskSizeLabel.left
-                            anchors.right: diskSizeLabel.right
-                            anchors.top: diskSizeLabel.bottom
-                            anchors.topMargin: 2
-                            height: 5
-                            color: Colors.dark
-                            border.width: 1
-                            border.color: Colors.cyan
-                            Accessible.name: "Provider-reported artifact size relative to largest listed model, not intelligence"
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 1
-                                anchors.top: parent.top
-                                anchors.topMargin: 1
-                                height: Math.max(0, parent.height - 2)
-                                width: Math.max(0, parent.width - 2) * modelEntry.diskProfile.ratio
-                                visible: modelEntry.diskProfile.comparable
-                                color: Colors.cyan
-                            }
-                        }
-
-                        // Three distinct evidence classes. B0 only establishes
-                        // discovery. Live execution and B4 permission cannot
-                        // be inferred from the installed model list.
-                        Row {
-                            id: modelStatusBar
-                            anchors.left: parent.left
-                            anchors.leftMargin: 7
-                            anchors.right: parent.right
-                            anchors.rightMargin: 7
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 8
-                            height: 22
-                            spacing: 3
-                            Rectangle {
-                                width: (modelStatusBar.width - 6) / 3
-                                height: parent.height
-                                color: Colors.dark
-                                border.width: 1
-                                border.color: Colors.green
-                                GohuText {
-                                    anchors.centerIn: parent
-                                    text: "FOUND"
-                                    font.pixelSize: 9
-                                    color: Colors.green
-                                }
-                            }
-                            Rectangle {
-                                width: (modelStatusBar.width - 6) / 3
-                                height: parent.height
-                                readonly property string observedState:
-                                    ResidencyPolicy.modelState(
-                                        modelResidency.status,
-                                        modelResidency.models, modelEntry.modelName)
-                                readonly property color observedColor:
-                                    observedState === "LOADED" ? Colors.green
-                                    : observedState === "NOT_LOADED"
-                                        ? Colors.orange : Colors.cyan
-                                color: Colors.dark
-                                border.width: 1
-                                border.color: observedColor
-                                GohuText {
-                                    anchors.centerIn: parent
-                                    text: parent.observedState === "LOADED" ? "LOADED"
-                                        : parent.observedState === "NOT_LOADED" ? "IDLE"
-                                        : "LIVE ?"
-                                    font.pixelSize: 9
-                                    color: parent.observedColor
-                                }
-                            }
-                            Rectangle {
-                                width: (modelStatusBar.width - 6) / 3
-                                height: parent.height
-                                color: Colors.dark
-                                border.width: 1
-                                border.color: Colors.cyan
-                                GohuText {
-                                    anchors.centerIn: parent
-                                    text: "ACCESS ?"
-                                    font.pixelSize: 9
-                                    color: Colors.cyan
-                                }
-                            }
+                        Connections {
+                            target: preferenceStore
+                            function onBusyChanged() { modelEntry.invalidateGestures(); }
+                            function onCommittedChanged() { modelEntry.invalidateGestures(); }
                         }
                     }
                 }

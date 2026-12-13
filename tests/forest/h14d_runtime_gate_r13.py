@@ -6,7 +6,6 @@ inner/outer scopes; Spirit independently authorizes actual progression.
 """
 from contextlib import ExitStack
 import os
-from pathlib import Path
 import re
 import select
 import signal
@@ -252,3 +251,107 @@ class GatedOriginal:
         self._close_pipe("ready")
         self._close_pipe("pidfd")
         return self.status
+
+
+def observe_prefix(child, parent, trial, parent_sample, baseline, *, selected):
+    """Actual retained Heart sample before release; never grants admission."""
+    from h14d_resource_witness import validate_prefix
+    child._owner()
+    require(child.phase == "SETUP_COMPLETE" and child.inner is trial.inner
+            and trial.outer.expected[:-1] == parent.expected
+            and trial.inner.expected[:-1] == trial.outer.expected,
+            "R13_SCOPE_JOIN")
+    parent._check()
+    trial.inner._check()
+    trial.outer._check()
+    first = trial.outer.sample()
+    validate_prefix(parent_sample, first, selected=selected,
+                    launch_ns=child.launch_ns,
+                    expected_leaf=trial.outer.expected[-1],
+                    scope="RETAINED_OUTER", baseline=baseline)
+    require(time.monotonic_ns() < child.prefix_ns, "R13_PREFIX_LATE")
+    return first
+
+
+def _kill_original_scope(trial):
+    # Heart opens cgroup.kill on the original retained outer before launch.
+    trial.outer._check()
+    require(os.write(trial.kill_fd, b"1") == 1, "R13_SCOPE_KILL")
+
+
+def retire_original(child, trial):
+    """Cancel original whole subtree and reap direct child, retain readers.
+
+    Even if the scope kill fails, attempt original pidfd termination.
+    No disposal or success claim from the kill write or direct reap alone.
+    """
+    child._owner()
+    try:
+        _kill_original_scope(trial)
+    finally:
+        if child.status is None:
+            child.abort()
+            child.reap(child.final_ns)
+    while time.monotonic_ns() < child.final_ns:
+        final = trial.outer.sample()
+        if (final.populated == 0 and final.levels[-1].tasks == 0
+                and final.end_ns <= child.final_ns):
+            return final
+        time.sleep(0.05)
+    raise Hold("R13_SCOPE_RETIREMENT_UNKNOWN")
+
+
+def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
+                     cancelled):
+    """Monitor one already released original; no execution/admission issuer.
+
+    The caller retains exact prefix and independently authorized release.
+    Poll original pidfd and Heart Reader, stop by original deadline or on
+    cancellation/refusal. This is a bounded cooperative supervisor loop,
+    not a hard real-time watchdog against a hung supervisor/kernel read.
+    Caller retains the outer scope on every unknown outcome.
+    """
+    from h14d_resource_witness import (_scope_sample, _continuity, evaluate,
+                                       validate_prefix, MAX_GAP_NS, MAX_SAMPLES)
+    child._owner()
+    require(child.phase == "RELEASE_SPENT" and child.inner is trial.inner
+            and type(cancelled) is threading.Event, "R13_MONITOR_SCOPE")
+    samples = [first]
+    expected = trial.outer.expected[-1]
+    try:
+        validate_prefix(parent_sample, first, selected=selected,
+                        launch_ns=child.launch_ns, expected_leaf=expected,
+                        scope="RETAINED_OUTER", baseline=baseline)
+        while True:
+            now = time.monotonic_ns()
+            require(now < child.stop_ns and not cancelled.is_set(),
+                    "R13_STOP_REQUESTED")
+            ready, _, _ = select.select([child.pidfd], [], [],
+                                        min(0.25, (child.stop_ns - now) / 1e9))
+            if ready:
+                require(child.reap(child.final_ns) == 0, "R13_CHILD_FAILED")
+                # Original direct child terminal is observed before final
+                # read; descendants must also have independently retired.
+                terminal_ns = time.monotonic_ns()
+                final = trial.outer.sample()
+                require(final.start_ns >= terminal_ns
+                        and final.populated == 0 and final.levels[-1].tasks == 0,
+                        "R13_DESCENDANTS_REMAIN")
+                samples.append(final)
+                break
+            sample = trial.outer.sample()
+            require(sample.populated == 1 and sample.levels[-1].tasks > 0
+                    and 0 <= sample.start_ns - samples[-1].end_ns <= MAX_GAP_NS
+                    and len(samples) < MAX_SAMPLES - 1,
+                    "R13_SAMPLE_CONTINUITY")
+            _scope_sample(parent_sample, sample, selected, expected)
+            _continuity(samples[-1], sample)
+            samples.append(sample)
+        return evaluate(parent_sample, tuple(samples), selected=selected,
+                        launch_ns=child.launch_ns, expected_leaf=expected,
+                        scope="RETAINED_OUTER", baseline=baseline)
+    except BaseException:
+        # Do not convert failure or cancellation into successful inference.
+        # The retained original scope is never silently substituted.
+        retire_original(child, trial)
+        raise

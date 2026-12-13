@@ -58,3 +58,14 @@ class GateTests(unittest.TestCase):
     def test_supervisor_rejects_nonunit(self):
         with self.assertRaisesRegex(gate.Hold, "R13_SUPERVISOR_SCOPE"):
             gate.prepare_supervisor_parent("ollama.service")
+
+    def test_cancel_retires_direct_original_even_when_scope_kill_fails(self):
+        child, mark = self.make()
+        from types import SimpleNamespace
+        trial = SimpleNamespace(outer=None, kill_fd=-1)
+        with patch.object(gate, "_kill_original_scope",
+                          side_effect=gate.Hold("fixture kill failure")):
+            with self.assertRaisesRegex(gate.Hold, "fixture kill failure"):
+                gate.retire_original(child, trial)
+        self.assertIsNotNone(child.status)
+        self.assertFalse(mark.exists())

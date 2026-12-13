@@ -18,3 +18,15 @@ exposure, no native launch or new admission path. Tests use actual benign
 child processes; positive fixture uses synthetic placement only.
 No cgroup mutations in CI, no acquisition. Actual hosted prerequisites,
 provider lifetime, timeout cleanup and admission integration remain open.
+
+## Joined lifecycle
+observe_prefix uses Heart's actual retained outer Reader and shared prefix
+validator. monitor_original uses the original pidfd, same baseline and
+active samples, cooperative deadline/cancel, original whole-scope kill
+on refusal, and direct-child reap followed by actual final empty read.
+Never classify kill/reap alone as provider success. No automatic release
+or independent admission. A supervisor hang or blocking kernel read
+requires a separately enforced outer watchdog. Actual Spirit observations
+and independent descendant attribution remain required. CI does not write
+cgroups; new failure test uses actual benign direct child and mocked
+scope-kill failure.

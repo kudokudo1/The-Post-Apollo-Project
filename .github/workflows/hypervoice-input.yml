@@ -34,7 +34,15 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
         run: |
-          timeout 30s quickshell --path tests/components/hypervoice-input-fixture.qml > /tmp/hv-input.log 2>&1 || { /usr/bin/cat /tmp/hv-input.log; exit 1; }
+          config="$(mktemp -d)"
+          trap 'rm -rf "$config"' EXIT
+          mkdir -p "$config/tests/components" "$config/services/speech"
+          cp tests/components/hypervoice-input-fixture.qml "$config/tests/components/"
+          cp services/speech/HyperVoiceInputService.qml "$config/services/speech/"
+          # The entry point must be at the root of the Quickshell config.
+          # Rewrite only the fixture import, not the service or assertions.
+          sed 's|"../../services/speech"|"services/speech"|' "$config/tests/components/hypervoice-input-fixture.qml" > "$config/shell.qml"
+          timeout 30s quickshell --path "$config/shell.qml" > /tmp/hv-input.log 2>&1 || { /usr/bin/cat /tmp/hv-input.log; exit 1; }
           /usr/bin/cat /tmp/hv-input.log
           /usr/bin/grep -q HYPERVOICE_INPUT_PASS /tmp/hv-input.log
           ! /usr/bin/grep -q HYPERVOICE_INPUT_FAIL /tmp/hv-input.log

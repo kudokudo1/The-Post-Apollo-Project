@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: widgets/forest/ui2
       - name: Actual Cherry editor and audio coordinator, held endpoints
+        shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software

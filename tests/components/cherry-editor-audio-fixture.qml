@@ -207,6 +207,23 @@ ShellRoot {
                 sendButton.primaryRequested();
                 check(sends===0,"stale primary button capture cannot submit");
                 cherry.allowedActions=actions;
+                const attachmentList=findNamed(cherry,"cherryComposerAttachments");
+                check(!!attachmentList && attachmentList.rows.length===0,"shared attachment list");
+                const fileCapture=cherry.captureInput(0,0);
+                const syntheticUrl="file:///fixture/unopened.txt";
+                check(!cherry.requestFiles([syntheticUrl],fileCapture),"attachment needs explicit grant");
+                cherry.allowedActions=actions.concat(["ATTACH"]);
+                check(cherry.requestFiles([syntheticUrl],fileCapture)
+                    && attachmentList.rows.length===1,"owner-checked attachment metadata");
+                check(!cherry.requestFiles([syntheticUrl],fileCapture),"duplicate attachment refused");
+                // Repeater materializes the real shared row. No picker or file read.
+                const removeButton=findNamed(cherry,"promptAttachmentRemove");
+                const insertButton=findNamed(cherry,"promptAttachmentInsert");
+                check(!!removeButton && !!insertButton && !insertButton.available,"import stays held");
+                removeButton.pressStateChanged(true);
+                removeButton.leftClicked(null);
+                check(attachmentList.rows.length===0,"shared removal routes original lease");
+                cherry.allowedActions=actions;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

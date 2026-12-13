@@ -41,7 +41,9 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn("modelResidency.status, modelResidency.models, selectedLocalModel", view)
         self.assertEqual(view.count("ForestInventoryAdapter {"), 1)
         self.assertEqual(view.count("ForestResidencyAdapter {"), 1)
-        self.assertEqual(view.count("ForestHardwareCapacityView {"), 1)
+        diagnostics = (ROOT / "widgets/ForestDiagnosticsMenu.qml").read_text()
+        self.assertEqual(view.count("ForestDiagnosticsMenu {"), 1)
+        self.assertEqual(diagnostics.count("ForestHardwareCapacityView {"), 1)
         equipment = view[view.index("function equipLocalModel("):view.index("function scanModel(")]
         self.assertNotIn("selectedTreeReasoningSteps", equipment)
         self.assertNotIn("scanModels(", equipment)

@@ -36,7 +36,10 @@ assert "onLeftClicked: root.requestVisiblePreviewMode(false)" in src
 assert src.count('objectName: "cherryExitPreview"') == 1
 assert "managedHeaderExtras: previewActionsInChrome ? previewActions : null" in src
 assert "managedHeaderTitleReserve: previewActionsInChrome ? 64 : 0" in src
-assert "root.heldCompactPreview && width >= 420" in src
+assert "root.heldCompactPreview && width >= 470" in src
+assert 'objectName: "cherryHeaderDiagnostics"' in src
+assert "ForestWidgets.ForestDiagnosticsMenu {" in src
+assert "checkEnabled: root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted" in src
 assert "active: root.heldCompactPreview && !panel.previewActionsInChrome" in src
 assert "sourceComponent: previewActions" in src
 assert "ForestWidgets.ForestWorkshopButton {" in src

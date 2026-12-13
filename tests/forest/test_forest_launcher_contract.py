@@ -37,12 +37,12 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertEqual(chrome.count("CrossCloseButton {"), 1)
         import re
         local_closes = re.findall(r"CrossCloseButton\s*\{\s*id:\s*(\w+)([^{}]*)\}", text)
-        self.assertEqual([name for name, _ in local_closes],
-                         ["diagnosticsClose"])
-        for (_, block), state in zip(local_closes,
-                                     ("diagnosticsOpen",)):
-            self.assertIn("onCloseRequested: root." + state + " = false", block)
-            self.assertNotIn("root.menuOpen", block)
+        self.assertEqual(local_closes, [])
+        diagnostics = (ROOT / "widgets/ForestDiagnosticsMenu.qml").read_text()
+        self.assertIn("ForestDiagnosticsMenu {", text)
+        self.assertIn("id: diagnosticsClose", diagnostics)
+        self.assertIn("onCloseRequested: menu.closeRequested()", diagnostics)
+        self.assertIn("onCloseRequested: root.diagnosticsOpen = false", text)
         model_menu = (ROOT / "widgets/ForestModelMenu.qml").read_text()
         self.assertIn("ForestModelMenu {", text)
         self.assertIn("id: closeModelPopupButton", model_menu)

@@ -10,6 +10,7 @@ Item {
     id: hardware
     // Selected Tree is a UI presentation choice, not a C5 access grant.
     property string selectedModelName: ""
+    property bool checkEnabled: false
     readonly property bool currentModelObservation:
         selectedModelName !== ""
         && capacity.status === "OBSERVED"
@@ -43,6 +44,7 @@ Item {
     function checkNow() {
         // The only P2C request for the selected model is this operator click.
         // Switching Tree cannot reinterpret prior report as a new model.
+        if (!visible || !checkEnabled) return false;
         return capacity.inspectCapacity(selectedModelName);
     }
 
@@ -103,7 +105,7 @@ Item {
                     }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: !capacity.scanning
+                        enabled: hardware.checkEnabled && hardware.visible && !capacity.scanning
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: hardware.checkNow()
                     }

@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'modules/HyperVoice.qml'
+      - 'widgets/ForestWorkshopButton.qml'
+      - 'widgets/ForestWorkshopMenu.qml'
+      - 'widgets/ForestWorkshopReferenceView.qml'
       - 'components/ForestWorkspaceFrame.qml'
       - 'components/WindowPanelFrame.qml'
       - 'components/WidgetChrome.qml'

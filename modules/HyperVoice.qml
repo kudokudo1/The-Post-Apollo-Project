@@ -21,10 +21,70 @@ Scope {
         && (compactPreviewLoader.item.inputReady || !!compactPreviewLoader.item.viewLease
             || compactPreviewLoader.item.allowedActions.length > 0)
     readonly property bool legacyReaderPresented: legacyReaderBody.visible && legacyReaderBody.enabled
+    // Held owner attachment only. The owner verifies the actual recipient
+    // before subscribe; this mount never transfers another client's lease.
+    property var heldPreviewOwner: null
+    property var heldPreviewSubscription: null
+    property bool heldPreviewAttaching: false
+    readonly property bool heldPreviewBound: compactAudioBinding.bound
+    function attachHeldPreviewOwner(owner,session,authorize,authorized) {
+        const view=compactPreviewLoader.item;
+        if (authorized!==true || !heldCompactPreview || !menuOpen || !heldPreviewMounted
+                || heldPreviewOwner || heldPreviewAttaching || !view || !owner || !owner.client
+                || typeof authorize!=="function" || compactAudioCoordinator.occupied
+                || typeof session!=="string" || !session.trim()) return false;
+        const client=owner.client;
+        if (typeof client.subscribe!=="function" || typeof client.acquire!=="function"
+                || typeof client.detach!=="function" || typeof client.verifyLease!=="function"
+                || typeof client.verifyDraft!=="function") return false;
+        heldPreviewAttaching=true;
+        let sub=null, accepted=false;
+        try {
+            if (authorize(owner,view,session)!==true || !menuOpen
+                    || !heldCompactPreview || compactPreviewLoader.item!==view) return false;
+            sub=client.subscribe(view);
+            if (!sub) return false;
+            const lease=client.acquire(sub);
+            if (!lease || !client.verifyLease(sub,lease) || !menuOpen
+                    || compactPreviewLoader.item!==view) return false;
+            heldPreviewOwner=owner; heldPreviewSubscription=sub;
+            view.conversationClient.ownerClient=client;
+            view.conversationClient.subscription=sub;
+            view.conversationClient.inputLease=lease;
+            view.viewLease=lease;
+            view.inputReady=true;
+            // No audio grant, no reply resolver and no dispatch in this slice.
+            view.allowedActions=[];
+            accepted=compactAudioBinding.bindSharedOwner(owner,sub,lease,session,null,true);
+            return accepted;
+        } catch (_) { return false; }
+        finally {
+            heldPreviewAttaching=false;
+            if (!accepted) {
+                if (heldPreviewOwner===owner) releaseHeldPreviewOwner();
+                else if (sub) client.detach(sub);
+            }
+        }
+    }
+    function releaseHeldPreviewOwner() {
+        const owner=heldPreviewOwner, sub=heldPreviewSubscription;
+        if (!owner || !sub) return false;
+        heldPreviewOwner=null; heldPreviewSubscription=null;
+        compactAudioBinding.unbind();
+        const view=compactPreviewLoader.item;
+        if (view) {
+            view.inputReady=false; view.allowedActions=[]; view.viewLease=null;
+            view.conversationClient.inputLease=null;
+            view.conversationClient.subscription=null;
+            view.conversationClient.ownerClient=null;
+        }
+        return owner.client.detach(sub);
+    }
     function selectHeldCompactPreview(enabled) {
         if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
                 || voiceSession.blocked || voiceInput.busy || reviewedTranscript
-                || speech.busy || speech.workerOutstanding || speech.retirementUnknown) return false;
+                || speech.busy || speech.workerOutstanding || speech.retirementUnknown
+                || compactAudioCoordinator.occupied || compactAudioCoordinator.held || heldPreviewOwner) return false;
         heldCompactPreview = enabled;
         return true;
     }
@@ -73,10 +133,12 @@ Scope {
     }
     onMenuOpenChanged: {
         if (!menuOpen) {
+            if (heldCompactPreview) { releaseHeldPreviewOwner(); return; }
             if (voiceSession.active) voiceSession.control("END", false);
             else if (voiceInput.busy) voiceInput.cancel();
         }
     }
+    onHeldCompactPreviewChanged: if (!heldCompactPreview) releaseHeldPreviewOwner()
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
     property bool dimensionLocked: false
@@ -213,7 +275,7 @@ Scope {
         id: voiceInput
         microphoneHost: root.microphoneHost
         onTranscriptReady: text => {
-            if (!voiceSession.active) root.reviewedTranscript = text;
+            if (!voiceSession.active && !root.heldCompactPreview) root.reviewedTranscript = text;
         }
     }
     Speech.HyperVoiceSession {
@@ -227,6 +289,21 @@ Scope {
             if (root.voiceOwner) root.voiceCancelRequested(root.voiceOwner, request);
         }
         onActiveChanged: if (!active) root.voiceOwner = null
+    }
+
+    // The compact mount reuses the original physical services. No audio
+    // actions are granted by attachHeldPreviewOwner, and no original turn
+    // dispatch or settlement authority is installed by this held slice.
+    Speech.HyperVoiceModeCoordinator {
+        id: compactAudioCoordinator
+        inputService: voiceInput
+        speechService: speech
+        talkSession: voiceSession
+    }
+    Speech.HyperVoiceSurfaceBinding {
+        id: compactAudioBinding
+        coordinator: compactAudioCoordinator
+        surfaceView: compactPreviewLoader.item
     }
 
     PanelWindow {

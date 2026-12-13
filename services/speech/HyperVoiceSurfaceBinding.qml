@@ -152,11 +152,11 @@ Scope {
         function onGestureRequested(lease,surface,action,text,revision) {
             root.lastAccepted=root.route(lease,surface,action,text,revision);
         }
-        function onTranscriptInsertRequested(capture,reviewRef) {
+        function onTranscriptInsertRequested(capture) {
             root.lastAccepted=!!root.boundView
                 && root.boundView.allowedActions.indexOf("INSERT_TRANSCRIPT")>=0
                 && root.boundView.currentCapture(capture)===true
-                && root.insert(capture,reviewRef);
+                && root.insert(capture,capture.reviewRef);
         }
         function onReplySpeakRequested(lease,replyRef,revision) {
             root.lastAccepted=!!root.boundView && lease===root.boundLease

@@ -13,11 +13,14 @@ Item {
     property bool coffeeExpanded:false
     // Optional visual mount only. Preference custody remains in this panel.
     property Item reasoningRailHost:null
-    signal reasoningSettingsRequested()
+    signal reasoningExpansionRequested(bool expanded)
+    property bool reasoningScopeActive:false
+    property string engineSurface:""
+    onEngineSurfaceChanged: voiceEngineGeneration++
     property bool modelMenuVisible:true
     property bool generalSettingsVisible:true
     onModelMenuVisibleChanged: if(scroll)scroll.contentY=0
-    onGeneralSettingsVisibleChanged: { if(!generalSettingsVisible)coffeeExpanded=false; }
+
     property bool modelMenuCloseEnabled:false
     signal modelMenuCloseRequested()
     property double presentationEpoch:0
@@ -37,9 +40,9 @@ Item {
     readonly property bool voiceEngineKnown: !!voiceEngineObservation
         && ["espeak","piper"].indexOf(voiceEngineObservation.engine)>=0
         && typeof voiceEngineObservation.selectable==="boolean"
-    readonly property bool voiceEngineReady: visible&&generalSettingsVisible&&voiceEngineKnown
+    readonly property bool voiceEngineReady: visible&&(engineSurface==="CHAT"||engineSurface==="VOICE")&&voiceEngineKnown
         && voiceEngineObservation.selectable===true&&typeof voiceEngineSelector==="function"
-    onVisibleChanged: { voiceEngineGeneration++; if(!visible)coffeeExpanded=false; }
+    onVisibleChanged: voiceEngineGeneration++
     onVoiceEngineObservationChanged: voiceEngineGeneration++
     onVoiceEngineSelectorChanged: voiceEngineGeneration++
     function captureVoiceEngine(){
@@ -257,25 +260,7 @@ Item {
                 Layout.fillWidth:true
                 spacing:4
                 visible:root.generalSettingsVisible
-                // One acknowledged engine toggle beside the other footer actions.
-                Shared.ActionButton {
-                    objectName:"cherryVoiceEngineToggle"
-                    property var captured:null
-                    width:136
-                    height:30
-                    label:!root.voiceEngineKnown?"VOICE // OFFLINE"
-                        :root.voiceEngineObservation.engine==="piper"?"PIPER // FORTUNE":"ESPEAK NG"
-                    accentColor:Shared.Colors.cyan
-                    available:root.voiceEngineReady
-                    Accessible.name:"Switch local voice engine"
-                    Accessible.description:!root.voiceEngineKnown?"Voice owner unavailable"
-                        :!root.voiceEngineReady?"Voice engine locked":"Current session only; switch to the other engine"
-                    onPressStateChanged:p=>{if(p)captured=root.captureVoiceEngine();}
-                    onLeftClicked:{
-                        if(captured)root.requestVoiceEngine(captured,captured.engine==="piper"?"espeak":"piper");
-                        captured=null;
-                    }
-                }
+
 
             }
             Shared.GohuText {
@@ -294,17 +279,13 @@ Item {
         anchors.fill:parent
         menuOpen:root.reasoningRailHost ? root.reasoningRailHost.visible : root.visible
         reasoningRailExpanded:root.coffeeExpanded
-        selectionEnabled:root.generalSettingsVisible&&root.ready&&root.allowedActions.indexOf("REASONING")>=0
+        selectionEnabled:root.reasoningScopeActive&&root.ready&&root.allowedActions.indexOf("REASONING")>=0
         selectedReasoningStep:root.choice?root.choice.reasoning:0
         interactionMode:"preview-release"
-        onExpandedRequested:expanded=>{
-            if(expanded&&(!root.visible||!root.generalSettingsVisible)){
-                root.reasoningSettingsRequested();
-                if(!root.visible||!root.generalSettingsVisible)return;
-            }
-            root.coffeeExpanded=expanded;
+        onExpandedRequested:expanded=>root.reasoningExpansionRequested(expanded)
+        onChooseTreeReasoningStep:step=>{
+            if(root.reasoningScopeActive)root.request(root.capture(),"REASONING",step);
         }
-        onChooseTreeReasoningStep:step=>root.request(root.capture(),"REASONING",step)
         Connections {
             target:root
             function onObservationChanged(){coffeeRail.invalidateReasoningGesture();}

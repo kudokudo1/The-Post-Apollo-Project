@@ -179,13 +179,13 @@ Scope {
         compactPreviewLoader.item ? compactPreviewLoader.item.visible : false,
         speech.selectedEngine, compactEngineIdle)
     function observeCompactEngine(view,open,preview,mounted,epoch,surface,visible,engine,idle) {
-        if (!view || !open || !preview || !mounted || !visible || surface!=="SETTINGS"
+        if (!view || !open || !preview || !mounted || !visible || !["CHAT","VOICE"].includes(surface)
                 || !Number.isSafeInteger(epoch) || epoch<0 || !["espeak","piper"].includes(engine)) return null;
         return Object.freeze({engine:engine,selectable:idle===true});
     }
     function selectCompactEngine(view,observation,target) {
         if (!view || view!==compactPreviewLoader.item || !menuOpen || !heldCompactPreview
-                || !heldPreviewMounted || !view.visible || view.surface!=="SETTINGS"
+                || !heldPreviewMounted || !view.visible || !["CHAT","VOICE"].includes(view.surface)
                 || !observation || observation!==compactEngineObservation
                 || observation.selectable!==true || !compactEngineIdle
                 || observation.engine!==speech.selectedEngine
@@ -202,7 +202,7 @@ Scope {
             if (heldPreviewClient!==client || heldPreviewSubscription!==sub || heldPreviewLease!==lease) return false;
         }
         if (view!==compactPreviewLoader.item || observation!==compactEngineObservation
-                || !compactEngineIdle || view.surface!=="SETTINGS" || !view.visible
+                || !compactEngineIdle || !["CHAT","VOICE"].includes(view.surface) || !view.visible
                 || speech.selectedEngine!==observation.engine) return false;
         return speech.selectEngine(observation.engine,target);
     }
@@ -595,8 +595,9 @@ Scope {
             return !!o && o===root.preferenceOwner && !!v && v===compactPreviewLoader.item
                 && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
                 && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
-                && v.visible && ((v.surface==="SETTINGS" && v.preferenceScope==="SETTINGS")
-                    || (v.surface==="CHAT" && v.modelPopupOpen && v.preferenceScope==="MODELS"));
+                && v.visible && v.surface==="CHAT"
+                && ((v.modelPopupOpen && v.preferenceScope==="MODELS")
+                    || (v.coffeeExpanded && !v.modelPopupOpen && v.preferenceScope==="COFFEE"));
         }
     }
 

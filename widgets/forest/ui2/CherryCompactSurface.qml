@@ -29,11 +29,20 @@ Item {
     // One mounting preference owner; all values are observation-only.
     property alias settingsPanel: settings
     property bool modelPopupOpen: false
-    readonly property string preferenceScope: surface==="SETTINGS" ? "SETTINGS"
-        : surface==="CHAT"&&modelPopupOpen ? "MODELS" : ""
+    property bool coffeeExpanded:false
+    readonly property string preferenceScope: surface==="CHAT"&&modelPopupOpen ? "MODELS"
+        : surface==="CHAT"&&coffeeExpanded ? "COFFEE" : ""
+    function setCoffeeExpanded(open) {
+        if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===coffeeExpanded)return false;
+        if(open&&modelPopupOpen)setModelPopup(false);
+        retireSettingsObservation();
+        coffeeExpanded=open;
+        return true;
+    }
     function setModelPopup(open) {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===modelPopupOpen)return false;
-        if(!open)retireSettingsObservation();
+        if(open&&coffeeExpanded)setCoffeeExpanded(false);
+        retireSettingsObservation();
         modelPopupOpen=open;return true;
     }
     // Mounted audio owner supplies these independently from Forest preferences.
@@ -203,8 +212,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();if(surface!=="CHAT")modelPopupOpen=false;}
-    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="CHAT"){retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -536,6 +545,41 @@ Item {
                 onInsertRequested:(rowId,lease,surface)=>root.beginTextImport(rowId,lease,surface,editor.selectionStart,editor.selectionEnd)
                 onRemoveRequested:(rowId,lease,surface)=>root.removeAttachment(rowId,lease,surface)
             }
+            RowLayout {
+                Layout.fillWidth:true
+                visible:root.surface==="CHAT"||root.surface==="VOICE"
+                spacing:4
+                Shared.ActionButton {
+                    objectName:"cherryVoiceEngineToggle"
+                    property var captured:null
+                    Layout.fillWidth:true
+                    Layout.preferredHeight:24
+                    label:!settings.voiceEngineKnown?"VOICE // OFFLINE"
+                        :settings.voiceEngineObservation.engine==="piper"?"PIPER // FORTUNE":"ESPEAK NG"
+                    accentColor:Shared.Colors.cyan
+                    available:settings.voiceEngineReady
+                    Accessible.name:"Switch local voice engine"
+                    Accessible.description:!settings.voiceEngineKnown?"Voice owner unavailable"
+                        :!settings.voiceEngineReady?"Voice engine locked":"Current session only; switch to the other engine"
+                    onPressStateChanged:p=>{if(p)captured=settings.captureVoiceEngine();}
+                    onLeftClicked:{
+                        if(captured)settings.requestVoiceEngine(captured,captured.engine==="piper"?"espeak":"piper");
+                        captured=null;
+                    }
+                }
+                Shared.ActionButton {
+                    objectName:"cherrySpokenRepliesToggle"
+                    property var captured:null
+                    visible:root.preferenceScope==="COFFEE"
+                    Layout.fillWidth:true
+                    Layout.preferredHeight:24
+                    label:"SPOKEN // "+(root.settingsSpokenReplies?"ON":"OFF")
+                    accentColor:Shared.Colors.magenta
+                    available:settings.ready&&root.settingsAllowedActions.indexOf("SPOKEN_REPLIES")>=0
+                    onPressStateChanged:p=>{if(p)captured=settings.capture();}
+                    onLeftClicked:{settings.request(captured,"SPOKEN_REPLIES",!root.settingsSpokenReplies);captured=null;}
+                }
+            }
             Flow {
                 id:actionFlow
                 Layout.fillWidth:true
@@ -595,7 +639,7 @@ Item {
             Layout.minimumWidth:46
             Layout.maximumWidth:46
             Layout.fillHeight:true
-            visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+            visible:root.surface==="CHAT"
         }
     }
     // Overlay stays in the existing CHAT workspace, above the composer.
@@ -626,13 +670,18 @@ Item {
             onWheel:wheel=>wheel.accepted=true
         }
     }
+    // Nonvisual recipient for CHAT preferences and the shared engine state.
+    Item { id:localPreferenceHost; width:0; height:0 }
     CherrySettingsPanel {
         id:settings
-        parent:root.preferenceScope==="MODELS"?modelOverlay:settingsHost
+        parent:root.preferenceScope==="MODELS"?modelOverlay:localPreferenceHost
         anchors.fill:parent
-        visible:root.preferenceScope!==""
+        visible:root.visible&&(root.surface==="CHAT"||root.surface==="VOICE")
         modelMenuVisible:root.preferenceScope==="MODELS"
-        generalSettingsVisible:root.preferenceScope==="SETTINGS"
+        generalSettingsVisible:false
+        coffeeExpanded:root.coffeeExpanded
+        reasoningScopeActive:root.preferenceScope==="COFFEE"
+        engineSurface:root.surface
         observation:root.settingsObservation
         observationCurrent:root.settingsObservationCurrent
         verifyObservation:root.verifySettingsObservation
@@ -646,9 +695,9 @@ Item {
         reasoningRailHost:coffeeRailHost
         modelMenuCloseEnabled:root.preferenceScope==="MODELS"
         onModelMenuCloseRequested:root.setModelPopup(false)
-        onReasoningSettingsRequested:root.selectSurface("SETTINGS")
-        voiceEngineObservation:root.surface==="SETTINGS"&&root.visible?root.voiceEngineObservation:null
-        voiceEngineSelector:root.surface==="SETTINGS"&&root.visible?root.voiceEngineSelector:null
+        onReasoningExpansionRequested:expanded=>root.setCoffeeExpanded(expanded)
+        voiceEngineObservation:root.visible&&(root.surface==="CHAT"||root.surface==="VOICE")?root.voiceEngineObservation:null
+        voiceEngineSelector:root.visible&&(root.surface==="CHAT"||root.surface==="VOICE")?root.voiceEngineSelector:null
         onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
     }
 }

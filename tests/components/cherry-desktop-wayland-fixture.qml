@@ -222,8 +222,8 @@ ShellRoot {
                         && !fixture.recipient.transcriptInserter(reviewCapture,Object.freeze({text:"fake"})),
                         "old desktop callbacks fenced on transfer");
                     // Settings remain separate from the transferred chat lease.
-                    check(!cherry.preferenceOwner && fixture.recipient.selectSurface("SETTINGS")
-                        && !fixture.recipient.settingsPanel.ready,"settings held without owner");
+                    check(!cherry.preferenceOwner && fixture.recipient.selectSurface("VOICE")
+                        && !fixture.recipient.settingsPanel.ready,"voice without preference owner");
                     const enginePanel=fixture.recipient.settingsPanel;
                     const initialEngine=enginePanel.captureVoiceEngine();
                     check(!!initialEngine && initialEngine.engine==="espeak"
@@ -243,9 +243,9 @@ ShellRoot {
                     check(!!afterBusy && afterBusy.observation!==beforeBusy.observation
                         && enginePanel.requestVoiceEngine(afterBusy,"espeak"),"fresh idle selection restores original engine");
                     const beforeLeave=enginePanel.captureVoiceEngine();
-                    check(fixture.recipient.selectSurface("CHAT") && !cherry.compactEngineObservation
-                        && !enginePanel.requestVoiceEngine(beforeLeave,"piper"),"leaving settings retires engine observation");
-                    check(fixture.recipient.selectSurface("SETTINGS")
+                    check(fixture.recipient.selectSurface("SETTINGS") && !cherry.compactEngineObservation
+                        && !enginePanel.requestVoiceEngine(beforeLeave,"piper"),"empty settings retires engine observation");
+                    check(fixture.recipient.selectSurface("VOICE")
                         && !!enginePanel.captureVoiceEngine()
                         && enginePanel.captureVoiceEngine().observation!==beforeLeave.observation
                         && !cherry.tomographVoiceBusy && fixture.submits===0,"fresh settings scope; no speech or inference");

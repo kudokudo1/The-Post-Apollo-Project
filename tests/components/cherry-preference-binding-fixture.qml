@@ -87,7 +87,14 @@ ShellRoot {
             const reopened=compact.settingsPanel.capture();
             fixture.check(compact.selectSurface("VOICE")&&!compact.modelPopupOpen&&!compact.settingsObservation
                 &&!mount.request(reopened.observation,2,"FORM","BIG"),"mode change retires popup ticket");
-            fixture.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.ready,"re-entry obtains fresh ticket");
+            fixture.check(compact.selectSurface("SETTINGS")&&!compact.settingsPanel.ready&&!compact.preferenceScope,"empty settings has no preference scope");
+            fixture.check(compact.selectSurface("CHAT")&&compact.setCoffeeExpanded(true)&&compact.settingsPanel.ready
+                &&compact.preferenceScope==="COFFEE"&&compact.settingsAllowedActions.includes("REASONING")
+                &&!compact.settingsAllowedActions.includes("FORM"),"independent Coffee scope");
+            const coffee=compact.settingsPanel.capture();
+            fixture.check(!mount.request(coffee.observation,2,"FORM","BIG")&&compact.setModelPopup(true)
+                &&!compact.coffeeExpanded&&!mount.request(coffee.observation,2,"REASONING",3),"model popup retires Coffee ticket");
+            fixture.check(compact.settingsPanel.ready,"model popup obtains fresh ticket");
             const after=compact.settingsPanel.capture();
             fixture.check(after&&after.observation!==before.observation
                 && !mount.request(before.observation,2,"FORM","BIG"),"same owner snapshot cannot replay old recipient");

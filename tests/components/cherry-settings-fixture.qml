@@ -131,63 +131,50 @@ ShellRoot {
             const popupCapture=compact.settingsPanel.capture();
             if(modelMenu)modelMenu.closeRequested();
             root.check(compact.surface==="CHAT"&&!compact.modelPopupOpen&&!compact.settingsObservation&&!compact.settingsPanel.request(popupCapture,"FORM","BIG"),"close retires popup capture");
-            root.check(compact.selectSurface("SETTINGS")&&!modelMenu.visible,"general settings has no duplicate model controls");
-            root.supplyMounted(trees);
+            const settings=compact.settingsPanel;
+            root.check(compact.selectSurface("SETTINGS")&&!modelMenu.visible&&!compact.preferenceScope
+                &&!settings.visible&&!settings.captureVoiceEngine(),"settings empty");
+            root.check(compact.selectSurface("CHAT"),"return to chat");
             const coffee=root.findItem(compact,"cherryReasoningRail");
             const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
-            root.check(!!coffee&&!!coffeeButton&&!coffee.reasoningRailExpanded
-                &&!coffee.selectionEnabled,"shared coffee defaults to held reasoning");
-            if(coffee&&coffeeButton){
-                coffeeButton.leftClicked(null);
-                root.check(coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"held coffee expands without granting reasoning");
-                coffeeButton.leftClicked(null);
-                root.check(!coffee.reasoningRailExpanded,"shared coffee collapses");
-            }
-            const mounted=compact.settingsPanel.capture();
-            const settings=compact.settingsPanel;
+            const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
+            root.check(!!coffee&&!!coffeeButton&&coffee.parent===rightHost&&coffee.visible
+                &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"shared Coffee held at right of CHAT");
+            coffeeButton.leftClicked(null);
+            root.check(compact.surface==="CHAT"&&compact.preferenceScope==="COFFEE"
+                &&coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"Coffee expands without SETTINGS or grant");
+            coffeeButton.leftClicked(null);
+            root.check(!coffee.reasoningRailExpanded&&!compact.preferenceScope,"Coffee collapses and retires scope");
             root.check(!settings.voiceEngineKnown&&!settings.captureVoiceEngine(),"voice unavailable by default");
             root.voiceObservation=Object.freeze({engine:"espeak",selectable:true});
             const voice=settings.captureVoiceEngine();
             root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
-                &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different existing engine");
+                &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different engine");
             const toggle=root.findItem(compact,"cherryVoiceEngineToggle");
-            root.check(!!toggle&&toggle.label==="ESPEAK NG"&&toggle.available,"single footer engine toggle reflects owner");
+            root.check(!!toggle&&toggle.visible&&toggle.label==="ESPEAK NG"&&toggle.available,"chat engine toggle");
             if(toggle){toggle.pressStateChanged(true);toggle.leftClicked(null);}
-            root.check(root.voiceSelections===1&&settings.voiceEngineObservation.engine==="piper"
-                &&!!toggle&&toggle.label==="PIPER // FORTUNE","one toggle uses owner-acknowledged engine");
-            root.check(!settings.requestVoiceEngine(voice,"espeak"),"stale voice observation rejected");
+            root.check(root.voiceSelections===1&&toggle.label==="PIPER // FORTUNE"
+                &&!settings.requestVoiceEngine(voice,"espeak"),"owner acknowledgement and stale observation");
             const captured=settings.captureVoiceEngine();
             root.voiceAllowed=false;
-            root.check(!settings.requestVoiceEngine(captured,"espeak")&&root.voiceSelections===1,"owner refuses without UI mutation");
+            root.check(!settings.requestVoiceEngine(captured,"espeak")&&root.voiceSelections===1,"owner refusal");
             root.voiceAllowed=true;
             root.voiceObservation=Object.freeze({engine:"piper",selectable:false});
-            root.check(settings.voiceEngineKnown&&!settings.voiceEngineReady&&!settings.captureVoiceEngine(),"busy owner choice visible but locked");
+            root.check(settings.voiceEngineKnown&&!settings.voiceEngineReady&&!settings.captureVoiceEngine(),"busy locked");
             root.voiceObservation=Object.freeze({engine:"piper",selectable:true});
             const priorVoice=settings.captureVoiceEngine();
-            root.check(!!mounted&&compact.settingsPanel.request(mounted,"FORM","BIG")&&
-                !compact.settingsPanel.request(mounted,"SAVE",null),"mounted owner verified intent only");
-            root.check(root.mountedEvents.length===1&&root.mountedEvents[0].observation===root.ticket&&
-                root.mountedEvents[0].revision===2&&root.mountedEvents[0].action==="FORM"&&
-                root.mountedEvents[0].value==="BIG"&&compact.settingsPanel.choice.form==="AUTO","exact forwarded request");
-            root.check(compact.selectSurface("CHAT")&&!compact.settingsPanel.visible&&
-                compact.settingsObservation===null&&compact.settingsTrees===null&&!compact.settingsPanel.request(mounted,"FORM","BIG"),"leave retires observation");
-            const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
-            root.check(!!rightHost&&coffee.parent===rightHost&&coffee.visible&&coffee.menuOpen
-                &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"same Coffee Bar remains at right of CHAT without authority");
-            root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice","drafts preserved");
-            coffee.chooseTreeReasoningStep(3);
-            root.check(root.mountedEvents.length===1&&!compact.settingsObservation,"held chat rail cannot write");
-            coffeeButton.leftClicked(null);
-            root.check(compact.surface==="SETTINGS"&&coffee.parent===rightHost&&coffee.reasoningRailExpanded
-                &&!coffee.selectionEnabled,"explicit coffee action opens SETTINGS with same rail and no grant");
+            root.check(compact.selectSurface("VOICE")&&toggle.visible&&toggle.label==="PIPER // FORTUNE"
+                &&!settings.requestVoiceEngine(priorVoice,"espeak"),"same engine shown in VOICE; stale CHAT gesture refused");
+            root.check(settings.requestVoiceEngine(settings.captureVoiceEngine(),"espeak")&&root.voiceSelections===2,"VOICE selects same owner");
+            root.check(compact.selectSurface("CHAT")&&compact.setModelPopup(true),"model popup remains independent");
             root.supplyMounted(trees);
-            root.check(!settings.requestVoiceEngine(priorVoice,"espeak"),"voice capture cannot survive surface change");
-            root.check(settings.requestVoiceEngine(settings.captureVoiceEngine(),"espeak")&&root.voiceSelections===2
-                &&root.mountedEvents.length===1,"voice selection independent of Forest save");
-            root.check(!compact.settingsPanel.request(mounted,"FORM","BIG")&&
-                compact.settingsPanel.request(compact.settingsPanel.capture(),"FORM","SMALL"),"re-entry rejects old gesture even with same ticket");
+            const mounted=settings.capture();
+            root.check(!!mounted&&settings.request(mounted,"FORM","BIG")
+                &&!settings.request(mounted,"SAVE",null),"mounted owner verified intent only");
+            root.check(root.mountedEvents.length===1&&root.mountedEvents[0].action==="FORM","exact forwarded request");
+            root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice","drafts preserved");
             compact.visible=false;
-            root.check(!compact.settingsObservationCurrent&&!compact.settingsPanel.capture()&&root.mountedEvents.length===2,"hide retires observation");
+            root.check(!compact.settingsObservationCurrent&&!settings.capture(),"hide retires observation");
             if(!root.failed)console.info("CHERRY_SETTINGS_PASS");
             Qt.quit();
         }

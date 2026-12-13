@@ -5,7 +5,7 @@ import "../components"
 Rectangle {
     id: workshopButton
     property bool workshopOpen: false
-    signal toggleRequested()
+    signal workshopToggleRequested()
     width: 54
     height: 32
     color: workshopButton.workshopOpen ? Colors.yellow : Colors.black
@@ -21,6 +21,6 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: workshopButton.toggleRequested()
+        onClicked: workshopButton.workshopToggleRequested()
     }
 }

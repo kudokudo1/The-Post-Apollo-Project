@@ -15,17 +15,27 @@ Item {
     property alias searchText:search.text
     readonly property var matchingSessions:list.matchingSessions
     signal conversationRequested(var observation,string sessionId,double revision)
+    property double historyEpoch:0
     function current() {
-        if(!visible||!observationCurrent||!observation||typeof verifyObservation!=="function")return false;
-        try{return verifyObservation(observation,treeKey)===true;}catch(_){return false;}
+        const captured=observation, tree=treeKey, source=records, verifier=verifyObservation, epoch=historyEpoch;
+        if(!visible||!observationCurrent||!captured||tree!=="CHERRY"||typeof verifier!=="function")return false;
+        let allowed=false;
+        try{allowed=verifier(captured,tree)===true;}catch(_){}
+        return allowed&&visible&&observationCurrent&&observation===captured
+            &&treeKey===tree&&records===source&&verifyObservation===verifier&&historyEpoch===epoch;
     }
     function requestOpen(id,revision) {
-        if(!current()||!list.matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
-        conversationRequested(observation,id,revision);return true;
+        const captured=observation, epoch=historyEpoch, filter=search.text;
+        if(!current()||observation!==captured||historyEpoch!==epoch||search.text!==filter
+            ||!list.matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
+        conversationRequested(captured,id,revision);return true;
     }
-    onObservationChanged: search.text=""
-    onTreeKeyChanged: search.text=""
-    onVisibleChanged: if(!visible)search.text=""
+    onObservationChanged: {historyEpoch++;search.text="";}
+    onTreeKeyChanged: {historyEpoch++;search.text="";}
+    onVisibleChanged: {historyEpoch++;if(!visible)search.text="";}
+    onObservationCurrentChanged: historyEpoch++
+    onRecordsChanged: historyEpoch++
+    onVerifyObservationChanged: historyEpoch++
     ColumnLayout {
         anchors.fill:parent
         spacing:5

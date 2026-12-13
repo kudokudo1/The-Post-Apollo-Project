@@ -47,8 +47,9 @@ Scope {
                 || speechService.retirementUnknown || talkSession.active || talkSession.blocked) return;
         lease=null; mode=""; surfaceScope=""; surfaceSession=""; owner=null; revoking=false;
     }
-    function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized) {
+    function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized,verifyEffect) {
         if (occupied || held || transitioning || resolvingReply || authorized!==true || treeId!=="CHERRY"
+                || (verifyEffect!==undefined && typeof verifyEffect!=="function")
                 || !candidateOwner || typeof candidateOwner!=="object"
                 || !candidateLease || typeof candidateLease!=="object"
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
@@ -60,7 +61,7 @@ Scope {
         transitioning=true;
         owner=candidateOwner; lease=candidateLease; mode=requestedMode;
         const ok=requestedMode==="TALK"
-            ? talk.begin(owner,lease,sessionId,treeId,true)
+            ? talk.begin(owner,lease,sessionId,treeId,true,verifyEffect)
             : manual.acquire(owner,lease,requestedMode,true);
         transitioning=false;
         if (!ok) releaseIfSettled();
@@ -70,7 +71,7 @@ Scope {
     // current input token, surface and draft revision before EVERY gesture,
     // and call leaveSurface on surface/lease loss before publishing a new view.
     // These are audio operations only; no SEND or canonical STOP/END here.
-    function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized) {
+    function routeSurface(candidateOwner,candidateLease,sessionId,surface,action,text,authorized,verifyEffect) {
         if (authorized!==true || resolvingReply || ["CHAT","VOICE"].indexOf(surface)<0
                 || typeof sessionId!=="string" || !sessionId.trim() || sessionId.length>256
                 || sessionId.indexOf("\u0000")>=0) return false;
@@ -99,7 +100,7 @@ Scope {
             if (!revoke(candidateOwner,candidateLease) || occupied) return false;
         }
         if (!occupied) {
-            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY",requestedMode,true)) return false;
+            if (!begin(candidateOwner,candidateLease,sessionId,"CHERRY",requestedMode,true,verifyEffect)) return false;
             surfaceScope=surface; surfaceSession=sessionId;
             if (requestedMode==="TALK") return true;
             const ok=command(candidateOwner,candidateLease,requestedMode,operation,text,true);
@@ -161,7 +162,7 @@ Scope {
     // Capture is created by the current editor; the owner-supplied callback
     // must revalidate lease, surface, exact revision and source/selection
     // immediately before applying. Do not infer authority from capture data.
-    function insertSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,capture,apply,authorized) {
+    function insertSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,capture,apply,authorized,expectedRef) {
         if (authorized!==true || !current(candidateOwner,candidateLease,"TRANSCRIBE")
                 || surfaceScope!==surface || surfaceSession!==sessionId
                 || !capture || capture.lease!==candidateLease || capture.surface!==surface
@@ -169,7 +170,7 @@ Scope {
                 || typeof capture.source!=="string" || typeof apply!=="function") return false;
         return manual.insertVerified(candidateOwner,candidateLease,function(value) {
             return apply(capture,value);
-        },true);
+        },true,expectedRef);
     }
     // View retirement is not a conversation retirement. Retain original result
     // custody even if the owner has already revoked the visible input lease.

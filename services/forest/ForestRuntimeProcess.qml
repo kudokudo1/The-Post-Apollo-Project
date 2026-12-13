@@ -47,7 +47,11 @@ Item {
         cleanup.restartMs();
         if (worker.running && (!started || worker.processId === originalPid)) worker.signal(15);
     }
-    function start() {
+    function start(protocol) {
+        // Mount owner selects once. Existing callers select v1; explicit v2
+        // remains a held control path. No settings/composer/wire override.
+        const selected = protocol === undefined ? 1 : protocol;
+        if (selected !== 1 && selected !== 2) return false;
         if (outcome !== "NEW" || worker.running || !privateDirectory.startsWith("/")) return false;
         outcome = "STARTING";
         lifetime.restartMs();
@@ -77,7 +81,7 @@ Item {
             cancellationFinished: function(e,r) { root.cancellationFinished(e,r); },
             stopFinished: function(e,c,r) { root.stopFinished(e,c,r); },
             fault: function(e,c) { root.fault(e,c); }
-        });
+        }, selected);
         worker.running = true;
         return true;
     }

@@ -21,7 +21,7 @@ Rectangle {
     property string searchText: ""
     property bool selectionEnabled: false
     signal sessionRequested(string sessionId, double revision)
-    readonly property var matchingSessions: visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
+    readonly property var matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
     function requestSession(id,revision) {
         if(!enabled||!hostConnected||!selectionEnabled||!matchingSessions.some(row=>row.session_id===id&&row.revision===revision))return false;
         sessionRequested(id,revision);return true;
@@ -68,7 +68,7 @@ Rectangle {
             anchors.bottomMargin: 8
             font.pixelSize: 9
             color: Colors.orange
-            text: chatListRoot.hostConnected ? "CONVERSATIONS // "+chatListRoot.matchingSessions.length : "COLONY UNAVAILABLE"
+            text: "COLONY UNAVAILABLE"
             textFormat: Text.PlainText
             elide: Text.ElideRight
             Accessible.ignored: !chatListRoot.enabled
@@ -143,8 +143,8 @@ Rectangle {
         clip: true
         spacing: 7
         model: chatListRoot.hostConnected ? chatListRoot.matchingSessions : []
-        // No fake selection or cross-host session activation. A future
-        // authorized Forest session adapter owns selection and switching.
+        // Default Forest view remains read-only. Optional selection emits
+        // only an intent to the authorized mounting host.
         delegate: Rectangle {
             required property var modelData
             width: activeChatList.width
@@ -199,7 +199,7 @@ Rectangle {
         width: Math.max(1, activeChatList.width - 8)
         // Connectivity and an empty projection do not prove complete coverage.
         text: chatListRoot.hostConnected
-            ? (chatListRoot.visibleSessions.length>0 ? "NO MATCHING CONVERSATIONS" : "CHAT COVERAGE UNKNOWN")
+            ? (chatListRoot.visibleSessions.length===0 ? "CHAT COVERAGE UNKNOWN" : "NO MATCHING CONVERSATIONS")
             : "CHAT HOST OFFLINE"
         Accessible.ignored: !chatListRoot.enabled || !visible
         color: Colors.orange

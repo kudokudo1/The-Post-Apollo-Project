@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets/forest/ui2" as UI
+import "widgets" as Forest
 ShellRoot {
     id:root
     property bool failed:false
@@ -24,6 +25,17 @@ ShellRoot {
             }
         }
     }
+    Window {
+        width:180;height:340;visible:true
+        Forest.ForestChatList {
+            id:defaultRail
+            anchors.fill:parent
+            treeKey:"cherry"
+            hostConnected:true
+            sessions:history.records
+            onSessionRequested:(id,rev)=>root.check(false,"default Forest must not emit selection")
+        }
+    }
     Timer {
         interval:200;running:true;repeat:false
         onTriggered:{
@@ -32,6 +44,8 @@ ShellRoot {
                 root.row("c","maple","Foreign conversation","OPEN",2,4),
                 root.row("d","cherry","Archived conversation","ARCHIVED",1,5)];
             root.check(history.matchingSessions.length===0&&!history.requestOpen("a",2),"default held");
+            root.check(defaultRail.matchingSessions.length===2&&defaultRail.matchingSessions===defaultRail.visibleSessions&&
+                !defaultRail.requestSession("a",2),"default Forest unfiltered and read-only");
             history.observation=root.ticket;history.observationCurrent=true;
             root.check(history.matchingSessions.length===2&&history.matchingSessions[0].session_id==="b","existing Forest scope and ordering");
             history.searchText="FIRST";

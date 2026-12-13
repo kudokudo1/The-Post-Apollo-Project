@@ -571,7 +571,11 @@ class ForestLauncherContract(unittest.TestCase):
                          'handleStyle: "star"', "accountForContentOrigin: true"):
             self.assertIn(required, social)
             self.assertIn(required, rail)
-        self.assertIn("model: chatListRoot.hostConnected ? chatListRoot.visibleSessions : []", rail)
+        self.assertIn("model: chatListRoot.hostConnected ? chatListRoot.matchingSessions : []", rail)
+        self.assertIn('matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(', rail)
+        self.assertIn("property bool selectionEnabled: false", rail)
+        self.assertIn("!enabled||!hostConnected||!selectionEnabled", rail)
+        self.assertIn("matchingSessions.some(row=>row.session_id===id&&row.revision===revision)", rail)
         # S4-U1: unavailable coverage is not a proven empty roster.
         self.assertIn("treeName: root.activeTree.name", view)
         self.assertIn("text: chatListRoot.treeName", rail)

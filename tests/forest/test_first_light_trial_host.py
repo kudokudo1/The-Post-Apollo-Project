@@ -384,7 +384,7 @@ class FirstLightHostTests(unittest.TestCase):
     def test_native_wire_profile_refuses_without_completion_or_truncation(self):
         for deltas in (
                 ["x"] * (fl.NATIVE_MAX_DELTAS + 1),
-                ["é" * 257], ["x\\x00"], [""], ["\\ud800"]):
+                ["é" * 257], ["x" + chr(0)], [""], [chr(0xD800)]):
             closed, observed = [], []
             def original():
                 try:
@@ -393,7 +393,7 @@ class FirstLightHostTests(unittest.TestCase):
                     yield {"event": "COMPLETE", "text": "".join(deltas)}
                 finally:
                     closed.append(True)
-            with self.subTest(count=len(deltas)), self.assertRaisesRegex(
+            with self.subTest(count=len(deltas), first=ascii(deltas[0])[:40]), self.assertRaisesRegex(
                     fl.FirstLightRefusal, "NATIVE_REPLY_WIRE_LIMIT"):
                 observed.extend(fl._bounded_native_reply(original()))
             self.assertEqual(closed, [True])

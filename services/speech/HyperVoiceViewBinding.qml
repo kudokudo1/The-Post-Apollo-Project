@@ -24,15 +24,19 @@ Scope {
         retainedOwner = null;
         retainedSession = null;
     }
-    function begin(owner, lease, sessionId, treeId, authorized) {
+    function begin(owner, lease, sessionId, treeId, authorized, verifyEffect) {
         if (occupied || !audioSession || audioSession.active || audioSession.blocked
-                || authorized !== true || !owner || typeof owner !== "object"
+                || authorized !== true || (verifyEffect!==undefined && typeof verifyEffect!=="function") || !owner || typeof owner !== "object"
                 || !lease || typeof lease !== "object" || treeId !== "CHERRY")
             return false;
         retainedSession = audioSession;
         retainedOwner = owner;
         visibleLease = lease;
-        const started = retainedSession.start(sessionId, treeId, true);
+        const started = retainedSession.start(sessionId, treeId, true,
+            verifyEffect===undefined ? undefined : function(type,token,session,tree) {
+                return root.matches(owner,lease) && verifyEffect(type,token,session,tree)===true
+                    && root.matches(owner,lease);
+            });
         if (!started && retainedSession && !retainedSession.active) release();
         return started;
     }

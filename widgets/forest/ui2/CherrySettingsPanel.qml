@@ -112,16 +112,14 @@ Item {
                 color:root.inventoryStatus==="REACHABLE"&&root.modelNames.length>0?Shared.Colors.cyan:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
-            Repeater {
-                model:["SMALL","BIG"]
-                Shared.GohuText {
-                    required property string modelData
-                    Layout.fillWidth:true
-                    text:modelData+" // "+(root.choice?Forms.slotLabel(root.choice,modelData.toLowerCase(),root.inventoryStatus,root.models):"HELD")
-                    color:Shared.Colors.cyan
-                    textFormat:Text.PlainText
-                    elide:Text.ElideRight
-                }
+            Shared.ForestModelEquipmentSlots {
+                objectName:"cherryModelEquipmentSlots"
+                Layout.fillWidth:true
+                Layout.preferredHeight:37
+                equipment:root.choice
+                smallLabel:root.choice?Forms.slotLabel(root.choice,"small",root.inventoryStatus,root.models):"HELD"
+                bigLabel:root.choice?Forms.slotLabel(root.choice,"big",root.inventoryStatus,root.models):"HELD"
+                // The compact preference owner does not offer clear-slot authority.
             }
             ListView {
                 id:inventoryList

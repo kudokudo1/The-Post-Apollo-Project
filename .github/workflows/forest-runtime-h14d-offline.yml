@@ -17,6 +17,8 @@ on:
       - 'tests/forest/first_light_root_r19.py'
       - 'tests/forest/first_light_supervisor_r20.py'
       - 'tests/forest/first_light_coordinator_r21.py'
+      - 'tests/forest/first_light_result_r23.py'
+      - 'tests/forest/test_first_light_result_r23.py'
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
@@ -43,6 +45,8 @@ on:
       - 'tests/forest/first_light_root_r19.py'
       - 'tests/forest/first_light_supervisor_r20.py'
       - 'tests/forest/first_light_coordinator_r21.py'
+      - 'tests/forest/first_light_result_r23.py'
+      - 'tests/forest/test_first_light_result_r23.py'
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
@@ -101,3 +105,6 @@ jobs:
 
       - name: Original external coordinator source proof and composition (no acquisition)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_coordinator_r21.py' -v
+
+      - name: Original result identity and kernel sealing (no inference)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_result_r23.py' -v

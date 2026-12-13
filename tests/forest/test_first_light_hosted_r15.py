@@ -8,7 +8,7 @@ import first_light_hosted_r15 as h
 
 class HostedTests(unittest.TestCase):
     def test_fixed_original_unit_configuration(self):
-        inputs = h.UnitInputs("a"*32, 31001, 31001, 10, 11, 12, 13, 14, os.getpid(), 15)
+        inputs = h.UnitInputs("a"*32, 31001, 31001, 10, 11, 12, 13, 14, os.getpid(), 15, 16)
         with patch.object(h.os, "fstat"):
             argv = h.unit_argv(inputs)
         self.assertEqual(argv[0], "/usr/bin/systemd-run")
@@ -32,20 +32,20 @@ class HostedTests(unittest.TestCase):
         scratch = next(a for a in argv if a.startswith("--property=TemporaryFileSystem="))
         self.assertIn("%s:rw,size=67108864,mode=0700,uid=31001,gid=31001" % h.SCRATCH, scratch)
         self.assertIn(",nodev,nosuid", scratch)
-        self.assertEqual(argv[-15:], ("--", "/usr/bin/python3", "-I", "-B",
+        self.assertEqual(argv[-16:], ("--", "/usr/bin/python3", "-I", "-B",
             str(h.SUPERVISOR), "a"*32, "31001", "31001", str(os.getpid()),
-            "10", "11", "12", "13", "14", "15"))
+            "10", "11", "12", "13", "14", "15", "16"))
 
     def test_refuse_foreign_coordinator_and_malformed_inputs(self):
         good = ("a"*32, 31001, 31001, 10, 11, 12, 13, 14)
         with self.assertRaisesRegex(h.HostedHold, "R15_COORDINATOR"):
-            h.unit_argv(h.UnitInputs(*good, os.getpid()+1, 15))
+            h.unit_argv(h.UnitInputs(*good, os.getpid()+1, 15, 16))
         with self.assertRaisesRegex(h.HostedHold, "R15_ORIGINAL_ID"):
-            h.unit_argv(h.UnitInputs("bad;unit", *good[1:], os.getpid(), 15))
+            h.unit_argv(h.UnitInputs("bad;unit", *good[1:], os.getpid(), 15, 16))
         with self.assertRaisesRegex(h.HostedHold, "R15_INPUT_FDS"):
-            h.unit_argv(h.UnitInputs(*good[:4], 10, *good[5:], os.getpid(), 15))
+            h.unit_argv(h.UnitInputs(*good[:4], 10, *good[5:], os.getpid(), 15, 16))
         with self.assertRaisesRegex(h.HostedHold, "R15_PAYLOAD_ID"):
-            h.unit_argv(h.UnitInputs(good[0], 0, *good[2:], os.getpid(), 15))
+            h.unit_argv(h.UnitInputs(good[0], 0, *good[2:], os.getpid(), 15, 16))
 
     def test_same_run_uses_original_deadline_and_existing_staging(self):
         from pathlib import Path

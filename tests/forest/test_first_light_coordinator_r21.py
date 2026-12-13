@@ -100,7 +100,7 @@ class CoordinatorTests(unittest.TestCase):
         return snapshot
 
     def test_fixed_unit_transport_reports_terminal_not_inference(self):
-        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15)
+        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15,16)
         unit = "forest-first-light-"+"a"*32+".service"
         terminal = self.unit_state(unit, LoadState="loaded", ActiveState="failed",
             SubState="failed", InvocationID="b"*32)
@@ -120,7 +120,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertFalse(receipt.inference_verified)
 
     def test_existing_or_unretired_unit_refused(self):
-        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15)
+        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15,16)
         unit = "forest-first-light-"+"a"*32+".service"
         active = self.unit_state(unit, LoadState="loaded", ActiveState="active")
         with patch.object(r.os, "geteuid", return_value=0), patch.object(
@@ -145,3 +145,18 @@ class CoordinatorTests(unittest.TestCase):
         unit = "forest-first-light-"+"a"*32+".service"
         with patch.object(r.Path, "lstat", return_value=SimpleNamespace(st_mode=stat.S_IFDIR)):
             self.assertFalse(r._scope_absent(unit, fresh=True))
+
+    def test_clean_service_exit_requires_sealed_original_result(self):
+        inputs = r.UnitInputs("a"*32,31001,31001,10,11,12,13,14,os.getpid(),15,16)
+        unit = "forest-first-light-"+"a"*32+".service"
+        proc = Mock()
+        proc.wait.return_value = 0
+        with patch.object(r.os, "geteuid", return_value=0), patch.object(
+                r, "_unit_snapshot", side_effect=[self.unit_state(unit)]*2), patch.object(
+                r, "_scope_absent", return_value=True), patch.object(
+                r, "_uid_in_use", return_value=False), patch.object(
+                r, "unit_argv", return_value=("fixed",)), patch.object(
+                r.subprocess, "Popen", return_value=proc), patch.object(
+                r, "read_sealed_result", side_effect=ValueError("R23_RESULT_UNSEALED")):
+            with self.assertRaisesRegex(ValueError, "R23_RESULT_UNSEALED"):
+                r._invoke_original_unit(inputs)

@@ -199,3 +199,35 @@ review of the existing descriptor rule, not automatic staging.
 Further artifact acquisition, verified installation, original
 provider containment, dispatch and terminal settlement each need
 their own review. No actual network or host action in R10a.
+
+
+## R10b actual evidence and R10c narrow correction
+
+The preceding proposals are historical. Original manual diagnostic
+run 49108197517 was skipped; its authorization is spent. The separately
+approved original run 49110340630, job 151068401324, on integrated
+20f9639c5760006bc15802b3d6294569e1e36c76 succeeded (Hospital
+#7672314227). The unchanged pin-first classifier observed 829 bytes,
+BLOB_DESCRIPTOR_KEYS, four CONFIG/MODEL/TEMPLATE/LICENSE descriptors,
+all required keys present, all digest formats and size classes valid,
+zero unknown keys, no duplicate digest, config and aggregate caps
+passing, aggregate 1545321637 bytes. Only MODEL had a BOUNDED_STRING
+from; name was absent everywhere. No raw manifest persisted.
+No model bytes acquired. Both diagnostic authorizations are spent.
+
+Operator coordination relay #7672418479 approves source-only R10c:
+after the unchanged exact pin, accept the existing three keys or
+those same keys plus from only on a MODEL layer (not config), where
+from is a nonempty string of at most 512 characters. Ignore its value:
+the verifier returns only the digest-to-size map and existing fixed
+registry blob URL construction is unchanged. All existing digest,
+size, duplicate, cap, redirect and source checks remain. No name,
+urls or unrelated optional fields admitted. This is not generic
+manifest compatibility, an updated pin, or a native trust grant.
+The classifier's original_refusal field continues to reflect the
+parser at the revision being tested; historical R10b output remains
+immutable evidence. Synthetic fixtures patch only their own pin;
+actual raw bytes were not retained and no new live retrieval is
+authorized. Independent review and a separate acquisition decision
+are required. Stage1 dispatch, native admission and workstation
+effects remain HOLD.

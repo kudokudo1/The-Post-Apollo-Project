@@ -117,6 +117,53 @@ class Stage1Tests(unittest.TestCase):
             stage.target("https://" + stage.R2 + "/fixture?sig=fixture",
                          "blob", "invalid", True)
 
+    def test_r10c_model_provenance_only_after_pin_and_never_a_source(self):
+        config = {"mediaType": "config", "digest": "sha256:"+"a"*64, "size": 8}
+        model = {"mediaType": "application/vnd.ollama.image.model",
+                 "digest": "sha256:"+"b"*64, "size": 16}
+        def raw(entry, conf=config, extra=()):
+            return json.dumps({"schemaVersion": 2, "config": conf,
+                               "layers": [entry, *extra]}).encode()
+        def parsed(data):
+            with patch.object(stage, "MANIFEST_SHA", hashlib.sha256(data).hexdigest()):
+                return stage.parse_manifest(data)
+        expected = {config["digest"]: 8, model["digest"]: 16}
+        for metadata in ("fixture", "x"*512, "https://example.invalid/not-a-source"):
+            data = raw({**model, "from": metadata})
+            with self.assertRaisesRegex(stage.Hold, "^MANIFEST_DIGEST$"):
+                stage.parse_manifest(data)
+            with patch.object(stage, "fetch", side_effect=AssertionError("fetch")), \
+                 patch.object(stage.http.client, "HTTPSConnection", side_effect=AssertionError("network")):
+                self.assertEqual(parsed(data), expected)
+            with self.assertRaises(stage.Hold):
+                stage.target("https://example.invalid/not-a-source", "blob", model["digest"])
+        self.assertEqual(parsed(raw(model)), expected)
+        for entry, conf, reason in [
+            ({**model, "from": ""}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": "x"*513}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": None}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": False}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": []}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": {}}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": "x", "name": "x"}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": "x", "urls": []}, config, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "mediaType": "application/vnd.ollama.image.template", "from": "x"},
+             config, "BLOB_DESCRIPTOR_KEYS"),
+            (model, {**model, "digest": config["digest"], "from": "x"}, "BLOB_DESCRIPTOR_KEYS"),
+            ({**model, "from": "x", "digest": "invalid"}, config, "BLOB_DIGEST_FORMAT"),
+            ({**model, "from": "x", "digest": config["digest"]}, config, "DUPLICATE_BLOB"),
+            ({**model, "from": "x", "size": True}, config, "BLOB_SIZE"),
+            ({**model, "from": "x", "size": stage.MODEL_LIMIT}, config, "MODEL_BYTE_LIMIT"),
+        ]:
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(stage.Hold, "^"+reason+"$"):
+                    parsed(raw(entry, conf))
+        # Duplicate provenance keys must still be refused before descriptor checks.
+        duplicate = raw({**model, "from": "fixture"}).replace(
+            b'"from": "fixture"', b'"from": "fixture", "from": "other"')
+        with self.assertRaisesRegex(stage.Hold, "^DUPLICATE_JSON_KEY$"):
+            parsed(duplicate)
+
     def test_safe_regular_hash_and_unmaterialized_link(self):
         records, links, total = stage.unpack(tar_bytes([
             ("./bin/ollama", "file", b"not executable"),

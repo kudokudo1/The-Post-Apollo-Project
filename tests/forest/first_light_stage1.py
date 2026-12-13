@@ -73,12 +73,19 @@ def parse_manifest(raw):
             "MANIFEST_SHAPE")
     entries = [obj.get("config")] + obj["layers"]
     blobs = {}
-    for entry in entries:
-        # Preserve exactly the reviewed acceptance set. Fixed refusal
-        # categories identify the failing predicate without echoing any
-        # manifest key, value, path, digest or descriptor index.
+    for index, entry in enumerate(entries):
+        # R10c: only the unchanged pinned model's layer may carry the
+        # observed optional provenance string (run 49110340630).
+        # It is never returned, interpreted as a locator or fetched.
+        # All other key sets and refusal categories remain unchanged.
         require(type(entry) is dict, "BLOB_DESCRIPTOR_TYPE")
-        require(set(entry) == {"mediaType", "digest", "size"},
+        required = {"mediaType", "digest", "size"}
+        model_provenance = (
+            index > 0 and
+            set(entry) == required | {"from"} and
+            entry["mediaType"] == "application/vnd.ollama.image.model" and
+            type(entry["from"]) is str and 0 < len(entry["from"]) <= 512)
+        require(set(entry) == required or model_provenance,
                 "BLOB_DESCRIPTOR_KEYS")
         require(type(entry["mediaType"]) is str, "BLOB_MEDIA_TYPE")
         require(type(entry["digest"]) is str and DIGEST.fullmatch(entry["digest"]),

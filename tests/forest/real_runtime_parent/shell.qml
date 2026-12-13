@@ -8,6 +8,7 @@ import "./widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 ShellRoot {
     id: witness
     property bool sawHeld: false
+    property bool sawV2Held: false
     property bool failed: false
     property int scenario: 0
     property int observedCount: 0
@@ -167,8 +168,64 @@ ShellRoot {
                     && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
                     && retirementReceipt.nextTurnAllowed === false && !start()) {
                 console.info("CHERRY_SHARED_OWNER_END_PASS original unsent owner reaped");
-                console.info("CHERRY_RUNTIME_PROCESS_PASS held actual child and idle END reaped");
-            } else if (!witness.failed) witness.fail("idle end evidence");
+                if (v2Host.start(3) || v2Host.outcome !== "NEW" || !v2Host.start(2))
+                    witness.fail("v2 explicit start");
+            } else {
+                if (!witness.failed) witness.fail("idle end evidence");
+                Qt.quit();
+            }
+        }
+    }
+    // Third lifetime only after both original v1 children reaped. This
+    // explicitly held test scene is not a production v2 caller or restart.
+    ForestRuntimeProcess {
+        id: v2Host
+        privateDirectory: Quickshell.shellPath("private")
+        onReadyChanged: {
+            if (!ready || witness.failed) return;
+            if (!runtimeIdentity || runtimeIdentity.protocol !== 2
+                    || runtimeIdentity.ownerId === host.runtimeIdentity.ownerId
+                    || runtimeIdentity.ownerId === idleHost.runtimeIdentity.ownerId
+                    || runtimeIdentity.sessionId !== null
+                    || runtimeIdentity.admission !== "HOLD"
+                    || runtimeIdentity.nextTurnAllowed !== false
+                    || start(1)
+                    || observe(1) !== "PENDING") {
+                witness.fail("v2 identity or downgrade");
+            }
+        }
+        onObserved: function(epoch,result) {
+            if (epoch !== 1 || result !== true
+                    || submit("granite3.3:2b","different",epoch) !== "REFUSED"
+                    || submit("granite3.3:2b","Reply with READY.",epoch) !== "PENDING") {
+                witness.fail("v2 original submit");
+            }
+        }
+        onSubmissionFinished: function(epoch,result) {
+            if (epoch !== 1 || result !== "HELD" || witness.sawV2Held
+                    || attach({token:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}) !== false
+                    || submit("granite3.3:2b","Reply with READY.",epoch) !== "REFUSED") {
+                witness.fail("v2 held result"); return;
+            }
+            witness.sawV2Held = true;
+        }
+        onAttachmentFinished: witness.fail("v2 unexpected attachment")
+        onSnapshotReceived: witness.fail("v2 unexpected snapshot")
+        onCancellationFinished: witness.fail("v2 unexpected cancel")
+        onStopFinished: witness.fail("v2 unexpected stop")
+        onFault: witness.fail("v2 fault")
+        onFinished: {
+            if (!witness.failed && witness.sawV2Held && reaped && !ready
+                    && outcome === "CLOSED" && retirementReceipt !== null
+                    && retirementReceipt.ownerId === runtimeIdentity.ownerId
+                    && retirementReceipt.epoch === 1
+                    && retirementReceipt.submission === "HELD"
+                    && retirementReceipt.correlation === null
+                    && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
+                    && retirementReceipt.nextTurnAllowed === false && !start(2)) {
+                console.info("CHERRY_RUNTIME_V2_HELD_PASS original process and no successor");
+                console.info("CHERRY_RUNTIME_PROCESS_PASS v1 held child, idle END, and explicit v2 reaped");
+            } else if (!witness.failed) witness.fail("v2 exit evidence");
             Qt.quit();
         }
     }

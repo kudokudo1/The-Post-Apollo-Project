@@ -21,6 +21,14 @@ Scope {
     readonly property bool occupied: owner !== null
     readonly property bool transcriptReviewHeld: mode === "TRANSCRIBE" && manual.blocked
     readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held && !manual.blocked ? manual.reviewedText : ""
+    // Change notification only, never a transcript or input authority.
+    // Ref identity matters even when the captured text is identical.
+    readonly property var reviewGeneration: reviewNotice(manual.reviewRef, manual.inserting,
+        manual.blocked, manual.revoked, owner, lease, mode, surfaceScope, surfaceSession,
+        revoking, held, inputService ? inputService.busy : false)
+    function reviewNotice(ref,inserting,blocked,revoked,o,l,m,s,session,retiring,hold,busy) {
+        return Object.freeze({});
+    }
     signal submitRequested(var owner, var request)
     signal cancelRequested(var owner, var request)
     signal insertRequested(var owner, var lease, string text)

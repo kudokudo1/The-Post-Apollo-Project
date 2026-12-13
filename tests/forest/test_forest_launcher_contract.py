@@ -654,6 +654,11 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_reasoning_selector_slider_uses_git_hospital_shared_control(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
+        rail_source = (ROOT / "widgets/ForestReasoningRail.qml").read_text()
+        self.assertIn("ForestReasoningRail {", view)
+        self.assertIn("onChooseTreeReasoningStep: step => root.chooseTreeReasoningStep(step)", view)
+        self.assertIn("onExpandedRequested: expanded => root.reasoningRailExpanded = expanded", view)
+        view += "\n" + rail_source
         selector = (ROOT / "components/SelectorSlider.qml").read_text()
         git = (ROOT / "widgets/GitW.qml").read_text()
         hospital = (ROOT / "widgets/HospitalW.qml").read_text()
@@ -680,7 +685,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("width: 46", view)                 # composer unchanged
         self.assertIn("width: 40", view)                 # real slider width
         self.assertIn('selectorProfile: "index"', view)
-        self.assertIn('indexInteraction: "legacy"', view)
+        self.assertIn('property string interactionMode: "legacy"', rail_source)
+        self.assertIn("indexInteraction: root.interactionMode", rail_source)
         self.assertIn("count: 4", view)
         self.assertIn("currentIndex: 3 - root.selectedReasoningStep", view)
         self.assertIn("root.chooseTreeReasoningStep(3 - index);", view)
@@ -799,13 +805,18 @@ class ForestLauncherContract(unittest.TestCase):
 
     def test_one_coffee_button_expands_upward_and_becomes_red_close(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
+        rail_source = (ROOT / "widgets/ForestReasoningRail.qml").read_text()
+        self.assertIn("ForestReasoningRail {", view)
+        self.assertIn("onChooseTreeReasoningStep: step => root.chooseTreeReasoningStep(step)", view)
+        self.assertIn("onExpandedRequested: expanded => root.reasoningRailExpanded = expanded", view)
+        view += "\n" + rail_source
         action = (ROOT / "components/ActionButton.qml").read_text()
         close = (ROOT / "components/CloseButton.qml").read_text()
         selector = (ROOT / "components/SelectorSlider.qml").read_text()
 
         self.assertEqual(view.count("id: reasoningCoffeeButton"), 1)
         # One Coffee action in its own rail, not one action in all ForestW.
-        rail = view.split("id: reasoningRailHost", 1)[1].split("id: promptRow", 1)[0]
+        rail = rail_source
         self.assertEqual(rail.count("ActionButton {"), 1)
         self.assertIn("id: reasoningCoffeeButton", rail)
         self.assertIn("property bool reasoningRailExpanded: false", view)
@@ -826,12 +837,12 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("duration: 170", view)
         self.assertIn("onLeftClicked:", view)
         self.assertIn(
-            "root.reasoningRailExpanded = !root.reasoningRailExpanded;", view)
+            "root.expandedRequested(!root.reasoningRailExpanded);", rail_source)
         self.assertIn('"Close Forest reasoning slider"', view)
         self.assertIn('"Open Forest reasoning slider"', view)
         self.assertIn("visible: root.reasoningRailExpanded", view)
         self.assertIn("enabledSlider: root.menuOpen && root.reasoningRailExpanded", view)
-        self.assertIn("if (root.menuOpen && root.reasoningRailExpanded)", view)
+        self.assertIn("if (root.menuOpen && root.reasoningRailExpanded && root.selectionEnabled)", rail_source)
         self.assertNotIn("anchors.topMargin: 44", view)
         self.assertNotIn("anchors.top: reasoningCoffeeButton.bottom", view)
         self.assertIn("anchors.top: parent.top", view)
@@ -1020,7 +1031,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertNotIn("ForestReasoningDial {", inside)
         self.assertNotIn("id: reasoningStepDial", inside)
         self.assertIn("anchors.right: modelPickerButton.left", inside)
-        self.assertIn("id: reasoningSelectorSlider", view)
+        self.assertIn("id: reasoningSelectorSlider", (ROOT / "widgets/ForestReasoningRail.qml").read_text())
         self.assertIn("anchors.right: reasoningRailHost.left", view)
         self.assertIn("readonly property color promptBorderColor:", inside)
         self.assertIn("forestPromptInput.activeFocus ? Colors.magenta", inside)

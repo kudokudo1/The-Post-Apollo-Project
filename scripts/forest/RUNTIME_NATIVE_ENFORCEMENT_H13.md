@@ -297,3 +297,204 @@ A broader native chat contract needs its own explicit framing/byte
 budget (e.g. bounded incremental delivery rather than repeated full
 snapshots), independent review and corresponding integration tests.
 No cap increase or new sender is proposed here.
+
+
+## Revision 4 // R8g exact v2 wire and provider-custody disposition proposal
+
+DOC 2F, source baseline 8025ea7d. Nurse #7670758646 and #7670803728
+approve bounded same-child direction and joint contract development,
+NOT native admission. #3770/#3775/#3776/#3779/#3783/#3786 are merged;
+#3789 exact 1a737ad67b64710ae825b6c8fc9afc4b70d238a0 at inspection
+is pending its last graphical workflow. HyperVoice #7671180262
+concurs with original correlation / authenticated settlement /
+distinct successor readiness. This revision makes #7670852592
+reviewable down to wire shapes and identifies the actual missing
+producer. No parser, issuer, process launch, network or policy change.
+
+### Version and exact bounded public trial envelope
+
+Keep existing protocol 1, including its exact HELLO {} and one-shot
+HOLD behavior. Proposed protocol 2 is explicitly negotiated by the
+mounting parent using HELLO {"version":2}, reply
+{"protocol":2,"ownerId":...,"sessionId":null,"admission":"HOLD","nextTurnAllowed":false}.
+No silent v1 downgrade or fallback after failed negotiation; the
+selected version remains fixed for the original child lifetime.
+Only fixed public First Light prompts and model/settings in this
+initial v2 candidate. Not arbitrary private conversation or reopen.
+
+Reuse actual compact ASCII JSON LF frame {seq,op,data} and
+{seq,result}, original seq in 1..1024, strict unique fields,
+existing size/depth/lexical validation. All numeric epoch/revision
+fields exact non-Boolean JS-safe integers; epoch >0 and strictly
+increasing, revision >=0 and exact current canonical value. For the
+initial two-turn public trial, expected revisions before append 0
+and 2, user revisions 1 and 3, committed revisions 2 and 4.
+Exact existing generated forms in B1/B3/First Light:
+ownerId, correlation.token: 32 lower hex; sessionId: s_ + 32 lower
+hex; operationId: first-light- + 32 lower hex; attemptId: a_ + 32
+lower hex. Proposed replyRef and settlementRef: opaque 32 lower-hex
+references held by their respective independently reviewed issuer;
+they are not signatures, authority tokens or raw journal IDs.
+No raw reply text, paths, body hashes, keys or provider diagnostics
+in a settlement envelope.
+
+- SUBMIT_BEGIN data: exactly epoch, model, prompt,
+  expectedRevision, previousSettlementRef. First turn requires null
+  predecessor and revision zero; second requires exact retained
+  independently authenticated original settlement and current
+  revision. The echoed ref identifies original evidence only. Parent
+  checks readiness and current recipient; child independently resolves
+  original evidence and fresh admission and reserves full remaining
+  budget before the user append. No caller flag or ref lifts HOLD.
+  Result PENDING; existing SUBMIT_CANCEL/POLL original cancellation
+  latch and no-late-acceptance behavior retained.
+- Successful SUBMIT_POLL result: exactly accepted:true, version:2,
+  ownerId, sessionId, epoch, correlation:{token}, operationId.
+  Parent checks original child/epoch/session and canonicalizes one
+  immutable JS correlation object per operation; never rekeys it
+  on UI/Cherry detach. HELD/REFUSED/UNKNOWN_HOLD remain fixed strings.
+  First session ID comes from original canonical host, never from
+  UI. No new session in same-child successor.
+- ATTACH, STEP_BEGIN/POLL, TAKE, STOP, WITHDRAW retain their existing
+  compact data shape for the exact active original correlation.
+  Terminal local TAKE no longer immediately CLOSEs in v2; retain
+  original operation and enter TERMINAL_PENDING_SETTLEMENT. Local
+  COMMIT is neither a provider outcome nor an audio rearm.
+- SETTLE_BEGIN data exactly correlation; original owner thread
+  asynchronous reconciliation only, returns PENDING or fixed HOLD.
+  SETTLE_POLL data {}; repeated PENDING paced by the existing 500ms
+  rule and included in same original deadlines/counters. Positive
+  result fields exactly version:2, ownerId, sessionId, epoch,
+  correlation, operationId, attemptId, outcome:"COMMITTED",
+  committedRevision, replyRef, settlementRef. A positive result
+  requires actual original provider evidence AND durable current
+  local commit and independent release policy. Missing/mismatched
+  evidence is fixed UNKNOWN_HOLD, not a fabricated positive result
+  or an empty replyRef. Initial qualification permits only committed
+  continuation; STOP/failure/unknown is non-rearming HOLD even when
+  exact local abort is recorded. Retain original terminal custody.
+- SUCCESSOR_READY data exactly correlation for the original settled
+  turn. Result exactly version:2, ownerId, sessionId,
+  committedRevision, settlementRef, ready (Boolean). May be true
+  only after independently verified exact original settlement and
+  full next-turn+cleanup reservation feasibility. Readiness itself
+  cannot authorize SEND; recheck currentness, effect permission and
+  reserve actual remaining counters before new append/POST. A false
+  or unavailable result cannot rearm. No automatic SUBMIT or spawn.
+  Parent and child retire only the old per-turn control after this
+  accepted original settlement. Explicit new authorized input
+  requests a fresh epoch/token/operation/attempt in the same session.
+- END suppresses all further SEND and goes through existing original
+  STOP/withdrawal/close retirement path. Explicit CLOSE ends the
+  child, not a view detach. Reap is separately observed and never
+  an independent provider receipt. Fault/expiry retains UNKNOWN_HOLD.
+  Cleanup capacity is reserved ahead of time, not renewed on END.
+
+Shared owner consumes parent-authenticated exact original accepted
+and settlement events, not arbitrary UI envelopes. It maps current
+audio operation token/session/tree to the canonical Runtime
+correlation object retained through detach. Only after current
+recipient and original committed-reply resolution may it deliver
+TURN_RESULT with settled:true; nextTurnAllowed is derived from
+separately verified successor readiness and current lease, not from
+COMMITTED, or the existence of replyRef. No client-facing raw
+settlementRef accepted as an admission grant. UI owns exact lease/
+recipient verification and presentation. HyperVoice owns audio
+mapping and retirement. Native receipt issuer remains absent.
+
+### Exact candidate frame arithmetic (not an executable policy)
+
+Calculated compact ASCII JSON + LF lengths using seq=1024 and
+epoch/revision=9007199254740991, max-length fixed hex fields and
+above shapes. These deliberately overstate valid first-trial
+revisions. Snapshot text excluded from structural length.
+
+| Request/result | Request bytes | Reply bytes | Pair |
+| --- | ---: | ---: | ---: |
+| HELLO v2 / HOLD | 47 | 142 | 189 |
+| SUBMIT_BEGIN first / PENDING | 170 | 32 | 202 |
+| SUBMIT_BEGIN next / PENDING | 222 | 32 | 254 |
+| SUBMIT_POLL / accepted | 42 | 291 | 333 |
+| SETTLE_BEGIN / PENDING | 101 | 32 | 133 |
+| SETTLE_POLL / PENDING | 42 | 32 | 74 |
+| SETTLE_POLL / committed | 42 | 480 | 522 |
+| SUCCESSOR_READY / ready | 104 | 231 | 335 |
+| TAKE / terminal (empty text structural) | 93 | 263 | 356 |
+| CLOSE / UNKNOWN_HOLD | 36 | 37 | 73 |
+
+The earlier 512-byte structural allowance does NOT cover the positive
+settlement pair: reserve its extra 10 bytes. With candidate 32 DELTAs,
+256 UTF-8 reply bytes, 65s complete turn deadline, 36 normal frame
+opportunities (108 STEP/TAKE commands), 130 repeated PENDING polls
+across submission, advancement and settlement, 5 initial commands,
+7 priority commands, 3 settlement/readiness commands, and at most
+37 cumulative text snapshots escaped at 6x, the analytic ceiling is
+253*512 + 37*256*6 + 10 = 186378 bytes per turn, before any unreviewed
+extra traffic. The proposed 210000 bytes/300 actions/65s per turn
+leaves 23622 bytes and 47 actions; two turns plus session retirement
+32768 bytes/32 actions/15s consume 452768 bytes/632 actions/145s.
+All current caps retained. This is conditional on EXACT bounded
+schedule, no duplicate settlement query or unpaced poll, bounded
+receipt sizes and snapshot profile; requires actual codec/scheduler
+regressions after agreement. No new positive receipt or cap change
+is implemented here. No assumption that 65s is sufficient for a
+real model: that is an unqualified planning allocation.
+
+### Real provider settlement is the remaining architectural gate
+
+Source audit at 8025ea7d:
+
+- first_light_delivery.py OriginalTurnLocalEvidence pairs the
+  accepted correlation with exact LocalCommitReference; this is
+  the local component only. B3 COMMITTED and B4f/B4g outbox do not
+  prove independent provider/dispatch/resource custody.
+- heart_resource_custody_h2.py ResourceCustody is an in-process
+  reference fixture. status explicitly sets physical_resources_released,
+  source_authenticated, terminal_verified and safe_to_start_inference
+  false. REFERENCE_RELEASED cannot mint settlementRef.
+- tests/forest/h14d_runtime_sequence.py check_sequence requires
+  exact original process, exit_status=0, original outer populated=0
+  and tasks=0, ordered terminal/final/disposal within the 60s no-model
+  witness. finish_join derives the final empty scope from retained
+  observations; it is offline, not actual OS or provider proof.
+- services/connections/forest/ForestC5TerminalReceiptPreflight.py
+  verify_unenrolled_terminal_receipt accepts caller-supplied pins
+  for signature consistency ONLY. TerminalOutcomeAuthenticated and
+  C5 revocation settlement remain false. ForestC5AuthorityBoundary.py
+  lookup_terminal_outcome, settle_terminal_receipt and
+  authorize_release_committed_reply deny; no enrolled issuer.
+  Protected C5 is not being reopened by this public trial.
+- H13 candidate 180s whole-provider envelope allocates 30s startup,
+  <=120s transport, 30s terminal/accounting. The existing 60s
+  H14-D no-model witness cannot be reused as real model qualification.
+
+**Same Runtime child is not the same provider process.** An empty
+original provider cgroup is incompatible with keeping a resident
+Ollama process in it. Native continuation needs a separate decision:
+(A) retain canonical Runtime child/session while each explicitly
+admitted user turn uses its own independently qualified provider
+custody and final empty-scope settlement, no automatic launch or
+retry; or (B) retain an independently isolated resident Ollama
+provider and separately implement/qualify exact per-request quiescence,
+post-terminal resident resource accounting, no overlapping work,
+and final empty-scope retirement. Existing H14-D empty-scope evidence
+cannot establish B. Neither route is presently qualified. Under A,
+the old 30s startup + 30s terminal planning allowances within each
+65s turn leave only 5s for transport and other turn work, so the
+two-turn profile is not a demonstrated feasible execution budget.
+Do not silently shrink startup/cleanup or assume first-light
+success. Prioritize one real independently qualified public turn
+under reviewed H13 before claiming two-turn feasibility; continue
+bounded R8 code development independently.
+
+### Concrete review requested
+
+Sole Nurse: disposition exact v2 shapes, opaque reference issuer/
+resolver boundaries and candidate size/pacing profile; select
+provider-custody route A or separately qualify B, and preserve
+single-turn qualification priority. UI/HyperVoice: review accepted/
+settled/readiness mapping and exact recipient/opaque reply resolution.
+Runtime owns existing parent/child/host changes after reconciliation;
+no duplicate sender or store. Manifest GET scope spent, no retry
+or artifact acquisition; a different evidence route requires separate
+review. Native inference, protected/production and Stage1 HOLD.

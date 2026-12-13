@@ -9,6 +9,7 @@ import "../../../services/forest/ForestModelFormPolicy.js" as Forms
 // No private settings file, inventory scan, model load or audio start here.
 Item {
     id:root
+    property double presentationEpoch:0
     property var observation:null
     property bool observationCurrent:false
     property var verifyObservation:null
@@ -27,16 +28,16 @@ Item {
     signal preferenceRequested(var observation,double revision,string action,var value)
     function capture(){
         if(!ready)return null;
-        return Object.freeze({observation:observation,revision:revision,tree:JSON.stringify(choice),
+        return Object.freeze({observation:observation,revision:revision,epoch:presentationEpoch,tree:JSON.stringify(choice),
             spoken:spokenReplies});
     }
     function request(c,action,value){
-        if(!c||!ready||c.observation!==observation||c.revision!==revision
+        if(!c||!ready||c.epoch!==presentationEpoch||c.observation!==observation||c.revision!==revision
             ||c.tree!==JSON.stringify(choice)||c.spoken!==spokenReplies
             ||allowedActions.indexOf(action)<0||typeof verifyObservation!=="function")return false;
         let ok=false;
         try{ok=verifyObservation(c.observation,c.revision,"CHERRY",action)===true;}catch(_){}
-        if(!ok||!ready||c.observation!==observation||c.revision!==revision
+        if(!ok||!ready||c.epoch!==presentationEpoch||allowedActions.indexOf(action)<0||c.observation!==observation||c.revision!==revision
             ||c.tree!==JSON.stringify(choice)||c.spoken!==spokenReplies)return false;
         if(action==="FORM"){if(!Forms.validForm(value))return false;}
         else if(action==="REASONING"){if(!Number.isInteger(value)||value<0||value>3)return false;}

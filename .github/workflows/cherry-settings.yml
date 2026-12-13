@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - 'widgets/forest/ui2/CherrySettingsPanel.qml'
+      - 'widgets/forest/ui2/CherryCompactSurface.qml'
+      - 'widgets/forest/ui2/CherryHistoryPanel.qml'
+      - 'widgets/forest/ui2/CherryInputDraft.js'
+      - 'widgets/forest/ui2/SharedConversation*'
+      - 'widgets/forest/ui2/ConversationViewLease.js'
+      - 'widgets/forest/ui2/LocalConversationPresentation.js'
+      - 'widgets/ForestChatList.qml'
+      - 'widgets/ForestChatSessionPolicy.js'
       - 'services/forest/ForestPreferencePolicy.js'
       - 'services/forest/ForestModelFormPolicy.js'
       - 'tests/components/cherry-settings-fixture.qml'
@@ -34,10 +42,11 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/services/forest" "$config/components"
-          cp widgets/forest/ui2/CherrySettingsPanel.qml "$config/widgets/forest/ui2/"
+          cp widgets/forest/ui2/{CherrySettingsPanel.qml,CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js} "$config/widgets/forest/ui2/"
+          cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
           cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
-          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml} "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
+          cp components/{ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,NeonScrollBar.qml} "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n' > "$config/components/qmldir"
           cp tests/components/cherry-settings-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"

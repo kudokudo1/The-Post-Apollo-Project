@@ -9,6 +9,7 @@ import "CherryInputDraft.js" as Draft
 // Changing surface never sends, plays, captures or ends a conversation.
 Item {
     id: root
+    property alias editor: draftScroll.editor
     readonly property var surfaces: ["CHAT","VOICE","HISTORY","SETTINGS"]
     property string surface: "CHAT"
     property string chatDraft: ""
@@ -354,50 +355,17 @@ Item {
                 clip:true
                 // Same bounded, wrapped editor presentation as legacy Cherry.
                 // Scrolling changes only the viewport, never the draft revision.
-                Flickable {
+                Shared.PromptTextEditor {
                     id:draftScroll
                     objectName:"cherryDraftScroll"
                     anchors.fill:parent
                     anchors.margins:6
-                    contentWidth:width
-                    contentHeight:Math.max(height,editor.implicitHeight)
-                    clip:true
-                    boundsBehavior:Flickable.StopAtBounds
-                    flickableDirection:Flickable.VerticalFlick
-                    function revealCursor() {
-                        const r=editor.cursorRectangle;
-                        let y=contentY;
-                        if(r.y<y)y=r.y;
-                        else if(r.y+r.height>y+height)y=r.y+r.height-height;
-                        contentY=Math.max(0,Math.min(y,Math.max(0,contentHeight-height)));
-                    }
-                    onContentHeightChanged: {
-                        contentY=Math.max(0,Math.min(contentY,Math.max(0,contentHeight-height)));
-                        if(editor.activeFocus)revealCursor();
-                    }
-                    onHeightChanged: {
-                        contentY=Math.max(0,Math.min(contentY,Math.max(0,contentHeight-height)));
-                        if(editor.activeFocus)revealCursor();
-                    }
-                    TextEdit {
-                        id:editor
-                        objectName:"cherryDraftEditor"
-                        selectByMouse:true
-                        width:draftScroll.width
-                        height:Math.max(draftScroll.height,implicitHeight)
-                        color:Shared.Colors.white
-                        selectionColor:Shared.Colors.magenta
-                        selectedTextColor:Shared.Colors.white
-                        textFormat:TextEdit.PlainText
-                        wrapMode:TextEdit.Wrap
-                        text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
-                        Accessible.name:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
-                        onCursorRectangleChanged:if(activeFocus)draftScroll.revealCursor()
-                        onActiveFocusChanged:if(activeFocus)draftScroll.revealCursor()
-                        onTextChanged: {
-                            if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
-                                if(!root.edit(text))text=root.currentText();
-                            }
+                    editorObjectName:"cherryDraftEditor"
+                    text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
+                    accessibleName:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
+                    onTextChanged: {
+                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                            if(!root.edit(text))text=root.currentText();
                         }
                     }
                 }

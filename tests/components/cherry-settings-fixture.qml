@@ -17,6 +17,25 @@ ShellRoot {
             onPreferenceRequested:(o,r,a,v)=>root.events=root.events.concat([{action:a,value:v}])
         }
     }
+    property var mountedEvents:[]
+    Window {
+        visible:true;width:480;height:380
+        UI.CherryCompactSurface {
+            id:compact
+            anchors.fill:parent
+            verifySettingsObservation:(o,r,t,a)=>o===root.ticket&&r===2&&t==="CHERRY"&&a==="FORM"
+            onSettingsPreferenceRequested:(o,r,a,v)=>root.mountedEvents=root.mountedEvents.concat([{observation:o,revision:r,action:a,value:v}])
+        }
+    }
+    function supplyMounted(trees) {
+        compact.settingsObservation=root.ticket;
+        compact.settingsTrees=trees;
+        compact.settingsRevision=2;
+        compact.settingsInventoryStatus="REACHABLE";
+        compact.settingsModels=[{name:"fixture:local"}];
+        compact.settingsAllowedActions=["FORM","SAVE"];
+        compact.settingsObservationCurrent=true;
+    }
     Timer {
         interval:200;running:true;repeat:false
         onTriggered:{
@@ -39,6 +58,23 @@ ShellRoot {
             root.check(!panel.request(c,"FORM","BIG"),"stale revision refused");
             panel.revision=2;panel.observation={id:"settings-fixture"};
             root.check(!panel.request(panel.capture(),"FORM","BIG"),"copied observation refused");
+            root.check(compact.edit("preserve chat")&&compact.selectSurface("VOICE")&&compact.edit("preserve voice"),"separate drafts");
+            root.check(compact.selectSurface("SETTINGS")&&compact.settingsPanel.visible&&!compact.settingsPanel.capture(),"mounted default held");
+            root.supplyMounted(trees);
+            const mounted=compact.settingsPanel.capture();
+            root.check(!!mounted&&compact.settingsPanel.request(mounted,"FORM","BIG")&&
+                !compact.settingsPanel.request(mounted,"SAVE",null),"mounted owner verified intent only");
+            root.check(root.mountedEvents.length===1&&root.mountedEvents[0].observation===root.ticket&&
+                root.mountedEvents[0].revision===2&&root.mountedEvents[0].action==="FORM"&&
+                root.mountedEvents[0].value==="BIG"&&compact.settingsPanel.choice.form==="AUTO","exact forwarded request");
+            root.check(compact.selectSurface("CHAT")&&!compact.settingsPanel.visible&&
+                compact.settingsObservation===null&&compact.settingsTrees===null&&!compact.settingsPanel.request(mounted,"FORM","BIG"),"leave retires observation");
+            root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice"&&compact.selectSurface("SETTINGS"),"drafts preserved");
+            root.supplyMounted(trees);
+            root.check(!compact.settingsPanel.request(mounted,"FORM","BIG")&&
+                compact.settingsPanel.request(compact.settingsPanel.capture(),"FORM","SMALL"),"re-entry rejects old gesture even with same ticket");
+            compact.visible=false;
+            root.check(!compact.settingsObservationCurrent&&!compact.settingsPanel.capture()&&root.mountedEvents.length===2,"hide retires observation");
             if(!root.failed)console.info("CHERRY_SETTINGS_PASS");
             Qt.quit();
         }

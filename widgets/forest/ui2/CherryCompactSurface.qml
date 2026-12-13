@@ -25,6 +25,25 @@ Item {
     function retireHistoryObservation() {
         historyObservationCurrent=false;historyObservation=null;historyRecords=[];
     }
+    // One mounting preference owner; all values are observation-only.
+    property alias settingsPanel: settings
+    property var settingsObservation: null
+    property bool settingsObservationCurrent: false
+    property var verifySettingsObservation: null
+    property var settingsTrees: null
+    property double settingsRevision: -1
+    property string settingsInventoryStatus: "NOT_CHECKED"
+    property var settingsModels: []
+    property bool settingsSpokenReplies: false
+    property var settingsAllowedActions: []
+    property double settingsGeneration: 0
+    signal settingsPreferenceRequested(var observation, double revision, string action, var value)
+    function retireSettingsObservation() {
+        settingsGeneration++;
+        settingsObservationCurrent=false;settingsObservation=null;
+        settingsTrees=null;settingsRevision=-1;settingsInventoryStatus="NOT_CHECKED";
+        settingsModels=[];settingsSpokenReplies=false;settingsAllowedActions=[];
+    }
     property bool inputReady: false
     property var viewLease: null
     property var allowedActions: []
@@ -115,8 +134,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(surface!=="HISTORY")retireHistoryObservation();}
-    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -246,11 +265,28 @@ Item {
                 verifyObservation:root.verifyHistoryObservation
                 onConversationRequested:(o,id,revision)=>root.historyConversationRequested(o,id,revision)
             }
+            CherrySettingsPanel {
+                id:settings
+                Layout.fillWidth:true
+                Layout.fillHeight:true
+                visible:root.surface==="SETTINGS"
+                observation:root.settingsObservation
+                observationCurrent:root.settingsObservationCurrent
+                verifyObservation:root.verifySettingsObservation
+                trees:root.settingsTrees
+                revision:root.settingsRevision
+                inventoryStatus:root.settingsInventoryStatus
+                models:root.settingsModels
+                spokenReplies:root.settingsSpokenReplies
+                allowedActions:root.settingsAllowedActions
+                presentationEpoch:root.settingsGeneration
+                onPreferenceRequested:(o,r,a,v)=>root.settingsPreferenceRequested(o,r,a,v)
+            }
             Shared.GohuText {
                 Layout.fillWidth:true
                 Layout.fillHeight:true
-                visible:root.surface==="VOICE"||root.surface==="SETTINGS"
-                text:root.surface==="VOICE"?"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE":"PREFERENCES // HELD"
+                visible:root.surface==="VOICE"
+                text:"SUPPLIED TEXT // NO CONVERSATIONAL INFERENCE"
                 color:Shared.Colors.cyan
                 wrapMode:Text.WordWrap
             }

@@ -154,3 +154,90 @@ exact host, manifest and trial before any actual model execution or
 configuration action. No source changes to B2/B3/H1/H2, no process
 start, pull, service restart, model unload, native execution, new
 daemon or store. R7b scope review remains independent.
+
+## Revision 2 // Hosted First Light feasibility disposition
+
+Nurse #2161 comment 7670051389 accepts the CPU-only disposable hosted
+route as planning, not execution. Runtime proposal 7669912407 remains
+subject to revision and exact review. Baseline ec2cb7f7. **No presently
+qualified runner/artifact/observer combination is established.** Do not
+treat this checklist or a future metadata-only pass as native admission.
+
+### Actual historical evidence and feasibility limits
+
+- Stage1 run 46039275672, job 140642552500, original raw log:
+  ubuntu-24.04, image version 20261122.23.1, provisioner 20261111.635.
+  Fixed verifier ended STAGE1_HOLD BLOB_DESCRIPTOR. The earlier run
+  46027506290 ended INHERITED_FD. Both original intents are SPENT;
+  neither materialized a verified executable/provider installation.
+  Image version is historical, not an immutable image digest or future
+  runner selection. Exact manifest descriptor predicate remains unknown.
+- Existing Stage1 job verifies a raw manifest hash before descriptor
+  parsing, and hashes archive members in a bounded spool instead of
+  materializing a runnable installation. Its manual workflow uses
+  ubuntu-24.04 and checks exact reviewed source SHA. Neither that label,
+  revision check nor passing offline FD tests authenticates a native
+  container, proves effective device policy, or grants a new acquisition.
+- GitHub's hosted runner reference advertises 4 CPUs, 16 GB RAM, 14 GB
+  storage for standard public Linux x64. Its runner documentation locates
+  the actual image version in each job's setup log. A runner label is not
+  a selected immutable image or measured available capacity.
+  https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+  https://docs.github.com/en/actions/concepts/runners/github-hosted-runners
+- Docker exposes memory/swap, CPU quota/affinity and PID limits; these
+  are candidate configuration mechanisms, not proof of actual controls.
+  Default containers need not have finite limits. Read effective
+  original cgroup-v2 ancestry, not just requested configuration.
+  https://docs.docker.com/engine/containers/resource_constraints
+  https://docs.docker.com/reference/cli/docker/container/run
+  https://docs.docker.com/engine/containers/runmetrics/
+  H14D_ISOLATION_EVIDENCE.md additionally requires independently
+  reviewed effective device-policy semantics, inherited attachment and
+  mutation prevention, observer visibility and original scope pinning.
+  No eligible exact observer or device-policy profile has been shown.
+
+### Ordered preflight / refusal checklist
+
+These are evidence requirements, not executable instructions. Every row
+must pass for the exact original attempt; a missing or unknown value is
+HOLD. No probing actual hosts, acquisition, launch or privilege change
+is authorized by this revision.
+
+| Stage | Required original evidence | Current disposition |
+| --- | --- | --- |
+| Source and scope | Exact reviewed integrated commit and dependencies; approved single operator attempt, independent custodian and recipient; fresh hosted x64 Ubuntu VM only, no workstation/self-hosted fallback | Source path exists; actual attempt unapproved |
+| Runner | Immutable selected image/root filesystem digest and provenance, actual boot/kernel/container runtime identity, independent observer capability with exact policy and visibility | Unknown; historical image version insufficient |
+| Model | Raw granite3.3:2b manifest SHA-256 07bd1f170855240f9e162bf54ea494a8bc1c73d8cbd1365d7fccbeb7d2504947; all referenced config/layer bytes and sizes; immutable verified staged layout | Candidate pin only; exact descriptor refusal unresolved |
+| Runtime | Ollama v0.32.14 archive SHA-256 c620917a71e146ab3a7f893084f066069c4c65d144ef8379a91c3cbe8b27de8f; independently verified extracted executables, runners and libraries; actual loaded artifact association | Candidate pin only; no runnable staged install |
+| Storage | Account for archive 1421191399 bytes, model cap 1560000000, extraction cap 6 GiB, proposed scratch 256 MiB and reserve 2 GiB simultaneously where applicable, plus image/runtime/observer overhead; measure actual charge domain and free space | Conservative combined base 11839561447 bytes (about 11.03 GiB) before additional overhead; actual free space unknown |
+| Host capacity | Fresh MemAvailable at least 10240 MiB and at least 4096 MiB remaining after proposed 6 GiB cap, accounting for extra overhead and independent effective ancestor headroom/pressure; no inferred physical memory release | Advertised host size is not availability |
+| Preventive limits | Original provider and all descendants in same finite domain: memory.max 6442450944, memory.swap.max 0, cpu.max 200000/100000, exactly two allowed CPUs, pids.max 128; read effective ancestors and prevent escape/mutation | Candidate ceilings only |
+| Device/network/FD isolation | Known reviewed effective device policy including inherited controls, no accelerator access or retained/transferred device FDs, CPU-only actual placement, isolated loopback only, nonroot/no capabilities/no-new-privileges, no host credentials or alternate provider, bounded owned scratch and read-only inputs | Effective policy, observer and continuous prevention unqualified |
+| Original startup | Pin original process/start/boot/scope and immutable provider identity before progression; independent resource and isolation evidence, actual monotonic clock, no substitution; no-model H14-D deadline remains unchanged | No actual startup witness |
+| Original SEND | B3 exact reserved operation/attempt and immutable B2 public Reply with READY. request, 2048/32; one-use independently verified admission, current recipient and preventive controls before POST | B2/B3 code exists; native admission remains unconditional HOLD |
+| Full lifetime | Candidate 180s whole-provider lifetime (30s startup / <=120s transport / 30s terminal/accounting), exact original clock and earlier B2 deadline, independently enforceable scope termination; proposed <=361 samples at 500ms nominal cadence, <=1s gap/duration | Model profile not yet selected or qualified; no-model 60s/121 samples unchanged |
+| Terminal | Actual original response or original STOP/failure, provider terminal, no outstanding descendants/work, later original resource accounting and independent settlement; retain scope through final accounting before disposal | HTTP/local commit/reap only; actual settlement unavailable |
+
+The storage sum is a planning floor for simultaneous allocations, not
+measured use, and must not double-credit compressed/decompressed or
+shared image storage. Refuse inadequate capacity rather than delete
+unrelated runner files. No demand bound inferred from disk size.
+The original model-specific lifetime profile, H15 CPU-only applicability
+and independently retained H11 claim still require separate reviewed
+implementation and evidence. Earlier H13c B2 deadline only shortens
+transport; it cannot enforce the enclosing provider lifetime.
+
+### Decision for next development
+
+No eligible route has been demonstrated by the available records.
+This is insufficient evidence, not proof that hosted qualification is
+impossible. A future separately reviewed read-only feasibility scope
+would need to identify exact runner/image/runtime and observer support,
+then resolve the original pinned manifest predicate without schema
+relaxation by guess. It must not reuse the spent Stage1 grants or create
+a new model runner by default. If immutable artifact access or
+independent effective policy evidence cannot be established, stop this
+route and return a specific refusal to the Nurse. No automatic fallback
+to the workstation, shared service, broader artifact source or weaker
+isolation. A hosted pass would qualify only that exact hosted attempt,
+not the Fedora workstation or ordinary native session admission.

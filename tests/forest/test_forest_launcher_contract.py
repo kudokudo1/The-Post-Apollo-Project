@@ -454,7 +454,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("text: modelData.role", view)
         self.assertIn("pixelSize: 9", view)
         self.assertIn("bold: false", view)
-        self.assertIn("height: 12", view)
+        self.assertIn("height: nav.narrowIdentity ? 24 : 12", view)
         self.assertIn('text: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertIn("baseColor: root.activeTree.identityColor", view)
         self.assertIn("accentColor: root.activeTree.gradientAccentColor", view)

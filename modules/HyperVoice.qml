@@ -912,6 +912,7 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            statusObservation: root.preferenceOwner ? root.preferenceOwner.cherryStatusObservation || null : null
                             localTransportComponent: readerTransport
                             localReaderStatus: speech.retirementUnknown ? "AUDIO CUSTODY UNKNOWN // RESTART REQUIRED"
                                 : speech.statusText

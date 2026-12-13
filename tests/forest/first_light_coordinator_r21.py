@@ -351,7 +351,7 @@ def _unit_absent(snapshot):
             and snapshot["InvocationID"] in ("", "0"*32))
 
 
-def _scope_absent(unit):
+def _scope_absent(unit, *, fresh=False):
     # Fixed candidate scope only; no deletion or fallback adoption.
     scope = Path("/sys/fs/cgroup/system.slice") / unit
     try:
@@ -359,6 +359,8 @@ def _scope_absent(unit):
     except FileNotFoundError:
         return True
     require(stat.S_ISDIR(info.st_mode), "R22_UNIT_SCOPE")
+    if fresh:
+        return False
     events = (scope / "cgroup.events").read_text().splitlines()
     pids = (scope / "cgroup.procs").read_text().strip()
     return events.count("populated 0") == 1 and not pids
@@ -386,7 +388,7 @@ def _invoke_original_unit(inputs):
             and inputs.coordinator_pid == os.getpid(),
             "R22_ORIGINAL_COORDINATOR")
     unit = "forest-first-light-" + _token(inputs.token) + ".service"
-    require(_unit_absent(_unit_snapshot(unit)) and _scope_absent(unit)
+    require(_unit_absent(_unit_snapshot(unit)) and _scope_absent(unit, fresh=True)
             and not _uid_in_use(inputs.uid), "R22_UNIT_NOT_FRESH")
     argv = unit_argv(inputs)
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,

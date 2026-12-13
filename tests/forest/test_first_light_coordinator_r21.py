@@ -139,3 +139,9 @@ class CoordinatorTests(unittest.TestCase):
                 r.subprocess, "Popen", return_value=proc):
             with self.assertRaisesRegex(ValueError, "R22_UNIT_RETIREMENT_UNKNOWN"):
                 r._invoke_original_unit(inputs)
+
+    def test_fresh_scope_refuses_even_empty_existing_group(self):
+        import stat
+        unit = "forest-first-light-"+"a"*32+".service"
+        with patch.object(r.Path, "lstat", return_value=SimpleNamespace(st_mode=stat.S_IFDIR)):
+            self.assertFalse(r._scope_absent(unit, fresh=True))

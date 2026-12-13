@@ -1,0 +1,19 @@
+name: Cherry detached attachment media policy
+on:
+  pull_request:
+    paths:
+      - 'scripts/forest/cherry_attachment_media.py'
+      - 'scripts/notes/attachment_media.py'
+      - 'tests/forest/test_cherry_attachment_media.py'
+      - '.github/workflows/cherry-attachment-media.yml'
+permissions:
+  contents: read
+jobs:
+  static-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/forest/test_cherry_attachment_media.py

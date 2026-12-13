@@ -26,7 +26,10 @@ LIBRARIES = (
     "libbz2.so.1.0", "liblzma.so.5", "libffi.so.8", "libexpat.so.1",
     "libreadline.so.8", "libncursesw.so.6", "libtinfo.so.6",
     "libuuid.so.1", "libcrypt.so.1", "libgdbm.so.6", "libgdbm_compat.so.4",
-    "libmpdec.so.3", "libzstd.so.1", "libpython3.12.so.1.0",
+    # Ubuntu 24.04 Python 3.12 bundles mpdecimal in its _decimal extension.
+    # The real-image fixture checks its ELF dependency table; do not require
+    # a nonexistent external libmpdec.so.3 or install a substitute.
+    "libzstd.so.1", "libpython3.12.so.1.0",
 )
 VIEWS = ("runtime", "models", "source", "scratch")
 MAX_FILE = 64 * 1024 * 1024

@@ -6,6 +6,7 @@ mounts, namespace change, service launch, or native authority.
 import os
 from pathlib import Path
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -27,6 +28,22 @@ class ActualSealTests(unittest.TestCase):
                 data = root._public_file(root.LIBRARY_TREE / name,
                                          root.LIBRARY_TREE, budget)
                 self.assertTrue(data.startswith(b"\x7fELF"))
+
+    def test_decimal_uses_bundled_mpdecimal_on_original_host(self):
+        import _decimal
+        # Check actual ELF DT_NEEDED, not package names or a mocked library.
+        extension = Path(_decimal.__file__).resolve(strict=True)
+        self.assertTrue(extension.is_relative_to(root.PYTHON_TREE))
+        result = subprocess.run(
+            ["/usr/bin/readelf", "-d", str(extension)],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=5, text=True,
+            env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+        self.assertIn("(NEEDED)", result.stdout)
+        self.assertNotIn("libmpdec", result.stdout)
+        self.assertNotIn("libmpdec.so.3", root.LIBRARIES)
+        self.assertEqual(str(_decimal.Decimal("0.1") + _decimal.Decimal("0.2")),
+                         "0.3")
 
     def test_actual_seal_with_dummy_runtime_and_models(self):
         # Fresh temp root replaces the fixed production-free staging locator

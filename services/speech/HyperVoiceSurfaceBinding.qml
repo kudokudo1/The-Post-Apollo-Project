@@ -19,6 +19,24 @@ Scope {
     property bool checking: false
     property bool lastAccepted: false
     readonly property bool bound: boundOwner!==null
+    property double reviewAuthorityEpoch: 0
+    // Opaque invalidation only. The presentation still obtains text through
+    // reviewTranscript(), with independent owner verification on every read.
+    readonly property var reviewGeneration: reviewNotice(boundCoordinator ? boundCoordinator.reviewGeneration : null,
+        boundOwner,boundLease,boundView,sessionId,coordinator,surfaceView,reviewAuthorityEpoch,
+        boundView ? boundView.surfaceEpoch : -1,boundView ? boundView.currentRevision() : -1,
+        boundView ? boundView.inputReady : false,boundView ? boundView.visible : false,
+        boundView ? boundView.allowedActions : null)
+    function reviewNotice(audio,o,l,v,s,c,m,epoch,surface,revision,ready,visible,actions) {
+        return Object.freeze({});
+    }
+    // Owner/host calls this on independent authority changes not represented
+    // by a QML view property (for example a canonical lease transfer).
+    function notifyReviewAuthorityChanged(candidateOwner) {
+        if (!bound || candidateOwner!==boundOwner) return false;
+        reviewAuthorityEpoch++;
+        return true;
+    }
 
     function bind(owner,lease,session,verify,resolve) {
         if (bound || checking || !coordinator || coordinator.occupied || coordinator.held
@@ -91,10 +109,14 @@ Scope {
     }
     // UI may request an ephemeral snapshot only through the current owner.
     // No canonical history or editor write occurs until explicit INSERT.
+    function verifyReviewCapture(capture) {
+        return !!capture && capture.lease===boundLease && !!boundView
+            && boundView.currentCapture(capture)===true
+            && permitted(capture.surface,capture.revision,"REVIEW_TRANSCRIPT")
+            && !!boundView && boundView.currentCapture(capture)===true;
+    }
     function reviewTranscript(capture) {
-        if (!capture || capture.lease!==boundLease || !boundView
-                || boundView.currentCapture(capture)!==true
-                || !permitted(capture.surface,capture.revision,"REVIEW_TRANSCRIPT")) return null;
+        if (!verifyReviewCapture(capture)) return null;
         return boundCoordinator.reviewSurfaceTranscript(boundOwner,boundLease,sessionId,capture.surface,true);
     }
     function changeTranscript(capture,ref,action,text) {

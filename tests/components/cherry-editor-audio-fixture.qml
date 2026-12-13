@@ -168,6 +168,19 @@ ShellRoot {
                 check(!!sharedStatus&&!!sharedFeed&&sharedStatus.parent===sharedFeed.parent
                     &&!sharedStatus.visible&&sharedFeed.y===0&&!sharedFeed.showComposer
                     &&!sharedFeed.sendEnabled,"shared panel retains held feed and status geometry");
+                const nav=findNamed(cherry,"cherryNavigationRail");
+                check(!!nav&&nav.compact&&nav.selectorRepeater.count===4&&nav.selectedIndex===0,
+                    "actual compact navigation shares Forest rail with four mode entries");
+                if(nav&&nav.selectorRepeater.count===4){
+                    const voice=nav.selectorRepeater.itemAt(1);
+                    const chat=nav.selectorRepeater.itemAt(0);
+                    check(!!voice&&!!chat&&chat.open&&!voice.open,"shared DockButton selection state");
+                    voice.leftClicked(null);
+                    check(cherry.surface==="VOICE"&&voice.open&&!chat.open,"shared navigation switches to voice");
+                    chat.leftClicked(null);
+                    check(cherry.surface==="CHAT"&&chat.open&&!input.busy&&sends===0,
+                        "shared navigation returns without provider or mic dispatch");
+                }
                 const heading=findNamed(cherry,"cherryConversationHeading");
                 check(!!heading&&heading.surfaceLabel==="CHAT"&&heading.activeTree.name==="CHERRY",
                     "shared conversation heading uses original Cherry identity");

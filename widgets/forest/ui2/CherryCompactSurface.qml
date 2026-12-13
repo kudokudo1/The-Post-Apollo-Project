@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import "../../../components" as Shared
 import "CherryInputDraft.js" as Draft
 
@@ -146,7 +145,7 @@ Item {
     }
     function cancelPicker() {
         pickerCapture=null;
-        if(picker.visible)picker.close();
+        attachmentIngress.closePicker();
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
@@ -158,23 +157,12 @@ Item {
         const capture=captureInput(editor.selectionStart,editor.selectionEnd);
         if(!capture)return false;
         pickerCapture=capture;
-        picker.open();return true;
+        attachmentIngress.openPicker();return true;
     }
     function acceptFileSelection(capture,urls) {
         if(!capture||capture!==pickerCapture)return false;
         pickerCapture=null;
         return requestFiles(urls,capture);
-    }
-    FileDialog {
-        id:picker
-        title:"CHERRY // SELECT LOCAL FILES"
-        fileMode:FileDialog.OpenFiles
-        onAccepted: {
-            const capture=root.pickerCapture;
-            if(!root.acceptFileSelection(capture,Array.from(selectedFiles)))
-                root.inputNotice="FILE SELECTION REFUSED";
-        }
-        onRejected: root.pickerCapture=null
     }
     function selectSurface(next) {
         if(surfaces.indexOf(next)<0 || next===surface)return false;
@@ -291,6 +279,16 @@ Item {
                 color:Shared.Colors.magenta
                 font.pixelSize:16
             }
+            Shared.ForestModelPickerButton {
+                objectName:"cherryModelPickerButton"
+                Layout.alignment:Qt.AlignRight
+                Layout.preferredWidth:39
+                Layout.preferredHeight:32
+                visible:root.surface==="CHAT"||root.surface==="SETTINGS"
+                open:root.surface==="SETTINGS"
+                Accessible.name:open?"Return to Cherry chat":"Open Cherry model settings"
+                onLeftClicked:root.selectSurface(open?"CHAT":"SETTINGS")
+            }
             SharedConversationClient {
                 id:conversation
                 Layout.fillWidth:true
@@ -369,16 +367,24 @@ Item {
                         }
                     }
                 }
-                DropArea {
+                Shared.PromptAttachmentIngress {
+                    id:attachmentIngress
                     anchors.fill:parent
-                    enabled:root.inputReady&&!!root.viewLease
-                    onDropped:drop=>{
+                    pickerTitle:"CHERRY // SELECT LOCAL FILES"
+                    dropEnabled:root.inputReady&&!!root.viewLease
+                    onFilesSelected:urls=>{
+                        const capture=root.pickerCapture;
+                        if(!root.acceptFileSelection(capture,urls))
+                            root.inputNotice="FILE SELECTION REFUSED";
+                    }
+                    onSelectionRejected:root.pickerCapture=null
+                    handleDrop:function(urls,text) {
                         const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
                         let accepted=false;
-                        if(drop.hasUrls)accepted=root.requestFiles(Array.from(drop.urls),capture);
-                        else if(drop.hasText)accepted=root.applyInput(capture,drop.text);
-                        if(accepted)drop.acceptProposedAction();
-                        else root.inputNotice="DROP REFUSED";
+                        if(urls!==null)accepted=root.requestFiles(urls,capture);
+                        else if(text!==null)accepted=root.applyInput(capture,text);
+                        if(!accepted)root.inputNotice="DROP REFUSED";
+                        return accepted;
                     }
                 }
             }
@@ -403,58 +409,49 @@ Item {
                 color:Shared.Colors.orange
                 wrapMode:Text.WordWrap
             }
-            ColumnLayout {
+            Shared.PromptAttachmentList {
+                objectName:"cherryComposerAttachments"
                 Layout.fillWidth:true
-                visible:root.visibleAttachments.length>0
-                spacing:2
-                Repeater {
-                    model:root.visibleAttachments
-                    RowLayout {
-                        required property var modelData
-                        Layout.fillWidth:true
-                        Shared.GohuText {
-                            Layout.fillWidth:true
-                            text:modelData.label+(root.pendingImport&&root.pendingImport.id===modelData.id?" // READING":" // NOT LOADED")
-                            color:Shared.Colors.orange
-                            elide:Text.ElideRight
-                        }
-                        Shared.ActionButton {
-                            property var capturedLease:null
-                            property string capturedSurface:""
-                            Layout.preferredWidth:64
-                            Layout.preferredHeight:28
-                            visible:/[.](txt|md|markdown)$/i.test(modelData.label)
-                            label:"INSERT"
-                            accentColor:Shared.Colors.cyan
-                            available:root.inputReady&&!!root.viewLease&&!root.pendingImport&&root.allowedActions.indexOf("IMPORT_TEXT")>=0
-                            onPressStateChanged:pressed=>{
-                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
-                            }
-                            onLeftClicked:root.beginTextImport(modelData.id,capturedLease,capturedSurface,editor.selectionStart,editor.selectionEnd)
-                        }
-                        Shared.ActionButton {
-                            property var capturedLease:null
-                            property string capturedSurface:""
-                            Layout.preferredWidth:64
-                            Layout.preferredHeight:28
-                            label:"REMOVE"
-                            accentColor:Shared.Colors.red
-                            available:root.inputReady&&!!root.viewLease
-                            onPressStateChanged:pressed=>{
-                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
-                            }
-                            onLeftClicked:root.removeAttachment(modelData.id,capturedLease,capturedSurface)
-                        }
-                    }
-                }
+                rows:root.visibleAttachments
+                pendingImport:root.pendingImport
+                lease:root.viewLease
+                surface:root.surface
+                inputReady:root.inputReady
+                importAllowed:root.allowedActions.indexOf("IMPORT_TEXT")>=0
+                onInsertRequested:(rowId,lease,surface)=>root.beginTextImport(rowId,lease,surface,editor.selectionStart,editor.selectionEnd)
+                onRemoveRequested:(rowId,lease,surface)=>root.removeAttachment(rowId,lease,surface)
             }
             Flow {
                 Layout.fillWidth:true
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4
+                // Same voice-to-text presentation as Forest. The mounting
+                // audio owner still controls capture, stopping and admission.
+                Shared.VoiceToTextButton {
+                    objectName:"cherryComposerMic"
+                    property var capturedLease:null
+                    property string capturedSurface:""
+                    property var capturedInput:null
+                    width:34
+                    height:32
+                    backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                    available:backendReady&&!processing
+                    glyphGlowEnabled:true
+                    contentGlowSource:contentItem
+                    onPressStateChanged:pressed=>{
+                        if(pressed){
+                            capturedLease=root.viewLease;capturedSurface=root.surface;
+                            capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                        }
+                    }
+                    onToggleRequested:{
+                        root.request("MIC",capturedLease,capturedSurface,capturedInput);
+                        capturedInput=null;capturedLease=null;capturedSurface="";
+                    }
+                }
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
-                        :root.surface==="VOICE"?["ATTACH","MIC","READ","STOP_AUDIO","COPY"]:[]
+                    model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
+                        :root.surface==="VOICE"?["ATTACH","READ","STOP_AUDIO","COPY"]:[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
@@ -467,10 +464,6 @@ Item {
                         accentColor:Shared.Colors.cyan
                         available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
                             &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
-                            &&(!conversation.ownerClient
-                                ||modelData!=="SEND"&&modelData!=="STOP_REPLY"
-                                ||!!conversation.rendered&&(modelData==="SEND"
-                                    ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
                         onPressStateChanged:pressed=>{
                             if(pressed){
                                 capturedLease=root.viewLease;capturedSurface=root.surface;
@@ -482,6 +475,37 @@ Item {
                             if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
                             else root.request(modelData,capturedLease,capturedSurface,capturedInput);
                             capturedInput=null;capturedReply=null;
+                        }
+                    }
+                }
+                // The same primary composer control used by Forest. Keep
+                // the existing separate action identities and press captures;
+                // sharing artwork does not transfer owner or lease authority.
+                Repeater {
+                    model:root.surface==="CHAT"?["STOP_REPLY","SEND"]:[]
+                    Shared.AskSendButton {
+                        required property string modelData
+                        objectName:modelData==="SEND"?"cherryComposerSend":"cherryComposerStopReply"
+                        property var capturedLease:null
+                        property string capturedSurface:""
+                        property var capturedInput:null
+                        width:90
+                        height:32
+                        askLabel:modelData==="STOP_REPLY"?"STOP":"SEND"
+                        idleAccent:Shared.Colors.green
+                        allowSecondaryAction:false
+                        enabledAction:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                            &&(!conversation.ownerClient||!!conversation.rendered&&(modelData==="SEND"
+                                ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
+                        onPressStateChanged:pressed=>{
+                            if(pressed){
+                                capturedLease=root.viewLease;capturedSurface=root.surface;
+                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                            }
+                        }
+                        onPrimaryRequested:{
+                            root.request(modelData,capturedLease,capturedSurface,capturedInput);
+                            capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
                 }

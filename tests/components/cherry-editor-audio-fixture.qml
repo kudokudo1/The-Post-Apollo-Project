@@ -84,13 +84,14 @@ ShellRoot {
             transcriptInserter: function(c,ref) { return mount.insert(c,ref); }
         }
     }
-    function findDraftEditor(item) {
-        if(item.objectName==="cherryDraftEditor")return item;
+    function findNamed(item,name) {
+        if(item.objectName===name)return item;
         for(const child of item.children||[]){
-            const found=findDraftEditor(child);if(found)return found;
+            const found=findNamed(child,name);if(found)return found;
         }
         return null;
     }
+    function findDraftEditor(item) { return findNamed(item,"cherryDraftEditor"); }
     function valid(lease,surface,revision) {
         return granted && !!lease && lease===currentLease && surface===cherry.surface
             && revision===cherry.currentRevision()
@@ -145,7 +146,13 @@ ShellRoot {
         check(cherry.request(action,currentLease,cherry.surface) && mount.lastAccepted,"gesture "+action);
     }
     function captureSpeech(text) {
-        gesture("MIC"); gesture("MIC");
+        const mic=findNamed(cherry,"cherryComposerMic");
+        check(!!mic && mic.backendReady && mic.available,"actual shared microphone control");
+        mic.pressStateChanged(true); mic.toggleRequested();
+        check(mount.lastAccepted && input.busy,"shared microphone routes original capture");
+        mount.lastAccepted=false;
+        mic.pressStateChanged(true); mic.toggleRequested();
+        check(mount.lastAccepted,"shared microphone routes original finish");
         broker.partial(input.epoch,text); broker.finished(input.epoch);
         check(!audioCoordinator.reviewedText,"before mic retirement");
         broker.retired(input.epoch);
@@ -156,6 +163,19 @@ ShellRoot {
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");
+                const modelButton=findNamed(cherry,"cherryModelPickerButton");
+                check(!!modelButton && !modelButton.open,"original shared model picker closed");
+                modelButton.leftClicked(null);
+                check(cherry.surface==="SETTINGS" && modelButton.open
+                    && !cherry.settingsPanel.ready,"picker opens existing held settings without granting access");
+                modelButton.leftClicked(null);
+                check(cherry.surface==="CHAT" && !modelButton.open
+                    && !input.busy && sends===0,"picker returns to chat without dispatch");
+                const heldMic=findNamed(cherry,"cherryComposerMic");
+                check(!!heldMic && !heldMic.backendReady && !heldMic.available,
+                    "shared microphone is held by default");
+                heldMic.toggleRequested();
+                check(!input.busy && !audioCoordinator.occupied,"no default microphone grant");
                 mountOwner();
                 granted=true;
                 ownerPermitsAudio=false;
@@ -182,6 +202,36 @@ ShellRoot {
                 check(sharedEditor.text==="first line\nsecond line"
                     && sharedEditor.cursorRectangle.y>firstY,"multiline insertion geometry");
                 check(sends===0,"multiline editing does not submit");
+                const sendButton=findNamed(cherry,"cherryComposerSend");
+                const stopButton=findNamed(cherry,"cherryComposerStopReply");
+                check(!!sendButton && !!stopButton && sendButton.askLabel==="SEND"
+                    && stopButton.askLabel==="STOP","original shared primary controls");
+                check(!sendButton.enabledAction && !stopButton.enabledAction,"no default primary grant");
+                cherry.allowedActions=actions.concat(["SEND","STOP_REPLY"]);
+                cherry.conversationClient.refresh();
+                check(cherry.edit("spoken question"),"draft for stale primary capture");
+                sendButton.pressStateChanged(true);
+                check(cherry.edit("changed draft"),"change revision after press");
+                sendButton.primaryRequested();
+                check(sends===0,"stale primary button capture cannot submit");
+                cherry.allowedActions=actions;
+                const attachmentList=findNamed(cherry,"cherryComposerAttachments");
+                check(!!attachmentList && attachmentList.rows.length===0,"shared attachment list");
+                const fileCapture=cherry.captureInput(0,0);
+                const syntheticUrl="file:///fixture/unopened.txt";
+                check(!cherry.requestFiles([syntheticUrl],fileCapture),"attachment needs explicit grant");
+                cherry.allowedActions=actions.concat(["ATTACH"]);
+                check(cherry.requestFiles([syntheticUrl],fileCapture)
+                    && attachmentList.rows.length===1,"owner-checked attachment metadata");
+                check(!cherry.requestFiles([syntheticUrl],fileCapture),"duplicate attachment refused");
+                // Repeater materializes the real shared row. No picker or file read.
+                const removeButton=findNamed(cherry,"promptAttachmentRemove");
+                const insertButton=findNamed(cherry,"promptAttachmentInsert");
+                check(!!removeButton && !!insertButton && !insertButton.available,"import stays held");
+                removeButton.pressStateChanged(true);
+                removeButton.leftClicked(null);
+                check(attachmentList.rows.length===0,"shared removal routes original lease");
+                cherry.allowedActions=actions;
                 check(cherry.edit("chat: "),"CHAT editor");
                 const stale=cherry.captureInput(6,6);
                 captureSpeech("hello");

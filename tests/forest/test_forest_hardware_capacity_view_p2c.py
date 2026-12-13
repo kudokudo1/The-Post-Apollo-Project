@@ -39,7 +39,7 @@ class ForestHardwareViewP2CTests(unittest.TestCase):
         self.assertIn('id: capacityView', view)
         self.assertEqual(view.count("ForestResidencyAdapter {"), 1)
         self.assertIn('root.selectedModelLoadState === "LOADED" ? "LOAD"', view)
-        self.assertIn('modelResidency.models, modelEntry.modelName', view)
+        self.assertIn('modelResidency.models, modelName', view)
         self.assertIn("readonly property bool chatHostTrusted: false", view)
         self.assertIn("readonly property bool voiceHostTrusted: false", view)
         self.assertIn("readonly property var activeChatSessions: []", view)

@@ -114,46 +114,73 @@ Item {
             }
             Repeater {
                 model:["SMALL","BIG"]
-                ColumnLayout {
+                Shared.GohuText {
                     required property string modelData
-                    property var captured:null
                     Layout.fillWidth:true
-                    Shared.GohuText {
-                        Layout.fillWidth:true
-                        text:parent.modelData+" // "+(root.choice?Forms.slotLabel(root.choice,parent.modelData.toLowerCase(),root.inventoryStatus,root.models):"HELD")
-                        color:Shared.Colors.cyan
-                        textFormat:Text.PlainText
-                        elide:Text.ElideRight
-                    }
-                    ComboBox {
-                        Layout.fillWidth:true
-                        model:root.modelNames
-                        currentIndex:-1
-                        enabled:root.ready&&root.modelNames.length>0&&root.allowedActions.indexOf(parent.modelData)>=0
-                        onPressedChanged:if(pressed)parent.captured=root.capture()
-                        onActivated:index=>{
-                            root.request(parent.captured,parent.modelData,root.modelNames[index]);
-                            parent.captured=null;currentIndex=-1;
-                        }
+                    text:modelData+" // "+(root.choice?Forms.slotLabel(root.choice,modelData.toLowerCase(),root.inventoryStatus,root.models):"HELD")
+                    color:Shared.Colors.cyan
+                    textFormat:Text.PlainText
+                    elide:Text.ElideRight
+                }
+            }
+            ListView {
+                id:inventoryList
+                objectName:"cherrySharedInventory"
+                Layout.fillWidth:true
+                Layout.preferredHeight:Math.min(260,contentHeight)
+                visible:root.modelNames.length>0
+                model:root.modelNames
+                spacing:5
+                clip:true
+                boundsBehavior:Flickable.StopAtBounds
+                delegate:Shared.ForestModelInventoryCard {
+                    id:entry
+                    required property string modelData
+                    modelName:modelData
+                    width:inventoryList.width
+                    selectedModelName:root.choice?Forms.selectedModel(root.choice,root.inventoryStatus,root.models):""
+                    equipment:root.choice
+                    // Compact owner does not expose P0 metrics or scanning.
+                    canEquipSmall:root.ready&&root.allowedActions.indexOf("SMALL")>=0
+                    canEquipBig:root.ready&&root.allowedActions.indexOf("BIG")>=0
+                    captureContext:()=>root.capture()
+                    onEquipRequested:(slot,name,context)=>root.request(context,slot.toUpperCase(),name)
+                    Connections {
+                        target:root
+                        function onObservationChanged(){entry.invalidateGestures();}
+                        function onObservationCurrentChanged(){entry.invalidateGestures();}
+                        function onRevisionChanged(){entry.invalidateGestures();}
+                        function onPresentationEpochChanged(){entry.invalidateGestures();}
+                        function onTreesChanged(){entry.invalidateGestures();}
+                        function onSpokenRepliesChanged(){entry.invalidateGestures();}
+                        function onAllowedActionsChanged(){entry.invalidateGestures();}
+                        function onVerifyObservationChanged(){entry.invalidateGestures();}
+                        function onModelsChanged(){entry.invalidateGestures();}
+                        function onInventoryStatusChanged(){entry.invalidateGestures();}
+                        function onVisibleChanged(){entry.invalidateGestures();}
                     }
                 }
             }
             Shared.GohuText {text:"MODEL FORM";color:Shared.Colors.magenta}
-            Flow {
+            Shared.ForestModelFormRow {
+                id:formRow
                 Layout.fillWidth:true
-                spacing:4
-                Repeater {
-                    model:["SMALL","AUTO","BIG"]
-                    Shared.ActionButton {
-                        required property string modelData
-                        property var captured:null
-                        width:80;height:30
-                        label:modelData
-                        available:root.ready&&root.allowedActions.indexOf("FORM")>=0
-                        accentColor:root.choice&&root.choice.form===modelData?Shared.Colors.magenta:Shared.Colors.cyan
-                        onPressStateChanged:p=>{if(p)captured=root.capture();}
-                        onLeftClicked:{root.request(captured,"FORM",modelData);captured=null;}
-                    }
+                Layout.preferredHeight:20
+                selectedForm:root.choice?root.choice.form:""
+                targetKey:root.ready&&root.allowedActions.indexOf("FORM")>=0?"cherry-model-form":""
+                captureContext:()=>root.capture()
+                commitContext:(captured,form)=>root.request(captured,"FORM",form)
+                Connections {
+                    target:root
+                    function onObservationChanged(){formRow.invalidateGestures();}
+                    function onObservationCurrentChanged(){formRow.invalidateGestures();}
+                    function onRevisionChanged(){formRow.invalidateGestures();}
+                    function onPresentationEpochChanged(){formRow.invalidateGestures();}
+                    function onTreesChanged(){formRow.invalidateGestures();}
+                    function onSpokenRepliesChanged(){formRow.invalidateGestures();}
+                    function onAllowedActionsChanged(){formRow.invalidateGestures();}
+                    function onVerifyObservationChanged(){formRow.invalidateGestures();}
+                    function onVisibleChanged(){formRow.invalidateGestures();}
                 }
             }
             Shared.GohuText {text:"REASONING";color:Shared.Colors.magenta}

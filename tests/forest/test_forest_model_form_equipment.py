@@ -16,11 +16,13 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn("ModelFormPolicy.equip(selectedTreeEquipment, selectedTreeIndex", view)
         self.assertIn("ModelFormPolicy.clearSlot(selectedTreeEquipment, selectedTreeIndex", view)
         self.assertIn("ModelFormPolicy.chooseForm(selectedTreeEquipment, selectedTreeIndex", view)
-        self.assertIn('model: ["SMALL", "AUTO", "BIG"]', view)
+        self.assertIn('model: ["SMALL", "AUTO", "BIG"]', (ROOT / "components/ForestModelFormRow.qml").read_text())
         self.assertIn('model: ["small", "big"]', view)
         self.assertIn("id: modelEquipmentPanel", view)
-        self.assertIn("id: equipSmallButton", view)
-        self.assertIn("id: equipBigButton", view)
+        card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()
+        self.assertIn("id: equipSmallButton", card)
+        self.assertIn("id: equipBigButton", card)
+        self.assertIn("delegate: ForestModelInventoryCard {", view)
         self.assertIn("PROFILE // AUTO ROUTER NOT CONNECTED", view)
         self.assertIn('property var selectedTreeReasoningSteps: [0, 0, 0, 0, 0]', view)
         self.assertIn('readonly property bool chatHostTrusted: false', view)
@@ -62,8 +64,8 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn("root.modelPopupOpen && modelPopup.width >= 320", rail)
         self.assertIn("&& modelPopup.height >= 320", rail)
         self.assertEqual(view.count("anchors.rightMargin: modelFormSlider.visible ? 53 : 7"), 2)
-        self.assertIn('model: ["SMALL", "AUTO", "BIG"]', view)
-        self.assertIn("root.chooseModelForm(parent.modelData)", view)
+        self.assertIn('model: ["SMALL", "AUTO", "BIG"]', (ROOT / "components/ForestModelFormRow.qml").read_text())
+        self.assertIn("&& root.chooseModelForm(form)", view)
         self.assertIn("onSelectedTreeIndexChanged: modelPopupOpen = false", view)
         self.assertNotIn("equipLocalModel(", rail)
         self.assertNotIn("clearLocalModel(", rail)
@@ -106,19 +108,27 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
 
     def test_direct_model_form_has_explicit_gesture_custody(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
-        button = view.split("id: formPointer", 1)[1].split("Column {", 1)[0]
+        button = (ROOT / "components/ForestModelFormRow.qml").read_text()
         for witness in ("GestureLatch.createTargetLatch()", "gestureLatch.observe(target)",
                         "gestureLatch.begin(target)", "gestureLatch.finish(ticket, formTarget())",
                         "gestureLatch.cancel(ticket)", "onPressed: beginFormGesture()",
                         "onClicked: commitFormGesture()", "onCanceled: invalidateFormGesture()",
                         "onVisibleChanged: invalidateFormGesture()", "onEnabledChanged: invalidateFormGesture()",
-                        "onSelectedTreeIndexChanged()", "onSelectedTreeEquipmentChanged()",
-                        "onSelectedTreeReasoningStepsChanged()", "onMenuOpenChanged()",
-                        "onModelPopupOpenChanged()", "onVisibleChanged()", "onBusyChanged()",
-                        "onCommittedChanged()", "!preferenceStore.busy", "Qt.callLater"):
+                        "onTargetKeyChanged()", "onInvalidateGestures()", "Qt.callLater"):
             self.assertIn(witness, button)
         self.assertLess(button.index("gestureLatch.finish(ticket, formTarget())"),
-                        button.index("root.chooseModelForm(parent.modelData)"))
+                        button.index("formRow.commitContext(context, parent.modelData)"))
+        row = view.split("id: modelFormRow", 1)[1].split("Column {", 1)[0]
+        for witness in ("onSelectedTreeIndexChanged()", "onSelectedTreeEquipmentChanged()",
+                        "onSelectedTreeReasoningStepsChanged()", "onMenuOpenChanged()",
+                        "onModelPopupOpenChanged()", "onVisibleChanged()", "onBusyChanged()",
+                        "onCommittedChanged()", "!preferenceStore.busy"):
+            self.assertIn(witness, row)
+        self.assertIn("modelFormRow.invalidateGestures()", row)
+        self.assertIn("&& root.chooseModelForm(form)", row)
+        cherry = (ROOT / "widgets/forest/ui2/CherrySettingsPanel.qml").read_text()
+        self.assertIn("Shared.ForestModelFormRow {", cherry)
+        self.assertIn('commitContext:(captured,form)=>root.request(captured,"FORM",form)', cherry)
         self.assertNotIn("preferenceStore.save(", button)
         self.assertNotIn("scanModels(", button)
 

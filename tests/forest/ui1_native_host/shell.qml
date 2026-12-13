@@ -241,11 +241,14 @@ ShellRoot {
         const button = find(parts.model, "forestModelForm-BIG");
         check(button && button.formTarget() !== "", "direct form available");
         if (failed) return false;
-        // Resolve the actual mounted store through its existing Connections
-        // resource. No production test API or replacement preference store.
+        // Owner Connections moved from each delegate to the shared row.
+        // Resolve the same real preference store; retain every custody check.
+        const formRow = find(parts.model, "forestModelFormRow");
+        check(!!formRow, "direct form shared owner row mounted");
+        if (failed) return false;
         let store = null;
-        for (let i = 0; i < button.resources.length; ++i) {
-            const resource = button.resources[i];
+        for (let i = 0; i < formRow.resources.length; ++i) {
+            const resource = formRow.resources[i];
             const target = resource ? resource.target : null;
             if (target && target.status !== undefined && target.busy !== undefined
                     && target.committed !== undefined)

@@ -139,8 +139,11 @@ ShellRoot {
             const voice=settings.captureVoiceEngine();
             root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
                 &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different existing engine");
-            root.check(settings.requestVoiceEngine(voice,"piper")&&root.voiceSelections===1
-                &&settings.voiceEngineObservation.engine==="piper","owner-supplied selection reflected");
+            const toggle=root.findItem(compact,"cherryVoiceEngineToggle");
+            root.check(!!toggle&&toggle.label==="ESPEAK NG"&&toggle.available,"single footer engine toggle reflects owner");
+            if(toggle){toggle.pressStateChanged(true);toggle.leftClicked(null);}
+            root.check(root.voiceSelections===1&&settings.voiceEngineObservation.engine==="piper"
+                &&!!toggle&&toggle.label==="PIPER // FORTUNE","one toggle uses owner-acknowledged engine");
             root.check(!settings.requestVoiceEngine(voice,"espeak"),"stale voice observation rejected");
             const captured=settings.captureVoiceEngine();
             root.voiceAllowed=false;

@@ -5,6 +5,19 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 src = (root / "modules/HyperVoice.qml").read_text()
 assert "property bool heldCompactPreview: false" in src
+assert "ForestWorkspaceFrame {" in src
+assert "forestWorkspacePresentation: root.heldCompactPreview" in src
+assert "borderColor: Colors.magenta" in src
+frame = (root / "components/ForestWorkspaceFrame.qml").read_text()
+assert "WindowPanelFrame {" in frame
+assert "ForestWorkspaceFrame 1.0 ForestWorkspaceFrame.qml" in (root / "components/qmldir").read_text()
+for recipe in ("fillOpacity: forestWorkspacePresentation ? 0.97 : 1.0",
+               "managedHeaderTop: forestWorkspacePresentation ? 11 : 12",
+               "managedDividerTopGap: forestWorkspacePresentation ? 10 : 6",
+               "managedBodyGap: forestWorkspacePresentation ? 0 : 10",
+               "managedPopupCompactTop: forestWorkspacePresentation ? 56 : -1",
+               "managedDividerColor: borderColor"):
+    assert recipe in frame, recipe
 selector = src.split("function applyPreviewMode(enabled, visibleRequest) {", 1)[1].split("\n    }", 1)[0]
 idle = src.split("readonly property bool previewSwitchIdle:", 1)[1].split("function applyPreviewMode", 1)[0]
 for guard in ("voiceSession.active", "voiceSession.blocked", "voiceInput.busy",

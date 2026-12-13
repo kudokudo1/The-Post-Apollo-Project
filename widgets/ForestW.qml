@@ -17,7 +17,7 @@ import "forest/ui2/CherryPreferenceAccess.js" as CherryPreferences
 // FOREST V0: self-contained visual workspace. No model, PX or Hospital calls.
 PanelWindow {
     id: root
-    property alias forestPromptInput: forestDraftScroll.editor
+    property alias forestPromptInput: sendGate.editor
 
     property bool menuOpen: false
     // Explicit separate fixture host construction only; never a trust grant.
@@ -1752,67 +1752,27 @@ PanelWindow {
 
                 // Local-only, unsubmitted draft. No provider/session/transport
                 // ownership has been authorized; SEND and voice remain gated.
-                Rectangle {
+                PromptComposerField {
                     id: sendGate
                     anchors.left: parent.left
                     anchors.right: forestAskSendButton.left
                     anchors.rightMargin: 6
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    color: Colors.dark
-                    // Restore the established Post-Apollo input state colors:
-                    // cyan at rest (the original Forest border), orange on
-                    // hover and magenta when the draft has keyboard focus.
-                    // The interaction is presentational: no host activation.
-                    readonly property color promptBorderColor:
-                        forestPromptInput.activeFocus ? Colors.magenta
-                        : promptHover.hovered ? Colors.orange : Colors.cyan
-                    border.width: forestPromptInput.activeFocus ? 2 : 1
-                    border.color: promptBorderColor
-
-                    HoverHandler {
-                        id: promptHover
-                        enabled: root.menuOpen
-                    }
-
-                    PromptTextEditor {
-                        id: forestDraftScroll
-                        anchors.left: parent.left
-                        anchors.leftMargin: 11
-                        anchors.right: voiceToTextButton.left
-                        anchors.rightMargin: 6
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        anchors.topMargin: 4
-                        anchors.bottomMargin: 4
-                        enabled: root.menuOpen
-                        editorObjectName: "forestPromptInput"
-                        accessibleName: "Forest local draft text input"
-                        accessibleDescription: root.fixtureOnly
-                            ? "In-memory draft only. TEST uses a fixed public prompt, not this draft."
-                            : root.localViewWanted ? "Local draft. SEND requires independent Runtime acceptance."
-                            : "In-memory draft only. SEND is locked until a trusted Forest chat host is connected."
-                        onTextChanged: root.localDraftRevision += 1
-                        // Intentionally no onAccepted / transport / history.
-                    }
-                    GohuText {
-                        anchors.left: forestDraftScroll.left
-                        anchors.right: forestDraftScroll.right
-                        anchors.verticalCenter: forestDraftScroll.verticalCenter
-                        height: forestDraftScroll.height
-                        verticalAlignment: Text.AlignVCenter
-                        visible: forestPromptInput.text.length === 0
-                                 && !forestPromptInput.activeFocus
-                        text: root.fixtureOnly ? "DRAFT NOT SENT // SAMPLE THEN TEST"
-                            : root.localViewWanted ? "MESSAGE..."
-                            : root.frameHeight < 540
-                            ? "SEND LOCKED // HOST NOT CONNECTED"
-                            : "SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED"
-                        color: Colors.magenta
-                        opacity: 0.74
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
+                    enabled: root.menuOpen
+                    trailingControl: voiceToTextButton
+                    editorObjectName: "forestPromptInput"
+                    accessibleName: "Forest local draft text input"
+                    accessibleDescription: root.fixtureOnly
+                        ? "In-memory draft only. TEST uses a fixed public prompt, not this draft."
+                        : root.localViewWanted ? "Local draft. SEND requires independent Runtime acceptance."
+                        : "In-memory draft only. SEND is locked until a trusted Forest chat host is connected."
+                    onTextChanged: root.localDraftRevision += 1
+                    placeholder: root.fixtureOnly ? "DRAFT NOT SENT // SAMPLE THEN TEST"
+                        : root.localViewWanted ? "MESSAGE..."
+                        : root.frameHeight < 540
+                        ? "SEND LOCKED // HOST NOT CONNECTED"
+                        : "SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED"
 
                     // Shared Hospital-derived presentation component. Reusing a
                     // button does not import or start Hospital's mic service.

@@ -402,6 +402,43 @@ raise AssertionError("original exit boundary not reached")
         self.assertEqual(host.close(), "COMMITTED_LOCAL")
         self.assertEqual(len(peer.observed), 3)
 
+    def test_successor_preparation_pins_exact_bytes_before_append(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        first = host.submit(fl.PROMPT)
+        list(host.run_internal())
+        original = host.local_commit_reference()
+        plan = host._successor_plan(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(plan.predecessor, original)
+        self.assertIs(plan.predecessor.operation, first)
+        self.assertEqual(host._db.execute(
+            "SELECT revision FROM forest_sessions").fetchone(), (2,))
+        self.assertEqual(len(peer.observed), 1)
+        self.assertEqual(host.phase, "LOCAL_COMMITTED")
+        successor = host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(host._successor_request, plan.request)
+        self.assertEqual(successor.context_ref.session_id, first.context_ref.session_id)
+        list(host.run_internal())
+        self.assertEqual(len(peer.observed), 2)
+        self.assertEqual(peer.observed_bytes[-1], plan.request.body)
+        self.assertEqual(host.local_commit_reference().committed_revision, 4)
+
+    def test_successor_serialization_failure_precedes_append(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        host.submit(fl.PROMPT)
+        list(host.run_internal())
+        with patch.object(fl, "prepare_chat_request",
+                          side_effect=fl.ChatRefusal("REFUSED")):
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "CONTINUATION_HOLD"):
+                host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(host._db.execute(
+            "SELECT revision FROM forest_sessions").fetchone(), (2,))
+        self.assertEqual(host.phase, "UNKNOWN_HOLD")
+        self.assertEqual(len(peer.observed), 1)
+
     def test_continuation_fences_changed_history(self):
         peer, transport = self.peer([packet("READY", done=True)])
         host = fl.FirstLightTrialHost(test_transport=transport)
@@ -443,6 +480,11 @@ raise AssertionError("original exit boundary not reached")
         self.assertEqual(len(peer.observed), 1)
         native = fl.RealLocalTrialHost()
         self.assertFalse(hasattr(native, "submit_next"))
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "PREDECESSOR_UNSETTLED"):
+            native.stage_successor(fl.MODEL, fl.FOLLOWUP_PROMPTS[0])
+        self.assertIsNone(native._db)
+        self.assertFalse(native._post_spent)
+        self.assertIsNone(native._prepared)
         self.assertEqual(native.close(), "UNKNOWN_HOLD")
 
     def test_local_commit_reference_requires_retired_original_and_current_history(self):

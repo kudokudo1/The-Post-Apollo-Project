@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from context_first_tree_m2 import SessionContextRef
 from local_terminal_outbox_b4f import bootstrap_local_terminal_outbox_synthetic, OutboxRefusal
 from recovery_outbox_expectation_b4g import ForestOutboxExpectationInspector
-from ollama_chat_transport import prepare_chat_request, stream_chat, ChatRefusal
+from ollama_chat_transport import (prepare_chat_request, stream_chat, ChatRefusal,
+                                   PreparedChatRequest)
 from runtime_events_r3 import OperationRef, RuntimeExchange
 from session_journal_v0 import ForestSessionJournal, MAX_BODY, bootstrap_synthetic
 from shared_context_b6r1 import TaskContext
@@ -56,6 +57,14 @@ class LocalCommitReference:
     reply_turn_id: str
     committed_revision: int
     history_digest: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _SuccessorPlan:
+    """Read-only original predecessor and exact B2 bytes, not admission."""
+    predecessor: LocalCommitReference
+    messages: tuple[tuple[str, str], ...]
+    request: PreparedChatRequest
 
 
 class _TrialSession:
@@ -253,6 +262,7 @@ class _SingleInputTrialHost:
         self._committed_bytes = None
         self._prefix = []
         self._expected_messages = [{"role": "user", "content": PROMPT}]
+        self._successor_request = None
 
     @property
     def phase(self):
@@ -290,6 +300,39 @@ class _SingleInputTrialHost:
             raise FirstLightRefusal("TRIAL_SETUP_HOLD") from None
         self._phase = "PREPARED"
         return self._operation
+
+    def _successor_plan(self, prompt):
+        """Prepare bounded next request from the retired canonical predecessor.
+
+        No append, connection, reset, successor permission or provider
+        settlement. Only the original worker may inspect the local journal.
+        """
+        self._owner()
+        if (self._running or self._session is None or self._operation is None
+                or self._phase not in ("LOCAL_COMMITTED", "UNKNOWN_HOLD")):
+            raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+        previous = self._operation
+        revision = previous.context_ref.expected_revision + 1
+        if (revision not in (2, 4) or type(prompt) is not str
+                or prompt != FOLLOWUP_PROMPTS[revision // 2 - 1]):
+            raise FirstLightRefusal("CONTINUATION_REFUSED")
+        committed = self.local_commit_reference()
+        if (committed is None or committed.operation is not previous
+                or committed.attempt_id != self._attempt
+                or committed.committed_revision != revision):
+            raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+        messages = tuple((item["role"], item["content"])
+                         for item in self._expected_messages) + (
+            ("assistant", self._committed_bytes.decode("utf-8")),
+            ("user", prompt))
+        try:
+            prepared = prepare_chat_request(
+                model=MODEL, messages=[{"role": role, "content": content}
+                                       for role, content in messages],
+                endpoint=self._endpoint, num_ctx=NUM_CTX, max_predict=MAX_PREDICT)
+        except ChatRefusal:
+            raise FirstLightRefusal("CONTINUATION_REQUEST_REFUSED") from None
+        return _SuccessorPlan(committed, messages, prepared)
 
     def _prepare_exchange(self, *, first_light):
         self._resolve_context()
@@ -355,6 +398,13 @@ class _SingleInputTrialHost:
                 or type(options["cancel_event"]) is not threading.Event):
             raise FirstLightRefusal("TRIAL_INPUT_CHANGED")
         self._verify_original_reservation()
+        if self._successor_request is not None:
+            candidate = prepare_chat_request(
+                model=options["model"], messages=options["messages"],
+                endpoint=options["endpoint"], num_ctx=options["num_ctx"],
+                max_predict=options["max_predict"])
+            if candidate != self._successor_request:
+                raise FirstLightRefusal("CONTINUATION_REQUEST_CHANGED")
         yield from self._transport(**options)
 
     def run_internal(self):
@@ -531,20 +581,16 @@ class FirstLightTrialHost(_SingleInputTrialHost):
         # journal. This includes a commit whose persisted body changed.
         self._phase = "UNKNOWN_HOLD"
         try:
-            committed = self.local_commit_reference()
-            if (committed is None or committed.operation is not previous
-                    or committed.attempt_id != self._attempt
-                    or committed.committed_revision != revision):
-                raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
-            expected = self._expected_messages + [
-                {"role": "assistant", "content": self._committed_bytes.decode("utf-8")}]
+            plan = self._successor_plan(prompt)
             prefix = self._db.execute(
                 "SELECT turn_id,session_id,ordinal,role,provider_key,model_key "
                 "FROM forest_turns ORDER BY ordinal LIMIT 8").fetchall()
             self._operation = self._session.begin_successor(
                 previous, self._attempt, prompt)
             self._prefix = prefix
-            self._expected_messages = expected + [{"role": "user", "content": prompt}]
+            self._expected_messages = [{"role": role, "content": content}
+                                       for role, content in plan.messages]
+            self._successor_request = plan.request
             self._attempt = None
             self._committed_bytes = None
             self._prepare_exchange(first_light=False)
@@ -627,6 +673,23 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         if self._prepared is None:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
         return super().submit(prompt)
+
+    def stage_successor(self, model, prompt):
+        """Native candidate preflight; no path to append or rearm today.
+
+        A local plan cannot prove provider settlement. Preserve the
+        original POST-spent latch and the existing one-use native gate.
+        """
+        self._owner()
+        if type(model) is not str or model != MODEL:
+            raise FirstLightRefusal("PUBLIC_MODEL_MISMATCH")
+        if self._phase != "LOCAL_COMMITTED":
+            raise FirstLightRefusal("PREDECESSOR_UNSETTLED")
+        self._successor_plan(prompt)
+        # Independently authenticated original settlement and reviewed
+        # next-turn budget reservation do not exist yet. Never infer
+        # them from the local plan or an owner-supplied boolean.
+        raise FirstLightRefusal("NATIVE_SUCCESSOR_HOLD")
 
     def _before_original_post(self, prepared):
         # Refusal-only recheck on the owner thread at the actual B2 POST

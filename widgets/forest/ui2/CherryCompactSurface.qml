@@ -146,7 +146,7 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftScroll)draftScroll.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="SETTINGS")retireSettingsObservation();}
     onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
@@ -307,20 +307,54 @@ Item {
                 Layout.preferredHeight:root.surface==="VOICE"?120:64
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 color:Shared.Colors.black
-                border.color:Shared.Colors.cyan
-                TextEdit {
-                    id:editor
-                    objectName:"cherryDraftEditor"
-                    selectByMouse:true
+                border.color:editor.activeFocus?Shared.Colors.orange:Shared.Colors.cyan
+                clip:true
+                // Same bounded, wrapped editor presentation as legacy Cherry.
+                // Scrolling changes only the viewport, never the draft revision.
+                Flickable {
+                    id:draftScroll
+                    objectName:"cherryDraftScroll"
                     anchors.fill:parent
                     anchors.margins:6
-                    color:Shared.Colors.white
-                    textFormat:TextEdit.PlainText
-                    wrapMode:TextEdit.Wrap
-                    text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
-                    onTextChanged: {
-                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
-                            if(!root.edit(text))text=root.currentText();
+                    contentWidth:width
+                    contentHeight:Math.max(height,editor.implicitHeight)
+                    clip:true
+                    boundsBehavior:Flickable.StopAtBounds
+                    flickableDirection:Flickable.VerticalFlick
+                    function revealCursor() {
+                        const r=editor.cursorRectangle;
+                        let y=contentY;
+                        if(r.y<y)y=r.y;
+                        else if(r.y+r.height>y+height)y=r.y+r.height-height;
+                        contentY=Math.max(0,Math.min(y,Math.max(0,contentHeight-height)));
+                    }
+                    onContentHeightChanged: {
+                        contentY=Math.max(0,Math.min(contentY,Math.max(0,contentHeight-height)));
+                        if(editor.activeFocus)revealCursor();
+                    }
+                    onHeightChanged: {
+                        contentY=Math.max(0,Math.min(contentY,Math.max(0,contentHeight-height)));
+                        if(editor.activeFocus)revealCursor();
+                    }
+                    TextEdit {
+                        id:editor
+                        objectName:"cherryDraftEditor"
+                        selectByMouse:true
+                        width:draftScroll.width
+                        height:Math.max(draftScroll.height,implicitHeight)
+                        color:Shared.Colors.white
+                        selectionColor:Shared.Colors.magenta
+                        selectedTextColor:Shared.Colors.white
+                        textFormat:TextEdit.PlainText
+                        wrapMode:TextEdit.Wrap
+                        text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
+                        Accessible.name:root.surface==="VOICE"?"Text to read or transcribe":"Message to Cherry"
+                        onCursorRectangleChanged:if(activeFocus)draftScroll.revealCursor()
+                        onActiveFocusChanged:if(activeFocus)draftScroll.revealCursor()
+                        onTextChanged: {
+                            if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                                if(!root.edit(text))text=root.currentText();
+                            }
                         }
                     }
                 }

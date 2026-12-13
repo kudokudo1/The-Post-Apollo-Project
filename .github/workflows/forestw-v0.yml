@@ -5,6 +5,7 @@ on:
     paths:
       - 'modules/Forest.qml'
       - 'widgets/ForestW.qml'
+      - 'components/ForestWorkspaceFrame.qml'
       - 'widgets/ForestLocalRequestOwner.js'
       - 'widgets/forest/ui2/CherryPreferenceAccess.js'
       - 'widgets/forest/ui2/ConversationViewLease.js'
@@ -59,6 +60,7 @@ on:
     paths:
       - 'modules/Forest.qml'
       - 'widgets/ForestW.qml'
+      - 'components/ForestWorkspaceFrame.qml'
       - 'widgets/ForestLocalRequestOwner.js'
       - 'widgets/forest/ui2/CherryPreferenceAccess.js'
       - 'widgets/forest/ui2/ConversationViewLease.js'

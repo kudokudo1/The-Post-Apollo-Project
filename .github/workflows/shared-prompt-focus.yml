@@ -1,0 +1,28 @@
+name: Shared prompt native focus
+on:
+  pull_request:
+    paths:
+      - 'components/PromptTextEditor.qml'
+      - 'components/AnimatedTextCursor.qml'
+      - 'modules/HyperVoice.qml'
+      - 'tests/components/tst_PromptFocus.qml'
+      - '.github/workflows/shared-prompt-focus.yml'
+permissions:
+  contents: read
+jobs:
+  focus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: fedora:44
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False qt6-qtdeclarative-devel qt6-qtbase-gui qt6-qt5compat git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual pointer events and keyboard focus
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_PromptFocus.qml

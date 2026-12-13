@@ -327,6 +327,46 @@ class DeliveryTests(unittest.TestCase):
         self.finish(d)
         self.assertEqual(d.owner_outcome(), ("LOCAL_COMMITTED", "COMMITTED_LOCAL"))
         self.assertIsNone(d.take(view))
+        reference = d.owner_commit_reference()
+        self.assertIs(reference.operation, d._operation)
+        self.assertEqual(reference.attempt_id, d._attempt)
+        self.assertEqual(reference.committed_revision, 2)
+        self.assertIs(d.owner_commit_reference(), reference)
+        self.assertEqual(len(peer.observed), 1)
+
+    def test_owner_commit_reference_is_not_a_mailbox_or_successor_grant(self):
+        d, view, peer = self.setup_trial([packet("READY", done=True)])
+        self.assertIsNone(d.owner_commit_reference())
+        self.finish(d)
+        reference = d.owner_commit_reference()
+        self.assertEqual(reference.committed_revision, 2)
+        replacement = object()
+        d.observe_view(replacement)
+        self.assertIs(d.owner_commit_reference(), reference)
+        self.assertIsNone(d.take(replacement))
+        with self.assertRaisesRegex(DeliveryRefusal, "SUCCESSOR_UNAVAILABLE"):
+            d.submit_next(view, replacement, FOLLOWUP_PROMPTS[0])
+        self.assertEqual(len(peer.observed), 1)
+
+    def test_owner_reference_loss_stays_held_even_if_body_restored(self):
+        d, view, peer = self.setup_trial([packet("READY", done=True)])
+        self.finish(d)
+        reference = d.owner_commit_reference()
+        self.assertEqual(d.take(view).status, "LOCAL_COMMITTED")
+        db = d._host._db
+        db.execute("UPDATE forest_turns SET body=? WHERE turn_id=?",
+                   ("changed", reference.reply_turn_id))
+        db.commit()
+        self.assertIsNone(d.owner_commit_reference())
+        self.assertEqual(d.owner_outcome(), ("UNKNOWN_HOLD", "UNKNOWN_HOLD"))
+        db.execute("UPDATE forest_turns SET body=? WHERE turn_id=?",
+                   ("READY", reference.reply_turn_id))
+        db.commit()
+        self.assertIsNone(d.owner_commit_reference())
+        replacement = object()
+        d.observe_view(replacement)
+        with self.assertRaisesRegex(DeliveryRefusal, "SUCCESSOR_UNAVAILABLE"):
+            d.submit_next(view, replacement, FOLLOWUP_PROMPTS[0])
         self.assertEqual(len(peer.observed), 1)
 
     def test_stop_is_separate_from_original_local_terminal(self):
@@ -369,7 +409,7 @@ class DeliveryTests(unittest.TestCase):
         original = threading.current_thread()
         self.assertIs(d._owner_thread, original)
         with patch("first_light_delivery.threading.current_thread", return_value=object()):
-            for action in (d.advance, d.close, d.owner_outcome):
+            for action in (d.advance, d.close, d.owner_outcome, d.owner_commit_reference):
                 with self.assertRaisesRegex(DeliveryRefusal, "OWNER_ACTION_UNAVAILABLE"):
                     action()
         self.assertEqual(peer.observed, [])

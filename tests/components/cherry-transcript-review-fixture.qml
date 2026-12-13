@@ -70,7 +70,9 @@ ShellRoot {
             root.reviewed=Object.freeze({text:tight});
             panel.reviewGeneration=31;
             root.check(panel.ready&&!panel.reviewOverBudget&&!panel.perform("INSERT_TRANSCRIPT",root.capture(),root.reviewed,tight)
-                &&root.inserts===2&&panel.reviewedText===tight,"combined existing draft limit retained");
+                &&root.inserts===2&&panel.reviewedText===tight
+                &&panel.notice==="DRAFT BYTE LIMIT // EDIT DOWN OR SELECT TEXT TO REPLACE",
+                "combined existing draft limit retained with actionable notice");
             root.check(panel.perform("CLEAR_TRANSCRIPT",root.capture(),root.reviewed,"")&&!panel.ready,"oversize clear explicit");
             root.reviewed=Object.freeze({text:"\ud800"});
             panel.reviewGeneration=32;

@@ -59,6 +59,7 @@ Item {
         if(checking||!ready||!current(c)||!sameCapture(c,scope)||ref!==reference
             ||allowedActions.indexOf(action)<0||typeof reviewer!=="function")return false;
         let accepted=false;
+        let refusalNotice="TRANSCRIPT ACTION REFUSED";
         checking=true;
         try{
             // Re-observe exact custody at the gesture, not just equal text.
@@ -70,14 +71,18 @@ Item {
                 if(typeof changer!=="function"||text!=="")return false;
                 accepted=changer(c,ref,action,"")===true;
             }else if(action==="INSERT_TRANSCRIPT"){
-                if(typeof inserter!=="function"||text!==ref.text||!fitsDraft(c,text))return false;
-                // Mount must revalidate this exact ref and synchronously
-                // acknowledge the existing owner's insertion, never SEND.
-                accepted=inserter(c,ref)===true;
+                if(typeof inserter!=="function"||text!==ref.text)return false;
+                if(!fitsDraft(c,text)){
+                    refusalNotice="DRAFT BYTE LIMIT // EDIT DOWN OR SELECT TEXT TO REPLACE";
+                }else{
+                    // Mount must revalidate this exact ref and synchronously
+                    // acknowledge the existing owner's insertion, never SEND.
+                    accepted=inserter(c,ref)===true;
+                }
             }else return false;
         }catch(_){accepted=false;}
         finally{checking=false;refresh();}
-        if(!accepted&&ready)notice="TRANSCRIPT ACTION REFUSED";
+        if(!accepted&&ready)notice=refusalNotice;
         return accepted;
     }
     onReviewGenerationChanged:refresh()

@@ -35,12 +35,12 @@ test("partly sunny moderate-UV artwork uses actual cloud coverage", () => {
             assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/"+id+".svg"));
         }
     }
-    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"");
+    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"partly-sunny-2-uv-moderate-preview");
 });
-test("warnings, unknown conditions and twilight never become ordinary artwork", () => {
+test("warnings and unknown conditions never become ordinary artwork; twilight uses day art", () => {
     for (const label of ["VERY HIGH UV 9","UNHEALTHY AIR // AQI 170","WEATHER UNAVAILABLE","UNKNOWN CONDITION","THUNDERSTORM","WAITING"])
         assert.equal(select(label,{weatherCode:119,cloudCover:50,uvIndex:9}),"");
-    assert.equal(select("SUNNY / CLEAR",{uvIndex:4},{solar:"dawn"},"sun"),"");
+    assert.equal(select("SUNNY / CLEAR",{uvIndex:4},{solar:"dawn"},"sun"),"sun-uv-moderate");
 });
 test("all nine slots retain their legacy icon until candidate availability", () => {
     for (const path of ["StationWeatherInstrumentTerminal.qml","StationWeatherOverviewCompactInstrument.qml","StationSky.qml"]) {
@@ -85,7 +85,7 @@ test("explicit provider descriptions resolve overlapping normalized codes", () =
         assert.equal(select("UNHEALTHY AIR // AQI 170",reading),"");
         assert.equal(select(label,reading,night,"night-weather"),"");
     }
-    assert.equal(select("CLOUDS / FOG",{condition:"Haze"}),"");
+    assert.equal(select("CLOUDS / FOG",{condition:"Haze"}),"haze-moderate");
 });
 
 test("explicit airborne observations pass through classifier to existing artwork", () => {
@@ -156,7 +156,7 @@ test("night cloud and rain foregrounds retain phase and measured intensity", () 
         assert.equal(policy.nightForeground({label},reading,day,"night-weather"),"");
         assert.ok(fs.existsSync("BUILD/assets/weather/w1-candidates/night/"+id+".svg"));
     }
-    assert.equal(policy.nightForeground({label:"PARTLY SUNNY"},{cloudCover:null},night,"night-weather"),"");
+    assert.equal(policy.nightForeground({label:"PARTLY SUNNY"},{cloudCover:null},night,"night-weather"),"cloud-2");
 });
 
 test("night derivatives retain exact source geometry and only one star field", () => {
@@ -346,10 +346,10 @@ test("unmeasured UV keeps W1 sun and partly-sunny art without inventing a UV val
         assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:cover},day,"sun-cloud"),"live/partly-sunny-"+n+"-uv-low");
     for (const cover of [-1,null,undefined,""])
         assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:cover},day,"sun-cloud"),"live/partly-sunny-2-uv-low");
-    // A measured UV with missing cover keeps its existing legacy fallback.
-    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"");
-    // Sun art never leaks into night or twilight.
-    for (const solar of ["night","dawn","dusk","unknown"]) {
+    // Missing cover uses the middle composition whether or not UV is measured.
+    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:-1},day,"sun-cloud"),"partly-sunny-2-uv-moderate-preview");
+    // The sun / sun-cloud modes never draw at night or with an unknown sun time.
+    for (const solar of ["night","unknown"]) {
         assert.equal(select("SUNNY / CLEAR",{uvIndex:-1},{solar,moonPhase:"unknown"},"sun"),"");
         assert.equal(select("PARTLY SUNNY",{uvIndex:-1,cloudCover:50},{solar,moonPhase:"unknown"},"sun-cloud"),"");
     }
@@ -427,4 +427,99 @@ test("stale readings keep dimmed last-known W1 art; never-valid readings do not"
     assert.match(fs.readFileSync("widgets/weather/StationSky.qml","utf8"),/stale: sky\.currentArtworkStale/);
     assert.match(fs.readFileSync("widgets/weather/StationWeatherInstrumentTerminal.qml","utf8"),/stale: Boolean\(terminal\.sky && terminal\.sky\.currentArtworkStale\)/);
     assert.match(fs.readFileSync("widgets/weather/StationWeatherOverviewCompactInstrument.qml","utf8"),/stale: panel\.currentArtworkStale/);
+});
+
+// Gaps 1, 2, 5: twilight, unknown sun time, missing cover and plain haze.
+const dockP = {}, cycleP = {};
+vm.runInNewContext(fs.readFileSync("services/weather/WeatherDockPolicy.js","utf8").replace(/^\.pragma library\s*/m,""),dockP);
+vm.runInNewContext(fs.readFileSync("services/weather/WeatherCyclePolicy.js","utf8").replace(/^\.pragma library\s*/m,""),cycleP);
+// Mirrors WeatherCandidateArtwork: night foreground first, then select().
+function chain(reading, cycle) {
+    const t = 1_800_000_000_000;
+    const state = dockP.classify(Object.assign({ready:true,errorText:"",weatherTimeMs:t,nowMs:t,windMph:5,aqiReady:false},reading));
+    const mode = cycleP.artworkFor(state, cycle);
+    const fg = policy.nightForeground(state, reading, cycle, mode);
+    return {state, mode, fg, candidate: fg || policy.select(state, reading, cycle, mode)};
+}
+const bandOf = uv => uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very-high" : "extreme";
+const partly = (n, uv) => uv >= 0 && bandOf(uv) === "moderate"
+    ? "partly-sunny-"+n+"-uv-moderate-preview" : "live/partly-sunny-"+n+"-uv-"+(uv >= 0 ? bandOf(uv) : "low");
+test("113 at dawn, dusk and unknown sun time draws sun art; night keeps moon or stars", () => {
+    for (const solar of ["dawn","dusk","unknown"])
+        for (const [uv,id] of [[1,"sun-uv-low"],[4,"sun-uv-moderate"],[7,"sun-uv-high"],[-1,"sun-uv-low"]]) {
+            const r = chain({weatherCode:113,uvIndex:uv,cloudCover:10},{solar,moonPhase:"unknown"});
+            assert.equal(r.candidate,id,solar+" "+uv);
+            assert.equal(r.state.label,"SUNNY / CLEAR");
+        }
+    for (const phase of ["full","new"]) {
+        const r = chain({weatherCode:113,uvIndex:4},{solar:"night",moonPhase:phase});
+        assert.equal(r.fg,"");
+        assert.equal(r.candidate,"moon-"+phase);
+    }
+    assert.equal(chain({weatherCode:113,uvIndex:4},{solar:"night",moonPhase:"unknown"}).candidate,"night-stars");
+    // Weather mode at night never draws sun art for the solar labels.
+    assert.equal(select("SUNNY / CLEAR",{uvIndex:4},{solar:"night",moonPhase:"unknown"},"weather"),"");
+    assert.equal(select("PARTLY SUNNY",{uvIndex:4,cloudCover:50},{solar:"night",moonPhase:"unknown"},"weather"),"");
+});
+test("116 at dawn, dusk and unknown sun time draws partly-sunny art; missing cover is N=2", () => {
+    for (const solar of ["dawn","dusk","unknown"])
+        for (const uv of [1,4,9,-1])
+            for (const [cover,n] of [[20,1],[50,2],[80,3],[-1,2],[null,2]]) {
+                const r = chain({weatherCode:116,condition:"Partly cloudy",uvIndex:uv,cloudCover:cover},{solar,moonPhase:"unknown"});
+                if (uv === 9) { assert.equal(r.state.label,"VERY HIGH UV 9"); assert.equal(r.candidate,""); continue; }
+                assert.equal(r.candidate,partly(n,uv),solar+" uv"+uv+" cover"+cover);
+            }
+    for (const condition of ["Partly cloudy","Partly sunny"])
+        assert.equal(chain({weatherCode:"",condition,uvIndex:2,cloudCover:-1},{solar:"dusk"}).candidate,"live/partly-sunny-2-uv-low");
+    // Day, UV known, cover missing: middle composition.
+    for (const [uv,id] of [[1,"live/partly-sunny-2-uv-low"],[4,"partly-sunny-2-uv-moderate-preview"],[6,"live/partly-sunny-2-uv-high"]])
+        assert.equal(chain({weatherCode:116,uvIndex:uv,cloudCover:-1},{solar:"day"}).candidate,id);
+});
+test("116 at night with missing cover composes cloud-2 behind the moon or alone", () => {
+    for (const cover of [-1,null,undefined,""]) {
+        const r = chain({weatherCode:116,uvIndex:-1,cloudCover:cover},{solar:"night",moonPhase:"waxing-gibbous"});
+        assert.equal(r.fg,"cloud-2");
+        assert.equal(chain({weatherCode:116,cloudCover:cover},{solar:"night",moonPhase:"unknown"}).candidate,"cloud-2");
+    }
+    assert.equal(chain({weatherCode:116,cloudCover:80},{solar:"night",moonPhase:"full"}).fg,"cloud-3");
+    assert.ok(fs.existsSync(w1dir+"night/cloud-2.svg"));
+});
+test("plain haze selects haze-moderate by day and as a night composite", () => {
+    for (const condition of ["Haze","haze"," HAZE "]) {
+        assert.equal(chain({weatherCode:"",condition},{solar:"day"}).candidate,"haze-moderate");
+        assert.equal(chain({weatherCode:"",condition},{solar:"night",moonPhase:"full"}).fg,"haze-moderate");
+        assert.equal(chain({weatherCode:"",condition},{solar:"night",moonPhase:"unknown"}).candidate,"haze-moderate");
+    }
+    for (const id of ["haze-moderate","night/haze-moderate","night/haze-moderate-stars","glow/haze-moderate-stars"])
+        assert.ok(fs.existsSync(w1dir+id+".svg"),id);
+});
+test("exhaustive guard: every WWO code finds W1 art in every sun, moon, UV and cover state", () => {
+    const codes = [113,116,119,122,143,176,179,182,185,200,227,230,248,260,263,266,281,284,293,296,299,302,305,308,311,314,317,320,323,326,329,332,335,338,350,353,356,359,362,365,368,371,374,377,386,389,392,395];
+    const cycles = [{solar:"day"},{solar:"dawn"},{solar:"dusk"},{solar:"night",moonPhase:"full"},{solar:"night",moonPhase:"unknown"},{solar:"unknown",moonPhase:"unknown"}];
+    // Known gaps, out of scope: thunderstorm art and the 179/227 snow mapping.
+    const exempt = r => r.state.label === "THUNDERSTORM" || [179,227].includes(r.code)
+        || /^(VERY HIGH UV|UNHEALTHY AIR|WEATHER UNAVAILABLE|UNKNOWN)/.test(r.state.label);
+    const reached = new Set(), misses = [];
+    let checked = 0;
+    for (const code of codes) for (const cycle of cycles) for (const uv of [4,-1]) for (const cover of [50,-1]) {
+        const r = Object.assign(chain({weatherCode:code,condition:"",uvIndex:uv,cloudCover:cover},cycle),{code});
+        if (exempt(r)) continue;
+        checked++;
+        if (!r.candidate) { misses.push(code+" "+r.state.label+" "+JSON.stringify(cycle)+" uv"+uv+" cover"+cover); continue; }
+        // Sun art never appears at night, alone or in a composite.
+        if (cycle.solar === "night") assert.ok(!/sun/.test(r.candidate),code+" "+r.candidate);
+        reached.add(r.candidate);
+    }
+    assert.deepEqual(misses,[]);
+    assert.equal(checked, 984);
+    // Every reachable path, including dock and dock/open variants, exists.
+    for (const id of reached) {
+        if (id === "night-stars") { assert.ok(fs.existsSync(w1dir+"night/stars.svg")); continue; }
+        assert.ok(fs.existsSync(w1dir+id+".svg"),id);
+        if (/^(cloud-[123]|rain-(light|moderate|heavy))$/.test(id) || /^(live\/)?partly-sunny-/.test(id))
+            for (const prefix of ["dock/","dock/open/"])
+                assert.ok(fs.existsSync(w1dir+prefix+id+".svg"),prefix+id);
+    }
+    for (const id of ["partly-sunny-2-uv-moderate-preview","live/partly-sunny-2-uv-low","sun-uv-moderate","sun-uv-low","cloud-2"])
+        assert.ok(reached.has(id),id);
 });

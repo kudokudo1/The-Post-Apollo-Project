@@ -1,0 +1,149 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "ForestRuntimeParentController.js" as Parent
+
+// One original Process. Mount independently of the conversation Loader.
+// Explicit start only; no auto launch, restart, shell or native admission.
+Item {
+    id: root
+    required property string privateDirectory
+    property bool ready: false
+    property bool reaped: false
+    property string outcome: "NEW"
+    property var controller: null
+    property int originalPid: 0
+    property bool started: false
+    property bool retiring: false
+    property bool exitSeen: false
+    property bool killSent: false
+    signal observed(var epoch, var result)
+    signal submissionFinished(var epoch, var result)
+    signal attachmentFinished(var epoch, var correlation, bool acknowledged)
+    signal snapshotReceived(var epoch, var correlation, var snapshot)
+    signal cancellationFinished(var epoch, var result)
+    signal stopFinished(var epoch, var correlation, bool acknowledged)
+    signal fault(var epoch, var correlation)
+    signal finished()
+    ElapsedTimer { id: lifetime }
+    ElapsedTimer { id: cleanup }
+    function currentProcess() {
+        return started && !exitSeen && worker.running && worker.processId === originalPid && !retiring;
+    }
+    function retire() {
+        if (retiring || exitSeen) return;
+        retiring = true;
+        outcome = "UNKNOWN_HOLD";
+        cleanup.restartMs();
+        if (worker.running && (!started || worker.processId === originalPid)) worker.signal(15);
+    }
+    function start() {
+        if (outcome !== "NEW" || worker.running || !privateDirectory.startsWith("/")) return false;
+        outcome = "STARTING";
+        lifetime.restartMs();
+        controller = Parent.createController({
+            write: function(raw) {
+                if (!root.currentProcess()) return false;
+                worker.write(raw);
+                return true;
+            },
+            retire: function() { root.retire(); }
+        }, {
+            observed: function(e,r) { root.observed(e,r); },
+            submissionFinished: function(e,r) { root.submissionFinished(e,r); },
+            attachmentFinished: function(e,c,r) { root.attachmentFinished(e,c,r); },
+            snapshotReceived: function(e,c,s) { root.snapshotReceived(e,c,s); },
+            cancellationFinished: function(e,r) { root.cancellationFinished(e,r); },
+            stopFinished: function(e,c,r) { root.stopFinished(e,c,r); },
+            fault: function(e,c) { root.fault(e,c); }
+        });
+        worker.running = true;
+        return true;
+    }
+    function observe(epoch) { return controller ? controller.observe(epoch) : "REFUSED"; }
+    function submit(model,prompt,epoch) { return controller ? controller.submit(model,prompt,epoch) : "REFUSED"; }
+    function attach(correlation) { return controller ? controller.attach(correlation) : false; }
+    function cancelPending(epoch) { return controller ? controller.cancelPending(epoch) : "REFUSED"; }
+    function stop(correlation) { return controller ? controller.stop(correlation) : false; }
+    function withdraw(correlation) { return controller ? controller.withdraw(correlation) : false; }
+    function end() {
+        // Explicit owner shutdown. No claim of native provider settlement.
+        if (controller && !exitSeen) controller.fail();
+    }
+    Process {
+        id: worker
+        running: false
+        command: ["/usr/bin/python3","-I","-B","-u",
+            Quickshell.shellPath("scripts/forest/real_local_runtime_stdio.py")]
+        workingDirectory: root.privateDirectory
+        clearEnvironment: true
+        environment: ({HOME:root.privateDirectory,TMPDIR:root.privateDirectory,LANG:"C.UTF-8"})
+        stdinEnabled: true
+        onStarted: {
+            if (root.started || root.retiring || root.exitSeen || !processId
+                    || lifetime.elapsedMs() >= 5000) {
+                root.controller.fail(); return;
+            }
+            root.started = true;
+            root.originalPid = processId;
+            if (!root.controller.start(lifetime.elapsedMs())) {
+                root.controller.fail(); return;
+            }
+            root.outcome = "RUNNING";
+            root.ready = true;
+        }
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: function(data) {
+                if (root.retiring) return;
+                if (!root.currentProcess()) { root.controller.fail(); return; }
+                root.controller.receive(data);
+            }
+        }
+        stderr: SplitParser {
+            splitMarker: ""
+            onRead: function(data) {
+                if (data.length && root.controller) root.controller.fail();
+            }
+        }
+        onExited: function(code, exitStatus) {
+            root.exitSeen = true;
+            const ok = root.controller && root.controller.exit(code,exitStatus === 0);
+            root.outcome = ok ? "CLOSED" : "UNKNOWN_HOLD";
+            root.ready = false;
+            settle.restart();
+        }
+    }
+    Timer {
+        interval: 25
+        repeat: true
+        running: root.outcome !== "NEW" && !root.exitSeen && !root.reaped
+        onTriggered: {
+            if (root.retiring) {
+                if (cleanup.elapsedMs() >= 2000 && !root.killSent && worker.running
+                        && (!root.started || worker.processId === root.originalPid)) {
+                    root.killSent = true;
+                    worker.signal(9);
+                }
+                if (cleanup.elapsedMs() >= 4000) {
+                    root.outcome = "UNREAPED";
+                    root.ready = false;
+                    stop();
+                    root.finished();
+                }
+            } else if (!root.started) {
+                if (lifetime.elapsedMs() >= 5000) root.controller.fail();
+            } else if (!root.currentProcess()) root.controller.fail();
+            else root.controller.tick(lifetime.elapsedMs());
+        }
+    }
+    Timer {
+        id: settle
+        interval: 100
+        onTriggered: {
+            root.reaped = root.exitSeen && !worker.running;
+            if (!root.reaped) root.outcome = "UNREAPED";
+            root.finished();
+        }
+    }
+}

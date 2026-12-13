@@ -45,12 +45,16 @@ ShellRoot {
         onSubmitRequested: request => { fixture.request=request; fixture.sends++; }
         onCancelTurnRequested: request => { fixture.cancels++; }
     }
+    Speech.HyperVoiceViewBinding {
+        id: binding
+        audioSession: session
+    }
     function check(ok,msg) { if (!ok) throw new Error(msg); }
     function transcript() {
+        const before=sends;
         broker.partial(input.epoch,"hello");
         broker.finished(input.epoch);
         check(session.transcribing,"transcribing");
-        const before=sends;
         check(sends===before && input.busy,"before retirement");
         broker.retired(input.epoch);
         check(sends===before+1 && session.phase==="THINKING","submit after release");
@@ -121,6 +125,34 @@ ShellRoot {
                 check(session.detachAudio() && session.detaching && player.busy,"playback retirement pending");
                 player.retire(true);
                 check(!session.active && !input.busy,"playback detached");
+                const ownerA=Object.freeze({id:"A"});
+                const ownerB=Object.freeze({id:"B"});
+                const leaseA=Object.freeze({id:"view-A"});
+                const leaseB=Object.freeze({id:"view-B"});
+                check(!binding.begin(ownerA,leaseA,"forest","CHERRY",false),"no grant");
+                check(!binding.begin(ownerA,leaseA,"forest","MAPLE",true),"wrong Tree");
+                check(binding.begin(ownerA,leaseA,"forest","CHERRY",true),"view A begins");
+                transcript();
+                const turnA=fixture.request;
+                const corrA=Object.freeze({token:"view-A-original"});
+                check(binding.accept(ownerA,{type:"TURN_ACCEPTED",token:turnA.token,session:turnA.session,tree:turnA.tree,correlation:corrA}),"accept original");
+                const beforeViewCancels=cancels;
+                check(binding.revoke(ownerA,leaseA) && !binding.attached && binding.occupied,"lease revoked first");
+                check(!binding.command(ownerA,leaseA,"STOP",true),"old STOP refused");
+                check(!binding.begin(ownerB,leaseB,"forest","CHERRY",true),"no overlap");
+                const resultA={type:"TURN_RESULT",token:turnA.token,session:turnA.session,tree:turnA.tree,correlation:corrA,settled:true,outcome:"COMMITTED",text:"old reply",nextTurnAllowed:true};
+                check(!binding.accept(ownerB,resultA),"foreign receipt refused");
+                check(binding.accept(ownerA,resultA) && !binding.occupied && cancels===beforeViewCancels,"original settles after revoke");
+                check(binding.begin(ownerB,leaseB,"forest","CHERRY",true),"explicit view B begins");
+                transcript();
+                check(!binding.accept(ownerA,resultA),"stale owner refused");
+                check(!binding.accept(ownerB,resultA),"stale token refused");
+                check(!binding.command(ownerB,leaseA,"END",true),"stale lease refused");
+                check(binding.command(ownerB,leaseB,"STOP",true) && cancels===beforeViewCancels+1,"current STOP once");
+                check(binding.command(ownerB,leaseB,"END",true) && cancels===beforeViewCancels+1,"END upgrade no duplicate");
+                const turnB=fixture.request;
+                check(binding.accept(ownerB,{type:"TURN_RESULT",token:turnB.token,session:turnB.session,tree:turnB.tree,settled:true,outcome:"CANCELED"}),"original cancellation settled");
+                check(!binding.occupied && !session.active,"view B retired");
                 check(session.start("forest","cherry",true),"restart");
                 transcript(); committed(true);
                 session.control("STOP",true);

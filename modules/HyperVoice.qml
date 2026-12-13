@@ -51,6 +51,9 @@ Scope {
         if (voiceSession.active && voiceOwner !== voiceConversationHost)
             voiceSession.control("END", false);
     }
+    onVoiceHostReadyChanged: {
+        if (!voiceHostReady && voiceSession.active) voiceSession.control("END", false);
+    }
     onMenuOpenChanged: {
         if (!menuOpen) {
             if (voiceSession.active) voiceSession.control("END", false);
@@ -471,7 +474,7 @@ Scope {
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
                         available: voiceSession.active ? !voiceSession.blocked && (!voiceSession.muted || (root.voiceHostReady && voiceSession.phase === "PAUSED" && voiceSession.machine.rearm))
-                            : voiceInput.available && !speech.busy && !speech.retirementUnknown && !root.reviewedTranscript
+                            : voiceInput.available && !speech.busy && !speech.retirementUnknown && (!speech.workerOutstanding || speech.warm) && !root.reviewedTranscript
                         onLeftClicked: {
                             if (!voiceSession.active) voiceInput.listen();
                             else if (voiceSession.muted) root.voiceResumeRequested(root.voiceOwner, true);

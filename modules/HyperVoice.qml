@@ -219,6 +219,53 @@ Scope {
     function requestVisiblePreviewMode(enabled) {
         return applyPreviewMode(enabled, true);
     }
+    // Local editor READ is not a conversation lease or a provider grant.
+    // Only the currently visible standalone VOICE editor can request it.
+    property var localReaderCustody: null
+    readonly property var localReaderMount: observeLocalReader(
+        compactPreviewLoader.item, menuOpen, heldCompactPreview, heldPreviewMounted,
+        heldPreviewOwner, heldPreviewAttaching, heldPreviewDetaching, heldPreviewDetachUnknown,
+        compactPreviewLoader.item ? compactPreviewLoader.item.surface : "",
+        compactPreviewLoader.item ? compactPreviewLoader.item.surfaceEpoch : -1,
+        compactPreviewLoader.item ? compactPreviewLoader.item.visible : false)
+    function observeLocalReader(view,open,preview,mounted,owner,attaching,detaching,unknown,surface,epoch,visible) {
+        if (!view || !open || !preview || !mounted || owner || attaching || detaching || unknown
+                || !visible || surface!=="VOICE" || !Number.isSafeInteger(epoch)) return null;
+        return Object.freeze({view:view,epoch:epoch});
+    }
+    readonly property bool localReaderCanRead: !!localReaderMount
+        && !voiceSession.active && !voiceSession.blocked && !voiceInput.busy
+        && !speech.busy && !speech.retirementUnknown && !reviewedTranscript
+        && (!compactAudioCoordinator.occupied
+            ? !speech.workerOutstanding
+            : localReaderCustody===localReaderMount && !compactAudioCoordinator.held
+                && !compactAudioCoordinator.revoking && speech.warm)
+    readonly property bool localReaderCanStop: !!localReaderMount
+        && localReaderCustody===localReaderMount && compactAudioCoordinator.occupied
+        && !compactAudioCoordinator.held && !compactAudioCoordinator.revoking
+    function requestLocalReader(view,capture,action) {
+        const ticket=localReaderMount;
+        if (!ticket || !capture || capture.mount!==ticket || ticket.view!==view
+                || view!==compactPreviewLoader.item || view.surface!=="VOICE"
+                || !view.visible || ticket.epoch!==view.surfaceEpoch) return false;
+        if (action==="STOP_AUDIO")
+            return localReaderCanStop && retireLocalReader();
+        if (action!=="READ" || !localReaderCanRead || capture.revision!==view.currentRevision()
+                || capture.text!==view.currentText() || !capture.text.trim()) return false;
+        localReaderCustody=ticket;
+        const accepted=compactAudioCoordinator.routeSurface(ticket,ticket,
+            "cherry-local-reader","VOICE","READ",capture.text,true);
+        if (!compactAudioCoordinator.occupied) localReaderCustody=null;
+        return accepted;
+    }
+    function retireLocalReader() {
+        const ticket=localReaderCustody;
+        if (!ticket) return false;
+        if (!compactAudioCoordinator.occupied) { localReaderCustody=null; return true; }
+        if (compactAudioCoordinator.owner!==ticket || compactAudioCoordinator.lease!==ticket) return false;
+        return compactAudioCoordinator.revoke(ticket,ticket);
+    }
+    onLocalReaderMountChanged: if (localReaderCustody && localReaderCustody!==localReaderMount) retireLocalReader()
     // No default recorder. Only an admitted host may provide this broker.
     property var microphoneHost: null
     property string reviewedTranscript: ""
@@ -264,7 +311,7 @@ Scope {
     }
     onMenuOpenChanged: {
         if (!menuOpen) {
-            if (heldCompactPreview) { releaseHeldPreviewOwner(); return; }
+            if (heldCompactPreview) { retireLocalReader(); releaseHeldPreviewOwner(); return; }
             if (voiceSession.active) voiceSession.control("END", false);
             else if (voiceInput.busy) voiceInput.cancel();
         }
@@ -430,6 +477,13 @@ Scope {
         inputService: voiceInput
         speechService: speech
         talkSession: voiceSession
+        onOccupiedChanged: if (!occupied) root.localReaderCustody=null
+    }
+    Connections {
+        target: speech
+        function onSpeechRetired(clean) {
+            if (clean && root.localReaderCustody) root.retireLocalReader();
+        }
     }
     Speech.HyperVoiceSurfaceBinding {
         id: compactAudioBinding
@@ -616,6 +670,12 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            localReaderObservation: root.localReaderMount
+                            localReaderReadAvailable: root.localReaderCanRead
+                            localReaderStopAvailable: root.localReaderCanStop
+                            localReaderRequest: function(c,action) {
+                                return root.requestLocalReader(heldCompactSurface,c,action);
+                            }
                             voiceEngineObservation: root.compactEngineObservation
                             voiceEngineSelector: function(observation,target) {
                                 return root.selectCompactEngine(heldCompactSurface,observation,target);

@@ -32,6 +32,14 @@ for field in ("active: root.heldCompactPreview && root.menuOpen", "ForestUI.Cher
               "inputReady: false", "viewLease: null", "allowedActions: []"):
     assert field in preview, field
 assert "onGestureRequested" not in preview
+assert "localReaderObservation: root.localReaderMount" in preview
+assert "return root.requestLocalReader(heldCompactSurface,c,action);" in preview
+local = src.split("function requestLocalReader(", 1)[1].split("function retireLocalReader(", 1)[0]
+assert 'action!=="READ"' in local and 'action==="STOP_AUDIO"' in local
+assert '"cherry-local-reader","VOICE","READ",capture.text,true' in local
+assert "capture.revision!==view.currentRevision()" in local
+assert "capture.text!==view.currentText()" in local
+assert "speech.speak(" not in local
 assert "onSurfaceRequested" not in preview
 assert "visible: !root.heldCompactPreview" in src
 assert "enabled: !root.heldCompactPreview" in src

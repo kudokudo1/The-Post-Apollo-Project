@@ -11,6 +11,10 @@ Scope {
     id: root
     property alias screen: dockWindow.screen
     property bool menuOpen: false
+    // No default recorder. Only an admitted host may provide this broker.
+    property var microphoneHost: null
+    property string reviewedTranscript: ""
+    onMenuOpenChanged: if (!menuOpen && voiceInput.busy) voiceInput.cancel()
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
     property bool dimensionLocked: false
@@ -143,6 +147,11 @@ Scope {
     readonly property string tomographVoiceState: speech.state
     readonly property bool tomographVoiceBusy: speech.busy
     Speech.HyperVoiceService { id: speech }
+    Speech.HyperVoiceInputService {
+        id: voiceInput
+        microphoneHost: root.microphoneHost
+        onTranscriptReady: text => { root.reviewedTranscript = text; }
+    }
 
     PanelWindow {
         id: dockWindow
@@ -288,7 +297,7 @@ Scope {
 
                 Rectangle {
                     width: parent.width
-                    height: Math.max(60, parent.height - 161)
+                    height: Math.max(60, parent.height - 205)
                     color: Colors.dark
                     border.width: 1
                     border.color: editor.activeFocus ? Colors.orange : Colors.cyan
@@ -358,8 +367,8 @@ Scope {
                         label: "CLEAR"
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
-                        available: editor.length > 0
-                        onLeftClicked: editor.clear()
+                        available: editor.length > 0 || !!root.reviewedTranscript
+                        onLeftClicked: { editor.clear(); root.reviewedTranscript = ""; }
                     }
                     ActionButton {
                         width: (parent.width - 18) / 4
@@ -367,7 +376,7 @@ Scope {
                         label: "READ"
                         accentColor: Colors.orange
                         acceptedButtons: Qt.LeftButton
-                        available: !speech.busy && editor.text.trim().length > 0
+                        available: !voiceInput.busy && !speech.busy && editor.text.trim().length > 0
                         onLeftClicked: speech.speak(editor.text)
                     }
                     ActionButton {
@@ -379,6 +388,59 @@ Scope {
                         available: (speech.busy || speech.warm) && speech.state !== "STOPPING"
                         onLeftClicked: speech.stop()
                     }
+                }
+
+                Row {
+                    width: parent.width
+                    height: 30
+                    spacing: 6
+                    ActionButton {
+                        width: (parent.width - 18) / 4
+                        height: parent.height
+                        label: "LISTEN"
+                        accentColor: Colors.cyan
+                        acceptedButtons: Qt.LeftButton
+                        available: voiceInput.available && !speech.busy && !root.reviewedTranscript
+                        onLeftClicked: voiceInput.listen()
+                    }
+                    ActionButton {
+                        width: (parent.width - 18) / 4
+                        height: parent.height
+                        label: "FINISH"
+                        accentColor: Colors.orange
+                        acceptedButtons: Qt.LeftButton
+                        available: voiceInput.state === "LISTENING"
+                        onLeftClicked: voiceInput.finish()
+                    }
+                    ActionButton {
+                        width: (parent.width - 18) / 4
+                        height: parent.height
+                        label: "END"
+                        accentColor: Colors.red
+                        acceptedButtons: Qt.LeftButton
+                        available: voiceInput.busy && voiceInput.state !== "STOPPING"
+                        onLeftClicked: voiceInput.cancel()
+                    }
+                    ActionButton {
+                        width: (parent.width - 18) / 4
+                        height: parent.height
+                        label: "INSERT"
+                        accentColor: Colors.cyan
+                        acceptedButtons: Qt.LeftButton
+                        available: !!root.reviewedTranscript && !voiceInput.busy
+                        onLeftClicked: {
+                            editor.insert(editor.cursorPosition, root.reviewedTranscript);
+                            root.reviewedTranscript = "";
+                        }
+                    }
+                }
+                GohuText {
+                    width: parent.width
+                    height: 18
+                    text: root.reviewedTranscript ? "TRANSCRIPT READY // INSERT TO REVIEW" : voiceInput.statusText
+                    color: Colors.cyan
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
                 }
 
                 GohuText {

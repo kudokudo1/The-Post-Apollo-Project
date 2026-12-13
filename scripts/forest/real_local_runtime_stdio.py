@@ -260,11 +260,11 @@ class Worker:
         if self.kind in ("SUBMIT_BEGIN", "CANCEL_CLOSE"):
             return "PENDING"
         if op == "OBSERVE":
-            epoch = data["epoch"]
-            result = b.observe(epoch)
-            if result and epoch != self.observed_epoch:
+            observed = data["epoch"]
+            result = b.observe(observed)
+            if result and observed != self.observed_epoch:
                 self.attached = False
-                self.observed_epoch = epoch
+                self.observed_epoch = observed
             return result
         if op == "ATTACH":
             result = b.attach(data["correlation"])

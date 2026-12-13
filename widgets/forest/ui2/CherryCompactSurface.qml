@@ -452,9 +452,33 @@ Item {
                 Layout.fillWidth:true
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4
+                // Same voice-to-text presentation as Forest. The mounting
+                // audio owner still controls capture, stopping and admission.
+                Shared.VoiceToTextButton {
+                    objectName:"cherryComposerMic"
+                    property var capturedLease:null
+                    property string capturedSurface:""
+                    property var capturedInput:null
+                    width:34
+                    height:32
+                    backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                    available:backendReady&&!processing
+                    glyphGlowEnabled:true
+                    contentGlowSource:contentItem
+                    onPressStateChanged:pressed=>{
+                        if(pressed){
+                            capturedLease=root.viewLease;capturedSurface=root.surface;
+                            capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                        }
+                    }
+                    onToggleRequested:{
+                        root.request("MIC",capturedLease,capturedSurface,capturedInput);
+                        capturedInput=null;capturedLease=null;capturedSurface="";
+                    }
+                }
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO"]
-                        :root.surface==="VOICE"?["ATTACH","MIC","READ","STOP_AUDIO","COPY"]:[]
+                    model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
+                        :root.surface==="VOICE"?["ATTACH","READ","STOP_AUDIO","COPY"]:[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null

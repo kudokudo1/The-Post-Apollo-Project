@@ -572,8 +572,9 @@ Scope {
             height: root.menuOpen ? panel.height : 0
         }
 
-        WindowPanelFrame {
+        ForestWorkspaceFrame {
             id: panel
+            forestWorkspacePresentation: root.heldCompactPreview
             objectName: "hyperVoicePanel"
             x: 10
             y: 10

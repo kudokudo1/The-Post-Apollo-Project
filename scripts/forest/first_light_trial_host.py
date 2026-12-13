@@ -60,16 +60,20 @@ class _TrialSession:
     """Own the canonical disposable journal independently of a request.
 
     One owner thread, one session, no filesystem path or provider access.
-    Construction is lazy at the admitted host's existing submit boundary.
+    An explicit disposable test connection may be supplied by the fixture
+    host only; native construction remains in-memory. Construction is lazy
+    at the existing submit boundary.
     This slice deliberately preserves the single-input First Light gate.
     """
 
-    def __init__(self):
+    def __init__(self, *, test_journal=None):
         self._owner_thread = threading.current_thread()
         self._clock = 0
         self._closed = False
         self._operation = None
-        self.db = sqlite3.connect(":memory:")
+        if test_journal is not None and type(test_journal) is not sqlite3.Connection:
+            raise FirstLightRefusal("TEST_JOURNAL_INVALID")
+        self.db = sqlite3.connect(":memory:") if test_journal is None else test_journal
         try:
             bootstrap_synthetic(self.db)
             bootstrap_attempts_synthetic(self.db)
@@ -259,6 +263,10 @@ class _SingleInputTrialHost:
             raise FirstLightRefusal("SESSION_UNAVAILABLE")
         return self._session.tick()
 
+    def _new_session(self):
+        # Native path cannot receive a caller-supplied connection.
+        return _TrialSession()
+
     def submit(self, prompt):
         """Prepare exactly the fixed public input; not dispatch or authority."""
         self._owner()
@@ -269,7 +277,7 @@ class _SingleInputTrialHost:
         # No caller-supplied path, reopen, ATTACH or private store.
         self._phase = "UNKNOWN_HOLD"
         try:
-            self._session = _TrialSession()
+            self._session = self._new_session()
             self._db = self._session.db
             self._operation = self._session.begin(prompt)
             self._prepare_exchange(first_light=True)
@@ -483,8 +491,17 @@ class FirstLightTrialHost(_SingleInputTrialHost):
     This is the existing disposable test seam. The actual native host does
     not inherit submit_next and its admission gate remains unchanged.
     """
-    def __init__(self, *, test_transport):
+    def __init__(self, *, test_transport, test_journal=None):
         super().__init__(transport=test_transport, endpoint=ENDPOINT)
+        # Only a fresh, caller-owned disposable connection, never a path or
+        # an existing session. Transfer custody at the first actual setup.
+        if test_journal is not None and type(test_journal) is not sqlite3.Connection:
+            raise FirstLightRefusal("TEST_JOURNAL_INVALID")
+        self._test_journal = test_journal
+
+    def _new_session(self):
+        db, self._test_journal = self._test_journal, None
+        return _TrialSession(test_journal=db)
 
     def submit_next(self, prompt):
         self._owner()

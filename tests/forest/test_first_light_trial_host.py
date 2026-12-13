@@ -110,6 +110,91 @@ class FirstLightHostTests(unittest.TestCase):
             "SELECT revision FROM forest_sessions").fetchone(), (1,))
         self.assertEqual(host.close(), "UNKNOWN_HOLD")
 
+    def test_three_public_operations_share_canonical_session_and_context(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        op = host.submit(fl.PROMPT)
+        session = host._session
+        expected = []
+        operations = []
+        attempts = []
+        for index, prompt in enumerate((fl.PROMPT,) + fl.FOLLOWUP_PROMPTS):
+            if index:
+                op = host.submit_next(prompt)
+                with self.assertRaisesRegex(RuntimeEventRefusal, "OPERATION_MISMATCH"):
+                    host.request_stop(operations[-1], attempts[-1])
+            operations.append(op)
+            self.assertIs(host._session, session)
+            self.assertEqual(op.context_ref.session_id, session.session_id)
+            self.assertEqual(op.context_ref.expected_revision, index * 2 + 1)
+            expected.append({"role": "user", "content": prompt})
+            gen = host.run_internal()
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "PREDECESSOR_UNSETTLED"):
+                host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+            frames = list(gen)
+            self.assertEqual(frames[-1].payload["event"], "COMMITTED")
+            self.assertTrue(all(f.operation == op for f in frames))
+            attempts.append(frames[-1].attempt_id)
+            self.assertEqual(host.local_outcome(), "COMMITTED_LOCAL")
+            self.assertEqual(peer.observed[-1][2]["messages"], expected)
+            expected.append({"role": "assistant", "content": "READY"})
+        self.assertEqual(len({o.operation_id for o in operations}), 3)
+        self.assertEqual(len(set(attempts)), 3)
+        self.assertEqual(session.db.execute(
+            "SELECT revision FROM forest_sessions").fetchone(), (6,))
+        self.assertEqual(session.db.execute(
+            "SELECT status FROM forest_attempts_b3 ORDER BY expected_revision").fetchall(),
+            [("COMMITTED",)] * 3)
+        self.assertEqual(session.db.execute(
+            "SELECT role,body FROM forest_turns ORDER BY ordinal").fetchall(),
+            [(m["role"], m["content"]) for m in expected])
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "CONTINUATION_REFUSED"):
+            host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(host.close(), "COMMITTED_LOCAL")
+        self.assertEqual(len(peer.observed), 3)
+
+    def test_continuation_fences_changed_history(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        op = host.submit(fl.PROMPT)
+        list(host.run_internal())
+        host._db.execute("UPDATE forest_turns SET body=? WHERE turn_id=?",
+                         ("changed", op.context_ref.user_turn_id))
+        host._db.commit()
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "CONTINUATION_HOLD"):
+            host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(host.phase, "UNKNOWN_HOLD")
+        self.assertEqual(host._db.execute(
+            "SELECT count(*) FROM forest_turns").fetchone(), (2,))
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "PREDECESSOR_UNSETTLED"):
+            host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+        self.assertEqual(len(peer.observed), 1)
+
+    def test_continuation_refused_after_aborted_original_and_on_native_host(self):
+        peer, transport = self.peer([packet("partial"), packet(" more", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        op = host.submit(fl.PROMPT)
+        gen = host.run_internal()
+        try:
+            for _ in range(4):
+                frame = next(gen)
+            self.assertEqual(host.request_stop(op, frame.attempt_id), "STOP_LATCHED")
+            self.assertEqual(list(gen)[-1].payload["event"], "UNKNOWN_HOLD")
+            self.assertEqual(host.local_outcome(), "ABORTED_LOCAL")
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "PREDECESSOR_UNSETTLED"):
+                host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+            self.assertEqual(host._db.execute(
+                "SELECT count(*) FROM forest_turns").fetchone(), (1,))
+        finally:
+            gen.close()
+            host.close()
+        self.assertEqual(len(peer.observed), 1)
+        native = fl.RealLocalTrialHost()
+        self.assertFalse(hasattr(native, "submit_next"))
+        self.assertEqual(native.close(), "UNKNOWN_HOLD")
+
     def test_real_owner_requires_explicit_endpoint_and_no_test_transport(self):
         host = fl.RealLocalTrialHost()
         with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):

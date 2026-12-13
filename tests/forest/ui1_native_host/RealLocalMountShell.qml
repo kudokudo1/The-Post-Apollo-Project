@@ -134,6 +134,21 @@ ShellRoot {
         cherry.selectSurface("CHAT");
         test.check(cherry.chatDraft==="conversation draft"&&cherry.voiceDraft==="exact supplied text",
             "independent drafts preserved on mode switch");
+        let files=[];
+        cherry.filesRequested.connect(function(l,m,u,r){files.push([m,u,r]);});
+        const cap=cherry.captureInput(0,0);
+        test.check(cherry.applyInput(cap,"prefix ")&&cherry.chatDraft==="prefix conversation draft","exact shared input insert");
+        test.check(!cherry.applyInput(cap,"late"),"stale input revision refused");
+        const fresh=cherry.captureInput(0,0);
+        test.check(cherry.requestFiles(["file:///tmp/fixture.svg"],fresh)&&files.length===1,"local file intent only");
+        test.check(!cherry.requestFiles(["https://example.invalid/a"],fresh),"remote file intent refused");
+        cherry.selectSurface("VOICE");
+        test.check(!cherry.applyInput(fresh,"foreign"),"stale surface insert refused");
+        const voice=cherry.captureInput(0,5);
+        test.check(cherry.applyInput(voice,"verbatim")&&cherry.voiceDraft==="verbatim supplied text","VOICE exact editable insertion");
+        test.check(!cherry.edit("x".repeat(4097)),"bounded input refused");
+        test.check(actions.length===2,"input operations never dispatch");
+        cherry.selectSurface("CHAT");
         cherry.inputReady=false;cherry.viewLease=null;
         test.check(!cherry.request("SEND",token,"CHAT"),"held controls refuse");
         if(!test.failed)console.info("FOREST_CHERRY_SURFACE_PASS");

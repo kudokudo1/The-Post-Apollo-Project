@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../components" as Shared
+import "CherryInputDraft.js" as Draft
 
 // Held presentation candidate. The mounting owner must authenticate each
 // gesture, resolve attachments and provide actual audio/transport custody.
@@ -19,13 +20,45 @@ Item {
     property var allowedActions: []
     signal gestureRequested(var lease, string surface, string action, string text, double revision)
     signal surfaceRequested(string surface)
+    signal surfaceLeaving(var lease, string surface)
+    readonly property int draftLimit: 4096
+    property string inputNotice: ""
+    signal filesRequested(var lease, string surface, var urls, double revision)
     function selectSurface(next) {
         if(surfaces.indexOf(next)<0 || next===surface)return false;
+        surfaceLeaving(viewLease,surface);
         surface=next;surfaceRequested(next);return true;
     }
     function edit(text) {
-        if(surface==="CHAT"){chatDraft=text;chatRevision++;}
-        else if(surface==="VOICE"){voiceDraft=text;voiceRevision++;}
+        if(!Draft.bounded(text,draftLimit)){inputNotice="TEXT LIMIT // INPUT NOT APPLIED";return false;}
+        if(surface==="CHAT"){if(chatDraft!==text){chatDraft=text;chatRevision++;}}
+        else if(surface==="VOICE"){if(voiceDraft!==text){voiceDraft=text;voiceRevision++;}}
+        else return false;
+        inputNotice="";return true;
+    }
+    function currentRevision(){return surface==="CHAT"?chatRevision:voiceRevision;}
+    function currentText(){return surface==="CHAT"?chatDraft:voiceDraft;}
+    function captureInput(from,to) {
+        if(!inputReady||!viewLease||["CHAT","VOICE"].indexOf(surface)<0)return null;
+        return Object.freeze({lease:viewLease,surface:surface,revision:currentRevision(),
+            source:currentText(),from:from,to:to});
+    }
+    function applyInput(capture,text) {
+        if(!capture||!inputReady||!viewLease||capture.lease!==viewLease||
+            capture.surface!==surface||capture.revision!==currentRevision())return false;
+        const result=Draft.insert(currentText(),capture.source,capture.from,capture.to,text,draftLimit);
+        if(result===null){inputNotice="TEXT INPUT REFUSED";return false;}
+        return edit(result);
+    }
+    function requestFiles(urls,capture) {
+        if(!capture||!inputReady||!viewLease||capture.lease!==viewLease||
+            capture.surface!==surface||capture.revision!==currentRevision()||
+            capture.source!==currentText()||allowedActions.indexOf("ATTACH")<0||
+            !Array.isArray(urls)||!urls.length||urls.length>8)return false;
+        const exact=urls.map(u=>String(u));
+        if(!exact.every(u=>u.indexOf("file:///")===0&&Draft.bounded(u,4096)))return false;
+        // Intent only: the host must resolve file identity and content authority.
+        filesRequested(viewLease,surface,exact,currentRevision());return true;
     }
     function request(action, capturedLease, capturedSurface) {
         if(!inputReady || !viewLease || capturedLease!==viewLease || capturedSurface!==surface
@@ -91,13 +124,34 @@ Item {
                     anchors.fill:parent
                     anchors.margins:6
                     color:Shared.Colors.white
+                    textFormat:TextEdit.PlainText
                     wrapMode:TextEdit.Wrap
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
                     onTextChanged: {
-                        if(root.surface==="CHAT" && text!==root.chatDraft)root.edit(text);
-                        else if(root.surface==="VOICE" && text!==root.voiceDraft)root.edit(text);
+                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                            if(!root.edit(text))text=root.currentText();
+                        }
                     }
                 }
+                DropArea {
+                    anchors.fill:parent
+                    enabled:root.inputReady&&!!root.viewLease
+                    onDropped:drop=>{
+                        const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                        let accepted=false;
+                        if(drop.hasUrls)accepted=root.requestFiles(Array.from(drop.urls),capture);
+                        else if(drop.hasText)accepted=root.applyInput(capture,drop.text);
+                        if(accepted)drop.acceptProposedAction();
+                        else root.inputNotice="DROP REFUSED";
+                    }
+                }
+            }
+            Shared.GohuText {
+                Layout.fillWidth:true
+                visible:root.inputNotice!==""
+                text:root.inputNotice
+                color:Shared.Colors.orange
+                wrapMode:Text.WordWrap
             }
             Flow {
                 Layout.fillWidth:true

@@ -20,6 +20,8 @@ on:
       - 'tests/forest/first_light_result_r23.py'
       - 'tests/forest/first_light_authority_r24.py'
       - 'tests/forest/first_light_dispatch_r24.py'
+      - 'tests/forest/first_light_diagnostics_r25.py'
+      - 'tests/forest/test_first_light_diagnostics_r25.py'
       - 'tests/forest/test_first_light_authority_r24.py'
       - '.github/workflows/forest-first-light-native.yml'
       - 'tests/forest/test_first_light_result_r23.py'
@@ -52,6 +54,8 @@ on:
       - 'tests/forest/first_light_result_r23.py'
       - 'tests/forest/first_light_authority_r24.py'
       - 'tests/forest/first_light_dispatch_r24.py'
+      - 'tests/forest/first_light_diagnostics_r25.py'
+      - 'tests/forest/test_first_light_diagnostics_r25.py'
       - 'tests/forest/test_first_light_authority_r24.py'
       - '.github/workflows/forest-first-light-native.yml'
       - 'tests/forest/test_first_light_result_r23.py'
@@ -122,3 +126,6 @@ jobs:
 
       - name: Exact original operator disposition and grant integration (no dispatch)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_authority_r24.py' -v
+
+      - name: Fixed public diagnostic codes and child exit mapping (no native execution)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_diagnostics_r25.py' -v

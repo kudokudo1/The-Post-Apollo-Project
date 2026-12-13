@@ -14,6 +14,7 @@ import stat
 import sys
 import time
 
+from first_light_diagnostics_r25 import emit
 import first_light_stage1 as stage
 import first_light_materialize_r12 as layout
 from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH
@@ -68,8 +69,12 @@ def stage_same_run(root):
     No auto retry. Original stage timeout must also be enforced externally.
     """
     deadline = time.monotonic() + stage.TOTAL_SECONDS
-    stage.run(root)
-    return layout.materialize(root, deadline)
+    stage.run(root, diagnostic=True)
+    emit("STAGE_ACQUISITION_VERIFIED")
+    emit("MATERIALIZE_BEGIN")
+    result = layout.materialize(root, deadline)
+    emit("MATERIALIZE_DONE")
+    return result
 
 
 def _dir(path):
@@ -317,7 +322,7 @@ def unit_argv(inputs):
         "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK",
         "KillMode=control-group", "SendSIGKILL=yes", "Restart=no",
         "RuntimeMaxSec=65s", "TimeoutStopSec=2s",
-        "StandardInput=null", "StandardOutput=null", "StandardError=null",
+        "StandardInput=null", "StandardOutput=journal", "StandardError=journal",
     )
     # 65s outer systemd backstop is distinct from <=60s original child
     # final accounting. It cannot extend the payload's +50s stop deadline.

@@ -33,6 +33,7 @@ from first_light_result_r23 import (run_and_record, verify_result_fd,
 from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
     observe_prefix, OriginalWatchdog, retire_original, monitor_original)
 from h14d_resource_witness import prepare_retained_trial, preflight_outer
+from first_light_diagnostics_r25 import emit, reason
 from h14d_gated_isolation import (verify_gated_isolation,
     verify_immutable_inputs, observe_effective_device_policy)
 
@@ -160,6 +161,7 @@ def prepare_original(inp):
     supervisor_pid = os.getpid()
     root_identity = _identity(inp.root_fd)
     unit = "forest-first-light-" + inp.token + ".service"
+    emit("RESOURCE_SETUP_BEGIN")
     with prepare_supervisor_parent(unit) as parent:
         with prepare_retained_trial(parent, selected=selected) as trial:
             parent_sample, baseline = parent.sample(), trial.outer.sample()
@@ -171,19 +173,27 @@ def prepare_original(inp):
                 run=lambda fd, deadline: run_and_record(deadline_ns=deadline,
                     control_fd=fd, original_token=inp.token),
                 admission_socket=True, hosted_deadline=True)
+            child.hosted_diagnostic = True
             monitor_started = False
             try:
+                emit("CHILD_PLACEMENT_BEGIN")
                 child.place_and_setup(trial.inner)
+                emit("CHILD_SETUP_DONE")
                 OriginalWatchdog(child, trial)
+                emit("WATCHDOG_ARMED")
                 first = observe_prefix(child, parent, trial, parent_sample, baseline,
                                        selected=selected)
+                emit("HEART_PREFIX_VERIFIED")
                 verify_gated_isolation(child, uid=inp.uid, gid=inp.gid,
                                        host_net_fd=inp.host_net_fd)
+                emit("SPIRIT_GATE_VERIFIED")
                 verify_immutable_inputs(child, host_mount_fd=inp.host_mount_fd,
                     runtime_fd=inp.runtime_fd, models_fd=inp.models_fd,
                     source_fd=inp.source_fd, uid=inp.uid, gid=inp.gid,
                     runtime_path=str(RUNTIME), models_path=str(MODELS))
+                emit("IMMUTABLE_INPUTS_VERIFIED")
                 device_profile = observe_effective_device_policy(child)
+                emit("DEVICE_POLICY_VERIFIED")
                 inp.check_live()
                 require(inp.disposition_fd is not None,
                         "R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
@@ -192,6 +202,7 @@ def prepare_original(inp):
                     OriginalAdmissionExchange, HostedAdmissionMonitor)
                 policy = HostedGrantPolicy(child, inp, device_profile)
                 policy.verify_before_arm()
+                emit("RESTRICTED_ROOT_VERIFIED")
                 with retain_original_scratch(child, inp) as scratch_fd:
                     exchange = OriginalAdmissionExchange(child, token=inp.token,
                         uid=inp.uid, gid=inp.gid)
@@ -200,10 +211,14 @@ def prepare_original(inp):
                         runtime_fd=inp.runtime_fd, grant_policy=policy)
                     child.release()
                     monitor_started = True
+                    emit("CHILD_RELEASED")
                     audit = monitor_original(child, trial, parent_sample, baseline,
                         first, selected=selected, cancelled=threading.Event(),
                         admission=monitor)
-                    return finish_original(inp, child, trial, exchange, scratch_fd, audit)
+                    emit("CHILD_EMPTY")
+                    result = finish_original(inp, child, trial, exchange, scratch_fd, audit)
+                    emit("RESULT_SEALED")
+                    return result
             finally:
                 # monitor_original owns retirement after entry; a second
                 # watchdog finish would corrupt the original terminal evidence.
@@ -241,13 +256,15 @@ def finish_original(inp, child, trial, exchange, scratch_fd, audit):
 
 
 def main(argv):
+    emit("SUPERVISOR_HANDLES_BEGIN")
     with retain_original_handles(argv) as inp:
+        emit("SUPERVISOR_HANDLES_DONE")
         prepare_original(inp)
 
 
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
-    except (ValueError, OSError):
-        # Never expose arguments, request bytes, credentials, or host paths.
+    except Exception as exc:
+        emit(reason(exc), failure=True)
         raise SystemExit(2)

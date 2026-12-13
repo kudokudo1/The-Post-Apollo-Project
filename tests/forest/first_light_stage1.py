@@ -398,7 +398,11 @@ def preflight(root):
             "memory_available_kib": int(available[1]), "cgroup_limits": limits}
 
 
-def run(root):
+def run(root, *, diagnostic=False):
+    def mark(code):
+        if diagnostic:
+            from first_light_diagnostics_r25 import emit
+            emit(code)
     # Bound verifier memory and individual output file size. Neither is an
     # approved model containment profile or a provider demand measurement.
     resource.setrlimit(resource.RLIMIT_AS, (GIB, GIB))
@@ -406,15 +410,20 @@ def run(root):
     os.umask(0o077)
     deadline = time.monotonic() + TOTAL_SECONDS
     evidence = preflight(root)
+    mark("STAGE_PREFLIGHT_DONE")
     manifest = root / "manifest.json"
     fetch(REGISTRY + "manifests/2b", "manifest", manifest, deadline, sha=MANIFEST_SHA)
     blobs = parse_manifest(manifest.read_bytes())
+    mark("MANIFEST_VERIFIED")
     for digest, size in blobs.items():
         fetch(REGISTRY + "blobs/" + digest, "blob", root / digest[7:],
               deadline, size=size, sha=digest[7:], digest=digest)
+    mark("BLOBS_VERIFIED")
     runtime = root / "ollama.tar.zst"
     fetch(RELEASE, "archive", runtime, deadline, size=ARCHIVE_SIZE, sha=ARCHIVE_SHA)
+    mark("ARCHIVE_VERIFIED")
     records, links, extracted = extract_archive(runtime, root, deadline)
+    mark("ARCHIVE_INVENTORY_VERIFIED")
     inventory = json.dumps({"regular": records, "links": links}, sort_keys=True,
                            separators=(",", ":")).encode("ascii")
     # Derive exact member hashes and aggregate inventory digest; there are

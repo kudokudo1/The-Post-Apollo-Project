@@ -111,8 +111,10 @@ class CoordinatorTests(unittest.TestCase):
                 r, "_scope_absent", return_value=True), patch.object(
                 r, "_uid_in_use", return_value=False), patch.object(
                 r, "unit_argv", return_value=("fixed",)), patch.object(
-                r.subprocess, "Popen", return_value=proc) as launch:
+                r.subprocess, "Popen", return_value=proc) as launch, patch.object(
+                r, "_unit_diagnostics") as diag:
             receipt = r._invoke_original_unit(inputs)
+        diag.assert_called_once_with(unit)
         launch.assert_called_once()
         self.assertEqual(launch.call_args.args[0], ("fixed",))
         self.assertEqual(receipt.exit_status, 2)
@@ -160,3 +162,20 @@ class CoordinatorTests(unittest.TestCase):
                 r, "read_sealed_result", side_effect=ValueError("R23_RESULT_UNSEALED")):
             with self.assertRaisesRegex(ValueError, "R23_RESULT_UNSEALED"):
                 r._invoke_original_unit(inputs)
+
+    def test_diagnostic_journal_filters_exact_unit_without_affecting_result(self):
+        import contextlib
+        import io
+        unit = "forest-first-light-"+"a"*32+".service"
+        buf = io.StringIO()
+        with patch.object(r, "_bounded_stdout", return_value=(
+                b"FIRST_LIGHT_DIAG STAGE CHILD_SETUP_DONE\n"
+                b"arbitrary private path\n")) as read, contextlib.redirect_stderr(buf):
+            r._unit_diagnostics(unit)
+        self.assertEqual(buf.getvalue(), "FIRST_LIGHT_DIAG STAGE CHILD_SETUP_DONE\n")
+        self.assertIn("--unit="+unit, read.call_args.args[0])
+        self.assertEqual(read.call_args.kwargs["cap"],8192)
+        buf = io.StringIO()
+        with patch.object(r, "_bounded_stdout", side_effect=ValueError("secret")), contextlib.redirect_stderr(buf):
+            r._unit_diagnostics(unit)
+        self.assertEqual(buf.getvalue(),"FIRST_LIGHT_DIAG FAIL UNIT_JOURNAL_UNAVAILABLE\n")

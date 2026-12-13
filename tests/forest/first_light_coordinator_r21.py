@@ -24,6 +24,7 @@ from first_light_hosted_r15 import (
 )
 from h14d_runtime_gate_r13 import _close_except
 from first_light_result_r23 import read_sealed_result
+from first_light_diagnostics_r25 import emit, reason, report_bytes
 
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
 _NAME = re.compile(rb"[A-Za-z0-9_.-]{1,128}\Z")
@@ -209,7 +210,7 @@ def _uid_in_use(uid, *, exclude=()):
     return False
 
 
-def _stage_child(directory, env):
+def _stage_child(directory, env, diagnostic_fd):
     os.setsid()
     # Enter before dropping privilege: the private root parent is 0700.
     os.chdir(directory)
@@ -217,6 +218,7 @@ def _stage_child(directory, env):
     try:
         for fd in (0, 1, 2):
             os.dup2(null, fd)
+        os.dup2(diagnostic_fd, 2)
     finally:
         if null > 2:
             os.close(null)
@@ -244,13 +246,22 @@ def stage_original(base, metadata):
     directory.mkdir(mode=0o700)
     os.chown(directory, STAGE_UID, STAGE_UID)
     deadline = time.monotonic() + stage.TOTAL_SECONDS + 10
-    pid = os.fork()
+    diag_r, diag_w = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        pid = os.fork()
+    except BaseException:
+        os.close(diag_r)
+        os.close(diag_w)
+        raise
     if pid == 0:
+        os.close(diag_r)
         try:
-            _stage_child(directory, env)
+            _stage_child(directory, env, diag_w)
             os._exit(0)
-        except BaseException:
+        except BaseException as exc:
+            emit(reason(exc), failure=True)
             os._exit(2)
+    os.close(diag_w)
     pidfd = None
     try:
         pidfd = os.pidfd_open(pid)
@@ -281,15 +292,26 @@ def stage_original(base, metadata):
     finally:
         if pidfd is not None:
             os.close(pidfd)
-        # A stuck original must not be classified as safely retired.
-        end = time.monotonic() + 2
-        while True:
-            waited, _ = os.waitpid(pid, os.WNOHANG)
-            if waited == pid:
-                break
-            require(time.monotonic() < end, "R21_STAGE_RETIREMENT_UNKNOWN")
-            time.sleep(0.02)
-    require(not _uid_in_use(STAGE_UID), "R21_STAGE_RETIREMENT_UNKNOWN")
+        try:
+            end = time.monotonic() + 2
+            while True:
+                waited, _ = os.waitpid(pid, os.WNOHANG)
+                if waited == pid:
+                    break
+                require(time.monotonic() < end, "R21_STAGE_RETIREMENT_UNKNOWN")
+                time.sleep(0.02)
+            require(not _uid_in_use(STAGE_UID), "R21_STAGE_RETIREMENT_UNKNOWN")
+            emit("STAGE_UID_EMPTY")
+        except BaseException:
+            emit("STAGE_RETIREMENT_UNKNOWN", failure=True)
+            raise
+        finally:
+            try:
+                report_bytes(os.read(diag_r, 8193))
+            except OSError:
+                emit("STAGE_DIAGNOSTIC_UNAVAILABLE", failure=True)
+            finally:
+                os.close(diag_r)
 
 
 @contextmanager
@@ -308,13 +330,18 @@ def prepare_coordinator(*, token, reviewed_sha, checkout, reader_uid,
             "R21_SOURCE_COMMIT")
     base = _base(_token(token))
     base.mkdir(mode=0o700)
+    emit("SOURCE_EXPORT_BEGIN")
     export_source(base, checkout, reviewed_sha=reviewed_sha,
                   reader_uid=reader_uid, reader_gid=reader_gid)
+    emit("SOURCE_EXPORT_DONE")
+    emit("STAGE_BEGIN")
     stage_original(base, metadata)
+    emit("INPUT_SEAL_BEGIN")
     with retain_unit_inputs(token, staging_uid=STAGE_UID,
                             payload_uid=PAYLOAD_UID, payload_gid=PAYLOAD_UID) as inputs:
         # Caller retains this context through original systemd unit terminal
         # disposition; no root-path fallback or second stage is permitted.
+        emit("INPUT_SEAL_DONE")
         yield inputs, unit_argv(inputs)
 
 
@@ -377,6 +404,17 @@ class UnitTerminal:
     result: dict | None = None
 
 
+def _unit_diagnostics(unit):
+    # Fixed original unit journal; never relay arbitrary journal messages.
+    try:
+        raw = _bounded_stdout(["/usr/bin/journalctl", "--no-pager",
+            "--output=cat", "--lines=64", "--unit="+unit],
+            cap=8192, timeout=3, env=_UNIT_ENV, cwd="/")
+        report_bytes(raw)
+    except Exception:
+        emit("UNIT_JOURNAL_UNAVAILABLE", failure=True)
+
+
 def _invoke_original_unit(inputs):
     """Fixed original transient unit transport, no authority inferred.
 
@@ -390,9 +428,11 @@ def _invoke_original_unit(inputs):
             and inputs.coordinator_pid == os.getpid(),
             "R22_ORIGINAL_COORDINATOR")
     unit = "forest-first-light-" + _token(inputs.token) + ".service"
+    emit("UNIT_PREFLIGHT_BEGIN")
     require(_unit_absent(_unit_snapshot(unit)) and _scope_absent(unit, fresh=True)
             and not _uid_in_use(inputs.uid), "R22_UNIT_NOT_FRESH")
     argv = unit_argv(inputs)
+    emit("UNIT_LAUNCH_BEGIN")
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         env=_UNIT_ENV, cwd="/", close_fds=True)
@@ -404,7 +444,10 @@ def _invoke_original_unit(inputs):
         if proc.poll() is None:
             proc.kill()
         proc.wait(timeout=2)
+        emit("UNIT_RETIREMENT_UNKNOWN", failure=True)
         raise
+    finally:
+        _unit_diagnostics(unit)
     terminal = _unit_snapshot(unit)
     absent = _unit_absent(terminal)
     retained = (terminal["LoadState"] == "loaded"
@@ -415,10 +458,12 @@ def _invoke_original_unit(inputs):
                 and terminal["ControlGroup"] in ("", "/system.slice/" + unit))
     require((absent or retained) and _scope_absent(unit)
             and not _uid_in_use(inputs.uid), "R22_UNIT_RETIREMENT_UNKNOWN")
+    emit("UNIT_EMPTY")
     require(status >= 0, "R22_UNIT_EXIT_UNKNOWN")
     if status == 0:
         # No successful service exit without the original sealed receipt.
         result = read_sealed_result(inputs.result_fd, token=inputs.token)
         return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED",
                             True, True, result)
+    emit("R25_UNIT_EXEC_FAILED", failure=True)
     return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED", True)

@@ -60,8 +60,13 @@ Scope {
             && ["CHAT","VOICE"].indexOf(surface)>=0
             && Number.isSafeInteger(revision) && revision===boundView.currentRevision();
     }
+    function actionAllowed(action) {
+        // A verified input lease does not itself authorize an audio operation.
+        return action==="BIND" || (!!boundView && Array.isArray(boundView.allowedActions)
+            && boundView.allowedActions.indexOf(action)>=0);
+    }
     function permitted(surface,revision,action) {
-        if (checking || !matches(surface,revision)) return false;
+        if (checking || !matches(surface,revision) || !actionAllowed(action)) return false;
         const o=boundOwner, l=boundLease, v=boundView, c=boundCoordinator, s=sessionId;
         checking=true;
         let ok=false;
@@ -69,7 +74,7 @@ Scope {
         catch (_) { ok=false; }
         finally { checking=false; }
         return ok && boundOwner===o && boundLease===l && boundView===v
-            && boundCoordinator===c && sessionId===s && matches(surface,revision);
+            && boundCoordinator===c && sessionId===s && matches(surface,revision) && actionAllowed(action);
     }
     function route(lease,surface,action,text,revision) {
         if (lease!==boundLease || ["MIC","READ","TALK","STOP_AUDIO"].indexOf(action)<0

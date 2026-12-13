@@ -23,20 +23,22 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
 
-    // Observe an outside press without taking the button's pointer grab.
-    // Releasing keyboard focus must not mutate the draft or submit anything.
+    // A window-scoped observer sees the press before the underlying control.
+    // Reject the press explicitly, so the original button receives it.
     function releaseInputFocus() {
         if (field.activeFocus) field.focus = false;
     }
-    TapHandler {
+    signal escapeWithoutFocus()
+    property MouseArea outsidePressObserver: MouseArea {
         parent: prompt.focusBoundary
-        target: null
+        anchors.fill: parent
+        z: 100000
         enabled: prompt.visible && prompt.enabled && field.activeFocus
-        gesturePolicy: TapHandler.DragThreshold
+        hoverEnabled: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressedChanged: {
-            if (!pressed) return;
-            const local = prompt.mapFromItem(parent, point.position.x, point.position.y);
+        onPressed: function(mouse) {
+            const local = prompt.mapFromItem(parent, mouse.x, mouse.y);
+            mouse.accepted = false;
             if (!prompt.contains(local)) prompt.releaseInputFocus();
         }
     }

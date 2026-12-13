@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Actual Cherry desktop window, isolated headless Wayland, CI only."""
 import os
+import json
 from pathlib import Path
 import shutil
 import signal
@@ -49,6 +50,21 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
         shutil.copytree(ROOT / folder, scene / folder)
     shutil.copyfile(ROOT / "tests/components/cherry-desktop-wayland-fixture.qml",
                     scene / "shell.qml")
+    # Supply only the existing preference helper and a synthetic v2 record
+    # in this test's private XDG tree. Never touch the operator's preferences.
+    helper = "scripts/forest/ui_model_preferences.py"
+    (scene / helper).parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / helper, scene / helper)
+    pref = work / "data/post-apollo/forest/ui-preferences/model-preferences-v1.json"
+    pref.parent.mkdir(mode=0o700, parents=True)
+    trees = {k: {"small": "", "big": "", "form": "AUTO", "reasoning": 0}
+             for k in ("CHERRY", "MAPLE", "BRISTLECONE_PINE", "CEDAR", "MACINTOSH")}
+    trees["CHERRY"]["spokenReplies"] = True
+    original_pref = (json.dumps({"version": 2, "revision": 1, "trees": trees},
+                                separators=(",", ":")) + "\n").encode()
+    fd = os.open(pref, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(original_pref)
     config = work / "sway.conf"
     config.write_text("xwayland disable\noutput * mode 1366x768\n", encoding="utf-8")
     env = {
@@ -88,11 +104,14 @@ with tempfile.TemporaryDirectory(prefix="cherry-private-wayland-") as name:
                 stderr=subprocess.STDOUT, start_new_session=True)
             code = qs.wait(timeout=30)
         output = qs_log.read_text(errors="replace")
-        if (code != 0 or output.count("CHERRY_DESKTOP_WAYLAND_PASS") != 1
+        if (code != 0 or output.count("CHERRY_DESKTOP_REAL_PREFERENCE_PASS") != 1
+                or output.count("CHERRY_DESKTOP_WAYLAND_PASS") != 1
                 or any(s in output for s in ("CHERRY_DESKTOP_WAYLAND_FAIL",
                     "ReferenceError:", "TypeError:", "SyntaxError:",
                     "Failed to load configuration"))):
             raise AssertionError("CHERRY_DESKTOP_WAYLAND_INCOMPLETE")
+        if pref.read_bytes() != original_pref:
+            raise AssertionError("DESKTOP_PREFERENCE_READ_WROTE_RECORD")
     finally:
         stop(qs)
         stop(compositor)

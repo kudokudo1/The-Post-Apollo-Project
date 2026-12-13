@@ -1,0 +1,31 @@
+name: Cherry native preference persistence
+on:
+  pull_request:
+    paths:
+      - 'widgets/ForestW.qml'
+      - 'widgets/forest/ui2/**'
+      - 'services/forest/ForestPreference*'
+      - 'scripts/forest/ui_model_preferences.py'
+      - 'tests/components/cherry-preference-native-fixture.qml'
+      - 'tests/components/test_cherry_preference_native.py'
+      - '.github/workflows/cherry-preference-native.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-wayland:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:44
+    steps:
+      - name: Prepare isolated native stack
+        run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qt5compat qt6-qtbase-gui qt6-qtwayland qt6-qtsvg sway python3 git coreutils findutils diffutils shadow-utils util-linux libcap
+          useradd --create-home --shell /bin/sh cherry-preview-ci
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual shared preference save and restart in disposable storage
+        run: runuser -u cherry-preview-ci -- setpriv --no-new-privs env CI=true GITHUB_ACTIONS=true python3 -B "$GITHUB_WORKSPACE/tests/components/test_cherry_preference_native.py"

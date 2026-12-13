@@ -1,0 +1,75 @@
+import QtQuick
+
+// Derived from Post-Apollo-CRT-TV/ReceiverDeck.qml @ 533f84baa45eee1188c065dd80593a880d509e91.
+// Original Post-Apollo family code: PolyForm Noncommercial 1.0.0; see LICENSE.md.
+// Extracted for shared use; original CRT source remains unchanged.
+Canvas {
+    property real density: 0.072
+    property real strength: 0.13
+    property real mottleStrength: 0.055
+    property color lightColor: "#FFFFFF"
+    property color darkColor: "#000000"
+
+    opacity: strength
+    visible: opacity > 0
+    antialiasing: true
+
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    onDensityChanged: requestPaint()
+    onStrengthChanged: requestPaint()
+    onMottleStrengthChanged: requestPaint()
+    onLightColorChanged: requestPaint()
+    onDarkColorChanged: requestPaint()
+    Component.onCompleted: requestPaint()
+
+    function hash(n) {
+        var x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+        return x - Math.floor(x);
+    }
+
+    onPaint: {
+        var ctx = getContext("2d");
+        ctx.reset();
+
+        // Broad, low-contrast mottling gives the face the uneven density
+        // of molded plastic without looking like a screen effect.
+        var patches = Math.max(5, Math.floor((width * height) / 12000));
+        for (var p = 0; p < patches; ++p) {
+            var hx = hash(p * 7 + 1);
+            var hy = hash(p * 7 + 2);
+            var hr = hash(p * 7 + 3);
+            var hb = hash(p * 7 + 4);
+            var cx = hx * width;
+            var cy = hy * height;
+            var radius = 10 + hr * 28;
+            var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+            var a = mottleStrength * (0.45 + hb * 0.55);
+            var rgb = hb > 0.5 ? "255,255,255" : "0,0,0";
+            g.addColorStop(0, "rgba(" + rgb + "," + a + ")");
+            g.addColorStop(1, "rgba(" + rgb + ",0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+        }
+
+        // Fine embedded grain.
+        var step = 3;
+        for (var y = 1; y < height - 1; y += step) {
+            for (var x = 1; x < width - 1; x += step) {
+                var seed = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+                var r = (seed % 1000) / 1000.0;
+                if (r < density) {
+                    var bright = ((seed >> 5) & 1) === 1;
+                    ctx.fillStyle = bright ? lightColor : darkColor;
+                    ctx.globalAlpha = 0.20 + (((seed >> 10) % 35) / 160.0);
+                    var px = x + (seed % 2);
+                    var py = y + ((seed >> 2) % 2);
+                    ctx.fillRect(px, py, 1, 1);
+                    if (((seed >> 7) % 13) === 0)
+                        ctx.fillRect(px + 1, py, 1, 1);
+                }
+            }
+        }
+        ctx.globalAlpha = 1.0;
+    }
+}

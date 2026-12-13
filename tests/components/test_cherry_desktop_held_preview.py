@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
-"""Source contract only: the existing desktop module keeps a dormant compact mount."""
+"""Source contract: explicit reversible held desktop preview, no automatic selection."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 src = (root / "modules/HyperVoice.qml").read_text()
 assert "property bool heldCompactPreview: false" in src
-selector = src.split("function selectHeldCompactPreview(enabled) {", 1)[1].split("\n    }", 1)[0]
-for guard in ("menuOpen", "voiceSession.active", "voiceSession.blocked", "voiceInput.busy",
-              "reviewedTranscript", "speech.busy", "speech.workerOutstanding", "speech.retirementUnknown"):
-    assert guard in selector, guard
+selector = src.split("function applyPreviewMode(enabled, visibleRequest) {", 1)[1].split("\n    }", 1)[0]
+idle = src.split("readonly property bool previewSwitchIdle:", 1)[1].split("function applyPreviewMode", 1)[0]
+for guard in ("voiceSession.active", "voiceSession.blocked", "voiceInput.busy",
+              "reviewedTranscript", "speech.busy", "speech.workerOutstanding", "speech.retirementUnknown",
+              "compactAudioCoordinator.occupied", "compactAudioCoordinator.held",
+              "heldPreviewOwner", "heldPreviewAttaching", "heldPreviewBound"):
+    assert guard in idle, guard
+assert "menuOpen !== visibleRequest || !previewSwitchIdle" in selector
 assert "heldCompactPreview = enabled;" in selector
 assert src.count("selectHeldCompactPreview(") == 1, "no default caller"
+assert src.count("requestVisiblePreviewMode(") == 3, "only two explicit UI callers"
+assert 'label: "MINI FOREST"' in src and 'label: "EXIT PREVIEW"' in src
+assert "onLeftClicked: root.requestVisiblePreviewMode(true)" in src
+assert "onLeftClicked: root.requestVisiblePreviewMode(false)" in src
+assert "return applyPreviewMode(enabled, true);" in src
+assert "return applyPreviewMode(enabled, false);" in src
 assert src.count("heldCompactPreview =") == 1, "no automatic selection"
 assert src.count("PanelWindow {") == 2, "preserve both existing windows"
 assert src.count("Speech.HyperVoiceService {") == 1

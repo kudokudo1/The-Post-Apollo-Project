@@ -16,6 +16,10 @@ on:
       - '.github/workflows/social-browser-identity-boundary.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   scoped-profile-boundary:
     runs-on: ubuntu-latest

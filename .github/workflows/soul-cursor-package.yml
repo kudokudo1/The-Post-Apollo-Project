@@ -14,6 +14,9 @@ on:
       - 'assets/prism/soul-sc10j-atlas.svg'
       - 'tests/input/test_soul_cursor_theme.py'
       - '.github/workflows/soul-cursor-package.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -17,6 +17,9 @@ on:
       - 'tests/weather/test_magick_zodiac_visible_m5i_pixels.py'
       - '.github/workflows/weather-magick-zodiac-visible-m5i.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

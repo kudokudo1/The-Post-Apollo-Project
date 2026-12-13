@@ -9,6 +9,9 @@ on:
       - "components/Colors.qml"
       - "tests/appcontrol/test_mini_graph_canvas_native.py"
       - ".github/workflows/appcontrol-mini-graph-renderer.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -21,6 +21,9 @@ on:
       - 'widgets/tasks/TaskDraftPresencePolicyM13s.js'
       - 'tests/tasks/test_task_live_draft_presence_m13s.cjs'
       - '.github/workflows/tasks-live-draft-presence-m13s.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

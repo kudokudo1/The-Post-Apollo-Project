@@ -14,6 +14,10 @@ on:
       - 'tests/forest/test_performance_benchmark_p2b.py'
       - '.github/workflows/forest-core-performance-p2b.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   fake-loopback-benchmark:
     runs-on: ubuntu-latest

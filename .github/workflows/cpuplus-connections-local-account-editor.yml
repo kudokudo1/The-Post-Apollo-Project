@@ -16,6 +16,9 @@ on:
       - 'widgets/cpuplus/CpuPlusSettingsConnectionsDetailsPane.qml'
       - 'tests/cpuplus/test_cpuplus_connections_local_account_editor.py'
       - '.github/workflows/cpuplus-connections-local-account-editor.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

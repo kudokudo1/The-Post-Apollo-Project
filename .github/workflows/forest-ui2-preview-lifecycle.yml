@@ -5,6 +5,9 @@ on:
       - 'widgets/forest/ui2/**'
       - 'tests/forest/test_ui21b_preview_gate_qt.py'
       - '.github/workflows/forest-ui2-preview-lifecycle.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -6,6 +6,9 @@ on:
       - 'tests/cpuplus/test_queue_consumer.cjs'
       - '.github/workflows/cpuplus-queue-consumer.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

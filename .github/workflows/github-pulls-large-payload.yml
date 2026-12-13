@@ -15,6 +15,10 @@ on:
       - "tests/git/test_github_pulls_large_payload_contracts.py"
       - ".github/workflows/github-pulls-large-payload.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   github-pulls-payload:
     runs-on: ubuntu-latest

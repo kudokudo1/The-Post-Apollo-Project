@@ -19,6 +19,9 @@ on:
       - 'widgets/tasks/TaskSyncConnectionsPane.qml'
       - 'tests/tasks/test_task_recovery_status_m13q.cjs'
       - '.github/workflows/tasks-readonly-recovery-status-m13q.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

@@ -22,6 +22,10 @@ on:
       - "tests/time/test_angel_interpretation_integration_contract.py"
       - ".github/workflows/clock-angel-interpretation-lens.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   source-lens:
     runs-on: ubuntu-latest

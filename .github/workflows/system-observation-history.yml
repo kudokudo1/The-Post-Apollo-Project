@@ -6,6 +6,9 @@ on:
       - 'services/system/CircularHistory.js'
       - 'tests/cpuplus/test_system_observation_history.cjs'
       - '.github/workflows/system-observation-history.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   history:
     runs-on: ubuntu-latest

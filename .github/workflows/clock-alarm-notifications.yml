@@ -30,6 +30,10 @@ on:
       - "widgets/AlarmManagerPane.qml"
       - ".github/workflows/clock-alarm-notifications.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   verify-alarm-scope:
     runs-on: ubuntu-latest

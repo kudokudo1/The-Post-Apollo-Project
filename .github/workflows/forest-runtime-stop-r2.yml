@@ -12,6 +12,9 @@ on:
       - 'tests/forest/test_runtime_stop_control_r2.py'
       - 'scripts/forest/RUNTIME_STOP_R2.md'
       - '.github/workflows/forest-runtime-stop-r2.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   disposable-stop-arbitration:
     runs-on: ubuntu-latest

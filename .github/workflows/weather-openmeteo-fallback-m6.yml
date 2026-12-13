@@ -21,6 +21,10 @@ on:
       - "tests/weather/test_weather_persistent_cache_m4.js"
       - ".github/workflows/weather-openmeteo-fallback-m6.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

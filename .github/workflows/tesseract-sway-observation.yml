@@ -25,6 +25,9 @@ on:
       - 'shell.qml'
       - 'tests/components/test_tesseract_sway_observation.py'
       - '.github/workflows/tesseract-sway-observation.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

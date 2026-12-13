@@ -15,6 +15,9 @@ on:
       - 'tests/weather/test_celestial_solver_m1.py'
       - '.github/workflows/weather-magick-jpl-skyfield-m1.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   unit:
     runs-on: ubuntu-latest

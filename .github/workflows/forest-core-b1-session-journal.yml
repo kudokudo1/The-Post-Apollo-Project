@@ -14,6 +14,10 @@ on:
       - 'tests/forest/test_session_journal_v0.py'
       - '.github/workflows/forest-core-b1-session-journal.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   durable-synthetic-session:
     runs-on: ubuntu-latest

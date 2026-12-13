@@ -16,6 +16,10 @@ on:
       - 'tests/tasks/test_fileview_deferred_readback_m11.py'
       - '.github/workflows/tasks-fileview-deferred-readback.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

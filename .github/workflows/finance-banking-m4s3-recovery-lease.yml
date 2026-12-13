@@ -15,6 +15,9 @@ on:
       - 'scripts/finance/banking_portable_crypto.mjs'
       - 'tests/finance/test_banking_recovery_handoff_m4s3.py'
       - '.github/workflows/finance-banking-m4s3-recovery-lease.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

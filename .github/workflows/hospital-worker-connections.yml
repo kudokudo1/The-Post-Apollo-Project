@@ -24,6 +24,10 @@ on:
       - "tests/hospital/test_workforce_roster_policy.js"
       - ".github/workflows/hospital-worker-connections.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

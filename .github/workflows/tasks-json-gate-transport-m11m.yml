@@ -21,6 +21,10 @@ on:
       - 'docs/tasks-json-gate-host-transport-m11m.md'
       - '.github/workflows/tasks-json-gate-transport-m11m.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

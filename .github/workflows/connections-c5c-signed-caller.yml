@@ -18,6 +18,10 @@ on:
       - 'tests/connections/test_connections_c5c_signed_executable.py'
       - '.github/workflows/connections-c5c-signed-caller.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

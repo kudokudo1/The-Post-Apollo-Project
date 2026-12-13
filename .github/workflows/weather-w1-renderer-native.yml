@@ -8,6 +8,9 @@ on:
       - 'tests/weather/fixtures/W1ConditionRendererNative.qml'
       - '.github/workflows/weather-w1-renderer-native.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

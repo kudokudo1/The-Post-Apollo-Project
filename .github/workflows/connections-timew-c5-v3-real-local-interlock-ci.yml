@@ -8,6 +8,9 @@ on:
       - "services/time/MachineV3LocalExactCaptureStore.py"
       - "tests/connections/timew/TimeWC5SpendFenceReference.py"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   real-local-nonauthority:
     runs-on: ubuntu-latest

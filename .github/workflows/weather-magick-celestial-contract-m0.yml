@@ -11,6 +11,9 @@ on:
       - 'tests/weather/test_celestial_contract_m0.py'
       - '.github/workflows/weather-magick-celestial-contract-m0.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   contract:
     runs-on: ubuntu-latest

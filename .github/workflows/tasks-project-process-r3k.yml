@@ -9,6 +9,9 @@ on:
       - 'tests/tasks/native_project_process_r3k.py'
       - 'tests/tasks/test_task_project_process_r3k.py'
       - '.github/workflows/tasks-project-process-r3k.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

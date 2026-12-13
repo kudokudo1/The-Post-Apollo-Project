@@ -17,6 +17,10 @@ on:
       - 'tests/tasks/test_task_native_keyring_m13h.cjs'
       - '.github/workflows/tasks-native-keyring-m13h.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

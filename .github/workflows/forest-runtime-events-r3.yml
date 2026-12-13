@@ -15,6 +15,9 @@ on:
       - 'tests/forest/test_runtime_events_r3.py'
       - 'scripts/forest/RUNTIME_EVENTS_R3.md'
       - '.github/workflows/forest-runtime-events-r3.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   correlated-fixture-events:
     runs-on: ubuntu-latest

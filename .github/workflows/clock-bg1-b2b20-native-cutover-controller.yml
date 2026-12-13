@@ -20,6 +20,9 @@ on:
       - "tests/time/test_clock_bg2_native_tick_parity.py"
       - "tests/time/test_clock_bg2_native_fixture_engine.py"
       - ".github/workflows/clock-bg1-b2b20-native-cutover-controller.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

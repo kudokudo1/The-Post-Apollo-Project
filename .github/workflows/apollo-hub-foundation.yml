@@ -112,6 +112,10 @@ on:
       - "tests/hub/test_apollo_hub_foundation.py"
       - ".github/workflows/apollo-hub-foundation.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

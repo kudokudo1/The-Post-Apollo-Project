@@ -14,6 +14,10 @@ on:
       - "tests/time/test_clock_bg1_broker_protocol.py"
       - ".github/workflows/clock-bg1-broker-b1.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   synthetic-local-broker:
     runs-on: ubuntu-latest

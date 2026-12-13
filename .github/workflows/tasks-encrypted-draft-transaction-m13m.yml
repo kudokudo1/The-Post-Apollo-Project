@@ -15,6 +15,9 @@ on:
       - 'tests/tasks/fixtures/TaskEncryptedDraftTransactionM13m.cjs'
       - 'tests/tasks/test_task_encrypted_draft_transaction_m13m.cjs'
       - '.github/workflows/tasks-encrypted-draft-transaction-m13m.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

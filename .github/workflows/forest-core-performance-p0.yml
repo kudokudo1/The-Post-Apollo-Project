@@ -14,6 +14,10 @@ on:
       - 'tests/forest/test_performance_snapshot_p0.py'
       - '.github/workflows/forest-core-performance-p0.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   disposable-readonly-observer:
     runs-on: ubuntu-latest

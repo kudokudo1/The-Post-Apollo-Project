@@ -37,6 +37,10 @@ on:
       - "tests/components/test_finance_budget_scrollbar_qt_runtime.py"
       - ".github/workflows/finance-budget-scrollbar-containment.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

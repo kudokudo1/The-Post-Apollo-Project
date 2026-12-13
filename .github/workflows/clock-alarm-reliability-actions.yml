@@ -24,6 +24,10 @@ on:
       - "tests/time/test_clock_alarm_reliability_popup_actions_contract.py"
       - ".github/workflows/clock-alarm-reliability-actions.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   checks:
     runs-on: ubuntu-latest

@@ -9,6 +9,9 @@ on:
       - 'tests/tasks/fixtures/TaskHierarchy*'
       - 'tests/tasks/test_task_project_persistent_native_r3j.py'
       - '.github/workflows/tasks-project-persistent-r3j.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

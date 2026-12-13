@@ -10,6 +10,9 @@ on:
       - 'services/projects/ExperimentalTaskSqlite*.py'
       - '.github/workflows/tasks-hierarchy-r3c2d.yml'
       - 'docs/tasks-hierarchy-authority-r3c2d.md'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

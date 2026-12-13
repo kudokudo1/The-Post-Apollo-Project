@@ -7,6 +7,9 @@ on:
       - 'scripts/forest/performance_snapshot_p0.py'
       - 'tests/forest/test_manifest_reference_i6c.py'
       - '.github/workflows/forest-heart-i6c-manifest-reference.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

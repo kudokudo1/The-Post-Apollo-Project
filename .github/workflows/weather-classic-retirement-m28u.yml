@@ -13,6 +13,9 @@ on:
       - "tests/weather/test_classic_retirement_gate_m28u.js"
       - ".github/workflows/weather-classic-retirement-m28u.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   source-admission:
     runs-on: ubuntu-latest

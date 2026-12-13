@@ -18,6 +18,10 @@ on:
       - 'tests/weather/test_magick_wild_unknown_tarot_m6g.js'
       - '.github/workflows/weather-magick-tarot-folder-picker-m6k.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

@@ -16,6 +16,10 @@ on:
       - 'tests/forest/test_local_terminal_outbox_b4f.py'
       - '.github/workflows/forest-core-b4f-outbox.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   synthetic-transactional-outbox:
     runs-on: ubuntu-latest

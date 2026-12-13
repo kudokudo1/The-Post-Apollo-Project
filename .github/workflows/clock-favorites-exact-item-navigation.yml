@@ -20,6 +20,9 @@ on:
       - "shell.qml"
       - "tests/favorites/test_clock_exact_item_navigation.cjs"
       - ".github/workflows/clock-favorites-exact-item-navigation.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

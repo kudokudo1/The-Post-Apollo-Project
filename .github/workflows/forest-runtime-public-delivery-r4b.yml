@@ -17,6 +17,9 @@ on:
       - 'tests/forest/test_runtime_public_delivery_r4b.py'
       - 'scripts/forest/RUNTIME_PUBLIC_DELIVERY_R4B.md'
       - '.github/workflows/forest-runtime-public-delivery-r4b.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   ordered-fixture-callback:
     runs-on: ubuntu-latest

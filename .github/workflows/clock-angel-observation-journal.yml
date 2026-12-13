@@ -30,6 +30,10 @@ on:
       - "tests/time/test_clock_visual_calibration_contract.py"
       - ".github/workflows/clock-angel-observation-journal.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   angel:
     runs-on: ubuntu-latest

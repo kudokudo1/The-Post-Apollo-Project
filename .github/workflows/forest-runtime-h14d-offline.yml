@@ -55,6 +55,9 @@ on:
       - 'tests/forest/h14d_resource_witness.py'
       - 'tests/forest/test_h14d_resource_witness.py'
       - '.github/workflows/forest-runtime-h14d-offline.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

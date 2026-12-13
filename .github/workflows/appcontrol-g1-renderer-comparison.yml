@@ -5,6 +5,9 @@ on:
       - "tests/appcontrol/benchmark_mini_renderers.py"
       - ".github/workflows/appcontrol-g1-renderer-comparison.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -6,6 +6,9 @@ on:
       - 'scripts/forest/STORAGE_DAC_B5D.md'
       - 'scripts/forest/session_journal_v0.py'
       - '.github/workflows/forest-core-b5d-storage-dac.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

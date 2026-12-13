@@ -13,6 +13,10 @@ on:
       - ".github/workflows/weather-publisher-rss-m9.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   publisher-rss:
     runs-on: ubuntu-latest

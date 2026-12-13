@@ -16,6 +16,10 @@ on:
       - "tests/time/test_clock_background_observer_b0.py"
       - ".github/workflows/clock-background-observer-b0.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   observer-read-only:
     runs-on: ubuntu-latest

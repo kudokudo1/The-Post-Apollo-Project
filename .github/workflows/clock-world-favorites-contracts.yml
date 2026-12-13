@@ -20,6 +20,10 @@ on:
       - "tests/timew/test_timew_foundation_contracts.py"
       - ".github/workflows/clock-world-favorites-contracts.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   favorites:
     runs-on: ubuntu-latest

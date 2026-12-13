@@ -19,6 +19,9 @@ on:
       - 'widgets/tasks/TaskRecoveryStatusPaneM13q.qml'
       - 'tests/tasks/test_task_live_native_save_observation_m14a.cjs'
       - '.github/workflows/tasks-live-native-save-observation-m14a.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

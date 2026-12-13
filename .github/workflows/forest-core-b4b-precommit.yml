@@ -16,6 +16,10 @@ on:
       - 'tests/forest/test_host_precommit_b4b.py'
       - '.github/workflows/forest-core-b4b-precommit.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   synthetic-precommit:
     runs-on: ubuntu-latest

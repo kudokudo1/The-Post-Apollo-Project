@@ -15,6 +15,9 @@ on:
       - 'tests/tasks/tools/task_m15b_encrypted_draft_bridge.sh'
       - 'tests/tasks/test_task_encrypted_private_restart_m15b.cjs'
       - '.github/workflows/tasks-encrypted-private-restart-m15b.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

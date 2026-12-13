@@ -42,6 +42,9 @@ on:
       - 'tests/cpuplus/test_cpuplus_universal_signin_intent_v5.cjs'
       - 'tests/cpuplus/test_cpuplus_identity_host_seam_v6.py'
       - '.github/workflows/cpuplus-universal-signin-visual-v1.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

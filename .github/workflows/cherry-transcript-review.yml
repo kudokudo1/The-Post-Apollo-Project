@@ -6,6 +6,9 @@ on:
       - 'widgets/forest/ui2/CherryInputDraft.js'
       - 'tests/components/cherry-transcript-review-fixture.qml'
       - '.github/workflows/cherry-transcript-review.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

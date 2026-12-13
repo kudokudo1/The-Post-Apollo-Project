@@ -18,6 +18,10 @@ on:
       - "tests/favorites/test_favorites_membership_handoff_b.cjs"
       - ".github/workflows/favorites-membership-extraction-phase-a.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

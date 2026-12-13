@@ -23,6 +23,10 @@ Scope {
     readonly property bool legacyReaderPresented: legacyReaderBody.visible && legacyReaderBody.enabled
     // Held owner attachment only. The owner verifies the actual recipient
     // before subscribe; this mount never transfers another client's lease.
+    // The shell supplies the existing ForestW preference owner. Settings
+    // recipient custody is independent of conversation/audio input custody.
+    // No preference store, inventory scan or automatic LOAD/SAVE here.
+    property var preferenceOwner: null
     property var heldPreviewOwner: null
     property var heldPreviewSubscription: null
     property var heldPreviewClient: null
@@ -361,6 +365,19 @@ Scope {
         id: compactAudioBinding
         coordinator: compactAudioCoordinator
         surfaceView: compactPreviewLoader.item
+    }
+
+    ForestUI.CherryPreferenceBinding {
+        owner: root.preferenceOwner
+        surfaceView: compactPreviewLoader.item
+        hostActive: root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
+            && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
+        verifyRecipient: function(o,v) {
+            return !!o && o===root.preferenceOwner && !!v && v===compactPreviewLoader.item
+                && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
+                && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
+                && v.visible && v.surface==="SETTINGS";
+        }
     }
 
     PanelWindow {

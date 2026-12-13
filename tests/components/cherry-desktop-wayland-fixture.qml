@@ -15,6 +15,53 @@ ShellRoot {
     property int withdrawals: 0
     property int detachAttempts: 0
     property bool allowRecipient: true
+    property int preferenceEdits: 0
+    property int preferenceSaves: 0
+    property int preferenceLoads: 0
+    property var preferenceTrees: ({
+        CHERRY:{small:"",big:"",form:"AUTO",reasoning:0},
+        MAPLE:{small:"",big:"",form:"AUTO",reasoning:3},
+        BRISTLECONE_PINE:{small:"",big:"",form:"AUTO",reasoning:0},
+        CEDAR:{small:"",big:"",form:"AUTO",reasoning:0},
+        MACINTOSH:{small:"",big:"",form:"AUTO",reasoning:0}
+    })
+    function preferenceSnapshot(revision,actions) {
+        return Object.freeze({revision:revision,trees:JSON.parse(JSON.stringify(preferenceTrees)),
+            inventoryStatus:"REACHABLE",models:[{name:"fixture:model"}],actions:actions});
+    }
+    // Existing adapter and desktop presentation, held preference endpoint.
+    // Actual ForestW persistence has its own independent native witness.
+    QtObject {
+        id: preferenceEndpoint
+        property var cherryPreferenceObservation: null
+        function verifyCherryPreference(obs,revision,tree,action,verify) {
+            return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
+                && tree==="CHERRY" && obs.actions.includes(action)
+                && verify(obs,revision,tree,action)===true;
+        }
+        function requestCherryPreference(obs,revision,action,value,verify) {
+            if (!verifyCherryPreference(obs,revision,"CHERRY",action,verify)) return false;
+            if (action==="LOAD" && value===null) {
+                fixture.preferenceLoads++;
+                cherryPreferenceObservation=fixture.preferenceSnapshot(2,["FORM"]);
+                return true;
+            }
+            if (action==="FORM" && value==="BIG") {
+                const next=JSON.parse(JSON.stringify(fixture.preferenceTrees));
+                next.CHERRY.form=value;
+                fixture.preferenceTrees=next;
+                fixture.preferenceEdits++;
+                cherryPreferenceObservation=fixture.preferenceSnapshot(2,["SAVE"]);
+                return true;
+            }
+            if (action==="SAVE" && value===null) {
+                fixture.preferenceSaves++;
+                cherryPreferenceObservation=null;
+                return true;
+            }
+            return false;
+        }
+    }
     function prepareOwner() {
         const host={observe:function(e){return e===1;},submit:function(){fixture.submits++;return null;},
             attach:function(){return false;},stop:function(){fixture.stops++;return false;},
@@ -124,6 +171,38 @@ ShellRoot {
                         && fixture.recipient.transcriptReviewer(reviewCapture)===null
                         && !fixture.recipient.transcriptInserter(reviewCapture,Object.freeze({text:"fake"})),
                         "old desktop callbacks fenced on transfer");
+                    // Settings remain separate from the transferred chat lease.
+                    check(!cherry.preferenceOwner && fixture.recipient.selectSurface("SETTINGS")
+                        && !fixture.recipient.settingsPanel.ready,"settings held without owner");
+                    preferenceEndpoint.cherryPreferenceObservation=fixture.preferenceSnapshot(0,["LOAD"]);
+                    cherry.preferenceOwner=preferenceEndpoint;
+                    check(fixture.recipient.settingsPanel.ready && !fixture.recipient.inputReady
+                        && fixture.recipient.allowedActions.length===0,"settings observed without audio or chat grant");
+                    const unloaded=fixture.recipient.settingsPanel.capture();
+                    check(fixture.recipient.settingsPanel.request(unloaded,"LOAD",null)
+                        && fixture.preferenceLoads===1,"explicit load through desktop");
+                    const before=fixture.recipient.settingsPanel.capture();
+                    cherry.preferenceOwner=null;
+                    check(!fixture.recipient.settingsPanel.ready && !fixture.recipient.settingsObservation
+                        && !fixture.recipient.settingsPanel.request(before,"FORM","BIG"),"owner removal retires settings ticket");
+                    cherry.preferenceOwner=preferenceEndpoint;
+                    const fresh=fixture.recipient.settingsPanel.capture();
+                    check(!!fresh && fresh.observation!==before.observation
+                        && fixture.recipient.settingsPanel.request(fresh,"FORM","BIG")
+                        && fixture.preferenceEdits===1 && fixture.preferenceSaves===0
+                        && fixture.preferenceTrees.MAPLE.reasoning===3,"exact shared edit, no automatic save");
+                    const dirty=fixture.recipient.settingsPanel.capture();
+                    check(fixture.recipient.settingsPanel.request(dirty,"SAVE",null)
+                        && fixture.preferenceSaves===1 && !fixture.recipient.settingsPanel.ready,
+                        "explicit save retires busy observation");
+                    preferenceEndpoint.cherryPreferenceObservation=fixture.preferenceSnapshot(3,["SPOKEN_REPLIES","FORM"]);
+                    check(fixture.recipient.settingsPanel.ready
+                        && !fixture.recipient.settingsPanel.request(fixture.recipient.settingsPanel.capture(),"SPOKEN_REPLIES",true),
+                        "spoken reply persistence remains held");
+                    check(fixture.recipient.selectSurface("CHAT") && !fixture.recipient.settingsObservation
+                        && !cherry.heldPreviewBound && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
+                        "leaving settings retires ticket without touching conversation");
+                    cherry.preferenceOwner=null;
                     check(!cherry.attachHeldPreviewOwner(fixture.owner,"desktop-session",fixture.authorize,true)
                         && fixture.owner.client.verifyLease(fixture.observerSub,fixture.observerLease),
                         "no automatic or stolen rebind");

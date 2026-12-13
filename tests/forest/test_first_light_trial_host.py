@@ -59,6 +59,57 @@ class FirstLightHostTests(unittest.TestCase):
             self.assertEqual(host.phase, "IDLE")
             self.assertEqual(host.close(), "UNKNOWN_HOLD")
 
+    def test_session_owner_retains_canonical_journal_until_explicit_close(self):
+        peer, transport = self.peer([packet("READY", done=True)])
+        host = fl.FirstLightTrialHost(test_transport=transport)
+        self.addCleanup(lambda: None if host._closed else host.close())
+        self.assertIsNone(host._session)
+        op = host.submit(fl.PROMPT)
+        session = host._session
+        db = session.db
+        self.assertIs(host._db, db)
+        self.assertEqual(op.context_ref.session_id, session.session_id)
+        self.assertEqual(list(host.run_internal())[-1].payload["event"], "COMMITTED")
+        self.assertIs(host._session, session)
+        self.assertIs(session.journal.db, db)
+        self.assertEqual(db.execute(
+            "SELECT role,body FROM forest_turns ORDER BY ordinal").fetchall(),
+            [("user", fl.PROMPT), ("assistant", "READY")])
+        self.assertEqual(host.local_outcome(), "COMMITTED_LOCAL")
+        # This extraction must not rearm the single-input trial.
+        with self.assertRaisesRegex(fl.FirstLightRefusal, "TRIAL_ALREADY_USED"):
+            session.begin(fl.PROMPT)
+        self.assertEqual(host.close(), "COMMITTED_LOCAL")
+        self.assertIsNone(host._session)
+        self.assertIsNone(host._db)
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        self.assertEqual(len(peer.observed), 1)
+
+    def test_session_owner_rejects_foreign_thread_mutation(self):
+        host = fl.FirstLightTrialHost(test_transport=lambda **kw: iter(()))
+        self.addCleanup(lambda: None if host._closed else host.close())
+        host.submit(fl.PROMPT)
+        session = host._session
+        refused = []
+
+        def foreign():
+            for action in (session.tick, lambda: session.begin(fl.PROMPT),
+                           session.close):
+                try:
+                    action()
+                except fl.FirstLightRefusal as exc:
+                    refused.append(str(exc))
+
+        thread = threading.Thread(target=foreign)
+        thread.start()
+        thread.join(timeout=2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(refused, ["OWNER_ACTION_UNAVAILABLE"] * 3)
+        self.assertEqual(host._db.execute(
+            "SELECT revision FROM forest_sessions").fetchone(), (1,))
+        self.assertEqual(host.close(), "UNKNOWN_HOLD")
+
     def test_real_owner_requires_explicit_endpoint_and_no_test_transport(self):
         host = fl.RealLocalTrialHost()
         with self.assertRaisesRegex(fl.FirstLightRefusal, "^NATIVE_ADMISSION_HOLD$"):

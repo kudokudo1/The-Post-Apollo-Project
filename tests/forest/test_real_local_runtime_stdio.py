@@ -283,6 +283,65 @@ class RealStdioTests(unittest.TestCase):
             finally:
                 if p.poll() is None: p.kill(); p.wait(timeout=5)
 
+    def test_v2_exact_fields_and_no_mixed_version(self):
+        self.assertEqual(decode(frame(1,"HELLO",{"version":2}),1),
+                         ("HELLO",{"version":2}))
+        for version in (1, True, 3, "2"):
+            with self.assertRaises(Refusal):
+                decode(frame(1,"HELLO",{"version":version}),1)
+        original = dict(epoch=1,model=MODEL,prompt=PROMPT,
+                        expectedRevision=0,previousSettlementRef=None)
+        self.assertEqual(decode(frame(3,"SUBMIT_BEGIN",original),3,protocol=2),
+                         ("SUBMIT_BEGIN",original))
+        for bad in ({**original,"expectedRevision":False},
+                    {**original,"previousSettlementRef":"a"*32},
+                    {**original,"prompt":"different"},
+                    {k:v for k,v in original.items() if k!="expectedRevision"}):
+            with self.assertRaises(Refusal):
+                decode(frame(3,"SUBMIT_BEGIN",bad),3,protocol=2)
+        with self.assertRaises(Refusal):
+            decode(frame(3,"SUBMIT_BEGIN",original),3)
+
+    def test_actual_v2_child_held_and_no_successor(self):
+        from first_light_trial_host import FOLLOWUP_PROMPTS
+        with tempfile.TemporaryDirectory() as home, self.launch(home) as p:
+            seq = 0
+            def command(op, **data):
+                nonlocal seq
+                seq += 1
+                p.stdin.write(frame(seq,op,data));p.stdin.flush()
+                self.assertTrue(select.select([p.stdout],[],[],5)[0])
+                reply = json.loads(p.stdout.readline(100001))
+                self.assertEqual(reply["seq"],seq)
+                return reply["result"]
+            try:
+                hello = command("HELLO",version=2)
+                self.assertEqual(hello["protocol"],2)
+                self.assertEqual(hello["admission"],"HOLD")
+                self.assertIsNone(hello["sessionId"])
+                self.assertIs(hello["nextTurnAllowed"],False)
+                self.assertTrue(command("OBSERVE",epoch=1))
+                self.assertEqual(command("SUBMIT_BEGIN",epoch=1,model=MODEL,
+                    prompt=PROMPT,expectedRevision=0,previousSettlementRef=None),"PENDING")
+                end = time.monotonic()+4
+                while True:
+                    result = command("SUBMIT_POLL")
+                    if result != "PENDING": break
+                    self.assertLess(time.monotonic(),end)
+                    time.sleep(.02)
+                self.assertEqual(result,"HELD")
+                self.assertTrue(command("OBSERVE",epoch=2))
+                self.assertEqual(command("SUBMIT_BEGIN",epoch=2,model=MODEL,
+                    prompt=FOLLOWUP_PROMPTS[0],expectedRevision=2,
+                    previousSettlementRef="a"*32),"REFUSED")
+                self.assertEqual(command("CLOSE"),"UNKNOWN_HOLD")
+                self.assertEqual(p.wait(timeout=5),0)
+                self.assertEqual(p.stdout.read(),b"")
+                self.assertEqual(p.stderr.read(),b"")
+                self.assertEqual(os.listdir(home),[])
+            finally:
+                if p.poll() is None: p.kill();p.wait(timeout=5)
+
     def test_actual_child_identity_is_unique_and_hello_cannot_repeat(self):
         ids = []
         with tempfile.TemporaryDirectory() as home:

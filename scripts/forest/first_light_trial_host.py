@@ -8,6 +8,12 @@ Never connect this candidate to a real provider or unqualified recipient.
 from __future__ import annotations
 
 import hashlib
+import os
+import re
+import select
+import socket
+import struct
+import sys
 import json
 import sqlite3
 import threading
@@ -630,17 +636,179 @@ def _bounded_native_reply(stream):
         stream.close()
 
 
+# Hosted First Light only. A private SOCK_SEQPACKET pair belongs to the
+# trusted root supervisor and its original nonprivileged B2 child.
+# No ambient token, UI flag, caller callback, or generic permission issuer.
+# The supervisor must separately verify actual isolation, Heart's original
+# prefix/watchdog, operator dispatch authority and original recipient.
+# The frame is internal; never log it or forward it to the provider/UI.
+_HOSTED_FRAME = struct.Struct("!4s16s32sQ16s16s")
+_HOSTED_CRED = struct.Struct("=iII")
+_HOSTED_ARM = b"FLA1"
+_HOSTED_POST = b"FLP1"
+_HOSTED_GRANT = b"FLG1"
+
+
+def _hosted_nonce(value, prefix):
+    if type(value) is not str or re.fullmatch(prefix + r"[0-9a-f]{32}", value) is None:
+        raise FirstLightRefusal("HOSTED_ORIGINAL_REFERENCE")
+    return bytes.fromhex(value[len(prefix):])
+
+
+def _hosted_receive(control, deadline_ns, sender):
+    # Linux supplies per-message sender credentials. The creation-time
+    # SO_PEERCRED alone cannot identify a post-fork sender.
+    left = (deadline_ns - time.monotonic_ns()) / 1e9
+    if left <= 0:
+        raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
+    control.settimeout(left)
+    data, ancillary, flags, _ = control.recvmsg(
+        _HOSTED_FRAME.size, socket.CMSG_SPACE(_HOSTED_CRED.size)
+        + socket.CMSG_SPACE(8 * struct.calcsize("i")), socket.MSG_CMSG_CLOEXEC)
+    # Reject and close unexpected descriptor transfers, even on bad frames.
+    credentials = []
+    unexpected = False
+    for level, kind, value in ancillary:
+        if level == socket.SOL_SOCKET and kind == socket.SCM_CREDENTIALS:
+            if len(value) == _HOSTED_CRED.size:
+                credentials.append(_HOSTED_CRED.unpack(value))
+            else:
+                unexpected = True
+        else:
+            unexpected = True
+            if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                size = struct.calcsize("i")
+                for offset in range(0, len(value) - size + 1, size):
+                    os.close(struct.unpack_from("=i", value, offset)[0])
+    if (flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC) or unexpected
+            or credentials != [sender] or len(data) != _HOSTED_FRAME.size
+            or time.monotonic_ns() >= deadline_ns):
+        raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
+    return data
+
+
+class HostedOriginalAdmission:
+    """Consume permission only from the original trusted supervisor.
+
+    The supervisor creates the connected AF_UNIX pair before forking, enables
+    SO_PASSCRED on both ends and retains its own endpoint. The B2 child is
+    nonroot and keeps only its exact endpoint, CLOEXEC; Ollama must never
+    inherit it. The supervisor sends ARM only for the approved original
+    fixed-public trial, then grants the exact POST once after independent
+    current-provider, scope, recipient and resource checks. This class is
+    the client half, not an issuer or proof that those checks occurred.
+    Absent integration, default RealLocalTrialHost remains HOLD.
+    """
+    def __init__(self, *, control, original_token, owner_deadline_ns):
+        if (sys.platform != "linux" or type(control) is not socket.socket
+                or control.family != socket.AF_UNIX
+                or control.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_SEQPACKET
+                or not control.getsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED)
+                or control.get_inheritable()
+                or type(owner_deadline_ns) is not int
+                or not time.monotonic_ns() < owner_deadline_ns <= 2**63 - 1
+                or not 1000 <= os.getuid() == os.geteuid() <= 60000):
+            raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
+        parent = os.getppid()
+        sender = (parent, 0, 0)
+        if parent <= 1 or _HOSTED_CRED.unpack(control.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, _HOSTED_CRED.size)) != sender:
+            raise FirstLightRefusal("HOSTED_ADMISSION_SUPERVISOR_REFUSED")
+        self._control = control
+        self._sender = sender
+        self._thread = threading.current_thread()
+        self._token = _hosted_nonce(original_token, "")
+        self._deadline = owner_deadline_ns
+        self._state = "FRESH"
+        self._digest = None
+
+    def _current(self):
+        if (self._thread is not threading.current_thread()
+                or os.getppid() != self._sender[0]
+                or time.monotonic_ns() >= self._deadline
+                or self._control.fileno() < 0):
+            raise FirstLightRefusal("HOSTED_ADMISSION_ORIGINAL_LOST")
+
+    def _frame(self, marker, operation=b"\0"*16, attempt=b"\0"*16):
+        return _HOSTED_FRAME.pack(marker, self._token, self._digest,
+                                  self._deadline, operation, attempt)
+
+    def arm(self, prepared, owner_deadline_ns):
+        self._current()
+        if (self._state != "FRESH" or owner_deadline_ns != self._deadline
+                or type(prepared) is not PreparedChatRequest
+                or prepared.host != "127.0.0.1" or prepared.port != 11434
+                or prepared.model != MODEL
+                or prepared.body_sha256 != hashlib.sha256(prepared.body).hexdigest()):
+            raise FirstLightRefusal("HOSTED_ADMISSION_REQUEST_REFUSED")
+        self._state = "SPENT"
+        self._digest = bytes.fromhex(prepared.body_sha256)
+        try:
+            if _hosted_receive(self._control, self._deadline, self._sender) != self._frame(_HOSTED_ARM):
+                raise FirstLightRefusal("HOSTED_ADMISSION_ARM_REFUSED")
+            self._current()
+            self._state = "ARMED"
+        except BaseException:
+            self.close()
+            raise
+
+    def require_current(self):
+        self._current()
+        if self._state != "ARMED" or select.select([self._control], [], [], 0)[0]:
+            raise FirstLightRefusal("HOSTED_ADMISSION_NOT_CURRENT")
+
+    def before_post(self, prepared, operation, attempt, deadline_ns):
+        self.require_current()
+        # Spend on entry; no second request even if acknowledgement is lost.
+        self._state = "SPENT"
+        try:
+            if (type(prepared) is not PreparedChatRequest
+                    or prepared.host != "127.0.0.1" or prepared.port != 11434
+                    or prepared.model != MODEL
+                    or hashlib.sha256(prepared.body).digest() != self._digest
+                    or type(operation) is not OperationRef
+                    or type(deadline_ns) is not int or deadline_ns > self._deadline
+                    or deadline_ns <= time.monotonic_ns()):
+                raise FirstLightRefusal("HOSTED_ADMISSION_POST_REFUSED")
+            op = _hosted_nonce(operation.operation_id, "first-light-")
+            attempt_id = _hosted_nonce(attempt, "a_")
+            left = (deadline_ns - time.monotonic_ns()) / 1e9
+            if left <= 0:
+                raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
+            self._control.settimeout(left)
+            request = self._frame(_HOSTED_POST, op, attempt_id)
+            if self._control.send(request) != len(request):
+                raise FirstLightRefusal("HOSTED_ADMISSION_POST_REFUSED")
+            if (_hosted_receive(self._control, deadline_ns, self._sender)
+                    != self._frame(_HOSTED_GRANT, op, attempt_id)):
+                raise FirstLightRefusal("HOSTED_ADMISSION_GRANT_REFUSED")
+            self._current()
+            if time.monotonic_ns() >= deadline_ns:
+                raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
+        finally:
+            # The channel carries no second authorization or model data.
+            self.close()
+
+    def close(self):
+        self._state = "SPENT"
+        self._control.close()
+
+
 class RealLocalTrialHost(_SingleInputTrialHost):
-    """Real B2 path composition, deliberately not executable under HOLD.
+    """Real B2 path; default HOLD, hosted original supervisor channel only.
 
     The endpoint is supplied by the independently reviewed host owner,
     never by the composer; no default shared-service endpoint or injected
     test transport. Fixed first-trial candidates are not approved settings.
-    No UI flag, environment variable, callback or constructor argument can
-    lift the native hold. Future admission must bind original effect custody,
-    current recipient, provider and preventive limits at the POST boundary.
+    No UI flag, environment variable or callback lifts native HOLD. Only
+    the original hosted supervisor channel can provide admission; its actual
+    independent enforcement and authorization remain mandatory.
     """
-    def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None):
+    def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None,
+                 hosted_admission=None):
+        if hosted_admission is not None and type(hosted_admission) is not HostedOriginalAdmission:
+            raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
+        self._hosted_admission = hosted_admission
         self._prepared = None
         self._post_spent = False
         self._owner_lifetime_deadline_ns = owner_lifetime_deadline_ns
@@ -648,9 +816,9 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         super().__init__(transport=self._native_stream, endpoint=endpoint)
 
     def _require_native_admission(self):
-        # H9/H13: the independently enforced one-use native admission
-        # implementation does not exist yet. Do not replace with a bool.
-        raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
+        if self._hosted_admission is None:
+            raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
+        self._hosted_admission.require_current()
 
     def _bind_original_transport_deadline(self):
         """One absolute local time fence, never a native grant.
@@ -695,10 +863,16 @@ class RealLocalTrialHost(_SingleInputTrialHost):
                 max_predict=MAX_PREDICT)
         except ChatRefusal:
             raise FirstLightRefusal("NATIVE_REQUEST_REFUSED") from None
+        if self._hosted_admission is None:
+            raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
+        self._hosted_admission.arm(prepared, self._owner_lifetime_deadline_ns)
         self._require_native_admission()
-        # A future independently approved owner stages exactly once.
-        self._bind_original_transport_deadline()
-        self._prepared = prepared
+        try:
+            self._bind_original_transport_deadline()
+            self._prepared = prepared
+        except BaseException:
+            self._hosted_admission.close()
+            raise
 
     def submit(self, prompt):
         self._owner()
@@ -726,17 +900,19 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         raise FirstLightRefusal("NATIVE_SUCCESSOR_HOLD")
 
     def _before_original_post(self, prepared):
-        # Refusal-only recheck on the owner thread at the actual B2 POST
-        # boundary. This does not create or authenticate an admission.
+        # Original one-use supervisor decision at the actual B2 POST
+        # boundary. Never infer authority from request equality.
         self._owner()
         self._require_native_admission()
         if (self._post_spent or self._prepared is None
                 or prepared != self._prepared):
             raise FirstLightRefusal("ORIGINAL_POST_UNAVAILABLE")
         self._verify_original_reservation()
-        self._check_original_transport_deadline()
-        # Spend before the possible network effect; no retry on exception.
+        deadline = self._check_original_transport_deadline()
+        # Spend before seeking final approval or possible network effect.
         self._post_spent = True
+        self._hosted_admission.before_post(prepared, self._operation,
+                                           self._attempt, deadline)
 
     def _native_stream(self, **options):
         # Never reconstruct the original commitment from the later B3 input.
@@ -753,4 +929,6 @@ class RealLocalTrialHost(_SingleInputTrialHost):
     def close(self):
         result = super().close()
         self._prepared = None
+        if self._hosted_admission is not None:
+            self._hosted_admission.close()
         return result

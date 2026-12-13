@@ -14,6 +14,13 @@ Scope {
     property bool menuOpen: false
     // Held desktop presentation only. No normal dock/startup path selects it.
     property bool heldCompactPreview: false
+    // Read-only mount observations, not a grant or an exposed editor object.
+    readonly property bool heldPreviewMounted: compactPreviewLoader.status === Loader.Ready
+        && !!compactPreviewLoader.item && compactPreviewLoader.item.visible
+    readonly property bool heldPreviewInteractive: !!compactPreviewLoader.item
+        && (compactPreviewLoader.item.inputReady || !!compactPreviewLoader.item.viewLease
+            || compactPreviewLoader.item.allowedActions.length > 0)
+    readonly property bool legacyReaderPresented: legacyReaderBody.visible && legacyReaderBody.enabled
     function selectHeldCompactPreview(enabled) {
         if (typeof enabled !== "boolean" || menuOpen || voiceSession.active
                 || voiceSession.blocked || voiceInput.busy || reviewedTranscript

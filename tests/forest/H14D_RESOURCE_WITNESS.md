@@ -168,3 +168,15 @@ Runtime must immediately stop the original scope on any refusal or loss of
 observation; this function does not signal, schedule, or grant permission.
 Keep original custody even on failure; an empty scope observation does not
 prove original process exit. No changed limits or deadline, no second Reader.
+
+### Failure retirement without restoring resource audit
+If the full original Reader fails (including pressure/counter observation
+loss), its audit remains permanently failed. After independently reaping the
+original direct child, Runtime may call the same retained outer Reader's
+`retirement_empty()` within the original final deadline. It verifies the
+original pinned hierarchy before and after two occupancy reads and reports
+true only if both have populated=0 and pids.current=0. False is not a terminal
+receipt; exceptions mean retirement unknown. Do not reset the Reader latch,
+reopen a replacement, reinterpret the result as a successful audit, or
+claim process identity/escape prevention from occupancy alone. No new
+observer or execution permission. Runtime owns kill, reap and disposal.

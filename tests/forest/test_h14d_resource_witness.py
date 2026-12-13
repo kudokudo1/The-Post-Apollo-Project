@@ -431,6 +431,52 @@ class ReaderPinTests(unittest.TestCase):
 
 
 
+
+    def test_retirement_read_does_not_restore_failed_audit(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        reader.failed = True
+        with patch.object(reader, "_check") as check, \
+             patch.object(witness, "_read", side_effect=[b"populated 0\n"] * 2), \
+             patch.object(witness, "_scalar", side_effect=[0, 0]):
+            self.assertTrue(reader.retirement_empty())
+            self.assertEqual(check.call_count, 2)
+        self.assertTrue(reader.failed)
+        with self.assertRaisesRegex(Hold, "OBSERVATION_LOST"):
+            reader.sample()
+
+    def test_retirement_refuses_nonempty_or_changing_counters(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        for events, tasks in (
+            ([b"populated 1\n"] * 2, [1, 1]),
+            ([b"populated 0\n", b"populated 1\n"], [0, 1]),
+            ([b"populated 0\n"] * 2, [0, 1]),
+        ):
+            with self.subTest(events=events, tasks=tasks), \
+                 patch.object(reader, "_check"), \
+                 patch.object(witness, "_read", side_effect=events), \
+                 patch.object(witness, "_scalar", side_effect=tasks):
+                self.assertFalse(reader.retirement_empty())
+
+    def test_retirement_missing_counter_or_replaced_scope_refuses(self):
+        reader = Reader("/scope", ((1, 10),), leaf=True)
+        reader.fds = (10,)
+        with patch.object(reader, "_check"), \
+             patch.object(witness, "_read", return_value=b""), \
+             patch.object(witness, "_scalar", return_value=0):
+            with self.assertRaisesRegex(Hold, "RETIREMENT_COUNTER_UNKNOWN"):
+                reader.retirement_empty()
+        with patch.object(reader, "_check", side_effect=[None, Hold("SCOPE_CHANGED")]), \
+             patch.object(witness, "_read", return_value=b"populated 0\n"), \
+             patch.object(witness, "_scalar", return_value=0):
+            with self.assertRaisesRegex(Hold, "SCOPE_CHANGED"):
+                reader.retirement_empty()
+        reader.fds = ()
+        with self.assertRaisesRegex(Hold, "RETIREMENT_SCOPE_NOT_ACTIVE"):
+            reader.retirement_empty()
+
+
 class PreventiveSetupTests(unittest.TestCase):
     def test_exact_fixed_writes_before_readback(self):
         with patch.object(witness, "_empty_domain") as empty, \

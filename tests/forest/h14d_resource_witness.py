@@ -168,6 +168,31 @@ class Reader:
             self.failed = True
             raise
 
+    def retirement_empty(self):
+        """Read original occupancy only; never repair a failed resource audit.
+
+        Runtime calls after original direct-child reap and retains custody
+        until independent containment/terminal evidence is established.
+        Both reads must see no descendants/tasks on the same pinned scope.
+        A false result means empty not established, not a terminal receipt.
+        Exceptions leave retirement unknown. No permission or audit sample.
+        """
+        require(self.leaf and bool(self.fds), "RETIREMENT_SCOPE_NOT_ACTIVE")
+        self._check()
+        fd = self.fds[-1]
+
+        def occupancy():
+            populated, = I5._table(_read(fd, "cgroup.events"), (b"populated",))
+            tasks = _scalar(fd, "pids.current")
+            require(type(populated) is int and populated in (0, 1)
+                    and _number(tasks), "RETIREMENT_COUNTER_UNKNOWN")
+            return populated, tasks
+
+        first = occupancy()
+        second = occupancy()
+        self._check()
+        return first == second == (0, 0)
+
     def _sample(self):
         self._check()
         start = time.monotonic_ns()

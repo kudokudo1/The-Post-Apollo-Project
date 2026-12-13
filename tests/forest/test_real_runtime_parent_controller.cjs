@@ -9,7 +9,7 @@ function fixture(autoHello=true){
     c.start(0);
     function reply(result){const raw=JSON.stringify({seq:sent.at(-1).seq,result})+"\n";return c.receive(raw);}
     if(autoHello){assert.equal(sent.at(-1).op,"HELLO");assert.equal(reply(hello),true);}
-    function tick(){return c.tick(t+=25);}
+    function tick(ms=25){return c.tick(t+=ms);}
     function begin(){assert.equal(c.observe(1),"PENDING");assert.equal(reply(true),true);assert.equal(c.submit("model","draft",1),"PENDING");assert.equal(reply("PENDING"),true);}
     return {c,sent,events,reply,tick,begin,retired:()=>retired};
 }
@@ -29,7 +29,7 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
 {
     const f=fixture();f.begin();assert.equal(f.c.cancelPending(1),"PENDING");f.tick();
     assert.equal(f.sent.at(-1).op,"SUBMIT_CANCEL");f.reply("CANCEL_REQUESTED");
-    f.tick();f.reply("PENDING");f.tick();f.reply("UNKNOWN_HOLD");
+    f.tick();f.reply("PENDING");f.tick(500);f.reply("UNKNOWN_HOLD");
     assert.equal(f.c.exit(0,true),true);
     assert.equal(f.events.some(e=>e[2]?.accepted),false);
     assert.equal(f.c.retirement().submission,"UNKNOWN_HOLD");
@@ -153,4 +153,66 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     assert.equal(f.c.retirement().correlation,corr);
     assert.equal(f.c.retirement().nextTurnAllowed,false);
 }
-console.log("17 Runtime parent controller cases PASS");
+{
+    const f=fixture();f.begin();f.tick();f.reply("PENDING");
+    const first=f.sent.length;
+    for(let i=0;i<19;i++)f.tick();
+    assert.equal(f.sent.length,first);
+    f.tick();assert.equal(f.sent.at(-1).op,"SUBMIT_POLL");
+    f.reply("PENDING");
+    const second=f.sent.length;
+    assert.equal(f.c.cancelPending(1),"PENDING");
+    f.tick();assert.equal(f.sent.length,second+1);
+    assert.equal(f.sent.at(-1).op,"SUBMIT_CANCEL");
+    f.reply("CANCEL_REQUESTED");f.tick();
+    assert.equal(f.sent.at(-1).op,"SUBMIT_POLL");
+    f.reply("UNKNOWN_HOLD");assert.equal(f.c.exit(0,true),true);
+}
+{
+    const f=fixture();f.begin();f.tick();f.reply(accepted);
+    const corr=f.events.at(-1)[2].correlation;
+    f.c.attach(corr);f.reply(true);f.tick();f.reply("PENDING");
+    f.tick();f.reply("PENDING");
+    const first=f.sent.length;
+    // 150 seconds of responsive PENDING acknowledgements; no lifetime renewal.
+    for(let j=0;j<300;j++){
+        for(let i=0;i<19;i++)f.tick();
+        assert.equal(f.sent.length,first+j);
+        f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");
+        assert.equal(f.reply("PENDING"),true);
+    }
+    assert.equal(f.retired(),0);assert.ok(f.sent.length>256);
+    assert.equal(f.c.stop(corr),"PENDING");f.tick();
+    assert.equal(f.sent.at(-1).op,"STOP");f.reply(true);
+    f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");f.reply("DONE");
+    f.tick();assert.equal(f.sent.at(-1).op,"TAKE");
+    f.reply({epoch:1,correlation:{token:corr.token},snapshot:{sequence:1,status:"UNKNOWN_HOLD",text:"",local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}});
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("ABORTED_LOCAL");
+    assert.equal(f.c.exit(0,true),true);
+}
+{
+    const f=fixture();f.begin();f.tick();f.reply("PENDING");
+    for(let i=0;i<100;i++){f.tick(500);f.reply("PENDING");}
+    assert.equal(f.c.tick(180000),false);assert.equal(f.retired(),1);
+}
+{
+    for(const action of ["withdraw","observe"]){
+        const f=fixture();f.begin();f.tick();f.reply(accepted);
+        const corr=f.events.at(-1)[2].correlation;
+        f.c.attach(corr);f.reply(true);f.tick();f.reply("PENDING");
+        f.tick();f.reply("PENDING");
+        assert.equal(f.c.withdraw({token:corr.token}),false);
+        assert.equal(action==="withdraw"?f.c.withdraw(corr):f.c.observe(null),"PENDING");
+        // Bypass pending-poll pacing for explicit original withdrawal.
+        f.tick();assert.equal(f.sent.at(-1).op,"STOP");f.reply(true);
+        f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");f.reply("DONE");
+        f.tick();assert.equal(f.sent.at(-1).op,"WITHDRAW");f.reply(true);
+        f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("ABORTED_LOCAL");
+        assert.equal(f.c.exit(0,true),true);
+        assert.equal(f.c.retirement().correlation,corr);
+        assert.equal(f.c.retirement().nextTurnAllowed,false);
+        assert.equal(f.events.some(e=>e[0]==="snapshotReceived"),false);
+        assert.equal(f.sent.filter(x=>x.op==="STOP").length,1);
+    }
+}
+console.log("22 Runtime parent controller cases PASS");

@@ -169,6 +169,11 @@ class RealStdioTests(unittest.TestCase):
                 self.assertIsNone(command("TAKE",correlation=corr))
                 self.assertFalse(command("STOP",correlation=corr))
                 self.assertTrue(command("OBSERVE",epoch=2))
+                # Verify actual child and parent use the same expanded,
+                # finite action budget. No additional submission or provider.
+                for _ in range(300):
+                    self.assertTrue(command("OBSERVE",epoch=2))
+                self.assertGreater(seq,256)
                 self.assertEqual(command("CLOSE"),"UNKNOWN_HOLD")
                 self.assertEqual(p.wait(timeout=5),0)
                 self.assertEqual(p.stdout.read(),b"")

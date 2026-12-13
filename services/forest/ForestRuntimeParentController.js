@@ -1,7 +1,11 @@
 // Real Runtime stdio parent controller. One child, one original submission.
 // Transport owner supplies write/retire and monotonic tick. No admission grant.
 function createController(io, events) {
-    const INPUT=32768, OUTPUT=100000, TOTAL=512000;
+    const INPUT=32768, OUTPUT=100000, TOTAL=512000, ACTIONS=1024;
+    // Slow native work must not spend the entire wire budget at the UI tick rate.
+    // Initial poll remains immediate; repeated PENDING polls are paced.
+    const PENDING_POLL_MS=500;
+    let pollAfter=0;
     let seq=0, bytes=0, partial="", pending=null, now=0, started=0;
     let phase="NEW", epoch=null, lastEpoch=0, corr=null, cancelled=false;
     let attached=false, stepping=false, stopWanted=false, withdrawing=false;
@@ -26,7 +30,7 @@ function createController(io, events) {
         return false;
     }
     function send(op,data){
-        if(failed||expectedExit||pending||seq>=256)return fail();
+        if(failed||expectedExit||pending||seq>=ACTIONS)return fail();
         let raw=JSON.stringify({seq:seq+1,op,data}).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))+"\n";
         if(raw.length>INPUT||bytes+raw.length>TOTAL)return fail();
         seq++;bytes+=raw.length;pending={op,seq,at:now};
@@ -80,12 +84,13 @@ function createController(io, events) {
             phase=r?(ending?"CLOSE":"READY"):"HOLD";
             if(!ending)emit("observed",epoch,r);if(!r)return fail();break;
         case "SUBMIT_BEGIN":
-            if(r!=="PENDING")return fail();phase="SUBMIT";break;
+            if(r!=="PENDING")return fail();phase="SUBMIT";pollAfter=now;break;
         case "SUBMIT_CANCEL":
             if(r!=="CANCEL_REQUESTED"&&r!=="REFUSED")return fail();
-            emit("cancellationFinished",epoch,r);if(r!=="CANCEL_REQUESTED")return fail();break;
+            emit("cancellationFinished",epoch,r);if(r!=="CANCEL_REQUESTED")return fail();
+            pollAfter=now;break;
         case "SUBMIT_POLL":
-            if(r==="PENDING")break;
+            if(r==="PENDING"){pollAfter=now+PENDING_POLL_MS;break;}
             if(cancelSent){
                 if(r!=="UNKNOWN_HOLD")return fail();
                 submission="UNKNOWN_HOLD";
@@ -107,9 +112,9 @@ function createController(io, events) {
             if(!r)withdrawing=true;
             break;
         case "STEP_BEGIN":
-            if(r!=="PENDING")return fail();stepping=true;break;
+            if(r!=="PENDING")return fail();stepping=true;pollAfter=now;break;
         case "STEP_POLL":
-            if(r==="PENDING")break;
+            if(r==="PENDING"){pollAfter=now+PENDING_POLL_MS;break;}
             if(r!=="DONE")return fail();stepping=false;phase="TAKE";break;
         case "TAKE":
             if(r!==null){
@@ -123,7 +128,7 @@ function createController(io, events) {
             phase="ACTIVE";break;
         case "STOP":
             if(typeof r!=="boolean")return fail();
-            emit("stopFinished",epoch,corr,r);break;
+            emit("stopFinished",epoch,corr,r);pollAfter=now;break;
         case "WITHDRAW":
             if(r!==true)return fail();attached=false;phase="CLOSE";break;
         case "CLOSE":
@@ -165,18 +170,24 @@ function createController(io, events) {
         if(expectedExit||pending||receiving)return true;
         if(phase==="SUBMIT"){
             if(cancelled&&!cancelSent){cancelSent=true;return send("SUBMIT_CANCEL",{epoch});}
-            return send("SUBMIT_POLL",{});
+            return now>=pollAfter?send("SUBMIT_POLL",{}):true;
         }
-        // END must send original STOP before waiting for a blocked STEP.
-        if(ending&&stopWanted&&!stopSent&&attached&&phase!=="CLOSE"){
+        // Explicit withdrawal and END must send original STOP before
+        // waiting for a blocked STEP. View-only detachment belongs to the
+        // shared conversation owner and must not call withdrawal.
+        if((ending||withdrawing)&&!stopSent&&attached&&phase!=="CLOSE"){
+            stopWanted=true;
             stopSent=true;return send("STOP",{correlation:corr});
         }
         if(withdrawing&&corr&&phase!=="CLOSE"){
-            if(stepping)return send("STEP_POLL",{});
+            if(stepping)return now>=pollAfter?send("STEP_POLL",{}):true;
             return send("WITHDRAW",{correlation:corr});
         }
         if(stopWanted&&!stopSent&&attached){stopSent=true;return send("STOP",{correlation:corr});}
-        if(phase==="ACTIVE")return send(stepping?"STEP_POLL":"STEP_BEGIN",{});
+        if(phase==="ACTIVE"){
+            if(stepping&&now<pollAfter)return true;
+            return send(stepping?"STEP_POLL":"STEP_BEGIN",{});
+        }
         if(phase==="TAKE")return send("TAKE",{correlation:corr});
         if(phase==="CLOSE")return send("CLOSE",{});
         return true;
@@ -186,7 +197,7 @@ function createController(io, events) {
             if(ending)return "PENDING";
             if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
             if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
-            else if(corr)withdrawing=true;
+            else if(corr){withdrawing=true;stopWanted=true;}
             else if(phase!=="NEW"&&!expectedExit)fail();
             return "PENDING";
         }
@@ -206,7 +217,7 @@ function createController(io, events) {
         cancelled=true;return "PENDING";
     }
     function stop(c){if(!corr||c!==corr||!attached||stopWanted||failed||expectedExit)return false;stopWanted=true;return "PENDING";}
-    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;return "PENDING";}
+    function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;stopWanted=true;return "PENDING";}
     function end(){
         if(failed)return false;
         if(ending||phase==="REAPED"||phase==="EXIT"||phase==="CLOSE")return true;

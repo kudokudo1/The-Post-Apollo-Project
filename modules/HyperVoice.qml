@@ -772,7 +772,10 @@ Scope {
             // Use the same managed Component slot as the full Forest WORK
             // button; keep a single loaded action row with a narrow fallback.
             property bool workshopOpen: false
-            readonly property bool previewActionsInChrome: root.heldCompactPreview && width >= 420
+            property bool diagnosticsOpen: false
+            onWorkshopOpenChanged: if (workshopOpen) diagnosticsOpen = false
+            onDiagnosticsOpenChanged: if (diagnosticsOpen) workshopOpen = false
+            readonly property bool previewActionsInChrome: root.heldCompactPreview && width >= 470
             managedHeaderTitleReserve: previewActionsInChrome ? 64 : 0
             managedHeaderExtras: previewActionsInChrome ? previewActions : null
             widgetName: "CHERRY"
@@ -820,6 +823,13 @@ Scope {
                         workshopOpen: panel.workshopOpen
                         onWorkshopToggleRequested: panel.workshopOpen = !panel.workshopOpen
                     }
+                    DiagnosticsDockButton {
+                        objectName: "cherryHeaderDiagnostics"
+                        anchors.verticalCenter: parent.verticalCenter
+                        available: root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
+                        diagnosticsOpen: panel.diagnosticsOpen
+                        onToggleRequested: if (available) panel.diagnosticsOpen = !panel.diagnosticsOpen
+                    }
                     ActionButton {
                         objectName: "cherryExitPreview"
                         width: 116
@@ -835,8 +845,8 @@ Scope {
             }
             Connections {
                 target: root
-                function onMenuOpenChanged() { if (!root.menuOpen) panel.workshopOpen = false; }
-                function onHeldCompactPreviewChanged() { if (!root.heldCompactPreview) panel.workshopOpen = false; }
+                function onMenuOpenChanged() { if (!root.menuOpen) { panel.workshopOpen = false; panel.diagnosticsOpen = false; } }
+                function onHeldCompactPreviewChanged() { if (!root.heldCompactPreview) { panel.workshopOpen = false; panel.diagnosticsOpen = false; } }
             }
             Item {
                 id: cherryBody
@@ -860,7 +870,7 @@ Scope {
                         height: parent.height
                     }
                     GohuText {
-                        width: Math.max(0, parent.width - (panel.previewActionsInChrome ? 0 : 182))
+                        width: Math.max(0, parent.width - (panel.previewActionsInChrome ? 0 : 226))
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
                         text: "HELD // TEMPORARY DRAFTS"
@@ -924,6 +934,20 @@ Scope {
                             }
                         }
                     }
+                }
+                ForestWidgets.ForestDiagnosticsMenu {
+                    objectName: "cherryDiagnosticsPopup"
+                    visible: root.menuOpen && root.heldCompactPreview && panel.diagnosticsOpen
+                    z: 40
+                    anchors.top: previewHeader.bottom
+                    anchors.topMargin: 6
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    width: Math.min(390, parent.width)
+                    // No model identity inferred from an unrelated Forest selection.
+                    selectedModelName: ""
+                    checkEnabled: root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
+                    onCloseRequested: panel.diagnosticsOpen = false
                 }
                 ForestWidgets.ForestWorkshopMenu {
                     objectName: "cherryWorkshopPopup"

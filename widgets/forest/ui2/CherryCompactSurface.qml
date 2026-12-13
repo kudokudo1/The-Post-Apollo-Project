@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../../../components" as Shared
+import "CherryInputDraft.js" as Draft
 
 // Held presentation candidate. The mounting owner must authenticate each
 // gesture, resolve attachments and provide actual audio/transport custody.
@@ -19,13 +21,110 @@ Item {
     property var allowedActions: []
     signal gestureRequested(var lease, string surface, string action, string text, double revision)
     signal surfaceRequested(string surface)
+    signal surfaceLeaving(var lease, string surface)
+    readonly property int draftLimit: 4096
+    property string inputNotice: ""
+    signal filesRequested(var lease, string surface, var urls, double revision)
+    property var pickerCapture: null
+    // Unresolved selection metadata only, never file bytes or transport grants.
+    property var chatAttachments: []
+    property var voiceAttachments: []
+    property double attachmentSerial: 0
+    readonly property var visibleAttachments: surface==="CHAT"?chatAttachments:
+        surface==="VOICE"?voiceAttachments:[]
+    signal attachmentRemoved(var lease, string surface, double id)
+    function clearAttachmentSelections() {
+        chatAttachments=[];voiceAttachments=[];
+    }
+    function removeAttachment(id,capturedLease,capturedSurface) {
+        if(!inputReady||!viewLease||capturedLease!==viewLease||
+            capturedSurface!==surface||["CHAT","VOICE"].indexOf(surface)<0)return false;
+        const current=visibleAttachments;
+        if(!current.some(row=>row.id===id))return false;
+        const next=current.filter(row=>row.id!==id);
+        if(surface==="CHAT")chatAttachments=next;else voiceAttachments=next;
+        attachmentRemoved(viewLease,surface,id);return true;
+    }
+    function cancelPicker() {
+        pickerCapture=null;
+        if(picker.visible)picker.close();
+    }
+    onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
+    onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
+    onSurfaceChanged: cancelPicker()
+    onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();}
+    function chooseFiles(capturedLease,capturedSurface) {
+        if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
+            allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
+        const capture=captureInput(editor.selectionStart,editor.selectionEnd);
+        if(!capture)return false;
+        pickerCapture=capture;
+        picker.open();return true;
+    }
+    function acceptFileSelection(capture,urls) {
+        if(!capture||capture!==pickerCapture)return false;
+        pickerCapture=null;
+        return requestFiles(urls,capture);
+    }
+    FileDialog {
+        id:picker
+        title:"CHERRY // SELECT LOCAL FILES"
+        fileMode:FileDialog.OpenFiles
+        onAccepted: {
+            const capture=root.pickerCapture;
+            if(!root.acceptFileSelection(capture,Array.from(selectedFiles)))
+                root.inputNotice="FILE SELECTION REFUSED";
+        }
+        onRejected: root.pickerCapture=null
+    }
     function selectSurface(next) {
         if(surfaces.indexOf(next)<0 || next===surface)return false;
+        surfaceLeaving(viewLease,surface);
         surface=next;surfaceRequested(next);return true;
     }
     function edit(text) {
-        if(surface==="CHAT"){chatDraft=text;chatRevision++;}
-        else if(surface==="VOICE"){voiceDraft=text;voiceRevision++;}
+        if(!Draft.bounded(text,draftLimit)){inputNotice="TEXT LIMIT // INPUT NOT APPLIED";return false;}
+        if(surface==="CHAT"){if(chatDraft!==text){chatDraft=text;chatRevision++;}}
+        else if(surface==="VOICE"){if(voiceDraft!==text){voiceDraft=text;voiceRevision++;}}
+        else return false;
+        inputNotice="";return true;
+    }
+    function currentRevision(){return surface==="CHAT"?chatRevision:voiceRevision;}
+    function currentText(){return surface==="CHAT"?chatDraft:voiceDraft;}
+    function captureInput(from,to) {
+        if(!inputReady||!viewLease||["CHAT","VOICE"].indexOf(surface)<0)return null;
+        return Object.freeze({lease:viewLease,surface:surface,revision:currentRevision(),
+            source:currentText(),from:from,to:to});
+    }
+    function applyInput(capture,text) {
+        if(!capture||!inputReady||!viewLease||capture.lease!==viewLease||
+            capture.surface!==surface||capture.revision!==currentRevision())return false;
+        const result=Draft.insert(currentText(),capture.source,capture.from,capture.to,text,draftLimit);
+        if(result===null){inputNotice="TEXT INPUT REFUSED";return false;}
+        return edit(result);
+    }
+    function requestFiles(urls,capture) {
+        if(!capture||!inputReady||!viewLease||capture.lease!==viewLease||
+            capture.surface!==surface||capture.revision!==currentRevision()||
+            capture.source!==currentText()||allowedActions.indexOf("ATTACH")<0||
+            !Array.isArray(urls)||!urls.length||urls.length>8)return false;
+        const exact=urls.map(u=>String(u));
+        if(!exact.every(u=>u.indexOf("file:///")===0&&Draft.bounded(u,4096)))return false;
+        const next=visibleAttachments.slice();
+        if(new Set(exact).size!==exact.length||exact.some(u=>next.some(row=>row.url===u))||
+            next.length+exact.length>8||!Number.isSafeInteger(attachmentSerial+exact.length))return false;
+        for(const url of exact) {
+            let label=url.slice(url.lastIndexOf("/")+1);
+            try{label=decodeURIComponent(label);}catch(_){return false;}
+            if(!label||!Draft.bounded(label,1024)||/[\x00-\x1f\x7f]/.test(label))return false;
+            next.push(Object.freeze({id:attachmentSerial+next.length-visibleAttachments.length+1,
+                url:url,label:label}));
+        }
+        attachmentSerial+=exact.length;
+        if(surface==="CHAT")chatAttachments=next;else voiceAttachments=next;
+        // Selection metadata remains unresolved. The host must independently
+        // authenticate file identity, content authority and any future dispatch.
+        filesRequested(viewLease,surface,exact,currentRevision());return true;
     }
     function request(action, capturedLease, capturedSurface) {
         if(!inputReady || !viewLease || capturedLease!==viewLease || capturedSurface!==surface
@@ -34,6 +133,7 @@ Item {
         const permitted=surface==="CHAT"?common.concat(["SEND","TALK","STOP_REPLY","SPEAK_REPLY"])
             :surface==="VOICE"?common.concat(["READ","COPY"]):[];
         if(permitted.indexOf(action)<0)return false;
+        if(action==="ATTACH")return chooseFiles(capturedLease,capturedSurface);
         gestureRequested(capturedLease,surface,action,surface==="CHAT"?chatDraft:voiceDraft,
             surface==="CHAT"?chatRevision:voiceRevision);
         return true;
@@ -91,11 +191,63 @@ Item {
                     anchors.fill:parent
                     anchors.margins:6
                     color:Shared.Colors.white
+                    textFormat:TextEdit.PlainText
                     wrapMode:TextEdit.Wrap
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
                     onTextChanged: {
-                        if(root.surface==="CHAT" && text!==root.chatDraft)root.edit(text);
-                        else if(root.surface==="VOICE" && text!==root.voiceDraft)root.edit(text);
+                        if((root.surface==="CHAT"||root.surface==="VOICE")&&text!==root.currentText()){
+                            if(!root.edit(text))text=root.currentText();
+                        }
+                    }
+                }
+                DropArea {
+                    anchors.fill:parent
+                    enabled:root.inputReady&&!!root.viewLease
+                    onDropped:drop=>{
+                        const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                        let accepted=false;
+                        if(drop.hasUrls)accepted=root.requestFiles(Array.from(drop.urls),capture);
+                        else if(drop.hasText)accepted=root.applyInput(capture,drop.text);
+                        if(accepted)drop.acceptProposedAction();
+                        else root.inputNotice="DROP REFUSED";
+                    }
+                }
+            }
+            Shared.GohuText {
+                Layout.fillWidth:true
+                visible:root.inputNotice!==""
+                text:root.inputNotice
+                color:Shared.Colors.orange
+                wrapMode:Text.WordWrap
+            }
+            ColumnLayout {
+                Layout.fillWidth:true
+                visible:root.visibleAttachments.length>0
+                spacing:2
+                Repeater {
+                    model:root.visibleAttachments
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth:true
+                        Shared.GohuText {
+                            Layout.fillWidth:true
+                            text:modelData.label+" // NOT LOADED"
+                            color:Shared.Colors.orange
+                            elide:Text.ElideRight
+                        }
+                        Shared.ActionButton {
+                            property var capturedLease:null
+                            property string capturedSurface:""
+                            Layout.preferredWidth:64
+                            Layout.preferredHeight:28
+                            label:"REMOVE"
+                            accentColor:Shared.Colors.red
+                            available:root.inputReady&&!!root.viewLease
+                            onPressStateChanged:pressed=>{
+                                if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
+                            }
+                            onLeftClicked:root.removeAttachment(modelData.id,capturedLease,capturedSurface)
+                        }
                     }
                 }
             }

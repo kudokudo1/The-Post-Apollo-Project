@@ -134,7 +134,41 @@ ShellRoot {
         cherry.selectSurface("CHAT");
         test.check(cherry.chatDraft==="conversation draft"&&cherry.voiceDraft==="exact supplied text",
             "independent drafts preserved on mode switch");
+        let files=[];
+        cherry.filesRequested.connect(function(l,m,u,r){files.push([m,u,r]);});
+        const cap=cherry.captureInput(0,0);
+        test.check(cherry.applyInput(cap,"prefix ")&&cherry.chatDraft==="prefix conversation draft","exact shared input insert");
+        test.check(!cherry.applyInput(cap,"late"),"stale input revision refused");
+        const fresh=cherry.captureInput(0,0);
+        test.check(cherry.requestFiles(["file:///tmp/fixture.svg"],fresh)&&files.length===1,"local file intent only");
+        test.check(!cherry.requestFiles(["https://example.invalid/a"],fresh),"remote file intent refused");
+        // Selection callback uses same capture contract as drop. No desktop
+        // picker invocation in this isolated hosted test.
+        cherry.pickerCapture=fresh;
+        test.check(cherry.acceptFileSelection(fresh,["file:///tmp/fixture.txt"])&&files.length===2,
+            "explicit file selection emits local intent once");
+        test.check(!cherry.acceptFileSelection(fresh,["file:///tmp/fixture.txt"]),
+            "duplicate selection refused");
+        test.check(cherry.visibleAttachments.length===2&&cherry.visibleAttachments[0].label==="fixture.svg",
+            "unresolved selection labels displayed");
+        test.check(!cherry.requestFiles(["file:///tmp/fixture.svg"],fresh),"duplicate selection refused");
+        const removed=cherry.visibleAttachments[0].id;
+        test.check(cherry.removeAttachment(removed,token,"CHAT")&&!cherry.removeAttachment(removed,token,"CHAT"),
+            "one exact attachment removal");
+        cherry.pickerCapture=fresh;
+        cherry.selectSurface("VOICE");
+        test.check(cherry.visibleAttachments.length===0,"VOICE has separate attachment selection");
+        test.check(!cherry.applyInput(fresh,"foreign"),"stale surface insert refused");
+        test.check(!cherry.acceptFileSelection(fresh,["file:///tmp/late.txt"]),"surface change retires picker selection");
+        const voice=cherry.captureInput(0,5);
+        test.check(cherry.applyInput(voice,"verbatim")&&cherry.voiceDraft==="verbatim supplied text","VOICE exact editable insertion");
+        test.check(!cherry.edit("x".repeat(4097)),"bounded input refused");
+        test.check(actions.length===2,"input operations never dispatch");
+        cherry.selectSurface("CHAT");
+        test.check(cherry.visibleAttachments.length===1&&cherry.visibleAttachments[0].label==="fixture.txt",
+            "CHAT selection retained on surface switch");
         cherry.inputReady=false;cherry.viewLease=null;
+        test.check(cherry.visibleAttachments.length===0,"lost lease clears unresolved selections");
         test.check(!cherry.request("SEND",token,"CHAT"),"held controls refuse");
         if(!test.failed)console.info("FOREST_CHERRY_SURFACE_PASS");
     }

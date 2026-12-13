@@ -127,13 +127,16 @@ ShellRoot {
                 const correlation=Object.freeze({token:"detach-original"});
                 session.forestEvent({type:"TURN_ACCEPTED",token:original.token,session:original.session,tree:original.tree,correlation:correlation});
                 const beforeReads=player.reads;
+                check(!session.forestEvent({type:"TURN_ACCEPTED",token:original.token,session:original.session,tree:original.tree,correlation:correlation}),"duplicate accepted receipt not acknowledged");
+                check(!session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:{token:"detach-original"},settled:true,outcome:"COMMITTED",text:"copied correlation"}),"copied original correlation not acknowledged");
+                check(!session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,settled:false,outcome:"COMMITTED",text:"unsettled"}),"unsettled original not acknowledged");
                 check(session.detachAudio() && session.detaching && cancels===beforeDetachCancels,"original turn retained");
                 check(!session.start("forest","cherry",true),"no replacement before settlement");
                 session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,
                     settled:false,outcome:"COMMITTED",text:"provisional",nextTurnAllowed:true});
                 check(session.active && player.reads===beforeReads,"unsettled held");
-                session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,
-                    settled:true,outcome:"COMMITTED",text:"response",nextTurnAllowed:true});
+                check(session.forestEvent({type:"TURN_RESULT",token:original.token,session:original.session,tree:original.tree,correlation:correlation,
+                    settled:true,outcome:"COMMITTED",text:"response",nextTurnAllowed:true}),"exact settled original acknowledged");
                 check(!session.active && !input.busy && player.reads===beforeReads && cancels===beforeDetachCancels,"settled without speech or restart");
                 check(session.start("forest","cherry",true),"detach playback start");
                 transcript(); committed(true);

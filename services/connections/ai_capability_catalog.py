@@ -4,6 +4,7 @@ No owner invocation, storage, transport, credential handling or grant issuance.
 The input is untrusted JSON bytes. Shape validity never implies permission.
 Only the local operator/control-plane candidate may inspect catalog metadata.
 """
+import hashlib
 import json
 import re
 
@@ -140,3 +141,47 @@ def decide(raw):
     """
     inspect_request(raw)
     return {"contract": CONTRACT, "allowed": False, "status": "REFUSED"}
+
+
+NOTE_RELEASE_INTENT = "pa.ai-note-release-intent.v0"
+_NOTE_FIELDS = ("id", "title", "revision", "body")
+
+
+def inspect_note_release_intent(raw):
+    """Return a local correlation digest or None; NEVER consent or a permit.
+
+    Input is untrusted review intent. The digest covers normalized scope, not
+    an original protected operation ID, currentness, authenticity or authority.
+    No owner invocation, persisted state, signature, transport or disclosure.
+    """
+    if type(raw) is not bytes or not 0 < len(raw) <= MAX_FRAME:
+        return None
+    try:
+        source = raw.decode("utf-8", errors="strict")
+        if not _bounded_nesting(source):
+            return None
+        req = json.loads(source, object_pairs_hook=_pairs, parse_constant=_constant)
+        if type(req) is not dict or set(req) != {
+            "contract", "capability", "arguments", "sourceHash", "fields", "seconds",
+            "uses", "requestedAdapter", "purpose", "audience"
+        }:
+            return None
+        if (req["contract"] != NOTE_RELEASE_INTENT or req["capability"] != "notes.read"
+                or req["requestedAdapter"] != "claude-code" or req["purpose"] != "note-retrieval"
+                or req["audience"] != "unverified" or type(req["uses"]) is not int or req["uses"] != 1
+                or type(req["seconds"]) is not int or req["seconds"] not in (30, 60, 120)
+                or type(req["sourceHash"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", req["sourceHash"])):
+            return None
+        fields = req["fields"]
+        if (type(fields) is not list or not 1 <= len(fields) <= 4
+                or any(type(f) is not str or f not in _NOTE_FIELDS for f in fields)
+                or fields != [f for f in _NOTE_FIELDS if f in fields]):
+            return None
+        operation = {"contract": CONTRACT, "capability": req["capability"], "arguments": req["arguments"]}
+        if inspect_request(json.dumps(operation, ensure_ascii=True).encode("ascii")) != "VALID_SHAPE":
+            return None
+        canonical = json.dumps(req, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+        return {"intentDigest": hashlib.sha256(canonical).hexdigest(), "allowed": False,
+                "status": "RECIPIENT_AND_CONSENT_UNVERIFIED_HOLD"}
+    except (ValueError, UnicodeError, RecursionError, TypeError, OverflowError):
+        return None

@@ -90,3 +90,28 @@ function savedReview(draft, selection, selectedId) {
         operation:"notes.read",fields:value.fields.slice(),seconds:value.seconds,
         uses:1,grantsEnabled:false,externalReleaseEnabled:false};
 }
+
+
+// Metadata for a prospective protected consent request; never an approval.
+// No private title/body or caller-asserted identity is carried in this wire.
+function releaseIntent(review) {
+    if (!review || Object.keys(review).sort().join(",") !==
+            "audience,externalReleaseEnabled,fields,grantsEnabled,note,operation,purpose,recipient,reviewOnly,revision,seconds,sourceHash,title,uses"
+            || review.reviewOnly !== true || review.grantsEnabled !== false
+            || review.externalReleaseEnabled !== false || review.uses !== 1
+            || review.recipient !== "CLAUDE CODE // UNVERIFIED"
+            || review.audience !== "UNVERIFIED"
+            || review.purpose !== "PROPOSED NOTE RETRIEVAL"
+            || review.operation !== "notes.read"
+            || typeof review.note !== "string" || !/^n[1-9][0-9]{0,9}$/.test(review.note)
+            || Number(review.note.slice(1)) > 1000000000
+            || !Number.isInteger(review.revision) || review.revision < 1 || review.revision > 1000000000
+            || typeof review.sourceHash !== "string" || !/^[0-9a-f]{64}$/.test(review.sourceHash)
+            || !canonical({noteSelected:true,fields:review.fields,seconds:review.seconds})
+            || review.fields.length === 0)
+        return null;
+    return {contract:"pa.ai-note-release-intent.v0", capability:"notes.read",
+        arguments:{note:review.note,revision:review.revision},sourceHash:review.sourceHash,
+        fields:review.fields.slice(),seconds:review.seconds,uses:1,
+        requestedAdapter:"claude-code",purpose:"note-retrieval",audience:"unverified"};
+}

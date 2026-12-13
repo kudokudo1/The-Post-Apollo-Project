@@ -41,10 +41,11 @@ ShellRoot {
         property bool workerOutstanding: false
         property bool retirementUnknown: false
         property int reads: 0
+        property string lastRead: ""
         signal speechCompleted()
         signal speechFailed(string reason)
         signal speechRetired(bool clean)
-        function speak(text) { reads++; busy=true; warm=false; workerOutstanding=true; return true; }
+        function speak(text) { lastRead=text; reads++; busy=true; warm=false; workerOutstanding=true; return true; }
         function endSession() { busy=true; warm=false; return true; }
         function retire() { busy=false; warm=false; workerOutstanding=false; speechRetired(true); }
     }
@@ -154,6 +155,46 @@ ShellRoot {
                 check(coordinator.occupied,"wait player");
                 player.retire();
                 check(!coordinator.occupied && player.reads===1 && submits===1,"all retired");
+                // The revised UI uses CHAT / VOICE, not three navigation modes.
+                const leaseD=Object.freeze({id:"D"});
+                currentLease=leaseD; currentMode="TRANSCRIBE";
+                function routeSurface(surface,action,text,authorized) {
+                    return coordinator.routeSurface(originalOwner,leaseD,"fixture-session",surface,action,text,authorized);
+                }
+                check(!routeSurface("VOICE","TALK","",true)
+                    && !routeSurface("VOICE","SEND","text",true)
+                    && !routeSurface("CHAT","READ","text",true)
+                    && !routeSurface("HISTORY","MIC","",true)
+                    && !routeSurface("CHAT","MIC","",false)
+                    && !coordinator.occupied,"wrong surface and held gestures denied");
+                check(routeSurface("VOICE","MIC","",true),"VOICE mic starts");
+                check(!routeSurface("CHAT","MIC","",true)
+                    && !routeSurface("VOICE","READ","text",true),"no stale surface or read during capture");
+                check(routeSurface("VOICE","MIC","",true),"VOICE second mic finishes");
+                broker.partial(input.epoch,"voice draft"); broker.finished(input.epoch); broker.retired(input.epoch);
+                check(coordinator.reviewedText==="voice draft"
+                    && !routeSurface("VOICE","READ","text",true),"do not discard reviewed text");
+                check(routeSurface("VOICE","INSERT_TRANSCRIPT","",true)
+                    && !routeSurface("VOICE","INSERT_TRANSCRIPT","",true)
+                    && inserts===2 && composer==="reviewedvoice draft" && submits===1,"VOICE inserts once, never sends");
+                check(routeSurface("VOICE","READ","edited exact voice text",true)
+                    && player.lastRead==="edited exact voice text","same surface reads exact editor text");
+                check(!routeSurface("VOICE","MIC","",true),"no capture while speaking");
+                check(routeSurface("VOICE","STOP_AUDIO","",true),"VOICE stop only audio");
+                check(!routeSurface("CHAT","TALK","",true),"wait physical retirement");
+                player.retire();
+                check(!coordinator.occupied,"voice retired");
+                check(routeSurface("CHAT","TALK","",true),"CHAT talk starts");
+                check(routeSurface("CHAT","TALK","",true),"CHAT talk finishes");
+                broker.partial(input.epoch,"chat utterance"); broker.finished(input.epoch); broker.retired(input.epoch);
+                check(submits===2 && session.phase==="THINKING","CHAT sends once after capture retirement");
+                const req2=originalRequest;
+                const corr2=Object.freeze({token:"fixture-second"});
+                check(coordinator.accept(originalOwner,{type:"TURN_ACCEPTED",token:req2.token,session:req2.session,tree:req2.tree,correlation:corr2}),"accept original CHAT request");
+                check(coordinator.leaveSurface(originalOwner,leaseD,"CHAT"),"surface loss retires audio only");
+                check(!routeSurface("VOICE","MIC","",true),"pending original keeps audio occupied");
+                check(coordinator.accept(originalOwner,{type:"TURN_RESULT",token:req2.token,session:req2.session,tree:req2.tree,correlation:corr2,settled:true,outcome:"COMMITTED",text:"late reply",nextTurnAllowed:true}),"original settles after surface loss");
+                check(!coordinator.occupied && player.reads===2 && submits===2,"no late speech or automatic rearm");
                 console.log("CHERRY_AUDIO_INTEGRATION_PASS"); Qt.quit();
             } catch(e) { console.error("CHERRY_AUDIO_INTEGRATION_FAIL "+e.message); Qt.exit(1); }
         }

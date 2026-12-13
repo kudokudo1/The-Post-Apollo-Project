@@ -10,7 +10,7 @@ function createViewLeaseGuard(binding) {
                 b[k].length>0 && b[k].length<=256 && !b[k].includes("\u0000") && b[k].trim()===b[k]) &&
             Number.isSafeInteger(b.revision) && b.revision>=0;
     }
-    let fixed = valid(binding) ? Object.freeze({...binding}) : null;
+    let fixed = valid(binding) ? Object.freeze(Object.assign({},binding)) : null;
     const clients = new Map();
     let serial=0, lease=null, closed=false;
     function matches(b) { return !closed && fixed!==null && valid(b) && keys.every(k=>b[k]===fixed[k]); }
@@ -19,7 +19,7 @@ function createViewLeaseGuard(binding) {
     function subscribe(viewRef, exactBinding, recipientVerified) {
         if (recipientVerified!==true || !matches(exactBinding) || !viewRef ||
                 typeof viewRef!=="object" || clients.size>=2 ||
-                [...clients.values()].some(v=>v===viewRef)) return null;
+                Array.from(clients.values()).some(v=>v===viewRef)) return null;
         const epoch=next(); if(epoch===null)return null;
         const sub=Object.freeze({epoch}); clients.set(sub,viewRef); return sub;
     }
@@ -61,7 +61,7 @@ function createViewLeaseGuard(binding) {
                 new Set(verifiedRecipients).size!==verifiedRecipients.length ||
                 !verifiedRecipients.every(live)) return false;
         lease=null;
-        fixed=Object.freeze({...successor});
+        fixed=Object.freeze(Object.assign({},successor));
         for(const sub of clients.keys()) {
             if(!verifiedRecipients.includes(sub)) clients.delete(sub);
         }

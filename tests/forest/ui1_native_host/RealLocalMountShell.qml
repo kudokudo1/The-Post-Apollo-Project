@@ -129,7 +129,7 @@ ShellRoot {
         test.check(owner.receive(1,correlation,{sequence:1,status:"UNKNOWN_HOLD",text:"",
             local_outcome:"ABORTED_LOCAL",provisional:false,native_admitted:false}),"original held terminal");
         test.check(projection.snapshot().state.terminal && !owner.state().canSubmit,"no rearm from terminal");
-        const b2={...b,revision:2};
+        const b2=Object.assign({},b,{revision:2});
         // Pure guard compatibility only; this is not a commit or settlement grant.
         test.check(guard.advanceRevision(b,b2,[second]),"QML revision rebind");
         test.check(!guard.permitsInput(next,b2) && guard.permitsObservation(second,b2),"QML revision invalidates lease");

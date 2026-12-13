@@ -28,6 +28,7 @@ on:
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
+      - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
       - 'tests/forest/h14d_resource_witness.py'
@@ -62,6 +63,7 @@ on:
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
+      - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
       - 'tests/forest/h14d_resource_witness.py'
@@ -129,3 +131,24 @@ jobs:
 
       - name: Fixed public diagnostic codes and child exit mapping (no native execution)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_diagnostics_r25.py' -v
+
+  real-input-seal:
+    # Reproduce only the failed filesystem preparation with benign bytes.
+    # No model, artifact transfer, mount, systemd service, or inference.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Actual root-owned input preparation on Ubuntu 24.04
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$ImageOS" = ubuntu24
+          sudo -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 FIRST_LIGHT_REAL_SEAL_FIXTURE=1 \
+            /usr/bin/python3 -I -B -m unittest discover -s tests/forest -p test_first_light_real_seal_r26.py -v

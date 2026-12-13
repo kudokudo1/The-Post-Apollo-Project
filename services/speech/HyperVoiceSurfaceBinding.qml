@@ -83,7 +83,8 @@ Scope {
         return boundCoordinator.routeSurface(boundOwner,lease,sessionId,surface,action,text,true);
     }
     function insert(capture) {
-        if (!capture || capture.lease!==boundLease
+        if (!capture || capture.lease!==boundLease || !boundView
+                || boundView.currentCapture(capture)!==true
                 || !permitted(capture.surface,capture.revision,"INSERT_TRANSCRIPT")) return false;
         return boundCoordinator.insertSurfaceTranscript(boundOwner,boundLease,sessionId,
             capture.surface,capture,function(c,text) {
@@ -92,13 +93,15 @@ Scope {
             },true);
     }
     function speakReply(replyRef,revision) {
-        if (!permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
+        if (!boundView || !replyRef || replyRef!==boundView.committedReplyRef
+                || !permitted("CHAT",revision,"SPEAK_REPLY") || typeof replyResolver!=="function") return false;
         const o=boundOwner, l=boundLease, s=sessionId, resolve=replyResolver;
         return boundCoordinator.speakCommittedReply(o,l,s,replyRef,function(ref,owner,lease,session) {
             if(owner!==o || lease!==l || session!==s
                     || !root.permitted("CHAT",revision,"SPEAK_REPLY")) return null;
             const text=resolve(ref,owner,lease,session);
-            return root.permitted("CHAT",revision,"SPEAK_REPLY") ? text : null;
+            return root.permitted("CHAT",revision,"SPEAK_REPLY")
+                && root.boundView.committedReplyRef===ref ? text : null;
         },true);
     }
     function leave(lease,surface) {
@@ -125,6 +128,18 @@ Scope {
         target: root.boundView
         function onGestureRequested(lease,surface,action,text,revision) {
             root.lastAccepted=root.route(lease,surface,action,text,revision);
+        }
+        function onTranscriptInsertRequested(capture) {
+            root.lastAccepted=!!root.boundView
+                && root.boundView.allowedActions.indexOf("INSERT_TRANSCRIPT")>=0
+                && root.boundView.currentCapture(capture)===true
+                && root.insert(capture);
+        }
+        function onReplySpeakRequested(lease,replyRef,revision) {
+            root.lastAccepted=!!root.boundView && lease===root.boundLease
+                && !!replyRef && replyRef===root.boundView.committedReplyRef
+                && root.boundView.allowedActions.indexOf("SPEAK_REPLY")>=0
+                && root.speakReply(replyRef,revision);
         }
         function onSurfaceLeaving(lease,surface) { root.leave(lease,surface); }
         function onViewLeaseChanged() {

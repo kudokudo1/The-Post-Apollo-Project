@@ -6,6 +6,9 @@ on:
       - "docs/connections/timew-c5-storage-independent-custodian-boundary.md"
       - ".github/workflows/connections-timew-c5-custodian-boundary-ci.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   isolated-probe:
     runs-on: ubuntu-latest

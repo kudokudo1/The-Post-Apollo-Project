@@ -29,6 +29,9 @@ on:
       - 'tests/cpuplus/test_cpuplus_telegram_connection_entry.cjs'
       - 'tests/cpuplus/test_cpuplus_connections_c1.js'
       - '.github/workflows/cpuplus-telegram-native-entry.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

@@ -14,6 +14,10 @@ on:
       - "tests/time/test_clock_bg1_owner_fencing_contract.py"
       - ".github/workflows/clock-bg1-owner-fencing.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   test-ownership-fence:
     runs-on: ubuntu-latest

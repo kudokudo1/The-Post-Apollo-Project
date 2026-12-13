@@ -16,6 +16,9 @@ on:
       - 'components/TesseractMenu.qml'
       - 'tests/components/test_widget_geometry_store.cjs'
       - '.github/workflows/tesseract-geometry-store.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

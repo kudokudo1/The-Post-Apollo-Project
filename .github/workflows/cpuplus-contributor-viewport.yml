@@ -5,6 +5,9 @@ on:
       - 'widgets/appcontrol/SystemMonitorView.qml'
       - 'tests/cpuplus/test_contributor_viewport.cjs'
       - '.github/workflows/cpuplus-contributor-viewport.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   contributor-viewport:
     runs-on: ubuntu-latest

@@ -11,6 +11,9 @@ on:
       - 'tests/weather/fixtures/C12SunTerminalNativeShell.qml'
       - '.github/workflows/weather-cosmos-c12-terminal.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

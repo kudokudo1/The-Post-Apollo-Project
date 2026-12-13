@@ -7,6 +7,9 @@ on:
       - "docs/connections/timew-c5-dual-readonly-return-comparison.md"
       - ".github/workflows/connections-timew-c5-dual-recovery-returns-ci.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   compare-untrusted-history-and-native:
     runs-on: ubuntu-latest

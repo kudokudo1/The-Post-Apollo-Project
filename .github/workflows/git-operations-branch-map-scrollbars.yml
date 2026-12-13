@@ -15,6 +15,10 @@ on:
       - "tests/components/test_git_operations_branch_map_scrollbars.py"
       - ".github/workflows/git-operations-branch-map-scrollbars.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

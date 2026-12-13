@@ -16,6 +16,10 @@ on:
       - 'tests/forest/test_fenced_commit_b4c.py'
       - '.github/workflows/forest-core-b4c-fenced-consumer.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   synthetic-held-permit:
     runs-on: ubuntu-latest

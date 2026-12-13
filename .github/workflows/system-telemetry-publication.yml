@@ -5,6 +5,9 @@ on:
       - 'services/system/SystemTelemetry.qml'
       - 'tests/cpuplus/test_system_telemetry_publication.cjs'
       - '.github/workflows/system-telemetry-publication.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   publication:
     runs-on: ubuntu-latest

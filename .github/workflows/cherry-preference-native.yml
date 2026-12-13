@@ -11,6 +11,9 @@ on:
       - 'tests/components/cherry-preference-native-fixture.qml'
       - 'tests/components/test_cherry_preference_native.py'
       - '.github/workflows/cherry-preference-native.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

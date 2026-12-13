@@ -18,6 +18,10 @@ on:
       - "tests/components/test_finance_navigation_contracts.py"
       - ".github/workflows/finance-resize-button-pilot.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   source-contracts:
     runs-on: ubuntu-latest

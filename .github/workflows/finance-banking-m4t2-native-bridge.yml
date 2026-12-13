@@ -10,6 +10,9 @@ on:
       - 'tests/finance/fixtures/M4t2BankingNative.qml'
       - '.github/workflows/finance-banking-m4t2-native-bridge.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -38,6 +38,10 @@ on:
       - "tests/components/test_header_resize_social_bottom_finance_selector.py"
       - ".github/workflows/core-chassis-resize.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

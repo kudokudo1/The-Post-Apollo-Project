@@ -16,6 +16,9 @@ on:
       - "tests/time/test_clock_bg1_b2b11_durable_supervisor_sessions.py"
       - ".github/workflows/clock-bg1-b2b11-supervisor-sessions.yml"
       - ".github/workflows/clock-bg1-b2b10-native-supervisor.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

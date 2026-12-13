@@ -5,6 +5,9 @@ on:
       - 'services/system/AdaptiveSamplingPolicy.js'
       - 'tests/cpuplus/test_adaptive_sampling_policy.cjs'
       - '.github/workflows/adaptive-system-sampling-policy.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   policy:
     runs-on: ubuntu-latest

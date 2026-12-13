@@ -7,6 +7,9 @@ on:
       - 'widgets/forest/ui2/CherryHistoryPanel.qml'
       - 'tests/components/cherry-history-fixture.qml'
       - '.github/workflows/cherry-history.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -37,6 +37,9 @@ on:
       - 'services/forest/ForestModelFormPolicy.js'
       - 'tests/components/cherry-settings-fixture.qml'
       - '.github/workflows/cherry-settings.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -10,6 +10,9 @@ on:
       - 'scripts/forest/ollama_chat_transport.py'
       - 'tests/forest/test_context_first_tree_m2.py'
       - '.github/workflows/forest-mind-m2-context.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

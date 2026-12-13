@@ -6,6 +6,9 @@ on:
       - 'services/system/BaselineObservationReceiver.js'
       - 'tests/cpuplus/test_baseline_pilot_owner.cjs'
       - '.github/workflows/system-baseline-owner.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   owner-contracts:
     runs-on: ubuntu-latest

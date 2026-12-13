@@ -16,6 +16,9 @@ on:
       - 'tests/tasks/fixtures/TaskDraftConnectionsPermissionM13p.cjs'
       - 'tests/tasks/test_task_connections_permission_m13p.cjs'
       - '.github/workflows/tasks-connections-permission-m13p.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

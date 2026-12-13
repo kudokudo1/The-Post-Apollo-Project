@@ -10,6 +10,9 @@ on:
       - 'scripts/forest/capability_registry_b6r2.py'
       - 'scripts/forest/resource_governor_p1.py'
       - '.github/workflows/forest-core-i2-model-binding.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

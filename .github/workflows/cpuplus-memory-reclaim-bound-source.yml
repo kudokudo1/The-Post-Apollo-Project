@@ -4,6 +4,9 @@ on:
     paths:
       - 'tests/cpuplus_memory_reclaim_bound_ci/**'
       - '.github/workflows/cpuplus-memory-reclaim-bound-source.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

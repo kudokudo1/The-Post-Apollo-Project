@@ -15,6 +15,9 @@ on:
       - 'tests/tasks/fixtures/TaskSourceRevisionEvidenceM13u.py'
       - 'tests/tasks/test_task_source_revision_evidence_m13u.py'
       - '.github/workflows/tasks-source-revision-evidence-m13u.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

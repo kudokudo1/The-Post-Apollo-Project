@@ -16,6 +16,10 @@ on:
       - "tests/time/test_clock_alarm_restart_resume_recovery_contract.py"
       - ".github/workflows/clock-alarm-restart-resume.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   recovery:
     runs-on: ubuntu-latest

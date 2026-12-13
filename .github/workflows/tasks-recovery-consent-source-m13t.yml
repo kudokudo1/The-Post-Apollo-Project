@@ -15,6 +15,9 @@ on:
       - 'tests/tasks/fixtures/TaskRecoveryConsentSourceM13t.cjs'
       - 'tests/tasks/test_task_recovery_consent_source_m13t.cjs'
       - '.github/workflows/tasks-recovery-consent-source-m13t.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

@@ -23,6 +23,10 @@ on:
       - "tests/components/test_github_projects_editable_table_contracts.py"
       - ".github/workflows/github-projects-editable-table-contracts.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

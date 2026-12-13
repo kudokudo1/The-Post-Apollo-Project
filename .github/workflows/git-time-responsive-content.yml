@@ -23,6 +23,10 @@ on:
       - "tests/git/test_git_compact_evidence_layout_contracts.py"
       - ".github/workflows/git-time-responsive-content.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

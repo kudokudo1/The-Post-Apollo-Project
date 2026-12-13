@@ -12,6 +12,9 @@ on:
       - 'scripts/forest/NATIVE_HOST_B5B.md'
       - 'tests/forest/test_native_host_candidate_b5b.py'
       - '.github/workflows/forest-core-b5b-native-host.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   disposable-linux:
     runs-on: ubuntu-latest

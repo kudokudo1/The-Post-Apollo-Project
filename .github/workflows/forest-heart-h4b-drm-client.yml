@@ -9,6 +9,9 @@ on:
       - 'scripts/forest/process_observation_i4.py'
       - 'tests/forest/test_heart_drm_client_h4b.py'
       - '.github/workflows/forest-heart-h4b-drm-client.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

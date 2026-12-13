@@ -9,6 +9,9 @@ on:
       - 'tests/cpuplus/test_baseline_observation_receiver.cjs'
       - 'tests/cpuplus/test_persistent_baseline_worker.py'
       - '.github/workflows/system-persistent-baseline-pilot.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   persistent-baseline:
     runs-on: ubuntu-latest

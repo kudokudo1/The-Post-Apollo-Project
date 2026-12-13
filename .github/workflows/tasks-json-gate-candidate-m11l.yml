@@ -17,6 +17,10 @@ on:
       - 'docs/tasks-json-gate-owner-m11l.md'
       - '.github/workflows/tasks-json-gate-candidate-m11l.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

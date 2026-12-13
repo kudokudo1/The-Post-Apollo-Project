@@ -17,6 +17,9 @@ on:
       - 'tests/tasks/fixtures/TaskPostCrashReviewLabM14b.qml'
       - 'tests/tasks/test_task_postcrash_native_review_bridge_m14b.cjs'
       - '.github/workflows/tasks-postcrash-native-review-m14b.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

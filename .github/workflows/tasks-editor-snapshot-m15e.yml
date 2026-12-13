@@ -13,6 +13,9 @@ on:
       - 'tests/tasks/fixtures/TaskEditorSnapshotHostM15e.cjs'
       - 'tests/tasks/test_task_editor_snapshot_host_m15e.cjs'
       - '.github/workflows/tasks-editor-snapshot-m15e.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

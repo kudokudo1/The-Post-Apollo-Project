@@ -9,6 +9,9 @@ on:
       - 'scripts/forest/heart_cpu_constraints_h4.py'
       - 'scripts/forest/performance_snapshot_p0.py'
       - '.github/workflows/forest-heart-h14d-offline.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

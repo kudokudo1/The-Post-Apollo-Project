@@ -14,6 +14,10 @@ on:
       - 'tests/identity/test_native_outcome_candidate_shadow_v0.py'
       - '.github/workflows/identity-doc6-native-outcome-candidate-shadow.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

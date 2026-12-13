@@ -11,6 +11,9 @@ on:
       - 'modules/HyperVoice.qml'
       - 'tests/components/test_cherry_desktop_held_preview.py'
       - '.github/workflows/cherry-desktop-held-preview.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

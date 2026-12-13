@@ -8,6 +8,9 @@ on:
       - "tests/git/test_git_map_compact_holder.py"
       - ".github/workflows/git-map-compact-holder.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

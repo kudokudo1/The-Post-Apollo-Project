@@ -26,6 +26,10 @@ on:
       - 'tests/tasks/test_task_encrypted_draft_host_m13k.cjs'
       - '.github/workflows/tasks-encrypted-draft-host-m13k.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

@@ -15,6 +15,9 @@ on:
       - 'tests/tasks/fixtures/TaskPostCrashSourceReviewM13y.py'
       - 'tests/tasks/test_task_postcrash_source_review_m13y.py'
       - '.github/workflows/tasks-postcrash-source-review-m13y.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

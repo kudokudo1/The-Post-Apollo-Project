@@ -15,6 +15,10 @@ on:
       - 'tests/tasks/test_task_operator_draft_choice_m13d.cjs'
       - '.github/workflows/tasks-operator-draft-choice-m13d.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

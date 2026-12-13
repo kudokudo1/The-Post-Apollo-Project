@@ -10,6 +10,9 @@ on:
       - 'scripts/forest/shared_context_b6r1.py'
       - 'tests/forest/test_heart_dispatch_reference_h1.py'
       - '.github/workflows/forest-heart-h1-dispatch-reference.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

@@ -16,6 +16,9 @@ on:
       - 'tests/tasks/fixtures/TaskNativeReceiptHandoffM13v.py'
       - 'tests/tasks/test_task_native_receipt_handoff_m13v.py'
       - '.github/workflows/tasks-native-receipt-handoff-m13v.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

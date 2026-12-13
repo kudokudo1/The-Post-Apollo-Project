@@ -6,6 +6,9 @@ on:
       - "docs/connections/timew-c5-native-outcome-hold.md"
       - ".github/workflows/connections-timew-c5-native-outcome-hold-ci.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   native-outcome-shadow:
     runs-on: ubuntu-latest

@@ -7,6 +7,9 @@ on:
       - "docs/connections/timew-c5-readonly-original-operation-recovery.md"
       - ".github/workflows/connections-timew-c5-readonly-recovery-plan-ci.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   recovery-query-intents:
     runs-on: ubuntu-latest

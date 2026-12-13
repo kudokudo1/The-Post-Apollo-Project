@@ -30,6 +30,10 @@ on:
       - "tests/time/test_clock_settings_contract.py"
       - ".github/workflows/clock-visual-calibration-contracts.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   contracts:
     runs-on: ubuntu-latest

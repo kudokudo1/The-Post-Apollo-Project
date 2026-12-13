@@ -24,6 +24,9 @@ on:
       - 'tests/forest/first_light_materialize_r12.py'
       - 'tests/forest/test_first_light_materialize_r12.py'
       - '.github/workflows/forest-first-light-stage1-offline.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

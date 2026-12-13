@@ -21,6 +21,9 @@ on:
       - 'tests/cpuplus/test_cpuplus_connections_c1.js'
       - 'tests/cpuplus/test_connections_tasks_recovery_field_c1r.cjs'
       - '.github/workflows/connections-tasks-recovery-field-c1r.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

@@ -16,6 +16,10 @@ on:
       - 'docs/tasks-unified-storage-integration-m10g.md'
       - '.github/workflows/tasks-unified-storage-read-bridge.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

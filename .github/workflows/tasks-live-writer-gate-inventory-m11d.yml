@@ -26,6 +26,10 @@ on:
       - 'docs/tasks-sqlite-live-stage-integration-m11d.md'
       - '.github/workflows/tasks-live-writer-gate-inventory-m11d.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

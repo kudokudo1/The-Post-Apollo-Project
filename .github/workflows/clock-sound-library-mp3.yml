@@ -20,6 +20,10 @@ on:
       - "tests/time/test_clock_sound_library_v1.py"
       - ".github/workflows/clock-sound-library-mp3.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   bounded-mp3-conversion:
     runs-on: ubuntu-latest

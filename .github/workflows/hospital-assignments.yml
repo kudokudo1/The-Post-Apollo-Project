@@ -18,6 +18,10 @@ on:
       - "tests/hospital/test_assignment_manager_contracts.py"
       - ".github/workflows/hospital-assignments.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

@@ -36,6 +36,10 @@ on:
       - 'tests/forest/test_turn_bridge_b3.py'
       - '.github/workflows/forest-core-b3-turn-bridge.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   synthetic-durable-turns:
     runs-on: ubuntu-latest

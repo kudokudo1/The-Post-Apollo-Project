@@ -27,6 +27,9 @@ on:
       - 'shell.qml'
       - 'tests/components/test_spatial_widget_registry.cjs'
       - '.github/workflows/spatial-widget-atlas.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

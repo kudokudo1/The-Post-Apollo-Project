@@ -11,6 +11,9 @@ on:
       - '.github/workflows/identity-local-organization-directory.yml'
       - 'MODEL/contracts/identity-center-local-organization-directory-v1.md'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   private-directory:
     runs-on: ubuntu-latest

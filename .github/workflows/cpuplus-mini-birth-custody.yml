@@ -6,6 +6,9 @@ on:
       - 'services/kill/KillStore.qml'
       - 'tests/cpuplus/test_mini_birth_custody.cjs'
       - '.github/workflows/cpuplus-mini-birth-custody.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

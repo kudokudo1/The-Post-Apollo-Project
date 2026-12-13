@@ -14,6 +14,10 @@ on:
       - 'tests/phone/test_phone_personal_signed_trust_p37.py'
       - '.github/workflows/social-phone-p37-signed-trust-contract.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

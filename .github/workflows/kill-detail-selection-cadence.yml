@@ -5,6 +5,9 @@ on:
       - 'services/kill/KillDetailSession.qml'
       - 'tests/cpuplus/test_detail_selection_cadence.cjs'
       - '.github/workflows/kill-detail-selection-cadence.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   selection-cadence:
     runs-on: ubuntu-latest

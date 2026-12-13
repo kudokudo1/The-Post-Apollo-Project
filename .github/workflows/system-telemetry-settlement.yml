@@ -5,6 +5,9 @@ on:
       - 'services/system/SystemTelemetry.qml'
       - 'tests/cpuplus/test_system_telemetry_settlement.cjs'
       - '.github/workflows/system-telemetry-settlement.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 jobs:
   settlement:
     runs-on: ubuntu-latest

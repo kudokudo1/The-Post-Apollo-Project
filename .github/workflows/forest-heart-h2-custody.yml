@@ -12,6 +12,9 @@ on:
       - 'tests/forest/test_heart_resource_custody_h2.py'
       - 'tests/forest/test_heart_dispatch_reference_h1.py'
       - '.github/workflows/forest-heart-h2-custody.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

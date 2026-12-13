@@ -26,6 +26,10 @@ on:
       - "tests/time/test_clock_alarm_manager_v2_contract.py"
       - ".github/workflows/clock-alarm-manager-v2.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   source-and-policy:
     runs-on: ubuntu-latest

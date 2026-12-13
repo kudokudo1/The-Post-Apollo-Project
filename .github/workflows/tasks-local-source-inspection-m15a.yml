@@ -25,6 +25,9 @@ on:
       - 'TaskLocalSourceNativeSmokeM15a.qml'
       - 'tests/tasks/native_local_source_inspect_m15a.py'
       - '.github/workflows/tasks-local-source-inspection-m15a.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 

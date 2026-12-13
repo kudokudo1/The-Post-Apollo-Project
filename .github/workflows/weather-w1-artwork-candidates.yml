@@ -6,6 +6,9 @@ on:
       - 'tests/weather/test_weather_w1_artwork_candidates.py'
       - '.github/workflows/weather-w1-artwork-candidates.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

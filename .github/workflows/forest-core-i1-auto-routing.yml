@@ -8,6 +8,9 @@ on:
       - 'scripts/forest/shared_context_b6r1.py'
       - 'scripts/forest/resource_governor_p1.py'
       - '.github/workflows/forest-core-i1-auto-routing.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

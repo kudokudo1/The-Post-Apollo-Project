@@ -12,6 +12,9 @@ on:
       - "services/time/BG1-ALARM-KERNEL-PAIRED-FINAL-WITNESS.md"
       - "tests/time/test_clock_bg1_b2b19_kernel_paired_final.py"
       - ".github/workflows/clock-bg1-b2b19-kernel-paired-final.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

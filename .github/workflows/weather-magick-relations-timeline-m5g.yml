@@ -13,6 +13,9 @@ on:
       - 'tests/weather/test_magick_relations_timeline_m5g.js'
       - '.github/workflows/weather-magick-relations-timeline-m5g.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

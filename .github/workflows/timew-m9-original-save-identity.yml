@@ -8,6 +8,9 @@ on:
       - 'docs/timew-m9-original-save-identity.md'
       - '.github/workflows/timew-m9-original-save-identity.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 permissions:
   contents: read
 jobs:

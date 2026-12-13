@@ -21,6 +21,10 @@ on:
       - "tests/components/neon_scroll_pane_v2_harness.qml"
       - ".github/workflows/scroll-pane-v2-market.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

@@ -24,6 +24,10 @@ on:
       - "tests/cpuplus/test_cpuplus_time_settings_contract.py"
       - ".github/workflows/cpuplus-time-settings-contracts.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   time-settings-contracts:
     runs-on: ubuntu-latest

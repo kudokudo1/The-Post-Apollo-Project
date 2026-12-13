@@ -18,6 +18,10 @@ on:
       - 'tests/tasks/test_task_source_preflight_m12t.cjs'
       - '.github/workflows/tasks-source-baseline-preflight-m12t.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 permissions:
   contents: read
 

@@ -587,6 +587,12 @@ Scope {
             clipContent: true
 
             managed: true
+            // Forest already uses this managed chrome. Keep one EXIT action
+            // and preserve the body fallback when the standard header is narrow.
+            readonly property bool previewExitInChrome: root.heldCompactPreview
+                && width >= 380 && !!managedHeaderExtrasHost
+            managedHeaderTitleReserve: previewExitInChrome ? 64 : 0
+            managedHeaderExtrasItem: previewExitInChrome ? previewExitButton : null
             widgetName: "CHERRY"
             widgetHeading: root.heldCompactPreview ? "CHERRY // MINI FOREST PREVIEW" : "CHERRY // HYPER VOICE"
             soulExplanation: root.heldCompactPreview
@@ -632,13 +638,18 @@ Scope {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: 28
+                    height: panel.previewExitInChrome ? 18 : 28
                     spacing: 6
                     visible: root.heldCompactPreview
                     ActionButton {
+                        id: previewExitButton
                         objectName: "cherryExitPreview"
-                        width: 116
-                        height: parent.height
+                        parent: panel.previewExitInChrome ? panel.managedHeaderExtrasHost : previewHeader
+                        implicitWidth: 116
+                        width: implicitWidth
+                        height: panel.previewExitInChrome ? 32 : previewHeader.height
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        visible: root.heldCompactPreview
                         label: "EXIT PREVIEW"
                         accentColor: Colors.magenta
                         acceptedButtons: Qt.LeftButton
@@ -646,8 +657,9 @@ Scope {
                         onLeftClicked: root.requestVisiblePreviewMode(false)
                     }
                     GohuText {
-                        width: Math.max(0, parent.width - 122)
+                        width: Math.max(0, parent.width - (panel.previewExitInChrome ? 0 : 122))
                         height: parent.height
+                        verticalAlignment: Text.AlignVCenter
                         text: "HELD // TEMPORARY DRAFTS"
                         color: Colors.orange
                         font.pixelSize: 10

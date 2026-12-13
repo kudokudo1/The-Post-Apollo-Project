@@ -54,8 +54,39 @@ ShellRoot {
                     && retirementReceipt.submission === "HELD"
                     && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
                     && retirementReceipt.nextTurnAllowed === false && !start()) {
-                console.info("CHERRY_RUNTIME_PROCESS_PASS held actual child reaped");
-            } else if (!witness.failed) witness.fail("exit evidence");
+                // Second independent lifetime begins only after the first is
+                // verified reaped; this is not an automatic product restart.
+                if (!idleHost.start()) witness.fail("idle start");
+            } else {
+                if (!witness.failed) witness.fail("exit evidence");
+                Qt.quit();
+            }
+        }
+    }
+    ForestRuntimeProcess {
+        id: idleHost
+        privateDirectory: Quickshell.shellPath("private")
+        onReadyChanged: {
+            if (ready && !witness.failed) {
+                if (!runtimeIdentity || runtimeIdentity.ownerId === host.runtimeIdentity.ownerId
+                        || !end() || ready || !ending || !end()
+                        || observe(1) !== "REFUSED")
+                    witness.fail("idle end");
+            }
+        }
+        onFault: witness.fail("idle end fault")
+        onSubmissionFinished: witness.fail("idle submission")
+        onFinished: {
+            if (!witness.failed && reaped && !ready && outcome === "CLOSED"
+                    && retirementReceipt !== null
+                    && retirementReceipt.ownerId === runtimeIdentity.ownerId
+                    && retirementReceipt.epoch === null
+                    && retirementReceipt.submission === null
+                    && retirementReceipt.correlation === null
+                    && retirementReceipt.closeOutcome === "UNKNOWN_HOLD"
+                    && retirementReceipt.nextTurnAllowed === false && !start()) {
+                console.info("CHERRY_RUNTIME_PROCESS_PASS held actual child and idle END reaped");
+            } else if (!witness.failed) witness.fail("idle end evidence");
             Qt.quit();
         }
     }

@@ -8,7 +8,7 @@ function createController(io, events) {
     let cancelSent=false, stopSent=false, used=false, receiving=false, failed=false;
     let expectedExit=false, lastSnapshot=0;
     let submission=null, terminalStatus=null, terminalOutcome=null, closeOutcome=null;
-    let receipt=null, identity=null;
+    let receipt=null, identity=null, ending=false;
     const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
         && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
     const positive=v=>Number.isSafeInteger(v)&&v>0;
@@ -74,10 +74,11 @@ function createController(io, events) {
                 ||r.admission!=="HOLD"||r.nextTurnAllowed!==false)return fail();
             identity=Object.freeze({protocol:r.protocol,ownerId:r.ownerId,
                 sessionId:null,admission:"HOLD",nextTurnAllowed:false});
-            phase="IDLE";emit("identified",identity);break;
+            phase=ending?"CLOSE":"IDLE";emit("identified",identity);break;
         case "OBSERVE":
             if(typeof r!=="boolean")return fail();
-            phase=r?"READY":"HOLD";emit("observed",epoch,r);if(!r)return fail();break;
+            phase=r?(ending?"CLOSE":"READY"):"HOLD";
+            if(!ending)emit("observed",epoch,r);if(!r)return fail();break;
         case "SUBMIT_BEGIN":
             if(r!=="PENDING")return fail();phase="SUBMIT";break;
         case "SUBMIT_CANCEL":
@@ -129,7 +130,7 @@ function createController(io, events) {
             if(!["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(r))return fail();
             // A contradictory local close report cannot establish a clean original.
             if(terminalOutcome!==null&&r!==terminalOutcome)return fail();
-            if(submission==="HELD"&&r!=="UNKNOWN_HOLD")return fail();
+            if((submission===null||submission==="HELD"||submission==="REFUSED")&&r!=="UNKNOWN_HOLD")return fail();
             closeOutcome=r;expectedExit=true;phase="EXIT";break;
         default:return fail();
         }
@@ -166,6 +167,10 @@ function createController(io, events) {
             if(cancelled&&!cancelSent){cancelSent=true;return send("SUBMIT_CANCEL",{epoch});}
             return send("SUBMIT_POLL",{});
         }
+        // END must send original STOP before waiting for a blocked STEP.
+        if(ending&&stopWanted&&!stopSent&&attached&&phase!=="CLOSE"){
+            stopSent=true;return send("STOP",{correlation:corr});
+        }
         if(withdrawing&&corr&&phase!=="CLOSE"){
             if(stepping)return send("STEP_POLL",{});
             return send("WITHDRAW",{correlation:corr});
@@ -178,21 +183,22 @@ function createController(io, events) {
     }
     function observe(v){
         if(v===null){
+            if(ending)return "PENDING";
             if(phase==="EXIT"||phase==="REAPED"||phase==="CLOSE"||failed)return "PENDING";
             if(phase==="SUBMIT"||phase==="BEGIN")cancelled=true;
             else if(corr)withdrawing=true;
             else if(phase!=="NEW"&&!expectedExit)fail();
             return "PENDING";
         }
-        if(phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
+        if(ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
         epoch=lastEpoch=v;phase="OBSERVING";return send("OBSERVE",{epoch})?"PENDING":"UNKNOWN_HOLD";
     }
     function submit(model,prompt,v){
-        if(phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
+        if(ending||phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
         used=true;phase="BEGIN";return send("SUBMIT_BEGIN",{epoch,model,prompt})?"PENDING":"UNKNOWN_HOLD";
     }
     function attach(c){
-        if(phase!=="ACCEPTED"||c!==corr||cancelled||withdrawing)return false;
+        if(ending||phase!=="ACCEPTED"||c!==corr||cancelled||withdrawing)return false;
         phase="ATTACHING";return send("ATTACH",{correlation:corr})?"PENDING":false;
     }
     function cancelPending(v){
@@ -201,6 +207,22 @@ function createController(io, events) {
     }
     function stop(c){if(!corr||c!==corr||!attached||stopWanted||failed||expectedExit)return false;stopWanted=true;return "PENDING";}
     function withdraw(c){if(!corr||c!==corr||failed||expectedExit)return false;withdrawing=true;return "PENDING";}
+    function end(){
+        if(failed)return false;
+        if(ending||phase==="REAPED"||phase==="EXIT"||phase==="CLOSE")return true;
+        ending=true;
+        // HELLO/OBSERVE acknowledgements must finish before sending CLOSE.
+        // An END before onStarted also spends the new process lifetime.
+        if(phase==="NEW"||phase==="HELLO"||phase==="OBSERVING")return true;
+        if(phase==="IDLE"||phase==="READY"){phase="CLOSE";return true;}
+        if(phase==="BEGIN"||phase==="SUBMIT"){cancelled=true;return true;}
+        if(corr){
+            withdrawing=true;
+            stopWanted=true;
+            return true;
+        }
+        return fail();
+    }
     function exit(code,normal){
         if(failed)return false;
         if(!expectedExit||pending||partial||code!==0||!normal)return fail();
@@ -213,6 +235,6 @@ function createController(io, events) {
     }
     function retirement(){return phase==="REAPED"&&!failed?receipt:null;}
     function ownerIdentity(){return failed?null:identity;}
-    function state(){return {phase,epoch,failed,expectedExit,bytes,pending:pending?pending.op:null};}
-    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,exit,state,retirement,ownerIdentity,fail};
+    function state(){return {phase,epoch,failed,expectedExit,ending,bytes,pending:pending?pending.op:null};}
+    return {start,tick,observe,submit,attach,cancelPending,stop,withdraw,receive,end,exit,state,retirement,ownerIdentity,fail};
 }

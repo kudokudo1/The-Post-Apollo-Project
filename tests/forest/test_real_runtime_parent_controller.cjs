@@ -108,4 +108,49 @@ const accepted={accepted:true,correlation:{token:"a".repeat(32)}};
     const f=fixture(false);assert.equal(f.c.tick(5000),false);
     assert.equal(f.c.ownerIdentity(),null);assert.equal(f.retired(),1);
 }
-console.log("12 Runtime parent controller cases PASS");
+{
+    const f=fixture();
+    assert.equal(f.c.end(),true);assert.equal(f.c.end(),true);
+    assert.equal(f.c.observe(1),"REFUSED");assert.equal(f.c.submit("model","draft",1),"REFUSED");
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+    f.reply("UNKNOWN_HOLD");assert.equal(f.c.retirement(),null);
+    assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().submission,null);
+    assert.equal(f.c.retirement().nextTurnAllowed,false);
+    assert.equal(f.retired(),0);
+}
+{
+    const f=fixture(false);
+    assert.equal(f.c.end(),true);assert.equal(f.reply(hello),true);
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+    f.reply("UNKNOWN_HOLD");assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().ownerId,hello.ownerId);
+}
+{
+    const f=fixture();f.c.observe(1);
+    assert.equal(f.c.end(),true);assert.equal(f.reply(true),true);
+    assert.equal(f.events.some(e=>e[0]==="observed"),false);
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");
+    f.reply("UNKNOWN_HOLD");assert.equal(f.c.exit(0,true),true);
+}
+{
+    const f=fixture();f.begin();assert.equal(f.c.end(),true);f.tick();
+    assert.equal(f.sent.at(-1).op,"SUBMIT_CANCEL");f.reply("CANCEL_REQUESTED");
+    f.tick();f.reply("UNKNOWN_HOLD");assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().submission,"UNKNOWN_HOLD");
+    assert.equal(f.events.some(e=>e[2]?.accepted),false);
+}
+{
+    const f=fixture();f.begin();f.tick();f.reply(accepted);
+    const corr=f.events.at(-1)[2].correlation;
+    f.c.attach(corr);f.reply(true);f.tick();f.reply("PENDING");
+    assert.equal(f.c.end(),true);f.tick();
+    assert.equal(f.sent.at(-1).op,"STOP");f.reply(true);
+    f.tick();assert.equal(f.sent.at(-1).op,"STEP_POLL");f.reply("DONE");
+    f.tick();assert.equal(f.sent.at(-1).op,"WITHDRAW");f.reply(true);
+    f.tick();assert.equal(f.sent.at(-1).op,"CLOSE");f.reply("ABORTED_LOCAL");
+    assert.equal(f.c.exit(0,true),true);
+    assert.equal(f.c.retirement().correlation,corr);
+    assert.equal(f.c.retirement().nextTurnAllowed,false);
+}
+console.log("17 Runtime parent controller cases PASS");

@@ -19,6 +19,28 @@ Item {
     property bool inputReady: false
     property var viewLease: null
     property var allowedActions: []
+    // Supplied by the mounting owner only; never inferred from displayed rows.
+    property var committedReplyRef: null
+    property double surfaceEpoch: 0
+    signal transcriptInsertRequested(var capture)
+    signal replySpeakRequested(var lease, var replyRef, double revision)
+    function currentCapture(capture) {
+        return !!capture&&visible&&inputReady&&!!viewLease&&capture.lease===viewLease
+            &&capture.surface===surface&&capture.surfaceEpoch===surfaceEpoch
+            &&capture.revision===currentRevision()&&capture.source===currentText()
+            &&Number.isSafeInteger(capture.from)&&Number.isSafeInteger(capture.to)
+            &&capture.from>=0&&capture.to>=capture.from&&capture.to<=capture.source.length
+            &&["CHAT","VOICE"].indexOf(surface)>=0;
+    }
+    function requestTranscript(capture) {
+        if(!currentCapture(capture)||allowedActions.indexOf("INSERT_TRANSCRIPT")<0)return false;
+        transcriptInsertRequested(capture);return true;
+    }
+    function requestReply(capture,ref) {
+        if(!currentCapture(capture)||surface!=="CHAT"||!ref||ref!==committedReplyRef
+            ||allowedActions.indexOf("SPEAK_REPLY")<0)return false;
+        replySpeakRequested(capture.lease,ref,capture.revision);return true;
+    }
     signal gestureRequested(var lease, string surface, string action, string text, double revision)
     signal surfaceRequested(string surface)
     signal surfaceLeaving(var lease, string surface)
@@ -84,7 +106,7 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {cancelPicker();cancelImport();}
+    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();}
     onVisibleChanged: if(!visible){cancelPicker();clearAttachmentSelections();}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
@@ -126,12 +148,11 @@ Item {
     function currentText(){return surface==="CHAT"?chatDraft:voiceDraft;}
     function captureInput(from,to) {
         if(!inputReady||!viewLease||["CHAT","VOICE"].indexOf(surface)<0)return null;
-        return Object.freeze({lease:viewLease,surface:surface,revision:currentRevision(),
+        return Object.freeze({lease:viewLease,surface:surface,surfaceEpoch:surfaceEpoch,revision:currentRevision(),
             source:currentText(),from:from,to:to});
     }
     function applyInput(capture,text) {
-        if(!capture||!inputReady||!viewLease||capture.lease!==viewLease||
-            capture.surface!==surface||capture.revision!==currentRevision())return false;
+        if(!currentCapture(capture))return false;
         const result=Draft.insert(currentText(),capture.source,capture.from,capture.to,text,draftLimit);
         if(result===null){inputNotice="TEXT INPUT REFUSED";return false;}
         return edit(result);
@@ -165,7 +186,7 @@ Item {
         const common=["MIC","STOP_AUDIO","ATTACH"];
         const permitted=surface==="CHAT"?common.concat(["SEND","TALK","STOP_REPLY","SPEAK_REPLY"])
             :surface==="VOICE"?common.concat(["READ","COPY"]):[];
-        if(permitted.indexOf(action)<0)return false;
+        if(permitted.indexOf(action)<0||action==="SPEAK_REPLY")return false;
         if(action==="ATTACH")return chooseFiles(capturedLease,capturedSurface);
         gestureRequested(capturedLease,surface,action,surface==="CHAT"?chatDraft:voiceDraft,
             surface==="CHAT"?chatRevision:voiceRevision);
@@ -303,21 +324,33 @@ Item {
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 spacing:4
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","MIC","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
-                        :root.surface==="VOICE"?["ATTACH","MIC","READ","STOP_AUDIO","COPY"]:[]
+                    model:root.surface==="CHAT"?["ATTACH","MIC","INSERT_TRANSCRIPT","TALK","SPEAK_REPLY","STOP_AUDIO","STOP_REPLY","SEND"]
+                        :root.surface==="VOICE"?["ATTACH","MIC","INSERT_TRANSCRIPT","READ","STOP_AUDIO","COPY"]:[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
                         property string capturedSurface:""
-                        width:90
+                        property var capturedInput:null
+                        property var capturedReply:null
+                        width:modelData==="INSERT_TRANSCRIPT"?136:90
                         height:32
-                        label:modelData
+                        label:modelData==="INSERT_TRANSCRIPT"?"INSERT TEXT":modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan
                         available:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
+                            &&(modelData!=="SPEAK_REPLY"||!!root.committedReplyRef)
                         onPressStateChanged:pressed=>{
-                            if(pressed){capturedLease=root.viewLease;capturedSurface=root.surface;}
+                            if(pressed){
+                                capturedLease=root.viewLease;capturedSurface=root.surface;
+                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                                capturedReply=root.committedReplyRef;
+                            }
                         }
-                        onLeftClicked:root.request(modelData,capturedLease,capturedSurface)
+                        onLeftClicked:{
+                            if(modelData==="INSERT_TRANSCRIPT")root.requestTranscript(capturedInput);
+                            else if(modelData==="SPEAK_REPLY")root.requestReply(capturedInput,capturedReply);
+                            else root.request(modelData,capturedLease,capturedSurface);
+                            capturedInput=null;capturedReply=null;
+                        }
                     }
                 }
             }

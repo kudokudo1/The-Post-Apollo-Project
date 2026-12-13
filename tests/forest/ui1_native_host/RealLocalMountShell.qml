@@ -218,6 +218,28 @@ ShellRoot {
         const voice=cherry.captureInput(0,5);
         test.check(cherry.applyInput(voice,"verbatim")&&cherry.voiceDraft==="verbatim supplied text","VOICE exact editable insertion");
         test.check(!cherry.edit("x".repeat(4097)),"bounded input refused");
+        let inserts=[],replies=[];
+        cherry.transcriptInsertRequested.connect(c=>inserts.push(c));
+        cherry.replySpeakRequested.connect((l,r,n)=>replies.push(r));
+        cherry.allowedActions=["INSERT_TRANSCRIPT","SPEAK_REPLY","READ","SEND","ATTACH"];
+        const insertion=cherry.captureInput(0,8);
+        test.check(cherry.requestTranscript(insertion)&&inserts.length===1&&inserts[0]===insertion,
+            "explicit transcript gesture carries exact editor selection");
+        cherry.selectSurface("CHAT");
+        cherry.selectSurface("VOICE");
+        test.check(!cherry.requestTranscript(insertion)&&!cherry.applyInput(insertion,"late"),
+            "leave and return invalidates captured selection");
+        cherry.selectSurface("CHAT");
+        const ref={id:"opaque-fixture-reply"};
+        cherry.committedReplyRef=ref;
+        const replyCapture=cherry.captureInput(0,0);
+        test.check(!cherry.request("SPEAK_REPLY",token,"CHAT")&&
+            !cherry.requestReply(replyCapture,{id:"opaque-fixture-reply"}),"raw draft and copied ref refused");
+        test.check(cherry.requestReply(replyCapture,ref)&&replies.length===1&&replies[0]===ref,
+            "explicit opaque reply reference only");
+        cherry.committedReplyRef=null;
+        test.check(!cherry.requestReply(replyCapture,ref),"retired reply refused");
+        cherry.selectSurface("VOICE");
         test.check(actions.length===2,"input operations never dispatch");
         cherry.selectSurface("CHAT");
         test.check(cherry.visibleAttachments.length===1&&cherry.visibleAttachments[0].label==="fixture.txt",

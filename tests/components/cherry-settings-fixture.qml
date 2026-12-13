@@ -157,7 +157,15 @@ ShellRoot {
                 root.mountedEvents[0].value==="BIG"&&compact.settingsPanel.choice.form==="AUTO","exact forwarded request");
             root.check(compact.selectSurface("CHAT")&&!compact.settingsPanel.visible&&
                 compact.settingsObservation===null&&compact.settingsTrees===null&&!compact.settingsPanel.request(mounted,"FORM","BIG"),"leave retires observation");
-            root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice"&&compact.selectSurface("SETTINGS"),"drafts preserved");
+            const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
+            root.check(!!rightHost&&coffee.parent===rightHost&&coffee.visible&&coffee.menuOpen
+                &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"same Coffee Bar remains at right of CHAT without authority");
+            root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice","drafts preserved");
+            coffee.chooseTreeReasoningStep(3);
+            root.check(root.mountedEvents.length===1&&!compact.settingsObservation,"held chat rail cannot write");
+            coffeeButton.leftClicked(null);
+            root.check(compact.surface==="SETTINGS"&&coffee.parent===rightHost&&coffee.reasoningRailExpanded
+                &&!coffee.selectionEnabled,"explicit coffee action opens SETTINGS with same rail and no grant");
             root.supplyMounted(trees);
             root.check(!settings.requestVoiceEngine(priorVoice,"espeak"),"voice capture cannot survive surface change");
             root.check(settings.requestVoiceEngine(settings.captureVoiceEngine(),"espeak")&&root.voiceSelections===2

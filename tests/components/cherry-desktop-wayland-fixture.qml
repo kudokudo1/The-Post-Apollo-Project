@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "modules" as Modules
+import "widgets" as Widgets
 import "widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 
 ShellRoot {
@@ -39,7 +40,7 @@ ShellRoot {
             if (obs!==cherryPreferenceObservation || revision!==obs.revision
                     || obs.trees.CHERRY.spokenReplies!==true) return false;
             if (fixture.revokeSpokenObservation) cherryPreferenceObservation=null;
-            return verify(obs,revision)===true;
+            return verify(obs,revision,"CHERRY")===true;
         }
         function verifyCherryPreference(obs,revision,tree,action,verify) {
             return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
@@ -84,6 +85,7 @@ ShellRoot {
         if(o!==owner||s!=="desktop-session")return false;
         recipient=v;return true;
     }
+    Widgets.ForestW { id: actualForest; screen: Quickshell.screens[0] || null; menuOpen:false }
     Modules.HyperVoice { id: cherry; screen: Quickshell.screens[0] || null }
     Timer {
         interval: 200; repeat: true; running: true
@@ -121,6 +123,7 @@ ShellRoot {
                     check(cherry.selectHeldCompactPreview(true) && cherry.toggle(),"select held preview while closed");
                     break;
                 case 5:
+                    if(!actualForest.cherryPreferenceObservation || actualForest.cherryPreferenceObservation.revision!==1) return;
                     check(cherry.heldPreviewMounted && !cherry.heldPreviewInteractive
                         && !cherry.legacyReaderPresented && !cherry.talkAvailable,"compact held surface");
                     check(!cherry.selectHeldCompactPreview(false),"no swap while preview open");
@@ -153,6 +156,22 @@ ShellRoot {
                     fixture.revokeSpokenObservation=true;
                     check(!currentPreference(),"changed observation during verification is silent");
                     fixture.revokeSpokenObservation=false;
+                    // Actual ForestW and actual desktop mount, using a
+                    // preseeded disposable v2 preference record. This is a
+                    // read-only preference witness, not an audio grant.
+                    cherry.preferenceOwner=actualForest;
+                    check(actualForest.cherryPreferenceObservation.trees.CHERRY.spokenReplies===true
+                        && currentPreference(),"actual loaded ForestW preference reaches desktop");
+                    actualForest.cherrySpokenReplies=false;
+                    check(!currentPreference(),"actual current choice OFF suppresses speech");
+                    actualForest.cherrySpokenReplies=true;
+                    check(currentPreference(),"actual restored current choice verifies");
+                    fixture.allowRecipient=false;
+                    check(!currentPreference(),"real owner cannot override revoked conversation recipient");
+                    fixture.allowRecipient=true;
+                    check(currentPreference() && !cherry.tomographVoiceBusy && fixture.submits===0,
+                        "preference verification is not playback or dispatch");
+                    console.info("CHERRY_DESKTOP_REAL_PREFERENCE_PASS");
                     cherry.preferenceOwner=null;
                     fixture.recipient.allowedActions=[];
                     const reviewCapture=fixture.recipient.captureEditorSelection();

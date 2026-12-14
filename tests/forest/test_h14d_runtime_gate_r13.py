@@ -141,6 +141,87 @@ class GateTests(unittest.TestCase):
         self.assertFalse(result["full_resource_audit"])
         self.assertFalse(mark.exists())
 
+    def _terminal_fixture(self, *, occupied=True, stuck=False, status=0,
+                          cancelled=False, stop_ns=1_000_000_000):
+        # Actual Heart sample validation and pinned kill write into a benign
+        # pipe (no host cgroup mutation). Clock/occupancy are deterministic.
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import threading
+        import test_h14d_resource_witness as resource
+        fixture = resource.ResourceWitnessTests()
+        fixture.setUp()
+        clock = [450]
+        prior = fixture.active
+        reads = [0]
+        def sample():
+            reads[0] += 1
+            active = occupied and (reads[0] == 1 or stuck)
+            start = clock[0]+1
+            clock[0] = start+10
+            return replace(prior, start_ns=start, end_ns=clock[0],
+                populated=int(active), levels=(fixture.ancestor,
+                    replace(fixture.child, tasks=int(active))))
+        outer = SimpleNamespace(expected=((1,10),(1,11)),
+                                sample=sample, _check=Mock())
+        inner = object()
+        child = SimpleNamespace(status=status, phase="REAPED", inner=inner,
+            stop_ns=stop_ns, launch_ns=200, _owner=Mock())
+        token = threading.Event()
+        if cancelled:
+            token.set()
+        read_fd, write_fd = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+        self.addCleanup(os.close, read_fd)
+        self.addCleanup(os.close, write_fd)
+        trial = SimpleNamespace(inner=inner, outer=outer, kill_fd=write_fd)
+        samples = [prior]
+        def advance(seconds):
+            clock[0] += int(seconds*1e9)
+        def complete():
+            with patch.object(gate.time, "monotonic_ns", side_effect=lambda:clock[0]), patch.object(
+                    gate.time, "sleep", side_effect=advance):
+                gate._complete_retirement(child, trial, fixture.parent, samples,
+                    selected=(0,1), cancelled=token)
+        return complete, samples, read_fd, fixture, outer
+
+    def test_clean_commit_retires_residual_scope_and_keeps_audit(self):
+        complete, samples, fd, fixture, outer = self._terminal_fixture()
+        complete()
+        self.assertEqual(os.read(fd, 8), b"1")
+        outer._check.assert_called_once()
+        self.assertEqual([s.populated for s in samples], [1,1,0])
+        self.assertEqual(fixture.check(samples=tuple(samples))["status"],
+                         "RESOURCE_ENVELOPE_OBSERVED")
+
+    def test_already_empty_scope_needs_no_kill(self):
+        complete, samples, fd, _, outer = self._terminal_fixture(occupied=False)
+        complete()
+        self.assertEqual([s.populated for s in samples], [1,0])
+        outer._check.assert_not_called()
+        with self.assertRaises(BlockingIOError):
+            os.read(fd, 8)
+
+    def test_stuck_scope_refuses_before_original_stop(self):
+        complete, samples, fd, _, outer = self._terminal_fixture(
+            stuck=True, stop_ns=100_000_450)
+        with self.assertRaisesRegex(gate.Hold, "^R13_DESCENDANTS_REMAIN$"):
+            complete()
+        self.assertEqual(os.read(fd, 8), b"1")
+        outer._check.assert_called_once()
+        self.assertTrue(all(s.populated == 1 for s in samples))
+
+    def test_no_normal_retirement_on_failed_or_cancelled_payload(self):
+        for kwargs, code in (({"status":2},"R13_REAP_SCOPE"),
+                             ({"cancelled":True},"R13_STOP_REQUESTED")):
+            complete, samples, fd, _, outer = self._terminal_fixture(**kwargs)
+            with self.assertRaisesRegex(gate.Hold, code):
+                complete()
+            self.assertEqual(len(samples), 1)
+            outer._check.assert_not_called()
+            with self.assertRaises(BlockingIOError):
+                os.read(fd, 8)
+
     def test_actual_watchdog_parent_eof_writes_and_kills_original(self):
         child, mark = self.make()
         control_r, control_w = os.pipe()

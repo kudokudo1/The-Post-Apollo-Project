@@ -88,11 +88,17 @@ class LocalSealTests(unittest.TestCase):
         return hosted.retain_local_unit_inputs("a"*32,**args)
 
     def test_actual_fedora_seal_from_combined_local_layout(self):
+        addon = self.install/"lib/ollama/rocm_v7_2"
+        addon.mkdir(mode=0o755)
+        extra = addon/"unused-accelerator.so"
+        extra.write_bytes(b"separate GPU add-on")
         with self.retain() as inputs:
             self.assertIs(type(inputs),hosted.LocalUnitInputs)
             self.assertEqual((inputs.manifest_digest,inputs.model_size),
                              (self.digest,self.size))
             layout = self.base/"stage/native-layout"
+            self.assertFalse((layout/"runtime/lib/ollama/rocm_v7_2").exists())
+            self.assertEqual(extra.read_bytes(),b"separate GPU add-on")
             for name,data in self.runtime_bytes.items():
                 path=layout/"runtime"/name
                 self.assertEqual(path.read_bytes(),data)

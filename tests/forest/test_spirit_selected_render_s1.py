@@ -256,5 +256,83 @@ class AcceleratorMemberTests(unittest.TestCase):
                 spirit.observe_original_accelerator(original,pin,**args)
 
 
+
+
+class AcceleratorRetirementTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.a = DeviceSnapshot(b"fixture", (2,3), 128, 10, 20, 4096, 8)
+        self.pin = SimpleNamespace(identity=(b"fixture",(2,3),226,128),original=self.a)
+        self.original = SimpleNamespace(status=-9, final_ns=1000)
+        self.trial = object()
+        self.identity = ("scope",)
+        self.first = replace(self.a, started_ns=51, ended_ns=52, used_max_bytes=20)
+        self.second = replace(self.first,started_ns=53,ended_ns=54)
+        self.witness = spirit.AcceleratorRetirement(self.original,self.trial,
+                                                    self.pin,self.identity,(7,8))
+
+    def test_terminal_observation_never_grants_release(self):
+        from unittest.mock import patch
+        with patch.object(spirit,"_retirement_scope",return_value=self.identity), \
+             patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit.select,"select",side_effect=lambda f,*a:(f,[],[])), \
+             patch.object(spirit,"_retirement_empty") as empty, \
+             patch.object(spirit,"_retirement_device",return_value=(self.first,self.second)), \
+             patch.object(spirit.time,"monotonic_ns",side_effect=[50,60]):
+            result=self.witness.observe_terminal()
+            self.assertEqual(result["status"],"ORIGINAL_PROCESS_RETIREMENT_OBSERVED")
+            self.assertEqual(result["original_child_exit"],-9)
+            self.assertTrue(result["device_used_above_original_preload"])
+            self.assertFalse(result["physical_vram_release_verified"])
+            self.assertFalse(result["accelerator_commitment_release_permitted"])
+            self.assertEqual(empty.call_count,2)
+            with self.assertRaises(Hold):
+                self.witness.observe_terminal()
+
+    def test_live_member_or_unknown_is_sticky_hold(self):
+        from unittest.mock import patch
+        with patch.object(spirit,"_retirement_scope",return_value=self.identity), \
+             patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit.select,"select",return_value=([],[],[])), \
+             patch.object(spirit,"_retirement_empty") as empty:
+            with self.assertRaisesRegex(Hold,"MEMBER_LIVE"):
+                self.witness.observe_terminal()
+            empty.assert_not_called()
+            with self.assertRaisesRegex(Hold,"SPENT"):
+                self.witness.observe_terminal()
+
+    def test_nonempty_or_replaced_scope_refuses(self):
+        from unittest.mock import patch
+        with patch.object(spirit,"_retirement_scope",return_value=self.identity), \
+             patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit.select,"select",side_effect=lambda f,*a:(f,[],[])), \
+             patch.object(spirit,"_retirement_empty",side_effect=Hold("NOT_EMPTY")), \
+             patch.object(spirit,"_retirement_device") as device:
+            with self.assertRaisesRegex(Hold,"NOT_EMPTY"):
+                self.witness.observe_terminal()
+            device.assert_not_called()
+        self.witness = spirit.AcceleratorRetirement(self.original,self.trial,
+                                                    self.pin,self.identity,(7,8))
+        with patch.object(spirit,"_retirement_scope",return_value=("other",)):
+            with self.assertRaisesRegex(Hold,"SCOPE_CHANGED"):
+                self.witness.observe_terminal()
+
+    def test_same_device_and_post_terminal_window_required(self):
+        from unittest.mock import patch
+        with patch.object(spirit.heart,"observe_device",side_effect=[self.first,self.second]), \
+             patch.object(spirit.time,"monotonic_ns",return_value=60):
+            self.assertEqual(spirit._retirement_device(self.pin,50,1000),
+                             (self.first,self.second))
+        for first,second,start in (
+                (self.first,replace(self.second,render_minor=129),50),
+                (self.first,self.second,52),
+                (replace(self.first,total_bytes=8192),
+                 replace(self.second,total_bytes=8192),50)):
+            with patch.object(spirit.heart,"observe_device",side_effect=[first,second]), \
+                 patch.object(spirit.time,"monotonic_ns",return_value=60), \
+                 self.assertRaises(Hold):
+                spirit._retirement_device(self.pin,start,1000)
+
+
 if __name__ == "__main__":
     unittest.main()

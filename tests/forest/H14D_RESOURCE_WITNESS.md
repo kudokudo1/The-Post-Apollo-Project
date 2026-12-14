@@ -180,3 +180,25 @@ receipt; exceptions mean retirement unknown. Do not reset the Reader latch,
 reopen a replacement, reinterpret the result as a successful audit, or
 claim process identity/escape prevention from occupancy alone. No new
 observer or execution permission. Runtime owns kill, reap and disposal.
+
+
+## Local Cherry CPU-only qualification profile
+
+Separate explicit `LOCAL_PROFILE` (LOCAL_CHERRY_CPU_QUALIFICATION).
+Hosted defaults and output shape unchanged. All original preparation,
+preflight_outer, validate_prefix, validate_next_sample and evaluate calls
+must carry the same profile; local prefix/final require RETAINED_OUTER.
+Dedicated parent /system.slice/forest-local-first-light-<32hex>.service,
+same creator custody and fresh trial/payload, exact 6GiB hard cap,
+zero swap, two selected CPUs / 200000 100000 quota, 128 tasks, OOM group.
+Before launch parent AND empty baseline require 10240MiB available.
+Active and terminal samples require absolute 4096MiB available without
+adding cgroup charges, still zero PSI/stall delta, unchanged original
+ancestry/events, cap/peak/counters and ancestor remaining headroom+4GiB.
+Same 50s stop / 60s final original watchdog, <=1s sample windows/gaps.
+No dynamic cap changes in this qualification. Local CPU-only placement,
+Cherry:Tree 4096/32, exact artifact/recipient, independent device denial,
+actual fit and separate execution authority are Runtime/Spirit/operator
+requirements; this code supplies no grant. Runtime must propagate profile
+from original selected local inputs across R13 and R20 and reject hosted
+cross-binding. No workstation changes or inference in this PR.

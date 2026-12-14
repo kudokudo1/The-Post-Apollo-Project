@@ -16,6 +16,7 @@ Rectangle {
     property int rightInset: 6
     property int verticalInset: 4
     property int bottomInset: verticalInset
+    property bool recessedDisplay: false
     property string placeholder: ""
     // The owning workspace can draw its surrounding divider instead.
     property bool flatPresentation: false
@@ -28,6 +29,16 @@ Rectangle {
     HoverHandler {
         id: promptHover
         enabled: frame.enabled
+    }
+    // Passive screen pocket, painted before the original editor and cursor.
+    Rectangle {
+        visible: frame.recessedDisplay
+        anchors.fill: viewport
+        anchors.margins: -3
+        color: Colors.dark
+        border.color: frame.promptBorderColor
+        border.width: 1
+        radius: 1
     }
     PromptTextEditor {
         id: viewport

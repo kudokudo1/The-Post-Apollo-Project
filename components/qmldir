@@ -94,6 +94,7 @@ CursorSettingsPane 1.0 CursorSettingsPane.qml
 
 # CRT receiver hardware, extracted with original provenance.
 PlasticGrain 1.0 PlasticGrain.qml
+PlasticTopDeck 1.0 PlasticTopDeck.qml
 DeckButton 1.0 DeckButton.qml
 VerticalRockerSwitch 1.0 VerticalRockerSwitch.qml
 MediaTransportGlyph 1.0 MediaTransportGlyph.qml

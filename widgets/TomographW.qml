@@ -400,6 +400,24 @@ PanelWindow {
         onManagedLifecycleRequested: (keep,reopen) => root.setLifecyclePreferences(keep,reopen)
         onManagedGeometrySaveRequested: replaceOtherOutput => root.saveGeometry(replaceOtherOutput)
         onManagedCloseRequested: root.requestClose(true)
+        // Material prototype only: preserve the existing managed header,
+        // mode geometry and screen panes. The deck sits behind all controls.
+        PlasticTopDeck {
+            id: plasticTop
+            objectName: "tomographPlasticTop"
+            parent: panel.contentItem
+            x: 1
+            y: 1
+            width: Math.max(0, parent.width - 2)
+            height: Math.max(0, Math.min(parent.height - 2,
+                panel.managedBodyTop + modeRail.y + modeRail.height + 4 - y))
+            railX: tomographBody.x + (panel.managedBodyHost ? panel.managedBodyHost.x : 0) + modeRail.x - x
+            railY: panel.managedBodyTop + tomographBody.y + modeRail.y - y
+            railWidth: modeRail.width
+            railHeight: modeRail.height
+            visible: root.menuOpen && !!panel.managedBodyHost
+            z: -1
+        }
         managedBodyItem: tomographBody
         Item {
             id: tomographBody
@@ -423,6 +441,7 @@ PanelWindow {
                         labelFontSize: tomographBody.wideLayout ? 15 : 11
                         iconText: modelData.icon
                         labelText: modelData.label
+                        idleFillColor: plasticTop.plastic
                         selected: modelData.label === (root.historyView ? "ACTIVITY" : root.resourcesView ? "RESOURCES" : "OVERVIEW")
                         onTriggered: root.chooseMode(modelData.label)
                     }

@@ -15,6 +15,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets" as Widgets
+import "components" as Shared
 import "services/tomograph/ActivityHistory.js" as History
 
 ShellRoot {
@@ -162,6 +163,17 @@ ShellRoot {
                 onClearRequested: host.systemReference=null
             }
         }
+        // Isolated material fixture: no impact on accounting pane inputs.
+        Shared.PlasticTopDeck {
+            id: materialDeck
+            width: 536
+            height: 116
+            railX: 11
+            railY: 65
+            railWidth: 480
+            railHeight: 48
+            z: -1
+        }
         Widgets.TomographTelemetryResourcePane {
             id: pane
             visible: host.phase<8
@@ -177,6 +189,16 @@ ShellRoot {
             if (++host.ticks>80) { host.check(false,"timeout phase "+host.phase); return }
             switch(host.phase) {
             case 0:
+                if (!host.check(Qt.colorEqual(materialDeck.color,"#19171F")
+                    && Qt.colorEqual(materialDeck.border.color,"#3D3746")
+                    && materialDeck.height===116 && materialDeck.railHeight===48,
+                    "opaque plastic deck preserves established material and dimensions")) return
+                const recess=Array.from(materialDeck.children).find(item=>item.objectName==="plasticTopDeckRecess")
+                const seam=Array.from(materialDeck.children).find(item=>item.objectName==="plasticTopDeckScreenSeam")
+                if (!host.check(!!recess && !!seam && recess.x===8 && recess.y===62
+                    && recess.width===486 && recess.height===54
+                    && seam.y+seam.height===materialDeck.height,
+                    "recess tracks control geometry and screen seam is at lower edge")) return
                 if (!host.check(host.reads===0,"no startup read")) return
                 if (!host.activate("READ ACCOUNTING")) return
                 if (!host.check(host.reads===1 && pane.snapshot.status==="observed","manual read")) return

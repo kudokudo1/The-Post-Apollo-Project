@@ -66,9 +66,13 @@ module = NETWORK.read_text()
 qml = PRODUCER.read_text()
 assert "NetworkLinkNotificationProducer {" in module
 assert "NetworkInternetHealthNotificationProducer {" in module
-assert "networkInternetHealthProducer.observeDeviceResult(text);" in module
-assert "networkLinkProducer.observeDeviceResult(text);" in module
-assert 'command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]' in module
+# 4748207fa moved device polling into NetworkReadProbe; both producers still
+# receive the raw nmcli device payload.
+assert "networkInternetHealthProducer.observeDeviceResult(payload);" in module
+assert "networkLinkProducer.observeDeviceResult(payload);" in module
+assert "NetworkReadProbe {\n            id: ethernetProcess" in module
+assert ('ethernetProcess.request(["nmcli", "-w", "2", "-t", "-f",\n'
+        '                "DEVICE,TYPE,STATE,CONNECTION", "device"], 0);') in module
 assert "NetworkInternetHealthNotificationProducer 1.0 NetworkInternetHealthNotificationProducer.qml" in QM.read_text()
 assert "test_network_internet_health_producer.py" in WORKFLOW.read_text()
 assert "Quickshell.shellPath(\"scripts/network/internet_health_probe.py\")" in qml

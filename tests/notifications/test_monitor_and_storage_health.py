@@ -22,7 +22,14 @@ qm = QM.read_text()
 assert "signal monitorObservation(bool healthy)" in telemetry
 assert "systemTelemetry.monitorObservation(" in telemetry
 assert 'systemTelemetry.errorText === ""' in telemetry
-assert "systemTelemetry.monitorObservation(false);" in telemetry
+# 5f79b51aa settles each acquisition once. Unhealthy outcomes still report
+# monitorObservation(false): a collector exit/stream failure or a timeout
+# sets errorText before the single reportMonitorOutcome() call.
+assert "systemTelemetry.monitorObservation(systemTelemetry.errorText === \"\");" in telemetry
+assert 'throw new Error("Collector exit or stream failure")' in telemetry
+assert 'systemTelemetry.errorText = "MONITOR: " + String(error);' in telemetry
+assert 'systemTelemetry.errorText = "MONITOR: acquisition timed out";' in telemetry
+assert telemetry.count("reportMonitorOutcome();") >= 2
 assert "CpuPlusTelemetryHealthNotificationProducer {" in shell
 assert "NotificationsPersistenceHealthProducer {}" in shell
 assert "CpuPlusTelemetryHealthNotificationProducer 1.0 CpuPlusTelemetryHealthNotificationProducer.qml" in qm

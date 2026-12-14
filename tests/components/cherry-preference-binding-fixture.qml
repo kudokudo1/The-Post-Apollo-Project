@@ -13,8 +13,9 @@ ShellRoot {
     property int loads:0
     property int saves:0
     property int scans:0
+    property int spokenChanges:0
     property var trees: ({
-        CHERRY:{small:"",big:"",form:"AUTO",reasoning:0},
+        CHERRY:{small:"",big:"",form:"AUTO",reasoning:0,spokenReplies:false},
         MAPLE:{small:"",big:"",form:"AUTO",reasoning:3},
         BRISTLECONE_PINE:{small:"",big:"",form:"AUTO",reasoning:0},
         CEDAR:{small:"",big:"",form:"AUTO",reasoning:0},
@@ -47,6 +48,12 @@ ShellRoot {
                 const next=JSON.parse(JSON.stringify(fixture.trees));
                 next.CHERRY.form=value;fixture.trees=next;fixture.writes++;
                 cherryPreferenceObservation=fixture.snapshot(2,["FORM","SAVE"]);
+                return true;
+            }
+            if(action==="SPOKEN_REPLIES" && typeof value==="boolean") {
+                const next=JSON.parse(JSON.stringify(fixture.trees));
+                next.CHERRY.spokenReplies=value;fixture.trees=next;fixture.spokenChanges++;
+                cherryPreferenceObservation=fixture.snapshot(3,["FORM","SPOKEN_REPLIES"]);
                 return true;
             }
             if(action==="SAVE" && value===null) {
@@ -121,8 +128,23 @@ ShellRoot {
             fixture.check(compact.settingsPanel.ready&&!compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",true)
                 && !mount.verify(compact.settingsObservation,3,"CHERRY","SPOKEN_REPLIES")
                 && !compact.inputReady&&compact.allowedActions.length===0,"no audio grant");
+            const modelTicket=compact.settingsPanel.capture();
+            fixture.check(compact.setVoicePopup(true)&&!compact.modelPopupOpen
+                &&compact.preferenceScope==="VOICE"&&compact.settingsPanel.ready
+                &&compact.settingsAllowedActions.length===1&&compact.settingsAllowedActions[0]==="SPOKEN_REPLIES"
+                &&fixture.scans===3&&fixture.spokenChanges===0
+                &&!mount.request(modelTicket.observation,3,"FORM","BIG"),"voice menu isolates scope and never scans or writes on open");
+            const voiceTicket=compact.settingsPanel.capture();
+            fixture.check(compact.settingsPanel.request(voiceTicket,"SPOKEN_REPLIES",true)
+                &&fixture.spokenChanges===1&&compact.settingsPanel.spokenReplies
+                &&!compact.inputReady&&compact.allowedActions.length===0,"voice setting is not audio grant");
+            fixture.check(compact.selectSurface("VOICE")&&!compact.voicePopupOpen&&!compact.settingsObservation
+                &&!mount.request(voiceTicket.observation,3,"SPOKEN_REPLIES",false),"surface change retires voice ticket");
+            fixture.check(compact.setVoicePopup(true)&&compact.settingsPanel.spokenReplies
+                &&compact.settingsPanel.request(compact.settingsPanel.capture(),"SPOKEN_REPLIES",false)
+                &&fixture.spokenChanges===2&&fixture.scans===3,"VOICE uses the same preference owner");
             compact.visible=false;
-            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.ready,"hidden recipient retired");
+            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.ready&&!compact.voicePopupOpen,"hidden recipient retired");
             if(!fixture.failed)console.info("CHERRY_PREFERENCE_BINDING_PASS");
             Qt.quit();
         }

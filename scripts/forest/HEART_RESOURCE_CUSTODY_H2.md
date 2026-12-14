@@ -71,3 +71,22 @@ release. R7b's separate exact evidence and local terminal/settlement
 checks remain Runtime-owned; do not substitute H2 state for them.
 No native execution, new issuer, collector, or runtime modification.
 Nurse2F independent review and DOC2F/DOC3F owner compatibility requested.
+
+
+## Shared capacity custody (development reference only)
+
+SharedResourceCustody composes original ResourceCustody instances under
+one batch lock. claim_batch((original,current) pairs, now_ns=...) demands
+exact H1 re-evaluation, identical pool/clock/window, global replay history
+and one active context; P1 priority policy chooses modeled commitments.
+All successful slots are published together. No changes to H1's existing
+interactive explicit-model eligibility or single-slot H2 API.
+Full approved demand is held conservatively until original terminal and
+fresh later ReleaseReference; unknown stays held. This deliberately can
+double-count already charged bytes until release rather than speculate
+about which commitment is consumed. Never add a released demand back to
+an old snapshot; subsequent batch requires fresh captures and the same
+clock/source. No authenticated host snapshot, scheduling, physical
+reservation, automatic background preemption or kernel writes.
+Caller must supply same-scope capacity net of desktop reserve, resident
+charges and external commitments. No production or native trial linkage.

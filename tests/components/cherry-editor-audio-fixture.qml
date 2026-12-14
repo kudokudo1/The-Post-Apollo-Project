@@ -76,6 +76,7 @@ ShellRoot {
             inputReady: fixture.granted
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
+            chatAudioObservation: mount.chatAudioObservation
             transcriptReviewGranted: mount.bound
             transcriptReviewGeneration: mount.reviewGeneration
             transcriptCaptureVerifier: function(c) { return mount.verifyReviewCapture(c); }

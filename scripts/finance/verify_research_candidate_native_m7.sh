@@ -42,6 +42,7 @@ for file in research_candidate_preview_bridge.mjs \
     research_scratch_citation_preview.mjs \
     research_investigation_read_bridge.mjs \
     research_investigation_store.mjs \
+    research_investigation_write_intent.mjs \
     research_evidence_candidates.mjs research_investigations.mjs; do
   cp "$repo_root/scripts/finance/$file" "$work/config/scripts/finance/$file"
 done

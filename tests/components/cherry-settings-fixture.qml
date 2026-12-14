@@ -237,7 +237,9 @@ ShellRoot {
             const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
             root.check(!!coffee&&!!coffeeButton&&coffee.parent===rightHost&&coffee.visible
-                &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"shared Coffee held at right of CHAT");
+                &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled
+                &&Math.abs(compact.width-(rightHost.x+rightHost.width)-1)<1,
+                "shared Coffee held at right of CHAT with reduced edge inset");
             coffeeButton.leftClicked(null);
             root.check(compact.surface==="CHAT"&&compact.preferenceScope==="COFFEE"
                 &&coffee.reasoningRailExpanded&&!coffee.selectionEnabled,"Coffee expands without SETTINGS or grant");
@@ -248,12 +250,15 @@ ShellRoot {
             const voice=settings.captureVoiceEngine();
             root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
                 &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different engine");
-            const picker=root.findItem(compact,"cherryVoicePickerButton");
+            const picker=root.findItem(compact,"forestHeadingIconButton");
+            const heading=root.findItem(compact,"cherryConversationHeading");
+            root.check(!!heading&&heading.iconInteractive&&!!picker&&picker.parent.parent===heading
+                &&!root.findItem(compact,"cherryVoicePickerButton"),"existing heading Tree icon is the only voice launcher");
             const voiceMenu=root.findItem(compact,"cherryVoiceMenu");
             const piper=root.findItem(compact,"cherryVoiceEnginePiper");
             const espeak=root.findItem(compact,"cherryVoiceEngineEspeak");
             root.check(!!picker&&picker.visible&&!!voiceMenu&&!voiceMenu.visible&&root.voiceSelections===0,"voice menu initially closed");
-            picker.leftClicked(null);
+            picker.clicked(null);
             root.check(compact.voicePopupOpen&&voiceMenu.visible&&compact.preferenceScope==="VOICE"
                 &&!!piper&&piper.available&&!!espeak&&espeak.selected&&root.voiceSelections===0,
                 "explicit independent voice menu; opening does not switch engine");
@@ -269,14 +274,14 @@ ShellRoot {
             root.check(settings.voiceEngineKnown&&!settings.voiceEngineReady&&!settings.captureVoiceEngine(),"busy locked");
             root.voiceObservation=Object.freeze({engine:"piper",selectable:true});
             espeak.pressStateChanged(true);
-            picker.leftClicked(null);
-            picker.leftClicked(null);
+            picker.clicked(null);
+            picker.clicked(null);
             espeak.leftClicked(null);
             root.check(root.voiceSelections===1,"old menu gesture cannot switch engine after reopening");
             const priorVoice=settings.captureVoiceEngine();
             root.check(compact.selectSurface("VOICE")&&!compact.voicePopupOpen&&picker.visible
                 &&!settings.requestVoiceEngine(priorVoice,"espeak"),"surface change closes menu and retires prior gesture");
-            picker.leftClicked(null);
+            picker.clicked(null);
             root.check(voiceMenu.visible&&piper.selected&&espeak.available,"same voice owner shown in VOICE");
             espeak.pressStateChanged(true);espeak.leftClicked(null);
             root.check(root.voiceSelections===2&&espeak.selected,"VOICE selects same owner");

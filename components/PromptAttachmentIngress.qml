@@ -14,6 +14,7 @@ Item {
     property Item buttonHost: null
     property bool buttonAvailable: false
     property bool mechanicalBay: false
+    property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
     property real bayWidth: 30
     property alias pickerButton: paperclip
     signal buttonPressed()
@@ -81,12 +82,12 @@ Item {
             }
             Rectangle {
                 x: 3; y: 14; width: parent.width - 6; height: 10
-                color: "#080a10"; border.color: Colors.white
+                color: ingress.plasticMaterial.recess; border.color: Colors.white
                 Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 2; color: paperclip.foregroundColor }
             }
             Rectangle {
                 x: 3; y: 29; width: parent.width - 6; height: 12
-                color: "#080a10"; border.color: Colors.white
+                color: ingress.plasticMaterial.recess; border.color: Colors.white
                 Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 6; color: "transparent"; border.color: Colors.magenta }
             }
         }

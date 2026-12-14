@@ -1092,7 +1092,7 @@ PanelWindow {
                 anchors.rightMargin: VisualLanguage.forestCoffeeComposerGap
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: VisualLanguage.forestComposerBottomGap
-                height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
+                height: sendGate.mechanicalDeck ? sendGate.deckHeight + Math.max(40, Math.min(Math.max(40, root.frameHeight * 0.32), forestPromptInput.implicitHeight + 8)) : VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
                 speechModeDial: sendGate.speechDial
                 speechModeField: sendGate
 

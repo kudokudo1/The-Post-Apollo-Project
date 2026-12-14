@@ -23,6 +23,7 @@ def packet(content="", *, done=False, message=None, **extra):
 
 class FakeOllama(BaseHTTPRequestHandler):
     response_status = 200
+    header_delay = 0
     response_type = "application/x-ndjson"
     response_length_extra = None
     lines = [packet("Hello", done=False), packet(" world", done=True)]
@@ -38,6 +39,7 @@ class FakeOllama(BaseHTTPRequestHandler):
             parsed = {}
         type(self).observed.append((self.command, self.path, parsed))
         type(self).observed_bytes.append(body)
+        time.sleep(type(self).header_delay)
         self.send_response(type(self).response_status)
         self.send_header("Content-Type", type(self).response_type)
         if type(self).response_length_extra is not None:
@@ -72,6 +74,7 @@ class TransportTests(unittest.TestCase):
 
     def setUp(self):
         FakeOllama.response_status = 200
+        FakeOllama.header_delay = 0
         FakeOllama.response_type = "application/x-ndjson"
         FakeOllama.response_length_extra = None
         FakeOllama.lines = [packet("Hello"), packet(" world", done=True)]
@@ -432,7 +435,8 @@ class TransportTests(unittest.TestCase):
             self.run_chat(cancel_event=True)
         self.assertEqual(FakeOllama.observed, [])
 
-    def _stalled_exchange(self, *, headers, cancel, owner_seconds=None, done=False):
+    def _stalled_exchange(self, *, headers, cancel, owner_seconds=None, done=False,
+                          expected_code=None):
         reached = threading.Event()
         release = threading.Event()
         token = threading.Event()
@@ -484,8 +488,8 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(worker.is_alive(), "blocked exchange not interrupted")
             self.assertEqual(len(errors), 1)
             self.assertIsInstance(errors[0], chat.ChatRefusal)
-            self.assertEqual(errors[0].code, "OLLAMA_CANCELLED" if cancel
-                             else "OLLAMA_STREAM_DEADLINE")
+            self.assertEqual(errors[0].code, expected_code or (
+                "OLLAMA_CANCELLED" if cancel else "OLLAMA_STREAM_DEADLINE"))
             self.assertNotIn("COMPLETE", [e["event"] for e in events])
         finally:
             release.set()
@@ -493,6 +497,29 @@ class TransportTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             serving.join(2)
+
+    def test_cold_model_first_reply_can_exceed_connect_timeout(self):
+        # Actual loopback HTTP: the server accepts the original request and
+        # delays response headers beyond the real six-second connect budget.
+        FakeOllama.header_delay = 7
+        args = dict(model="qwen3:1.7b",
+                    messages=[{"role": "user", "content": "hi"}],
+                    endpoint=self.endpoint)
+        prepared = chat.prepare_chat_request(**args)
+        with patch.object(chat, "TOTAL_SECONDS", 15):
+            events = self.run_chat(expected_request=prepared,
+                owner_deadline_ns=time.monotonic_ns()+15_000_000_000)
+        self.assertEqual(events[-1]["event"], "COMPLETE")
+        self.assertEqual(events[-1]["text"], "Hello world")
+        self.assertEqual(FakeOllama.observed_bytes, [prepared.body])
+
+    def test_response_idle_timeout_still_refuses_stalled_headers(self):
+        with patch.object(chat, "READ_IDLE_TIMEOUT", 0.25):
+            self._stalled_exchange(headers=False, cancel=False,
+                                   expected_code="OLLAMA_TIMEOUT")
+
+    def test_owner_deadline_interrupts_cold_model_before_headers(self):
+        self._stalled_exchange(headers=False, cancel=False, owner_seconds=0.5)
 
     def test_cancel_interrupts_wait_for_headers(self):
         self._stalled_exchange(headers=False, cancel=True)

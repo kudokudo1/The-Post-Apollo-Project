@@ -32,6 +32,8 @@ MAX_OUTPUT_TOKENS = 512
 MIN_CONTEXT = 512
 MAX_CONTEXT = 8192
 CONNECT_TIMEOUT = 6
+# Cold model loading can delay the first response beyond TCP connect time.
+READ_IDLE_TIMEOUT = 45
 TOTAL_SECONDS = 120
 CANCEL_POLL_SECONDS = 0.05
 
@@ -266,6 +268,16 @@ def stream_chat(
             connection.request("POST", "/api/chat", body=payload, headers={
                 "Content-Type": "application/json", "Accept": "application/x-ndjson"
             })
+            # The connect timeout also limits reads on this socket unless
+            # explicitly replaced. Give model loading/stream reads their own
+            # idle budget, without renewing the absolute operation deadline.
+            check_interrupt()
+            if connection.sock is not original_socket:
+                raise ChatRefusal("OLLAMA_CONNECTION_CHANGED")
+            remaining = (deadline - time.monotonic_ns()) / 1_000_000_000
+            if remaining <= 0:
+                raise ChatRefusal("OLLAMA_STREAM_DEADLINE")
+            original_socket.settimeout(min(READ_IDLE_TIMEOUT, remaining))
             response = connection.getresponse()
             check_interrupt()
             if response.status != 200:

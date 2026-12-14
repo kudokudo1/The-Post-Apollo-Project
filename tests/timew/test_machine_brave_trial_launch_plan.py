@@ -126,7 +126,9 @@ manifest = json.loads(
     (ROOT / "integrations/machine/brave-topology/manifest.json").read_text()
 )
 assert manifest["permissions"] == []
-assert manifest["optional_permissions"] == ["nativeMessaging"]
+# c87e90cb1 added optional "tabs" behind an explicit operator grant; required
+# and host permissions stay empty (asserted alongside).
+assert manifest["optional_permissions"] == ["nativeMessaging", "tabs"]
 assert manifest["host_permissions"] == []
 assert manifest["incognito"] == "not_allowed"
 assert "background" not in manifest

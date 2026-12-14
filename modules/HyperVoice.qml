@@ -595,9 +595,10 @@ Scope {
             return !!o && o===root.preferenceOwner && !!v && v===compactPreviewLoader.item
                 && root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted
                 && !root.heldPreviewDetachUnknown && !root.heldPreviewDetaching
-                && v.visible && v.surface==="CHAT"
-                && ((v.modelPopupOpen && v.preferenceScope==="MODELS")
-                    || (v.coffeeExpanded && !v.modelPopupOpen && v.preferenceScope==="COFFEE"));
+                && v.visible
+                && ((v.surface==="CHAT" && ((v.modelPopupOpen && v.preferenceScope==="MODELS")
+                    || (v.coffeeExpanded && !v.modelPopupOpen && v.preferenceScope==="COFFEE")))
+                    || (["CHAT","VOICE"].indexOf(v.surface)>=0 && v.voicePopupOpen && v.preferenceScope==="VOICE"));
         }
     }
 

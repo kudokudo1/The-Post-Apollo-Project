@@ -93,12 +93,15 @@ Item {
         && Number.isSafeInteger(statusObservation.discoveredModels)
         && statusObservation.discoveredModels>=0 && typeof statusObservation.selectedModel==="string"
     property bool modelPopupOpen: false
+    property bool voicePopupOpen: false
     signal modelInventoryRefreshRequested()
     property bool coffeeExpanded:false
-    readonly property string preferenceScope: surface==="CHAT"&&modelPopupOpen ? "MODELS"
+    readonly property string preferenceScope: (surface==="CHAT"||surface==="VOICE")&&voicePopupOpen ? "VOICE"
+        : surface==="CHAT"&&modelPopupOpen ? "MODELS"
         : surface==="CHAT"&&coffeeExpanded ? "COFFEE" : ""
     function setCoffeeExpanded(open) {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===coffeeExpanded)return false;
+        if(open&&voicePopupOpen)setVoicePopup(false);
         if(open&&modelPopupOpen)setModelPopup(false);
         retireSettingsObservation();
         coffeeExpanded=open;
@@ -106,10 +109,19 @@ Item {
     }
     function setModelPopup(open) {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===modelPopupOpen)return false;
+        if(open&&voicePopupOpen)setVoicePopup(false);
         if(open&&coffeeExpanded)setCoffeeExpanded(false);
         retireSettingsObservation();
         modelPopupOpen=open;
         if(open)modelInventoryRefreshRequested();
+        return true;
+    }
+    function setVoicePopup(open) {
+        if(typeof open!=="boolean"||!visible||["CHAT","VOICE"].indexOf(surface)<0||open===voicePopupOpen)return false;
+        if(open&&modelPopupOpen)setModelPopup(false);
+        if(open&&coffeeExpanded)setCoffeeExpanded(false);
+        retireSettingsObservation();
+        voicePopupOpen=open;
         return true;
     }
     // Mounted audio owner supplies these independently from Forest preferences.
@@ -279,8 +291,8 @@ Item {
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
-    onSurfaceChanged: {surfaceEpoch++;cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="CHAT"){retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
-    onVisibleChanged: {activeChatGeneration++;if(!visible){cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
+    onSurfaceChanged: {surfaceEpoch++;if(voicePopupOpen){voicePopupOpen=false;retireSettingsObservation();}cancelPicker();cancelImport();if(draftField)draftField.viewport.contentY=0;if(surface!=="HISTORY")retireHistoryObservation();if(surface!=="CHAT"){retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
+    onVisibleChanged: {activeChatGeneration++;if(!visible){voicePopupOpen=false;cancelPicker();clearAttachmentSelections();retireHistoryObservation();retireSettingsObservation();modelPopupOpen=false;coffeeExpanded=false;}}
     function chooseFiles(capturedLease,capturedSurface) {
         if(!inputReady||capturedLease!==viewLease||capturedSurface!==surface||
             allowedActions.indexOf("ATTACH")<0||pickerCapture!==null)return false;
@@ -677,6 +689,72 @@ Item {
                             capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
+                    // TALK is conversational capture (start/finish), not MIC dictation.
+                    // Stack above the microphone to preserve the narrow editor width.
+                    Shared.ActionButton {
+                        id:cherryComposerTalk
+                        objectName:"cherryComposerTalk"
+                        anchors.right:cherryComposerMic.right
+                        anchors.top:parent.top
+                        anchors.topMargin:3
+                        width:cherryComposerMic.width
+                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
+                        visible:root.surface==="CHAT"
+                        available:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("TALK")>=0
+                        acceptedButtons:Qt.LeftButton
+                        radius:0
+                        accentColor:Shared.Colors.cyan
+                        showLabel:false
+                        Accessible.name:"Talk to Cherry"
+                        Accessible.description:"Start or finish conversational voice capture; not dictation"
+                        property var capturedInput:null
+                        contentGlowEnabled:true
+                        contentGlowSource:talkArtwork
+                        Row {
+                            id:talkArtwork
+                            anchors.centerIn:parent
+                            height:Math.min(16,Math.max(0,cherryComposerTalk.height-4))
+                            spacing:2
+                            Repeater {
+                                model:[5,11,16,9,5]
+                                Rectangle {
+                                    required property int modelData
+                                    width:2
+                                    height:Math.min(modelData,Math.max(0,cherryComposerTalk.height-4))
+                                    y:(talkArtwork.height-height)/2
+                                    radius:1
+                                    color:cherryComposerTalk.foregroundColor
+                                }
+                            }
+                        }
+                        onPressStateChanged:pressed=>{
+                            if(pressed)capturedInput=available?root.captureInput(editor.selectionStart,editor.selectionEnd):null;
+                        }
+                        onLeftClicked:{
+                            const capture=capturedInput;
+                            capturedInput=null;
+                            if(available&&root.currentCapture(capture))
+                                root.request("TALK",capture.lease,capture.surface,capture);
+                        }
+                    }
+                    Shared.ActionButton {
+                        id:cherryVoicePicker
+                        objectName:"cherryVoicePickerButton"
+                        anchors.right:parent.right
+                        anchors.rightMargin:4
+                        anchors.top:parent.top
+                        anchors.topMargin:3
+                        width:root.surface==="CHAT"?cherryModelPicker.width:cherryComposerMic.width
+                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
+                        radius:0
+                        accentColor:Shared.Colors.magenta
+                        selected:root.voicePopupOpen
+                        label:"♪"
+                        labelPixelSize:19
+                        acceptedButtons:Qt.LeftButton
+                        Accessible.name:root.voicePopupOpen?"Close voice menu":"Open voice menu"
+                        onLeftClicked:root.setVoicePopup(!root.voicePopupOpen)
+                    }
                     Shared.PromptAttachmentIngress {
                         id:attachmentIngress
                         anchors.fill:draftField.viewport
@@ -789,41 +867,6 @@ Item {
                 onInsertRequested:(rowId,lease,surface)=>root.beginTextImport(rowId,lease,surface,editor.selectionStart,editor.selectionEnd)
                 onRemoveRequested:(rowId,lease,surface)=>root.removeAttachment(rowId,lease,surface)
             }
-            RowLayout {
-                Layout.fillWidth:true
-                visible:root.surface==="CHAT"||root.surface==="VOICE"
-                spacing:4
-                Shared.ActionButton {
-                    objectName:"cherryVoiceEngineToggle"
-                    property var captured:null
-                    Layout.fillWidth:true
-                    Layout.preferredHeight:24
-                    label:!settings.voiceEngineKnown?"VOICE // OFFLINE"
-                        :settings.voiceEngineObservation.engine==="piper"?"PIPER // FORTUNE":"ESPEAK NG"
-                    accentColor:Shared.Colors.cyan
-                    available:settings.voiceEngineReady
-                    Accessible.name:"Switch local voice engine"
-                    Accessible.description:!settings.voiceEngineKnown?"Voice owner unavailable"
-                        :!settings.voiceEngineReady?"Voice engine locked":"Current session only; switch to the other engine"
-                    onPressStateChanged:p=>{if(p)captured=settings.captureVoiceEngine();}
-                    onLeftClicked:{
-                        if(captured)settings.requestVoiceEngine(captured,captured.engine==="piper"?"espeak":"piper");
-                        captured=null;
-                    }
-                }
-                Shared.ActionButton {
-                    objectName:"cherrySpokenRepliesToggle"
-                    property var captured:null
-                    visible:root.preferenceScope==="COFFEE"
-                    Layout.fillWidth:true
-                    Layout.preferredHeight:24
-                    label:"SPOKEN // "+(root.settingsSpokenReplies?"ON":"OFF")
-                    accentColor:Shared.Colors.magenta
-                    available:settings.ready&&root.settingsAllowedActions.indexOf("SPOKEN_REPLIES")>=0
-                    onPressStateChanged:p=>{if(p)captured=settings.capture();}
-                    onLeftClicked:{settings.request(captured,"SPOKEN_REPLIES",!root.settingsSpokenReplies);captured=null;}
-                }
-            }
             Flow {
                 id:actionFlow
                 Layout.fillWidth:true
@@ -832,7 +875,7 @@ Item {
                 // Same voice-to-text presentation as Forest. The mounting
                 // audio owner still controls capture, stopping and admission.
                 Repeater {
-                    model:root.surface==="CHAT"?["TALK","SPEAK_REPLY","STOP_AUDIO"]
+                    model:root.surface==="CHAT"?["SPEAK_REPLY","STOP_AUDIO"]
                         :root.surface==="VOICE"?(root.localTransportVisible?["PASTE","CLEAR","COPY"]:["READ","STOP_AUDIO","COPY"]):[]
                     Shared.ActionButton {
                         required property string modelData
@@ -917,6 +960,24 @@ Item {
             onPressed:mouse=>mouse.accepted=true
             onWheel:wheel=>wheel.accepted=true
         }
+    }
+    MouseArea {
+        visible:root.voicePopupOpen
+        z:23
+        anchors.fill:parent
+        onClicked:root.setVoicePopup(false)
+    }
+    CherryVoiceMenu {
+        id:voiceMenu
+        objectName:"cherryVoiceMenu"
+        visible:root.voicePopupOpen
+        z:24
+        width:Math.min(300,Math.max(0,contentColumn.width))
+        height:Math.min(220,Math.max(0,root.surface==="CHAT"?composerRow.y-conversation.y-6:contentColumn.height))
+        x:contentColumn.x+contentColumn.width-width
+        y:root.surface==="CHAT"?contentColumn.y+composerRow.y-height-6:contentColumn.y
+        controller:settings
+        onCloseRequested:root.setVoicePopup(false)
     }
     // Stable recipient; the visual menu is independently shown inside its own
     // viewport. Coffee and voice preferences retain their existing owner.

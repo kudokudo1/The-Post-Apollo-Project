@@ -20,6 +20,7 @@ on:
       - 'scripts/hypervoice-seekable-read.py'
       - 'tests/components/hypervoice-seekable-null-entry.py'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
+      - 'widgets/forest/ui2/CherryVoiceMenu.qml'
       - 'tests/components/cherry-desktop-wayland-fixture.qml'
       - 'tests/components/test_cherry_desktop_wayland.py'
       - '.github/workflows/cherry-desktop-wayland.yml'

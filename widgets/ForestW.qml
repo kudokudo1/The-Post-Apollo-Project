@@ -1089,17 +1089,25 @@ PanelWindow {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: VisualLanguage.forestComposerBottomGap
                 height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
-                speechModeDial: speechDial
+                speechModeDial: sendGate.speechDial
                 speechModeField: sendGate
 
                 // Local-only, unsubmitted draft. No provider/session/transport
                 // ownership has been authorized; SEND and voice remain gated.
-                PromptComposerField {
+                ForestPromptComposerField {
                     id: sendGate
                     anchors.fill: promptRow.fieldGuide
                     enabled: root.menuOpen
-                    trailingControl: modelPickerButton
-                    leftInset: root.frameWidth < 800 ? 6 : 11
+                    attachmentShown: root.frameWidth >= 800
+                    attachmentAvailable: false
+                    attachmentDropEnabled: false
+                    speechObjectName: "forestVoiceButton"
+                    speechInteractive: root.menuOpen
+                    speechActivationEnabled: false
+                    speechAccessibleName: "VOICE LOCKED // TRUSTED FOREST AUDIO HOST NOT CONNECTED"
+                    speechAccessibleDescription: "Rotate to preview speech mode; audio activation is unavailable."
+                    modelPickerOpen: root.modelPopupOpen
+                    onModelPickerRequested: root.modelPopupOpen = !root.modelPopupOpen
                     editorObjectName: "forestPromptInput"
                     accessibleName: "Forest local draft text input"
                     accessibleDescription: root.fixtureOnly
@@ -1113,50 +1121,10 @@ PanelWindow {
                         ? "SEND LOCKED // HOST NOT CONNECTED"
                         : "SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED"
 
-                    // Shared dial presentation only. Full Forest has no trusted
-                    // recorder owner; rotation selects a visual mode, never starts audio.
-                    SelectorDial {
-                        id: speechDial
-                        objectName: "forestVoiceButton"
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        width: VisualLanguage.forestSpeechDialSize
-                        height: VisualLanguage.forestSpeechDialSize
-                        clip: true
-                        z: 2
-                        forestSpeechFace: true
-                        interactive: root.menuOpen
-                        activationEnabled: false
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "VOICE LOCKED // TRUSTED FOREST AUDIO HOST NOT CONNECTED"
-                        Accessible.description: "Rotate to preview speech mode; audio activation is unavailable."
-                        function resetSelection() {
-                            stopMotion(); dragging=false; currentIndex=1; snapToCurrent();
-                        }
-                        onSelectionRequested: (index,value) => {
-                            if(interactive && index>=0 && index<=2) currentIndex=index;
-                            snapToCurrent();
-                        }
-                        Connections {
-                            target: root
-                            function onMenuOpenChanged() { speechDial.resetSelection(); }
-                            function onActiveTreeChanged() { speechDial.resetSelection(); }
-                        }
-                    }
-
-                    // Match Forest's ordinary DockButton state grammar: green
-                    // fruit identity and perimeter when idle/hovered, magenta
-                    // foreground + border + glow on open, yellow selected fill.
-                    // The shared control owns the hover/pressed/open transitions
-                    // and its teardown-safe source-sampled artwork glow.
-                    ForestModelPickerButton {
-                        id: modelPickerButton
-                        anchors.right: speechDial.left
-                        anchors.rightMargin: VisualLanguage.forestSpeechDialGap
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 4
-                        open: root.modelPopupOpen
-                        onLeftClicked: root.modelPopupOpen = !root.modelPopupOpen
+                    Connections {
+                        target: root
+                        function onMenuOpenChanged() { sendGate.resetSpeechSelection(); }
+                        function onActiveTreeChanged() { sendGate.resetSpeechSelection(); }
                     }
                 }
 
@@ -1165,11 +1133,7 @@ PanelWindow {
                 AskSendButton {
                     id: forestAskSendButton
                     objectName: "forestSendButton"
-                    anchors.right: parent.right
-
-                    anchors.bottom: parent.bottom
-                    height: VisualLanguage.forestPrimaryActionHeight
-                    width: promptRow.primaryWidth
+                    anchors.fill: promptRow.primaryGuide
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop
                             || (root.localTransportReady && root.localRequestState.canSubmit && forestPromptInput.text.length > 0))

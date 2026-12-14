@@ -28,11 +28,13 @@ def main():
                             cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=35)
         assert proc.returncode==0 and "R3M1_NATIVE_PASS" in proc.stdout and "R3M1_NATIVE_FAIL" not in proc.stdout,proc.stdout[-12000:]
         new=read(file)["state"]
-        assert new["revision"]==new["model"]["revision"]==5
+        assert new["revision"]==new["model"]["revision"]==7
         t=next(t for t in new["model"]["tasks"] if t["id"]=="t5")
         assert t["title"]=="Native shared root" and t["projectId"]=="p1" and t["dueDate"]=="2026-12-12" and t["done"] is True
         assert new["model"]["tasks"][:3]==old["model"]["tasks"]
-        assert new["origins"]==old["origins"]
+        assert next(p for p in new["placements"] if p["id"]=="t5")["parentId"]=="b2"
+        assert next(t for t in new["model"]["tasks"] if t["id"]=="t6")["title"]=="Native imported task"
+        assert new["origins"]==old["origins"]+[{"taskId":"t6","noteId":"n2","title":"Native imported task","occurrence":1}]
         assert not list((base/"data").rglob("apollo-hub-todo-v1.json"))
-        print("R3M1_NATIVE_PASS: real consumer save handlers, one process, independent DB readback, failure locked")
+        print("R3M1_NATIVE_PASS: real consumer save handlers, folder move, Notes adapter, one process, independent DB readback, failure locked")
 if __name__=="__main__":main()

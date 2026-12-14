@@ -8,7 +8,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from TaskSharedAdmissionR3l3 import SharedAdmission
 from TaskHierarchySqliteR3c2 import read,check
-from TaskProjectProcessHostR3k import unique
+from TaskProjectProcessHostR3k import unique,snapshot
+from TaskProjectDirectHostR3i import DirectHost
 from test_task_shared_projection_r3l1 import project
 
 LIMIT=1048576
@@ -17,9 +18,16 @@ def emit(reply):
     check(len(raw)<=2*LIMIT,"RESPONSE_LIMIT")
     print(raw,flush=True)
 
-def packet(result):
+def packet(result,file):
     view=project(result)
-    return {k:view[k] for k in ("revision","digest","snapshot")}
+    p={k:view[k] for k in ("revision","digest","snapshot")}
+    # Explicit named fixture project only. All projections refer to the
+    # same confirmed authority revision; no second writer process.
+    folder=snapshot(DirectHost(file,"p1"))
+    check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
+    p["folder"]=folder
+    check(read(file)==result,"READBACK_CHANGED")
+    return p
 
 def main():
     check(os.environ.get("GITHUB_ACTIONS")=="true" and
@@ -28,7 +36,7 @@ def main():
     file=Path(sys.argv[1])
     adapter=SharedAdmission(file)
     session=secrets.token_hex(24)
-    emit({"protocol":1,"session":session,"id":0,"ok":True,"packet":packet(read(file))})
+    emit({"protocol":1,"session":session,"id":0,"ok":True,"packet":packet(read(file),file)})
     expected=1
     while True:
         raw=sys.stdin.buffer.readline(LIMIT+1)
@@ -41,13 +49,24 @@ def main():
         reply={"protocol":1,"session":session,"id":q["id"]}
         try:
             check(set(q)=={"protocol","session","id","surface","method","revision","digest","args"},"INVALID_REQUEST")
-            # This first native increment admits only the already merged routes.
-            check(q["surface"] in ("HUB","PROJECTS","PLANNER","DETAILS"),"UNSUPPORTED_ROUTE")
-            result=adapter.submit(q["surface"],q["method"],q["revision"],q["digest"],q["args"])
-            observed=read(file)
-            check(result==observed,"READBACK_CHANGED")
+            surface=q["surface"]
+            check(surface in ("HUB","PROJECTS","PLANNER","DETAILS","NOTES","FOLDER"),"UNSUPPORTED_ROUTE")
+            if surface=="FOLDER":
+                check(q["method"]=="edit" and type(q["args"]) is dict
+                      and set(q["args"])=={"command"},"INVALID_REQUEST")
+                result=adapter.project_edit("p1",q["revision"],q["digest"],q["args"]["command"])
+                observed=read(file)
+                check(result["revision"]==observed["state"]["revision"]
+                      and result["digest"]==observed["digest"],"READBACK_CHANGED")
+            else:
+                result=adapter.submit(surface,q["method"],q["revision"],q["digest"],q["args"])
+                observed=read(file)
+                if surface=="NOTES":
+                    check(result["result"]==observed,"READBACK_CHANGED")
+                    reply["imported"]={"added":result["added"],"skipped":result["skipped"]}
+                else:check(result==observed,"READBACK_CHANGED")
             check(observed["state"]["revision"]==q["revision"]+1,"REVISION_MISMATCH")
-            reply.update(ok=True,packet=packet(observed))
+            reply.update(ok=True,packet=packet(observed,file))
         except Exception:
             # No retry or implied rollback: commit outcome may be uncertain.
             emit({**reply,"ok":False,"error":"WRITE_NOT_CONFIRMED"})

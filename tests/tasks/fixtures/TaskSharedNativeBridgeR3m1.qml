@@ -10,6 +10,9 @@ Scope {
         && String(Quickshell.env("POST_APOLLO_R3M1_DISPOSABLE_CI") || "")==="1"
     readonly property bool productionActivation: false
     property var snapshot: ({state:"loading",writable:false,items:[],projects:[],total:0,remaining:0})
+    readonly property string storageState: snapshot.state
+    property var folderReceipt: null
+    property var imported: null
     property int revision: -1
     property string digest: ""
     property string session: ""
@@ -22,6 +25,8 @@ Scope {
         if(failed)return
         failed=true;awaiting=-1;deadline.stop()
         snapshot=Object.assign({},snapshot,{state:"error",writable:false,error:reason})
+        folderReceipt=null
+        folderStore.completed(JSON.stringify({ok:false,error:reason}))
         if(host.running)host.running=false
     }
     function start() {
@@ -40,6 +45,7 @@ Scope {
         const wire=JSON.stringify(q)
         if(wire.length>65536)return false
         awaiting=nextId++
+        imported=null
         snapshot=Object.assign({},snapshot,{state:"saving",writable:false})
         deadline.restart()
         host.write(wire+"\n")
@@ -60,13 +66,19 @@ Scope {
                 || (awaiting!==0 && (p.revision!==revision+1 || p.digest===digest))
                 || !p.snapshot || p.snapshot.writable!==false
                 || !["ready","empty"].includes(p.snapshot.state)
-                || !Array.isArray(p.snapshot.items) || !Array.isArray(p.snapshot.projects))
+                || !Array.isArray(p.snapshot.items) || !Array.isArray(p.snapshot.projects)
+                || !p.folder || p.folder.revision!==p.revision || p.folder.digest!==p.digest
+                || p.folder.writeReady!==false || !p.folder.state || !Array.isArray(p.folder.state.nodes)
+                || !Number.isInteger(p.folder.undo) || !Number.isInteger(p.folder.redo))
                 throw Error("INVALID_SNAPSHOT")
             session=r.session;revision=p.revision;digest=p.digest
             awaiting=-1;deadline.stop()
             // The host provides an observation. Only this explicit synthetic
             // admission adapter adds UI write readiness, never the production store.
+            folderReceipt=p.folder
+            imported=r.imported || null
             snapshot=Object.assign({},p.snapshot,{writable:true})
+            folderStore.completed(JSON.stringify({ok:true,snapshot:p.folder}))
         } catch(e){fail("INVALID_REPLY")}
     }
     function addTask(title){return send("HUB","addTask",{title:title})}
@@ -79,6 +91,22 @@ Scope {
     function assignTaskProject(taskId,projectId){return send("PROJECTS","assignTaskProject",{taskId:taskId,projectId:projectId})}
     function updateTaskDetails(id,priority,description,dueDate){
         return send("PLANNER","updateTaskDetails",{id:id,priority:priority,description:description,dueDate:dueDate})
+    }
+    function importNoteTasks(batch) {
+        return send("NOTES","importNoteTasks",{batch:batch})
+            ? {ok:true} : {ok:false,reason:"WRITE_NOT_ADMITTED"}
+    }
+    property QtObject folderStore: QtObject {
+        signal completed(string wire)
+        function requestSnapshot() {
+            if(bridge.ready && bridge.folderReceipt)
+                completed(JSON.stringify({ok:true,snapshot:bridge.folderReceipt}))
+        }
+        function requestEdit(revision,digest,wire) {
+            if(!bridge.ready || revision!==bridge.revision || digest!==bridge.digest)return false
+            try{return bridge.send("FOLDER","edit",{command:JSON.parse(wire)})}
+            catch(e){return false}
+        }
     }
     // Separate named facade for the Planner's add method preserves route attribution.
     property QtObject plannerStore: QtObject {

@@ -1,6 +1,10 @@
 import contextlib
 import io
 import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 import first_light_diagnostics_r25 as d
 
 

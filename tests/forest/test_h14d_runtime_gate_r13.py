@@ -62,6 +62,39 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Hold, "R13_SUPERVISOR_SCOPE"):
             gate.prepare_supervisor_parent("ollama.service")
 
+    def test_supervisor_parent_retains_selected_heart_profile(self):
+        from unittest.mock import Mock
+        controllers = b"cpu cpuset memory pids"
+        for prefix, kwargs, expected_profile in (
+                ("forest-first-light-", {}, gate.HOSTED_PROFILE),
+                ("forest-local-first-light-", {"profile": gate.LOCAL_PROFILE},
+                 gate.LOCAL_PROFILE)):
+            unit = prefix + "a"*32 + ".service"
+            with self.subTest(profile=expected_profile), gate.ExitStack() as stack:
+                # All kernel and cgroup operations are synthetic; the returned
+                # Heart Reader and its profile validation are real.
+                stack.enter_context(patch.multiple(
+                    gate.os, geteuid=Mock(return_value=0), getpid=Mock(return_value=42),
+                    listdir=Mock(return_value=[]), mkdir=Mock(),
+                    open=Mock(return_value=13), close=Mock()))
+                stack.enter_context(patch.object(gate.threading, "active_count",
+                                                 return_value=1))
+                stack.enter_context(patch.object(gate, "_membership"))
+                stack.enter_context(patch.object(gate, "_write"))
+                stack.enter_context(patch.object(gate.I5, "_mount", return_value=1))
+                stack.enter_context(patch.object(gate.I5, "_open_group",
+                                                 side_effect=[11, 12]))
+                stack.enter_context(patch.object(gate.I5, "_identity",
+                                                 side_effect=[(1, 11), (1, 12)]))
+                stack.enter_context(patch.object(gate, "_read", side_effect=[
+                    b"42", b"domain", controllers, b"", b"", controllers]))
+                reader = gate.prepare_supervisor_parent(unit, **kwargs)
+                self.assertIs(type(reader), gate.Reader)
+                self.assertEqual(reader.profile, expected_profile)
+                self.assertEqual(reader.parts, ("system.slice", unit))
+                self.assertEqual(reader.expected, ((1, 11), (1, 12)))
+                self.assertFalse(reader.leaf)
+
     def test_exact_profile_unit_and_inner_placement_separation(self):
         hosted = "forest-first-light-"+"a"*32+".service"
         local = "forest-local-first-light-"+"a"*32+".service"

@@ -331,3 +331,180 @@ class SharedCustodyTests(unittest.TestCase):
                          "REFERENCE_RELEASED")
         self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 400)
         self.assertEqual(self.c.status()["active_reference_count"], 1)
+
+
+class SelectedAcceleratorCustodyTests(unittest.TestCase):
+    def setUp(self):
+        from heart_drm_client_h4b import DeviceSnapshot
+        self.device = DeviceSnapshot(b"boot", (1, 2), 128, 10, 20,
+                                     1024*1048576, 100*1048576)
+        self.c = H.SharedResourceCustody(selected_device=self.device)
+        self.s = fixture()
+        self.attempt = reference(self.s)
+
+    def hold(self, outcome="COMMITTED"):
+        self.assertEqual(self.c.claim_batch(
+            ((self.s, replace(self.s, captured_ns=200)),), now_ns=300)[0][1],
+            "REFERENCE_HELD")
+        self.c.observe_terminal_reference(self.attempt, outcome=outcome,
+                                          clock_domain="clock", observed_ns=400)
+
+    def evidence(self, **changes):
+        evidence = {
+            "status": "ORIGINAL_PROCESS_RETIREMENT_OBSERVED",
+            "attempt": self.attempt,
+            "selected_device_identity": (b"boot", (1, 2), 226, 128),
+            "original_scope_identity": ((b"12", b"0:1"), ((1, 3),),
+                                        ((1, 3), (1, 4)), 123, 310),
+            "original_child_exit": 0,
+            "observed_start_ns": 410,
+            "observed_end_ns": 450,
+            "device_total_vram_bytes": 1024*1048576,
+            "device_used_vram_sampled_max_bytes": 512*1048576,
+            "physical_vram_release_verified": False,
+            "accelerator_commitment_release_permitted": False,
+            "permission_granted": False,
+        }
+        evidence.update(changes)
+        return evidence
+
+    def test_selected_commitment_requires_retirement_and_independent_capacity(self):
+        self.hold()
+        self.assertEqual(self.c.account_release_reference(release(self.s), now_ns=600),
+                         "ACCELERATOR_RETIREMENT_HOLD")
+        self.assertEqual(self.c.status()["held_demand"]["accelerator_memory_mib"], 256)
+        self.assertEqual(self.c.status()["accelerator_retirement_required_count"], 1)
+        too_much = release(self.s, availability=ResourceAvailability("available", 64, 513, 1))
+        self.assertEqual(self.c.account_release_reference(
+            too_much, now_ns=600, accelerator_retirement=self.evidence()),
+            "ACCELERATOR_RETIREMENT_HOLD")
+        # Zero available VRAM is a valid new observation, not a refund.
+        self.assertEqual(self.c.account_release_reference(
+            release(self.s), now_ns=600, accelerator_retirement=self.evidence()),
+            "REFERENCE_RELEASED")
+        status = self.c.status()
+        self.assertEqual(status["held_demand"]["accelerator_memory_mib"], 0)
+        self.assertFalse(status["physical_resources_released"])
+        self.assertFalse(status["source_authenticated"])
+
+    def test_retirement_scope_device_clock_and_authority_mismatch_hold(self):
+        self.hold()
+        for changes in (
+            dict(attempt=reference(fixture(suffix="-other"))),
+            dict(selected_device_identity=(b"boot", (1, 2), 226, 129)),
+            dict(original_scope_identity=(None, None, None, 123, 299)),
+            dict(observed_end_ns=500),
+            dict(observed_start_ns=451),
+            dict(device_total_vram_bytes=1025*1048576),
+            dict(device_used_vram_sampled_max_bytes=-1),
+            dict(original_child_exit=True),
+            dict(status="UNKNOWN_HOLD"),
+            dict(physical_vram_release_verified=True),
+            dict(accelerator_commitment_release_permitted=True),
+            dict(permission_granted=True),
+        ):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.c.account_release_reference(
+                    release(self.s), now_ns=600,
+                    accelerator_retirement=self.evidence(**changes)),
+                    "ACCELERATOR_RETIREMENT_HOLD")
+                self.assertEqual(self.c.status()["active_reference_count"], 1)
+
+    def test_unknown_terminal_cannot_be_cleared_by_retirement(self):
+        self.hold("UNKNOWN")
+        self.assertEqual(self.c.account_release_reference(
+            release(self.s), now_ns=600, accelerator_retirement=self.evidence()),
+            "TERMINAL_REQUIRED_HOLD")
+        self.assertEqual(self.c.status()["held_demand"]["accelerator_memory_mib"], 256)
+
+    def test_selected_pool_refuses_impossible_capacity_and_future_identity(self):
+        for device, snapshot in (
+            (replace(self.device, total_bytes=256*1048576), self.s),
+            (replace(self.device, started_ns=101, ended_ns=110), self.s),
+        ):
+            c = H.SharedResourceCustody(selected_device=device)
+            with self.assertRaisesRegex(H.CustodyRefusal, "SELECTED_DEVICE_CAPACITY_HOLD"):
+                c.claim_batch(((snapshot, replace(snapshot, captured_ns=200)),), now_ns=300)
+            self.assertEqual(c.status()["active_reference_count"], 0)
+        with self.assertRaisesRegex(H.CustodyRefusal, "INVALID_SELECTED_DEVICE"):
+            H.SharedResourceCustody(selected_device=object())
+
+
+class TreeAccountingTests(unittest.TestCase):
+    def setUp(self):
+        self.c = H.SharedResourceCustody()
+        self.a = fixture(suffix="-a")
+        self.b = fixture(suffix="-b")
+        self.context = reference(self.a).context
+
+    def test_tree_snapshot_tracks_original_terminal_and_settlement(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),
+                            (self.b, replace(self.b, captured_ns=200))), now_ns=300)
+        snapshot = self.c.read_tree_accounting(self.context)
+        self.assertEqual(snapshot["held_demand"],
+                         {"memory_mib": 512, "accelerator_memory_mib": 256,
+                          "cpu_threads": 2})
+        self.assertEqual(snapshot["active_reference_count"], 1)
+        self.assertEqual(snapshot["running_or_unsettled_reference_count"], 1)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 1024)
+        self.c.observe_terminal_reference(reference(self.a), outcome="COMMITTED",
+                                          clock_domain="clock", observed_ns=400)
+        terminal = self.c.read_tree_accounting(self.context)
+        self.assertEqual(terminal["terminal_awaiting_release_count"], 1)
+        self.assertEqual(terminal["held_demand"], snapshot["held_demand"])
+        self.c.account_release_reference(release(self.a), now_ns=600)
+        settled = self.c.read_tree_accounting(self.context)
+        self.assertEqual(settled["active_reference_count"], 0)
+        self.assertEqual(settled["held_demand"]["memory_mib"], 0)
+        self.assertEqual(self.c.read_tree_accounting(reference(self.b).context)
+                         ["held_demand"]["memory_mib"], 512)
+
+    def test_tree_snapshot_unknown_holds_and_distinguishes_unobserved_usage(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        self.c.observe_terminal_reference(reference(self.a), outcome="UNKNOWN",
+                                          clock_domain="clock", observed_ns=400)
+        report = self.c.read_tree_accounting(self.context)
+        self.assertEqual(report["unknown_reference_count"], 1)
+        self.assertEqual(report["held_demand"]["memory_mib"], 512)
+        self.assertEqual(report["running_or_unsettled_reference_count"], 0)
+        self.assertIsNone(report["actual_usage"])
+        self.assertIsNone(report["net_available_capacity"])
+        for key in ("tree_existence_verified", "source_authenticated",
+                    "physical_resources_reserved", "physical_resources_released",
+                    "permission_granted", "safe_to_start_inference", "production_authority"):
+            self.assertIs(report[key], False)
+        self.assertEqual(report["safe_actions"], [])
+        # Match serialized quoted values, not a substring of the fixed
+        # schema name ("heart-tree-accounting" contains "tree-a").
+        import json
+        encoded = json.dumps(report, sort_keys=True)
+        for private in (self.context.tree_key, self.context.principal_key,
+                        self.context.task_id, self.context.execution_context_id,
+                        self.a.operation_id, self.a.attempt_id,
+                        self.a.settings.model):
+            self.assertNotIn(json.dumps(private), encoded)
+        self.assertEqual(report["schema"], "post-apollo.forest.heart-tree-accounting.h2")
+
+    def test_tree_selector_is_exact_principal_and_tree_not_task_or_generation(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        sibling_context = replace(self.context, task_id="another-task",
+                                  execution_context_id="another-execution", generation=2,
+                                  clone_key="another-clone")
+        self.assertEqual(self.c.read_tree_accounting(sibling_context)["active_reference_count"], 1)
+        for other in (replace(self.context, principal_key="other-owner"),
+                      replace(self.context, tree_key="other-tree")):
+            report = self.c.read_tree_accounting(other)
+            self.assertEqual(report["active_reference_count"], 0)
+            self.assertEqual(report["held_demand"]["memory_mib"], 0)
+            self.assertIsNone(report["actual_usage"])
+            self.assertFalse(report["tree_existence_verified"])
+        with self.assertRaisesRegex(H.CustodyRefusal, "INVALID_CONTEXT"):
+            self.c.read_tree_accounting({"tree_key": "tree-a"})
+
+    def test_snapshot_copy_does_not_mutate_commitment(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        report = self.c.read_tree_accounting(self.context)
+        report["held_demand"]["memory_mib"] = 0
+        report["unknown_reference_count"] = 99
+        self.assertEqual(self.c.read_tree_accounting(self.context)["held_demand"]["memory_mib"], 512)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 512)

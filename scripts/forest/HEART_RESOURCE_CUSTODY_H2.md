@@ -90,3 +90,53 @@ clock/source. No authenticated host snapshot, scheduling, physical
 reservation, automatic background preemption or kernel writes.
 Caller must supply same-scope capacity net of desktop reserve, resident
 charges and external commitments. No production or native trial linkage.
+
+
+## Selected-device retirement accounting (reference-only)
+
+An explicitly selected-device SharedResourceCustody instance now retains
+positive accelerator commitments until an original-attempt S4 retirement
+observation accompanies the existing fresh ReleaseReference. The selected
+H4 DeviceSnapshot binds boot, sysfs identity, DRM render minor and total
+VRAM for the lifetime of the reference pool. A capacity snapshot exceeding
+that device total or preceding the selected observation refuses. This is
+one device per pool; no cross-device aggregation or fallback.
+
+The retirement reference must match the full H2 AttemptRef, selected
+device and original launch/observation chronology after the claim and
+before fresh capacity accounting. It must report original process
+retirement, valid device-wide used/total bytes and explicitly false
+authority and physical-release flags. Fresh net VRAM availability cannot
+exceed the retirement sample's device headroom. Missing or mismatched
+retirement evidence holds the full commitment. An unknown original
+terminal remains sticky even with retirement evidence. Zero fresh
+capacity is acceptable; release never refunds bytes into an old pool.
+
+This consumes the proposed S4 result shape without importing the
+qualification-only Spirit module into Heart. The caller's scope and clock
+reference are not independently authenticated here; actual original
+scope custody and device verification remain Spirit/Runtime obligations.
+Legacy unbound fixture custody is unchanged and does not qualify native
+accelerator admission. No actual allocation, physical reclamation,
+persistent journal, production or native authority.
+
+
+## Per-Tree accounting / Tomograph reader boundary
+
+The existing shared custody object exposes `read_tree_accounting(context)`
+for an explicit owner-side manual read. It aggregates held demand and
+active, terminal-awaiting-release, unknown and selected-accelerator
+retirement-required reference counts across the exact principal and Tree
+(including its different task contexts). It takes the existing batch lock,
+returns an independent redacted snapshot and does not add a collector,
+timer, storage or source of resource authority. Actual measured usage and
+net capacity remain null. A zero reference count is not proof of Tree
+existence, idleness or zero physical consumption.
+
+The selector is an existing TaskContext reference, not a recipient grant.
+The eventual authenticated Runtime owner must expose this through its
+existing boundary to Tomograph's manual read callback. Do not connect the
+UI directly to caller-supplied context references or create a second
+custody instance as a reader. No live producer/transport is introduced
+here; the UI must report unavailable until an existing owner supplies
+an authorized reader. Do not display held demand as measured consumption.

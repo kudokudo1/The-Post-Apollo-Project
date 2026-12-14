@@ -325,7 +325,7 @@ class SharedResourceCustody:
                 _time(observed_ns)
             except DispatchRefusal:
                 raise CustodyRefusal("INVALID_CLOCK_REFERENCE") from None
-            if observed_ns < self._last_ns:
+            if clock_domain != self._clock_domain or observed_ns < self._last_ns:
                 return "TERMINAL_CLOCK_HOLD"
             result = slot.observe_terminal_reference(
                 attempt, outcome=outcome, clock_domain=clock_domain, observed_ns=observed_ns)

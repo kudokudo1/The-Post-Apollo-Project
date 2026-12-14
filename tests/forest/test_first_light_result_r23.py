@@ -112,6 +112,41 @@ class LocalResultTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"R23_RESULT_BINDING"):
                 r._decode(r._encode(dict(self.value,**change)),"a"*32,local_pin=self.pin)
 
+    def test_local_child_records_only_after_original_provider_result(self):
+        import tempfile
+        import time
+        from pathlib import Path
+        from first_light_trial_host import (TaskContext, SessionContextRef, OperationRef)
+        nonce = "b"*32
+        context = TaskContext("fixture-owner", "fixture-tree", None,
+            "task-"+nonce, "execution-"+nonce, 1, "INTERACTIVE")
+        operation = OperationRef(SessionContextRef(context,"s_"+"d"*32,1,
+            "t_"+"f"*32), "first-light-"+nonce)
+        commit = r.LocalCommitReference(operation,"a_"+"c"*32,
+            "t_"+"e"*32,2,r._history("READY"))
+        deadline = time.monotonic_ns()+5_000_000_000
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch=Path(tmp)
+            with patch.object(r,"SCRATCH",scratch), patch.object(
+                    r,"run_local_public_turn",return_value=("READY",commit)) as run:
+                r.run_local_and_record(deadline_ns=deadline,control_fd=99,
+                    original_token="a"*32,local_pin=self.pin)
+                run.assert_called_once_with(deadline_ns=deadline,control_fd=99,
+                    original_token="a"*32,local_pin=self.pin)
+                record=scratch/r.NAME
+                self.assertEqual(record.stat().st_mode & 0o777,0o600)
+                self.assertEqual(r._decode(record.read_bytes(),"a"*32,
+                    local_pin=self.pin),self.value)
+                with self.assertRaises(FileExistsError):
+                    r.run_local_and_record(deadline_ns=deadline,control_fd=99,
+                        original_token="a"*32,local_pin=self.pin)
+                record.unlink()
+                run.side_effect=ValueError("fixture refusal")
+                with self.assertRaisesRegex(ValueError,"fixture refusal"):
+                    r.run_local_and_record(deadline_ns=deadline,control_fd=99,
+                        original_token="a"*32,local_pin=self.pin)
+                self.assertFalse(record.exists())
+
     def test_local_memfd_actual_seals_and_profile_names(self):
         # Use actual memfd ownership checks with the current fixture UID as
         # the trusted root identity; not an approved supervisor.

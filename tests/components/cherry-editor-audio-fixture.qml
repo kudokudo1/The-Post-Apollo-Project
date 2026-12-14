@@ -238,6 +238,20 @@ ShellRoot {
                     "actual coffee button and rail share composer bottom edge: composer="+composerBottom
                     +" host="+(coffeeHost?coffeeHost.mapToItem(cherry,0,coffeeHost.height).y:"missing")
                     +" button="+(coffeeButton?coffeeButton.mapToItem(cherry,0,coffeeButton.height).y:"missing"));
+                const newChat=findNamed(cherry,"cherryNewChat");
+                const settingsRail=findNamed(cherry,"cherryBottomSettingsRail");
+                const settingsButton=settingsRail?settingsRail.selectorRepeater.itemAt(0):null;
+                check(!!newChat&&newChat.visible&&!newChat.available&&!!settingsButton,
+                    "shared NEW CHAT remains held and settings control is mounted");
+                const newChatBottom=newChat.mapToItem(cherry,0,newChat.height).y;
+                const settingsBottom=settingsButton.mapToItem(cherry,0,settingsButton.height).y;
+                check(Math.abs(cherry.height-composerBottom-13)<1
+                    &&Math.abs(newChatBottom-composerBottom)<1
+                    &&Math.abs(settingsBottom-composerBottom)<1,
+                    "prompt, NEW CHAT and SETTINGS share 13px footer baseline: prompt="+composerBottom
+                    +" new="+newChatBottom+" settings="+settingsBottom+" body="+cherry.height);
+                check(reviewPanel.parent.parent===baselineComposer.parent&&reviewPanel.parent.y<=baselineComposer.y,
+                    "CHAT review is mounted above the composer");
                 const nav=findNamed(cherry,"cherryNavigationRail");
                 const identity=findNamed(cherry,"cherryIdentityRail");
                 check(!!nav&&nav.compact&&nav.selectorRepeater.count===2&&nav.selectedIndex===-1

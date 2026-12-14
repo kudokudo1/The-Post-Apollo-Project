@@ -47,12 +47,36 @@ ShellRoot {
         property bool workerOutstanding: false
         property bool retirementUnknown: false
         property string lastRead: ""
+        property bool seekableActive:false
+        property bool playbackPaused:false
+        property bool playbackReady:false
+        property bool engineSelectionReady:true
+        property int maximumSeekableTextLength:4096
+        property real playbackPosition:0
+        property real playbackDuration:60
+        property int playbackRequests:0
         signal speechCompleted()
         signal speechFailed(string reason)
         signal speechRetired(bool clean)
         function speak(text) { lastRead=text; busy=true; workerOutstanding=true; return true; }
         function endSession() { busy=true; warm=false; return true; }
-        function retire() { busy=false; warm=false; workerOutstanding=false; speechRetired(true); }
+        function speakSeekable(text) {
+            if(busy||workerOutstanding||text.length>maximumSeekableTextLength)return false;
+            lastRead=text;busy=true;workerOutstanding=true;seekableActive=true;
+            playbackPaused=false;playbackReady=true;playbackPosition=0;return true;
+        }
+        function requestPlayback(action,seconds) {
+            if(!seekableActive||!playbackReady)return false;
+            if(action==="PAUSE"&&!playbackPaused)playbackPaused=true;
+            else if(action==="PLAY"&&playbackPaused)playbackPaused=false;
+            else if(action==="SEEK"&&Number.isFinite(seconds))playbackPosition=Math.max(0,Math.min(playbackDuration,seconds));
+            else return false;
+            playbackRequests++;return true;
+        }
+        function retire() {
+            playbackReady=false;seekableActive=false;playbackPaused=false;
+            busy=false;warm=false;workerOutstanding=false;speechRetired(true);
+        }
     }
     Speech.HyperVoiceSession { id: session; inputService: input; speechService: player }
     Speech.HyperVoiceModeCoordinator {
@@ -77,6 +101,14 @@ ShellRoot {
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
             chatAudioObservation: mount.chatAudioObservation
+            chatPlaybackRun:mount.chatPlaybackRun
+            localTransportComponent:Component {
+                Item {
+                    property var compactView:null
+                    property bool chatTransport:false
+                    implicitHeight:60
+                }
+            }
             transcriptReviewGranted: mount.bound
             transcriptReviewGeneration: mount.reviewGeneration
             transcriptCaptureVerifier: function(c) { return mount.verifyReviewCapture(c); }
@@ -426,6 +458,27 @@ ShellRoot {
                 check(mount.lastAccepted&&player.lastRead==="exact synthetic reply"&&sends===0,
                     "actual speaker reads only exact committed reply");
                 check(replySpeaker.stopping&&replySpeaker.available,"same speaker becomes stop for mounted audio custody");
+                const run=mount.chatPlaybackRun;
+                const deck=findNamed(cherry,"cherryChatTransportMount");
+                check(!!run&&player.seekableActive&&deck.visible&&deck.active
+                    &&deck.item&&deck.item.chatTransport&&deck.item.compactView===cherry,
+                    "actual chat transport mount with exact reply run");
+                check(mount.controlChatPlayback(run,"PAUSE")&&player.playbackPaused&&deck.visible,
+                    "pause retains contextual deck");
+                check(mount.controlChatPlayback(run,"FORWARD")&&player.playbackPosition===10
+                    &&mount.controlChatPlayback(run,"SEEK",35)&&player.playbackPosition===35
+                    &&mount.controlChatPlayback(run,"REWIND")&&player.playbackPosition===25
+                    &&mount.controlChatPlayback(run,"PLAY")&&!player.playbackPaused,
+                    "pause resume and seek use same physical service");
+                const requests=player.playbackRequests;
+                check(!mount.controlChatPlayback(Object.freeze({}),"PAUSE")
+                    &&!mount.controlChatPlayback(run,"SEEK",NaN)
+                    &&!mount.controlChatPlayback(run,"START")&&player.playbackRequests===requests,
+                    "foreign run, invalid seek and start refused");
+                ownerPermitsAudio=false;
+                check(!mount.controlChatPlayback(run,"PAUSE")&&player.playbackRequests===requests,
+                    "owner withdrawal refuses playback effect");
+                ownerPermitsAudio=true;
                 const preservedDraft=cherry.chatDraft;
                 replySpeaker.pressStateChanged(true);
                 cherry.edit("stale audio stop press");
@@ -436,7 +489,13 @@ ShellRoot {
                 replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
                 check(mount.lastAccepted&&stops===0&&sends===0,"contextual audio stop never stops model generation");
                 player.retire();
-                check(!audioCoordinator.occupied&&!replySpeaker.stopping,"reply audio retired and speaker restored");
+                check(!audioCoordinator.occupied&&!replySpeaker.stopping&&!deck.visible&&!mount.chatPlaybackRun
+                    &&!mount.controlChatPlayback(run,"PLAY"),"reply retired, deck hidden and stale run refused");
+                replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
+                const nextRun=mount.chatPlaybackRun;
+                check(mount.lastAccepted&&nextRun&&nextRun!==run&&!mount.controlChatPlayback(run,"PAUSE"),"new reply run cannot reuse old capture");
+                player.retire();
+                check(!audioCoordinator.occupied&&!deck.visible&&!mount.chatPlaybackRun,"natural completion retires current playback without user stop");
                 cherry.committedReplyRef=null; replyAuthorized=false;
                 check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");
                 check(cherry.edit("say: "),"VOICE editor");

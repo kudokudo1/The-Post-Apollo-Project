@@ -610,12 +610,15 @@ Scope {
             id: deck
             objectName: "cherryAudioTransport"
             property var compactView: null
-            readonly property bool ownsPlayback: root.deckOwnsPlayback(compactView)
+            property bool chatTransport: false
+            readonly property bool ownsPlayback: chatTransport ? !!compactAudioBinding.chatPlaybackRun : root.deckOwnsPlayback(compactView)
             readonly property bool controlsReady: ownsPlayback && speech.playbackReady
             readonly property bool paused: ownsPlayback && speech.playbackPaused
             readonly property string draft: compactView?compactView.currentText():legacyDraftEditor.text
-            readonly property bool canStart: root.deckCanStart(compactView,draft)
-            readonly property bool canStop: root.deckCanStop(compactView)
+            readonly property bool canStart: !chatTransport && root.deckCanStart(compactView,draft)
+            readonly property bool canStop: chatTransport ? !!compactAudioBinding.chatAudioObservation
+                && compactAudioBinding.chatAudioObservation.canStop && !!compactView
+                && compactView.allowedActions.indexOf("STOP_AUDIO")>=0 : root.deckCanStop(compactView)
             readonly property real position: ownsPlayback?speech.playbackPosition:0
             readonly property real duration: ownsPlayback?speech.playbackDuration:0
             readonly property real keyScale: Math.max(0.15,Math.min(0.60,(width-24)/420))
@@ -627,8 +630,20 @@ Scope {
                 const s=Math.max(0,Math.floor(seconds));
                 return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
             }
-            function capture(action,seconds) { return root.captureDeck(compactView,action,seconds); }
-            function perform(capture) { return root.requestDeck(compactView,capture); }
+            function capture(action,seconds) {
+                if(!chatTransport)return root.captureDeck(compactView,action,seconds);
+                const run=compactAudioBinding.chatPlaybackRun;
+                return run&&compactView===compactAudioBinding.boundView
+                    ? Object.freeze({run:run,action:action,seconds:seconds,input:compactView.captureEditorSelection()}) : null;
+            }
+            function perform(capture) {
+                if(!chatTransport)return root.requestDeck(compactView,capture);
+                if(!capture||!capture.run||capture.run!==compactAudioBinding.chatPlaybackRun
+                    ||compactView!==compactAudioBinding.boundView||!compactView.currentCapture(capture.input))return false;
+                if(capture.action==="STOP")
+                    return compactView.request("STOP_AUDIO",capture.input.lease,"CHAT",capture.input);
+                return compactAudioBinding.controlChatPlayback(capture.run,capture.action,capture.seconds);
+            }
             Rectangle {
                 id: timeline
                 x:4; y:4; width:Math.max(0,parent.width-8); height:20
@@ -645,6 +660,7 @@ Scope {
                 ActionButton {
                     anchors.horizontalCenter:parent.horizontalCenter
                     y:1; width:76; height:11
+                    visible:!deck.chatTransport
                     label:root.seekableReaderPreferred?"SEEKABLE":"DIRECT READ"
                     labelPixelSize:8; accentColor:Colors.orange
                     softGlowEnabled:false; contentGlowEnabled:false
@@ -696,7 +712,7 @@ Scope {
                         }
                         onPressStateChanged: down => { if(down) captured=deck.capture(action); }
                         onTriggered: {
-                            if (available) deck.perform(captured || deck.capture(action));
+                            if (available) deck.perform(deck.chatTransport?captured:(captured || deck.capture(action)));
                             captured=null;
                         }
                         onAvailableChanged: if(!available) captured=null
@@ -957,6 +973,7 @@ Scope {
                                 && !root.heldPreviewDetachUnknown
                                 && compactAudioBinding.boundView===heldCompactSurface
                             chatAudioObservation: compactAudioBinding.chatAudioObservation
+                            chatPlaybackRun: compactAudioBinding.chatPlaybackRun
                             transcriptReviewGranted: currentReviewMount
                                 && allowedActions.indexOf("REVIEW_TRANSCRIPT")>=0
                             transcriptReviewGeneration: compactAudioBinding.reviewGeneration

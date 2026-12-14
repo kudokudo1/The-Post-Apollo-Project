@@ -37,6 +37,21 @@ Scope {
         return Object.freeze({mode:c.mode,canStop:canStop,
             generation:bindingGeneration,authority:reviewAuthorityEpoch});
     }
+    readonly property var chatPlaybackRun: {
+        const c=boundCoordinator;
+        return chatAudioObservation && chatAudioObservation.mode==="READ" && c
+            && c.committedPlaybackRun && c.speechService && c.speechService.seekableActive
+            ? c.committedPlaybackRun : null;
+    }
+    function controlChatPlayback(run,action,seconds) {
+        const v=boundView,c=boundCoordinator,o=boundOwner,l=boundLease,s=sessionId;
+        if(!run||run!==chatPlaybackRun||!v||!c)return false;
+        const revision=v.currentRevision(),generation=bindingGeneration,authority=reviewAuthorityEpoch;
+        if(!permitted("CHAT",revision,"SPEAK_REPLY")||run!==chatPlaybackRun
+                ||generation!==bindingGeneration||authority!==reviewAuthorityEpoch
+                ||v!==boundView||c!==boundCoordinator||o!==boundOwner||l!==boundLease||s!==sessionId)return false;
+        return c.controlCommittedPlayback(o,l,s,run,action,seconds,true);
+    }
     // Opaque invalidation only. The presentation still obtains text through
     // reviewTranscript(), with independent owner verification on every read.
     readonly property var reviewGeneration: reviewNotice(boundCoordinator ? boundCoordinator.reviewGeneration : null,

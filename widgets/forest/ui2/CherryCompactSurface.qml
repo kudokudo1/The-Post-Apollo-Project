@@ -199,6 +199,7 @@ Item {
     // Supplied by the mounting owner only; never inferred from displayed rows.
     property var committedReplyRef: null
     property var chatAudioObservation: null
+    property var chatPlaybackRun: null
     property double surfaceEpoch: 0
     // Retain the old signal for the existing binding's Connections; no
     // bare insertion emitter remains. Only the exact review panel inserts.
@@ -643,6 +644,16 @@ Item {
                     height:1
                     color:Shared.Colors.green
                 }
+            }
+            Loader {
+                id:chatTransport
+                objectName:"cherryChatTransportMount"
+                Layout.fillWidth:true
+                Layout.preferredHeight:item?item.implicitHeight:0
+                visible:root.surface==="CHAT"&&!!root.chatPlaybackRun&&!!root.localTransportComponent
+                active:visible
+                sourceComponent:root.localTransportComponent
+                onLoaded:{item.compactView=root;item.chatTransport=true;}
             }
             PublicPreviewGate {
                 id:publicPreviewGate

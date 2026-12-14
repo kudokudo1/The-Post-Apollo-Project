@@ -1,0 +1,27 @@
+name: TASKS R3m.4b native dynamic project folders
+on:
+  pull_request:
+    paths:
+      - 'TaskSharedNativeDynamicFoldersSmokeR3m4b.qml'
+      - 'tests/tasks/**'
+      - 'widgets/tasks/TaskProjectFolderDraft.qml'
+      - 'widgets/tasks/TaskProjectsPane.qml'
+      - '.github/workflows/tasks-native-dynamic-folders-r3m4b.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container:
+      image: debian:unstable-slim
+    env:
+      POST_APOLLO_R3M1_DISPOSABLE_CI: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
+      - uses: actions/checkout@v4
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24 -nolisten tcp" python3 tests/tasks/native_shared_dynamic_folders_r3m4b.py
+      - run: python3 tests/tasks/test_task_hierarchy_transfer_r3l7.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

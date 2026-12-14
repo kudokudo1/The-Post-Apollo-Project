@@ -751,7 +751,7 @@ Item {
                         id:cherryModelPicker
                         objectName:"cherryModelPickerButton"
                         anchors.right:speechDial.left
-                        anchors.rightMargin:8
+                        anchors.rightMargin:Shared.VisualLanguage.forestSpeechDialGap
                         anchors.bottom:parent.bottom
                         anchors.bottomMargin:4
                         visible:root.surface==="CHAT"
@@ -766,8 +766,8 @@ Item {
                         anchors.right:parent.right
                         anchors.rightMargin:0
                         anchors.bottom:parent.bottom
-                        width:40
-                        height:40
+                        width:Shared.VisualLanguage.forestSpeechDialSize
+                        height:Shared.VisualLanguage.forestSpeechDialSize
                         z:2
                         clip:true
                         forestSpeechFace:true

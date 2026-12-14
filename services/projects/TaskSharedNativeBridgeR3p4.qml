@@ -3,7 +3,8 @@ import Quickshell
 import Quickshell.Io
 import "TaskSqliteSnapshotLifecycleM10z.js" as Lifecycle
 
-// Shared native adapter, still CI-only. No production singleton mount.
+// Shared native transport for disposable fixtures and the independently
+// installed production host. No production singleton mount in this milestone.
 Scope {
     id: bridge
     property string fixturePath: ""
@@ -11,7 +12,16 @@ Scope {
     readonly property bool ownedMode: ownedReview!==null
     readonly property bool armed: String(Quickshell.env("GITHUB_ACTIONS") || "")==="true"
         && String(Quickshell.env("POST_APOLLO_R3M1_DISPOSABLE_CI") || "")==="1"
+    // Selection is not administrative activation or write authorization.
     readonly property bool productionActivation: false
+    property bool productionSelected: false
+    property string productionDataDirectory: ""
+    property var productionReview: null
+    property string productionReviewError: ""
+    readonly property bool productionReviewAvailable: productionSelected && !host.running
+        && hostStopped && !inspectionPending && !inspector.running
+        && (failed || !started)
+    readonly property bool productionReviewPending: productionSelected && inspectionPending
     property var snapshot: ({state:"loading",writable:false,items:[],projects:[],total:0,remaining:0})
     readonly property string storageState: snapshot.state
     property var folderReceipts: ({})
@@ -37,13 +47,13 @@ Scope {
     property var admissionTarget: null
     property string priorSession: ""
     property string fixtureFaultPhase: ""
-    readonly property bool reviewAvailable: !ownedMode && failed && hostStopped && !inspectionPending && !inspector.running
+    readonly property bool reviewAvailable: !productionSelected && !ownedMode && failed && hostStopped && !inspectionPending && !inspector.running
         && revision>=0 && /^[0-9a-f]{64}$/.test(historyDigest)
-    readonly property bool ready: !failed && awaiting===-1 && snapshot.writable===true
+    readonly property bool ready: !failed && awaiting===-1 && snapshot.writable===true && (!productionSelected || host.running)
     function fail(reason) {
         if(failed)return
         failed=true;awaiting=-1;deadline.stop()
-        admissionTarget=null;interruptionReport=null
+        admissionTarget=null;interruptionReport=null;productionReview=null
         reviewed=null;pendingReviewMethod=""
         snapshot=Object.assign({},snapshot,{state:"error",writable:false,error:reason})
         folderReceipts=({})
@@ -54,7 +64,7 @@ Scope {
         if(host.running)host.running=false
     }
     function start() {
-        if(started || failed)return false
+        if(productionSelected || started || failed)return false
         if(!armed || !/^\/[^\n]+\/tasks-r3l3-[A-Za-z0-9_-]+\/hierarchy-r3c2\.db$/.test(fixturePath)
                 || fixturePath.includes("/../")){fail("FIXTURE_ONLY");return false}
         if(fixtureFaultPhase!=="" && (String(Quickshell.env("POST_APOLLO_R3M4C_FAULT_CI")||"")!=="1"
@@ -77,6 +87,9 @@ Scope {
         return true
     }
     function hostCommand(extra) {
+        if(productionSelected)
+            return ["/usr/bin/python3","-B","-I",
+                "/var/lib/post-apollo/tasks-release/services/projects/TaskProductionHost.py"].concat(extra)
         if(ownedMode)
             return ["/usr/bin/python3","-B","-I",
                 Quickshell.shellPath("services/projects/TaskOwnedProcessCandidateR3p3b.py"),
@@ -85,8 +98,55 @@ Scope {
             Quickshell.shellPath("tests/tasks/fixtures/TaskSharedProcessHostR3m1.py"),fixturePath].concat(extra)
     }
     function launch(extra) {
+        if(productionSelected && (!admissionTarget || extra[0]!=="--serve-for"))return
         started=true;hostStopped=false;awaiting=0;deadline.restart()
         host.exec(hostCommand(extra))
+    }
+    function exactProductionIdentity(p) {
+        return p && Object.keys(p).sort().join(",")==="digest,historyDigest,revision"
+            && Number.isSafeInteger(p.revision) && p.revision>=0
+            && typeof p.digest==="string" && /^[0-9a-f]{64}$/.test(p.digest)
+            && typeof p.historyDigest==="string" && /^[0-9a-f]{64}$/.test(p.historyDigest)
+    }
+    function inspectProduction() {
+        if(!productionReviewAvailable || ownedMode || fixturePath!=="" || fixtureFaultPhase!==""
+                || !productionDataDirectory.startsWith("/"))return false
+        const flight=Lifecycle.begin(inspectionFlight)
+        if(!flight)return false
+        productionReview=null;productionReviewError=""
+        inspectionFlight=flight;inspectionPending=true
+        inspectionDeadline.restart()
+        inspector.exec(hostCommand(["--inspect-for",productionDataDirectory]))
+        return true
+    }
+    function acceptProductionInspection(outcome) {
+        if(outcome.kind!=="response" || outcome.text.length>16384){
+            productionReviewError="PRODUCTION_INSPECTION_REFUSED";return
+        }
+        try {
+            const p=JSON.parse(outcome.text)
+            if(!p || !["INITIAL_REVIEW","CLEAN_REVIEW","OWNER_EXIT_REVIEW",
+                "INTERRUPTED_BASELINE","INTERRUPTED_SUCCESSOR_UNATTRIBUTED"].includes(p.status)
+                || !p.review || p.review.confirmed!==false || !exactProductionIdentity(p.review.identity)
+                || ["writeReady","savedAcknowledged","replayAuthorized","attributionProven"].some(k=>p[k]!==false))
+                throw Error("INVALID_INSPECTION")
+            productionReview=JSON.parse(JSON.stringify(p))
+        }catch(e){productionReviewError="INVALID_PRODUCTION_INSPECTION"}
+    }
+    function confirmProductionReview(observed,confirmed) {
+        const p=productionReview
+        if(!productionReviewAvailable || confirmed!==true || !p || !exactProductionIdentity(observed)
+                || observed.revision!==p.review.identity.revision || observed.digest!==p.review.identity.digest
+                || observed.historyDigest!==p.review.identity.historyDigest
+                || ownedMode || fixturePath!=="" || fixtureFaultPhase!=="")return false
+        admissionTarget=JSON.parse(JSON.stringify(p.review.identity))
+        priorSession=session
+        productionReview=null;productionReviewError=""
+        failed=false;nextId=1;session=""
+        snapshot=Object.assign({},snapshot,{state:"loading",writable:false})
+        launch(["--serve-for",productionDataDirectory,
+                JSON.stringify({confirmed:true,identity:admissionTarget})])
+        return true
     }
     function inspectInterruption() {
         if(!reviewAvailable)return false
@@ -106,6 +166,7 @@ Scope {
         if(outcome.kind==="waiting" || outcome.kind==="idle")return
         inspectionPending=false;inspectionDeadline.stop()
         inspectionFlight=Lifecycle.settle(inspectionFlight)
+        if(productionSelected){acceptProductionInspection(outcome);return}
         if(outcome.kind!=="response" || outcome.text.length>16384)return
         try {
             const p=JSON.parse(outcome.text)
@@ -187,8 +248,8 @@ Scope {
             admissionTarget=null
             session=r.session;revision=p.revision;digest=p.digest;historyDigest=p.historyDigest
             awaiting=-1;pendingReviewMethod="";deadline.stop()
-            // The host provides an observation. Only this explicit synthetic
-            // admission adapter adds UI write readiness, never the production store.
+            // The exact reviewed host session provides the initial packet.
+            // UI write readiness is scoped to that live session, not a disk snapshot.
             folderReceipts=p.folders
             imported=r.imported || null
             snapshot=Object.assign({},p.snapshot,{writable:true})

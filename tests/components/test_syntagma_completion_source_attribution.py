@@ -139,8 +139,8 @@ assert 'function beginSnapshotPhase(stage, completionTrace)' in process_telemetr
 assert 'function endSnapshotPhase(stage, trace)' in process_telemetry
 assert 'completionTrace.sampled' in process_telemetry
 assert 'trace.sampled || elapsedMs >= 25' in process_telemetry
-callback = process_telemetry.split('function finishSnapshotAcquisition(output)', 1)[1].split('    Process {', 1)[0]
-assert callback.index('beginSnapshotPhase("parse"') < callback.index('parseSnapshot(output)')
+callback = process_telemetry.split('function finishSnapshotAcquisition(output, lean)', 1)[1].split('    Process {', 1)[0]
+assert callback.index('beginSnapshotPhase("parse"') < callback.index('parseSnapshot(output, lean === true)')
 assert callback.index('endSnapshotPhase("parse"') < callback.index('beginSnapshotPhase("publish"')
 assert callback.index('beginSnapshotPhase("publish"') < callback.index('snapshotReady(parsed)')
 assert callback.index('endSnapshotPhase("publish"') < callback.index('beginSnapshotPhase("settle"')

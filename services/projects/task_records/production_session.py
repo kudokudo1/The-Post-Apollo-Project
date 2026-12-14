@@ -38,6 +38,94 @@ def safe_db(file):
         check(stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and not s.st_mode&0o077
               and s.st_nlink==1 and not path.is_symlink(),"UNSAFE_DATABASE_FILE")
 
+def verify_frozen_source(data,root,source_digest,origin,recheck,*,compare_migration):
+    recheck()
+    safe_directory(data);safe_directory(root)
+    raw=read_bytes(data/"apollo-hub-todo-v1.json")
+    check(digest(raw)==source_digest and read_bytes(root/"source-export.backup")==raw,
+          "FROZEN_SOURCE_CHANGED")
+    backup=root/"baseline"/"hierarchy-r3c2.db"
+    safe_db(backup);safe_db(root/"hierarchy-r3c2.db")
+    before=observe(backup)
+    check(identity(before)==origin,"BASELINE_BACKUP_CHANGED")
+    if compare_migration:
+        check(before["result"]["state"]==plan(raw)["state"]
+              and not before["history"]["undo"] and not before["history"]["redo"],
+              "BASELINE_MIGRATION_MISMATCH")
+
+def classify_ledger(row,current,last):
+    """Shared classification for inspection and actual owner attachment."""
+    previous=json.loads(row["last"]);check(valid(previous),"INVALID_LEDGER_IDENTITY")
+    if row["pending"] is None:
+        check(previous==last,"UNRESERVED_DATABASE_CHANGE")
+        return "CLEAN_REVIEW" if row["phase"]=="RECOVERY_REVIEW" else "OWNER_EXIT_REVIEW"
+    pending=json.loads(row["pending"])
+    check(type(pending) is dict and set(pending)=={"baseline","request"}
+          and pending["baseline"]==previous and type(pending["request"]) is str
+          and len(pending["request"])==64
+          and all(c in "0123456789abcdef" for c in pending["request"]),"INVALID_PENDING_RECORD")
+    if last==previous:return "INTERRUPTED_BASELINE"
+    linked=any(stack and stack[-1]["revision"]==previous["revision"]
+               and m10l._hash(stack[-1])==previous["digest"]
+               for stack in (current["history"]["undo"],current["history"]["redo"]))
+    check(last["revision"]==previous["revision"]+1 and last["digest"]!=previous["digest"]
+          and linked,"DIVERGED_PENDING_WRITE")
+    return "INTERRUPTED_SUCCESSOR_UNATTRIBUTED"
+
+def inspect_session(activation,recheck,anchor):
+    """Observe without creating an owner lock/ledger or admitting writes.
+
+    Existing cooperating owners exclude inspection. If the first owner lock
+    does not exist, inspect the migration origin only and recheck absence.
+    Results are observations, never permission; serve revalidates under lock.
+    """
+    check(valid(activation["origin"]) and activation["origin"]["revision"]==0,"INVALID_ORIGIN")
+    data=Path(activation["dataDir"]);safe_directory(data)
+    root=data/"tasks-sqlite-v1";safe_directory(root)
+    lock=root/"writer-owner.lock";ledger=root/"writer-owner.sqlite"
+    fd=None
+    try:
+        if lock.exists() or lock.is_symlink():
+            fd=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            a=os.fstat(fd);b=lock.lstat()
+            check(stat.S_ISREG(a.st_mode) and a.st_uid==os.geteuid()
+                  and not a.st_mode&0o077 and a.st_nlink==1
+                  and (a.st_dev,a.st_ino)==(b.st_dev,b.st_ino),"UNSAFE_LOCK_FILE")
+            fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        verify_frozen_source(data,root,activation["sourceDigest"],activation["origin"],
+                             recheck,compare_migration=True)
+        current=observe(root/"hierarchy-r3c2.db");last=identity(current)
+        if not ledger.exists() and not ledger.is_symlink():
+            check(last==activation["origin"],"MISSING_OWNER_LEDGER")
+            status="INITIAL_REVIEW"
+        else:
+            check(fd is not None,"MISSING_OWNER_LOCK")
+            safe_db(ledger)
+            con=sqlite3.connect("file:"+quote(str(ledger),safe="/")+"?mode=ro",
+                                uri=True,isolation_level=None,timeout=0.2)
+            try:
+                con.row_factory=sqlite3.Row
+                con.execute("BEGIN")
+                check(con.execute("PRAGMA user_version").fetchone()[0]==1,"UNSUPPORTED_OWNER_LEDGER")
+                check(con.execute("PRAGMA integrity_check").fetchone()[0]=="ok","OWNER_LEDGER_INTEGRITY")
+                row=con.execute("SELECT * FROM owner WHERE singleton=1").fetchone()
+                check(row is not None and row["activation"]==anchor
+                      and row["phase"] in ("ACTIVE","RECOVERY_REVIEW")
+                      and type(row["epoch"]) is int and 0<=row["epoch"]<999999999,"OWNER_LEDGER_CHANGED")
+                status=classify_ledger(row,current,last)
+            finally:con.close()
+        verify_frozen_source(data,root,activation["sourceDigest"],activation["origin"],
+                             recheck,compare_migration=False)
+        check(identity(observe(root/"hierarchy-r3c2.db"))==last,"OBSERVATION_CHANGED")
+        if fd is None:
+            check(not lock.exists() and not lock.is_symlink()
+                  and not ledger.exists() and not ledger.is_symlink(),"OWNER_APPEARED")
+        return {"status":status,"review":{"confirmed":False,"identity":last},
+                "writeReady":False,"savedAcknowledged":False,"replayAuthorized":False,
+                "attributionProven":False}
+    finally:
+        if fd is not None:os.close(fd)
+
 class _ProductionCommands(_CommandAdmission):
     def _notes(self,revision,digest,batch,now):
         return _import_notes(self.file,revision,digest,batch,now)
@@ -72,20 +160,8 @@ class ProductionSession:
             self.close();raise
 
     def check_source(self):
-        self.recheck()
-        safe_directory(self.data);safe_directory(self.root)
-        raw=read_bytes(self.data/"apollo-hub-todo-v1.json")
-        check(digest(raw)==self.source_digest and read_bytes(self.root/"source-export.backup")==raw,
-              "FROZEN_SOURCE_CHANGED")
-        backup=self.root/"baseline"/"hierarchy-r3c2.db"
-        safe_db(backup);safe_db(self.file)
-        before=observe(backup)
-        check(identity(before)==self.origin,"BASELINE_BACKUP_CHANGED")
-        # Independently compare migrated original to the baseline, once at
-        # attachment. Later checks revalidate its pinned identity and bytes.
-        if self.epoch is None:
-            check(before["result"]["state"]==plan(raw)["state"]
-                  and not before["history"]["undo"] and not before["history"]["redo"],"BASELINE_MIGRATION_MISMATCH")
+        verify_frozen_source(self.data,self.root,self.source_digest,self.origin,
+                             self.recheck,compare_migration=self.epoch is None)
 
     def _attach(self,current):
         path=self.root/"writer-owner.sqlite"
@@ -114,21 +190,7 @@ class ProductionSession:
             check(row is not None and row["activation"]==self.anchor
                   and row["phase"] in ("ACTIVE","RECOVERY_REVIEW")
                   and type(row["epoch"]) is int and 0<=row["epoch"]<999999999,"OWNER_LEDGER_CHANGED")
-            previous=json.loads(row["last"]);check(valid(previous),"INVALID_LEDGER_IDENTITY")
-            if row["pending"] is None:
-                check(previous==self.last,"UNRESERVED_DATABASE_CHANGE")
-            else:
-                pending=json.loads(row["pending"])
-                check(type(pending) is dict and set(pending)=={"baseline","request"}
-                      and pending["baseline"]==previous and type(pending["request"]) is str
-                      and len(pending["request"])==64,"INVALID_PENDING_RECORD")
-                # Exact explicit new review required; one possible successor
-                # is not an acknowledgment or attribution of a lost request.
-                linked=any(stack and stack[-1]["revision"]==previous["revision"]
-                           and m10l._hash(stack[-1])==previous["digest"]
-                           for stack in (current["history"]["undo"],current["history"]["redo"]))
-                check(self.last==previous or (self.last["revision"]==previous["revision"]+1
-                      and self.last["digest"]!=previous["digest"] and linked),"DIVERGED_PENDING_WRITE")
+            classify_ledger(row,current,self.last)
             self.epoch=row["epoch"]+1
             c.execute("UPDATE owner SET epoch=?,owner=?,phase='ACTIVE',last=?,pending=NULL WHERE singleton=1",
                       (self.epoch,self.owner,self._wire(self.last)))

@@ -34,6 +34,12 @@ Item {
     // CHAT selector and no inferred clone, session or provider authority.
     readonly property string activeTreeKey:"CHERRY"
     readonly property var nonChatModes:surfaces.filter(mode=>mode!=="CHAT")
+    readonly property var upperModes:nonChatModes.filter(mode=>mode!=="SETTINGS")
+    // Forest uses a 30px footer, a 13px bottom clearance, a 46px
+    // Coffee rail with 4px composer and 7px outside gaps.
+    readonly property int chatBottomGap:13
+    readonly property int coffeeLeftGap:4
+    readonly property int coffeeRightGap:7
     readonly property bool statusRailVisible:visible&&surface==="CHAT"
     // Mounting canonical owner must supply a current Tree-scoped catalog
     // and exact verifier/dispatcher. The local reader never creates one.
@@ -383,9 +389,20 @@ Item {
             Layout.preferredWidth:96
             Layout.minimumWidth:96
             Layout.maximumWidth:96
-            Layout.alignment:Qt.AlignTop
+            Layout.fillHeight:true
             Layout.rightMargin:root.surface==="CHAT"?8:0
+            Layout.bottomMargin:root.chatBottomGap
             spacing:7
+            Shared.GohuText {
+                objectName:"cherryTreesHeading"
+                Layout.fillWidth:true
+                Layout.leftMargin:4
+                Layout.topMargin:13
+                Layout.bottomMargin:7
+                text:"TREES // "+String(identityRail.entries.length).padStart(2,"0")
+                font.pixelSize:12
+                color:Shared.Colors.cyan
+            }
             ForestWidgets.ForestNavigationRail {
                 id:identityRail
                 objectName:"cherryIdentityRail"
@@ -414,12 +431,27 @@ Item {
                 compactModeHeight:identityAndModes.navigationButtonHeight
                 compact:true
                 menuOpen:root.visible
-                entries:root.nonChatModes.map(mode=>({name:mode,role:"",
+                entries:root.upperModes.map(mode=>({name:mode,role:"",
                     identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
                     spiritualIdleGlowColor:Shared.Colors.magenta,
                     gradientAccentColor:"#EE76B2",gradientTopRight:false}))
-                selectedIndex:root.nonChatModes.indexOf(root.surface)
-                onSelectionRequested:index=>root.selectSurface(root.nonChatModes[index])
+                selectedIndex:root.upperModes.indexOf(root.surface)
+                onSelectionRequested:index=>root.selectSurface(root.upperModes[index])
+            }
+            Item { Layout.fillHeight:true }
+            ForestWidgets.ForestNavigationRail {
+                objectName:"cherryBottomSettingsRail"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
+                compactModeHeight:identityAndModes.navigationButtonHeight
+                compact:true
+                menuOpen:root.visible
+                entries:[{name:"SETTINGS",role:"",
+                    identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
+                    spiritualIdleGlowColor:Shared.Colors.magenta,
+                    gradientAccentColor:"#EE76B2",gradientTopRight:false}]
+                selectedIndex:root.surface==="SETTINGS"?0:-1
+                onSelectionRequested:index=>{if(index===0)root.selectSurface("SETTINGS");}
             }
         }
         Item {
@@ -464,18 +496,46 @@ Item {
         }
         ColumnLayout {
             id:contentColumn
-            Layout.leftMargin:root.surface==="CHAT"?8:0
+            Layout.leftMargin:root.surface==="CHAT"?12:0
+            Layout.bottomMargin:root.surface==="CHAT"?root.chatBottomGap:0
             Layout.fillWidth:true
             Layout.fillHeight:true
             spacing:root.localTransportVisible?4:6
-            ForestWidgets.ForestConversationHeading {
-                id:conversationHeading
-                objectName:"cherryConversationHeading"
+            Item {
+                id:chatHeadingHost
                 Layout.fillWidth:true
-                Layout.topMargin:root.surface==="CHAT"?8:0
+                Layout.topMargin:root.surface==="CHAT"?9:0
                 Layout.preferredHeight:27
-                menuOpen:root.visible
-                surfaceLabel:root.surface
+                ForestWidgets.ForestConversationHeading {
+                    id:conversationHeading
+                    objectName:"cherryConversationHeading"
+                    anchors.left:parent.left
+                    anchors.leftMargin:root.surface==="CHAT"?2:0
+                    anchors.top:parent.top
+                    anchors.bottom:parent.bottom
+                    width:root.surface==="CHAT"?Math.max(1,parent.width+root.coffeeLeftGap+coffeeRailHost.width+root.coffeeRightGap-87):parent.width
+                    menuOpen:root.visible
+                    surfaceLabel:root.surface
+                }
+                Shared.ActionButton {
+                    objectName:"cherryPublicPreviewButton"
+                    visible:root.surface==="CHAT"
+                    x:parent.width+root.coffeeLeftGap+coffeeRailHost.width+root.coffeeRightGap-13-width
+                    y:1
+                    width:66
+                    height:24
+                    radius:0
+                    label:"PREVIEW"
+                    labelPixelSize:10
+                    accentColor:Shared.Colors.orange
+                    selected:publicPreviewGate.active
+                    available:publicPreviewGate.eligible
+                    interactive:available
+                    acceptedButtons:Qt.LeftButton
+                    Accessible.name:publicPreviewGate.active?"Close public conversation preview":"Open public conversation preview"
+                    Accessible.description:"Fixed public CHERRY example; no model or session execution."
+                    onLeftClicked:publicPreviewGate.togglePreview()
+                }
             }
             Item {
                 Layout.fillWidth:true
@@ -483,11 +543,19 @@ Item {
                 visible:root.surface==="CHAT"
                 Rectangle {
                     objectName:"cherryChatHeaderDivider"
-                    x:-8
-                    width:parent.width+8+coffeeRailHost.width
+                    x:-12
+                    width:parent.width+12+root.coffeeLeftGap+coffeeRailHost.width+root.coffeeRightGap
                     height:1
                     color:Shared.Colors.green
                 }
+            }
+            PublicPreviewGate {
+                id:publicPreviewGate
+                menuOpen:root.visible&&root.surface==="CHAT"
+                treeKey:root.activeTreeKey
+                chatHostTrusted:root.activeChatListCurrent||!!conversation.ownerClient||!!conversation.subscription
+                activeSessionCount:root.activeChatListCurrent?middleStatus.visibleSessions.length:0
+                viewportUsable:conversation.width>=300&&conversation.height>=160
             }
             SharedConversationClient {
                 id:conversation
@@ -498,6 +566,17 @@ Item {
                 flatPresentation:true
                 emptyConversationLabel:root.activeChatListCurrent
                     ?"SELECT A CONVERSATION":"CHAT HOST OFFLINE"
+                Loader {
+                    objectName:"cherryPublicPreviewLoader"
+                    anchors.fill:parent
+                    z:30
+                    active:publicPreviewGate.active
+                    visible:active&&status===Loader.Ready
+                    // Same fixed public transcript as full Forest, no draft,
+                    // owner, model or real session connection.
+                    source:active?Qt.resolvedUrl("PublicConversationFixture.qml"):""
+                    onStatusChanged:if(status===Loader.Error)publicPreviewGate.dismissPreview()
+                }
             }
             CherryHistoryPanel {
                 id:history
@@ -528,18 +607,6 @@ Item {
                 elide:Text.ElideRight
                 wrapMode:root.localTransportVisible?Text.NoWrap:Text.WordWrap
             }
-            Item {
-                Layout.fillWidth:true
-                Layout.preferredHeight:1
-                visible:root.surface==="CHAT"
-                Rectangle {
-                    objectName:"cherryChatComposerDivider"
-                    x:-8
-                    width:parent.width+8+coffeeRailHost.width
-                    height:1
-                    color:Shared.Colors.green
-                }
-            }
             Shared.PromptComposerRow {
                 id:composerRow
                 objectName:"cherryComposerRow"
@@ -553,7 +620,7 @@ Item {
                     id:draftField
                     objectName:"cherryComposerField"
                     anchors.fill:composerRow.fieldGuide
-                    flatPresentation:root.surface==="CHAT"
+                    flatPresentation:false
                     clip:true
                     leftInset:6
                     rightInset:6
@@ -802,7 +869,10 @@ Item {
             Layout.preferredWidth:46
             Layout.minimumWidth:46
             Layout.maximumWidth:46
-            Layout.topMargin:root.surface==="CHAT"?42:0
+            Layout.leftMargin:root.coffeeLeftGap
+            Layout.rightMargin:root.coffeeRightGap
+            Layout.topMargin:root.surface==="CHAT"?50:0
+            Layout.bottomMargin:root.chatBottomGap
             Layout.fillHeight:true
             visible:root.surface==="CHAT"
         }

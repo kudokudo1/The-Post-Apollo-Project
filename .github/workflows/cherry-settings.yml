@@ -73,7 +73,7 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/forest/ui2" "$config/services/forest" "$config/components"
-          cp widgets/forest/ui2/{CherrySettingsPanel.qml,CherryCompactSurface.qml,CherryHistoryPanel.qml,CherryTranscriptReview.qml,CherryInputDraft.js,SharedConversationClient.qml,SharedConversationOwner.js,ConversationViewLease.js,SharedConversationProjection.js,LocalConversationPresentation.js,InteractionTargetLatch.js,PublicSeasonIndicator.qml,PublicHistoryDisplay.js} "$config/widgets/forest/ui2/"
+          cp widgets/forest/ui2/*.qml widgets/forest/ui2/*.js "$config/widgets/forest/ui2/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
           cp widgets/{ForestModelMenu.qml,ForestReasoningRail.qml,ForestConversationHeading.qml,ForestNavigationRail.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
           mkdir -p "$config/assets/forest"

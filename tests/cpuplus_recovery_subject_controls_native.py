@@ -62,7 +62,8 @@ def run(trial):
     with tempfile.TemporaryDirectory(prefix="cpu-queue-wrapper-",dir="/tmp") as name:
         root=Path(name)
         (root/"services").mkdir()
-        for module in ("memory","notifications","time","sounds"):
+        # SoundLibraryService imports tomograph owner reports (a63eeb77e).
+        for module in ("memory","notifications","time","sounds","tomograph"):
             shutil.copytree(ROOT/"services"/module,root/"services"/module)
         shutil.copytree(ROOT/"services/memory",root/"memory")
         shutil.copytree(ROOT/"components",root/"components")

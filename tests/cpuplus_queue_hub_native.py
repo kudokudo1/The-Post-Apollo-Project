@@ -19,8 +19,9 @@ for trial in ("NORMAL","BLOCK","DND"):
         shutil.copytree(ROOT/"services/notifications",scene/"services/notifications")
         shutil.copytree(ROOT/"services/memory",scene/"services/memory")
         # Preserve real QML dependencies: MemoryOperation uses TimeSettings;
-        # Hub alarm actions use AlarmManagerService, which imports sounds.
-        for module in ("time", "sounds"):
+        # Hub alarm actions use AlarmManagerService, which imports sounds;
+        # SoundLibraryService imports tomograph owner reports (a63eeb77e).
+        for module in ("time", "sounds", "tomograph"):
             shutil.copytree(ROOT/"services"/module,scene/"services"/module)
         shutil.copytree(ROOT/"services/memory",scene/"memory")
         widgets=scene/"widgets/cpuplus"

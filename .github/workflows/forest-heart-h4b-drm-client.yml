@@ -7,6 +7,8 @@ on:
       - 'scripts/forest/cgroup_observation_i5.py'
       - 'scripts/forest/runtime_membership_i6.py'
       - 'scripts/forest/process_observation_i4.py'
+      - 'scripts/forest/heart_memory_headroom_h3.py'
+      - 'scripts/forest/performance_snapshot_p0.py'
       - 'tests/forest/test_heart_drm_client_h4b.py'
       - '.github/workflows/forest-heart-h4b-drm-client.yml'
 concurrency:

@@ -84,3 +84,17 @@ descendant or physical VRAM attribution, or continued enforcement.
 The original pre-load capacity sample is not a fresh budget after load.
 Runtime must supply independently held provider/runner identity and the
 actual relevant client descriptors; Spirit owns device access enforcement.
+
+
+## H4e // One-shot actual desktop pre-load capacity
+
+After review/merge, the existing H4b CLI supports an explicitly selected
+AMD render node, e.g. for a previously verified renderD128:
+`/usr/bin/python3 -B scripts/forest/heart_drm_client_h4b.py preload --render-minor 128`.
+No model/provider process required. Reuse H4c device readings, P0 host
+MemAvailable and H3 host PSI parser. Two same-device observations inside
+one completed one-second window, lower host available and higher device
+used, host stall deltas and pressure flag. No device discovery, polling,
+process start, ioctl, root, network, writes or guessed resource demand.
+No alternate device on refusal. This is actual capacity telemetry, not
+a mixed-placement fit claim, authenticated device grant or trial.

@@ -169,5 +169,92 @@ class RenderNodeTests(unittest.TestCase):
                 spirit.verify_original_render_descriptor(self.pin,19,8)
 
 
+
+
+class AcceleratorMemberTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.member = SimpleNamespace(membership=("scope",), executable_identity=(3,4),
+                                      directory_identity=(5,6))
+        self.ref = spirit.AcceleratorMember(20, 10, 7, 8, (3,4), self.member)
+
+    def test_member_requires_original_parent_exact_scope_and_executable(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(cpu,"_read_at",return_value=b"PPid: 10\n"), \
+             patch.object(cpu,"_credentials"), \
+             patch.object(spirit.heart.I6,"_member",return_value=self.member) as snapshot:
+            self.assertEqual(spirit._member_snapshot(7,20,10,("scope",),100,100,(3,4)),
+                             self.member)
+            with self.assertRaises(Hold):
+                spirit._member_snapshot(7,20,11,("scope",),100,100,(3,4))
+            with self.assertRaises(Hold):
+                spirit._member_snapshot(7,20,10,("scope",),100,100,(3,9))
+            snapshot.return_value=SimpleNamespace(membership=("scope","child"),
+                                                  executable_identity=(3,4))
+            with self.assertRaises(Hold):
+                spirit._member_snapshot(7,20,10,("scope",),100,100,(3,4))
+
+    def test_member_recheck_refuses_replacement(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(spirit,"_verify_pidfd"), \
+             patch.object(spirit.os,"stat",return_value=SimpleNamespace(st_dev=5,st_ino=6)), \
+             patch.object(spirit,"_member_snapshot",return_value=self.member) as snap:
+            spirit._recheck_member(self.ref,("scope",),100,100)
+            snap.return_value=object()
+            with self.assertRaises(Hold):
+                spirit._recheck_member(self.ref,("scope",),100,100)
+
+    def test_selected_fd_inventory_refuses_foreign_devices(self):
+        import os
+        import stat
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        pin=SimpleNamespace(identity=(b"boot",(2,3),226,128))
+        devices={"0":(1,3),"1":(1,3),"2":(1,3),"7":(226,128)}
+        def device(name, **kwargs):
+            return SimpleNamespace(st_mode=stat.S_IFCHR,st_rdev=os.makedev(*devices[name]))
+        with patch.object(spirit.os,"open",return_value=19), \
+             patch.object(spirit.os,"close"), \
+             patch.object(spirit.os,"listdir",side_effect=lambda _:list(devices)), \
+             patch.object(spirit.os,"stat",side_effect=device), \
+             patch.object(spirit,"verify_original_render_descriptor") as verify:
+            self.assertEqual(spirit._selected_member_fds(pin,self.ref),(7,))
+            verify.assert_called_once_with(pin,7,7)
+            devices["9"]=(226,129)
+            with self.assertRaises(Hold):
+                spirit._selected_member_fds(pin,self.ref)
+            devices["9"]=(235,0)
+            with self.assertRaises(Hold):
+                spirit._selected_member_fds(pin,self.ref)
+
+    def test_original_observation_requires_runner_descriptor_and_unchanged_policy(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        original=SimpleNamespace(pid=10,inner=SimpleNamespace(parts=("scope",)))
+        runner=spirit.AcceleratorMember(30,20,9,11,(3,4),self.member)
+        pin=SimpleNamespace(identity=(b"boot",(2,3),226,128))
+        with patch.object(cpu,"GatedOriginal",SimpleNamespace), \
+             patch.object(spirit.os,"geteuid",return_value=0), \
+             patch.object(spirit,"_scope_members"), \
+             patch.object(spirit,"_recheck_member"), \
+             patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit,"observe_effective_selected_render_policy",return_value=("original",)) as policy, \
+             patch.object(spirit,"_selected_member_fds",side_effect=[(),(9,),(),(9,)]) as fds:
+            args=dict(provider=self.ref,runner=runner,uid=100,gid=100,
+                      device_profile=("original",))
+            result=spirit.observe_original_accelerator(original,pin,**args)
+            self.assertEqual(result["runner_selected_fd_count"],1)
+            self.assertFalse(result["gpu_computation_verified"])
+            self.assertFalse(result["permission_granted"])
+            fds.side_effect=[(),()]
+            with self.assertRaises(Hold):
+                spirit.observe_original_accelerator(original,pin,**args)
+            policy.return_value=("changed",)
+            with self.assertRaises(Hold):
+                spirit.observe_original_accelerator(original,pin,**args)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,17 @@ Item {
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
     property int selectedIndex: -1
+    // Use the actual managed body, not screen size or requested window mode.
+    readonly property bool compactLayout: width < 620 || height < 380
+    readonly property bool narrowLayout: width < 420
+    readonly property bool shortLayout: height < 300
+    property string compactPane: "explorer"
+    readonly property int toolSize: narrowLayout ? 24 : compactLayout ? 26 : 30
+    readonly property int toolHeight: compactLayout ? 24 : 28
+    readonly property int paneInset: compactLayout ? 4 : 6
+    readonly property bool showPlaces: !compactLayout || compactPane === "places"
+    readonly property bool showExplorer: !compactLayout || compactPane === "explorer"
+    readonly property bool showDetails: !compactLayout || compactPane === "details"
     readonly property var examples: [
         {name:"Projects", kind:"Folder", glyph:"\uf07b", size:"—", tone:Colors.orange},
         {name:"Personal", kind:"Folder", glyph:"\uf07b", size:"—", tone:Colors.orange},
@@ -21,8 +32,12 @@ Item {
         ? examples[selectedIndex] : null
 
     component Tool: ActionButton {
-        width: 30
-        height: 28
+        implicitWidth: root.toolSize
+        implicitHeight: root.toolHeight
+        Layout.preferredWidth: implicitWidth
+        Layout.preferredHeight: implicitHeight
+        Layout.minimumWidth: implicitWidth
+        Layout.minimumHeight: implicitHeight
         contentPadding: 2
         labelPixelSize: 15
         acceptedButtons: Qt.LeftButton
@@ -42,7 +57,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 6
+        spacing: root.compactLayout ? 4 : 6
 
         RowLayout {
             Layout.fillWidth: true
@@ -52,7 +67,7 @@ Item {
             Tool { label: "↑"; accentColor: Colors.yellow; Accessible.name: "Parent (not connected)" }
             SectionFrame {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 28
+                Layout.preferredHeight: root.toolHeight
                 Layout.minimumWidth: 0
                 borderColor: Colors.blue
                 borderWidth: 1
@@ -69,19 +84,45 @@ Item {
             Tool { label: "\uf002"; accentColor: Colors.cyan; Accessible.name: "Search (not connected)" }
         }
 
+        // Compact mode exposes every pane without squeezing three columns.
+        RowLayout {
+            visible: root.compactLayout
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
+                delegate: Tool {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    label: modelData.label
+                    labelPixelSize: 10
+                    accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
+                    available: true
+                    selected: root.compactPane === modelData.key
+                    onLeftClicked: root.compactPane = modelData.key
+                }
+            }
+        }
+
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 6
+            Layout.minimumHeight: 0
+            spacing: root.compactLayout ? 4 : 6
 
             SectionFrame {
                 id: places
-                Layout.preferredWidth: Math.min(180, Math.max(96, root.width * 0.23))
+                visible: root.showPlaces
+                Layout.fillWidth: root.compactLayout
+                Layout.preferredWidth: root.compactLayout ? 1 : Math.min(180, Math.max(96, root.width * 0.23))
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 borderColor: Colors.cyan
                 borderWidth: 1
-                inset: 6
+                inset: root.paneInset
                 clipContent: true
                 ColumnLayout {
                     anchors.fill: parent
@@ -92,12 +133,13 @@ Item {
                         id: placeList
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.minimumHeight: 0
                         clip: true
                         model: ["Home","Desktop","Documents","Downloads","Pictures","Music","Videos","Trash"]
                         delegate: Item {
                             required property string modelData
                             width: placeList.width
-                            height: 24
+                            height: root.compactLayout ? 21 : 24
                             GohuText {
                                 anchors.fill: parent
                                 anchors.leftMargin: 2
@@ -123,12 +165,14 @@ Item {
 
             SectionFrame {
                 id: explorer
+                visible: root.showExplorer
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 borderColor: Colors.blue
                 borderWidth: 1
-                inset: 6
+                inset: root.paneInset
                 clipContent: true
 
                 ColumnLayout {
@@ -159,10 +203,11 @@ Item {
                         objectName: "shelfPreviewEntries"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.minimumHeight: 0
                         clip: true
                         model: root.examples
-                        cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / 82)) : width
-                        cellHeight: root.gridMode ? 76 : 27
+                        cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
+                        cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
                         currentIndex: root.selectedIndex
                         interactive: true
                         delegate: ActionButton {
@@ -184,18 +229,18 @@ Item {
                                 x: root.gridMode ? 0 : 5
                                 y: root.gridMode ? 6 : 0
                                 width: root.gridMode ? parent.width : 22
-                                height: root.gridMode ? 38 : parent.height
+                                height: root.gridMode ? (root.compactLayout ? 29 : 38) : parent.height
                                 text: modelData.glyph
                                 color: entryButton.pressed ? Colors.black : modelData.tone
-                                font.pixelSize: root.gridMode ? 28 : 16
+                                font.pixelSize: root.gridMode ? (root.compactLayout ? 23 : 28) : 16
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
                             GohuText {
                                 x: root.gridMode ? 3 : 32
-                                y: root.gridMode ? 45 : 0
+                                y: root.gridMode ? (root.compactLayout ? 35 : 45) : 0
                                 width: Math.max(0, parent.width - x - 3)
-                                height: root.gridMode ? 22 : parent.height
+                                height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
                                 text: modelData.name
                                 color: root.selectedIndex === index ? Colors.black : Colors.white
                                 font.pixelSize: 11
@@ -209,21 +254,35 @@ Item {
             }
 
             SectionFrame {
-                Layout.preferredWidth: Math.min(220, Math.max(100, root.width * 0.25))
+                id: details
+                visible: root.showDetails
+                Layout.fillWidth: root.compactLayout
+                Layout.preferredWidth: root.compactLayout ? 1 : Math.min(220, Math.max(100, root.width * 0.25))
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 borderColor: Colors.magenta
                 borderWidth: 1
-                inset: 6
+                inset: root.paneInset
                 clipContent: true
-                ColumnLayout {
+                Flickable {
+                    id: detailScroll
                     anchors.fill: parent
-                    spacing: 5
+                    clip: true
+                    contentWidth: width
+                    contentHeight: detailColumn.implicitHeight
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    ColumnLayout {
+                    id: detailColumn
+                    width: detailScroll.width
+                    spacing: root.compactLayout ? 3 : 5
                     Heading { Layout.fillWidth: true; text: "DETAILS //" }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                     GohuText {
+                        visible: !root.shortLayout
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 52
+                        Layout.preferredHeight: root.compactLayout ? 38 : 52
                         text: root.selectedEntry ? root.selectedEntry.glyph : "\uf15b"
                         color: root.selectedEntry ? root.selectedEntry.tone : Colors.blue
                         font.pixelSize: 35
@@ -250,7 +309,7 @@ Item {
                             GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
                         }
                     }
-                    Item { Layout.fillHeight: true }
+                    }
                 }
             }
         }
@@ -266,6 +325,7 @@ Item {
             GohuText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                visible: !root.narrowLayout
                 text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
                 color: Colors.yellow
                 font.pixelSize: 10
@@ -273,6 +333,15 @@ Item {
                 elide: Text.ElideRight
             }
             Tool { label: "\uf1f8"; accentColor: Colors.red; Accessible.name: "Trash (not connected)" }
+            Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+        }
+        GohuText {
+            visible: root.narrowLayout
+            Layout.fillWidth: true
+            text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
+            color: Colors.yellow
+            font.pixelSize: 10
+            elide: Text.ElideRight
         }
     }
 }

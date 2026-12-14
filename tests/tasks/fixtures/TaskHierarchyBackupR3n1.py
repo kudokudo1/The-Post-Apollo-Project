@@ -12,13 +12,7 @@ from TaskHierarchySqliteR3c2 import connect,load,check,m10l
 from TaskHierarchyHistoryR3i4 import history
 from TaskHierarchySourceBackupR3c3 import paths,read_bytes,digest,plan
 
-MARKER=b"R3L3_SYNTHETIC_ONLY\n"
-
-def guard(root):
-    check(isinstance(root,Path) and root.is_absolute()
-          and root.parent==root.parent.resolve() and root.name.startswith("tasks-r3l3-"),"FIXTURE_ONLY")
-    m10l._validator._owned_private_directory(root)
-    check(read_bytes(root/"R3L3_TEST_ONLY")==MARKER,"FIXTURE_ONLY")
+from task_records.custody import MARKER,guard
 
 from task_records.observation import inspect,observe
 

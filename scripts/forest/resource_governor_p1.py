@@ -257,11 +257,11 @@ def evaluate_resource_request(
 
 # Shared capacity planning for a single owner-supplied complete snapshot.
 # Existing grants are protected commitments, not reclaimable free memory.
-MAX_CAPACITY_REQUESTS = 256
+MAX_CAPACITY_CANDIDATES = 256
 
 
 def plan_shared_capacity(candidates, available, committed):
-    """Evaluate pending requests against one shared additional-capacity pool.
+    """Evaluate pending candidates against one shared additional-capacity pool.
 
     candidates: tuple of (exact request, requirement, explicit budget).
     available: already-net-of-residency/host-reserve capacity reference.
@@ -270,7 +270,7 @@ def plan_shared_capacity(candidates, available, committed):
     The owner must authenticate common scope, freshness and accounting
     independently. Unknown commitment must not turn into zero.
     """
-    if (type(candidates) is not tuple or len(candidates) > MAX_CAPACITY_REQUESTS
+    if (type(candidates) is not tuple or len(candidates) > MAX_CAPACITY_CANDIDATES
             or type(available) is not ResourceAvailability
             or type(committed) is not ResourceAvailability):
         raise ResourcePolicyRefusal("INVALID_SHARED_CAPACITY")

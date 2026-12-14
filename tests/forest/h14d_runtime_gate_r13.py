@@ -707,11 +707,10 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
     try:
         profile = _trial_profile(child, trial)
         if admission is not None:
-            # Fixed hosted integration only, never a generic callback.
-            # Local resource observations alone cannot grant local POST.
-            require(profile == HOSTED_PROFILE, "R18_MONITOR_ADMISSION")
-            from first_light_supervisor_r17 import HostedAdmissionMonitor
-            require(type(admission) is HostedAdmissionMonitor
+            # Exact profile-specific monitor; never a generic callback.
+            from first_light_supervisor_r17 import HostedAdmissionMonitor, LocalAdmissionMonitor
+            monitor_type = HostedAdmissionMonitor if profile == HOSTED_PROFILE else LocalAdmissionMonitor
+            require(type(admission) is monitor_type
                     and admission.exchange.original is child
                     and admission.trial is trial, "R18_MONITOR_ADMISSION")
         from h14d_resource_witness import (evaluate, validate_next_sample,

@@ -27,12 +27,13 @@ if __name__ == "__main__":
 from first_light_hosted_r15 import (require, _token, _id, _identity,
                                     drop_payload_credentials, SOURCE)
 from first_light_root_r19 import ROOT_VIEW, enter_payload_root
-from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH
+from first_light_provider_r14 import RUNTIME, MODELS, SCRATCH, LocalProviderPin
 from first_light_result_r23 import (run_and_record, verify_result_fd,
-    read_retired_payload, seal_result)
+    read_retired_payload, seal_result, run_local_and_record,
+    verify_local_result_fd, read_local_retired_payload, seal_local_result)
 from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
     observe_prefix, OriginalWatchdog, retire_original, monitor_original)
-from h14d_resource_witness import prepare_retained_trial, preflight_outer
+from h14d_resource_witness import prepare_retained_trial, preflight_outer, LOCAL_PROFILE
 from first_light_diagnostics_r25 import emit, reason
 from h14d_gated_isolation import (verify_gated_isolation,
     verify_immutable_inputs, observe_effective_device_policy)
@@ -59,6 +60,74 @@ class UnitOriginal:
                 "R20_COORDINATOR_LOST")
 
 
+@dataclass(frozen=True, slots=True)
+class LocalUnitOriginal(UnitOriginal):
+    reviewed_sha: str = ""
+    local_pin: LocalProviderPin | None = None
+
+    def check_live(self):
+        UnitOriginal.check_live(self)
+        self.read_authority()
+
+    def read_authority(self):
+        from first_light_local_authority import read_local_disposition
+        require(self.disposition_fd is not None
+                and type(self.local_pin) is LocalProviderPin,
+                "R40_LOCAL_AUTHORITY_HOLD")
+        return read_local_disposition(self.disposition_fd, token=self.token,
+            reviewed_sha=self.reviewed_sha, local_pin=self.local_pin,
+            uid=self.uid, gid=self.gid, coordinator_pid=self.coordinator_pid,
+            coordinator_pidfd=self.coordinator_pidfd)
+
+
+class LocalGrantPolicy:
+    """Join independent Spirit readbacks to the exact local original."""
+    def __init__(self, original, inp, device_profile):
+        require(type(original) is GatedOriginal and os.geteuid() == 0
+                and original.phase == "SETUP_COMPLETE"
+                and original._resource_profile == LOCAL_PROFILE
+                and type(inp) is LocalUnitOriginal, "R40_LOCAL_GRANT_POLICY")
+        self.original, self.inp = original, inp
+        self.runtime_fd = inp.runtime_fd
+        self.device_profile = device_profile
+        self.disposition = inp.read_authority()
+        self._identity = _identity(inp.disposition_fd)
+        self._arm_checked = False
+
+    def check_live(self):
+        self.original._owner()
+        self.inp.check_live()
+        require(_identity(self.inp.disposition_fd) == self._identity
+                and self.inp.read_authority() == self.disposition,
+                "R40_LOCAL_DISPOSITION_CHANGED")
+
+    def verify_before_arm(self):
+        require(not self._arm_checked and self.original.phase == "SETUP_COMPLETE",
+                "R24_ARM_POLICY")
+        self.check_live()
+        from h14d_gated_isolation import verify_local_restricted_root
+        i = self.inp
+        verify_local_restricted_root(self.original, root_fd=i.root_fd,
+            host_mount_fd=i.host_mount_fd, runtime_fd=i.runtime_fd,
+            models_fd=i.models_fd, source_fd=i.source_fd, uid=i.uid, gid=i.gid)
+        self.check_live()
+        require(time.monotonic_ns() < self.original.prefix_ns, "R24_PREFIX_EXPIRED")
+        self._arm_checked = True
+
+    def verify_before_post(self):
+        require(self._arm_checked and self.original.phase == "RELEASE_SPENT",
+                "R24_POST_POLICY")
+        self.check_live()
+        from h14d_gated_isolation import verify_local_current_post_isolation
+        i = self.inp
+        verify_local_current_post_isolation(self.original, root_fd=i.root_fd,
+            host_net_fd=i.host_net_fd, host_mount_fd=i.host_mount_fd,
+            runtime_fd=i.runtime_fd, models_fd=i.models_fd, source_fd=i.source_fd,
+            uid=i.uid, gid=i.gid, device_profile=self.device_profile)
+        self.check_live()
+        require(time.monotonic_ns() < self.original.stop_ns, "R24_POST_EXPIRED")
+
+
 def _decimal(value):
     require(type(value) is str and re.fullmatch(r"[1-9][0-9]{0,9}", value),
             "R20_ORIGINAL_ARGUMENTS")
@@ -78,6 +147,22 @@ def _args(argv):
 
 @contextmanager
 def retain_original_handles(argv):
+    with _retain_handles(argv) as inp:
+        yield inp
+
+
+@contextmanager
+def retain_local_original_handles(argv, *, reviewed_sha, local_pin):
+    """Local-only coordinator handle intake, never a hosted disposition."""
+    require(type(reviewed_sha) is str and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha)
+            and type(local_pin) is LocalProviderPin and len(argv) == 12,
+            "R40_LOCAL_AUTHORITY_HOLD")
+    with _retain_handles(argv, local=(reviewed_sha, local_pin)) as inp:
+        yield inp
+
+
+@contextmanager
+def _retain_handles(argv, *, local=None):
     """Reopen only the original external coordinator's pinned descriptors.
 
     PID and FD numbers locate custody; actual identities are compared to
@@ -108,16 +193,23 @@ def retain_original_handles(argv):
                 fd = keep(path, os.O_RDONLY)
             elif index == 6:
                 fd = keep(path, os.O_RDWR)
-                verify_result_fd(fd, fresh=True)
+                verifier = verify_result_fd if local is None else verify_local_result_fd
+                verifier(fd, fresh=True)
             elif index == 7:
-                from first_light_authority_r24 import read_disposition
                 fd = keep(path, os.O_RDONLY)
-                read_disposition(fd, token=token)
+                if local is None:
+                    from first_light_authority_r24 import read_disposition
+                    read_disposition(fd, token=token)
             else:
                 fd = keep(path, os.O_RDONLY | os.O_DIRECTORY)
                 require(os.fstat(fd).st_uid == 0, "R20_INPUT_OWNER")
             original.append(fd)
-        inp = UnitOriginal(token, uid, gid, pid, pidfd, *original)
+        if local is None:
+            inp = UnitOriginal(token, uid, gid, pid, pidfd, *original)
+        else:
+            inp = LocalUnitOriginal(token, uid, gid, pid, pidfd, *original,
+                                    reviewed_sha=local[0], local_pin=local[1])
+            inp.check_live()
         for path, fd in ((RUNTIME, inp.runtime_fd), (MODELS, inp.models_fd),
                          (SOURCE, inp.source_fd), (ROOT_VIEW, inp.root_fd)):
             mounted = keep(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -156,23 +248,40 @@ def prepare_original(inp):
     """
     require(type(inp) is UnitOriginal and threading.active_count() == 1,
             "R20_SUPERVISOR")
+    return _prepare_original(inp, local=False)
+
+
+def prepare_local_original(inp):
+    """Full local original supervisor, only for the reviewed root coordinator."""
+    require(type(inp) is LocalUnitOriginal and threading.active_count() == 1
+            and inp.disposition_fd is not None, "R40_LOCAL_AUTHORITY_HOLD")
+    return _prepare_original(inp, local=True)
+
+
+def _prepare_original(inp, *, local):
     inp.check_live()
     selected = _selected_cpus()
     supervisor_pid = os.getpid()
     root_identity = _identity(inp.root_fd)
-    unit = "forest-first-light-" + inp.token + ".service"
+    unit = ("forest-local-first-light-" if local else "forest-first-light-") + inp.token + ".service"
+    profile = {"profile": LOCAL_PROFILE} if local else {}
+    child_profile = {"resource_profile": LOCAL_PROFILE} if local else {}
+    def run(fd, deadline):
+        if local:
+            run_local_and_record(deadline_ns=deadline, control_fd=fd,
+                original_token=inp.token, local_pin=inp.local_pin)
+        else:
+            run_and_record(deadline_ns=deadline, control_fd=fd, original_token=inp.token)
     emit("RESOURCE_SETUP_BEGIN")
-    with prepare_supervisor_parent(unit) as parent:
-        with prepare_retained_trial(parent, selected=selected) as trial:
+    with prepare_supervisor_parent(unit, **profile) as parent:
+        with prepare_retained_trial(parent, selected=selected, **profile) as trial:
             parent_sample, baseline = parent.sample(), trial.outer.sample()
             preflight_outer(parent_sample, baseline, selected=selected,
-                now_ns=time.monotonic_ns(), expected_leaf=trial.outer.expected[-1])
+                now_ns=time.monotonic_ns(), expected_leaf=trial.outer.expected[-1], **profile)
             child = GatedOriginal(
                 setup=lambda: _child_setup(inp, supervisor_pid=supervisor_pid,
                                            root_identity=root_identity),
-                run=lambda fd, deadline: run_and_record(deadline_ns=deadline,
-                    control_fd=fd, original_token=inp.token),
-                admission_socket=True, hosted_deadline=True)
+                run=run, admission_socket=True, hosted_deadline=True, **child_profile)
             child.hosted_diagnostic = True
             monitor_started = False
             try:
@@ -199,15 +308,19 @@ def prepare_original(inp):
                         "R20_ROOT_AND_ORIGINAL_AUTHORITY_HOLD")
                 from first_light_authority_r24 import HostedGrantPolicy
                 from first_light_supervisor_r17 import (
-                    OriginalAdmissionExchange, HostedAdmissionMonitor)
-                policy = HostedGrantPolicy(child, inp, device_profile)
+                    OriginalAdmissionExchange, HostedAdmissionMonitor,
+                    LocalOriginalAdmissionExchange, LocalAdmissionMonitor)
+                policy_type = LocalGrantPolicy if local else HostedGrantPolicy
+                exchange_type = LocalOriginalAdmissionExchange if local else OriginalAdmissionExchange
+                monitor_type = LocalAdmissionMonitor if local else HostedAdmissionMonitor
+                policy = policy_type(child, inp, device_profile)
                 policy.verify_before_arm()
                 emit("RESTRICTED_ROOT_VERIFIED")
                 with retain_original_scratch(child, inp) as scratch_fd:
-                    exchange = OriginalAdmissionExchange(child, token=inp.token,
+                    exchange = exchange_type(child, token=inp.token,
                         uid=inp.uid, gid=inp.gid)
                     exchange.queue_arm()
-                    monitor = HostedAdmissionMonitor(exchange, trial,
+                    monitor = monitor_type(exchange, trial,
                         runtime_fd=inp.runtime_fd, grant_policy=policy)
                     child.release()
                     monitor_started = True
@@ -216,7 +329,10 @@ def prepare_original(inp):
                         first, selected=selected, cancelled=threading.Event(),
                         admission=monitor)
                     emit("CHILD_EMPTY")
-                    result = finish_original(inp, child, trial, exchange, scratch_fd, audit)
+                    if local:
+                        result = finish_local_original(inp, child, trial, exchange, scratch_fd, audit)
+                    else:
+                        result = finish_original(inp, child, trial, exchange, scratch_fd, audit)
                     emit("RESULT_SEALED")
                     return result
             finally:
@@ -251,6 +367,18 @@ def finish_original(inp, child, trial, exchange, scratch_fd, audit):
             "R23_ORIGINAL_SCOPE")
     result = read_retired_payload(exchange, trial, scratch_fd, audit)
     seal_result(inp.result_fd, result)
+    inp.check_live()
+    return result
+
+
+def finish_local_original(inp, child, trial, exchange, scratch_fd, audit):
+    require(type(inp) is LocalUnitOriginal and exchange.original is child
+            and child.inner is trial.inner, "R23_ORIGINAL_SCOPE")
+    inp.check_live()
+    result = read_local_retired_payload(exchange, trial, scratch_fd, audit,
+                                        local_pin=inp.local_pin)
+    inp.check_live()
+    seal_local_result(inp.result_fd, result, local_pin=inp.local_pin)
     inp.check_live()
     return result
 

@@ -16,11 +16,13 @@ Rectangle {
     property int rightInset: 6
     property int verticalInset: 4
     property string placeholder: ""
+    // The owning workspace can draw its surrounding divider instead.
+    property bool flatPresentation: false
     readonly property color promptBorderColor:
         editor.activeFocus ? Colors.magenta
         : promptHover.hovered ? Colors.orange : Colors.cyan
-    color: Colors.dark
-    border.width: editor.activeFocus ? 2 : 1
+    color: flatPresentation ? "transparent" : Colors.dark
+    border.width: flatPresentation ? 0 : editor.activeFocus ? 2 : 1
     border.color: promptBorderColor
     HoverHandler {
         id: promptHover

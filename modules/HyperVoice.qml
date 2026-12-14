@@ -871,25 +871,41 @@ Scope {
                 anchors.fill: parent
                 // Preserve the existing reader and its editor state. The
                 // alternate surface is only a held visual mount; no grants.
-                Row {
-                    id: previewHeader
-                    anchors.top: parent.top
+                Rectangle {
+                    id: previewFooter
+                    objectName: "cherryPreviewFooter"
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: panel.previewActionsInChrome ? 18 : 34
-                    spacing: 6
+                    anchors.bottom: parent.bottom
+                    height: panel.previewActionsInChrome ? 22 : 36
+                    color: Colors.black
                     visible: root.heldCompactPreview
+                    Rectangle {
+                        objectName: "cherryPreviewFooterDivider"
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 1
+                        color: Colors.green
+                    }
                     Loader {
+                        id: previewFooterActions
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
                         active: root.heldCompactPreview && !panel.previewActionsInChrome
                         visible: active
                         sourceComponent: previewActions
                         width: item ? item.implicitWidth : 0
-                        height: parent.height
+                        height: parent.height-2
                     }
                     GohuText {
-                        width: Math.max(0, parent.width - (panel.previewActionsInChrome ? 0 : 226))
-                        height: parent.height
-                        verticalAlignment: Text.AlignVCenter
+                        objectName: "cherryPreviewDraftNotice"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8
+                        anchors.right: previewFooterActions.left
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
                         text: "HELD // TEMPORARY DRAFTS"
                         color: Colors.orange
                         font.pixelSize: 10
@@ -898,11 +914,11 @@ Scope {
                 }
                 Loader {
                     id: compactPreviewLoader
-                    anchors.top: previewHeader.bottom
-                    anchors.topMargin: 6
+                    objectName: "cherryCompactBody"
+                    anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    anchors.bottom: previewFooter.top
                     active: root.heldCompactPreview && root.menuOpen
                     visible: active
                     sourceComponent: Component {
@@ -965,10 +981,9 @@ Scope {
                     objectName: "cherryDiagnosticsPopup"
                     visible: root.menuOpen && root.heldCompactPreview && panel.diagnosticsOpen
                     z: 40
-                    anchors.top: previewHeader.bottom
-                    anchors.topMargin: 6
+                    anchors.top: compactPreviewLoader.top
                     anchors.left: parent.left
-                    anchors.bottom: parent.bottom
+                    anchors.bottom: previewFooter.top
                     width: Math.min(390, parent.width)
                     // No model identity inferred from an unrelated Forest selection.
                     selectedModelName: ""
@@ -979,10 +994,9 @@ Scope {
                     objectName: "cherryWorkshopPopup"
                     visible: root.menuOpen && root.heldCompactPreview && panel.workshopOpen
                     z: 40
-                    anchors.top: previewHeader.bottom
-                    anchors.topMargin: 6
+                    anchors.top: compactPreviewLoader.top
                     anchors.left: parent.left
-                    anchors.bottom: parent.bottom
+                    anchors.bottom: previewFooter.top
                     width: Math.min(390, parent.width)
                     // Cherry has no approved Bristlecone workshop profile.
                     profileSupported: false

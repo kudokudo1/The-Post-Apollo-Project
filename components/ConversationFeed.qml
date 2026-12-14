@@ -144,6 +144,8 @@ Rectangle {
     // External-app mode keeps this normal shell underneath the provider
     // window while hiding only chat/header/composer contents.
     property bool discordMode: false
+    // The workspace owns the section borders in flat presentation.
+    property bool flatPresentation: false
 
     // Root must stay transparent or it blocks the translucent background.
     color: "transparent"
@@ -157,6 +159,7 @@ Rectangle {
         id: chatBackground
 
         anchors.fill: parent
+        visible: !chatFeed.flatPresentation
 
         color: Colors.black
 
@@ -975,6 +978,7 @@ Rectangle {
 
     Rectangle {
         id: chatFrame
+        objectName: "conversationOuterFrame"
 
         anchors.fill: parent
 
@@ -985,7 +989,7 @@ Rectangle {
         border.width: 1
         border.color: Colors.cyan
 
-        visible: true
+        visible: !chatFeed.flatPresentation
 
         z: 20
     }

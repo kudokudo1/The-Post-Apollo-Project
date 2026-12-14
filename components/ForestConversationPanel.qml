@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: panel
     property alias feed: localFeed
+    property alias flatPresentation: localFeed.flatPresentation
     property alias conversation: localFeed.conversation
     property alias scopeId: localFeed.scopeId
     property alias emptyConversationLabel: localFeed.emptyConversationLabel

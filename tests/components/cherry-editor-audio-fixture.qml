@@ -168,6 +168,15 @@ ShellRoot {
                 check(!!sharedStatus&&!!sharedFeed&&sharedStatus.parent===sharedFeed.parent
                     &&!sharedStatus.visible&&sharedFeed.y===0&&!sharedFeed.showComposer
                     &&!sharedFeed.sendEnabled,"shared panel retains held feed and status geometry");
+                const outerFrame=findNamed(sharedFeed,"conversationOuterFrame");
+                const headDivider=findNamed(cherry,"cherryChatHeaderDivider");
+                const composerDivider=findNamed(cherry,"cherryChatComposerDivider");
+                const promptField=findNamed(cherry,"cherryComposerField");
+                check(sharedFeed.flatPresentation&&!!outerFrame&&!outerFrame.visible
+                    &&!!promptField&&promptField.flatPresentation&&promptField.border.width===0
+                    &&!!headDivider&&headDivider.visible&&headDivider.height===1
+                    &&!!composerDivider&&composerDivider.visible&&composerDivider.height===1,
+                    "flat Forest conversation and footer with section dividers, no nested frames");
                 const nav=findNamed(cherry,"cherryNavigationRail");
                 const identity=findNamed(cherry,"cherryIdentityRail");
                 check(!!nav&&nav.compact&&nav.selectorRepeater.count===3&&nav.selectedIndex===-1

@@ -28,7 +28,6 @@ _SEALS = (fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW |
           fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
 _KEYS = {"token", "operation", "attempt", "session", "reply_turn",
          "revision", "history_sha256", "reply"}
-_LOCAL_KEYS = {"model", "manifest_sha256", "model_size", "request_sha256"}
 _HOSTED_MEMFD = "forest-first-light-result"
 _LOCAL_MEMFD = "forest-cherry-local-result"
 
@@ -57,7 +56,7 @@ def _history(reply):
 
 def _validate(value, token, *, local_pin=None):
     local = {} if local_pin is None else _local_fields(local_pin)
-    require(type(value) is dict and set(value) == _KEYS | local.keys()
+    require(type(value) is dict and set(value) == (_KEYS | local.keys())
             and all(value[key] == expected and type(value[key]) is type(expected)
                     for key, expected in local.items())
             and value["token"] == _token(token)

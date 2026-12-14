@@ -730,7 +730,11 @@ class ForestLauncherContract(unittest.TestCase):
         rail = (ROOT / "widgets/ForestChatList.qml").read_text()
         # Only 1px section dividers change; individual status colors and
         # product-specific button borders retain their established grammar.
-        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 2)
+        self.assertEqual(view.count("height: 1\n                color: Colors.green"), 1)
+        footer = (ROOT / "components/ForestWorkspaceFooter.qml").read_text()
+        self.assertIn("height: VisualLanguage.forestFooterDividerHeight", footer)
+        self.assertIn("color: Colors.green", footer)
+        self.assertIn("ForestWorkspaceFooter {", view)
         # The third horizontal divider now belongs to the shared header.
         self.assertIn("managed: true", view)
         shared = (ROOT / "components/ForestWorkspaceFrame.qml").read_text()

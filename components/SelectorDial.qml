@@ -656,7 +656,7 @@ Item {
 
         // Deep dock well.
         Rectangle {
-            visible: !dialRoot.stopwatchFace
+            visible: !dialRoot.stopwatchFace && !dialRoot.compactFace
             anchors.centerIn: parent
             width: 106
             height: 106
@@ -671,7 +671,7 @@ Item {
 
         // Offset lower-right layer makes the hardware stand proud of the dock.
         Rectangle {
-            visible: !dialRoot.stopwatchFace
+            visible: !dialRoot.stopwatchFace && !dialRoot.compactFace
             x: 10
             y: 12
             width: 94
@@ -689,7 +689,7 @@ Item {
         // Keep the original dark chassis edge; glow indicates hover/rotation.
         Rectangle {
             id: outerInteractionRing
-            visible: !dialRoot.stopwatchFace
+            visible: !dialRoot.stopwatchFace && !dialRoot.compactFace
             anchors.centerIn: parent
             width: 98
             height: 98
@@ -708,13 +708,14 @@ Item {
 
         Rectangle {
             id: modeBody
+            objectName: "selectorDialBody"
             visible: !dialRoot.stopwatchFace
 
             anchors.centerIn: parent
-            width: 90
-            height: 90
-            radius: 45
-            color: "#19171F"
+            width: dialRoot.compactFace ? 106 : 90
+            height: width
+            radius: width/2
+            color: dialRoot.compactFace ? "#121018" : "#19171F"
             clip: true
 
             border {
@@ -761,6 +762,7 @@ Item {
             // a visible loading/progress arc at the SAME circumference.
             Rectangle {
                 id: centerStatusRing
+                visible: !dialRoot.compactFace
                 anchors.centerIn: parent
                 width: 72
                 height: 72
@@ -781,6 +783,7 @@ Item {
 
             // Slightly recessed center plate.
             Rectangle {
+                visible: !dialRoot.compactFace
                 x: (parent.width - 35) / 2 + 2
                 y: (parent.height - 35) / 2 + 3
                 width: 35
@@ -796,6 +799,7 @@ Item {
 
             Rectangle {
                 anchors.centerIn: parent
+                visible: !dialRoot.compactFace
                 width: 33
                 height: 33
                 radius: 16.5
@@ -810,6 +814,7 @@ Item {
 
             Rectangle {
                 anchors.centerIn: parent
+                visible: !dialRoot.compactFace
                 width: 17
                 height: 17
                 radius: 8.5
@@ -880,24 +885,24 @@ Item {
                 id: selectorHandle
 
                 anchors.centerIn: parent
-                width: dialRoot.compactFace ? 88 : 78
+                width: dialRoot.compactFace ? 94 : 78
                 height: dialRoot.compactFace ? 18 : 11
                 transformOrigin: Item.Center
                 rotation: dialRoot.visualAngle
 
                 Rectangle {
-                    x: dialRoot.compactFace ? 48 : 3
+                    x: dialRoot.compactFace ? 77 : 3
                     y: dialRoot.compactFace ? 1 : 4
-                    width: dialRoot.compactFace ? 39 : 72
+                    width: dialRoot.compactFace ? 17 : 72
                     height: dialRoot.compactFace ? 16 : 7
                     radius: dialRoot.compactFace ? 3 : 0
                     color: dialRoot.compactFace ? "#060108" : "#78858A"
                 }
 
                 Rectangle {
-                    x: dialRoot.compactFace ? 49 : 3
+                    x: dialRoot.compactFace ? 78 : 3
                     y: dialRoot.compactFace ? 3 : 1
-                    width: dialRoot.compactFace ? 35 : 72
+                    width: dialRoot.compactFace ? 15 : 72
                     height: dialRoot.compactFace ? 12 : 7
                     radius: dialRoot.compactFace ? 2 : 0
                     color: dialRoot.compactFace ? dialRoot.markerColor : Colors.white
@@ -1074,7 +1079,7 @@ Item {
             Rectangle {
                 required property int index
                 readonly property real angle: dialRoot.angleForIndex(index)*Math.PI/180
-                width:7; height:7; radius:3.5
+                width:6; height:6; radius:3
                 x:dialStage.width/2+Math.cos(angle)*51-width/2
                 y:dialStage.height/2+Math.sin(angle)*51-height/2
                 color:dialRoot.isOptionActive(index)?dialRoot.markerColor:"#55505B"
@@ -1082,7 +1087,8 @@ Item {
         }
         Loader {
             anchors.centerIn:parent
-            width:38;height:38
+            objectName:"selectorCompactArtwork"
+            width:60;height:60
             active:dialRoot.compactFace&&!!dialRoot.centerArtwork
             sourceComponent:dialRoot.centerArtwork
         }
@@ -1280,7 +1286,7 @@ Item {
         // Git spatial navigator and while it owns direct dial focus.
         Rectangle {
             anchors.centerIn: parent
-            width: dialRoot.stopwatchFace ? Math.max(0,dialStage.width-2*dialRoot.mountingClearance) : 110
+            width: dialRoot.stopwatchFace ? Math.max(0,dialStage.width-2*dialRoot.mountingClearance) : dialRoot.compactFace ? 106 : 110
             height: width
             radius: width/2
             color: "transparent"

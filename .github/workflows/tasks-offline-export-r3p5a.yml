@@ -1,0 +1,23 @@
+name: TASKS R3p.5a offline export conversion
+on:
+  pull_request:
+    paths:
+      - 'services/projects/**'
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-offline-export-r3p5a.yml'
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_offline_export_r3p5a.py
+      - run: node --test tests/tasks/test_task_hierarchy_migration_r3c1.cjs
+      - run: python3 tests/tasks/test_task_hierarchy_source_backup_r3c3.py
+      - run: python3 tests/tasks/test_task_hierarchy_handoff_r3n2.py
+      - run: python3 tests/tasks/test_task_owned_process_r3p3b.py

@@ -17,14 +17,7 @@ def paths(root):
 
 from task_records.custody import read_bytes,write_new
 
-def plan(raw):
-    # Reject non-UTF8 bytes rather than letting Node replace them.
-    raw.decode("utf-8",errors="strict")
-    result=subprocess.run(["node","tests/tasks/fixtures/hierarchy_r3c3_migration_oracle.cjs"],input=raw,capture_output=True,check=True,timeout=10)
-    p=json.loads(result.stdout)
-    check(p.get("ok") is True,"SOURCE_REJECTED")
-    check(p["sourceDigest"]==digest(raw),"SOURCE_DIGEST_MISMATCH")
-    return p
+from task_records.migration import plan
 
 from task_records.projection import legacy_projection
 

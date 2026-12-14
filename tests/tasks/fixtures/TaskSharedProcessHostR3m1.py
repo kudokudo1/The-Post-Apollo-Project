@@ -7,7 +7,9 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from TaskSharedAdmissionR3l3 import SharedAdmission
-from TaskHierarchySqliteR3c2 import read,check
+from TaskHierarchySqliteR3c2 import read,check,m10l
+from TaskHierarchyBackupR3n1 import observe
+from TaskInterruptedWriteReviewR3m4a import identity,review,valid
 from TaskProjectProcessHostR3k import unique,snapshot
 from TaskProjectDirectHostR3i import DirectHost
 from test_task_shared_projection_r3l1 import project
@@ -29,17 +31,40 @@ def packet(result,file):
         folder=snapshot(DirectHost(file,ident))
         check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
         p["folders"][ident]={**folder,"projectId":ident}
-    check(read(file)==result,"READBACK_CHANGED")
+    observation=observe(file)
+    check(observation["result"]==result,"READBACK_CHANGED")
+    p["historyDigest"]=observation["historyDigest"]
     return p
 
 def main():
     check(os.environ.get("GITHUB_ACTIONS")=="true" and
           os.environ.get("POST_APOLLO_R3M1_DISPOSABLE_CI")=="1","FIXTURE_ONLY")
-    check(len(sys.argv)==2,"EXPLICIT_FIXTURE_REQUIRED")
+    check(len(sys.argv) in (2,4),"EXPLICIT_FIXTURE_REQUIRED")
     file=Path(sys.argv[1])
     adapter=SharedAdmission(file)
+    mode=sys.argv[2] if len(sys.argv)==4 else "fresh"
+    if mode=="inspect":
+        baseline=json.loads(sys.argv[3],object_pairs_hook=unique)
+        check(valid(baseline),"INVALID_BASELINE")
+        emit(review(file,baseline))
+        return
+    initial=packet(read(file),file)
+    if mode=="resume":
+        approved=json.loads(sys.argv[3],object_pairs_hook=unique)
+        check(valid(approved) and approved=={k:initial[k] for k in ("revision","digest","historyDigest")},
+              "READMISSION_BASELINE_CHANGED")
+    elif mode=="fault":
+        check(os.environ.get("POST_APOLLO_R3M4C_FAULT_CI")=="1"
+              and sys.argv[3] in ("before_commit","after_commit"),"FAULT_FIXTURE_ONLY")
+        phase=sys.argv[3]
+        original_stop=m10l._stop
+        def stop(selected,at):
+            if at==phase:os._exit(73)
+            return original_stop(selected,at)
+        m10l._stop=stop
+    else:check(mode=="fresh","INVALID_MODE")
     session=secrets.token_hex(24)
-    emit({"protocol":1,"session":session,"id":0,"ok":True,"packet":packet(read(file),file)})
+    emit({"protocol":1,"session":session,"id":0,"ok":True,"packet":initial})
     expected=1
     reviewed=None
     while True:

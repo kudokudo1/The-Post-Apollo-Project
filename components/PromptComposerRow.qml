@@ -54,8 +54,8 @@ Item {
     Item {
         id: primaryGuide
         anchors.right: parent.right
-        anchors.top: parent.top
         anchors.bottom: parent.bottom
+        height: VisualLanguage.forestPrimaryActionHeight
         width: row.primaryWidth
     }
 }

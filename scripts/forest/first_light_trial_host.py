@@ -817,6 +817,21 @@ class HostedOriginalAdmission:
         self._control.close()
 
 
+_NATIVE_TRANSPORT_CODES = frozenset((
+    "OLLAMA_HTTP_ERROR", "OLLAMA_TIMEOUT", "OLLAMA_UNAVAILABLE",
+    "OLLAMA_STREAM_DEADLINE", "OLLAMA_CANCELLED",
+    "OLLAMA_STREAM_CONTENT_TYPE", "OLLAMA_STREAM_SCHEMA",
+    "OLLAMA_STREAM_ERROR", "OLLAMA_STREAM_LINE_LIMIT",
+    "OLLAMA_STREAM_TOO_LARGE", "OLLAMA_STREAM_TRUNCATED",
+    "OLLAMA_STREAM_AFTER_DONE", "OLLAMA_EMPTY_RESPONSE",
+    "OLLAMA_RESPONSE_MODEL_MISMATCH", "OLLAMA_RESPONSE_OUTPUT_LIMIT",
+    "OLLAMA_RESPONSE_CONTEXT_LIMIT", "OLLAMA_TOOLS_UNAUTHORIZED",
+    "OLLAMA_OUTPUT_TOO_LARGE", "INVALID_STREAM_JSON",
+    "REQUEST_BINDING_MISMATCH", "OLLAMA_CONNECTION_LOST",
+    "OLLAMA_CONNECTION_CHANGED",
+))
+
+
 class RealLocalTrialHost(_SingleInputTrialHost):
     """Real B2 path; default HOLD, hosted original supervisor channel only.
 
@@ -834,6 +849,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         self._hosted_admission = hosted_admission
         self._prepared = None
         self._post_spent = False
+        self._native_failure = "R14_BEFORE_STREAM"
         self._owner_lifetime_deadline_ns = owner_lifetime_deadline_ns
         self._transport_deadline_ns = None
         super().__init__(transport=self._native_stream, endpoint=endpoint)
@@ -934,8 +950,10 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         deadline = self._check_original_transport_deadline()
         # Spend before seeking final approval or possible network effect.
         self._post_spent = True
+        self._native_failure = "R14_ADMISSION_NOT_CONFIRMED"
         self._hosted_admission.before_post(prepared, self._operation,
                                            self._attempt, deadline)
+        self._native_failure = "R14_POST_NOT_CONFIRMED"
 
     def _native_stream(self, **options):
         # Never reconstruct the original commitment from the later B3 input.
@@ -944,10 +962,38 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         if self._prepared is None or self._post_spent:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
         self._verify_original_reservation()
-        yield from _bounded_native_reply(stream_chat(
+        self._native_failure = "R14_TRANSPORT_NOT_STARTED"
+        stream = _bounded_native_reply(stream_chat(
             **options, expected_request=self._prepared,
             before_post=self._before_original_post,
             owner_deadline_ns=self._check_original_transport_deadline()))
+        try:
+            for event in stream:
+                if type(event) is dict and event.get("event") == "STARTED":
+                    self._native_failure = "R14_STREAM_NOT_COMPLETE"
+                yield event
+            self._native_failure = "R14_STREAM_EXHAUSTED_NO_COMMIT"
+        except ChatRefusal as exc:
+            # Exact finite labels only; never return the exception or provider body.
+            code = exc.code
+            if type(code) is str and code in _NATIVE_TRANSPORT_CODES:
+                self._native_failure = "R14_" + code
+            else:
+                self._native_failure = "R14_TRANSPORT_REFUSED"
+            raise
+        except FirstLightRefusal as exc:
+            if exc.args == ("NATIVE_REPLY_WIRE_LIMIT",):
+                self._native_failure = "R14_NATIVE_REPLY_WIRE_LIMIT"
+            raise
+        finally:
+            stream.close()
+
+    def native_failure_code(self):
+        """Fixed owner-only observation after retirement, not settlement."""
+        self._owner()
+        if self._running:
+            raise FirstLightRefusal("ORIGINAL_ACTIVE")
+        return self._native_failure
 
     def close(self):
         result = super().close()

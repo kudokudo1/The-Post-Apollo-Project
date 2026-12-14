@@ -89,3 +89,35 @@ class ProviderTests(unittest.TestCase):
             host.stage_submission.assert_called_once_with(p.MODEL, p.PROMPT)
             host.submit.assert_not_called()
             host.close.assert_called_once()
+
+    def test_missing_commit_preserves_owner_diagnostic(self):
+        provider = MagicMock()
+        provider.poll.return_value = None
+        with patch.object(p, "original_provider") as launch, patch.object(
+                p, "RealLocalTrialHost") as factory:
+            launch.return_value.__enter__.return_value = provider
+            host = factory.return_value
+            # A closeable iterator matches the original owner contract.
+            host.run_internal.return_value = (frame for frame in ())
+            host.local_commit_reference.return_value = None
+            host.native_failure_code.return_value = "R14_OLLAMA_HTTP_ERROR"
+            with self.assertRaisesRegex(p.ProviderHold, "R14_OLLAMA_HTTP_ERROR"):
+                p._run_admitted_turn(deadline_ns=time.monotonic_ns()+10**9,
+                                     admission=MagicMock())
+            host.close.assert_called_once()
+
+    def test_commit_frame_without_local_evidence_still_holds(self):
+        provider = MagicMock()
+        provider.poll.return_value = None
+        frame = MagicMock()
+        frame.payload = {"event": "COMMITTED", "text": "READY"}
+        with patch.object(p, "original_provider") as launch, patch.object(
+                p, "RealLocalTrialHost") as factory:
+            launch.return_value.__enter__.return_value = provider
+            host = factory.return_value
+            host.run_internal.return_value = (item for item in (frame,))
+            host.local_commit_reference.return_value = None
+            with self.assertRaisesRegex(p.ProviderHold, "R14_COMMIT_EVIDENCE"):
+                p._run_admitted_turn(deadline_ns=time.monotonic_ns()+10**9,
+                                     admission=MagicMock())
+            host.close.assert_called_once()

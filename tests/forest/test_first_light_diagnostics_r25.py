@@ -30,3 +30,16 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(buf.getvalue(), "FIRST_LIGHT_DIAG FAIL R19_MOUNT_FAILED\n"
             "FIRST_LIGHT_DIAG FAIL CHILD_PAYLOAD_FAILED\n"
             "FIRST_LIGHT_DIAG FAIL CHILD_EXIT_UNKNOWN\n")
+
+    def test_response_codes_round_trip_without_raw_text(self):
+        from first_light_trial_host import _NATIVE_TRANSPORT_CODES
+        self.assertTrue({"R14_" + x for x in _NATIVE_TRANSPORT_CODES}
+                        <= set(d._RESPONSE_CODES))
+        self.assertEqual(len(d._CHILD), len(set(d._CHILD)))
+        self.assertLess(10 + len(d._CHILD), 256)
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            for code in d._RESPONSE_CODES:
+                d.report_child_exit(d.child_exit(ValueError(code), payload=True))
+        self.assertEqual(buf.getvalue().splitlines(),
+                         ["FIRST_LIGHT_DIAG FAIL " + c for c in d._RESPONSE_CODES])

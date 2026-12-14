@@ -1045,5 +1045,45 @@ raise AssertionError("original exit boundary not reached")
             host.close()
 
 
+    def test_native_response_diagnostic_uses_only_fixed_labels(self):
+        # Isolated owner-side unit fixture; no actual admission or socket.
+        for original, expected in (
+                ("OLLAMA_HTTP_ERROR", "R14_OLLAMA_HTTP_ERROR"),
+                ("OLLAMA_STREAM_TRUNCATED", "R14_OLLAMA_STREAM_TRUNCATED"),
+                ("fixture-private-string", "R14_TRANSPORT_REFUSED")):
+            host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:11434")
+            host._prepared = object()
+            def refused(**kwargs):
+                raise fl.ChatRefusal(original)
+                yield
+            with patch.object(host, "_require_native_admission"), \
+                 patch.object(host, "_verify_original_reservation"), \
+                 patch.object(host, "_check_original_transport_deadline",
+                              return_value=1), \
+                 patch.object(fl, "stream_chat", side_effect=refused):
+                with self.assertRaises(fl.ChatRefusal):
+                    list(host._native_stream())
+            self.assertEqual(host.native_failure_code(), expected)
+            host.close()
+
+    def test_native_diagnostic_distinguishes_exhaustion_and_incomplete(self):
+        host = fl.RealLocalTrialHost(endpoint="http://127.0.0.1:11434")
+        host._prepared = object()
+        def fake(**kwargs):
+            yield {"event": "STARTED"}
+            yield {"event": "COMPLETE", "text": "READY"}
+        with patch.object(host, "_require_native_admission"), \
+             patch.object(host, "_verify_original_reservation"), \
+             patch.object(host, "_check_original_transport_deadline",
+                          return_value=1), \
+             patch.object(fl, "stream_chat", side_effect=fake):
+            stream = host._native_stream()
+            self.assertEqual(next(stream)["event"], "STARTED")
+            self.assertEqual(host.native_failure_code(), "R14_STREAM_NOT_COMPLETE")
+            list(stream)
+            self.assertEqual(host.native_failure_code(),
+                             "R14_STREAM_EXHAUSTED_NO_COMMIT")
+        host.close()
+
 if __name__ == "__main__":
     unittest.main()

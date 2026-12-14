@@ -956,6 +956,7 @@ Scope {
                                 && root.heldPreviewMounted && !root.heldPreviewDetaching
                                 && !root.heldPreviewDetachUnknown
                                 && compactAudioBinding.boundView===heldCompactSurface
+                            chatAudioObservation: compactAudioBinding.chatAudioObservation
                             transcriptReviewGranted: currentReviewMount
                                 && allowedActions.indexOf("REVIEW_TRANSCRIPT")>=0
                             transcriptReviewGeneration: compactAudioBinding.reviewGeneration

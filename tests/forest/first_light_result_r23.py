@@ -20,7 +20,7 @@ from first_light_provider_r14 import (SCRATCH, run_public_turn,
     run_local_public_turn, LocalProviderPin)
 from first_light_trial_host import (LocalCommitReference, MODEL, PROMPT,
     NATIVE_MAX_REPLY_BYTES, CHERRY_DESKTOP_PROFILE, ENDPOINT, prepare_chat_request)
-from h14d_resource_witness import PreparedTrial
+from h14d_resource_witness import PreparedTrial, LOCAL_PROFILE
 
 NAME = "original-local-commit.json"
 MAX_RESULT = 4096
@@ -134,7 +134,9 @@ def _record_commit(reply, ref, *, deadline_ns, original_token, local_pin=None):
 
 def read_retired_payload(exchange, trial, scratch_fd, audit):
     from first_light_supervisor_r17 import OriginalAdmissionExchange
-    require(type(exchange) is OriginalAdmissionExchange, "R23_RETIREMENT_HOLD")
+    require(type(exchange) is OriginalAdmissionExchange
+            and type(audit) is dict and "resource_profile" not in audit,
+            "R23_RETIREMENT_HOLD")
     return _read_retired(exchange, trial, scratch_fd, audit)
 
 
@@ -148,7 +150,8 @@ def read_local_retired_payload(exchange, trial, scratch_fd, audit, *, local_pin)
     from first_light_supervisor_r17 import LocalOriginalAdmissionExchange
     fields = _local_fields(local_pin)
     require(type(exchange) is LocalOriginalAdmissionExchange
-            and exchange.digest.hex() == fields["request_sha256"],
+            and exchange.digest.hex() == fields["request_sha256"]
+            and type(audit) is dict and audit.get("resource_profile") == LOCAL_PROFILE,
             "R23_RETIREMENT_HOLD")
     return _read_retired(exchange, trial, scratch_fd, audit, local_pin=local_pin)
 

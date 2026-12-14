@@ -50,7 +50,15 @@ class StartupProbe(unittest.TestCase):
             admin.chmod(0o777)
             with self.assertRaises(ValueError):route()
             admin.chmod(0o755)
-            with self.assertRaises(ValueError):select(data,0,admin)
+            self.assertEqual(select(data,0,admin),"LEGACY")
+            layout.mkdir()
+            self.assertEqual(select(data,0,admin),"BLOCKED")
+            layout.rmdir()
+            root_activation=admin/"tasks-activation-0.json"
+            root_activation.write_text("{}")
+            self.assertEqual(select(data,0,admin),"BLOCKED")
+            root_activation.unlink()
+            with self.assertRaises(ValueError):select(data,-1,admin)
             with self.assertRaises(ValueError):select(Path("relative"),65534,admin)
         # Exercise real command on a new data directory with no activation.
         # No system files are created or changed.

@@ -731,7 +731,7 @@ Item {
                     leftInset:38
                     rightInset:6
                     verticalInset:6
-                    trailingControl:speechDial
+                    trailingControl:root.surface==="CHAT"?speechDial:cherryComposerMic
                     viewportObjectName:"cherryDraftScroll"
                     editorObjectName:"cherryDraftEditor"
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
@@ -756,6 +756,7 @@ Item {
                     Shared.SelectorDial {
                         id:speechDial
                         objectName:"cherrySpeechModeDial"
+                        visible:root.surface==="CHAT"
                         anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
                         anchors.rightMargin:4
                         anchors.verticalCenter:parent.verticalCenter
@@ -770,7 +771,7 @@ Item {
                         currentIndex:1
                         readonly property bool talkAllowed:root.surface==="CHAT"&&root.allowedActions.indexOf("TALK")>=0
                         readonly property bool dictateAllowed:root.allowedActions.indexOf("MIC")>=0
-                        readonly property bool ready:root.inputReady&&!!root.viewLease
+                        readonly property bool ready:visible&&root.inputReady&&!!root.viewLease
                         readonly property bool audioActive:!!root.chatAudioObservation
                         readonly property string selectedAction:currentIndex===0?"TALK":currentIndex===2?"MIC":""
                         interactive:ready&&!audioActive&&(talkAllowed||dictateAllowed)
@@ -785,6 +786,7 @@ Item {
                         property var captured:null
                         property int capturedIndex:-1
                         property var capturedAudio:null
+                        property bool observedCapture:false
                         function clearCapture(){captured=null;capturedIndex=-1;capturedAudio=null;}
                         function resetSelection(){clearCapture();stopMotion();dragging=false;currentIndex=1;snapToCurrent();}
                         onSelectionRequested:(index,value)=>{
@@ -813,6 +815,15 @@ Item {
                             target:root
                             function onSurfaceEpochChanged(){speechDial.resetSelection();}
                             function onViewLeaseChanged(){speechDial.resetSelection();}
+                            function onChatAudioObservationChanged(){
+                                const a=root.chatAudioObservation;
+                                if(a&&(a.mode==="TALK"||a.mode==="TRANSCRIBE")){
+                                    speechDial.clearCapture();speechDial.stopMotion();speechDial.dragging=false;
+                                    speechDial.observedCapture=true;speechDial.currentIndex=a.mode==="TALK"?0:2;speechDial.snapToCurrent();
+                                }else if(speechDial.observedCapture){
+                                    speechDial.observedCapture=false;speechDial.resetSelection();
+                                }
+                            }
                         }
                         centerArtwork:Component {
                             Item {
@@ -851,6 +862,34 @@ Item {
                                     color:"transparent";border.color:Shared.Colors.white;border.width:3
                                 }
                             }
+                        }
+                    }
+                    Shared.VoiceToTextButton {
+                        id:cherryComposerMic
+                        objectName:"cherryComposerMic"
+                        visible:root.surface==="VOICE"
+                        anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
+                        anchors.rightMargin:4
+                        anchors.bottom:parent.bottom
+                        anchors.bottomMargin:4
+                        property var capturedLease:null
+                        property string capturedSurface:""
+                        property var capturedInput:null
+                        width:34
+                        height:32
+                        backendReady:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                        available:backendReady&&!processing
+                        glyphGlowEnabled:true
+                        contentGlowSource:contentItem
+                        onPressStateChanged:pressed=>{
+                            if(pressed){
+                                capturedLease=root.viewLease;capturedSurface=root.surface;
+                                capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                            }
+                        }
+                        onToggleRequested:{
+                            root.request("MIC",capturedLease,capturedSurface,capturedInput);
+                            capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
                     Shared.PromptAttachmentIngress {

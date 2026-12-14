@@ -126,3 +126,22 @@ tokens/second, memory/VRAM and single-then-parallel workload limits. First
 calibrate model/resource requirements instead of copying historical CPU-only
 6 GiB/64K assumptions. A P0 data snapshot must never become automatic
 production authorization.
+
+
+## Shared capacity / original Forest redistribution recovery
+
+Recover priority policy from historical August 11 model form/clone/resource
+architecture v3, section 15. `plan_shared_capacity(candidates, available,
+committed)` reuses the existing P1 exact request, requirements, budgets
+and decisions. One owner-supplied snapshot, at most 256 candidates, stable
+interactive/standard/background ordering. Consume modeled approved demands
+once, across all three dimensions. Existing unconsumed commitments are
+subtracted before pending selection; never reclaim them by priority.
+Available must already exclude desktop reserve and actual resident charges.
+Committed is only the not-yet-consumed obligation, not the full resident
+allocation; caller must prove same scope and avoid double accounting.
+Unknown capacity/commitment stays unknown; explicit zero remains zero.
+No model/reasoning change, preemption, queue, scheduler, process or I/O.
+This is a policy function, not an actuator, lease, real reservation or
+authorization. Actual control/settlement and CPU++ owner integration
+remain separate; first local Cherry fixed resource profile unchanged.

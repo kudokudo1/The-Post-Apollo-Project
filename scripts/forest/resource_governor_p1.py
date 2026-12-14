@@ -253,3 +253,60 @@ def evaluate_resource_request(
             ))
         return result("defer" if request.may_defer else "deny", reasons)
     return result("approve", ["Modeled resource requirement fits current inputs"])
+
+
+# Shared capacity planning for a single owner-supplied complete snapshot.
+# Existing grants are protected commitments, not reclaimable free memory.
+MAX_CAPACITY_REQUESTS = 256
+
+
+def plan_shared_capacity(candidates, available, committed):
+    """Evaluate pending requests against one shared additional-capacity pool.
+
+    candidates: tuple of (exact request, requirement, explicit budget).
+    available: already-net-of-residency/host-reserve capacity reference.
+    committed: unconsumed obligations against that same available pool.
+    No running task preemption, release, scheduling or actuator authority.
+    The owner must authenticate common scope, freshness and accounting
+    independently. Unknown commitment must not turn into zero.
+    """
+    if (type(candidates) is not tuple or len(candidates) > MAX_CAPACITY_REQUESTS
+            or type(available) is not ResourceAvailability
+            or type(committed) is not ResourceAvailability):
+        raise ResourcePolicyRefusal("INVALID_SHARED_CAPACITY")
+    seen = set()
+    for item in candidates:
+        if type(item) is not tuple or len(item) != 3:
+            raise ResourcePolicyRefusal("INVALID_CAPACITY_CANDIDATE")
+        request, requirement, budget = item
+        if (type(request) is not ResourceRequest
+                or type(requirement) is not ResourceRequirement
+                or type(budget) is not ResourceBudget
+                or requirement.request is not request):
+            raise ResourcePolicyRefusal("INVALID_CAPACITY_CANDIDATE")
+        key = (request.task_id, request.execution_context_id)
+        if key in seen:
+            raise ResourcePolicyRefusal("DUPLICATE_CAPACITY_REQUEST")
+        seen.add(key)
+    remaining = {}
+    for dimension in DIMENSIONS:
+        capacity = getattr(available, dimension)
+        obligation = getattr(committed, dimension)
+        remaining[dimension] = (None if capacity is None or obligation is None
+                                else max(0, capacity - obligation))
+    # Stable priority order. Do not modify the frozen request or silently
+    # reclassify a background task's model/reasoning to make it fit.
+    ordered = sorted(candidates,
+                     key=lambda item: PRIORITIES.index(item[0].priority),
+                     reverse=True)
+    decisions = []
+    for request, requirement, budget in ordered:
+        net = ResourceAvailability(source="shared-capacity-reference", **remaining)
+        decision = evaluate_resource_request(request, requirement, budget, net)
+        decisions.append(decision)
+        if decision.outcome == "approve":
+            for dimension in DIMENSIONS:
+                if remaining[dimension] is not None:
+                    remaining[dimension] -= getattr(requirement, dimension)
+    return tuple(decisions), ResourceAvailability(
+        source="shared-capacity-reference", **remaining)

@@ -1972,7 +1972,16 @@ PanelWindow {
     }
 
     // Shelf uses Cherry's former slot; Power retains its independent anchor.
-    ShelfDock { screen: hyperVoiceReader.screen }
+    ShelfDock {
+        id: shelfDock
+        screen: hyperVoiceReader.screen
+        menuOpen: shelfWindow.menuOpen
+        onToggleRequested: shelfWindow.toggle()
+    }
+    ShelfW {
+        id: shelfWindow
+        screen: shelfDock.screen
+    }
 
     // ===== POWER ================================================
 

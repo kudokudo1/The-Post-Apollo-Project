@@ -40,7 +40,7 @@ ActionButton {
     pressedFillColor: Colors.black
     selectedFillColor: Colors.dark
 
-    idleForegroundColor: recording ? recordingAccent : mechanicalKey ? keyAccent : idleAccent
+    idleForegroundColor: mechanicalKey && !recording ? keyAccent : recording ? recordingAccent : idleAccent
     hoverForegroundColor: recording ? recordingAccent : Colors.orange
     pressedForegroundColor: recording ? recordingAccent : Colors.orange
     selectedForegroundColor: recordingAccent
@@ -53,7 +53,7 @@ ActionButton {
     hoverBorderWidth: 2
     pressedBorderWidth: 2
 
-    softGlowEnabled: !mechanicalKey
+    softGlowEnabled: true
     softGlowSpread: 4
     idleSoftGlowColor: recording ? recordingAccent : idleAccent
     hoverSoftGlowColor: recording ? recordingAccent : Colors.orange

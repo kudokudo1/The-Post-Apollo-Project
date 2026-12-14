@@ -642,6 +642,7 @@ Item {
             showScrews: dialRoot.showChassisScrews
             screwColor: dialRoot.screwColor
             screwColorStrength: dialRoot.screwColorStrength
+            compactScrewDiameter: dialRoot.compactFace ? 4.5 : 0
         }
     }
 
@@ -724,6 +725,7 @@ Item {
             // Deterministic molded-plastic grain. It is deliberately static.
             Canvas {
                 anchors.fill: parent
+                visible: !dialRoot.compactFace
                 opacity: 0.12
 
                 function hash(n) {
@@ -765,13 +767,13 @@ Item {
                 radius: 36
                 color: "transparent"
                 border.width: 2
-                border.color: dialRoot.lampColor(dialRoot.accentColor)
+                border.color: dialRoot.compactFace ? "#3D3746" : dialRoot.lampColor(dialRoot.accentColor)
                 opacity: dialRoot.loadingState === "idle" ? 1.0 : 0.16
                 layer.enabled: dialRoot.powered
                 layer.effect: MultiEffect {
                     shadowEnabled: true
                     shadowColor: dialRoot.accentColor
-                    shadowOpacity: dialRoot.loadingState === "idle"
+                    shadowOpacity: !dialRoot.compactFace && dialRoot.loadingState === "idle"
                                    ? dialRoot.ringGlowStrength : 0.0
                     shadowBlur: 0.78
                 }
@@ -878,35 +880,38 @@ Item {
                 id: selectorHandle
 
                 anchors.centerIn: parent
-                width: 78
-                height: 11
+                width: dialRoot.compactFace ? 88 : 78
+                height: dialRoot.compactFace ? 18 : 11
                 transformOrigin: Item.Center
                 rotation: dialRoot.visualAngle
 
                 Rectangle {
-                    x: 3
-                    y: 4
-                    width: 72
-                    height: 7
-                    color: "#78858A"
+                    x: dialRoot.compactFace ? 48 : 3
+                    y: dialRoot.compactFace ? 1 : 4
+                    width: dialRoot.compactFace ? 39 : 72
+                    height: dialRoot.compactFace ? 16 : 7
+                    radius: dialRoot.compactFace ? 3 : 0
+                    color: dialRoot.compactFace ? "#060108" : "#78858A"
                 }
 
                 Rectangle {
-                    x: 3
-                    y: 1
-                    width: 72
-                    height: 7
-                    color: Colors.white
+                    x: dialRoot.compactFace ? 49 : 3
+                    y: dialRoot.compactFace ? 3 : 1
+                    width: dialRoot.compactFace ? 35 : 72
+                    height: dialRoot.compactFace ? 12 : 7
+                    radius: dialRoot.compactFace ? 2 : 0
+                    color: dialRoot.compactFace ? dialRoot.markerColor : Colors.white
 
                     border {
                         width: 1
-                        color: "#B8C8CC"
+                        color: dialRoot.compactFace ? "#101014" : "#B8C8CC"
                     }
                 }
 
                 Rectangle {
                     id: selectorHead
 
+                    visible: !dialRoot.compactFace
                     x: 67
                     y: 2
                     width: 5
@@ -1077,7 +1082,7 @@ Item {
         }
         Loader {
             anchors.centerIn:parent
-            width:54;height:54
+            width:38;height:38
             active:dialRoot.compactFace&&!!dialRoot.centerArtwork
             sourceComponent:dialRoot.centerArtwork
         }

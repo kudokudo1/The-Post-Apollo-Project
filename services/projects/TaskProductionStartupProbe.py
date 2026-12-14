@@ -39,6 +39,10 @@ def select(data,uid,admin=ADMIN):
     # never enable JSON because the production host would refuse it.
     admin_exists=directory_chain(admin,trusted=True)
     activation=absent_or_stat(admin/("tasks-activation-"+str(uid)+".json")) if admin_exists else None
+    # Fedora Silverblue commonly exposes /home as a symlink to /var/home.
+    # Resolve the user data location, not the administrator trust chain.
+    data=data.resolve(strict=False)
+    if data==Path("/"):raise ValueError("INVALID_DATA_DIRECTORY")
     data_exists=directory_chain(data)
     layout=absent_or_stat(data/"tasks-sqlite-v1") if data_exists else None
     if activation is not None:

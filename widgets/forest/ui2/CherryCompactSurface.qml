@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import "../../../components" as Shared
 import "../.." as ForestWidgets
 import "CherryInputDraft.js" as Draft
@@ -718,6 +719,7 @@ Item {
                 id:composerRow
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
+                Layout.topMargin:root.surface==="CHAT"?9:0
                 Layout.preferredHeight:root.surface==="VOICE"?120:Math.max(40,Math.min(100,editor.implicitHeight+8))
                 Layout.fillHeight:root.localTransportVisible
                 Layout.minimumHeight:root.localTransportVisible?54:0
@@ -925,6 +927,36 @@ Item {
                 // The same primary composer control used by Forest. Keep
                 // the existing separate action identities and press captures;
                 // sharing artwork does not transfer owner or lease authority.
+                // Actual-pixel status lamps above the plate, outside the clipped
+                // prompt field. They report the committed selector position only.
+                Row {
+                    id:speechModeLamps
+                    objectName:"cherrySpeechModeLamps"
+                    visible:speechDial.visible
+                    x:draftField.x+speechDial.x+(speechDial.width-width)/2
+                    y:draftField.y+speechDial.y-height-3
+                    height:6
+                    spacing:6
+                    z:3
+                    Repeater {
+                        model:[Shared.Colors.cyan,Shared.Colors.white,Shared.Colors.omnitrix]
+                        Rectangle {
+                            required property int index
+                            required property color modelData
+                            objectName:"cherrySpeechModeLamp"+index
+                            readonly property bool selected:speechDial.currentIndex===index
+                            width:6;height:6;radius:3
+                            color:selected?modelData:Qt.darker(modelData,4)
+                            layer.enabled:selected
+                            layer.effect:MultiEffect {
+                                shadowEnabled:true
+                                shadowColor:modelData
+                                shadowOpacity:0.9
+                                shadowBlur:0.65
+                            }
+                        }
+                    }
+                }
                 Shared.AskSendButton {
                     id:primaryAction
                     objectName:"cherryComposerSend"

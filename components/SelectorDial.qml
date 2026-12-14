@@ -762,21 +762,22 @@ Item {
             // a visible loading/progress arc at the SAME circumference.
             Rectangle {
                 id: centerStatusRing
-                visible: !dialRoot.compactFace
+                objectName: "selectorInnerRing"
+                visible: !dialRoot.stopwatchFace
                 anchors.centerIn: parent
-                width: 72
-                height: 72
-                radius: 36
+                width: dialRoot.compactFace ? 78 : 72
+                height: width
+                radius: width/2
                 color: "transparent"
-                border.width: 2
-                border.color: dialRoot.compactFace ? "#3D3746" : dialRoot.lampColor(dialRoot.accentColor)
+                border.width: dialRoot.compactFace ? 3.5 : 2
+                border.color: dialRoot.lampColor(dialRoot.accentColor)
                 opacity: dialRoot.loadingState === "idle" ? 1.0 : 0.16
                 layer.enabled: dialRoot.powered
                 layer.effect: MultiEffect {
                     shadowEnabled: true
                     shadowColor: dialRoot.accentColor
-                    shadowOpacity: !dialRoot.compactFace && dialRoot.loadingState === "idle"
-                                   ? dialRoot.ringGlowStrength : 0.0
+                    shadowOpacity: dialRoot.loadingState === "idle"
+                                   ? (dialRoot.compactFace ? Math.max(0.45,dialRoot.ringGlowStrength) : dialRoot.ringGlowStrength) : 0.0
                     shadowBlur: 0.78
                 }
             }
@@ -1073,18 +1074,6 @@ Item {
             }
         }
 
-        // Compact face retains the original housing, ring and selector arm.
-        Repeater {
-            model: dialRoot.compactFace ? dialRoot.optionCount() : 0
-            Rectangle {
-                required property int index
-                readonly property real angle: dialRoot.angleForIndex(index)*Math.PI/180
-                width:6; height:6; radius:3
-                x:dialStage.width/2+Math.cos(angle)*51-width/2
-                y:dialStage.height/2+Math.sin(angle)*51-height/2
-                color:dialRoot.isOptionActive(index)?dialRoot.markerColor:"#55505B"
-            }
-        }
         Loader {
             anchors.centerIn:parent
             objectName:"selectorCompactArtwork"

@@ -26,12 +26,12 @@ Item {
     property Item speechModeField: null
     property string speechModeLampPrefix: "forestSpeechModeLamp"
     readonly property int speechModeTopClearance: speechModeDial && !mechanicalDeck ? 9 : 0
-    Row {
+    Grid {
         objectName: row.speechModeLampPrefix+"s"
         visible: !!row.speechModeDial && !!row.speechModeField && row.speechModeDial.visible
-        x: visible ? row.speechModeField.x+row.speechModeDial.x+(row.speechModeDial.width-width)/2 : 0
-        y: visible ? (row.mechanicalDeck ? row.speechModeField.y + (row.speechModeField.deckTopHeight-height)/2 : row.speechModeField.y+row.speechModeDial.y-height-3) : 0
-        height: 6
+        columns: row.mechanicalDeck ? 1 : 3
+        x: visible ? row.speechModeField.x + row.speechModeDial.x + (row.mechanicalDeck ? -width-8 : (row.speechModeDial.width-width)/2) : 0
+        y: visible ? row.speechModeField.y + row.speechModeDial.y + (row.mechanicalDeck ? (row.speechModeDial.height-height)/2 : -height-3) : 0
         spacing: 6
         z: 3
         Repeater {

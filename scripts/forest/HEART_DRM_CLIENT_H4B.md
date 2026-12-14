@@ -51,3 +51,21 @@ AMD-only initial diagnostic, one explicitly selected client; no claim
 of exhaustive attribution. Need Runtime-owned actual provider/runner
 mapping and enforceable settings, conservative model demand and
 operator-approved public trial. Independent Nurse2F review required.
+
+## H4c // Pre-load selected accelerator budget
+
+Operator full-Heart completion directive #7687517688. Extend the existing
+H4b observer rather than CPU++ discovery or another polling service.
+`observe_device(render_minor)` reads AMD device-wide VRAM before an Ollama
+process exists, with exact explicit render minor, driver and device
+identity, boot and two bounded samples. `evaluate_device_budget` uses
+two fresh original snapshots, the larger observed used counter, an explicit
+positive model demand and a separate positive policy reserve. No sum across
+devices, no credit for client residency, no fallback to another GPU.
+Missing demand or reserve refuses; passing arithmetic is CANDIDATE_FIT,
+not proof of allocatable VRAM or authorization. Use kernel AMDGPU
+mem_info_vram_total and mem_info_vram_used in bytes as documented above.
+The function is importable by the existing Heart integration seam; no CLI,
+background process, GPU device open, model load or provider change.
+Actual selected accelerator mapping, enforcement, calibrated demand and
+desktop/native validation remain Runtime/Spirit/Heart joint evidence.

@@ -206,6 +206,117 @@ def observe(path, pid, fd_number):
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}
 
 
+
+@dataclass(frozen=True, slots=True)
+class DeviceSnapshot:
+    """Selected device-wide counters, not allocatable capacity or reservation."""
+    boot: bytes
+    device: tuple
+    render_minor: int
+    started_ns: int
+    ended_ns: int
+    total_bytes: int
+    used_max_bytes: int
+
+
+def _render_device(minor):
+    return "/sys/dev/char/226:" + str(minor) + "/device"
+
+
+def _driver_identity(path):
+    # Metadata only; never open a DRM device or select an alternate GPU.
+    driver = os.stat(path + "/driver")
+    expected = os.stat("/sys/bus/pci/drivers/amdgpu")
+    if (driver.st_dev, driver.st_ino) != (expected.st_dev, expected.st_ino):
+        raise I5.CgroupRefusal("UNSUPPORTED_DRM_DRIVER")
+    return driver.st_dev, driver.st_ino
+
+
+def observe_device(render_minor):
+    """Actual pre-load VRAM reading for one explicitly selected AMD render node.
+
+    No provider process needs to exist yet. No enumeration, device open,
+    ioctl, GPU selection, model load, resource reservation or fallback.
+    """
+    if type(render_minor) is not int or not 128 <= render_minor <= 255:
+        raise I5.CgroupRefusal("INVALID_RENDER_MINOR")
+    if sys.platform != "linux":
+        raise I5.CgroupRefusal("LINUX_REQUIRED")
+    path = _render_device(render_minor)
+    started = time.monotonic_ns()
+    try:
+        boot = I6._boot()
+        driver = _driver_identity(path)
+        fd = os.open(path, _DIR)
+        try:
+            device = I5._identity(fd)
+            if _device_identity(path) != device:
+                raise I5.CgroupRefusal("DRM_SCOPE_CHANGED")
+            first = _sample_device(fd)
+            second = _sample_device(fd)
+            if (_device_identity(path) != device or _driver_identity(path) != driver
+                    or I6._boot() != boot):
+                raise I5.CgroupRefusal("DRM_SCOPE_CHANGED")
+        finally:
+            os.close(fd)
+    except (OSError, OverflowError, I4.ObservationRefusal, I6.MembershipRefusal):
+        raise I5.CgroupRefusal("DRM_OBSERVATION_UNAVAILABLE") from None
+    ended = time.monotonic_ns()
+    total, used = first
+    total2, used2 = second
+    if total != total2 or total <= 0 or not 0 <= min(used, used2) <= max(used, used2) <= total:
+        raise I5.CgroupRefusal("DRM_DEVICE_COUNTER_CHANGED_OR_INVALID")
+    if not 0 < ended - started <= MAX_WINDOW_NS:
+        raise I5.CgroupRefusal("OBSERVATION_WINDOW_EXCEEDED")
+    return DeviceSnapshot(boot, device, render_minor, started, ended, total, max(used, used2))
+
+
+def evaluate_device_budget(original, current, *, demand_bytes, reserve_bytes, now_ns):
+    """Compare two same-device pre-load readings to explicit demand + reserve.
+
+    Demand and reserve must be supplied by the model/resource policy owner;
+    this function never estimates them from file size or client residency.
+    Positive arithmetic is only a candidate fit, not allocatable VRAM.
+    """
+    def integer(value):
+        return type(value) is int and 0 <= value <= I5.MAX_NUMBER
+    for sample in (original, current):
+        if (type(sample) is not DeviceSnapshot
+                or type(sample.boot) is not bytes or not sample.boot
+                or type(sample.device) is not tuple or len(sample.device) != 2
+                or not all(integer(v) and v > 0 for v in sample.device)
+                or not integer(sample.render_minor) or not 128 <= sample.render_minor <= 255
+                or not all(integer(v) for v in (sample.started_ns, sample.ended_ns,
+                                                 sample.total_bytes, sample.used_max_bytes))
+                or not 0 < sample.ended_ns - sample.started_ns <= MAX_WINDOW_NS
+                or not 0 <= sample.used_max_bytes <= sample.total_bytes
+                or sample.total_bytes == 0):
+            raise I5.CgroupRefusal("INVALID_DEVICE_SNAPSHOT")
+    if (original.boot, original.device, original.render_minor, original.total_bytes) != (
+            current.boot, current.device, current.render_minor, current.total_bytes):
+        raise I5.CgroupRefusal("DRM_SCOPE_CHANGED")
+    if (not integer(now_ns) or not original.ended_ns <= current.started_ns
+            or not current.ended_ns <= now_ns
+            or now_ns - original.started_ns > MAX_WINDOW_NS):
+        raise I5.CgroupRefusal("DEVICE_BUDGET_STALE")
+    if (not integer(demand_bytes) or demand_bytes == 0
+            or not integer(reserve_bytes) or reserve_bytes == 0):
+        raise I5.CgroupRefusal("DEVICE_DEMAND_OR_RESERVE_UNKNOWN")
+    used = max(original.used_max_bytes, current.used_max_bytes)
+    free = current.total_bytes - used
+    remaining = max(0, free - reserve_bytes)
+    return {**_base(), "measurement_scope": "SELECTED_AMDGPU_PRELOAD_DEVICE",
+            "status": "CANDIDATE_FIT" if demand_bytes <= remaining else "INSUFFICIENT",
+            "device_total_vram_reported_bytes": current.total_bytes,
+            "device_used_vram_sampled_max_bytes": used,
+            "device_headroom_hint_bytes": free,
+            "policy_reserve_bytes": reserve_bytes,
+            "candidate_demand_bytes": demand_bytes,
+            "headroom_after_reserve_hint_bytes": remaining,
+            "demand_source_authenticated": False,
+            "resource_budget_enforced": False}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="H4b: read-only selected DRM client")
     parser.add_argument("command", choices=("observe",))

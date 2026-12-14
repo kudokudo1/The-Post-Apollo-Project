@@ -144,6 +144,10 @@ Rectangle {
     // Custom effect sources retain their existing cross-parent fallback.
     // Legacy consumers may explicitly set false for a reviewed exception.
     property bool trackLabelGlowLocally: true
+    // Opt-in for audited, translation-only custom artwork in this content host.
+    // Track each ancestor's actual x/y rather than relying on mapToItem's
+    // implicit dependency tracking. Unreviewed sources keep the legacy path.
+    property bool trackCustomGlowLocally: false
 
     property color idleContentGlowColor: accentColor
     property color hoverContentGlowColor: redActionFace ? Colors.red : Colors.orange
@@ -419,13 +423,28 @@ Rectangle {
 
         SafeDropShadow {
             id: contentGlow
+            objectName: "buttonSampledArtworkGlow"
 
+            function translatedSourceOrigin(source) {
+                let item=source, x=0, y=0;
+                while(item && item!==contentLayer) {
+                    if(item.rotation!==0 || item.scale!==1 || item.transform.length!==0)
+                        return null;
+                    x+=item.x; y+=item.y;
+                    item=item.parent;
+                }
+                return item===contentLayer ? Qt.point(x,y) : null;
+            }
+            readonly property var trackedCustomOrigin:
+                sourceAttached && actionButton.trackCustomGlowLocally
+                ? translatedSourceOrigin(actionButton.contentGlowSource) : null
             readonly property bool labelIsLocalSource:
                 sourceAttached && actionButton.trackLabelGlowLocally
                 && actionButton.contentGlowSource === labelText
                 && labelText.parent === contentHost
             readonly property point sourceOrigin:
                 !sourceAttached ? Qt.point(0, 0)
+                : trackedCustomOrigin!==null ? trackedCustomOrigin
                 : labelIsLocalSource
                   ? Qt.point(contentHost.x + labelText.x,
                              contentHost.y + labelText.y)

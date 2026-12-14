@@ -20,13 +20,14 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 from first_light_trial_host import HostedOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT
-from first_light_materialize_r12 import BINARY_SHA
+from first_light_materialize_r12 import BINARY_SHA, RUNNER_MEMBER
 from first_light_stage1 import MANIFEST_SHA, MANIFEST_LIMIT, CHUNK
 
 RUNTIME = Path("/run/forest-first-light/runtime")
 MODELS = Path("/run/forest-first-light/models")
 SCRATCH = Path("/run/forest-first-light/scratch")
 BINARY = RUNTIME / "bin/ollama"
+RUNNER = RUNTIME / RUNNER_MEMBER
 MANIFEST = MODELS / "manifests/registry.ollama.ai/library/granite3.3/2b"
 ENDPOINT = "http://127.0.0.1:11434"
 VERSION = "0.32.14"
@@ -136,6 +137,21 @@ def _await_ready(proc, deadline):
     require(proc.poll() is None, "R14_PROVIDER_EXITED")
 
 
+def _check_runner():
+    # The original immutable archive inventory binds the runner's bytes.
+    # Check the effective executable after the actual seal and mount, not
+    # just the successful API server metadata probe. No execution here.
+    try:
+        info = RUNNER.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and info.st_gid == os.getegid() and info.st_nlink == 1
+                and stat.S_IMODE(info.st_mode) == 0o550
+                and os.access(RUNNER, os.X_OK, effective_ids=True),
+                "R14_RUNNER_UNAVAILABLE")
+    except OSError:
+        raise ProviderHold("R14_RUNNER_UNAVAILABLE") from None
+
+
 def _provider_preflight(deadline):
     require(os.getuid() == os.geteuid() != 0 and os.getgid() == os.getegid() != 0
             and not os.getgroups(), "R14_NONROOT_REQUIRED")
@@ -145,6 +161,7 @@ def _provider_preflight(deadline):
             "R14_MOUNT_FLAGS")
     require(SCRATCH.is_dir() and not any(SCRATCH.iterdir()),
             "R14_SCRATCH_NOT_FRESH")
+    _check_runner()
     _hash_file(BINARY, BINARY_SHA, 512 * 1024 * 1024, deadline)
     _hash_file(MANIFEST, MANIFEST_SHA, MANIFEST_LIMIT, deadline)
     _check_no_listener(deadline)

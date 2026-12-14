@@ -38,36 +38,55 @@ class InstalledHost(unittest.TestCase):
         assert os.geteuid()==0 and os.environ.get("GITHUB_ACTIONS")=="true"
         assert os.environ.get("POST_APOLLO_R3P5B_ISOLATED_CONTAINER")=="1"
         assert not RELEASE.parent.exists() and not ADMIN.exists(),"REFUSE_EXISTING_INSTALL"
-        RELEASE.mkdir(parents=True,mode=0o755);ADMIN.mkdir(mode=0o755)
-        self.addCleanup(shutil.rmtree,ADMIN);self.addCleanup(shutil.rmtree,RELEASE.parent)
-        sources=[ENTRY,"services/projects/ExperimentalTaskSqliteRecordsV2.py",
-                 "services/projects/ExperimentalTaskSqliteStore.py",
-                 "services/hub/ApolloHubTodoPolicy.js","services/projects/UnifiedProjectModelV2.js",
-                 "widgets/tasks/TaskTodayPolicy.js","widgets/tasks/TaskPlannerPolicy.js"]
-        sources += [x.relative_to(ROOT).as_posix() for x in (ROOT/"services/projects/task_records").iterdir()
-                    if x.is_file() and x.suffix in (".py",".cjs")]
-        hashes={}
-        for relative in sources:
-            dest=RELEASE/relative;dest.parent.mkdir(parents=True,exist_ok=True)
-            raw=(ROOT/relative).read_bytes();dest.write_bytes(raw);dest.chmod(0o644)
-            hashes[relative]=sha(raw)
-        manifest={"format":"post-apollo-tasks-release-v1","generation":1,
-                  "python":pin(Path(sys.executable).resolve()),"node":pin(Path("/usr/bin/node").resolve()),
-                  "files":hashes}
-        policy=ADMIN/"tasks-release.json";policy.write_bytes(encode(manifest));policy.chmod(0o644)
+        with tempfile.TemporaryDirectory(prefix="tasks-release-bundle-ci-") as bundle_dir:
+            bundle=Path(bundle_dir)/"bundle"
+            tool=ROOT/"services/projects/TaskReleaseDeployment.py"
+            def deploy(action,path,argument):
+                return subprocess.run([sys.executable,"-B","-I",str(tool),action,str(path),argument],
+                                      capture_output=True,text=True,timeout=20)
+            built=deploy("--bundle",bundle,"1")
+            self.assertEqual(built.returncode,0,built.stderr)
+            pin_result=json.loads(built.stdout)
+            self.assertFalse(pin_result["installed"])
+            self.assertNotEqual(deploy("--install",bundle,"0"*64).returncode,0)
+            self.assertFalse(RELEASE.exists());self.assertFalse(ADMIN.exists())
+            altered=bundle/"release/services/hub/ApolloHubTodoPolicy.js"
+            saved=altered.read_bytes();altered.write_bytes(saved+b"\n")
+            self.assertNotEqual(deploy("--install",bundle,pin_result["releaseDigest"]).returncode,0)
+            self.assertFalse(RELEASE.exists());self.assertFalse(ADMIN.exists())
+            altered.write_bytes(saved)
+            # Actual install only in disposable CI container.
+            installed=deploy("--install",bundle,pin_result["releaseDigest"])
+            self.assertEqual(installed.returncode,0,installed.stderr)
+            self.assertTrue(json.loads(installed.stdout)["installed"])
+            self.addCleanup(shutil.rmtree,ADMIN);self.addCleanup(shutil.rmtree,RELEASE.parent)
+            self.assertNotEqual(deploy("--install",bundle,pin_result["releaseDigest"]).returncode,0)
+        policy=ADMIN/"tasks-release.json"
+        self.assertEqual(sha(policy.read_bytes()),pin_result["releaseDigest"])
         activation_path=ADMIN/("tasks-activation-"+str(UID)+".json")
         with tempfile.TemporaryDirectory(prefix="tasks-production-ci-") as temp:
-            data=Path(temp);candidate=data/"tasks-sqlite-v1";candidate.mkdir(mode=0o700)
-            base=candidate/"baseline";base.mkdir(mode=0o700)
+            data=Path(temp);candidate=data/"tasks-sqlite-v1";db=candidate/"hierarchy-r3c2.db"
             raw=legacy(3);write_new(data/"apollo-hub-todo-v1.json",raw)
-            write_new(candidate/"source-export.backup",raw)
-            state=plan(raw)["state"];db=candidate/"hierarchy-r3c2.db"
-            initialize(db,state);initialize(base/"hierarchy-r3c2.db",state)
-            origin=identity(observe(db));review={"confirmed":True,"identity":origin}
             for path in [data,*data.rglob("*")]:
                 os.chown(path,UID,UID);path.chmod(0o700 if path.is_dir() else 0o600)
             env={"PATH":"/usr/bin","LANG":"C.UTF-8"}
             child_args={"cwd":data,"env":env,"user":UID,"group":UID,"extra_groups":[]}
+            def prepare(expected):
+                return subprocess.run([sys.executable,"-B","-I",str(RELEASE/ENTRY),
+                                       "--prepare-offline",str(data),expected],
+                                      capture_output=True,text=True,timeout=20,**child_args)
+            self.assertNotEqual(prepare("0"*64).returncode,0)
+            self.assertFalse(candidate.exists())
+            staged=prepare(sha(raw));self.assertEqual(staged.returncode,0,staged.stderr)
+            prepared=json.loads(staged.stdout)
+            self.assertFalse(prepared["writeReady"]);self.assertFalse(prepared["activationAuthorized"])
+            self.assertFalse(activation_path.exists())
+            self.assertEqual(prepared["tasks"],1);self.assertEqual(prepared["projects"],1)
+            self.assertEqual(prepared["origins"],1)
+            self.assertNotEqual(prepare(sha(raw)).returncode,0)
+            origin=prepared["proposal"]["origin"];review={"confirmed":True,"identity":origin}
+            self.assertEqual(prepared["review"],{"confirmed":False,"identity":origin})
+            self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
             def command(review,entry=None):
                 return [sys.executable,"-B","-I",str(entry or RELEASE/ENTRY),"--serve",json.dumps(review)]
             def refused(review=review,entry=None):
@@ -99,8 +118,9 @@ class InstalledHost(unittest.TestCase):
                 self.assertEqual(q.returncode,0,q.stderr);return json.loads(q.stdout)
             refused() # no separately installed activation record
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
-            activation={"format":"post-apollo-tasks-activation-v1","uid":UID,"dataDir":str(data),
-                        "generation":1,"releaseDigest":sha(policy.read_bytes()),"sourceDigest":sha(raw),"origin":origin}
+            activation=prepared["proposal"]
+            self.assertEqual(activation,{"format":"post-apollo-tasks-activation-v1","uid":UID,"dataDir":str(data),
+                        "generation":1,"releaseDigest":sha(policy.read_bytes()),"sourceDigest":sha(raw),"origin":origin})
             activation_path.write_bytes(encode(activation));activation_path.chmod(0o644)
             refused({"confirmed":False,"identity":origin})
             target=RELEASE/"services/hub/ApolloHubTodoPolicy.js"
@@ -166,5 +186,6 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(read_independent(),observed)
             self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
+            print("R3P5C_DEPLOYMENT_PASS: reviewed bundle, exclusive installed release, offline preparation, separate activation")
             print("R3P5B_INSTALLED_HOST_PASS: actual unprivileged pinned host, all local routes, lock, exact restart, no fallback")
 if __name__=="__main__":unittest.main(verbosity=2)

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150">
   <!-- Shelf S.47 dock-weight variant: preserve approved artwork and palette, tune strokes for the 48px image. -->
   <g fill="none" stroke-linejoin="round" stroke-linecap="butt">
-    <g stroke="#5B5FD4" stroke-width="2.5">
+    <g stroke="#5B5FD4" stroke-width="3.4">
       <path d="M25 35V119M110 35V119"/>
       <path d="M30 119V128H36V119M104 119V128H110V119M45 119V122H51V119M130 106V115H124V109.9"/>
       <path d="M25 30L45 17H130L110 30Z M130 17V106 M25 30V35M110 30V35"/>
@@ -9,11 +9,11 @@
       <path d="M25.75 35H109.25M25.75 74H109.25M25.75 114H109.25"/>
     </g>
     <g fill="#DCF3FA" stroke="none">
-      <path d="M44.1 36.25H45.9V40.85H44.1Z M44.1 80.25H45.9V82.3H44.70L44.1 82.69Z"/>
-      <path d="M26.25 72.114L33 67.726V69.874L26.25 74.261Z M26.25 112.114L33 107.726V109.874L26.25 114.261Z"/>
-      <path d="M67 60.1H67.90L68.275 61.9H67Z M84.6 60.1H85.8V61.9H84.975Z M107.35 60.1H108.75V61.9H107.35Z M70.35 100.1H73.55V101.9H70.35Z M106.35 100.1H108.75V101.9H106.35Z"/>
+      <path d="M44.1 36.7H45.9V40.85H44.1Z M44.1 80.7H45.9V82.3H44.70L44.1 82.69Z"/>
+      <path d="M26.7 71.8215L33 67.726V69.874L26.7 73.9685Z M26.7 111.8215L33 107.726V109.874L26.7 113.9685Z"/>
+      <path d="M67 60.1H67.90L68.275 61.9H67Z M84.6 60.1H85.8V61.9H84.975Z M107.35 60.1H108.3V61.9H107.35Z M70.35 100.1H73.55V101.9H70.35Z M106.35 100.1H108.3V101.9H106.35Z"/>
     </g>
-    <g stroke="#5B5FD4" stroke-width="2.5">
+    <g stroke="#5B5FD4" stroke-width="3.4">
       <path d="M25 70V74H28M25 110V114H28"/>
     </g>
     <g stroke="#ED981A" stroke-width="1.8">

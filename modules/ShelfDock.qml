@@ -38,8 +38,10 @@ PanelWindow {
 
         Image {
             anchors.centerIn: parent
-            width: 44
-            height: 44
+            // S.47's visible bounds are slightly above the viewBox midpoint.
+            anchors.verticalCenterOffset: 1
+            width: 48
+            height: 48
             fillMode: Image.PreserveAspectFit
             source: "../assets/shelf/shelf-s47.svg"
         }

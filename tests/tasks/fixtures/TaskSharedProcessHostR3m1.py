@@ -38,6 +38,7 @@ def main():
     session=secrets.token_hex(24)
     emit({"protocol":1,"session":session,"id":0,"ok":True,"packet":packet(read(file),file)})
     expected=1
+    reviewed=None
     while True:
         raw=sys.stdin.buffer.readline(LIMIT+1)
         if not raw:return
@@ -50,7 +51,21 @@ def main():
         try:
             check(set(q)=={"protocol","session","id","surface","method","revision","digest","args"},"INVALID_REQUEST")
             surface=q["surface"]
-            check(surface in ("HUB","PROJECTS","PLANNER","DETAILS","NOTES","FOLDER"),"UNSUPPORTED_ROUTE")
+            check(surface in ("HUB","PROJECTS","PLANNER","DETAILS","NOTES","FOLDER","RECOVERY_REVIEW","RECOVERY"),"UNSUPPORTED_ROUTE")
+            if surface=="RECOVERY_REVIEW":
+                check(q["args"]=={},"INVALID_REVIEW_REQUEST")
+                before=read(file)
+                reviewed=adapter.recovery_preview(q["revision"],q["digest"],q["method"])
+                check(read(file)==before,"REVIEW_CHANGED_SOURCE")
+                emit({**reply,"ok":True,"review":reviewed,"packet":packet(before,file)})
+                continue
+            if surface=="RECOVERY":
+                check(reviewed is not None and reviewed["method"]==q["method"]
+                      and reviewed["revision"]==q["revision"] and reviewed["digest"]==q["digest"]
+                      and q["args"]=={"confirmed":True,"targetDigest":reviewed["targetDigest"]},
+                      "EXACT_REVIEW_REQUIRED")
+            # A write attempt consumes the review, even when unconfirmed.
+            reviewed=None
             if surface=="FOLDER":
                 check(q["method"]=="edit" and type(q["args"]) is dict
                       and set(q["args"])=={"command"},"INVALID_REQUEST")

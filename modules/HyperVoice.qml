@@ -891,9 +891,14 @@ Scope {
                 Rectangle {
                     id: previewFooter
                     objectName: "cherryPreviewFooter"
+                    // Match Forest's outer-frame footer, not the inset chrome body.
+                    readonly property real chromeInset: cherryBody.parent ? Math.max(0,cherryBody.parent.x) : 0
                     anchors.left: parent.left
+                    anchors.leftMargin: -chromeInset
                     anchors.right: parent.right
+                    anchors.rightMargin: -chromeInset
                     anchors.bottom: parent.bottom
+                    anchors.bottomMargin: -chromeInset
                     height: panel.previewActionsInChrome ? 30 : 36
                     color: Colors.black
                     visible: root.heldCompactPreview

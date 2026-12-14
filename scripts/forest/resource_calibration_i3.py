@@ -346,9 +346,54 @@ def residency_budget_reference(binding_result, current_profile, *, cold=None, wa
     }
 
 
+def context_budget_reference(binding_result, current_profile, *,
+                             model_metadata, artifact_digest, kv_payload_budget_mib):
+    """H6 planning review for the exact frozen I2/I3 context.
+
+    The artifact label and metadata are caller-supplied, not authenticated.
+    This is a separate hypothetical KV-only budget, not a host/device
+    requirement or measured increment. Never add it to I3 observations.
+    """
+    from heart_context_footprint_h6 import estimate, FootprintRefusal
+    if not match_turn(binding_result, current_profile):
+        raise CalibrationRefusal("CURRENT_BINDING_MISMATCH")
+    _digest(artifact_digest)
+    if artifact_digest != current_profile.binding.identity.artifact_digest:
+        raise CalibrationRefusal("CONTEXT_ARTIFACT_REFERENCE_MISMATCH")
+    _quantity(kv_payload_budget_mib, _MAX // _MIB, 1)
+    binding = current_profile.binding
+    try:
+        review = estimate(model_metadata, contexts=(binding.context_tokens,),
+                          kv_budget_mib=kv_payload_budget_mib)
+    except FootprintRefusal:
+        raise CalibrationRefusal("CONTEXT_METADATA_UNAVAILABLE") from None
+    row = review["context_scenarios"][0]
+    return {
+        "context_tokens": binding.context_tokens,
+        "output_tokens": binding.output_tokens,
+        "prompt_tokens": current_profile.prompt_tokens,
+        "kv_payload_bytes": row["kv_payload_bytes"],
+        "full_context_retention_fp16_payload_bytes": row.get(
+            "full_context_retention_fp16_payload_bytes", row["kv_payload_bytes"]),
+        "kv_payload_budget_bytes": review["kv_payload_budget_bytes"],
+        "max_tokens_within_hypothetical_kv_budget":
+            review["max_tokens_within_hypothetical_kv_budget"],
+        "fits_hypothetical_kv_payload_budget": row["fits_hypothetical_kv_payload_budget"],
+        "measurement_scope": review["measurement_scope"],
+        "model_identity_verified": False,
+        "actual_cache_allocation_verified": False,
+        "physical_memory_credit_bytes": 0,
+        "runtime_context_changed": False,
+        "safe_to_start_inference": False,
+        "permission_granted": False,
+    }
+
+
 def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
                                   request, requirement, budget, availability,
-                                  host_margin_mib, accelerator_margin_mib):
+                                  host_margin_mib, accelerator_margin_mib,
+                                  model_metadata=None, artifact_digest=None,
+                                  kv_payload_budget_mib=None):
     """Cross-check independently supplied mixed-placement demand against I3.
 
     The owner supplies exact current profile, independent requirements
@@ -356,6 +401,9 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
     plus explicit margins are lower bounds on a candidate, not guaranteed
     requirements or a substitute for model/device admission. No automatic
     selection, CPU-only assumption, fallback or budget reduction.
+    Optional H6 review is all-or-none; an explicitly requested KV-only
+    budget may defer an otherwise approved modeled candidate, never
+    promote it. Existing callers without H6 inputs are unchanged.
     """
     from resource_governor_p1 import (
         ResourceRequest, ResourceRequirement, ResourceBudget,
@@ -401,8 +449,16 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
     if any(v is None for v in (budget.memory_mib, budget.accelerator_memory_mib,
                                budget.cpu_threads)):
         raise CalibrationRefusal("EXPLICIT_CANDIDATE_BUDGET_REQUIRED")
+    context_inputs = (model_metadata, artifact_digest, kv_payload_budget_mib)
+    context_review = None
+    if any(v is not None for v in context_inputs):
+        if any(v is None for v in context_inputs):
+            raise CalibrationRefusal("INCOMPLETE_CONTEXT_BUDGET_REFERENCE")
+        context_review = context_budget_reference(
+            binding_result, current_profile, model_metadata=model_metadata,
+            artifact_digest=artifact_digest, kv_payload_budget_mib=kv_payload_budget_mib)
     decision = evaluate_resource_request(request, requirement, budget, availability)
-    return {
+    result = {
         "status": "CALIBRATED_CANDIDATE_REFERENCE",
         "modeled_outcome": decision.outcome,
         "host_observed_margin_floor_mib": host_floor,
@@ -419,3 +475,11 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
         "production_authority": False,
         "safe_actions": [],
     }
+    if context_review is not None:
+        result["p1_modeled_outcome"] = decision.outcome
+        result["context_budget_reference"] = context_review
+        fits = context_review["fits_hypothetical_kv_payload_budget"]
+        result["context_budget_outcome"] = "FITS_SCENARIO" if fits else "EXCEEDS_SCENARIO"
+        if not fits and decision.outcome == "approve":
+            result["modeled_outcome"] = "defer"
+    return result

@@ -108,7 +108,7 @@ def prepare_supervisor_parent(unit, *, profile=HOSTED_PROFILE):
                 and I5._mount() == mount, "R13_DELEGATION")
         # The service owner must retain this Reader through Heart setup.
         expected = tuple(I5._identity(fd) for fd in fds)
-        return Reader("/" + "/".join(parts), expected, leaf=False)
+        return Reader("/" + "/".join(parts), expected, leaf=False, profile=profile)
 
 
 def _until(fd, end_ns):

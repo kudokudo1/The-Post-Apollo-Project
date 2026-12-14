@@ -127,6 +127,24 @@ class DrmTests(unittest.TestCase):
                     self.assertIs(result[key], False)
                 self.assertNotIn("0000:03:00.0", str(result))
                 self.assertNotIn(root, str(result))
+                now = H.time.monotonic_ns()
+                expected = H.DeviceSnapshot(b"boot", deviceid, 128,
+                                            now-200, now-100, 4096, 2048)
+                with patch.object(H, "_render_device", return_value=str(device)), \
+                     patch.object(H, "_driver_identity", return_value=(1, 2)):
+                    matched = H.observe("/fixture", 123, 7, expected_device=expected)
+                    self.assertTrue(matched["selected_preload_device_matched"])
+                    self.assertFalse(matched["ollama_device_mapping_verified"])
+                    for changed in (replace(expected, boot=b"another"),
+                                    replace(expected, device=(999, 999)),
+                                    replace(expected, render_minor=129),
+                                    replace(expected, total_bytes=8192),
+                                    replace(expected, started_ns=now+1_000_000_000,
+                                            ended_ns=now+1_000_000_100)):
+                        with self.subTest(changed=changed), self.assertRaisesRegex(
+                                H.I5.CgroupRefusal, "SELECTED_DEVICE_CHANGED"):
+                            H.observe("/fixture", 123, 7, expected_device=changed)
+                self.assertFalse(result["selected_preload_device_matched"])
                 with patch.object(H, "_link_identity", return_value=(0, 0)):
                     with self.assertRaisesRegex(H.I5.CgroupRefusal, "DRM_PCI_REFERENCE_MISMATCH"):
                         H.observe("/fixture", 123, 7)
@@ -189,3 +207,10 @@ class PreloadDeviceTests(unittest.TestCase):
         for minor in (0, 127, 256, True, "128"):
             with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_RENDER_MINOR"):
                 H.observe_device(minor)
+
+
+    def test_selected_mapping_rejects_invalid_snapshot_before_observation(self):
+        with patch.object(H.I5, "_parts") as parts:
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_DEVICE_SNAPSHOT"):
+                H.observe("/fixture", 123, 7, expected_device=self.snapshot(total_bytes=0))
+            parts.assert_not_called()

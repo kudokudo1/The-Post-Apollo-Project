@@ -141,6 +141,7 @@ def _base():
         "all_clients_observed": False,
         "physical_vram_deduplicated": False,
         "ollama_device_mapping_verified": False,
+        "selected_preload_device_matched": False,
         "allocatable_vram_established": False,
         "resource_requirements_established": False,
         "resource_reserved": False,
@@ -151,7 +152,11 @@ def _base():
     }
 
 
-def observe(path, pid, fd_number):
+def observe(path, pid, fd_number, *, expected_device=None):
+    # Optional original pre-load identity. A prior budget reading is not
+    # current capacity, provider identity or complete device coverage.
+    if expected_device is not None:
+        _validate_device_snapshot(expected_device)
     selected = I5._parts(path)
     I6._pids((pid,))
     if type(fd_number) is not int or not 0 <= fd_number <= MAX_FD:
@@ -177,6 +182,9 @@ def observe(path, pid, fd_number):
             deviceid = I5._identity(devicefd)
             if _link_identity(ref) != deviceid:
                 raise I5.CgroupRefusal("DRM_PCI_REFERENCE_MISMATCH")
+            if expected_device is not None:
+                _match_selected_device(expected_device, boot, deviceid, ref, started)
+                driver = _driver_identity(_render_device(expected_device.render_minor))
             d1 = _sample_device(devicefd)
             second = _client(procfd, fd_number)
             d2 = _sample_device(devicefd)
@@ -201,6 +209,12 @@ def observe(path, pid, fd_number):
             if not 0 < elapsed <= MAX_WINDOW_NS:
                 raise I5.CgroupRefusal("OBSERVATION_WINDOW_EXCEEDED")
             result = _summary(first, second, d1, d2)
+            if expected_device is not None:
+                path = _render_device(expected_device.render_minor)
+                if (_device_identity(path) != deviceid or _driver_identity(path) != driver
+                        or d1[0] != expected_device.total_bytes):
+                    raise I5.CgroupRefusal("SELECTED_DEVICE_CHANGED")
+                result["selected_preload_device_matched"] = True
     except (OSError, OverflowError, I4.ObservationRefusal):
         raise I5.CgroupRefusal("DRM_OBSERVATION_UNAVAILABLE") from None
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}
@@ -271,6 +285,33 @@ def observe_device(render_minor):
     return DeviceSnapshot(boot, device, render_minor, started, ended, total, max(used, used2))
 
 
+def _device_integer(value):
+    return type(value) is int and 0 <= value <= I5.MAX_NUMBER
+
+
+def _validate_device_snapshot(sample):
+    integer = _device_integer
+    if (type(sample) is not DeviceSnapshot
+            or type(sample.boot) is not bytes or not sample.boot
+            or type(sample.device) is not tuple or len(sample.device) != 2
+            or not all(integer(v) and v > 0 for v in sample.device)
+            or not integer(sample.render_minor) or not 128 <= sample.render_minor <= 255
+            or not all(integer(v) for v in (sample.started_ns, sample.ended_ns,
+                                             sample.total_bytes, sample.used_max_bytes))
+            or not 0 < sample.ended_ns - sample.started_ns <= MAX_WINDOW_NS
+            or not 0 <= sample.used_max_bytes <= sample.total_bytes
+            or sample.total_bytes == 0):
+        raise I5.CgroupRefusal("INVALID_DEVICE_SNAPSHOT")
+
+
+def _match_selected_device(expected, boot, device, ref, started):
+    if (expected.boot != boot or expected.device != device
+            or os.minor(ref[2]) != expected.render_minor
+            or expected.ended_ns > started
+            or _device_identity(_render_device(expected.render_minor)) != device):
+        raise I5.CgroupRefusal("SELECTED_DEVICE_CHANGED")
+
+
 def evaluate_device_budget(original, current, *, demand_bytes, reserve_bytes, now_ns):
     """Compare two same-device pre-load readings to explicit demand + reserve.
 
@@ -278,20 +319,9 @@ def evaluate_device_budget(original, current, *, demand_bytes, reserve_bytes, no
     this function never estimates them from file size or client residency.
     Positive arithmetic is only a candidate fit, not allocatable VRAM.
     """
-    def integer(value):
-        return type(value) is int and 0 <= value <= I5.MAX_NUMBER
-    for sample in (original, current):
-        if (type(sample) is not DeviceSnapshot
-                or type(sample.boot) is not bytes or not sample.boot
-                or type(sample.device) is not tuple or len(sample.device) != 2
-                or not all(integer(v) and v > 0 for v in sample.device)
-                or not integer(sample.render_minor) or not 128 <= sample.render_minor <= 255
-                or not all(integer(v) for v in (sample.started_ns, sample.ended_ns,
-                                                 sample.total_bytes, sample.used_max_bytes))
-                or not 0 < sample.ended_ns - sample.started_ns <= MAX_WINDOW_NS
-                or not 0 <= sample.used_max_bytes <= sample.total_bytes
-                or sample.total_bytes == 0):
-            raise I5.CgroupRefusal("INVALID_DEVICE_SNAPSHOT")
+    integer = _device_integer
+    _validate_device_snapshot(original)
+    _validate_device_snapshot(current)
     if (original.boot, original.device, original.render_minor, original.total_bytes) != (
             current.boot, current.device, current.render_minor, current.total_bytes):
         raise I5.CgroupRefusal("DRM_SCOPE_CHANGED")

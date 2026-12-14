@@ -18,6 +18,7 @@ Scope {
     property bool transitioning: false
     property bool held: false
     property bool resolvingReply: false
+    property var committedPlaybackRun: null
     readonly property bool occupied: owner !== null
     readonly property bool transcriptReviewHeld: mode === "TRANSCRIBE" && manual.blocked
     readonly property string reviewedText: mode === "TRANSCRIBE" && !revoking && !held && !manual.blocked ? manual.reviewedText : ""
@@ -53,6 +54,7 @@ Scope {
         if (!inputService || !speechService || !talkSession || inputService.busy
                 || speechService.busy || speechService.workerOutstanding
                 || speechService.retirementUnknown || talkSession.active || talkSession.blocked) return;
+        committedPlaybackRun=null;
         lease=null; mode=""; surfaceScope=""; surfaceSession=""; owner=null; revoking=false;
     }
     function begin(candidateOwner,candidateLease,sessionId,treeId,requestedMode,authorized,verifyEffect,verifySpeechPreference) {
@@ -174,9 +176,28 @@ Scope {
                 return false;
             }
         }
-        const ok=command(candidateOwner,candidateLease,"READ","READ",text,true);
+        // Retain direct reading for longer replies and existing warm workers.
+        // The seekable worker owns the same physical audio slot, never a second player.
+        const seekable=typeof speechService.speakSeekable==="function"
+            && speechService.engineSelectionReady===true && !speechService.workerOutstanding
+            && text.length<=speechService.maximumSeekableTextLength;
+        const run=Object.freeze({});
+        committedPlaybackRun=seekable?run:null;
+        const ok=command(candidateOwner,candidateLease,"READ",seekable?"READ_SEEKABLE":"READ",text,true);
+        if(!ok)committedPlaybackRun=null;
         if (!ok) revoke(candidateOwner,candidateLease);
         return ok;
+    }
+    function controlCommittedPlayback(candidateOwner,candidateLease,sessionId,run,action,seconds,authorized) {
+        if(authorized!==true||!run||run!==committedPlaybackRun||!current(candidateOwner,candidateLease,"READ")
+                ||surfaceScope!=="CHAT"||surfaceSession!==sessionId||!speechService
+                ||!speechService.seekableActive||!speechService.playbackReady
+                ||typeof speechService.requestPlayback!=="function")return false;
+        if(action==="REWIND"||action==="FORWARD")
+            return speechService.requestPlayback("SEEK",speechService.playbackPosition+(action==="REWIND"?-10:10));
+        if(action==="SEEK"&&typeof seconds==="number"&&Number.isFinite(seconds))
+            return speechService.requestPlayback("SEEK",seconds);
+        return ["PLAY","PAUSE"].indexOf(action)>=0&&speechService.requestPlayback(action);
     }
     function reviewSurfaceTranscript(candidateOwner,candidateLease,sessionId,surface,authorized) {
         if (authorized!==true || !current(candidateOwner,candidateLease,"TRANSCRIBE")
@@ -246,6 +267,16 @@ Scope {
                 || !talk.retainedSession.machine.correlation
                 || correlation!==talk.retainedSession.machine.correlation) return false;
         return talk.retainedSession.control(action,true);
+    }
+    Connections {
+        target:root.speechService
+        ignoreUnknownSignals:true
+        function onSpeechRetired(clean) {
+            if(!root.committedPlaybackRun)return;
+            root.committedPlaybackRun=null;
+            if(clean&&root.current(root.owner,root.lease,"READ")&&root.surfaceScope==="CHAT")
+                root.revoke(root.owner,root.lease);
+        }
     }
     onInputServiceChanged: if (occupied) { held=true; revoking=true; }
     onSpeechServiceChanged: if (occupied) { held=true; revoking=true; }

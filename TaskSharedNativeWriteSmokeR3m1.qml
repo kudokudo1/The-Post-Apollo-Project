@@ -17,38 +17,43 @@ ShellRoot {
     }
     FloatingWindow {
         visible:bridge.armed
-        implicitWidth:1800
+        implicitWidth:1900
         implicitHeight:650
         Row {
             anchors.fill:parent
             spacing:4
             Hub.ApolloHubTodoMini {
                 id: hub
-                width:350;height:parent.height
+                width:300;height:parent.height
                 todoStore:bridge
                 todoSnapshot:bridge.snapshot
             }
             Tasks.TaskProjectsPane {
                 id: projects
-                width:350;height:parent.height
+                width:300;height:parent.height
                 todoStore:bridge
                 todoSnapshot:bridge.snapshot
             }
             Tasks.TaskPlannerSchedulePane {
                 id: schedule
-                width:350;height:parent.height
+                width:300;height:parent.height
                 todoStore:bridge.plannerStore
                 todoSnapshot:bridge.snapshot
                 selectedDate:"2026-12-12"
             }
+            Tasks.TaskProjectFolderDraft {
+                id: folder
+                width:300;height:parent.height
+                persistentHost:bridge.folderStore
+            }
             Tasks.TaskTodayPane {
                 id: today
-                width:350;height:parent.height
+                width:300;height:parent.height
                 todoSnapshot:bridge.snapshot
             }
             Tasks.TaskPlannerPane {
                 id: planner
-                width:350;height:parent.height
+                width:300;height:parent.height
                 todoSnapshot:bridge.snapshot
                 schedulingAllowed:false
             }
@@ -66,9 +71,9 @@ ShellRoot {
         repeat:true
         running:bridge.armed && !smoke.finished
         onTriggered:{
-            if(smoke.step===5 && bridge.failed) {
-                if(bridge.snapshot.writable || bridge.snapshot.state!=="error" || bridge.revision!==5
-                    || hub.pendingWriteKind!=="" || hub.writable || projects.writable || schedule.writable){
+            if(smoke.step===7 && bridge.failed) {
+                if(bridge.snapshot.writable || bridge.snapshot.state!=="error" || bridge.revision!==7
+                    || hub.pendingWriteKind!=="" || hub.writable || projects.writable || schedule.writable || folder.canEdit){
                     smoke.stop("FAILURE_UNLOCKED");return
                 }
                 smoke.finished=true
@@ -120,6 +125,30 @@ ShellRoot {
                     || hub.pendingWriteKind!=="" || hub.remaining!==3
                     || today.projection.completedDueToday!==1){
                     smoke.stop("HUB_COMPLETION_NOT_CONFIRMED");return
+                }
+                if(!folder.canEdit || !folder.receipt || folder.receipt.revision!==5
+                    || !smoke.find(folder.state.nodes,"t5")){smoke.stop("FOLDER_SNAPSHOT");return}
+                smoke.step++
+                if(!folder.submit({action:"move",id:"t5",target:"b2",zone:"inside"})){
+                    smoke.stop("FOLDER_NOT_STARTED");return
+                }
+            } else if(smoke.step===5){
+                const task=smoke.find(folder.state.nodes,"t5")
+                if(bridge.revision!==6 || !task || task.parent!=="b2" || folder.busy
+                    || folder.receipt.digest!==bridge.digest || hub.total!==4){
+                    smoke.stop("FOLDER_READBACK");return
+                }
+                smoke.step++
+                const receipt=bridge.importNoteTasks({ok:true,version:1,noteId:"n2",revision:1,
+                    items:[{title:"Native imported task",done:false,occurrence:1}]})
+                if(!receipt.ok || bridge.storageState!=="saving"){smoke.stop("NOTES_NOT_STARTED");return}
+            } else if(smoke.step===6){
+                const task=smoke.find(hub.entries,"t6")
+                if(bridge.revision!==7 || !task || task.title!=="Native imported task"
+                    || !bridge.imported || bridge.imported.added!==1 || bridge.imported.skipped!==0
+                    || hub.total!==5 || folder.receipt.revision!==7
+                    || smoke.find(folder.state.nodes,"t6")){
+                    smoke.stop("NOTES_READBACK");return
                 }
                 // A derived group completion must refuse and lock all clients.
                 smoke.step++

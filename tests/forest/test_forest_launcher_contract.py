@@ -10,6 +10,23 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ForestLauncherContract(unittest.TestCase):
+    def test_forest_plastic_presets_preserve_material_and_default(self):
+        colors = (ROOT / "components/Colors.qml").read_text()
+        field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
+        self.assertIn('property string plasticPreset: "post-apollo-black"', field)
+        self.assertIn("Colors.forestPlastic(plasticPreset)", field)
+        for value in ("#1B0623", "#3A2146", "#60496E", "#12041A",
+                      "#30143F", "#54305F", "#80558F", "#16091F",
+                      "#19171F", "#3D3746", "#5E5867", "#070609"):
+            self.assertIn(value, colors)
+        self.assertIn('case "apollo-purple":', colors)
+        self.assertIn('case "original-crt":', colors)
+        self.assertIn("PlasticGrain {", field)
+        for name in ("cherry-editor-audio", "cherry-preference-binding", "cherry-settings"):
+            fixture = (ROOT / ".github/workflows" / (name + ".yml")).read_text()
+            self.assertIn("PlasticGrain.qml", fixture)
+            self.assertIn("PlasticGrain 1.0 PlasticGrain.qml", fixture)
+
     def test_mechanical_deck_preserves_owner_boundaries(self):
         field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
         transport = (ROOT / "components/ForestCassetteTransport.qml").read_text()

@@ -719,10 +719,9 @@ class ForestLauncherContract(unittest.TestCase):
             prompt = frame_width - side - rail_width - 12 - 4 - 46 - 7
             send = max(54, min(86, round(prompt * 0.21)))
             box = prompt - send - 6
-            mic = max(28, min(34, round(box * 0.16)))
-            # Removing the tiny dial restores prompt width even with the
-            # 46px shared SelectorSlider host reserved at the chat right.
-            local_draft = box - 11 - 6 - mic - 4 - 39 - 4
+            # Common 40px speech dial, 8px gap and 39px flower.
+            left_inset = 6 if frame_width < 800 else 11
+            local_draft = box - left_inset - 6 - 40 - 8 - 39
             self.assertGreaterEqual(local_draft, 100)
 
     def test_forest_section_dividers_use_grassy_green(self):
@@ -1107,16 +1106,17 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn('import "../components"', view)
         self.assertIn("readonly property bool voiceHostTrusted: false", view)
         self.assertIn("readonly property bool chatHostTrusted: false", view)
-        self.assertEqual(view.count("VoiceToTextButton {"), 1)
+        self.assertEqual(view.count("SelectorDial {"), 1)
+        self.assertNotIn("VoiceToTextButton {", view)
         self.assertEqual(view.count("AskSendButton {"), 1)
-        self.assertIn("id: voiceToTextButton", view)
-        # The original speaking glyph and glyph glow stay enabled. Binding
-        # the glow to ActionButton's anchored content layer avoids sampling
-        # a centered glyph whose mapped x/y can become stale on resize.
-        forest_voice = view.split("VoiceToTextButton {", 1)[1].split("\n                }", 1)[0]
-        self.assertIn("glyphGlowEnabled: true", forest_voice)
-        self.assertIn("contentGlowSource: contentItem", forest_voice)
-        self.assertNotIn("voiceGlyph:", forest_voice)
+        self.assertIn("id: speechDial", view)
+        dial = (ROOT / "components/SelectorDial.qml").read_text()
+        self.assertIn("forestSpeechFace: true", view)
+        self.assertIn("activationEnabled: false", view)
+        self.assertNotRegex(view, r"(?m)^\s*onActivationRequested\s*:")
+        self.assertIn("property bool forestSpeechFace: false", dial)
+        self.assertIn('text:"🗣︎"', dial)
+        self.assertIn("property Component centerArtwork: forestSpeechFace ? forestSpeechArtwork : null", dial)
         self.assertIn('property string voiceGlyph: "🗣︎"', voice)
         button = (ROOT / "components/ActionButton.qml").read_text()
         self.assertIn("default property alias contentData: contentHost.data", button)
@@ -1128,13 +1128,13 @@ class ForestLauncherContract(unittest.TestCase):
         inside = view.split("id: sendGate", 1)[1].split(
             "id: forestAskSendButton", 1)[0]
         self.assertIn('editorObjectName: "forestPromptInput"', inside)
-        self.assertIn("VoiceToTextButton {", inside)
+        self.assertIn("SelectorDial {", inside)
         self.assertIn("ForestModelPickerButton {", inside)
         self.assertIn("id: modelPickerButton", inside)
-        self.assertIn("anchors.right: modelPickerButton.left", inside)
+        self.assertIn("anchors.right: speechDial.left", inside)
         self.assertNotIn("ForestReasoningDial {", inside)
         self.assertNotIn("id: reasoningStepDial", inside)
-        self.assertIn("anchors.right: modelPickerButton.left", inside)
+        self.assertIn("anchors.right: speechDial.left", inside)
         self.assertIn("id: reasoningSelectorSlider", (ROOT / "widgets/ForestReasoningRail.qml").read_text())
         self.assertIn("anchors.right: reasoningRailHost.left", view)
         chassis = (ROOT / "components/PromptComposerField.qml").read_text()
@@ -1193,8 +1193,10 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("property alias editor: draftField.editor", cherry)
         self.assertIn('trailingControl:root.surface==="CHAT"?cherryModelPicker:cherryComposerMic', cherry)
         self.assertIn("Shared.SelectorDial {", cherry)
-        self.assertIn("boundedDetents:true", cherry)
-        self.assertIn('options:["TALK","NEUTRAL","MIC"]', cherry)
+        self.assertIn("forestSpeechFace:true", cherry)
+        dial = (ROOT / "components/SelectorDial.qml").read_text()
+        self.assertIn("property bool boundedDetents: forestSpeechFace", dial)
+        self.assertIn('property var options: forestSpeechFace ? ["TALK","NEUTRAL","MIC"] : []', dial)
         self.assertNotIn('objectName:"cherryComposerTalk"', cherry)
         self.assertIn("anchors.right: frame.trailingControl ? frame.trailingControl.left : parent.right", chassis)
         self.assertIn("PromptComposerField 1.0 PromptComposerField.qml", (ROOT / "components/qmldir").read_text())
@@ -1215,7 +1217,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("if (forestPromptInput)", view)
         self.assertIn("forestPromptInput.clear();", view)
         self.assertNotRegex(view, r"(?m)^\s*onAccepted\s*:")
-        self.assertIn("trailingControl: voiceToTextButton", view)
+        self.assertIn("trailingControl: modelPickerButton", view)
         row = (ROOT / "components/PromptComposerRow.qml").read_text()
         self.assertIn("PromptComposerRow {", view)
         self.assertIn("anchors.fill: promptRow.fieldGuide", view)
@@ -1227,17 +1229,20 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("anchors.fill:composerRow.fieldGuide", cherry)
         self.assertIn("anchors.right:composerRow.primaryGuide.right", cherry)
         self.assertIn("anchors.bottom:composerRow.primaryGuide.bottom", cherry)
-        self.assertIn("showInstrumentChassis:true", cherry)
-        self.assertIn("showChassisScrews:true", cherry)
+        self.assertIn("property bool showInstrumentChassis: true", dial)
+        self.assertIn("property bool showChassisScrews: true", dial)
+        self.assertIn("speechModeDial:speechDial", cherry)
+        self.assertIn("speechModeDial: speechDial", view)
+        self.assertIn("property Item speechModeDial: null", row)
         self.assertIn("interactive:visible&&!audioActive", cherry)
         self.assertIn('primaryVisible:root.surface==="CHAT"', cherry)
-        self.assertIn("anchors.right: modelPickerButton.left", view)
+        self.assertIn("anchors.right: speechDial.left", view)
         self.assertIn("anchors.right: parent.right", view)
-        self.assertIn("available: root.voiceHostTrusted && !processing", view)
+        self.assertIn("activationEnabled: false", view)
         self.assertIn("enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable", view)
         self.assertIn("root.localViewWanted && (root.localRequestState.canStop", view)
-        self.assertIn("backendReady: root.voiceHostTrusted", view)
-        self.assertIn("busy: false", view)
+        self.assertIn("interactive: root.menuOpen", view)
+        self.assertNotIn("onActivationRequested:", view)
         self.assertIn("recording: false", view)
         self.assertIn("allowSecondaryAction: false", view)
         self.assertIn('askLabel: root.fixtureOnly ? (root.fixtureDemoStreaming ? "STOP" : "TEST")', view)
@@ -1272,10 +1277,9 @@ class ForestLauncherContract(unittest.TestCase):
             row = frame_width - side - rail_width - 12 - 4 - 46 - 7
             send = max(54, min(86, round(row * 0.21)))
             box = row - send - 6
-            mic = max(28, min(34, round(box * 0.16)))
-            # Removing the tiny dial restores prompt width even with the
-            # 46px shared SelectorSlider host reserved at the chat right.
-            local_draft = box - 11 - 6 - mic - 4 - 39 - 4
+            # Common 40px speech dial, 8px gap and 39px flower.
+            left_inset = 6 if frame_width < 800 else 11
+            local_draft = box - left_inset - 6 - 40 - 8 - 39
             self.assertGreaterEqual(local_draft, 100)
 
     def test_b0_inventory_ui_is_explicit_and_fail_closed(self):
@@ -1466,7 +1470,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("color: open ? openFillColor : closedFillColor", dock)
         self.assertIn("textFormat: Text.PlainText", view)
         self.assertIn("id: modelPickerButton", view)
-        self.assertIn("anchors.right: modelPickerButton.left", view)
+        self.assertIn("anchors.right: speechDial.left", view)
         self.assertIn("onLeftClicked: root.modelPopupOpen = !root.modelPopupOpen", view)
         self.assertIn("ForestModelPickerButton {", view)
         cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
@@ -1618,7 +1622,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
             "anchors.top: chatDivider.bottom",
             "anchors.topMargin: 12",
             "anchors.bottom: promptRow.top",
-            "anchors.bottomMargin: 8",
+            "anchors.bottomMargin: Math.max(8,promptRow.speechModeTopClearance)",
             "anchors.left: parent.left",
             "anchors.right: reasoningRailHost.left",
             "anchors.rightMargin: 8",

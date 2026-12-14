@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/projects/**'
+      - 'TaskProductionProviderSmokeR3p6d.qml'
       - 'tests/tasks/**'
       - '.github/workflows/tasks-production-host-r3p5b.yml'
 permissions:
@@ -15,10 +16,11 @@ jobs:
     timeout-minutes: 8
     env:
       POST_APOLLO_R3P5B_ISOLATED_CONTAINER: '1'
+      POST_APOLLO_R3P6D_NATIVE_CI: '1'
     steps:
       - run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtqml
       - uses: actions/checkout@v4
       - run: python3 -B tests/tasks/test_task_production_host_r3p5b.py
       - run: python3 tests/tasks/test_sqlite_writer_authority_fixture.py

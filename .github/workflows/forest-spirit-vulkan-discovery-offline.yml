@@ -1,0 +1,48 @@
+name: Forest Spirit Vulkan discovery offline
+on:
+  pull_request:
+    paths:
+      - 'tests/forest/spirit_vulkan_discovery_s2.c'
+      - 'tests/forest/spirit_vulkan_discovery_fixture.c'
+      - '.github/workflows/forest-spirit-vulkan-discovery-offline.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/forest/spirit_vulkan_discovery_s2.c'
+      - 'tests/forest/spirit_vulkan_discovery_fixture.c'
+      - '.github/workflows/forest-spirit-vulkan-discovery-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build-only Vulkan headers and loader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan-dev
+      - name: Build native candidate and separately linked mock
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror tests/forest/spirit_vulkan_discovery_s2.c -lvulkan -o "$RUNNER_TEMP/spirit-vk-native"
+          cc -std=c11 -Wall -Wextra -Werror tests/forest/spirit_vulkan_discovery_s2.c tests/forest/spirit_vulkan_discovery_fixture.c -o "$RUNNER_TEMP/spirit-vk-fixture"
+      - name: Run mock only (never execute native candidate)
+        run: |
+          probe="$RUNNER_TEMP/spirit-vk-fixture"
+          test "$(SPIRIT_VK_FIXTURE=ok "$probe" 128)" = SPIRIT_VULKAN_SELECTED_DEVICE_OBSERVED
+          for case in create-failure zero multiple incomplete changed old-api foreign-vendor software many-extensions duplicate extension-incomplete missing-extension wrong-driver no-render wrong-major wrong-minor changed-properties; do
+            rc=0
+            result="$(SPIRIT_VK_FIXTURE="$case" "$probe" 128)" || rc=$?
+            test "$rc" = 2
+            test "$result" = SPIRIT_VULKAN_DISCOVERY_HOLD
+            echo "PASS $case"
+          done
+          for minor in 127 256 0128 12a 129; do
+            rc=0
+            result="$(SPIRIT_VK_FIXTURE=ok "$probe" "$minor")" || rc=$?
+            test "$rc" = 2
+            test "$result" = SPIRIT_VULKAN_DISCOVERY_HOLD
+          done

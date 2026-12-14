@@ -1092,7 +1092,7 @@ PanelWindow {
                 anchors.rightMargin: VisualLanguage.forestCoffeeComposerGap
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: VisualLanguage.forestComposerBottomGap
-                height: sendGate.mechanicalDeck ? sendGate.deckHeight + Math.max(40, Math.min(Math.max(40, root.frameHeight * 0.32), forestPromptInput.implicitHeight + 8)) : VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
+                height: sendGate.mechanicalDeck ? sendGate.deckTopHeight + sendGate.deckHeight + Math.max(40, Math.min(Math.max(40, root.frameHeight * 0.32), forestPromptInput.implicitHeight + 8)) : VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
                 speechModeDial: sendGate.speechDial
                 speechModeField: sendGate
 
@@ -1101,6 +1101,8 @@ PanelWindow {
                 ForestPromptComposerField {
                     id: sendGate
                     anchors.fill: promptRow.fieldGuide
+                    mechanicalDeck: chatMode && promptRow.width - promptRow.primaryWidth >= 300
+                    deckRightInset: promptRow.primaryWidth
                     enabled: root.menuOpen
                     attachmentShown: root.frameWidth >= 800
                     attachmentAvailable: false

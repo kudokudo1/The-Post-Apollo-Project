@@ -6,6 +6,7 @@ GohuText 1.0 GohuText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
 PromptTextEditor 1.0 PromptTextEditor.qml
 PromptComposerField 1.0 PromptComposerField.qml
+ForestPromptComposerField 1.0 ForestPromptComposerField.qml
 PromptComposerRow 1.0 PromptComposerRow.qml
 PromptAttachmentList 1.0 PromptAttachmentList.qml
 PromptAttachmentIngress 1.0 PromptAttachmentIngress.qml

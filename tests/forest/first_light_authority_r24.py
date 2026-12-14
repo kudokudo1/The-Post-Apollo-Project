@@ -23,6 +23,7 @@ from h14d_runtime_gate_r13 import GatedOriginal
 REPOSITORY = "kudokudo1/The-Post-Apollo-Project"
 OPERATOR = "kudokudo1"
 DISPOSITION = "ONE_FIXED_PUBLIC_NATIVE_FIRST_LIGHT"
+REVIEWED_BRANCH_PREFIX = "forest/first-light-reviewed/"
 _SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
 _NAME = "forest-first-light-disposition"
 _KEYS = {"token","reviewed_sha","run_id","repository","actor","disposition","request_sha256"}
@@ -32,6 +33,14 @@ def _digest():
     return prepare_chat_request(model=MODEL,
         messages=[{"role":"user","content":PROMPT}], endpoint=ENDPOINT,
         num_ctx=NUM_CTX, max_predict=MAX_PREDICT).body_sha256
+
+
+def reviewed_ref(reviewed_sha):
+    """Exact self-identifying snapshot branch, not a permission token."""
+    require(type(reviewed_sha) is str
+            and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha),
+            "R24_DISPATCH_IDENTITY")
+    return "refs/heads/" + REVIEWED_BRANCH_PREFIX + reviewed_sha
 
 
 def validate_dispatch(event, *, reviewed_sha, run_id, actor, triggering_actor):
@@ -45,7 +54,8 @@ def validate_dispatch(event, *, reviewed_sha, run_id, actor, triggering_actor):
     require(type(repository) is dict and repository.get("full_name") == REPOSITORY
             and repository.get("private") is False
             and type(sender) is dict and sender.get("login") == OPERATOR
-            and event.get("ref") in ("main", "refs/heads/main")
+            and event.get("ref") in (reviewed_ref(reviewed_sha),
+                                     REVIEWED_BRANCH_PREFIX + reviewed_sha)
             and type(inputs) is dict and inputs == {
                 "reviewed_sha": reviewed_sha, "disposition": DISPOSITION},
             "R24_DISPATCH_EVENT")

@@ -212,7 +212,17 @@ class SharedResourceCustody:
     This may underutilize capacity; never infer reclaim from residency.
     H1's existing explicit-form/interactive limits remain unchanged.
     """
-    def __init__(self):
+    def __init__(self, *, selected_device=None):
+        # Optional selected-device pool for the mixed-placement reference.
+        # Old unbound fixture callers are not native accelerator custody.
+        if selected_device is not None:
+            from heart_drm_client_h4b import _validate_device_snapshot
+            from cgroup_observation_i5 import CgroupRefusal
+            try:
+                _validate_device_snapshot(selected_device)
+            except CgroupRefusal:
+                raise CustodyRefusal("INVALID_SELECTED_DEVICE") from None
+        self._selected_device = selected_device
         self._lock = threading.Lock()
         self._active = {}
         self._operations = set()
@@ -284,6 +294,14 @@ class SharedResourceCustody:
                     clock != self._clock_domain or pool.source != self._source
                     or window[0] <= self._last_ns):
                 raise CustodyRefusal("CUSTODY_CLOCK_HOLD")
+            if self._selected_device is not None:
+                device = self._selected_device
+                # Capacity is caller-supplied and may be smaller after
+                # reserves; it cannot exceed total selected VRAM.
+                if (pool.accelerator_memory_mib is None
+                        or pool.accelerator_memory_mib * 1048576 > device.total_bytes
+                        or device.ended_ns > window[0]):
+                    raise CustodyRefusal("SELECTED_DEVICE_CAPACITY_HOLD")
             try:
                 decisions, _ = plan_shared_capacity(
                     tuple((c.request, c.requirement, c.budget) for _, _, c in records.values()),
@@ -333,7 +351,42 @@ class SharedResourceCustody:
                 self._last_ns = observed_ns
             return result
 
-    def account_release_reference(self, observation, *, now_ns):
+    def _check_accelerator_retirement(self, observation, evidence):
+        # Consume S4's original-attempt-bound S3 observation as a
+        # reference, never authenticate a supervisor by dictionary shape.
+        # No import from qualification/test modules into Heart runtime.
+        device = self._selected_device
+        if type(evidence) is not dict:
+            return False
+        identity = (device.boot, device.device, 226, device.render_minor)
+        if (evidence.get("status") != "ORIGINAL_PROCESS_RETIREMENT_OBSERVED"
+                or type(evidence.get("attempt")) is not AttemptRef
+                or evidence["attempt"] != observation.attempt
+                or evidence.get("selected_device_identity") != identity
+                or type(evidence.get("original_child_exit")) is not int
+                or evidence.get("physical_vram_release_verified") is not False
+                or evidence.get("accelerator_commitment_release_permitted") is not False
+                or evidence.get("permission_granted") is not False):
+            return False
+        start = evidence.get("observed_start_ns")
+        end = evidence.get("observed_end_ns")
+        total = evidence.get("device_total_vram_bytes")
+        used = evidence.get("device_used_vram_sampled_max_bytes")
+        scope = evidence.get("original_scope_identity")
+        if (type(scope) is not tuple or len(scope) != 5
+                or type(scope[4]) is not int
+                or any(type(v) is not int for v in (start, end, total, used))
+                or not device.ended_ns <= scope[4] <= start < end < observation.observed_ns
+                or end - start > 1_000_000_000
+                or observation.observed_ns - end > MAX_AGE_NS
+                or total != device.total_bytes or not 0 <= used <= total):
+            return False
+        available = observation.availability.accelerator_memory_mib
+        # Fresh capacity remains independent; a terminal observation
+        # does not make the original VRAM budget available again.
+        return type(available) is int and available * 1048576 <= total - used
+
+    def account_release_reference(self, observation, *, now_ns, accelerator_retirement=None):
         if type(observation) is not ReleaseReference:
             raise CustodyRefusal("INVALID_RELEASE_REFERENCE")
         try:
@@ -344,6 +397,12 @@ class SharedResourceCustody:
             slot = self._slot(observation.attempt)
             if observation.observed_ns <= self._last_ns:
                 return "RELEASE_CLOCK_HOLD"
+            need = self._active[observation.attempt.operation_id][2]
+            if self._selected_device is not None and need.accelerator_memory_mib > 0:
+                if not self._check_accelerator_retirement(observation, accelerator_retirement):
+                    return "ACCELERATOR_RETIREMENT_HOLD"
+            elif accelerator_retirement is not None:
+                return "UNBOUND_ACCELERATOR_RETIREMENT_HOLD"
             result = slot.account_release_reference(observation, now_ns=now_ns)
             if result == "REFERENCE_RELEASED":
                 del self._active[observation.attempt.operation_id]
@@ -356,6 +415,10 @@ class SharedResourceCustody:
             return {
                 "schema": "post-apollo.forest.heart-shared-custody.h2",
                 "active_reference_count": len(self._active),
+                "selected_device_pool_reference": self._selected_device is not None,
+                "accelerator_retirement_required_count": sum(
+                    self._selected_device is not None and need.accelerator_memory_mib > 0
+                    for _, _, need in self._active.values()),
                 "unknown_reference_count": sum(
                     slot.status()["status"] == "UNKNOWN_HOLD"
                     for _, slot, _ in self._active.values()),

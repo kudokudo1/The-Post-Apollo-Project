@@ -137,13 +137,18 @@ def prepare_payload_root(base):
                          fedora=False)
 
 
-def prepare_fedora_payload_root(base):
-    """Explicit Fedora 44 candidate; no local launch or native authority."""
+def require_fedora_runtime():
+    """Check the exact local candidate before any staging writes."""
     require(sys.platform == "linux" and os.uname().machine == "x86_64"
             and sys.version_info[:2] == (3, 14), "R34_FEDORA_RUNTIME")
     release = platform.freedesktop_os_release()
     require(release.get("ID") == "fedora" and release.get("VERSION_ID") == "44",
             "R34_FEDORA_RELEASE")
+
+
+def prepare_fedora_payload_root(base):
+    """Explicit Fedora 44 candidate; no local launch or native authority."""
+    require_fedora_runtime()
     return _prepare_root(base, library_tree=FEDORA_LIBRARY_TREE,
                          python_tree=FEDORA_PYTHON_TREE,
                          libraries=FEDORA_LIBRARIES, fedora=True)

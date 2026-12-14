@@ -29,6 +29,9 @@ on:
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_fedora_root_r34.py'
+      - 'tests/forest/test_first_light_local_seal_r36.py'
+      - 'tests/forest/first_light_installed_runtime_r35.py'
+      - 'tests/forest/first_light_local_artifact_r33.py'
       - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -65,6 +68,9 @@ on:
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
       - 'tests/forest/test_first_light_fedora_root_r34.py'
+      - 'tests/forest/test_first_light_local_seal_r36.py'
+      - 'tests/forest/first_light_installed_runtime_r35.py'
+      - 'tests/forest/first_light_local_artifact_r33.py'
       - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -174,3 +180,7 @@ jobs:
           docker run --rm --network none -v "$PWD:/source:ro" \
             forest-r34-fedora-fixture /usr/bin/python3 -B -m unittest discover \
             -s /source/tests/forest -p test_first_light_fedora_root_r34.py -v
+
+          docker run --rm --network none -v "$PWD:/source:ro" \
+            forest-r34-fedora-fixture /usr/bin/python3 -B -m unittest discover \
+            -s /source/tests/forest -p test_first_light_local_seal_r36.py -v

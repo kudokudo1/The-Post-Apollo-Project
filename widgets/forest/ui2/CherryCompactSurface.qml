@@ -634,6 +634,7 @@ Item {
                 }
             }
             Item {
+                id:chatHeaderDividerHost
                 Layout.fillWidth:true
                 Layout.preferredHeight:1
                 visible:root.surface==="CHAT"
@@ -768,7 +769,7 @@ Item {
                         boundedDetents:true
                         showInstrumentChassis:true
                         showChassisScrews:true
-                        chassisClearance:6
+                        chassisClearance:3
                         arcStartAngle:-150
                         arcSweepAngle:120
                         options:["TALK","NEUTRAL","MIC"]
@@ -833,20 +834,20 @@ Item {
                             Item {
                                 Rectangle {
                                     anchors.centerIn:parent
-                                    width:52;height:52;radius:26
+                                    width:36;height:36;radius:18
                                     color:"#19171F"
                                     border.color:"#49414F"
                                 }
                                 Row {
                                     visible:speechDial.currentIndex===0
                                     anchors.centerIn:parent
-                                    height:30;spacing:3
+                                    height:26;spacing:2
                                     Repeater {
-                                        model:[10,22,30,18,10]
+                                        model:[9,19,26,16,9]
                                         Rectangle {
                                             required property int modelData
                                             width:4;height:modelData
-                                            y:(30-height)/2;radius:2
+                                            y:(26-height)/2;radius:2
                                             color:Shared.Colors.cyan
                                         }
                                     }
@@ -856,7 +857,7 @@ Item {
                                     anchors.centerIn:parent
                                     text:"🗣︎"
                                     textFormat:Text.PlainText
-                                    font.pixelSize:44
+                                    font.pixelSize:34
                                     color:Shared.Colors.omnitrix
                                 }
                                 Rectangle {
@@ -1053,17 +1054,23 @@ Item {
             }
         }
         Item {
-            id:coffeeRailHost
-            objectName:"cherryRightCoffeeRailHost"
+            id:coffeeRailColumn
+            objectName:"cherryRightCoffeeRailColumn"
             Layout.preferredWidth:46
             Layout.minimumWidth:46
             Layout.maximumWidth:46
             Layout.leftMargin:root.coffeeLeftGap
             Layout.rightMargin:root.coffeeRightGap
-            Layout.topMargin:root.surface==="CHAT"?50:0
-            Layout.bottomMargin:root.chatBottomGap
             Layout.fillHeight:true
             visible:root.surface==="CHAT"
+            Item {
+                id:coffeeRailHost
+                objectName:"cherryRightCoffeeRailHost"
+                anchors.left:parent.left
+                anchors.right:parent.right
+                y:Math.max(0,contentColumn.y+chatHeaderDividerHost.y+chatHeaderDividerHost.height+7-parent.y)
+                height:Math.max(0,contentColumn.y+composerRow.y+composerRow.height-parent.y-y)
+            }
         }
     }
     // Overlay stays in the existing CHAT workspace, above the composer.

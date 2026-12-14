@@ -15,7 +15,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from first_light_authority_r24 import (validate_dispatch, new_disposition,
-    require_spirit_observers)
+    require_spirit_observers, reviewed_ref)
 from first_light_coordinator_r21 import (prepare_coordinator, _invoke_original_unit,
     HOST_KEYS)
 from first_light_hosted_r15 import require
@@ -29,7 +29,7 @@ def run(argv):
     require(Path(__file__).resolve() == workspace /
             "tests/forest/first_light_dispatch_r24.py"
             and os.environ.get("GITHUB_SHA") == sha
-            and os.environ.get("GITHUB_REF") == "refs/heads/main"
+            and os.environ.get("GITHUB_REF") == reviewed_ref(sha)
             and os.environ.get("GITHUB_RUN_ID") == run_id
             and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
             and os.environ.get("GITHUB_RUN_ATTEMPT") == "1",

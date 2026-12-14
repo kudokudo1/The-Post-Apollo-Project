@@ -10,6 +10,23 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ForestLauncherContract(unittest.TestCase):
+    def test_mechanical_deck_preserves_owner_boundaries(self):
+        field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
+        transport = (ROOT / "components/ForestCassetteTransport.qml").read_text()
+        artwork = (ROOT / "components/ForestCassetteArtwork.qml").read_text()
+        manifest = (ROOT / "components/qmldir").read_text()
+        for name in ("ForestCassetteTransport", "ForestCassetteArtwork"):
+            self.assertIn(f"{name} 1.0 {name}.qml", manifest)
+        self.assertIn("bottomInset: mechanicalDeck ? deckHeight + 4 : verticalInset", field)
+        self.assertIn("onActivationRequested: field.speechActivated()", field)
+        self.assertIn("if (!dial.interactive || dial.speechCaptureActive) return;", field)
+        self.assertIn("transport.visible && s && s.activationEnabled", transport)
+        self.assertIn("onCanceled:", transport)
+        self.assertIn("running: tape.visible && tape.captureActive", artwork)
+        for source in (transport, artwork):
+            self.assertNotIn("Process {", source)
+            self.assertNotIn("Quickshell.execDetached", source)
+
     def test_shared_workspace_footer_and_geometry(self):
         forest = (ROOT / "widgets/ForestW.qml").read_text()
         mini = (ROOT / "modules/HyperVoice.qml").read_text()
@@ -23,12 +40,12 @@ class ForestLauncherContract(unittest.TestCase):
             self.assertIn("VisualLanguage." + metric, forest)
             self.assertIn("Shared.VisualLanguage." + metric, cherry)
         composer_row = (ROOT / "components/PromptComposerRow.qml").read_text()
-        self.assertIn("height: VisualLanguage.forestPrimaryActionHeight", composer_row)
+        self.assertIn("height: row.mechanicalDeck ? row.speechModeField.deckHeight : VisualLanguage.forestPrimaryActionHeight", composer_row)
         field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
         self.assertIn("forestComposerActionGap: 6", grammar)
         self.assertIn("forestSpeechDialGap: forestComposerActionGap", grammar)
         self.assertIn("anchors.rightMargin: VisualLanguage.forestSpeechDialGap", field)
-        self.assertIn("anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0", composer_row)
+        self.assertIn("anchors.rightMargin: row.primaryVisible && !row.mechanicalDeck ? VisualLanguage.forestComposerActionGap : 0", composer_row)
         for edge in ("Left", "Right"):
             self.assertIn('objectName: "forestSpeechDial' + edge + 'Divider"', field)
         self.assertEqual(field.count("width: field.border.width"), 2)
@@ -1161,7 +1178,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("anchors.right: dial.left", shared_composer)
         self.assertNotIn("ForestReasoningDial {", inside)
         self.assertNotIn("id: reasoningStepDial", inside)
-        self.assertIn("trailingControl: chatMode ? modelButton : alternateTrailingControl", shared_composer)
+        self.assertIn("trailingControl: mechanicalDeck ? null : chatMode ? modelButton : alternateTrailingControl", shared_composer)
         self.assertIn("id: reasoningSelectorSlider", (ROOT / "widgets/ForestReasoningRail.qml").read_text())
         self.assertIn("anchors.right: reasoningRailHost.left", view)
         chassis = (ROOT / "components/PromptComposerField.qml").read_text()
@@ -1231,7 +1248,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("PromptTextEditor 1.0 PromptTextEditor.qml",
                       (ROOT / "components/qmldir").read_text())
         self.assertIn("height: viewport.height", chassis)
-        self.assertIn("height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)", view)
+        self.assertIn("height: sendGate.mechanicalDeck ? sendGate.deckHeight + Math.max(40, Math.min(Math.max(40, root.frameHeight * 0.32), forestPromptInput.implicitHeight + 8)) : VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)", view)
         cursor = (ROOT / "components/AnimatedTextCursor.qml").read_text()
         self.assertIn("property bool multiline: false", cursor)
         self.assertIn("cursor.multiline ? cursor.input.cursorRectangle.y : 3", cursor)
@@ -1245,18 +1262,18 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("if (forestPromptInput)", view)
         self.assertIn("forestPromptInput.clear();", view)
         self.assertNotRegex(view, r"(?m)^\s*onAccepted\s*:")
-        self.assertIn("trailingControl: chatMode ? modelButton : alternateTrailingControl", shared_composer)
+        self.assertIn("trailingControl: mechanicalDeck ? null : chatMode ? modelButton : alternateTrailingControl", shared_composer)
         row = (ROOT / "components/PromptComposerRow.qml").read_text()
         self.assertIn("PromptComposerRow {", view)
         self.assertIn("anchors.fill: promptRow.fieldGuide", view)
         self.assertIn("anchors.fill: promptRow.primaryGuide", view)
         self.assertIn("anchors.right: primaryGuide.left", row)
-        self.assertIn("anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0", row)
+        self.assertIn("anchors.rightMargin: row.primaryVisible && !row.mechanicalDeck ? VisualLanguage.forestComposerActionGap : 0", row)
         self.assertIn("Math.max(54, Math.min(86, Math.round(width * 0.21)))", row)
         self.assertIn("Shared.PromptComposerRow {", cherry)
         self.assertIn("anchors.fill:composerRow.fieldGuide", cherry)
         self.assertIn("anchors.fill:composerRow.primaryGuide", cherry)
-        self.assertIn("height: VisualLanguage.forestPrimaryActionHeight", row)
+        self.assertIn("height: row.mechanicalDeck ? row.speechModeField.deckHeight : VisualLanguage.forestPrimaryActionHeight", row)
         self.assertIn("property bool showInstrumentChassis: true", dial)
         self.assertIn("property bool showChassisScrews: true", dial)
         self.assertIn("speechModeDial:draftField.speechDial", cherry)

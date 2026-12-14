@@ -90,6 +90,7 @@ class ResourceCustody:
         self._clock_domain = None
         self._last_ns = None
         self._terminal_ns = None
+        self._claimed_ns = None
         self._availability_source = None
         self._operations = set()
         self._attempts = set()
@@ -124,6 +125,7 @@ class ResourceCustody:
             self._active = attempt
             self._clock_domain = current.clock_domain
             self._last_ns = now_ns
+            self._claimed_ns = now_ns
             self._availability_source = current.availability.source
             self._state = "REFERENCE_HELD"
             return "REFERENCE_HELD"
@@ -182,6 +184,7 @@ class ResourceCustody:
             self._active = None
             self._last_ns = now_ns
             self._terminal_ns = None
+            self._claimed_ns = None
             self._availability_source = None
             self._state = "IDLE"
             return "REFERENCE_RELEASED"
@@ -351,7 +354,7 @@ class SharedResourceCustody:
                 self._last_ns = observed_ns
             return result
 
-    def _check_accelerator_retirement(self, observation, evidence):
+    def _check_accelerator_retirement(self, observation, evidence, claimed_ns):
         # Consume S4's original-attempt-bound S3 observation as a
         # reference, never authenticate a supervisor by dictionary shape.
         # No import from qualification/test modules into Heart runtime.
@@ -376,7 +379,7 @@ class SharedResourceCustody:
         if (type(scope) is not tuple or len(scope) != 5
                 or type(scope[4]) is not int
                 or any(type(v) is not int for v in (start, end, total, used))
-                or not device.ended_ns <= scope[4] <= start < end < observation.observed_ns
+                or not device.ended_ns <= claimed_ns <= scope[4] <= start < end < observation.observed_ns
                 or end - start > 1_000_000_000
                 or observation.observed_ns - end > MAX_AGE_NS
                 or total != device.total_bytes or not 0 <= used <= total):
@@ -399,7 +402,8 @@ class SharedResourceCustody:
                 return "RELEASE_CLOCK_HOLD"
             need = self._active[observation.attempt.operation_id][2]
             if self._selected_device is not None and need.accelerator_memory_mib > 0:
-                if not self._check_accelerator_retirement(observation, accelerator_retirement):
+                if not self._check_accelerator_retirement(observation, accelerator_retirement,
+                                                          slot._claimed_ns):
                     return "ACCELERATOR_RETIREMENT_HOLD"
             elif accelerator_retirement is not None:
                 return "UNBOUND_ACCELERATOR_RETIREMENT_HOLD"

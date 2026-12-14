@@ -1,0 +1,21 @@
+name: TASKS R3m.4a interrupted write inspection
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-interrupted-write-review-r3m4a.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_interrupted_write_review_r3m4a.py
+      - run: python3 tests/tasks/test_task_hierarchy_backup_r3n1.py
+      - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

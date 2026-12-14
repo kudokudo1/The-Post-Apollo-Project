@@ -121,7 +121,42 @@ class InstalledHost(unittest.TestCase):
             activation=prepared["proposal"]
             self.assertEqual(activation,{"format":"post-apollo-tasks-activation-v1","uid":UID,"dataDir":str(data),
                         "generation":1,"releaseDigest":sha(policy.read_bytes()),"sourceDigest":sha(raw),"origin":origin})
-            activation_path.write_bytes(encode(activation));activation_path.chmod(0o644)
+            # Copy exact proposal into an administrator-controlled staging
+            # location. Actual activation is separate from migration.
+            proposal=ADMIN/"reviewed-proposal.json"
+            proposal.write_bytes(encode(activation));proposal.chmod(0o600)
+            proposal_digest=sha(proposal.read_bytes())
+            def authorize(expected=proposal_digest,source=proposal):
+                return deploy("--activate-initial",source,expected)
+            self.assertNotEqual(authorize("0"*64).returncode,0)
+            self.assertFalse(activation_path.exists())
+            proposal.chmod(0o666)
+            self.assertNotEqual(authorize().returncode,0)
+            proposal.chmod(0o600)
+            for patch in ({"uid":0},{"uid":True},{"generation":2},{"dataDir":"/tmp/../var"},
+                          {"origin":dict(origin,revision=1)},{"releaseDigest":"0"*64}):
+                proposal.write_bytes(encode(dict(activation,**patch)))
+                self.assertNotEqual(authorize(sha(proposal.read_bytes())).returncode,0)
+                self.assertFalse(activation_path.exists())
+            proposal.write_bytes(encode(activation))
+            target=RELEASE/"services/hub/ApolloHubTodoPolicy.js"
+            saved=target.read_bytes();target.write_bytes(saved+b"\\n")
+            self.assertNotEqual(authorize().returncode,0)
+            self.assertFalse(activation_path.exists())
+            target.write_bytes(saved)
+            published=authorize()
+            self.assertEqual(published.returncode,0,published.stderr)
+            receipt=json.loads(published.stdout)
+            self.assertEqual(receipt["activationDigest"],proposal_digest)
+            self.assertTrue(receipt["activationPublished"])
+            self.assertFalse(receipt["writerStarted"])
+            self.assertFalse(receipt["startupSelected"])
+            self.assertEqual(activation_path.read_bytes(),proposal.read_bytes())
+            self.assertEqual(activation_path.stat().st_uid,0)
+            self.assertFalse(activation_path.stat().st_mode&0o022)
+            self.assertNotEqual(authorize().returncode,0)
+            self.assertEqual(sha(activation_path.read_bytes()),proposal_digest)
+            self.assertFalse((candidate/"writer-owner.sqlite").exists())
             refused({"confirmed":False,"identity":origin})
             target=RELEASE/"services/hub/ApolloHubTodoPolicy.js"
             saved=target.read_bytes();target.write_bytes(saved+b"\n");refused();target.write_bytes(saved)
@@ -186,6 +221,7 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(read_independent(),observed)
             self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
+            print("R3P6A_ACTIVATION_PASS: exact administrator review, release revalidation, exclusive publication, no writer launch")
             print("R3P5C_DEPLOYMENT_PASS: reviewed bundle, exclusive installed release, offline preparation, separate activation")
             print("R3P5B_INSTALLED_HOST_PASS: actual unprivileged pinned host, all local routes, lock, exact restart, no fallback")
 if __name__=="__main__":unittest.main(verbosity=2)

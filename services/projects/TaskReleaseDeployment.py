@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Initial TASKS release packaging and administrator-reviewed installation.
 
-No source data, activation record, automatic privilege escalation, update,
-replacement or removal. Execute the administrator installer only from an
+No source data, automatic privilege escalation, update, replacement or
+removal. Activation publication is an independent administrator action. Execute the administrator installer only from an
 independently reviewed, administrator-controlled copy of this script.
 """
 import hashlib
@@ -142,11 +142,81 @@ def install(source,expected):
     return {"generation":m["generation"],"releaseDigest":expected,"files":len(captured),
             "installed":True,"activated":False}
 
+def activate_initial(source,expected):
+    """Publish exact separately reviewed proposal; never inspect user data as root.
+
+    This is only the administrative authorization boundary. The unprivileged
+    host independently validates the frozen source, migration and reviewed
+    working database before allowing a session. No writer is launched here.
+    """
+    require(os.geteuid()==0 and os.getuid()==0,"ADMINISTRATOR_REQUIRED")
+    require(type(expected) is str and SHA.fullmatch(expected) is not None,"REVIEWED_DIGEST_REQUIRED")
+    require(source.is_absolute(),"EXPLICIT_PROPOSAL_REQUIRED")
+    secure_root_directory(source.parent)
+    meta=source.lstat()
+    require(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and not meta.st_mode&0o022
+            and meta.st_nlink==1,"UNTRUSTED_PROPOSAL")
+    raw=capture(source,1024*1024)
+    require(digest(raw)==expected,"UNREVIEWED_ACTIVATION")
+    record=json.loads(raw,object_pairs_hook=unique)
+    require(type(record) is dict and set(record)=={"format","uid","dataDir","generation","releaseDigest","sourceDigest","origin"}
+            and record["format"]=="post-apollo-tasks-activation-v1"
+            and type(record["uid"]) is int and 0<record["uid"]<4294967295
+            and type(record["generation"]) is int and 1<=record["generation"]<=1000000000
+            and all(type(record[k]) is str and SHA.fullmatch(record[k]) is not None
+                    for k in ("releaseDigest","sourceDigest")),"INVALID_ACTIVATION_PROPOSAL")
+    data=record["dataDir"]
+    require(type(data) is str and data.startswith("/") and not data.startswith("//")
+            and len(data)<=4096 and not any(ord(c)<32 or ord(c)==127 for c in data)
+            and str(Path(data))==data and ".." not in Path(data).parts and data!="/",
+            "INVALID_DATA_DIRECTORY")
+    origin=record["origin"]
+    require(type(origin) is dict and set(origin)=={"revision","digest","historyDigest"}
+            and type(origin["revision"]) is int and origin["revision"]==0
+            and all(type(origin[k]) is str and SHA.fullmatch(origin[k]) is not None
+                    for k in ("digest","historyDigest")),"INVALID_MIGRATION_ORIGIN")
+    secure_root_directory(POLICY.parent)
+    secure_root_directory(RELEASE)
+    def pinned(path,limit=MAX_FILE):
+        secure_root_directory(path.parent)
+        s=path.lstat()
+        require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022
+                and s.st_nlink==1,"UNTRUSTED_INSTALLED_FILE")
+        return capture(path,limit)
+    manifest_raw=pinned(POLICY,1024*1024)
+    require(digest(manifest_raw)==record["releaseDigest"],"ACTIVATION_RELEASE_CHANGED")
+    m=json.loads(manifest_raw,object_pairs_hook=unique)
+    require(type(m) is dict and set(m)=={"format","generation","python","node","files"}
+            and m["format"]=="post-apollo-tasks-release-v1" and m["generation"]==record["generation"]
+            and type(m["files"]) is dict and set(m["files"])==set(FILES),"INVALID_RELEASE_MANIFEST")
+    python,node=runtime_pins()
+    require(m["python"]==python and m["node"]==node,"RUNTIME_PIN_CHANGED")
+    actual={}
+    for folder,dirs,names in os.walk(RELEASE,followlinks=False):
+        parent=Path(folder)
+        secure_root_directory(parent)
+        for name in dirs:secure_root_directory(parent/name)
+        for name in names:
+            file=parent/name;relative=file.relative_to(RELEASE).as_posix()
+            require(relative in m["files"],"UNPINNED_RELEASE_FILE")
+            actual[relative]=digest(pinned(file))
+    require(actual==m["files"],"INSTALLED_RELEASE_CHANGED")
+    target=POLICY.parent/("tasks-activation-"+str(record["uid"])+".json")
+    require(not target.exists() and not target.is_symlink(),"EXISTING_ACTIVATION_REFUSED")
+    # Only root-owned files are created. Exclusive publication never replaces
+    # an existing record. A partial publication fails closed at the host.
+    create_file(target,raw,0o644)
+    return {"activationDigest":expected,"releaseDigest":record["releaseDigest"],
+            "uid":record["uid"],"activationPublished":True,
+            "writerStarted":False,"startupSelected":False}
+
 def main():
     require(sys.flags.isolated and sys.dont_write_bytecode,"ISOLATED_PYTHON_REQUIRED")
-    require(len(sys.argv)==4 and sys.argv[1] in ("--bundle","--install"),"EXPLICIT_ACTION_REQUIRED")
-    os.umask(0o022 if sys.argv[1]=="--install" else 0o077)
-    result=bundle(Path(sys.argv[2]),int(sys.argv[3])) if sys.argv[1]=="--bundle" else install(Path(sys.argv[2]),sys.argv[3])
+    require(len(sys.argv)==4 and sys.argv[1] in ("--bundle","--install","--activate-initial"),"EXPLICIT_ACTION_REQUIRED")
+    os.umask(0o022 if sys.argv[1] in ("--install","--activate-initial") else 0o077)
+    if sys.argv[1]=="--bundle":result=bundle(Path(sys.argv[2]),int(sys.argv[3]))
+    elif sys.argv[1]=="--install":result=install(Path(sys.argv[2]),sys.argv[3])
+    else:result=activate_initial(Path(sys.argv[2]),sys.argv[3])
     print(json.dumps(result,sort_keys=True),flush=True)
 
 if __name__=="__main__":

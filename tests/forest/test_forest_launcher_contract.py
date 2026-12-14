@@ -505,8 +505,10 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("property color openGlowColor: Colors.magenta", dock)
         # Role labels use the identical idle corner accent and resolve to
         # solid foreground ink in hover/open, without changing button fill.
+        # Cut at the label's own 12-space closing brace; 80e82c23 nested a
+        # Scale transform whose 16-space brace ended the old split early.
         role_block = view.split("id: treeRole", 1)[1].split(
-            "        }", 1)[0]
+            "\n            }\n", 1)[0]
         self.assertIn("text: modelData.role", role_block)
         self.assertIn("baseColor: treeRow.foregroundColor", role_block)
         self.assertIn("accentColor: treeRow.energized", role_block)
@@ -516,6 +518,10 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("pixelSize: nav.narrowIdentity ? 8 : 9", role_block)
         self.assertIn("bold: false", role_block)
         self.assertIn("height: 12", role_block)
+        # Narrow identity squeezes the role label to fit, intentionally.
+        self.assertIn("transform: Scale {", role_block)
+        self.assertIn("xScale: nav.narrowIdentity ? Math.min(1,treeRole.availableWidth/treeRole.width) : 1",
+                      role_block)
 
         # Both the button-name and the chat title use the measured GohuFont
         # glyph gradient, while the selected button still uses solid magenta.
@@ -1107,7 +1113,27 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("readonly property color promptBorderColor:", chassis)
         self.assertIn("editor.activeFocus ? Colors.magenta", chassis)
         self.assertIn(": promptHover.hovered ? Colors.orange : Colors.cyan", chassis)
-        self.assertIn("border.width: editor.activeFocus ? 2 : 1", chassis)
+        # #3858 added an opt-in flat mode; bordered behavior is unchanged.
+        self.assertIn("border.width: flatPresentation ? 0 : editor.activeFocus ? 2 : 1", chassis)
+        self.assertIn("property bool flatPresentation: false", chassis)
+        # Every composer mount stays bordered: Forest leaves the default and
+        # Cherry's composer opts out explicitly. The flat Cherry workspace
+        # flattens only its conversation feed (client -> panel -> feed).
+        forest_view = (ROOT / "widgets/ForestW.qml").read_text()
+        cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
+        self.assertIn("PromptComposerField {", forest_view)
+        self.assertNotIn("flatPresentation", forest_view)
+        cherry_composer = cherry.split("Shared.PromptComposerField {", 1)[1].split("\n                }\n", 1)[0]
+        self.assertIn('objectName:"cherryComposerField"', cherry_composer)
+        self.assertIn("flatPresentation:false", cherry_composer)
+        flat_client = cherry.split("SharedConversationClient {", 1)[1].split("\n            }\n", 1)[0]
+        self.assertIn('objectName:"cherryFlatConversation"', flat_client)
+        self.assertIn("flatPresentation:true", flat_client)
+        client = (ROOT / "widgets/forest/ui2/SharedConversationClient.qml").read_text()
+        self.assertIn("property bool flatPresentation:false", client)
+        self.assertIn("flatPresentation:root.flatPresentation", client)
+        panel = (ROOT / "components/ForestConversationPanel.qml").read_text()
+        self.assertIn("property alias flatPresentation: localFeed.flatPresentation", panel)
         self.assertIn("border.color: promptBorderColor", chassis)
         self.assertIn("HoverHandler {", chassis)
         self.assertIn("id: promptHover", chassis)

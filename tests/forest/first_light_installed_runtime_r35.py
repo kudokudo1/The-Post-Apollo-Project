@@ -3,8 +3,10 @@
 Data-only staging; no execution, systemd, network, downloads or authority.
 The caller retains the trusted /usr/local directory and exact selected model
 store FDs and exclusive staging custody. Only bin/ollama and lib/ollama are
-read from the runtime source. Verify the same complete normalized release
-inventory as R12, not only the server executable. No fallback or adoption.
+read from the runtime source. Verify the same complete normalized base
+release inventory as R12, not only the server executable. The separate
+ROCm 7.2 add-on is not part of this fixed CPU-only payload. Never read or
+copy its contents; no accelerator admission, fallback or adoption.
 """
 import hashlib
 import json
@@ -16,6 +18,12 @@ import stat
 import first_light_stage1 as stage
 import first_light_materialize_r12 as r12
 import first_light_local_artifact_r33 as r33
+
+
+# Exact independently observed additive installation layout. The complete
+# remaining regular-file/link inventory MUST still equal the original R12
+# release pin. No glob, alternate version or arbitrary missing member.
+_ROCM_ADDON = "lib/ollama/rocm_v7_2"
 
 
 def _require(ok, reason):
@@ -76,6 +84,13 @@ def _copy_runtime_tree(parent, prefix, target, deadline, records, links, budget)
             info = entry.stat(follow_symlinks=False)
             _require(info.st_uid == 0, "RUNTIME_OWNER")
             output = target / entry.name
+            if name == _ROCM_ADDON:
+                # Only this exact direct directory may be left outside the
+                # private CPU payload. Do not enumerate or copy its files.
+                # Refuse a substitution by file or symlink.
+                _require(stat.S_ISDIR(info.st_mode) and not info.st_mode & 0o022,
+                         "RUNTIME_DIRECTORY")
+                continue
             if stat.S_ISDIR(info.st_mode):
                 child = os.open(entry.name, r33._DIR_FLAGS, dir_fd=parent)
                 try:
@@ -101,8 +116,9 @@ def _copy_runtime_tree(parent, prefix, target, deadline, records, links, budget)
 def stage_installed_runtime(install_fd, original_root, *, deadline):
     """Stage the exact official runtime layout from the retained install root.
 
-    A different or partial installation refuses; matching bin/ollama alone
-    is insufficient. The exact R12 inventory hash is the independent pin.
+    A different or partial base installation refuses; matching bin/ollama
+    alone is insufficient. The exact R12 inventory hash is the independent
+    pin. The known separate ROCm add-on is excluded from staging only.
     The original root must be private and exclusively owned by the caller.
     """
     _require(type(install_fd) is int and install_fd >= 0

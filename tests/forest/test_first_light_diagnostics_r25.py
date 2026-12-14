@@ -14,6 +14,24 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(d.reason(ValueError("https://example.invalid/secret")), "UNEXPECTED_REFUSAL")
         self.assertEqual(d.reason(OSError(13, "private", "/host/private")), "OS_ERROR")
 
+    def test_resource_refusals_round_trip_without_raw_text(self):
+        from cgroup_observation_i5 import CgroupRefusal
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            for code in d._RESOURCE_CODES:
+                self.assertEqual(d.reason(CgroupRefusal(code)), code)
+                d.report_bytes(("FIRST_LIGHT_DIAG FAIL " + code + "\n").encode("ascii"))
+            for code in ("RESOURCE_PARENT_READY", "RESOURCE_TRIAL_READY",
+                         "RESOURCE_BASELINE_SAMPLED", "RESOURCE_PREFLIGHT_VERIFIED"):
+                d.report_bytes(("FIRST_LIGHT_DIAG STAGE " + code + "\n").encode("ascii"))
+            d.report_bytes(b"FIRST_LIGHT_DIAG FAIL HOST_PRESSURE private\n")
+        self.assertEqual(buf.getvalue().splitlines(),
+            ["FIRST_LIGHT_DIAG FAIL " + code for code in d._RESOURCE_CODES] +
+            ["FIRST_LIGHT_DIAG STAGE " + code for code in (
+                "RESOURCE_PARENT_READY", "RESOURCE_TRIAL_READY",
+                "RESOURCE_BASELINE_SAMPLED", "RESOURCE_PREFLIGHT_VERIFIED")])
+        self.assertEqual(d.reason(CgroupRefusal("HOST_PRESSURE private")), "UNEXPECTED_REFUSAL")
+
     def test_filter_only_fixed_lines(self):
         buf = io.StringIO()
         with contextlib.redirect_stderr(buf):

@@ -1,0 +1,21 @@
+name: TASKS R3n.2 cooperative exclusive writer handoff
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-hierarchy-handoff-r3n2.yml'
+permissions:
+  contents: read
+jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_hierarchy_handoff_r3n2.py
+      - run: python3 tests/tasks/test_sqlite_writer_authority_fixture.py
+      - run: python3 tests/tasks/test_task_hierarchy_backup_r3n1.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

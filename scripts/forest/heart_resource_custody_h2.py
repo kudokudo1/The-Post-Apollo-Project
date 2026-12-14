@@ -413,6 +413,56 @@ class SharedResourceCustody:
                 self._last_ns = now_ns
             return result
 
+    def read_tree_accounting(self, context):
+        """Manual, owner-side projection of held references for one Tree.
+
+        TaskContext is a selector, not authentication. Include all active
+        contexts and clones of exactly the same principal and Tree. Do
+        not expose operation/attempt/model identifiers, or other Trees.
+        Uses the existing batch lock; no new storage, probes or polling.
+        """
+        if type(context) is not TaskContext:
+            raise CustodyRefusal("INVALID_CONTEXT")
+        with self._lock:
+            states = {"REFERENCE_HELD": 0, "TERMINAL_REFERENCE_HELD": 0,
+                      "UNKNOWN_HOLD": 0}
+            held = dict.fromkeys(DIMENSIONS, 0)
+            pending_accelerator = 0
+            for attempt, slot, need in self._active.values():
+                if (attempt.context.principal_key != context.principal_key
+                        or attempt.context.tree_key != context.tree_key):
+                    continue
+                state = slot.status()["status"]
+                if state not in states:
+                    raise CustodyRefusal("CUSTODY_STATE_HOLD")
+                states[state] += 1
+                for dimension in DIMENSIONS:
+                    held[dimension] += getattr(need, dimension)
+                if self._selected_device is not None and need.accelerator_memory_mib > 0:
+                    pending_accelerator += 1
+            if any(v > MAX_MEASUREMENT for v in held.values()):
+                raise CustodyRefusal("CAPACITY_SUM_HOLD")
+            return {
+                "schema": "post-apollo.forest.heart-tree-accounting.h2",
+                "measurement_scope": "SELECTED_TREE_HELD_REFERENCE_DEMAND",
+                "active_reference_count": sum(states.values()),
+                "running_or_unsettled_reference_count": states["REFERENCE_HELD"],
+                "terminal_awaiting_release_count": states["TERMINAL_REFERENCE_HELD"],
+                "unknown_reference_count": states["UNKNOWN_HOLD"],
+                "accelerator_retirement_required_count": pending_accelerator,
+                "held_demand": held,
+                "actual_usage": None,
+                "net_available_capacity": None,
+                "tree_existence_verified": False,
+                "source_authenticated": False,
+                "physical_resources_reserved": False,
+                "physical_resources_released": False,
+                "permission_granted": False,
+                "safe_to_start_inference": False,
+                "production_authority": False,
+                "safe_actions": [],
+            }
+
     def status(self):
         with self._lock:
             held = self._committed()

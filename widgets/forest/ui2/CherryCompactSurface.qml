@@ -570,6 +570,7 @@ Item {
                     property bool capturedStop:false
                     contentGlowEnabled:true
                     contentGlowSource:speakerArtwork
+                    trackCustomGlowLocally:true
                     Item {
                         id:speakerArtwork
                         width:18;height:18

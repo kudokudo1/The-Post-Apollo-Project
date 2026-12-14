@@ -49,7 +49,7 @@ Item {
                 property int pressedIndex: -1
                 width: (parent.width - 6) / 3
                 height: parent.height
-                enabled: !!transport.selector && (transport.selector.interactive
+                enabled: transport.visible && !!transport.selector && (transport.selector.interactive
                     || (transport.selector.activationEnabled && (selected || (index === 1 && transport.selector.speechCaptureActive))))
                 text: modelData
                 Accessible.name: modelData + (selected ? " selected" : "")
@@ -83,10 +83,10 @@ Item {
                 onClicked: {
                     const s = transport.selector;
                     if (armed) {
-                        if (s && s.activationEnabled && pressedIndex === s.currentIndex
+                        if (transport.visible && s && s.activationEnabled && pressedIndex === s.currentIndex
                             && pressedIndex === targetIndex) transport.activationRequested();
                         else transport.activationCanceled();
-                    } else if (s && s.interactive && !s.speechCaptureActive
+                    } else if (transport.visible && s && s.interactive && !s.speechCaptureActive
                                && pressedIndex === targetIndex) transport.choose(index);
                     armed = false; pressedIndex = -1;
                 }

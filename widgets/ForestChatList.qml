@@ -23,6 +23,8 @@ Rectangle {
     property string selectedModel: ""
     property string searchText: ""
     property bool selectionEnabled: false
+    // Display the owner's acknowledged selection; never select on click alone.
+    property string selectedSessionId: ""
     signal sessionRequested(string sessionId, double revision)
     readonly property var matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
     function requestSession(id,revision) {
@@ -155,7 +157,7 @@ Rectangle {
             width: activeChatList.width
             height: 65
             radius: 0
-            color: Colors.dark
+            color: modelData.session_id===chatListRoot.selectedSessionId ? Colors.yellow : Colors.dark
             border.width: 1
             border.color: Colors.cyan
             TapHandler {
@@ -172,7 +174,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 Accessible.ignored: !chatListRoot.enabled
                 font.pixelSize: 12
-                color: Colors.orange
+                color: modelData.session_id===chatListRoot.selectedSessionId ? Colors.magenta : Colors.orange
                 elide: Text.ElideRight
             }
             GohuText {
@@ -184,7 +186,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 Accessible.ignored: !chatListRoot.enabled
                 font.pixelSize: 10
-                color: Colors.cyan
+                color: modelData.session_id===chatListRoot.selectedSessionId ? Colors.magenta : Colors.cyan
                 elide: Text.ElideRight
             }
         }

@@ -148,16 +148,36 @@ ShellRoot {
             if(identity)identity.selectionRequested(0);
             root.check(compact.surface==="CHAT","Tree button returns to CHAT");
             const status=root.findItem(compact,"cherryMiddleStatus");
-            root.check(!!status&&!status.visible&&compact.setStatusRail(true)
-                &&status.visible&&status.statusOnly&&!status.inventoryObserved
-                &&!status.selectionEnabled&&!compact.statusRailWide,"compact status opens without invented inventory or session grant");
+            const newChat=root.findItem(compact,"cherryNewChat");
+            root.check(!!status&&status.visible&&!status.statusOnly&&!status.inventoryObserved
+                &&!status.selectionEnabled&&!status.hostConnected&&!!newChat&&!newChat.available
+                &&tree.open&&compact.nonChatModes.join(",")==="VOICE,HISTORY,SETTINGS","Tree is CHAT and permanent rail held without owner");
             compact.statusObservation=Object.freeze({inventoryStatus:"REACHABLE",discoveredModels:2,selectedModel:"fixture:local"});
             root.check(status.inventoryObserved&&status.discoveredModels===2&&status.selectedModel==="fixture:local"
                 &&!status.requestSession("unknown",1),"actual supplied status only");
             compact.statusObservation=null;
-            root.check(!status.inventoryObserved&&status.selectedModel==="","source loss clears status");
-            root.check(compact.selectSurface("VOICE")&&!status.visible&&!compact.statusRailOpen
-                &&compact.selectSurface("CHAT"),"VOICE preserves full width, status closes on departure");
+            const records=[{session_id:"a",tree_key:"CHERRY",title:"Cherry conversation",state:"OPEN",revision:2,created_at_ms:1,updated_at_ms:2},
+                {session_id:"b",tree_key:"CHERRY_BONSAI",title:"Other identity",state:"OPEN",revision:1,created_at_ms:1,updated_at_ms:2}];
+            const observation=Object.freeze({treeKey:"CHERRY",records:records,actions:["LIST","SELECT","NEW"],selectedSessionId:"a"});
+            let calls=0;
+            compact.verifyActiveChatObservation=(o,tree,action,id,rev)=>o===observation&&tree==="CHERRY"
+                &&(action!=="SELECT"||id==="a"&&rev===2);
+            compact.activeChatRequest=(o,tree,action,id,rev,current)=>{
+                if(o!==observation||tree!=="CHERRY"||!current())return false;
+                calls++;return true;
+            };
+            compact.activeChatObservation=observation;
+            root.check(status.hostConnected&&status.visibleSessions.length===1&&status.selectedSessionId==="a"
+                &&newChat.available&&!status.requestSession("b",1)&&!status.requestSession("a",1),"exact Tree list and selection");
+            root.check(status.requestSession("a",2)&&calls===1,"select goes to original mounting owner");
+            root.check(compact.performActiveChat(compact.captureActiveChat("NEW","",-1))&&calls===2,"new intent uses same owner");
+            const stale=compact.captureActiveChat("SELECT","a",2);
+            root.check(compact.selectSurface("VOICE")&&!status.visible&&!tree.open
+                &&!compact.performActiveChat(stale)&&compact.selectSurface("CHAT")
+                &&status.visible&&tree.open&&!compact.performActiveChat(stale),"mode transition retires gesture; VOICE layout unchanged");
+            compact.activeChatObservation=null;
+            root.check(!status.hostConnected&&!status.inventoryObserved&&!newChat.available&&!status.requestSession("a",2)
+                &&calls===2,"source loss clears list and new grant");
             const coffee=root.findItem(compact,"cherryReasoningRail");
             const coffeeButton=root.findItem(compact,"forestReasoningCoffee");
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");

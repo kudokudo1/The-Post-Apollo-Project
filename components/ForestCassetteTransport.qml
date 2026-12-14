@@ -5,6 +5,7 @@ import QtQuick.Controls as Controls
 Item {
     id: transport
     property Item selector: null
+    property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
     signal choose(int index)
     signal activationPressed()
     signal activationCanceled()
@@ -13,9 +14,9 @@ Item {
     implicitHeight: 58
     Rectangle {
         anchors.fill: parent
-        color: "#292a32"
-        border.color: "#656670"
-        Rectangle { x: 2; y: 2; width: parent.width - 4; height: 1; color: "#9697a0" }
+        color: transport.plasticMaterial.base
+        border.color: transport.plasticMaterial.edge
+        Rectangle { x: 2; y: 2; width: parent.width - 4; height: 1; color: transport.plasticMaterial.highlight }
     }
     ForestCassetteArtwork {
         anchors.top: parent.top
@@ -25,6 +26,7 @@ Item {
         anchors.leftMargin: 18
         anchors.rightMargin: 5
         height: Math.max(16, parent.height - 29)
+        plasticMaterial: transport.plasticMaterial
         captureActive: !!transport.selector && transport.selector.speechCaptureActive
         accent: !transport.selector ? Colors.cyan : transport.selector.accentColor
     }
@@ -56,11 +58,11 @@ Item {
                 Accessible.name: modelData + (selected ? " selected" : "")
                 Accessible.description: "Select mode, then activate selected mode. STOP ends active capture."
                 background: Rectangle {
-                    color: key.down ? "#181920" : "#373840"
-                    border.color: key.activeFocus ? Colors.magenta : key.selected ? key.ink : "#666770"
+                    color: key.down ? transport.plasticMaterial.recess : transport.plasticMaterial.base
+                    border.color: key.activeFocus ? Colors.magenta : key.selected ? key.ink : transport.plasticMaterial.edge
                     Rectangle {
                         x: 2; y: 2; width: parent.width - 4; height: 1
-                        color: key.down ? "#22232b" : "#92939c"
+                        color: key.down ? transport.plasticMaterial.edge : transport.plasticMaterial.highlight
                     }
                 }
                 contentItem: GohuText {

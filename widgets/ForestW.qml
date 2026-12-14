@@ -1066,10 +1066,10 @@ PanelWindow {
                 objectName: "forestReasoningRail"
                 z: 12
                 anchors.top: chatDivider.bottom
-                anchors.topMargin: 7
+                anchors.topMargin: VisualLanguage.forestCoffeeTopGap
                 anchors.bottom: promptRow.bottom
                 anchors.right: parent.right
-                anchors.rightMargin: 7
+                anchors.rightMargin: VisualLanguage.forestCoffeeOuterGap
                 menuOpen: root.menuOpen
                 reasoningRailExpanded: root.reasoningRailExpanded
                 activeTree: root.activeTree
@@ -1083,12 +1083,12 @@ PanelWindow {
                 objectName: "forestPromptRow"
                 z: 40
                 anchors.left: parent.left
-                anchors.leftMargin: 12
+                anchors.leftMargin: VisualLanguage.forestComposerLeftGap
                 anchors.right: reasoningRailHost.left
-                anchors.rightMargin: 4
+                anchors.rightMargin: VisualLanguage.forestCoffeeComposerGap
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 13
-                height: Math.max(40, Math.min(100, forestPromptInput.implicitHeight + 8))
+                anchors.bottomMargin: VisualLanguage.forestComposerBottomGap
+                height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
 
                 // Local-only, unsubmitted draft. No provider/session/transport
                 // ownership has been authorized; SEND and voice remain gated.
@@ -1168,7 +1168,7 @@ PanelWindow {
                     anchors.right: parent.right
 
                     anchors.bottom: parent.bottom
-                    height: 40
+                    height: VisualLanguage.forestPrimaryActionHeight
                     width: promptRow.primaryWidth
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop

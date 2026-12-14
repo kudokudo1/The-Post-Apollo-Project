@@ -22,7 +22,6 @@ from .TaskSharedRecoveryR3l8 import _preview,_recover_shared
 from .owner_authority import acquire_owner_lock
 from .observation import observe,identity,valid
 from .custody import read_bytes
-from .owned_session import OwnedSession
 from .migration import plan
 
 def digest(raw):return hashlib.sha256(raw).hexdigest()
@@ -47,7 +46,7 @@ class _ProductionCommands(_CommandAdmission):
     def _recover(self,revision,digest,method,target,confirmed):
         return _recover_shared(self.file,revision,digest,method,target,confirmed)
 
-class ProductionSession(OwnedSession):
+class ProductionSession:
     """Reuse the actual readback and command session, with a production ledger."""
     def __init__(self,activation,review,recheck,anchor):
         check(type(review) is dict and set(review)=={"confirmed","identity"}
@@ -125,8 +124,11 @@ class ProductionSession(OwnedSession):
                       and len(pending["request"])==64,"INVALID_PENDING_RECORD")
                 # Exact explicit new review required; one possible successor
                 # is not an acknowledgment or attribution of a lost request.
+                linked=any(stack and stack[-1]["revision"]==previous["revision"]
+                           and m10l._hash(stack[-1])==previous["digest"]
+                           for stack in (current["history"]["undo"],current["history"]["redo"]))
                 check(self.last==previous or (self.last["revision"]==previous["revision"]+1
-                      and self.last["digest"]!=previous["digest"]),"DIVERGED_PENDING_WRITE")
+                      and self.last["digest"]!=previous["digest"] and linked),"DIVERGED_PENDING_WRITE")
             self.epoch=row["epoch"]+1
             c.execute("UPDATE owner SET epoch=?,owner=?,phase='ACTIVE',last=?,pending=NULL WHERE singleton=1",
                       (self.epoch,self.owner,self._wire(self.last)))
@@ -220,3 +222,6 @@ class ProductionSession(OwnedSession):
         finally:
             if self.lock is not None:
                 fcntl.flock(self.lock,fcntl.LOCK_UN);os.close(self.lock);self.lock=None
+
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()

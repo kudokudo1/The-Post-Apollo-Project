@@ -8,3 +8,9 @@ Production session verifies actual named legacy source and preserved export back
 
 ## WATCH OUT FOR
 Cooperative local threat model only. Root/admin, trusted system Python/Node libraries and OS are assumed trustworthy; not a hostile same-UID isolation claim. Trust tree readback prevents ordinary user path replacement, not a concurrently malicious administrator. Actual release packaging, root pin installation, activation approval, private data directory/JSON permissions, offline legacy-shell shutdown, and exact source migration must be separately implemented/reviewed before use. Root policy changes require explicit reconciliation; no auto-upgrade/rollback. Review JSON is confirmation of observed identity, not independent personal authentication. No installed paths or keys created, no production data accessed, no launch from live shell. Native activation and local acceptance remain open.
+
+## VERIFY
+Dedicated disposable Debian CI container installs the exact fixed release tree and independent root-owned pins using synthetic task bytes, launches the actual production entrypoint as uid 65534 (not root), tests no activation, modified/extra installed file, competing owner, stale restart, native service wire mutations, independent DB observation and changed frozen source refusal. A pending record is reconciled only against the exact reviewed baseline or a single successor linked through the current undo/redo stack. This is production-shaped qualification in an isolated container, not actual operator installation or activation. CI pending.
+
+## NEXT
+After qualification, implement offline preparation and administrator-reviewed pin packaging/provisioning; connect the disabled singleton to the approved installed host. Separate authorization required for local installation, real-data migration and activation.

@@ -84,6 +84,22 @@ ShellRoot {
                         &&compact.settingsPanel.modelNames[0]==="fixture:local",
                         "first open obtains actual adapter inventory without opening Forest");
                     fixture.check(!compact.inputReady&&compact.allowedActions.length===0,"no conversation or audio grant");
+                    fixture.check(compact.settingsModelEvidence&&compact.settingsModelEvidence.models[0].size_bytes===1024
+                        &&compact.settingsModelScanAvailable,"actual shared B0 evidence and manual scan available");
+                    forest.menuOpen=true;forest.modelPopupOpen=true;
+                    fixture.phase=12;return;
+                }
+                if(fixture.phase===12){
+                    if(!obs||!compact.settingsPanel.ready||!compact.settingsModelScanAvailable)return;
+                    const full=forest.modelWorkspace,mini=compact.settingsPanel.modelWorkspace;
+                    fixture.check(!!full&&!!mini&&full!==mini&&full.visible&&mini.visible,"two actual independent model workspace instances");
+                    full.autoPreviewOpen=true;
+                    fixture.check(!mini.autoPreviewOpen&&!mini.benchmarkReportsOpen,"full AUTO never changes Mini Forest");
+                    mini.benchmarkReportsOpen=true;
+                    fixture.check(full.autoPreviewOpen&&!full.benchmarkReportsOpen&&!mini.autoPreviewOpen,"mini BENCH never changes Forest");
+                    forest.modelPopupOpen=false;forest.menuOpen=false;
+                    fixture.check(!full.autoPreviewOpen&&mini.visible&&mini.benchmarkReportsOpen&&compact.modelPopupOpen,"closing full Forest leaves compact menu intact");
+                    mini.benchmarkReportsOpen=false;
                     if(fixture.restoring){
                         fixture.check(obs.revision===1&&compact.settingsPanel.choice.form==="BIG"
                             &&compact.settingsPanel.choice.reasoning===2
@@ -104,6 +120,19 @@ ShellRoot {
                 }
                 if(fixture.phase===1){
                     if(!compact.settingsPanel.ready)return;
+                    const c=compact.settingsPanel.capture();
+                    fixture.check(compact.settingsPanel.request(c,"SMALL","fixture:local"),"Cherry equipment routed to actual owner");
+                    fixture.phase=15;return;
+                }
+                if(fixture.phase===15){
+                    if(!compact.settingsPanel.ready)return;
+                    fixture.check(forest.currentPreferences.CHERRY.small==="fixture:local"&&forest.currentPreferences.MAPLE.small==="","equipment remains Cherry-only");
+                    fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"CLEAR_SMALL",null),"clear exact Cherry equipment");
+                    fixture.phase=16;return;
+                }
+                if(fixture.phase===16){
+                    if(!compact.settingsPanel.ready)return;
+                    fixture.check(forest.currentPreferences.CHERRY.small===""&&forest.currentPreferences.MAPLE.small==="","clear only requested slot");
                     const c=compact.settingsPanel.capture();
                     fixture.check(compact.settingsPanel.request(c,"FORM","BIG"),"Cherry form routed to actual owner");
                     fixture.check(forest.currentPreferences.CHERRY.form==="BIG"&&forest.currentPreferences.MAPLE.reasoning===3,"same live Forest state");

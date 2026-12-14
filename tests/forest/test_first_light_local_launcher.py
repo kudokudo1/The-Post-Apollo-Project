@@ -101,6 +101,8 @@ class LocalLauncherTests(unittest.TestCase):
             approval.side_effect=None
             l.run(args,snapshot=Path("/unused"))
             self.assertEqual(invoke.call_args.args[0].disposition_fd,17)
+            self.assertEqual(deliver.call_count,2)
+            self.assertEqual(deliver.call_args_list[0].args,(20,b"LOCAL_FIRST_LIGHT_ORIGINAL "+inp.token.encode()+b"\n"))
             self.assertEqual(deliver.call_args.args[0],20)
             self.assertIn(b"LOCAL_FIRST_LIGHT_PUBLIC_RESULT",deliver.call_args.args[1])
             events.export.assert_called_once()

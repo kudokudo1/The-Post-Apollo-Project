@@ -462,5 +462,66 @@ class IsolationTests(unittest.TestCase):
             verify.assert_called_once_with(original, **kwargs, fedora=True)
 
 
+    def test_local_recipient_actual_pty_currentness(self):
+        # Benign original process in its own controlling terminal. Read
+        # only actual proc and tty metadata; no privilege or provider.
+        import pty
+        import termios
+        import fcntl
+        import first_light_local_authority as local
+        master, slave = pty.openpty()
+        read_fd, write_fd = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.close(master)
+                os.close(read_fd)
+                os.setsid()
+                fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+                os.tcsetpgrp(slave, os.getpgrp())
+                local._direct_recipient(slave)
+                os.write(write_fd, b"R")
+                os.read(slave, 1)
+                os._exit(0)
+            except BaseException:
+                os._exit(2)
+        os.close(write_fd)
+        os.close(slave)
+        try:
+            self.assertTrue(select.select([read_fd], [], [], 3)[0])
+            self.assertEqual(os.read(read_fd, 1), b"R")
+            state = local._recipient(pid, slave)
+            self.assertEqual(state["session"], pid)
+            self.assertEqual(state["pgrp"], pid)
+            with self.assertRaises((ValueError, OSError)):
+                local._recipient(pid, master)
+        finally:
+            os.kill(pid, 9)
+            os.waitpid(pid, 0)
+            os.close(master)
+            os.close(read_fd)
+
+    def test_local_disposition_exact_binding_and_nonroot_refusal(self):
+        from unittest.mock import patch
+        import first_light_local_authority as local
+        from first_light_provider_r14 import LocalProviderPin
+        pin = LocalProviderPin("b"*64, 4096)
+        value = local._binding("a"*32, "c"*40, pin, 31001, 31001, 123)
+        self.assertEqual(value["model"], "Cherry:Tree")
+        self.assertEqual(value["disposition"], local.DISPOSITION)
+        self.assertEqual(value["resource_profile"], "LOCAL_CHERRY_CPU_QUALIFICATION")
+        self.assertEqual(local._decode(local._encode(value)), value)
+        for raw in (b'{"a":1,"a":1}', b'{"b":2, "a":1}', b'[]'):
+            with self.assertRaises(ValueError):
+                local._decode(raw)
+        with self.assertRaises(ValueError):
+            local._binding("a"*32, "main", pin, 31001, 31001, 123)
+        with patch.object(local.os, "getresuid", return_value=(1000,1000,1000)):
+            with self.assertRaisesRegex(ValueError, "SPIRIT_LOCAL_COORDINATOR"):
+                local.new_local_disposition("a"*32, reviewed_sha="c"*40,
+                    local_pin=pin, uid=31001, gid=31001, recipient_fd=10,
+                    coordinator_pidfd=11)
+
+
 if __name__ == "__main__":
     unittest.main()

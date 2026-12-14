@@ -23,6 +23,7 @@ _CONTROLLERS = {b"cpu", b"cpuset", b"memory", b"pids"}
 PREFIX_NS = 1_000_000_000
 STOP_NS = 50_000_000_000
 FINAL_NS = 60_000_000_000
+TERMINAL_RETIRE_NS = 2_000_000_000
 
 
 def _write(fd, name, value):
@@ -608,6 +609,51 @@ def retire_original(child, trial):
     raise Hold("R13_SCOPE_RETIREMENT_UNKNOWN")
 
 
+def _complete_retirement(child, trial, parent_sample, samples, *, selected,
+                         cancelled):
+    """Retire only the retained original subtree after clean payload exit.
+
+    Normal provider teardown may leave a runner in the same cgroup. A clean
+    direct child is necessary, not sufficient. Keep the independent watchdog
+    armed, validate every accounting sample, and use the existing pinned kill
+    handle at most once here. No renewed deadline or success on kill alone.
+    """
+    from h14d_resource_witness import validate_next_sample, MAX_SAMPLES
+    child._owner()
+    require(child.status == 0 and child.phase == "REAPED"
+            and child.inner is trial.inner, "R13_REAP_SCOPE")
+    terminal_ns = time.monotonic_ns()
+    deadline = min(child.stop_ns, terminal_ns + TERMINAL_RETIRE_NS)
+    expected = trial.outer.expected[-1]
+    killed = False
+    while True:
+        require(not cancelled.is_set(), "R13_STOP_REQUESTED")
+        require(time.monotonic_ns() < deadline, "R13_DESCENDANTS_REMAIN")
+        sample = trial.outer.sample()
+        require(sample.start_ns >= terminal_ns
+                and sample.end_ns <= deadline
+                and time.monotonic_ns() < deadline
+                and not cancelled.is_set(), "R13_DESCENDANTS_REMAIN")
+        validate_next_sample(parent_sample, samples[-1], sample,
+                             selected=selected, launch_ns=child.launch_ns,
+                             expected_leaf=expected)
+        require(len(samples) < MAX_SAMPLES, "R13_SAMPLE_CONTINUITY")
+        samples.append(sample)
+        if sample.populated == 0 and sample.levels[-1].tasks == 0:
+            return
+        require(len(samples) < MAX_SAMPLES, "R13_SAMPLE_CONTINUITY")
+        if not killed:
+            # Unlike a numeric PID/process group, the retained cgroup covers
+            # descendants that fork or create a new session. The direct
+            # payload has already recorded its provisional result and exited.
+            _kill_original_scope(trial)
+            killed = True
+            if getattr(child, "hosted_diagnostic", False) is True:
+                from first_light_diagnostics_r25 import emit
+                emit("TERMINAL_SCOPE_KILL")
+        time.sleep(min(0.05, max(0, deadline-time.monotonic_ns())/1e9))
+
+
 def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                      cancelled, admission=None):
     """Monitor one already released original; no independent admission issuer.
@@ -646,14 +692,11 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                 if admission is not None:
                     admission.require_granted()
                 require(child.reap(child.final_ns) == 0, "R13_CHILD_FAILED")
-                # Original direct child terminal is observed before final
-                # read; descendants must also have independently retired.
-                terminal_ns = time.monotonic_ns()
-                final = trial.outer.sample()
-                require(final.start_ns >= terminal_ns
-                        and final.populated == 0 and final.levels[-1].tasks == 0,
-                        "R13_DESCENDANTS_REMAIN")
-                samples.append(final)
+                if getattr(child, "hosted_diagnostic", False) is True:
+                    from first_light_diagnostics_r25 import emit
+                    emit("PAYLOAD_COMMIT_RECORDED")
+                _complete_retirement(child, trial, parent_sample, samples,
+                                     selected=selected, cancelled=cancelled)
                 break
             sample = trial.outer.sample()
             validate_next_sample(parent_sample, samples[-1], sample,

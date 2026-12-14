@@ -32,6 +32,16 @@ Scope {
         try { return verifyRecipient(o,v)===true; }
         catch (_) { return false; }
     }
+    // Mirror the full Forest's explicit popup-open B0 refresh, without
+    // opening its menu or granting inference, audio or preference writes.
+    function refreshModelInventory() {
+        const o=owner,v=surfaceView;
+        if (!initialized || !v || v.preferenceScope!=="MODELS"
+                || !recipientCurrent(o,v)
+                || typeof o.refreshLocalModelEvidence!=="function") return false;
+        try { return o.refreshLocalModelEvidence()===true; }
+        catch (_) { return false; }
+    }
     function current(token,revision,tree,action) {
         const o=boundOwner,v=boundView,s=boundSource;
         return !!token && token===ticket && !!s && s===sourceObservation
@@ -133,6 +143,7 @@ Scope {
         target: root.surfaceView
         function onSurfaceChanged() { root.refresh(); }
         function onPreferenceScopeChanged() { root.refresh(); }
+        function onModelInventoryRefreshRequested() { root.refreshModelInventory(); }
         function onVisibleChanged() { root.refresh(); }
         function onSettingsPreferenceRequested(observation,revision,action,value) {
             root.request(observation,revision,action,value);

@@ -347,17 +347,75 @@ def evaluate_device_budget(original, current, *, demand_bytes, reserve_bytes, no
             "resource_budget_enforced": False}
 
 
+def observe_preload_capacity(render_minor):
+    """One bounded real host/selected GPU observation, no model launch."""
+    from performance_snapshot_p0 import _host_memory_available_mib
+    from heart_memory_headroom_h3 import _host_pressure
+
+    begin = time.monotonic_ns()
+    host_a = _host_memory_available_mib()
+    pressure_a = _host_pressure()
+    first = observe_device(render_minor)
+    second = observe_device(render_minor)
+    pressure_b = _host_pressure()
+    host_b = _host_memory_available_mib()
+    end = time.monotonic_ns()
+    if (not _device_integer(host_a) or not _device_integer(host_b)
+            or not 0 < end - begin <= MAX_WINDOW_NS):
+        raise I5.CgroupRefusal("HOST_CAPACITY_OBSERVATION_UNAVAILABLE")
+    # The same-device/time checks are shared with H4c. No guessed demand:
+    # one-byte values are not supplied to the budget evaluator.
+    _validate_device_snapshot(first)
+    _validate_device_snapshot(second)
+    if (first.boot, first.device, first.render_minor, first.total_bytes) != (
+            second.boot, second.device, second.render_minor, second.total_bytes):
+        raise I5.CgroupRefusal("DRM_SCOPE_CHANGED")
+    if not begin <= first.started_ns < first.ended_ns <= second.started_ns < second.ended_ns <= end:
+        raise I5.CgroupRefusal("DEVICE_BUDGET_STALE")
+    if any(pressure_b[k][3] < pressure_a[k][3] for k in (b"some", b"full")):
+        raise I5.CgroupRefusal("HOST_PRESSURE_COUNTER_CHANGED")
+    used = max(first.used_max_bytes, second.used_max_bytes)
+    return {
+        **_base(),
+        "status": "OBSERVED",
+        "measurement_scope": "HOST_AND_EXPLICIT_AMDGPU_PRELOAD_DEVICE",
+        "elapsed_ns": end - begin,
+        "render_minor": render_minor,
+        "host_available_mib_sampled_min": min(host_a, host_b),
+        "device_total_vram_reported_bytes": second.total_bytes,
+        "device_used_vram_sampled_max_bytes": used,
+        "device_headroom_hint_bytes": second.total_bytes - used,
+        "host_memory_pressure_observed": any(
+            any(row[:3]) for values in (pressure_a, pressure_b) for row in values.values()
+        ) or any(pressure_b[k][3] > pressure_a[k][3] for k in (b"some", b"full")),
+        "host_memory_stall_delta_us": {
+            k.decode("ascii"): pressure_b[k][3] - pressure_a[k][3]
+            for k in (b"some", b"full")
+        },
+        "host_allocatable_capacity_established": False,
+    }
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="H4b: read-only selected DRM client")
-    parser.add_argument("command", choices=("observe",))
-    parser.add_argument("--cgroup", required=True)
-    parser.add_argument("--pid", type=int, required=True)
-    parser.add_argument("--fd", type=int, required=True)
+    parser = argparse.ArgumentParser(description="H4b: read-only selected DRM client or pre-load capacity")
+    commands = parser.add_subparsers(dest="command", required=True)
+    client = commands.add_parser("observe")
+    client.add_argument("--cgroup", required=True)
+    client.add_argument("--pid", type=int, required=True)
+    client.add_argument("--fd", type=int, required=True)
+    preload = commands.add_parser("preload")
+    preload.add_argument("--render-minor", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        result, code = observe(args.cgroup, args.pid, args.fd), 0
+        if args.command == "preload":
+            result = observe_preload_capacity(args.render_minor)
+        else:
+            result = observe(args.cgroup, args.pid, args.fd)
+        code = 0
     except (I5.CgroupRefusal, I6.MembershipRefusal) as exc:
         result, code = {**_base(), "status": "UNAVAILABLE", "reason": str(exc)}, 2
+    except OSError:
+        result, code = {**_base(), "status": "UNAVAILABLE", "reason": "OBSERVATION_UNAVAILABLE"}, 2
     except KeyboardInterrupt:
         result, code = {**_base(), "status": "UNAVAILABLE", "reason": "CANCELLED"}, 2
     print(json.dumps(result, separators=(",", ":"), ensure_ascii=True))

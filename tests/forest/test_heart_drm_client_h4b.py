@@ -214,3 +214,44 @@ class PreloadDeviceTests(unittest.TestCase):
             with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_DEVICE_SNAPSHOT"):
                 H.observe("/fixture", 123, 7, expected_device=self.snapshot(total_bytes=0))
             parts.assert_not_called()
+
+
+    def test_preload_capacity_conservative_joint_observation(self):
+        import performance_snapshot_p0 as P
+        import heart_memory_headroom_h3 as M
+        first = self.snapshot(used_max_bytes=2048)
+        second = self.snapshot(started_ns=300, ended_ns=400, used_max_bytes=1024)
+        quiet = {b"some": (0,0,0,100), b"full": (0,0,0,20)}
+        busy = dict(quiet)
+        busy[b"some"] = (0,0,0,105)
+        with patch.object(H.time, "monotonic_ns", side_effect=[50,500]), \
+             patch.object(H, "observe_device", side_effect=[first,second]) as observe, \
+             patch.object(P, "_host_memory_available_mib", side_effect=[9000,8000]), \
+             patch.object(M, "_host_pressure", side_effect=[quiet,busy]):
+            result = H.observe_preload_capacity(128)
+        self.assertEqual(observe.call_count, 2)
+        self.assertEqual(result["host_available_mib_sampled_min"], 8000)
+        self.assertEqual(result["device_headroom_hint_bytes"], 2048)
+        self.assertEqual(result["host_memory_stall_delta_us"]["some"], 5)
+        self.assertTrue(result["host_memory_pressure_observed"])
+        self.assertFalse(result["safe_to_start_inference"])
+        self.assertFalse(result["host_allocatable_capacity_established"])
+
+    def test_preload_capacity_refuses_changed_device_missing_host_or_stale(self):
+        import performance_snapshot_p0 as P
+        import heart_memory_headroom_h3 as M
+        a = self.snapshot()
+        b = self.snapshot(started_ns=300, ended_ns=400)
+        quiet = {b"some": (0,0,0,0), b"full": (0,0,0,0)}
+        for other, host, end, reason in (
+                (replace(b, device=(1,3)), 8000, 500, "DRM_SCOPE_CHANGED"),
+                (b, None, 500, "HOST_CAPACITY_OBSERVATION_UNAVAILABLE"),
+                (b, 8000, 1_000_000_100, "HOST_CAPACITY_OBSERVATION_UNAVAILABLE"),
+                (replace(b, started_ns=150), 8000, 500, "DEVICE_BUDGET_STALE")):
+            with self.subTest(reason=reason), \
+                 patch.object(H.time, "monotonic_ns", side_effect=[50,end]), \
+                 patch.object(H, "observe_device", side_effect=[a,other]), \
+                 patch.object(P, "_host_memory_available_mib", return_value=host), \
+                 patch.object(M, "_host_pressure", return_value=quiet), \
+                 self.assertRaisesRegex(H.I5.CgroupRefusal, reason):
+                H.observe_preload_capacity(128)

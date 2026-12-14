@@ -474,9 +474,16 @@ class TreeAccountingTests(unittest.TestCase):
                     "permission_granted", "safe_to_start_inference", "production_authority"):
             self.assertIs(report[key], False)
         self.assertEqual(report["safe_actions"], [])
-        self.assertNotIn("tree-a", str(report))
-        self.assertNotIn("example:latest", str(report))
-        self.assertNotIn("operation-a", str(report))
+        # Match serialized quoted values, not a substring of the fixed
+        # schema name ("heart-tree-accounting" contains "tree-a").
+        import json
+        encoded = json.dumps(report, sort_keys=True)
+        for private in (self.context.tree_key, self.context.principal_key,
+                        self.context.task_id, self.context.execution_context_id,
+                        self.a.operation_id, self.a.attempt_id,
+                        self.a.settings.model):
+            self.assertNotIn(json.dumps(private), encoded)
+        self.assertEqual(report["schema"], "post-apollo.forest.heart-tree-accounting.h2")
 
     def test_tree_selector_is_exact_principal_and_tree_not_task_or_generation(self):
         self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)

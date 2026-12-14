@@ -93,6 +93,7 @@ Item {
         && Number.isSafeInteger(statusObservation.discoveredModels)
         && statusObservation.discoveredModels>=0 && typeof statusObservation.selectedModel==="string"
     property bool modelPopupOpen: false
+    signal modelInventoryRefreshRequested()
     property bool coffeeExpanded:false
     readonly property string preferenceScope: surface==="CHAT"&&modelPopupOpen ? "MODELS"
         : surface==="CHAT"&&coffeeExpanded ? "COFFEE" : ""
@@ -107,7 +108,9 @@ Item {
         if(typeof open!=="boolean"||surface!=="CHAT"||!visible||open===modelPopupOpen)return false;
         if(open&&coffeeExpanded)setCoffeeExpanded(false);
         retireSettingsObservation();
-        modelPopupOpen=open;return true;
+        modelPopupOpen=open;
+        if(open)modelInventoryRefreshRequested();
+        return true;
     }
     // Mounted audio owner supplies these independently from Forest preferences.
     property var voiceEngineObservation: null
@@ -894,7 +897,7 @@ Item {
         visible:root.preferenceScope==="MODELS"
         z:21
         width:Math.min(390,Math.max(0,contentColumn.width))
-        height:Math.min(360,Math.max(0,composerRow.y-33))
+        height:Math.max(0,composerRow.y-conversation.y-6)
         x:contentColumn.x+contentColumn.width-width
         y:contentColumn.y+composerRow.y-height-6
         clip:true
@@ -905,12 +908,12 @@ Item {
             onWheel:wheel=>wheel.accepted=true
         }
     }
-    // Nonvisual recipient for CHAT preferences and the shared engine state.
-    Item { id:localPreferenceHost; width:0; height:0 }
+    // Stable recipient; the visual menu is independently shown inside its own
+    // viewport. Coffee and voice preferences retain their existing owner.
     CherrySettingsPanel {
         id:settings
-        parent:root.preferenceScope==="MODELS"?modelOverlay:localPreferenceHost
-        anchors.fill:parent
+        anchors.fill:modelOverlay
+        z:22
         visible:root.visible&&(root.surface==="CHAT"||root.surface==="VOICE")
         modelMenuVisible:root.preferenceScope==="MODELS"
         generalSettingsVisible:false

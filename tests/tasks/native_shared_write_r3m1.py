@@ -28,9 +28,9 @@ def main():
                             cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=35)
         assert proc.returncode==0 and "R3M1_NATIVE_PASS" in proc.stdout and "R3M1_NATIVE_FAIL" not in proc.stdout,proc.stdout[-12000:]
         new=read(file)["state"]
-        assert new["revision"]==new["model"]["revision"]==4
+        assert new["revision"]==new["model"]["revision"]==5
         t=next(t for t in new["model"]["tasks"] if t["id"]=="t5")
-        assert t["title"]=="Native shared root" and t["projectId"]=="p1" and t["dueDate"]=="2026-12-12"
+        assert t["title"]=="Native shared root" and t["projectId"]=="p1" and t["dueDate"]=="2026-12-12" and t["done"] is True
         assert new["model"]["tasks"][:3]==old["model"]["tasks"]
         assert new["origins"]==old["origins"]
         assert not list((base/"data").rglob("apollo-hub-todo-v1.json"))

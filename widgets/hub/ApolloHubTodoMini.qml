@@ -88,8 +88,12 @@ Item {
         }
         if (pendingWriteKind === "")
             return;
+        // Inspect this notification's actual snapshot, not a derived
+        // property that may still hold the previous state during delivery.
+        const observedState = todoSnapshot && todoSnapshot.state
+                              ? String(todoSnapshot.state) : "loading";
         // Only the store's completed onSaved transition confirms a write.
-        if (storeState === "ready" || storeState === "empty") {
+        if (observedState === "ready" || observedState === "empty") {
             if (pendingWriteKind === "add")
                 entryInput.text = "";
             if (pendingWriteKind === "rename") {
@@ -101,7 +105,7 @@ Item {
                 confirmDeleteId = "";
             pendingWriteKind = "";
             feedback = "";
-        } else if (storeState === "error" || storeState === "unsupported") {
+        } else if (observedState === "error" || observedState === "unsupported") {
             // Keep unsaved input and any confirmation on disk failure.
             pendingWriteKind = "";
         }

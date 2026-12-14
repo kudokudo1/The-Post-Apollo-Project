@@ -99,10 +99,15 @@ class GateTests(unittest.TestCase):
             ((1,9),(1,10),(1,11)),leaf=True)
         inner=gate.Reader("/system.slice/"+local+"/trial/payload",
             (*outer.expected,(1,12)),leaf=True)
-        # Heart sample fixture has two levels; actual shape here joins
-        # the retained identity suffix, with real validators on all data.
-        first=replace(fixture.active,host_available_mib=4096)
-        final=replace(fixture.final,host_available_mib=4096)
+        # Match actual retained hierarchy: slice, service, trial.
+        slice_level=replace(fixture.ancestor,identity=(1,9))
+        parent=replace(fixture.parent,levels=(slice_level,*fixture.parent.levels))
+        empty=fixture.outer_baseline()
+        baseline=replace(empty,levels=(slice_level,*empty.levels))
+        first=replace(fixture.active,host_available_mib=4096,
+                      levels=(slice_level,*fixture.active.levels))
+        final=replace(fixture.final,host_available_mib=4096,
+                      levels=(slice_level,*fixture.final.levels))
         clock=[450]
         child=SimpleNamespace(_resource_profile=gate.LOCAL_PROFILE,
             phase="RELEASE_SPENT",inner=inner,launch_ns=200,stop_ns=1_000_000_000,
@@ -121,7 +126,7 @@ class GateTests(unittest.TestCase):
                 gate.time,"monotonic_ns",side_effect=lambda:clock[0]),patch.object(
                 gate.select,"select",return_value=([99],[],[])),patch.object(
                 gate,"retire_original") as retire:
-            result=gate.monitor_original(child,trial,fixture.parent,fixture.outer_baseline(),
+            result=gate.monitor_original(child,trial,parent,baseline,
                 first,selected=(0,1),cancelled=threading.Event())
         self.assertEqual(result["resource_profile"],gate.LOCAL_PROFILE)
         self.assertEqual(result["status"],"RESOURCE_ENVELOPE_OBSERVED")

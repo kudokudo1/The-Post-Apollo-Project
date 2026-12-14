@@ -295,5 +295,62 @@ class GovernorP1Tests(unittest.TestCase):
         self.assertFalse(hasattr(p1, "main"))
 
 
+class SharedCapacityTests(unittest.TestCase):
+    def candidate(self, name, priority, memory, *, may_defer=True):
+        req = request(task_id=name, priority=priority, may_defer=may_defer,
+                      model_form="big", reasoning_mode="deep")
+        return scenario(req, need=dict(memory_mib=memory,
+                         accelerator_memory_mib=0, cpu_threads=1),
+                         ceiling=dict(memory_mib=1000,
+                                      accelerator_memory_mib=0, cpu_threads=4))[:3]
+
+    def pool(self, memory):
+        return p1.ResourceAvailability("shared-fixture", memory, 0, 4)
+
+    def test_foreground_first_no_double_spending_or_semantic_change(self):
+        back = self.candidate("background", "background", 500)
+        front = self.candidate("foreground", "interactive", 600)
+        decisions, free = p1.plan_shared_capacity((back, front), self.pool(1000),
+                            p1.ResourceAvailability("commitments", 100, 0, 0))
+        self.assertIs(decisions[0].request, front[0])
+        self.assertIs(decisions[1].request, back[0])
+        self.assertEqual([d.outcome for d in decisions], ["approve", "defer"])
+        self.assertEqual(free.memory_mib, 300)
+        for d in decisions:
+            self.assertEqual((d.request.model_form, d.request.reasoning_mode),
+                             ("big", "deep"))
+            self.assertFalse(d.permission_granted)
+
+    def test_unknown_commitment_is_not_free_capacity(self):
+        candidate = self.candidate("one", "interactive", 1)
+        ds, free = p1.plan_shared_capacity((candidate,), self.pool(1000),
+                         p1.ResourceAvailability("commitments", None, 0, 0))
+        self.assertEqual(ds[0].outcome, "defer")
+        self.assertIsNone(free.memory_mib)
+
+    def test_equal_priority_stable_and_over_budget_does_not_consume(self):
+        a = self.candidate("a", "standard", 1001)
+        b = self.candidate("b", "standard", 600)
+        c = self.candidate("c", "standard", 500, may_defer=False)
+        ds, free = p1.plan_shared_capacity((a,b,c), self.pool(1000),
+                         p1.ResourceAvailability("commitments", 0, 0, 0))
+        self.assertEqual([d.request.task_id for d in ds], ["a","b","c"])
+        self.assertEqual([d.outcome for d in ds], ["deny","approve","deny"])
+        self.assertEqual(free.memory_mib, 400)
+
+    def test_existing_commitment_never_reclaimed_by_priority(self):
+        front = self.candidate("front", "interactive", 700)
+        ds, free = p1.plan_shared_capacity((front,), self.pool(1000),
+                         p1.ResourceAvailability("commitments", 500, 0, 0))
+        self.assertEqual(ds[0].outcome, "defer")
+        self.assertEqual(free.memory_mib, 500)
+
+    def test_duplicate_and_mismatched_request_refused(self):
+        a = self.candidate("a", "standard", 100)
+        for candidates in ((a,a), ((replace(a[0]),a[1],a[2]),)):
+            with self.assertRaises(p1.ResourcePolicyRefusal):
+                p1.plan_shared_capacity(candidates, self.pool(1000), self.pool(0))
+
+
 if __name__ == "__main__":
     unittest.main()

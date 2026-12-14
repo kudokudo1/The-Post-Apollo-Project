@@ -36,6 +36,7 @@ Item {
         Accessible.name: "Attach local files"
         contentGlowEnabled: true
         contentGlowSource: clipArt
+        trackCustomGlowLocally: true
         Canvas {
             id: clipArt
             anchors.centerIn: parent

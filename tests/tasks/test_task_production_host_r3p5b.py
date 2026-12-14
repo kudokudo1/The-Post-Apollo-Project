@@ -210,6 +210,21 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(phase,"RECOVERY_REVIEW");self.assertIsNone(pending)
             self.assertEqual(json.loads(last),identity(observed))
             inspect("CLEAN_REVIEW",identity(observed))
+            # Model the durable reservation left by a crash after commit but
+            # before settlement, using the actual prior/final DB identities.
+            prior={k:three["packet"][k] for k in ("revision","digest","historyDigest")}
+            with sqlite3.connect(ledger) as con:
+                original_last=con.execute("SELECT last FROM owner").fetchone()[0]
+                con.execute("UPDATE owner SET last=?,pending=?",
+                            (json.dumps(prior),json.dumps({"baseline":prior,"request":"a"*64})))
+            inspect("INTERRUPTED_SUCCESSOR_UNATTRIBUTED",identity(observed))
+            with sqlite3.connect(ledger) as con:
+                self.assertIsNotNone(con.execute("SELECT pending FROM owner").fetchone()[0])
+                con.execute("UPDATE owner SET pending=NULL")
+            inspect() # unreserved successor refused
+            with sqlite3.connect(ledger) as con:
+                con.execute("UPDATE owner SET last=?",(original_last,))
+            inspect("CLEAN_REVIEW",identity(observed))
             # An admitted request which fails after durable reservation must
             # leave review evidence, never automatically retry the mutation.
             pending_host,pending_first=launch(fresh)
@@ -243,7 +258,7 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(read_independent(),observed)
             self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
-            print("R3P6B_INSPECTION_PASS: initial, active refusal, owner exit, clean restart, interrupted baseline, no admission")
+            print("R3P6B_INSPECTION_PASS: initial, active refusal, owner exit, clean restart, interrupted baseline/successor, no admission")
             print("R3P6A_ACTIVATION_PASS: exact administrator review, release revalidation, exclusive publication, no writer launch")
             print("R3P5C_DEPLOYMENT_PASS: reviewed bundle, exclusive installed release, offline preparation, separate activation")
             print("R3P5B_INSTALLED_HOST_PASS: actual unprivileged pinned host, all local routes, lock, exact restart, no fallback")

@@ -128,7 +128,7 @@ class InstalledHost(unittest.TestCase):
             refused() # no replay or stale admission
             fresh={"confirmed":True,"identity":identity(observed)}
             q,second=launch(fresh);self.assertNotEqual(first["session"],second["session"])
-            q.stdin.close();q.wait(timeout=5)
+            q.stdin.close();q.stdin=None;q.wait(timeout=5)
             self.assertEqual(q.returncode,0)
             self.assertEqual(read_independent(),observed)
             ledger=candidate/"writer-owner.sqlite"
@@ -136,6 +136,29 @@ class InstalledHost(unittest.TestCase):
                 phase,last,pending=con.execute("SELECT phase,last,pending FROM owner").fetchone()
             self.assertEqual(phase,"RECOVERY_REVIEW");self.assertIsNone(pending)
             self.assertEqual(json.loads(last),identity(observed))
+            # An admitted request which fails after durable reservation must
+            # leave review evidence, never automatically retry the mutation.
+            pending_host,pending_first=launch(fresh)
+            bad={"protocol":1,"session":pending_first["session"],"id":1,"surface":"HUB",
+                 "method":"renameTask","revision":pending_first["packet"]["revision"],
+                 "digest":pending_first["packet"]["digest"],"args":{"id":"t9999","title":"Must not replay"}}
+            pending_host.stdin.write(json.dumps(bad)+"\n");pending_host.stdin.flush()
+            denied=receive(pending_host)
+            self.assertFalse(denied["ok"]);self.assertEqual(denied["error"],"WRITE_NOT_CONFIRMED")
+            pending_host.wait(timeout=5)
+            with sqlite3.connect(ledger) as con:
+                phase,last,pending=con.execute("SELECT phase,last,pending FROM owner").fetchone()
+            self.assertEqual(phase,"RECOVERY_REVIEW");self.assertEqual(json.loads(last),identity(observed))
+            self.assertEqual(json.loads(pending)["baseline"],identity(observed))
+            self.assertNotIn("Must not replay",pending)
+            self.assertEqual(read_independent(),observed)
+            refused({"confirmed":False,"identity":identity(observed)})
+            resumed,_=launch(fresh)
+            resumed.stdin.close();resumed.stdin=None;resumed.wait(timeout=5)
+            self.assertEqual(resumed.returncode,0)
+            self.assertEqual(read_independent(),observed)
+            with sqlite3.connect(ledger) as con:
+                self.assertIsNone(con.execute("SELECT pending FROM owner").fetchone()[0])
             # Revoked policy and changed frozen source must prevent any start.
             (data/"apollo-hub-todo-v1.json").write_bytes(raw+b"\n");refused(fresh)
             (data/"apollo-hub-todo-v1.json").write_bytes(raw)

@@ -14,3 +14,5 @@ Dedicated disposable Debian CI container installs the exact fixed release tree a
 
 ## NEXT
 After qualification, implement offline preparation and administrator-reviewed pin packaging/provisioning; connect the disabled singleton to the approved installed host. Separate authorization required for local installation, real-data migration and activation.
+
+Installed-host test also exercises an admitted but unconfirmed mutation, durable pending evidence without task text, and exact baseline review without replay. CI must establish these outcomes; not yet verified.

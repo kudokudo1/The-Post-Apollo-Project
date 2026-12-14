@@ -83,7 +83,8 @@ test("existing Hub task editor exposes only derived boolean, not text value",()=
     assert.match(tasks,/detailsDirty: taskDetails\.dirty/);
     assert.match(tasks,/entrySavePending: taskEditor\.pendingWriteKind !== ""/);
     assert.match(tasks,/detailsSavePending: taskDetails\.pendingWrite/);
-    assert.match(tasks,/sourceState: ApolloHubTodoStore\.storageState/);
+    assert.match(tasks,/sourceState: ApolloHubTodoStore\.consumerStore\.storageState/);
+    assert.doesNotMatch(tasks,/sourceState: ApolloHubTodoStore\.storageState/);
     assert.match(details,/readonly property bool dirty:/);
     assert.match(details,/property bool pendingWrite: false/);
     assert.doesNotMatch(tasks,/editorSignals:[\s\S]{0,500}entryInput\.text/);

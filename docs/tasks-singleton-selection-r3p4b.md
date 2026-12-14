@@ -12,3 +12,6 @@ This is not runtime mode switching. The production constants must remain false/n
 
 ## NEXT
 Operator decision on local cooperative threat model and independently trusted installed release, then production-only host/source migration implementation. Recommend initial offline migration while old shell is closed, no hot-switch or automatic JSON fallback. Explicit approval for inspecting live source, local installation and data migration remains separate.
+
+## Source-contract correction
+Original head 9d88a86db184dbd33ab2b29a0d37bce86e21eaff: 82 successful workflows, 3 failures. Native owned-interface workflow passed. Jobs 151580565404, 151580554476 and 151580555771 fail the same M13s subtest expecting the old legacy-only sourceState binding. Update the exact source assertion to follow consumerStore.storageState; explicitly reject the old binding. All existing editor boolean/no-content, writer and permission assertions remain unchanged. Combined CI pending.

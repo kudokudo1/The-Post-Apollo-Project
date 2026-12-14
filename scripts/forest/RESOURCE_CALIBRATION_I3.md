@@ -125,3 +125,33 @@ unknown or changed baseline, no CPU-only inference, no assumed physical
 reservation. Actual profile currentness, device identity/placement,
 calibration provenance and native admission still independent. No
 provider execution, actuator, or changes to fixed local qualification.
+
+
+## H6/I3 // Explicit frozen-context budget review
+
+The existing mixed-placement candidate evaluator optionally accepts all
+three of model_metadata (bounded Ollama show JSON bytes), artifact_digest
+(the caller's exact bound model artifact reference), and
+kv_payload_budget_mib (positive, explicitly hypothetical KV-only budget).
+Partial input, mismatched artifact label, unavailable metadata or context
+above the reported maximum refuses. A label match is not authentication.
+The H6 estimator evaluates exactly the I2 frozen context, not prompt
+length alone or context plus output again. I3 continues to require the
+exact calibrated configuration, baseline, workload and independent
+host/accelerator demands and margins.
+
+The redacted context review reports logical FP16 payload, full-context
+retention scenario, maximum hypothetical context within the stated KV
+budget and the original prompt/output settings. The KV calculation is
+not added to observed increments or subtracted from physical capacity;
+placement and actual cache allocation are unknown. An explicit KV
+scenario that exceeds the supplied budget defers an otherwise approved
+modeled candidate. A fit never promotes P1 denial/deferral. Preserve
+P1's original modeled outcome separately. No automatic context downgrade,
+reconfiguration, allocation, live scheduling, or execution authorization.
+Legacy candidate calls with no context inputs retain their behavior.
+Existing H6 metadata semantics and I3 calibration limitations still apply.
+
+Independent review: four focused regression methods (hybrid exact-context
+comparison, one-way deferral, strict input refusal, calibration/demand
+preservation). No Runtime, Spirit, CPU++ or fixed First Light changes.

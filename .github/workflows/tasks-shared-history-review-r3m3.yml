@@ -1,0 +1,26 @@
+name: TASKS R3m.3 native global history review
+on:
+  pull_request:
+    paths:
+      - 'TaskSharedHistoryReviewSmokeR3m3.qml'
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-shared-history-review-r3m3.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container:
+      image: debian:unstable-slim
+    env:
+      POST_APOLLO_R3M3_DISPOSABLE_CI: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
+      - uses: actions/checkout@v4
+      - run: python3 tests/tasks/test_task_history_review_r3m3.py
+      - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py
+      - run: xvfb-run -a -s "-screen 0 1920x768x24 -nolisten tcp" python3 tests/tasks/native_shared_history_review_r3m3.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

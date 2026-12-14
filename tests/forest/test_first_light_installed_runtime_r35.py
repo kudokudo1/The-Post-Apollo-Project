@@ -15,6 +15,7 @@ import first_light_stage1 as stage
 import first_light_materialize_r12 as r12
 
 
+@unittest.skipUnless(os.geteuid() == 0, "explicit root-owned fixture only")
 class RuntimeLayoutTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tarfile
 import tempfile
 import time
@@ -46,6 +47,15 @@ class MaterializeTests(unittest.TestCase):
             member = tarfile.TarInfo("bin/ollama")
             member.size = len(self.body)
             tar.addfile(member, io.BytesIO(self.body))
+            # A real harmless local ELF substitutes for the pinned runner;
+            # exercise the exact materialization mode and kernel exec path.
+            self.runner_body = Path("/usr/bin/true").read_bytes()
+            for name in (r12.RUNNER_MEMBER, "lib/ollama/llama-quantize",
+                         "lib/ollama/libfixture.so"):
+                member = tarfile.TarInfo(name)
+                member.size = len(self.runner_body)
+                member.mode = 0o755  # archive modes are not authoritative
+                tar.addfile(member, io.BytesIO(self.runner_body))
             link = tarfile.TarInfo("lib/alias")
             link.type = tarfile.SYMTYPE
             link.linkname = "../bin/ollama"
@@ -71,6 +81,19 @@ class MaterializeTests(unittest.TestCase):
                          (self.root / "manifest.json").read_bytes())
         with self.assertRaises(FileExistsError):
             self.run_layout()
+
+    def test_only_required_runner_is_executable(self):
+        runtime, _ = self.run_layout()
+        runner = runtime / r12.RUNNER_MEMBER
+        self.assertEqual(runner.stat().st_mode & 0o777, 0o500)
+        self.assertEqual(runner.read_bytes(), self.runner_body)
+        subprocess.run([str(runner)], check=True, timeout=2,
+                       env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+        for name in ("lib/ollama/llama-quantize", "lib/ollama/libfixture.so"):
+            path = runtime / name
+            self.assertEqual(path.stat().st_mode & 0o777, 0o400)
+            with self.assertRaises(PermissionError):
+                subprocess.run([str(path)], check=True, timeout=2)
 
     def test_wrong_inventory(self):
         with patch.object(r12, "INVENTORY_SHA", "0" * 64):

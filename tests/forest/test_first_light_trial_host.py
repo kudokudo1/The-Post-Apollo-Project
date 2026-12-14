@@ -307,6 +307,68 @@ class FirstLightHostTests(unittest.TestCase):
                     finally:
                         host.close()
 
+    def test_local_original_wire_separates_hosted_and_local_grants(self):
+        profile = fl.CHERRY_DESKTOP_PROFILE
+        prepared = fl.prepare_chat_request(model=profile.model,
+            messages=[{"role":"user", "content":fl.PROMPT}], endpoint=fl.ENDPOINT,
+            num_ctx=profile.num_ctx,max_predict=profile.max_predict)
+        digest = bytes.fromhex(prepared.body_sha256)
+        for marker in (fl._LOCAL_GRANT, fl._HOSTED_GRANT):
+            with self.subTest(marker=marker):
+                child, supervisor = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+                with child, supervisor:
+                    for sock in (child, supervisor):
+                        sock.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
+                    sender = (os.getpid(),os.getuid(),os.getgid())
+                    deadline = fl.time.monotonic_ns()+30_000_000_000
+                    token = bytes.fromhex("c"*32)
+                    admission = object.__new__(fl.LocalOriginalAdmission)
+                    admission._control, admission._sender = child,sender
+                    admission._thread = threading.current_thread()
+                    admission._token, admission._deadline = token,deadline
+                    admission._state, admission._digest = "FRESH",None
+                    supervisor.send(fl._HOSTED_FRAME.pack(fl._LOCAL_ARM,token,digest,
+                        deadline,b"\0"*16,b"\0"*16))
+                    with self.assertRaisesRegex(fl.FirstLightRefusal,"HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                        fl.RealLocalTrialHost(hosted_admission=admission,profile=profile)
+                    with self.assertRaisesRegex(fl.FirstLightRefusal,"HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                        fl.RealLocalTrialHost(local_admission=admission)
+                    host = fl.RealLocalTrialHost(endpoint=fl.ENDPOINT,profile=profile,
+                        owner_lifetime_deadline_ns=deadline,local_admission=admission)
+                    seen, failures, authorized = [], [], []
+                    def answer():
+                        try:
+                            frame = fl._HOSTED_FRAME.unpack(
+                                fl._hosted_receive(supervisor,deadline,sender))
+                            seen.append(frame)
+                            supervisor.send(fl._HOSTED_FRAME.pack(marker,*frame[1:]))
+                        except BaseException as exc:
+                            failures.append(exc)
+                    def no_post(**kw):
+                        kw["before_post"](kw["expected_request"])
+                        authorized.append(True)
+                        raise fl.ChatRefusal("FIXTURE_NO_NETWORK_POST")
+                    try:
+                        with patch.object(fl.os,"getppid",return_value=sender[0]):
+                            host.stage_submission(profile.model,fl.PROMPT)
+                            host.submit(fl.PROMPT)
+                            t = threading.Thread(target=answer)
+                            t.start()
+                            try:
+                                with patch.object(fl,"stream_chat",side_effect=no_post):
+                                    self.assertEqual(list(host.run_internal())[-1].payload["event"],
+                                                     "UNKNOWN_HOLD")
+                            finally:
+                                t.join(timeout=5)
+                            self.assertFalse(t.is_alive())
+                            self.assertEqual(failures,[])
+                            self.assertEqual(seen[0][:4],(fl._LOCAL_POST,token,digest,deadline))
+                            self.assertEqual(authorized,[True] if marker==fl._LOCAL_GRANT else [])
+                            self.assertEqual(admission._state,"SPENT")
+                            self.assertTrue(host._post_spent)
+                    finally:
+                        host.close()
+
     def test_session_owner_retains_canonical_journal_until_explicit_close(self):
         peer, transport = self.peer([packet("READY", done=True)])
         host = fl.FirstLightTrialHost(test_transport=transport)

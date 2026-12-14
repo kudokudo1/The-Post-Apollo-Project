@@ -46,15 +46,7 @@ def plan(raw):
     check(p["sourceDigest"]==digest(raw),"SOURCE_DIGEST_MISMATCH")
     return p
 
-def legacy_projection(s):
-    model=s["model"];origins={o["taskId"]:{k:v for k,v in o.items() if k!="taskId"} for o in s["origins"]}
-    projects=[{k:v for k,v in p.items() if k not in ("family","remote","fields")} for p in model["projects"]]
-    tasks=[]
-    for t in model["tasks"]:
-        item={k:v for k,v in t.items() if k not in ("remote","values")}
-        if t["id"] in origins:item["noteOrigin"]=origins[t["id"]]
-        tasks.append(item)
-    return {"version":3,"nextId":model["nextId"],"nextProjectId":model["nextProjectId"],"projects":projects,"tasks":tasks}
+from task_records.projection import legacy_projection
 
 def migrate(root,expected_source_digest,stop_at=None):
     source,backup,db,receipt,recovered=paths(root)

@@ -1,0 +1,23 @@
+name: TASKS R3p.2 shared service commands and projection
+on:
+  pull_request:
+    paths:
+      - 'services/projects/task_records/**'
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-service-routes-r3p2.yml'
+permissions:
+  contents: read
+jobs:
+  routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_service_routes_r3p2.py
+      - run: python3 tests/tasks/test_task_record_core_r3p1.py
+      - run: python3 tests/tasks/test_task_shared_projection_r3l1.py
+      - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

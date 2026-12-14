@@ -10,12 +10,14 @@ from TaskProjectLifecycleR3l5 import mutate_project
 ROUTES={"HUB":{"addTask","renameTask","setTaskDone","removeTask"},
         "PLANNER":{"addTask","updateTaskDetails"},
         "DETAILS":{"updateTaskDetails"},
-        "PROJECTS":{"createProject","renameProject","deleteProject","assignTaskProject"}}
+        "PROJECTS":{"createProject","renameProject","deleteProject","assignTaskProject",
+                    "transferSubtree","deleteProjectToProject"}}
 SHAPES={"addTask":{"title"},"renameTask":{"id","title"},
         "setTaskDone":{"id","done"},"removeTask":{"id","confirmed"},
         "updateTaskDetails":{"id","priority","description","dueDate"},
         "createProject":{"name"},"renameProject":{"id","name"},
-        "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"}}
+        "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"},
+        "transferSubtree":{"id","projectId"},"deleteProjectToProject":{"id","projectId","confirmed"}}
 
 class SharedAdmission:
     def __init__(self,file):

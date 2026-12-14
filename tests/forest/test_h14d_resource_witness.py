@@ -586,5 +586,68 @@ class LocalProfileTests(unittest.TestCase):
                 check.assert_not_called()
 
 
+
+class LocalHistoricalPressureTests(unittest.TestCase):
+    setUp = ResourceWitnessTests.setUp
+    outer_baseline = ResourceWitnessTests.outer_baseline
+
+    def args(self, baseline):
+        return dict(selected=(0,1), launch_ns=200, expected_leaf=(1,11),
+                    scope="RETAINED_OUTER", baseline=baseline, profile=witness.LOCAL_PROFILE)
+
+    def test_local_decay_with_no_new_stalls_and_hosted_refusal(self):
+        p = replace(self.parent, host_pressure=((0,4,10,10),(0,4,10,5)))
+        b = replace(self.outer_baseline(), host_pressure=((0,4,9,10),(0,4,9,5)))
+        a = replace(self.active, host_pressure=((0,3,9,10),(0,3,9,5)))
+        z = replace(self.final, host_pressure=((0,2,8,10),(0,2,8,5)))
+        args = self.args(b)
+        self.assertEqual(evaluate(p,(a,z),**args)["resource_profile"], witness.LOCAL_PROFILE)
+        with self.assertRaisesRegex(Hold,"HOST_PRESSURE"):
+            evaluate(p,(a,z),**dict(args,profile=witness.HOSTED_PROFILE))
+
+    def test_local_refuses_recent_pressure_excess_history_and_any_stall_change(self):
+        p = replace(self.parent, host_pressure=((0,4,10,10),(0,4,10,5)))
+        args = self.args(replace(self.outer_baseline(),host_pressure=p.host_pressure))
+        a = replace(self.active,host_pressure=p.host_pressure)
+        for row in ((1,4,10,10),(0,5,10,10),(0,4,11,10),
+                    (0,4,10,11),(0,4,10,9)):
+            for index in (0,1):
+                v = row if index == 0 else (*row[:3], row[3]-5)
+                pressure = list(p.host_pressure)
+                pressure[index] = v
+                bad = replace(self.final,host_pressure=tuple(pressure))
+                with self.subTest(row=row,index=index), self.assertRaises(Hold):
+                    evaluate(p,(a,bad),**args)
+
+    def test_reader_pair_retains_total_continuity_and_hosted_exactness(self):
+        before = ((0,4,10,10),(0,4,10,5))
+        after = ((0,3,9,10),(0,3,9,5))
+        self.assertTrue(witness._pressure_matches(before,after,witness.LOCAL_PROFILE))
+        self.assertFalse(witness._pressure_matches(before,after,witness.HOSTED_PROFILE))
+        self.assertFalse(witness._pressure_matches(before,
+                         ((0,3,9,11),after[1]),witness.LOCAL_PROFILE))
+        with self.assertRaisesRegex(Hold,"HOST_PRESSURE"):
+            witness._pressure_matches(((1,4,10,10),before[1]),after,witness.LOCAL_PROFILE)
+        with self.assertRaisesRegex(Hold,"DEDICATED_PARENT_REQUIRED"):
+            Reader("/system.slice/ollama.service",((1,10),(1,11)),
+                   leaf=False,profile=witness.LOCAL_PROFILE)
+
+    def test_local_reader_does_not_rebaseline_after_gap_stall(self):
+        reader = Reader("/system.slice/forest-local-first-light-"+"a"*32+".service",
+                        ((1,10),(1,11)),leaf=False,profile=witness.LOCAL_PROFILE)
+        reader.fds=(10,11)
+        before=((0,4,10,10),(0,4,10,5))
+        after=((0,3,9,10),(0,3,9,5))
+        changed=((0,3,9,11),(0,3,9,5))
+        with patch.object(reader,"_check"), patch.object(witness,"_host_memory_available_mib",return_value=14000), \
+             patch.object(witness,"_level",return_value=self.ancestor), \
+             patch.object(witness,"_host_pressure",side_effect=[before,after,changed,changed]):
+            self.assertEqual(reader.sample().host_pressure,after)
+            with self.assertRaisesRegex(Hold,"HOST_PRESSURE_CHANGED"):
+                reader.sample()
+            with self.assertRaisesRegex(Hold,"OBSERVATION_LOST"):
+                reader.sample()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

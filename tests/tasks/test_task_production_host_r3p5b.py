@@ -92,6 +92,18 @@ class InstalledHost(unittest.TestCase):
             def refused(review=review,entry=None):
                 p=subprocess.run(command(review,entry),input="",capture_output=True,text=True,timeout=15,**child_args)
                 self.assertNotEqual(p.returncode,0);self.assertEqual(p.stdout,"")
+            def inspect(status=None,expected=None):
+                p=subprocess.run([sys.executable,"-B","-I",str(RELEASE/ENTRY),"--inspect"],
+                                 capture_output=True,text=True,timeout=15,**child_args)
+                if status is None:
+                    self.assertNotEqual(p.returncode,0);self.assertEqual(p.stdout,"")
+                    return
+                self.assertEqual(p.returncode,0,p.stderr)
+                result=json.loads(p.stdout)
+                self.assertEqual(result,{"status":status,"review":{"confirmed":False,"identity":expected},
+                    "writeReady":False,"savedAcknowledged":False,"replayAuthorized":False,
+                    "attributionProven":False})
+                return result
             def receive(p):
                 with selectors.DefaultSelector() as sel:
                     sel.register(p.stdout,selectors.EVENT_READ)
@@ -116,6 +128,7 @@ class InstalledHost(unittest.TestCase):
                 q=subprocess.run([sys.executable,"-B","-I","-c",code,str(RELEASE/"services/projects"),str(db)],
                                  capture_output=True,text=True,timeout=10,**child_args)
                 self.assertEqual(q.returncode,0,q.stderr);return json.loads(q.stdout)
+            inspect()
             refused() # no separately installed activation record
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
             activation=prepared["proposal"]
@@ -163,8 +176,12 @@ class InstalledHost(unittest.TestCase):
             extra=RELEASE/"unreviewed.py";extra.write_bytes(b"pass\n");refused();extra.unlink()
             refused(entry=ROOT/ENTRY)
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
+            inspect("INITIAL_REVIEW",origin)
+            self.assertFalse((candidate/"writer-owner.lock").exists())
+            self.assertFalse((candidate/"writer-owner.sqlite").exists())
             p,first=launch(review)
             self.assertEqual(first["packet"]["revision"],0)
+            inspect() # actual active owner blocks inspection
             refused() # actual competing process, no separate owner
             one=request(p,first,1,"HUB","renameTask",{"id":"t1","title":"Production-shaped edit"})
             two=request(p,one,2,"NOTES","importNoteTasks",{"batch":{"ok":True,"version":1,"noteId":"n2",
@@ -181,6 +198,7 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(len(observed["result"]["state"]["origins"]),2)
             self.assertEqual(observed["result"]["state"]["buckets"],[])
             refused() # no replay or stale admission
+            inspect("OWNER_EXIT_REVIEW",identity(observed))
             fresh={"confirmed":True,"identity":identity(observed)}
             q,second=launch(fresh);self.assertNotEqual(first["session"],second["session"])
             q.stdin.close();q.stdin=None;q.wait(timeout=5)
@@ -191,6 +209,22 @@ class InstalledHost(unittest.TestCase):
                 phase,last,pending=con.execute("SELECT phase,last,pending FROM owner").fetchone()
             self.assertEqual(phase,"RECOVERY_REVIEW");self.assertIsNone(pending)
             self.assertEqual(json.loads(last),identity(observed))
+            inspect("CLEAN_REVIEW",identity(observed))
+            # Model the durable reservation left by a crash after commit but
+            # before settlement, using the actual prior/final DB identities.
+            prior={k:three["packet"][k] for k in ("revision","digest","historyDigest")}
+            with sqlite3.connect(ledger) as con:
+                original_last=con.execute("SELECT last FROM owner").fetchone()[0]
+                con.execute("UPDATE owner SET last=?,pending=?",
+                            (json.dumps(prior),json.dumps({"baseline":prior,"request":"a"*64})))
+            inspect("INTERRUPTED_SUCCESSOR_UNATTRIBUTED",identity(observed))
+            with sqlite3.connect(ledger) as con:
+                self.assertIsNotNone(con.execute("SELECT pending FROM owner").fetchone()[0])
+                con.execute("UPDATE owner SET pending=NULL")
+            inspect() # unreserved successor refused
+            with sqlite3.connect(ledger) as con:
+                con.execute("UPDATE owner SET last=?",(original_last,))
+            inspect("CLEAN_REVIEW",identity(observed))
             # An admitted request which fails after durable reservation must
             # leave review evidence, never automatically retry the mutation.
             pending_host,pending_first=launch(fresh)
@@ -206,6 +240,9 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(phase,"RECOVERY_REVIEW");self.assertEqual(json.loads(last),identity(observed))
             self.assertEqual(json.loads(pending)["baseline"],identity(observed))
             self.assertNotIn("Must not replay",pending)
+            inspect("INTERRUPTED_BASELINE",identity(observed))
+            with sqlite3.connect(ledger) as con:
+                self.assertEqual(con.execute("SELECT pending FROM owner").fetchone()[0],pending)
             self.assertEqual(read_independent(),observed)
             refused({"confirmed":False,"identity":identity(observed)})
             resumed,_=launch(fresh)
@@ -215,12 +252,13 @@ class InstalledHost(unittest.TestCase):
             with sqlite3.connect(ledger) as con:
                 self.assertIsNone(con.execute("SELECT pending FROM owner").fetchone()[0])
             # Revoked policy and changed frozen source must prevent any start.
-            (data/"apollo-hub-todo-v1.json").write_bytes(raw+b"\n");refused(fresh)
+            (data/"apollo-hub-todo-v1.json").write_bytes(raw+b"\n");refused(fresh);inspect()
             (data/"apollo-hub-todo-v1.json").write_bytes(raw)
-            activation_path.unlink();refused(fresh)
+            activation_path.unlink();refused(fresh);inspect()
             self.assertEqual(read_independent(),observed)
             self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
+            print("R3P6B_INSPECTION_PASS: initial, active refusal, owner exit, clean restart, interrupted baseline/successor, no admission")
             print("R3P6A_ACTIVATION_PASS: exact administrator review, release revalidation, exclusive publication, no writer launch")
             print("R3P5C_DEPLOYMENT_PASS: reviewed bundle, exclusive installed release, offline preparation, separate activation")
             print("R3P5B_INSTALLED_HOST_PASS: actual unprivileged pinned host, all local routes, lock, exact restart, no fallback")

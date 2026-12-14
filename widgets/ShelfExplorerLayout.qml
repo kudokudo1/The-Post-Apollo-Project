@@ -37,7 +37,9 @@ Item {
         Layout.preferredWidth: implicitWidth
         Layout.preferredHeight: implicitHeight
         Layout.minimumWidth: implicitWidth
+        Layout.maximumWidth: implicitWidth
         Layout.minimumHeight: implicitHeight
+        Layout.maximumHeight: implicitHeight
         contentPadding: 2
         labelPixelSize: 15
         acceptedButtons: Qt.LeftButton
@@ -61,7 +63,7 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 5
+            spacing: root.compactLayout ? 3 : 5
             Tool { label: "←"; accentColor: Colors.red; Accessible.name: "Back (not connected)" }
             Tool { label: "→"; accentColor: Colors.green; Accessible.name: "Forward (not connected)" }
             Tool { label: "↑"; accentColor: Colors.yellow; Accessible.name: "Parent (not connected)" }
@@ -95,6 +97,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    Layout.maximumWidth: Infinity
                     Layout.preferredWidth: 1
                     label: modelData.label
                     labelPixelSize: 10
@@ -205,6 +208,7 @@ Item {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         clip: true
+                        boundsBehavior: Flickable.StopAtBounds
                         model: root.examples
                         cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
                         cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
@@ -274,41 +278,41 @@ Item {
                     flickableDirection: Flickable.VerticalFlick
                     boundsBehavior: Flickable.StopAtBounds
                     ColumnLayout {
-                    id: detailColumn
-                    width: detailScroll.width
-                    spacing: root.compactLayout ? 3 : 5
-                    Heading { Layout.fillWidth: true; text: "DETAILS //" }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
-                    GohuText {
-                        visible: !root.shortLayout
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.compactLayout ? 38 : 52
-                        text: root.selectedEntry ? root.selectedEntry.glyph : "\uf15b"
-                        color: root.selectedEntry ? root.selectedEntry.tone : Colors.blue
-                        font.pixelSize: 35
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    GohuText {
-                        Layout.fillWidth: true
-                        text: root.selectedEntry ? root.selectedEntry.name : "Select a sample"
-                        color: Colors.white
-                        font.pixelSize: 11
-                        wrapMode: Text.WrapAnywhere
-                    }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
-                    Repeater {
-                        model: [{label:"TYPE", value:root.selectedEntry ? root.selectedEntry.kind : "—"},
-                                {label:"SIZE", value:root.selectedEntry ? root.selectedEntry.size : "—"},
-                                {label:"PERMISSIONS", value:"Not inspected"}]
-                        delegate: ColumnLayout {
-                            required property var modelData
+                        id: detailColumn
+                        width: detailScroll.width
+                        spacing: root.compactLayout ? 3 : 5
+                        Heading { Layout.fillWidth: true; text: "DETAILS //" }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
+                        GohuText {
+                            visible: !root.shortLayout
                             Layout.fillWidth: true
-                            spacing: 2
-                            GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: 10; elide: Text.ElideRight }
-                            GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
+                            Layout.preferredHeight: root.compactLayout ? 38 : 52
+                            text: root.selectedEntry ? root.selectedEntry.glyph : "\uf15b"
+                            color: root.selectedEntry ? root.selectedEntry.tone : Colors.blue
+                            font.pixelSize: 35
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                         }
-                    }
+                        GohuText {
+                            Layout.fillWidth: true
+                            text: root.selectedEntry ? root.selectedEntry.name : "Select a sample"
+                            color: Colors.white
+                            font.pixelSize: 11
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
+                        Repeater {
+                            model: [{label:"TYPE", value:root.selectedEntry ? root.selectedEntry.kind : "—"},
+                                    {label:"SIZE", value:root.selectedEntry ? root.selectedEntry.size : "—"},
+                                    {label:"PERMISSIONS", value:"Not inspected"}]
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 2
+                                GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: 10; elide: Text.ElideRight }
+                                GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
+                            }
+                        }
                     }
                 }
             }

@@ -180,6 +180,9 @@ def run(argv, *, snapshot):
         current()
         base=_base(token)
         base.mkdir(mode=0o700)
+        pointer=("LOCAL_FIRST_LIGHT_ORIGINAL "+token+"\n").encode("ascii")
+        current()
+        require(os.write(recipient,pointer)==len(pointer),"R41_RECIPIENT_WRITE")
         emit("SOURCE_EXPORT_BEGIN")
         export_source(base,checkout,reviewed_sha=sha,
                       reader_uid=reader_uid,reader_gid=reader_gid)

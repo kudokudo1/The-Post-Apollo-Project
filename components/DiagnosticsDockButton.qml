@@ -70,6 +70,7 @@ ActionButton {
     // No duplicate glyph and no orange/yellow tint added to white stars.
     contentGlowSource: diagnosticsMedicalSymbol
     trackLabelGlowLocally: true
+    trackCustomGlowLocally: true
 
     selected: diagnosticsOpen
     // Selection is an actual OPEN/activated button: yellow fill with

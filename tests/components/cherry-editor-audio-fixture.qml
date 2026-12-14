@@ -250,17 +250,24 @@ ShellRoot {
                 check(!!modelButton && !modelButton.open && !!composerMic && !!draftViewport
                     && modelButton.parent===composerMic.parent
                     && composerMic.parent===draftViewport.parent
-                    && composerMic.x+composerMic.width<=modelButton.x,
-                    "original shared model picker mounted beside microphone in prompt");
+                    && modelButton.x+modelButton.width+8<=composerMic.x
+                    && modelButton.y+modelButton.height/2===composerMic.y+composerMic.height/2
+                    && draftViewport.x+draftViewport.width<=modelButton.x,
+                    "fruit left of mounted dial with glow clearance, shared centerline and reserved editor space");
+                const mountPlate=findNamed(composerMic,"selectorDialMount");
+                check(!!mountPlate&&mountPlate.active&&mountPlate.item&&mountPlate.item.showScrews
+                    &&mountPlate.item.screwsFit&&mountPlate.item.width<=composerMic.width+0.01,
+                    "real InstrumentChassis mounts compact face with all screws fitting");
                 const composer=findNamed(cherry,"cherryComposerRow");
                 const sendControl=findNamed(cherry,"cherryComposerSend");
                 const stopControl=findNamed(cherry,"cherryComposerStopReply");
-                check(!!composer && !!sendControl && !!stopControl
-                    && sendControl.parent===stopControl.parent
-                    && sendControl.parent.x>=composer.fieldGuide.x+composer.fieldGuide.width
-                    && sendControl.parent.width===composer.primaryWidth
-                    && !sendControl.enabledAction && !stopControl.enabledAction,
-                    "shared composer aligns both primary actions beside prompt without granting dispatch");
+                check(!!composer && !!sendControl && !stopControl
+                    && sendControl.x>=composer.fieldGuide.x+composer.fieldGuide.width
+                    && sendControl.width===composer.primaryWidth
+                    &&sendControl.height===40&&composer.height===40
+                    &&sendControl.y+sendControl.height===composer.height
+                    && !sendControl.enabledAction,
+                    "shared composer has same minimum height and single contextual primary action as Forest");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
                 check(cherry.surface==="CHAT" && heading.surfaceLabel==="CHAT" && modelButton.open
@@ -272,15 +279,20 @@ ShellRoot {
                     && modelButton.parent===composerParent
                     && !input.busy && sends===0,"picker returns to composer without dispatch");
                 const talk=composerMic;
-                check(!!talk&&talk.visible&&!talk.activationEnabled&&!talk.interactive
+                check(!!talk&&talk.visible&&!talk.activationEnabled&&talk.interactive
                     &&talk.currentIndex===1&&talk.options.length===3
                     &&talk.angleForIndex(0)===-150&&talk.angleForIndex(1)===-90&&talk.angleForIndex(2)===-30
                     &&talk.normalizedIndex(-1)===0&&talk.normalizedIndex(3)===2
                     &&!findNamed(cherry,"cherryComposerTalk"),
                     "one compact bounded three-detent selector, neutral by default");
-                talk.activationPressed();
-                talk.activationRequested();
-                check(!input.busy&&!audioCoordinator.occupied,"held dial cannot dispatch");
+                talk.selectionRequested(0,"TALK");
+                check(talk.currentIndex===0&&!talk.activationEnabled,"held dial can visibly select TALK without a grant");
+                talk.activationPressed();talk.activationRequested();
+                talk.selectionRequested(2,"MIC");
+                check(talk.currentIndex===2&&!talk.activationEnabled,"held dial can visibly select dictation");
+                talk.activationPressed();talk.activationRequested();
+                talk.selectionRequested(1,"NEUTRAL");
+                check(talk.currentIndex===1&&!input.busy&&!audioCoordinator.occupied,"held selection never dispatches audio");
                 const replySpeaker=findNamed(cherry,"cherrySpeakReply");
                 const removedStop=findNamed(cherry,"cherryComposerStopAudio");
                 const readerActions=findNamed(cherry,"cherryReaderActionFlow");
@@ -327,9 +339,9 @@ ShellRoot {
                 check(sends===0,"multiline editing does not submit");
                 const sendButton=findNamed(cherry,"cherryComposerSend");
                 const stopButton=findNamed(cherry,"cherryComposerStopReply");
-                check(!!sendButton && !!stopButton && sendButton.askLabel==="SEND"
-                    && stopButton.askLabel==="STOP","original shared primary controls");
-                check(!sendButton.enabledAction && !stopButton.enabledAction,"no default primary grant");
+                check(!!sendButton && !stopButton && sendButton.askLabel==="SEND"
+                    &&sendButton.action==="SEND","single original shared primary control");
+                check(!sendButton.enabledAction,"no default primary grant");
                 cherry.allowedActions=actions.concat(["SEND","STOP_REPLY"]);
                 cherry.conversationClient.refresh();
                 check(cherry.edit("spoken question"),"draft for stale primary capture");

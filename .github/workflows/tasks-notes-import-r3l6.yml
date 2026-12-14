@@ -1,0 +1,22 @@
+name: TASKS R3l.6 atomic Notes import
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/**'
+      - 'services/hub/ApolloHubTodoPolicy.js'
+      - '.github/workflows/tasks-notes-import-r3l6.yml'
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_notes_import_r3l6.py
+      - run: python3 tests/tasks/test_task_shared_projection_r3l1.py
+      - run: python3 tests/tasks/test_task_shared_admission_r3l3.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

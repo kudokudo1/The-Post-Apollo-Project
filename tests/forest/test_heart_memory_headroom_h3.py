@@ -209,3 +209,67 @@ class PressureTests(unittest.TestCase):
             self.skipTest("Native pressure unsupported: " + str(exc))
         self.assertGreaterEqual(observed["selected_cgroup_pressure"]["events_total"]["oom"], 0)
         self.assertFalse(observed["safe_to_start_inference"])
+
+
+class HighChangeTests(unittest.TestCase):
+    def test_live_threshold_reference_uses_actual_reads_without_writes(self):
+        with tempfile.TemporaryDirectory() as root:
+            parent = Path(root)/"parent"
+            leaf = parent/"child"
+            parent.mkdir()
+            leaf.mkdir()
+            for path, charge, hard, high in ((parent, 100, 8192, 8192),
+                                             (leaf, 80, 4096, 2048)):
+                for name, value in (("memory.current", charge*M),
+                                    ("memory.max", hard*M), ("memory.high", high*M)):
+                    (path/name).write_text(str(value))
+            (leaf/"memory.pressure").write_bytes(
+                b"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                b"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+            (leaf/"memory.events").write_bytes(PressureTests.EVENTS)
+            ids = tuple((p.stat().st_dev, p.stat().st_ino) for p in (parent, leaf))
+            mount = (b"12", b"0:1")
+            change = H.HighChange(mount, ids, 4096*M, 2048*M, 3072*M, 4096, 128)
+            with patch.object(H.I5, "_open_group",
+                              side_effect=lambda parts: os.open(Path(root).joinpath(*parts), os.O_RDONLY | os.O_DIRECTORY)), \
+                 patch.object(H.I5, "_mount", return_value=mount), \
+                 patch.object(H, "_host_memory_available_mib", return_value=8192):
+                result = H.observe("/parent/child", pressure=True, high_change=change)
+                self.assertEqual(result["high_change_review"]["direction"], "expand")
+                self.assertEqual(result["high_change_review"]["released_memory_credit_bytes"], 0)
+                self.assertFalse(result["permission_granted"])
+                self.assertFalse(result["high_change_review"]["controller_written"])
+                self.assertEqual((leaf/"memory.high").read_text(), str(2048*M))
+                from dataclasses import replace
+                for other, reason in (
+                    (replace(change, target_high=128*M), "HIGH_BELOW_CHARGE_MARGIN"),
+                    (replace(change, expected_high=1024*M), "HIGH_CHANGE_STALE"),
+                    (replace(change, target_high=8192*M), "HIGH_ABOVE_FIXED_HARD_CAP"),
+                    (replace(change, identities=(ids[0], (1, 999))), "HIGH_CHANGE_SCOPE_MISMATCH"),
+                    (replace(change, reserve_mib=8192), "HIGH_CHANGE_HOST_RESERVE"),
+                ):
+                    with self.subTest(reason=reason), self.assertRaisesRegex(H.I5.CgroupRefusal, reason):
+                        H.observe("/parent/child", pressure=True, high_change=other)
+                shrink = H.observe("/parent/child", pressure=True,
+                                  high_change=replace(change, target_high=1024*M))
+                self.assertEqual(shrink["high_change_review"]["direction"], "contract")
+                self.assertEqual(shrink["high_change_review"]["released_memory_credit_bytes"], 0)
+                (parent/"memory.high").write_text(str(1000*M))
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_ANCESTOR_HEADROOM"):
+                    H.observe("/parent/child", pressure=True, high_change=change)
+                (parent/"memory.high").write_text(str(8192*M))
+                (leaf/"memory.pressure").write_bytes(PressureTests.PSI)
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_PRESSURE"):
+                    H.observe("/parent/child", pressure=True, high_change=change)
+
+    def test_exact_review_validation(self):
+        from dataclasses import replace
+        c = H.HighChange((b"12", b"0:1"), ((1, 2),), 4096*M, 2048*M, 1024*M, 4096, 128)
+        for changes in (dict(expected_hard="unlimited"), dict(target_high=True),
+                        dict(target_high=1), dict(reserve_mib=0),
+                        dict(charge_margin_mib=0), dict(target_high=2048*M),
+                        dict(identities=((1,2),(1,2)))):
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_HIGH_CHANGE"):
+                replace(c, **changes)
+        with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_REQUIRES_PRESSURE"):
+            H.observe("/scope", high_change=c)

@@ -11,7 +11,7 @@ from first_light_supervisor_r20 import _args
 class AuthorityTests(unittest.TestCase):
     def event(self):
         return {"repository":{"full_name":a.REPOSITORY,"private":False},
-            "sender":{"login":a.OPERATOR},"ref":"main",
+            "sender":{"login":a.OPERATOR},"ref":a.REVIEWED_BRANCH_PREFIX+"b"*40,
             "inputs":{"reviewed_sha":"b"*40,"disposition":a.DISPOSITION}}
 
     def test_exact_manual_disposition(self):
@@ -19,13 +19,25 @@ class AuthorityTests(unittest.TestCase):
                        triggering_actor=a.OPERATOR)
         record = a.validate_dispatch(self.event(),**options)
         self.assertEqual(record["request_sha256"],a._digest())
+        self.assertEqual(a.validate_dispatch(dict(self.event(),
+            ref=a.reviewed_ref("b"*40)),**options),record)
         for changed in (dict(self.event(),ref="other"),
+                        dict(self.event(),ref="main"),
+                        dict(self.event(),ref="refs/tags/"+a.REVIEWED_BRANCH_PREFIX+"b"*40),
+                        dict(self.event(),ref=a.REVIEWED_BRANCH_PREFIX+"c"*40),
                         dict(self.event(),sender={"login":"foreign"}),
                         dict(self.event(),inputs={"reviewed_sha":"b"*40})):
             with self.assertRaises(ValueError):
                 a.validate_dispatch(changed,**options)
         with self.assertRaises(ValueError):
             a.validate_dispatch(self.event(),**dict(options,triggering_actor="foreign"))
+
+    def test_snapshot_ref_is_exact(self):
+        self.assertEqual(a.reviewed_ref("b"*40),
+                         "refs/heads/forest/first-light-reviewed/"+"b"*40)
+        for invalid in ("main", "b"*39, "B"*40, "b"*40+"/other", None):
+            with self.assertRaises(ValueError):
+                a.reviewed_ref(invalid)
 
     def test_missing_independent_observer_refuses(self):
         with patch.object(a.spirit,"verify_restricted_root",None,create=True):

@@ -55,6 +55,26 @@ class FirstLightRefusal(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class _TrialProfile:
+    model: str
+    num_ctx: int
+    max_predict: int
+
+
+# Original hosted qualification remains byte-for-byte identical. The
+# desktop candidate is a separate bounded public test workload, not a
+# saved preference change or resource/admission decision.
+FIRST_LIGHT_PROFILE = _TrialProfile(MODEL, NUM_CTX, MAX_PREDICT)
+CHERRY_DESKTOP_PROFILE = _TrialProfile("Cherry:Tree", 4096, MAX_PREDICT)
+
+
+def _check_profile(profile):
+    if profile is not FIRST_LIGHT_PROFILE and profile is not CHERRY_DESKTOP_PROFILE:
+        raise FirstLightRefusal("TRIAL_PROFILE_UNAVAILABLE")
+    return profile
+
+
+@dataclass(frozen=True, slots=True)
 class LocalCommitReference:
     """Exact disposable journal evidence; not native settlement or authority.
 
@@ -87,7 +107,8 @@ class _TrialSession:
     This slice deliberately preserves the single-input First Light gate.
     """
 
-    def __init__(self, *, test_journal=None):
+    def __init__(self, *, test_journal=None, profile=FIRST_LIGHT_PROFILE):
+        self._profile = _check_profile(profile)
         self._owner_thread = threading.current_thread()
         self._clock = 0
         self._closed = False
@@ -158,7 +179,8 @@ class _TrialSession:
             "AND t.ordinal=? AND t.role='assistant' "
             "AND t.provider_key='ollama' AND t.model_key=?",
             (attempt, self.session_id, ref.user_turn_id, OWNER,
-             ref.expected_revision, MODEL, revision, MODEL)).fetchone()
+             ref.expected_revision, self._profile.model, revision,
+             self._profile.model)).fetchone()
         outstanding = self.db.execute(
             "SELECT 1 FROM forest_attempts_b3 WHERE session_id=? "
             "AND status='RESERVED' LIMIT 1", (self.session_id,)).fetchone()
@@ -253,7 +275,8 @@ class _SingleInputTrialHost:
     In-memory storage is not crash-resistant original effect custody.
     """
 
-    def __init__(self, *, transport, endpoint):
+    def __init__(self, *, transport, endpoint, profile=FIRST_LIGHT_PROFILE):
+        self._profile = _check_profile(profile)
         if not callable(transport):
             raise FirstLightRefusal("TRANSPORT_REQUIRED")
         self._owner_thread = threading.current_thread()
@@ -290,7 +313,7 @@ class _SingleInputTrialHost:
 
     def _new_session(self):
         # Native path cannot receive a caller-supplied connection.
-        return _TrialSession()
+        return _TrialSession(profile=self._profile)
 
     def submit(self, prompt):
         """Prepare exactly the fixed public input; not dispatch or authority."""
@@ -337,9 +360,10 @@ class _SingleInputTrialHost:
             ("user", prompt))
         try:
             prepared = prepare_chat_request(
-                model=MODEL, messages=[{"role": role, "content": content}
+                model=self._profile.model, messages=[{"role": role, "content": content}
                                        for role, content in messages],
-                endpoint=self._endpoint, num_ctx=NUM_CTX, max_predict=MAX_PREDICT)
+                endpoint=self._endpoint, num_ctx=self._profile.num_ctx,
+                max_predict=self._profile.max_predict)
         except ChatRefusal:
             raise FirstLightRefusal("CONTINUATION_REQUEST_REFUSED") from None
         return _SuccessorPlan(committed, messages, prepared)
@@ -355,8 +379,8 @@ class _SingleInputTrialHost:
         self._runtime = RuntimeExchange(
             bridge, self._operation,
             resolve_current_context=self._resolve_context,
-            model=MODEL, num_ctx=NUM_CTX, max_predict=MAX_PREDICT,
-            endpoint=self._endpoint)
+            model=self._profile.model, num_ctx=self._profile.num_ctx,
+            max_predict=self._profile.max_predict, endpoint=self._endpoint)
 
     def _resolve_context(self):
         # Read only metadata; M2 still owns full context validation. Check
@@ -392,7 +416,7 @@ class _SingleInputTrialHost:
             "FROM forest_attempts_b3 WHERE status='RESERVED' LIMIT 2"
         ).fetchall()
         if rows != [(self._attempt, ref.session_id, ref.user_turn_id, OWNER,
-                     ref.expected_revision, MODEL, "RESERVED", None)]:
+                     ref.expected_revision, self._profile.model, "RESERVED", None)]:
             raise FirstLightRefusal("ORIGINAL_RESERVATION_CHANGED")
 
     def _exact_stream(self, **options):
@@ -401,9 +425,10 @@ class _SingleInputTrialHost:
         # transport parameters to the original fixed public trial.
         if (set(options) != {"model", "messages", "endpoint", "num_ctx",
                              "max_predict", "cancel_event"}
-                or options["model"] != MODEL or options["endpoint"] != self._endpoint
-                or options["num_ctx"] != NUM_CTX
-                or options["max_predict"] != MAX_PREDICT
+                or options["model"] != self._profile.model
+                or options["endpoint"] != self._endpoint
+                or options["num_ctx"] != self._profile.num_ctx
+                or options["max_predict"] != self._profile.max_predict
                 or options["messages"] != self._expected_messages
                 or type(options["cancel_event"]) is not threading.Event):
             raise FirstLightRefusal("TRIAL_INPUT_CHANGED")
@@ -485,7 +510,7 @@ class _SingleInputTrialHost:
             "WHERE attempt_id=? AND session_id=? AND user_turn_id=? "
             "AND owner_key=? AND expected_revision=? AND model_key=?",
             (self._attempt, ref.session_id, ref.user_turn_id, OWNER,
-             ref.expected_revision, MODEL),
+             ref.expected_revision, self._profile.model),
         ).fetchone()
         session = self._db.execute(
             "SELECT session_id,owner_key,tree_key,state,revision "
@@ -503,7 +528,8 @@ class _SingleInputTrialHost:
         if (row is not None and row[0] == "COMMITTED" and row[1] is not None
                 and session == [(ref.session_id, OWNER, TREE, "OPEN", revision + 1)]
                 and turns == expected_turns + [
-                    (row[1], ref.session_id, revision + 1, "assistant", "ollama", MODEL)]):
+                    (row[1], ref.session_id, revision + 1, "assistant", "ollama",
+                     self._profile.model)]):
             # Only after exact original metadata linkage and worker
             # retirement: independently compare bounded persisted bytes.
             # Do not return/read a body from a foreign or aborted row.
@@ -517,7 +543,7 @@ class _SingleInputTrialHost:
                 "FROM forest_turns WHERE turn_id=? AND session_id=? "
                 "AND ordinal=? AND role='assistant' "
                 "AND provider_key='ollama' AND model_key=?",
-                (MAX_BODY, row[1], ref.session_id, revision + 1, MODEL),
+                (MAX_BODY, row[1], ref.session_id, revision + 1, self._profile.model),
             ).fetchone()
             if body == (expected,):
                 # Exact reply alone cannot establish the committed revision
@@ -566,8 +592,9 @@ class FirstLightTrialHost(_SingleInputTrialHost):
     This is the existing disposable test seam. The actual native host does
     not inherit submit_next and its admission gate remains unchanged.
     """
-    def __init__(self, *, test_transport, test_journal=None):
-        super().__init__(transport=test_transport, endpoint=ENDPOINT)
+    def __init__(self, *, test_transport, test_journal=None,
+                 profile=FIRST_LIGHT_PROFILE):
+        super().__init__(transport=test_transport, endpoint=ENDPOINT, profile=profile)
         # Only a fresh, caller-owned disposable connection, never a path or
         # an existing session. Transfer custody at the first actual setup.
         if test_journal is not None and type(test_journal) is not sqlite3.Connection:
@@ -576,7 +603,7 @@ class FirstLightTrialHost(_SingleInputTrialHost):
 
     def _new_session(self):
         db, self._test_journal = self._test_journal, None
-        return _TrialSession(test_journal=db)
+        return _TrialSession(test_journal=db, profile=self._profile)
 
     def submit_next(self, prompt):
         self._owner()
@@ -843,8 +870,12 @@ class RealLocalTrialHost(_SingleInputTrialHost):
     independent enforcement and authorization remain mandatory.
     """
     def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None,
-                 hosted_admission=None):
-        if hosted_admission is not None and type(hosted_admission) is not HostedOriginalAdmission:
+                 hosted_admission=None, profile=FIRST_LIGHT_PROFILE):
+        _check_profile(profile)
+        if hosted_admission is not None and (
+                type(hosted_admission) is not HostedOriginalAdmission
+                or profile is not FIRST_LIGHT_PROFILE):
+            # Hosted Granite approval cannot be used for the desktop model.
             raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
         self._hosted_admission = hosted_admission
         self._prepared = None
@@ -852,7 +883,8 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         self._native_failure = "R14_BEFORE_STREAM"
         self._owner_lifetime_deadline_ns = owner_lifetime_deadline_ns
         self._transport_deadline_ns = None
-        super().__init__(transport=self._native_stream, endpoint=endpoint)
+        super().__init__(transport=self._native_stream, endpoint=endpoint,
+                         profile=profile)
 
     def _require_native_admission(self):
         if self._hosted_admission is None:
@@ -889,7 +921,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         self._owner()
         if self._phase != "IDLE" or self._prepared is not None:
             raise FirstLightRefusal("TRIAL_ALREADY_USED")
-        if type(model) is not str or model != MODEL:
+        if type(model) is not str or model != self._profile.model:
             raise FirstLightRefusal("PUBLIC_MODEL_MISMATCH")
         if type(prompt) is not str or prompt != PROMPT:
             raise FirstLightRefusal("PUBLIC_INPUT_MISMATCH")
@@ -898,8 +930,8 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         try:
             prepared = prepare_chat_request(model=model,
                 messages=[{"role": "user", "content": prompt}],
-                endpoint=self._endpoint, num_ctx=NUM_CTX,
-                max_predict=MAX_PREDICT)
+                endpoint=self._endpoint, num_ctx=self._profile.num_ctx,
+                max_predict=self._profile.max_predict)
         except ChatRefusal:
             raise FirstLightRefusal("NATIVE_REQUEST_REFUSED") from None
         if self._hosted_admission is None:
@@ -928,7 +960,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         original POST-spent latch and the existing one-use native gate.
         """
         self._owner()
-        if type(model) is not str or model != MODEL:
+        if type(model) is not str or model != self._profile.model:
             raise FirstLightRefusal("PUBLIC_MODEL_MISMATCH")
         if self._phase != "LOCAL_COMMITTED":
             raise FirstLightRefusal("PREDECESSOR_UNSETTLED")

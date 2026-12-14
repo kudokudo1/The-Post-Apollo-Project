@@ -52,6 +52,66 @@ class FirstLightHostTests(unittest.TestCase):
             yield from stream_chat(**kw)
         return Peer, transport
 
+    def test_cherry_profile_uses_exact_model_through_transport_and_journal(self):
+        # Real HTTP framing and canonical journal; disposable response only.
+        profile = fl.CHERRY_DESKTOP_PROFILE
+        peer, transport = self.peer([packet("READY.", done=True, model=profile.model)])
+        host = fl.FirstLightTrialHost(test_transport=transport, profile=profile)
+        try:
+            op = host.submit(fl.PROMPT)
+            frames = list(host.run_internal())
+            self.assertEqual(frames[-1].payload["text"], "READY.")
+            self.assertEqual(host.local_outcome(), "COMMITTED_LOCAL")
+            self.assertIs(host.local_commit_reference().operation, op)
+            self.assertEqual(peer.observed, [("POST", "/api/chat", {
+                "model": "Cherry:Tree", "messages": [{"role": "user", "content": fl.PROMPT}],
+                "stream": True, "options": {"num_ctx": 4096, "num_predict": 32}})])
+            self.assertEqual(host._db.execute(
+                "SELECT model_key FROM forest_attempts_b3").fetchall(), [("Cherry:Tree",)])
+            self.assertEqual(host._db.execute(
+                "SELECT model_key FROM forest_turns WHERE role='assistant'").fetchall(),
+                [("Cherry:Tree",)])
+            plan = host._successor_plan(fl.FOLLOWUP_PROMPTS[0])
+            self.assertEqual(json.loads(plan.request.body)["model"], "Cherry:Tree")
+            self.assertEqual(json.loads(plan.request.body)["options"]["num_ctx"], 4096)
+            host.submit_next(fl.FOLLOWUP_PROMPTS[0])
+            list(host.run_internal())
+            self.assertEqual(host.local_commit_reference().committed_revision, 4)
+            self.assertEqual(peer.observed_bytes[-1], plan.request.body)
+        finally:
+            host.close()
+
+    def test_cherry_profile_rejects_granite_provider_claim(self):
+        peer, transport = self.peer([packet("READY.", done=True, model=fl.MODEL)])
+        host = fl.FirstLightTrialHost(test_transport=transport,
+                                      profile=fl.CHERRY_DESKTOP_PROFILE)
+        try:
+            host.submit(fl.PROMPT)
+            list(host.run_internal())
+            self.assertIsNone(host.local_commit_reference())
+            self.assertNotEqual(host.local_outcome(), "COMMITTED_LOCAL")
+            self.assertEqual(len(peer.observed), 1)
+        finally:
+            host.close()
+
+    def test_cherry_profile_does_not_inherit_hosted_authority(self):
+        with patch.object(fl.sqlite3, "connect", side_effect=AssertionError("storage")), \
+             patch.object(fl, "stream_chat", side_effect=AssertionError("network")):
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "TRIAL_PROFILE_UNAVAILABLE"):
+                fl.RealLocalTrialHost(profile=replace(fl.CHERRY_DESKTOP_PROFILE))
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "HOSTED_ADMISSION_CHANNEL_REFUSED"):
+                fl.RealLocalTrialHost(profile=fl.CHERRY_DESKTOP_PROFILE,
+                    hosted_admission=object.__new__(fl.HostedOriginalAdmission))
+            host = fl.RealLocalTrialHost(endpoint=fl.ENDPOINT,
+                                          profile=fl.CHERRY_DESKTOP_PROFILE)
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "PUBLIC_MODEL_MISMATCH"):
+                host.stage_submission(fl.MODEL, fl.PROMPT)
+            with self.assertRaisesRegex(fl.FirstLightRefusal, "NATIVE_ADMISSION_HOLD"):
+                host.stage_submission("Cherry:Tree", fl.PROMPT)
+            self.assertIsNone(host._db)
+            self.assertIsNone(host._prepared)
+            self.assertEqual(host.close(), "UNKNOWN_HOLD")
+
     def test_real_owner_seam_holds_before_storage_or_network(self):
         with patch.object(fl.sqlite3, "connect", side_effect=AssertionError("storage")), \
              patch.object(fl, "stream_chat", side_effect=AssertionError("network")):

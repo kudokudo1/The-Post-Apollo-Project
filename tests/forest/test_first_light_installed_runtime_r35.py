@@ -77,6 +77,41 @@ class RuntimeLayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(stage.Hold,"R35_INVENTORY_PIN"):
             self.run_stage()
 
+    def test_separate_rocm_addon_never_copied_or_read(self):
+        addon = self.install/"lib/ollama/rocm_v7_2"
+        addon.mkdir(mode=0o755)
+        extra = addon/"unreviewed-gpu-library.so"
+        extra.write_bytes(b"not part of the base runtime")
+        # No traversal, even if an unused add-on contains links.
+        (addon/"outside").symlink_to("/nonexistent")
+        target = self.run_stage()
+        self.assertFalse((target/"lib/ollama/rocm_v7_2").exists())
+        self.assertEqual(extra.read_bytes(),b"not part of the base runtime")
+        self.assertTrue((addon/"outside").is_symlink())
+        self.assertEqual((target/"bin/ollama").read_bytes(),self.files["bin/ollama"])
+
+    def test_rocm_addon_does_not_relax_base_pin(self):
+        addon = self.install/"lib/ollama/rocm_v7_2"
+        addon.mkdir(mode=0o755)
+        (addon/"fixture.so").write_bytes(b"unused")
+        (self.install/"lib/ollama/llama-server").write_bytes(b"changed")
+        with self.assertRaisesRegex(stage.Hold,"R35_INVENTORY_PIN"):
+            self.run_stage()
+        self.assertFalse((self.original/"runtime/lib/ollama/rocm_v7_2").exists())
+
+    def test_rocm_name_substitution_refused(self):
+        addon = self.install/"lib/ollama/rocm_v7_2"
+        addon.symlink_to(".")
+        with self.assertRaisesRegex(stage.Hold,"R35_RUNTIME_DIRECTORY"):
+            self.run_stage()
+
+    def test_other_addon_name_not_excluded(self):
+        addon = self.install/"lib/ollama/rocm_v7_3"
+        addon.mkdir(mode=0o755)
+        (addon/"fixture.so").write_bytes(b"not independently reviewed")
+        with self.assertRaisesRegex(stage.Hold,"R35_INVENTORY_PIN"):
+            self.run_stage()
+
     def test_escape_link_refuses(self):
         (self.install/"lib/ollama/libfixture.so").unlink()
         (self.install/"lib/ollama/libfixture.so").symlink_to("../../../../outside")

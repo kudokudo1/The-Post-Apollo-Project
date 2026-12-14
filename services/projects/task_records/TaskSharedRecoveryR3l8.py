@@ -52,6 +52,9 @@ def review_changes(old,target):
 
 def preview(file,revision,digest,method):
     guard(file)
+    return _preview(file,revision,digest,method)
+
+def _preview(file,revision,digest,method):
     con=connect(file)
     try:
         con.execute("BEGIN")
@@ -66,6 +69,9 @@ def preview(file,revision,digest,method):
 
 def recover_shared(file,revision,digest,method,target_digest,confirmed,stop_at=None):
     guard(file)
+    return _recover_shared(file,revision,digest,method,target_digest,confirmed,stop_at)
+
+def _recover_shared(file,revision,digest,method,target_digest,confirmed,stop_at=None):
     check(confirmed is True,"CONFIRM_REQUIRED")
     con=connect(file,write=True)
     try:

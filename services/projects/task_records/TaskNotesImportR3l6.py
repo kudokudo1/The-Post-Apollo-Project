@@ -16,6 +16,10 @@ def import_notes(file,revision,digest,batch,now,stop_at=None):
     check(any(file.parent.name.startswith(prefix) and (file.parent/marker).is_file()
               and (file.parent/marker).read_bytes()==value
               for prefix,marker,value in guards),"FIXTURE_ONLY")
+    return _import_notes(file,revision,digest,batch,now,stop_at)
+
+def _import_notes(file,revision,digest,batch,now,stop_at=None):
+    # Internal transaction, callable only after the entry adapter's admission.
     check(type(now) is int and 1<=now<=MAX,"INVALID_TIME")
     check(type(batch) is dict,"INVALID_BATCH")
     raw=json.dumps(batch,ensure_ascii=True,allow_nan=False)

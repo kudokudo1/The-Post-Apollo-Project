@@ -1,0 +1,18 @@
+# TASKS R3p.5b // Production host implementation (disabled/uninstalled)
+Baseline 97bee850807ff66efc7cc44cce3ff7f168af1a46. #3934 merged 28/28. Operator explicitly approved production host implementation under local-only cooperative writer, trusted pinned installation and offline migration design. Live installation, data migration and activation separately approved only.
+
+## IMPLEMENTATION
+Distinct production entrypoint, no fixture environment or marker accepted. Proposed administrator-owned fixed release tree /var/lib/post-apollo/tasks-release and independent exact pin /etc/post-apollo/tasks-release.json. Pin exact complete installed tree, generation, interpreter and system Node bytes; reject untrusted parents, links, extra files, modified bytes, nonisolated interpreter and running as root. OS administrator and system libraries are trusted; this is the administrator-controlled distribution alternative to separate signing keys. The per-user /etc/post-apollo/tasks-activation-UID.json separately binds accepted release digest/generation, uid, canonical private data directory, frozen source digest and migration-origin identity. No root/activation provisioning CLI.
+
+Production session verifies actual named legacy source and preserved export backup, baseline DB identity and migration equivalence, exact current DB/history review. Reuse existing OS lock primitive and shared route/transaction functions; distinct durable production ledger reserves each request before mutation, settles only after independent readback, keeps uncertain pending record on failure. A new session needs an exact current review; missing ledger with advanced DB, unreserved changes, or more than one possible successor are refused. No replay, no JSON writes or fallback. Selected singleton remains disabled/null.
+
+## WATCH OUT FOR
+Cooperative local threat model only. Root/admin, trusted system Python/Node libraries and OS are assumed trustworthy; not a hostile same-UID isolation claim. Trust tree readback prevents ordinary user path replacement, not a concurrently malicious administrator. Actual release packaging, root pin installation, activation approval, private data directory/JSON permissions, offline legacy-shell shutdown, and exact source migration must be separately implemented/reviewed before use. Root policy changes require explicit reconciliation; no auto-upgrade/rollback. Review JSON is confirmation of observed identity, not independent personal authentication. No installed paths or keys created, no production data accessed, no launch from live shell. Native activation and local acceptance remain open.
+
+## VERIFY
+Dedicated disposable Debian CI container installs the exact fixed release tree and independent root-owned pins using synthetic task bytes, launches the actual production entrypoint as uid 65534 (not root), tests no activation, modified/extra installed file, competing owner, stale restart, native service wire mutations, independent DB observation and changed frozen source refusal. A pending record is reconciled only against the exact reviewed baseline or a single successor linked through the current undo/redo stack. This is production-shaped qualification in an isolated container, not actual operator installation or activation. CI pending.
+
+## NEXT
+After qualification, implement offline preparation and administrator-reviewed pin packaging/provisioning; connect the disabled singleton to the approved installed host. Separate authorization required for local installation, real-data migration and activation.
+
+Installed-host test also exercises an admitted but unconfirmed mutation, durable pending evidence without task text, and exact baseline review without replay. CI must establish these outcomes; not yet verified.

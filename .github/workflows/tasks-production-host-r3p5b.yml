@@ -1,0 +1,28 @@
+name: TASKS R3p.5b installed production host qualification
+on:
+  pull_request:
+    paths:
+      - 'services/projects/**'
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-production-host-r3p5b.yml'
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:unstable-slim
+    timeout-minutes: 8
+    env:
+      POST_APOLLO_R3P5B_ISOLATED_CONTAINER: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/tasks/test_task_production_host_r3p5b.py
+      - run: python3 tests/tasks/test_sqlite_writer_authority_fixture.py
+      - run: python3 tests/tasks/test_task_shared_admission_r3l3.py
+      - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py
+      - run: python3 tests/tasks/test_task_owned_process_r3p3b.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

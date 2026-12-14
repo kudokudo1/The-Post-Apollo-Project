@@ -757,7 +757,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("anchors.right: parent.right", view)
         self.assertIn("anchors.right: reasoningRailHost.left", view)
         self.assertIn("anchors.rightMargin: 8", view)  # no external label gutter
-        self.assertIn("width: 46", view)                 # composer unchanged
+        self.assertIn("width: VisualLanguage.forestCoffeeWidth", view) # shared composer geometry
         self.assertIn("width: 40", view)                 # real slider width
         self.assertIn('selectorProfile: "index"', view)
         self.assertIn('property string interactionMode: "legacy"', rail_source)
@@ -1174,7 +1174,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("PromptTextEditor 1.0 PromptTextEditor.qml",
                       (ROOT / "components/qmldir").read_text())
         self.assertIn("height: viewport.height", chassis)
-        self.assertIn("height: Math.max(40, Math.min(100, forestPromptInput.implicitHeight + 8))", view)
+        self.assertIn("height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)", view)
         cursor = (ROOT / "components/AnimatedTextCursor.qml").read_text()
         self.assertIn("property bool multiline: false", cursor)
         self.assertIn("cursor.multiline ? cursor.input.cursorRectangle.y : 3", cursor)

@@ -10,9 +10,12 @@ from TaskHierarchyHistoryR3i4 import record
 
 def import_notes(file,revision,digest,batch,now,stop_at=None):
     check(isinstance(file,Path) and file.is_absolute()
-          and file.parent.name.startswith("tasks-r3l6-")
           and file.parent.resolve()==file.parent,"FIXTURE_ONLY")
-    check((file.parent/"R3L6_TEST_ONLY").read_bytes()==b"R3L6_SYNTHETIC_ONLY\n","FIXTURE_ONLY")
+    guards=(("tasks-r3l6-","R3L6_TEST_ONLY",b"R3L6_SYNTHETIC_ONLY\n"),
+            ("tasks-r3l3-","R3L3_TEST_ONLY",b"R3L3_SYNTHETIC_ONLY\n"))
+    check(any(file.parent.name.startswith(prefix) and (file.parent/marker).is_file()
+              and (file.parent/marker).read_bytes()==value
+              for prefix,marker,value in guards),"FIXTURE_ONLY")
     check(type(now) is int and 1<=now<=MAX,"INVALID_TIME")
     check(type(batch) is dict,"INVALID_BATCH")
     raw=json.dumps(batch,ensure_ascii=True,allow_nan=False)

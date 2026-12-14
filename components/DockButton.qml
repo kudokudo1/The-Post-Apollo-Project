@@ -108,6 +108,10 @@ Rectangle {
     // retains the original cross-parent mapping until separately reviewed;
     // explicit false remains a compatibility escape hatch for legacy cases.
     property bool trackArtworkGlowLocally: true
+    // Opt-in for audited, translation-only custom artwork in this content host.
+    // Track each ancestor's actual x/y rather than relying on mapToItem's
+    // implicit dependency tracking. Unreviewed sources keep the legacy path.
+    property bool trackNestedArtworkGlowLocally: false
 
     readonly property bool hovered: interactive && mouse.containsMouse
     readonly property bool pressed: interactive && mouse.pressed
@@ -252,12 +256,27 @@ Rectangle {
 
         SafeDropShadow {
             id: contentGlow
+            objectName: "buttonSampledArtworkGlow"
 
+            function translatedSourceOrigin(source) {
+                let item=source, x=0, y=0;
+                while(item && item!==contentLayer) {
+                    if(item.rotation!==0 || item.scale!==1 || item.transform.length!==0)
+                        return null;
+                    x+=item.x; y+=item.y;
+                    item=item.parent;
+                }
+                return item===contentLayer ? Qt.point(x,y) : null;
+            }
+            readonly property var trackedCustomOrigin:
+                sourceAttached && dockButton.trackNestedArtworkGlowLocally
+                ? translatedSourceOrigin(dockButton.contentGlowSource) : null
             readonly property bool artworkIsLocalSource:
                 sourceAttached && dockButton.trackArtworkGlowLocally
                 && dockButton.contentGlowSource.parent === contentHost
             readonly property point sourceOrigin:
                 !sourceAttached ? Qt.point(0, 0)
+                : trackedCustomOrigin!==null ? trackedCustomOrigin
                 : artworkIsLocalSource
                   ? Qt.point(contentHost.x + dockButton.contentGlowSource.x,
                              contentHost.y + dockButton.contentGlowSource.y)

@@ -24,6 +24,7 @@ DockButton {
     pressedContentGlowColor: Colors.green
     contentGlowSource: pickerFlower
     trackArtworkGlowLocally: true
+    trackNestedArtworkGlowLocally: true
 
     // Border follows the same resolved color as flower/glow.
     border.width: 1

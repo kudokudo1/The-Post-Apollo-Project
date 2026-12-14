@@ -331,6 +331,59 @@ PanelWindow {
         radius: 0
         glowVisible: false
 
+        // P1 material experiment: one opaque top housing, behind the
+        // existing managed header and five main mode controls.  The SOUL
+        // sub-navigation and all reader content remain on the screen.
+        Rectangle {
+            id: plasticTop
+            objectName: "projectorPlasticTop"
+            parent: prismFrame.contentItem
+            x: 1
+            y: 1
+            width: Math.max(0, parent.width - 2)
+            height: Math.max(0, Math.min(parent.height - 2,
+                prismFrame.managedBodyTop + prismMainModes.height + 3))
+            color: "#19171F"
+            border.color: "#3D3746"
+            border.width: 1
+            clip: true
+            z: -2
+
+            PlasticGrain {
+                anchors.fill: parent
+                anchors.margins: 2
+                strength: 0.11
+                density: 0.075
+                mottleStrength: 0.040
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 2
+                height: 1
+                color: "#5E5867"
+            }
+            // Recessed channel for the existing navigation row, with a
+            // molded shadow lip and a reflected lower edge.
+            Rectangle {
+                x: prismMainModes.x - plasticTop.x - 3
+                y: prismFrame.managedBodyTop + prismMainModes.y - plasticTop.y - 3
+                width: prismMainModes.width + 6
+                height: prismMainModes.height + 6
+                color: "#070609"
+                border.color: "#3D3746"
+                border.width: 1
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 2
+                color: "#070609"
+            }
+        }
+
         // SurfaceFrame's default border is above its content. Place one
         // fixed white edge INSIDE that content instead, beneath the spectrum.
         Rectangle {
@@ -555,6 +608,7 @@ PanelWindow {
                     textOnly: true
                     labelText: modelData.label
                     labelFontSize: 12
+                    idleFillColor: "#19171F"
                     bordered: false
                     selected: !root.indexOpen && root.helpPage === modelData.id
                     activeFocusOnTab: visible && enabled

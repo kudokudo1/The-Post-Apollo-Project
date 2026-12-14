@@ -223,9 +223,10 @@ def _run_admitted_turn(*, deadline_ns, admission):
             finally:
                 frames.close()
             ref = host.local_commit_reference()
-            require(ref is not None and type(reply) is str and bool(reply)
-                    and host.local_outcome() == "COMMITTED_LOCAL",
-                    "R14_LOCAL_COMMIT_UNKNOWN")
+            require(type(reply) is str and bool(reply),
+                    host.native_failure_code())
+            require(ref is not None and host.local_outcome() == "COMMITTED_LOCAL",
+                    "R14_COMMIT_EVIDENCE")
             return reply, ref
         finally:
             host.close()

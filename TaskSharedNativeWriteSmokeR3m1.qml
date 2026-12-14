@@ -66,8 +66,8 @@ ShellRoot {
         repeat:true
         running:bridge.armed && !smoke.finished
         onTriggered:{
-            if(smoke.step===4 && bridge.failed) {
-                if(bridge.snapshot.writable || bridge.snapshot.state!=="error" || bridge.revision!==4
+            if(smoke.step===5 && bridge.failed) {
+                if(bridge.snapshot.writable || bridge.snapshot.state!=="error" || bridge.revision!==5
                     || hub.pendingWriteKind!=="" || hub.writable || projects.writable || schedule.writable){
                     smoke.stop("FAILURE_UNLOCKED");return
                 }
@@ -109,10 +109,24 @@ ShellRoot {
                     || !smoke.find(today.projection.rows,"t5") || !smoke.find(planner.calendar.agenda,"t5")){
                     smoke.stop("DATE");return
                 }
+                smoke.step++
+                hub.toggleDone(task)
+                if(hub.pendingWriteKind!=="done" || bridge.snapshot.state!=="saving" || bridge.ready){
+                    smoke.stop("HUB_PENDING_NOT_RETAINED");return
+                }
+            } else if(smoke.step===4){
+                const task=smoke.find(hub.entries,"t5")
+                if(bridge.revision!==5 || !task || task.done!==true
+                    || hub.pendingWriteKind!=="" || hub.remaining!==3
+                    || today.projection.completedDueToday!==1){
+                    smoke.stop("HUB_COMPLETION_NOT_CONFIRMED");return
+                }
                 // A derived group completion must refuse and lock all clients.
                 smoke.step++
                 hub.toggleDone(smoke.find(hub.entries,"t2"))
-                if(hub.pendingWriteKind!=="done"){smoke.stop("GROUP_NOT_STARTED");return}
+                if(hub.pendingWriteKind!=="done" || bridge.snapshot.state!=="saving" || bridge.ready){
+                    smoke.stop("GROUP_NOT_STARTED");return
+                }
             }
         }
     }

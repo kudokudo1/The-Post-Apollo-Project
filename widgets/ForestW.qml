@@ -1226,37 +1226,14 @@ PanelWindow {
             onCloseRequested: root.workshopOpen = false
         }
 
-        Rectangle {
+        ForestWorkspaceFooter {
             id: footer
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 30
-            color: Colors.black
-            Rectangle {
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: Colors.green
-            }
-            GohuText {
-                anchors.left: parent.left
-                anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.fixtureOnly ? "FIXTURE ONLY // NO MODEL / NO SAVE"
-                    : "LOCAL FIRST // OPTIONAL LOOPBACK MODEL SCAN"
-                color: Colors.cyan
-                font.pixelSize: 10
-            }
-            GohuText {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "TOOLS OFF"
-                color: Colors.orange
-                font.pixelSize: 10
-            }
+            leftText: root.fixtureOnly ? "FIXTURE ONLY // NO MODEL / NO SAVE"
+                : "LOCAL FIRST // OPTIONAL LOOPBACK MODEL SCAN"
+            rightText: "TOOLS OFF"
         }
     }
 }

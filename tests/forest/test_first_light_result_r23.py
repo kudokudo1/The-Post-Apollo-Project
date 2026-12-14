@@ -206,10 +206,16 @@ class LocalResultTests(unittest.TestCase):
                 exchange.digest=bytes.fromhex(self.value["request_sha256"])
                 exchange._post=(bytes.fromhex("b"*32),bytes.fromhex("c"*32))
                 exchange._state="GRANTED"
-                audit={"status":"RESOURCE_ENVELOPE_OBSERVED","accounting_scope":"RETAINED_OUTER"}
+                audit={"status":"RESOURCE_ENVELOPE_OBSERVED","accounting_scope":"RETAINED_OUTER",
+                       "resource_profile":r.LOCAL_PROFILE}
                 with patch.object(r.os,"geteuid",return_value=0):
                     self.assertEqual(r.read_local_retired_payload(exchange,trial,
                         scratch,audit,local_pin=self.pin),self.value)
+                    for wrong_audit in (dict(audit,resource_profile="HOSTED_FIXED_PUBLIC"),
+                                        {k:v for k,v in audit.items() if k!="resource_profile"}):
+                        with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):
+                            r.read_local_retired_payload(exchange,trial,scratch,wrong_audit,
+                                                        local_pin=self.pin)
                     with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):
                         r.read_retired_payload(exchange,trial,scratch,audit)
                     for state,empty in (("POST_RECEIVED",True),("GRANTED",False)):

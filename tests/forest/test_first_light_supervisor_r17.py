@@ -10,7 +10,7 @@ import first_light_supervisor_r17 as s
 
 
 class SupervisorWireTests(unittest.TestCase):
-    def make(self, mutate=None):
+    def make(self, mutate=None, *, local=False):
         def payload(fd):
             with socket.socket(fileno=fd) as sock:
                 sock.settimeout(1)
@@ -18,9 +18,10 @@ class SupervisorWireTests(unittest.TestCase):
                     raise AssertionError("unexpected autobind identity")
                 arm = sock.recv(s._HOSTED_FRAME.size)
                 marker, token, digest, deadline, op, attempt = s._HOSTED_FRAME.unpack(arm)
-                if (marker, op, attempt) != (s._HOSTED_ARM, s._ZERO, s._ZERO):
+                expected_arm = s._LOCAL_ARM if local else s._HOSTED_ARM
+                if (marker, op, attempt) != (expected_arm, s._ZERO, s._ZERO):
                     raise AssertionError("bad ARM")
-                frame = s._HOSTED_FRAME.pack(s._HOSTED_POST, token, digest,
+                frame = s._HOSTED_FRAME.pack(s._LOCAL_POST if local else s._HOSTED_POST, token, digest,
                     deadline, b"a"*16, b"b"*16)
                 if mutate is not None:
                     frame = mutate(frame)
@@ -42,7 +43,8 @@ class SupervisorWireTests(unittest.TestCase):
         with patch.object(s.os, "geteuid", return_value=0), patch.object(
                 s, "_id", side_effect=lambda x: x), patch.object(
                 child, "_require_watchdog"), patch.object(child, "_check_placement"):
-            wire = s.OriginalAdmissionExchange(child, token="c"*32,
+            factory = s.LocalOriginalAdmissionExchange if local else s.OriginalAdmissionExchange
+            wire = factory(child, token="c"*32,
                                                uid=os.getuid(), gid=os.getgid())
             wire.queue_arm()
             child.release()
@@ -63,6 +65,25 @@ class SupervisorWireTests(unittest.TestCase):
              child.stop_ns, b"a"*16, b"b"*16))
         with self.assertRaisesRegex(ValueError, "R17_ORIGINAL_SPENT"):
             wire.receive_post_if_ready()
+
+    def test_local_original_request_receipt_no_hosted_grant(self):
+        child, wire = self.make(local=True)
+        profile = s.CHERRY_DESKTOP_PROFILE
+        expected = s.prepare_chat_request(model=profile.model,
+            messages=[{"role":"user","content":s.PROMPT}], endpoint=s.ENDPOINT,
+            num_ctx=profile.num_ctx,max_predict=profile.max_predict)
+        self.assertEqual(wire.digest.hex(),expected.body_sha256)
+        self.assertTrue(self.ready(child,wire))
+        self.assertEqual(s._HOSTED_FRAME.unpack(wire.held_grant_frame())[0],s._LOCAL_GRANT)
+        with self.assertRaisesRegex(ValueError,"R18_MONITOR_ADMISSION"):
+            s.HostedAdmissionMonitor(wire,None,runtime_fd=10)
+
+    def test_local_exchange_refuses_hosted_post_marker(self):
+        child, wire = self.make(lambda frame: s._HOSTED_POST+frame[4:],local=True)
+        with self.assertRaisesRegex(ValueError,"R17_POST_BINDING"):
+            self.ready(child,wire)
+        with self.assertRaisesRegex(ValueError,"R17_POST_UNAVAILABLE"):
+            wire.held_grant_frame()
 
     def test_wrong_digest_spends_original(self):
         child, wire = self.make(lambda f: f[:20] + b"z"*32 + f[52:])

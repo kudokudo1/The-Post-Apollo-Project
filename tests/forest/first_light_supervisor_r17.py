@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 from first_light_trial_host import (
     _HOSTED_FRAME, _HOSTED_ARM, _HOSTED_POST, _HOSTED_GRANT, _hosted_receive,
     MODEL, PROMPT, ENDPOINT, NUM_CTX, MAX_PREDICT, prepare_chat_request,
+    CHERRY_DESKTOP_PROFILE, _LOCAL_ARM, _LOCAL_POST, _LOCAL_GRANT,
 )
 
 _ZERO = bytes(16)
@@ -36,6 +37,9 @@ class OriginalAdmissionExchange:
     No caller-provided digest, model, prompt, deadline, operation, or grant.
     The socket remains owned by GatedOriginal, including failure retirement.
     """
+    _arm_marker, _post_marker, _grant_marker = _HOSTED_ARM, _HOSTED_POST, _HOSTED_GRANT
+    _model, _context, _predict = MODEL, NUM_CTX, MAX_PREDICT
+
     def __init__(self, original, *, token, uid, gid):
         require(type(original) is GatedOriginal and os.geteuid() == 0,
                 "R17_SUPERVISOR")
@@ -48,8 +52,8 @@ class OriginalAdmissionExchange:
         self.uid, self.gid = _id(uid), _id(gid)
         self.deadline_ns = original.stop_ns
         self.digest = bytes.fromhex(prepare_chat_request(
-            model=MODEL, messages=[{"role": "user", "content": PROMPT}],
-            endpoint=ENDPOINT, num_ctx=NUM_CTX, max_predict=MAX_PREDICT
+            model=self._model, messages=[{"role": "user", "content": PROMPT}],
+            endpoint=ENDPOINT, num_ctx=self._context, max_predict=self._predict
         ).body_sha256)
         self._state = "FRESH"
         self._post = None
@@ -101,7 +105,7 @@ class OriginalAdmissionExchange:
         self._live("SETUP_COMPLETE")
         self.original._check_placement()
         require(time.monotonic_ns() < self.original.prefix_ns, "R17_PREFIX")
-        frame = _HOSTED_FRAME.pack(_HOSTED_ARM, self.token, self.digest,
+        frame = _HOSTED_FRAME.pack(self._arm_marker, self.token, self.digest,
                                    self.deadline_ns, _ZERO, _ZERO)
         with self._channel() as sock:
             # A single short packet, no blocking beyond the prefix.
@@ -132,7 +136,7 @@ class OriginalAdmissionExchange:
                 (self.original.pid, self.uid, self.gid))
         marker, token, digest, deadline, operation, attempt = _HOSTED_FRAME.unpack(data)
         require((marker, token, digest, deadline) ==
-                (_HOSTED_POST, self.token, self.digest, self.deadline_ns)
+                (self._post_marker, self.token, self.digest, self.deadline_ns)
                 and operation != _ZERO and attempt != _ZERO,
                 "R17_POST_BINDING")
         self._live("RELEASE_SPENT")
@@ -144,8 +148,20 @@ class OriginalAdmissionExchange:
         """Exact response bytes for later independent decision; no send API."""
         require(self._state == "POST_RECEIVED" and self._post is not None,
                 "R17_POST_UNAVAILABLE")
-        return _HOSTED_FRAME.pack(_HOSTED_GRANT, self.token, self.digest,
+        return _HOSTED_FRAME.pack(self._grant_marker, self.token, self.digest,
                                   self.deadline_ns, *self._post)
+
+class LocalOriginalAdmissionExchange(OriginalAdmissionExchange):
+    """Local fixed-public transport only; no local grant policy yet.
+
+    HostedAdmissionMonitor rejects this distinct exact type. A local policy
+    must independently authorize and observe the original before any grant.
+    """
+    _arm_marker, _post_marker, _grant_marker = _LOCAL_ARM, _LOCAL_POST, _LOCAL_GRANT
+    _model = CHERRY_DESKTOP_PROFILE.model
+    _context = CHERRY_DESKTOP_PROFILE.num_ctx
+    _predict = CHERRY_DESKTOP_PROFILE.max_predict
+
 
 # The qualified Linux x86-64 runtime has exactly one fixed IPv4 listener.
 _LOOPBACK = b"0100007F"

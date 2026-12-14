@@ -7,17 +7,7 @@ from pathlib import Path
 from TaskHierarchyBackupR3n1 import guard,observe
 from TaskHierarchySqliteR3c2 import check,m10l
 
-def identity(observation):
-    r=observation["result"]
-    return {"revision":r["state"]["revision"],"digest":r["digest"],
-            "historyDigest":observation["historyDigest"]}
-
-def valid(value):
-    return (type(value) is dict and set(value)=={"revision","digest","historyDigest"}
-            and type(value["revision"]) is int and value["revision"]>=0
-            and all(type(value[k]) is str and len(value[k])==64
-                    and all(c in "0123456789abcdef" for c in value[k])
-                    for k in ("digest","historyDigest")))
+from task_records.observation import identity,valid
 
 def review(file,baseline,expected=None):
     def report(status,observed=None):

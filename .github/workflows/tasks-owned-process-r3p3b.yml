@@ -1,0 +1,23 @@
+name: TASKS R3p.3b dedicated owned process
+on:
+  pull_request:
+    paths:
+      - 'services/projects/**'
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-owned-process-r3p3b.yml'
+permissions:
+  contents: read
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_owned_process_r3p3b.py
+      - run: python3 tests/tasks/test_sqlite_writer_authority_fixture.py
+      - run: python3 tests/tasks/test_task_hierarchy_handoff_r3n2.py
+      - run: python3 tests/tasks/test_task_interrupted_write_review_r3m4a.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

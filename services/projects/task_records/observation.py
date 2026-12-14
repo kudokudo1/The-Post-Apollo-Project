@@ -15,3 +15,16 @@ def observe(file):
         return inspect(con)
     finally:con.close()
 
+
+def identity(observation):
+    r=observation["result"]
+    return {"revision":r["state"]["revision"],"digest":r["digest"],
+            "historyDigest":observation["historyDigest"]}
+
+def valid(value):
+    return (type(value) is dict and set(value)=={"revision","digest","historyDigest"}
+            and type(value["revision"]) is int and value["revision"]>=0
+            and all(type(value[k]) is str and len(value[k])==64
+                    and all(c in "0123456789abcdef" for c in value[k])
+                    for k in ("digest","historyDigest")))
+

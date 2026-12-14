@@ -5,6 +5,9 @@ on:
       - 'tests/forest/spirit_selected_render_s1.py'
       - 'tests/forest/spirit_envelope_s4.py'
       - 'tests/forest/test_spirit_envelope_s4.py'
+      - 'tests/forest/spirit_mixed_integration.py'
+      - 'tests/forest/test_spirit_mixed_integration.py'
+      - 'tests/forest/spirit_vulkan_inputs_s2.py'
       - 'tests/forest/test_spirit_selected_render_s1.py'
       - 'tests/forest/h14d_gated_isolation.py'
       - 'scripts/forest/heart_drm_client_h4b.py'
@@ -15,6 +18,9 @@ on:
       - 'tests/forest/spirit_selected_render_s1.py'
       - 'tests/forest/spirit_envelope_s4.py'
       - 'tests/forest/test_spirit_envelope_s4.py'
+      - 'tests/forest/spirit_mixed_integration.py'
+      - 'tests/forest/test_spirit_mixed_integration.py'
+      - 'tests/forest/spirit_vulkan_inputs_s2.py'
       - 'tests/forest/test_spirit_selected_render_s1.py'
       - 'tests/forest/h14d_gated_isolation.py'
       - 'scripts/forest/heart_drm_client_h4b.py'
@@ -35,3 +41,4 @@ jobs:
         run: |
           python3 -B -m unittest discover -s tests/forest -p 'test_spirit_selected_render_s1.py' -v
           python3 -B -m unittest discover -s tests/forest -p 'test_spirit_envelope_s4.py' -v
+          python3 -B -m unittest discover -s tests/forest -p 'test_spirit_mixed_integration.py' -v

@@ -645,7 +645,7 @@ def _restricted_mounts(raw):
     return records
 
 
-def _root_contents(root):
+def _root_contents(root, *, fedora=False):
     # The coordinator constructed this root from reviewed fixed public
     # system files; root ownership plus readonly mount prevents payload
     # mutation. Reject unexpected top-level names, synthetic etc changes,
@@ -674,19 +674,38 @@ def _root_contents(root):
         require(os.readlink("lib", dir_fd=root) == "usr/lib"
                 and os.readlink("lib64", dir_fd=root) == "usr/lib64",
                 "SPIRIT_ROOT_LIBRARY_ALIAS")
-        require(set(os.listdir(directory("usr"))) == {"bin", "lib", "lib64"}
-                and set(os.listdir(directory("usr/lib"))) ==
-                    {"python3.12", "x86_64-linux-gnu"}
-                and set(os.listdir(directory("usr/lib64"))) ==
-                    {"ld-linux-x86-64.so.2"}
-                and os.readlink("ld-linux-x86-64.so.2",
-                                dir_fd=directory("usr/lib64")) ==
+        _root_library_layout(directory, fedora=fedora)
+
+
+def _root_library_layout(directory, *, fedora):
+    """Exact platform layout; never auto-detect a broader profile."""
+    require(type(fedora) is bool and
+            set(os.listdir(directory("usr"))) == {"bin", "lib", "lib64"},
+            "SPIRIT_ROOT_LIBRARY_ALIAS")
+    lib = directory("usr/lib")
+    lib64 = directory("usr/lib64")
+    if not fedora:
+        require(set(os.listdir(lib)) == {"python3.12", "x86_64-linux-gnu"}
+                and set(os.listdir(lib64)) == {"ld-linux-x86-64.so.2"}
+                and os.readlink("ld-linux-x86-64.so.2", dir_fd=lib64) ==
                     "../lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
                 "SPIRIT_ROOT_LIBRARY_ALIAS")
+        return
+    from first_light_root_r19 import FEDORA_LIBRARIES
+    require(not os.listdir(lib)
+            and set(os.listdir(lib64)) == set(FEDORA_LIBRARIES) | {"python3.14"},
+            "SPIRIT_LOCAL_LIBRARY_INVENTORY")
+    directory("usr/lib64/python3.14")
+    for name in FEDORA_LIBRARIES:
+        info = os.stat(name, dir_fd=lib64, follow_symlinks=False)
+        mode = 0o555 if name == "ld-linux-x86-64.so.2" else 0o444
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and info.st_nlink == 1 and stat.S_IMODE(info.st_mode) == mode,
+                "SPIRIT_LOCAL_LIBRARY_FILE")
 
 
 def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
-                source_fd, uid, gid, post):
+                source_fd, uid, gid, post, fedora=False):
     handles = (root_fd, host_mount_fd, runtime_fd, models_fd, source_fd)
     require(all(type(fd) is int and fd > 2 for fd in handles)
             and len(set(handles)) == len(handles), "SPIRIT_ROOT_HANDLES")
@@ -730,7 +749,7 @@ def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
                     and (os.major(info.st_rdev), os.minor(info.st_rdev)) == (1, minor),
                     "SPIRIT_ROOT_DEVICE_IDENTITY")
             _readonly_view(records, path, _mount_id(fd), no_children=True)
-        _root_contents(root)
+        _root_contents(root, fedora=fedora)
         require(identity(os.stat("ns/mnt", dir_fd=proc)) == ns_id
                 and _restricted_mounts(_read_at(proc, "mountinfo")) == records,
                 "SPIRIT_ROOT_CHANGED")
@@ -739,7 +758,22 @@ def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
 
 def verify_restricted_root(original, *, root_fd, host_mount_fd, runtime_fd,
                            models_fd, source_fd, uid, gid):
-    """Original pinned R19 root at the actual pre-release barrier."""
+    """Hosted original pinned R19 root at the pre-release barrier."""
+    _verify_root(original, root_fd=root_fd, host_mount_fd=host_mount_fd,
+                 runtime_fd=runtime_fd, models_fd=models_fd,
+                 source_fd=source_fd, uid=uid, gid=gid, fedora=False)
+
+
+def verify_local_restricted_root(original, *, root_fd, host_mount_fd, runtime_fd,
+                                 models_fd, source_fd, uid, gid):
+    """Local Fedora original; same mount and identity checks, no grant."""
+    _verify_root(original, root_fd=root_fd, host_mount_fd=host_mount_fd,
+                 runtime_fd=runtime_fd, models_fd=models_fd,
+                 source_fd=source_fd, uid=uid, gid=gid, fedora=True)
+
+
+def _verify_root(original, *, root_fd, host_mount_fd, runtime_fd, models_fd,
+                 source_fd, uid, gid, fedora):
     require(type(original) is GatedOriginal and os.geteuid() == 0,
             "SPIRIT_SUPERVISOR")
     _live(original)
@@ -749,7 +783,7 @@ def verify_restricted_root(original, *, root_fd, host_mount_fd, runtime_fd,
         _credentials(_read_at(proc, "status"), uid, gid)
         _root_views(proc, root_fd=root_fd, host_mount_fd=host_mount_fd,
                     runtime_fd=runtime_fd, models_fd=models_fd,
-                    source_fd=source_fd, uid=uid, gid=gid, post=False)
+                    source_fd=source_fd, uid=uid, gid=gid, post=False, fedora=fedora)
         _live(original)
 
 
@@ -801,7 +835,7 @@ def _post_provider_pidfd(info, name, provider_pid):
             "SPIRIT_POST_PROVIDER_PIDFD")
 
 
-def _post_descriptors(proc, *, original, provider_pid, provider=False):
+def _post_descriptors(proc, *, original, provider_pid, provider=False, fedora=False):
     # The runtime's trusted client is blocked awaiting the exact grant.
     # Only null stdio, original admission endpoint, expected TCP sockets
     # and internal epoll/eventfd/timerfd descriptors are legitimate now.
@@ -845,7 +879,7 @@ def _post_descriptors(proc, *, original, provider_pid, provider=False):
             elif provider and stat.S_ISREG(target.st_mode):
                 require(link.startswith(("/run/forest-first-light/runtime/",
                                          "/run/forest-first-light/models/",
-                                         "/usr/lib/"))
+                                         "/usr/lib64/" if fedora else "/usr/lib/"))
                         and _fd_flags(info, name) & os.O_ACCMODE == os.O_RDONLY,
                         "SPIRIT_POST_PROVIDER_FILE")
             elif provider and stat.S_ISCHR(target.st_mode):
@@ -889,6 +923,24 @@ def verify_current_post_isolation(original, *, root_fd, host_net_fd,
     Global read-only proc CPU/kernel metadata remains visible by design;
     no total host metadata exclusion or native qualification is asserted.
     """
+    _verify_post(original, root_fd=root_fd, host_net_fd=host_net_fd,
+                 host_mount_fd=host_mount_fd, runtime_fd=runtime_fd,
+                 models_fd=models_fd, source_fd=source_fd, uid=uid, gid=gid,
+                 device_profile=device_profile, fedora=False)
+
+
+def verify_local_current_post_isolation(original, *, root_fd, host_net_fd,
+                                        host_mount_fd, runtime_fd, models_fd,
+                                        source_fd, uid, gid, device_profile):
+    """Recheck the original Fedora root and same live pre-POST policy."""
+    _verify_post(original, root_fd=root_fd, host_net_fd=host_net_fd,
+                 host_mount_fd=host_mount_fd, runtime_fd=runtime_fd,
+                 models_fd=models_fd, source_fd=source_fd, uid=uid, gid=gid,
+                 device_profile=device_profile, fedora=True)
+
+
+def _verify_post(original, *, root_fd, host_net_fd, host_mount_fd, runtime_fd,
+                 models_fd, source_fd, uid, gid, device_profile, fedora):
     from h14d_runtime_gate_r13 import _membership
     from h14d_resource_witness import _read
     from first_light_supervisor_r17 import _pid_set
@@ -915,7 +967,7 @@ def verify_current_post_isolation(original, *, root_fd, host_net_fd,
         _credentials(_read_at(provider, "status"), uid, gid, gated=False)
         common = dict(root_fd=root_fd, host_mount_fd=host_mount_fd,
                       runtime_fd=runtime_fd, models_fd=models_fd, source_fd=source_fd,
-                      uid=uid, gid=gid, post=True)
+                      uid=uid, gid=gid, post=True, fedora=fedora)
         require(_root_views(proc, **common) == _root_views(provider, **common),
                 "SPIRIT_POST_ROOT")
         identity = lambda st: (st.st_dev, st.st_ino)
@@ -942,7 +994,7 @@ def verify_current_post_isolation(original, *, root_fd, host_net_fd,
             require(len(rows) == 1 and bool(rows[0].strip()), "SPIRIT_POST_SOCKET")
         client_sockets = _post_descriptors(proc, original=original, provider_pid=provider_pid)
         provider_sockets = _post_descriptors(provider, original=original,
-                                              provider_pid=provider_pid, provider=True)
+                                              provider_pid=provider_pid, provider=True, fedora=fedora)
         tcp, tcp6 = _read_at(net, "tcp"), _read_at(net, "tcp6")
         _post_tcp_inventory(tcp, tcp6, pair=pair, client_sockets=client_sockets,
                             provider_sockets=provider_sockets)

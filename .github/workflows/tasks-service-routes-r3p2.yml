@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 tests/tasks/test_task_service_routes_r3p2.py
+      - run: python3 tests/tasks/test_task_service_transport_r3p3a.py
       - run: python3 tests/tasks/test_task_record_core_r3p1.py
       - run: python3 tests/tasks/test_task_shared_projection_r3l1.py
       - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py

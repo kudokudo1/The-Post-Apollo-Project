@@ -12,3 +12,6 @@ The fixture filename/marker restrictions still apply. Node resolution still uses
 
 ## NEXT
 Dedicated production process/ownership adapter and disabled interface connection; independent operator review of path, executable trust and handoff before installation. Do not mount a fixture executable.
+
+## Shared process transport extension (R3p.3a)
+Original R3p.2 head 3666d3f3e62303fbe4e55a2b0fc752d925db44ea: 23/23 successful workflows. Keep the dependent transport change in this still-open draft rather than create a stacked PR. Move the existing shared request loop, packet generation, JSON duplicate-key refusal, project snapshot helper and independent history observation into the same service package. The existing CI entrypoint continues to own fixture checks, crash injection and restart admission; no production endpoint or data authority is added. The native tests now exercise the same service transport implementation. New isolated import/packet tests verify no test package imports, explicit date, scoped receipt and read-only identity. Corrected combined CI pending. The production ownership and executable trust boundary is not established by moving code.

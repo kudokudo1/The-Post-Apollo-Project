@@ -24,6 +24,19 @@ Scope {
     property bool lastAccepted: false
     readonly property bool bound: boundOwner!==null
     property double reviewAuthorityEpoch: 0
+    // Presentation-only projection of the exact mounted CHAT audio custody.
+    // New identity on ownership/retirement changes; never an audio grant.
+    readonly property var chatAudioObservation: {
+        const c=boundCoordinator,v=boundView;
+        if(!bound || c!==coordinator || v!==surfaceView || !c || !v
+                || !v.visible || !v.inputReady || v.viewLease!==boundLease
+                || v.surface!=="CHAT" || !c.occupied || c.owner!==boundOwner
+                || c.lease!==boundLease || c.surfaceScope!=="CHAT"
+                || c.surfaceSession!==sessionId) return null;
+        const canStop=c.current(boundOwner,boundLease,c.mode);
+        return Object.freeze({mode:c.mode,canStop:canStop,
+            generation:bindingGeneration,authority:reviewAuthorityEpoch});
+    }
     // Opaque invalidation only. The presentation still obtains text through
     // reviewTranscript(), with independent owner verification on every read.
     readonly property var reviewGeneration: reviewNotice(boundCoordinator ? boundCoordinator.reviewGeneration : null,

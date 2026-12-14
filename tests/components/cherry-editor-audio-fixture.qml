@@ -76,6 +76,7 @@ ShellRoot {
             inputReady: fixture.granted
             viewLease: fixture.currentLease
             allowedActions: ["MIC","READ","STOP_AUDIO","TALK"]
+            chatAudioObservation: mount.chatAudioObservation
             transcriptReviewGranted: mount.bound
             transcriptReviewGeneration: mount.reviewGeneration
             transcriptCaptureVerifier: function(c) { return mount.verifyReviewCapture(c); }
@@ -238,19 +239,16 @@ ShellRoot {
                 talk.leftClicked(null);
                 check(!input.busy&&!audioCoordinator.occupied,"held waveform cannot dispatch");
                 const replySpeaker=findNamed(cherry,"cherrySpeakReply");
-                const stopAudio=findNamed(cherry,"cherryComposerStopAudio");
+                const removedStop=findNamed(cherry,"cherryComposerStopAudio");
                 const readerActions=findNamed(cherry,"cherryReaderActionFlow");
                 const paperclipControl=findNamed(cherry,"promptAttachmentPicker");
                 const previewControl=findNamed(cherry,"cherryPublicPreviewButton");
                 check(!!replySpeaker&&replySpeaker.visible&&!replySpeaker.available
                     &&replySpeaker.parent===heading.parent&&replySpeaker.x+replySpeaker.width<=previewControl.x
                     &&heading.x+heading.width<=replySpeaker.x
-                    &&!!stopAudio&&stopAudio.visible&&!stopAudio.available
-                    &&stopAudio.parent===promptField&&stopAudio.height>0
-                    &&stopAudio.y+stopAudio.height<=paperclipControl.y
+                    &&!removedStop&&!replySpeaker.stopping&&!!paperclipControl
                     &&!!readerActions&&!readerActions.visible,
-                    "CHAT has independent header speaker, composer audio stop and no bottom action row");
-                stopAudio.pressStateChanged(true);stopAudio.leftClicked(null);
+                    "CHAT has one contextual header speaker and no redundant audio stop or bottom row");
                 replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
                 check(!input.busy&&!player.busy&&!audioCoordinator.occupied,"held playback controls cannot dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");
@@ -384,7 +382,7 @@ ShellRoot {
                 check(!audioCoordinator.occupied,"manual lease retired");
                 const replyCapture=cherry.captureInput(0,0);
                 cherry.committedReplyRef=fixtureReply;
-                check(replySpeaker.available&&stopAudio.available,"existing exact reply and stop grants exposed");
+                check(replySpeaker.available&&!replySpeaker.stopping,"existing exact reply grant exposed");
                 replySpeaker.pressStateChanged(true);
                 cherry.committedReplyRef=Object.freeze({id:"replacement"});
                 mount.lastAccepted=false;
@@ -427,15 +425,18 @@ ShellRoot {
                 replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
                 check(mount.lastAccepted&&player.lastRead==="exact synthetic reply"&&sends===0,
                     "actual speaker reads only exact committed reply");
-                stopAudio.pressStateChanged(true);
+                check(replySpeaker.stopping&&replySpeaker.available,"same speaker becomes stop for mounted audio custody");
+                const preservedDraft=cherry.chatDraft;
+                replySpeaker.pressStateChanged(true);
                 cherry.edit("stale audio stop press");
                 mount.lastAccepted=false;
-                stopAudio.leftClicked(null);
+                replySpeaker.leftClicked(null);
                 check(!mount.lastAccepted&&player.busy,"stale audio stop cannot retire playback");
-                stopAudio.pressStateChanged(true);stopAudio.leftClicked(null);
-                check(mount.lastAccepted&&stops===0&&sends===0,"actual audio stop never stops model generation");
+                cherry.edit(preservedDraft);
+                replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
+                check(mount.lastAccepted&&stops===0&&sends===0,"contextual audio stop never stops model generation");
                 player.retire();
-                check(!audioCoordinator.occupied,"reply audio retired");
+                check(!audioCoordinator.occupied&&!replySpeaker.stopping,"reply audio retired and speaker restored");
                 cherry.committedReplyRef=null; replyAuthorized=false;
                 check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");
                 check(cherry.edit("say: "),"VOICE editor");

@@ -39,7 +39,8 @@ Item {
     // Coffee rail with 4px composer and 7px outside gaps.
     readonly property int chatBottomGap:13
     readonly property int coffeeLeftGap:4
-    readonly property int coffeeRightGap:7
+    // The compact chassis adds its own inset; bring the rail face to the edge.
+    readonly property int coffeeRightGap:1
     readonly property bool statusRailVisible:visible&&surface==="CHAT"
     // Mounting canonical owner must supply a current Tree-scoped catalog
     // and exact verifier/dispatcher. The local reader never creates one.
@@ -194,6 +195,7 @@ Item {
     }
     // Supplied by the mounting owner only; never inferred from displayed rows.
     property var committedReplyRef: null
+    property var chatAudioObservation: null
     property double surfaceEpoch: 0
     // Retain the old signal for the existing binding's Connections; no
     // bare insertion emitter remains. Only the exact review panel inserts.
@@ -531,6 +533,12 @@ Item {
                     width:root.surface==="CHAT"?Math.max(1,replySpeaker.x-anchors.leftMargin-4):parent.width
                     menuOpen:root.visible
                     surfaceLabel:root.surface
+                    iconInteractive:root.surface==="CHAT"||root.surface==="VOICE"
+                    iconSelected:root.voicePopupOpen
+                    iconHoverPath:"../assets/forest/cherry-hover-orange.svg"
+                    iconOpenPath:"../assets/forest/cherry-open-magenta.svg"
+                    iconAccessibleName:root.voicePopupOpen?"Close voice settings":"Open voice settings"
+                    onIconRequested:root.setVoicePopup(!root.voicePopupOpen)
                 }
                 Shared.ActionButton {
                     id:replySpeaker
@@ -542,23 +550,34 @@ Item {
                     width:28
                     height:24
                     radius:0
-                    accentColor:Shared.Colors.cyan
+                    readonly property bool stopping:!!root.chatAudioObservation
+                    accentColor:stopping?Shared.Colors.red:Shared.Colors.cyan
                     acceptedButtons:Qt.LeftButton
                     showLabel:false
                     available:visible&&!publicPreviewGate.active&&root.inputReady&&!!root.viewLease
-                        &&root.allowedActions.indexOf("SPEAK_REPLY")>=0&&!!root.committedReplyRef
-                    Accessible.name:"Speak current committed reply"
-                    Accessible.description:"Read the current owner-confirmed assistant reply; not arbitrary history or draft text"
+                        &&(stopping?root.chatAudioObservation.canStop===true&&root.allowedActions.indexOf("STOP_AUDIO")>=0
+                            :root.allowedActions.indexOf("SPEAK_REPLY")>=0&&!!root.committedReplyRef)
+                    Accessible.name:stopping?"Stop conversational audio":"Speak current committed reply"
+                    Accessible.description:stopping?"Stop audio capture or playback, not model generation":"Read the current owner-confirmed assistant reply; not arbitrary history or draft text"
                     property var capturedInput:null
                     property var capturedReply:null
+                    property var capturedAudio:null
+                    property bool capturedStop:false
                     contentGlowEnabled:true
                     contentGlowSource:speakerArtwork
                     Item {
                         id:speakerArtwork
                         width:18;height:18
                         anchors.centerIn:parent
+                        Rectangle {
+                            anchors.centerIn:parent
+                            width:10;height:10
+                            visible:replySpeaker.stopping
+                            color:replySpeaker.foregroundColor
+                        }
                         Canvas {
                             anchors.fill:parent
+                            visible:!replySpeaker.stopping
                             property color ink:replySpeaker.foregroundColor
                             onInkChanged:requestPaint()
                             onPaint:{
@@ -575,12 +594,18 @@ Item {
                         if(p){
                             capturedInput=available?root.captureEditorSelection():null;
                             capturedReply=available?root.committedReplyRef:null;
+                            capturedAudio=available?root.chatAudioObservation:null;
+                            capturedStop=stopping;
                         }
                     }
                     onLeftClicked:{
-                        const c=capturedInput,ref=capturedReply;
-                        capturedInput=null;capturedReply=null;
-                        if(available)root.requestReply(c,ref);
+                        const c=capturedInput,ref=capturedReply,audio=capturedAudio,stop=capturedStop;
+                        capturedInput=null;capturedReply=null;capturedAudio=null;capturedStop=false;
+                        if(!available||stop!==stopping||!root.currentCapture(c))return;
+                        if(stop){
+                            if(audio&&audio===root.chatAudioObservation)
+                                root.request("STOP_AUDIO",c.lease,c.surface,c);
+                        }else root.requestReply(c,ref);
                     }
                 }
                 Shared.ActionButton {
@@ -787,59 +812,6 @@ Item {
                             capturedInput=null;
                             if(available&&root.currentCapture(capture))
                                 root.request("TALK",capture.lease,capture.surface,capture);
-                        }
-                    }
-                    Shared.ActionButton {
-                        id:cherryVoicePicker
-                        objectName:"cherryVoicePickerButton"
-                        anchors.right:parent.right
-                        anchors.rightMargin:4
-                        anchors.top:parent.top
-                        anchors.topMargin:3
-                        width:root.surface==="CHAT"?cherryModelPicker.width:cherryComposerMic.width
-                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
-                        radius:0
-                        accentColor:Shared.Colors.magenta
-                        selected:root.voicePopupOpen
-                        label:"♪"
-                        labelPixelSize:19
-                        acceptedButtons:Qt.LeftButton
-                        Accessible.name:root.voicePopupOpen?"Close voice menu":"Open voice menu"
-                        onLeftClicked:root.setVoicePopup(!root.voicePopupOpen)
-                    }
-                    // Separate audio retirement from model STOP. Use the
-                    // existing left control strip, not additional text width.
-                    Shared.ActionButton {
-                        id:cherryStopAudio
-                        objectName:"cherryComposerStopAudio"
-                        anchors.left:parent.left
-                        anchors.leftMargin:4
-                        anchors.top:parent.top
-                        anchors.topMargin:3
-                        width:30
-                        height:Math.min(24,Math.max(0,parent.height-41))
-                        visible:root.surface==="CHAT"
-                        available:visible&&root.inputReady&&!!root.viewLease
-                            &&root.allowedActions.indexOf("STOP_AUDIO")>=0
-                        radius:0
-                        accentColor:Shared.Colors.red
-                        showLabel:false
-                        acceptedButtons:Qt.LeftButton
-                        Accessible.name:"Stop conversational audio"
-                        Accessible.description:"Stop audio capture or playback, not model generation"
-                        property var capturedInput:null
-                        Rectangle {
-                            anchors.centerIn:parent
-                            width:10;height:10
-                            color:cherryStopAudio.foregroundColor
-                        }
-                        onPressStateChanged:p=>{
-                            if(p)capturedInput=available?root.captureEditorSelection():null;
-                        }
-                        onLeftClicked:{
-                            const c=capturedInput;capturedInput=null;
-                            if(available&&root.currentCapture(c))
-                                root.request("STOP_AUDIO",c.lease,c.surface,c);
                         }
                     }
                     Shared.PromptAttachmentIngress {
@@ -1056,9 +1028,10 @@ Item {
         visible:root.voicePopupOpen
         z:24
         width:Math.min(300,Math.max(0,contentColumn.width))
-        height:Math.min(220,Math.max(0,root.surface==="CHAT"?composerRow.y-conversation.y-6:contentColumn.height))
-        x:contentColumn.x+contentColumn.width-width
-        y:root.surface==="CHAT"?contentColumn.y+composerRow.y-height-6:contentColumn.y
+        readonly property real headingBottom:contentColumn.y+chatHeadingHost.y+chatHeadingHost.height
+        height:Math.min(220,Math.max(0,root.height-headingBottom-6))
+        x:contentColumn.x+conversationHeading.x
+        y:headingBottom+4
         controller:settings
         onCloseRequested:root.setVoicePopup(false)
     }

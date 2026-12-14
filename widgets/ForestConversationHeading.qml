@@ -5,6 +5,12 @@ import "../components"
 Item {
     id: root
     property bool menuOpen: false
+    property bool iconInteractive: false
+    property bool iconSelected: false
+    property string iconHoverPath: ""
+    property string iconOpenPath: ""
+    property string iconAccessibleName: "Open Tree settings"
+    signal iconRequested()
     property string surfaceLabel: "CHAT"
     property var activeTree: ({name:"CHERRY",iconPath:"../assets/forest/cherry-outline.svg",
         identityColor:Colors.white,iconIdleGlowColor:Colors.magenta,
@@ -16,11 +22,19 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 25
         height: 25
+        activeFocusOnTab: root.iconInteractive && root.menuOpen
+        Accessible.role: root.iconInteractive ? Accessible.Button : Accessible.NoRole
+        Accessible.name: root.iconInteractive ? root.iconAccessibleName : ""
+        Accessible.onPressAction: if (root.iconInteractive && root.menuOpen) root.iconRequested()
+        Keys.onReturnPressed: if (root.iconInteractive && root.menuOpen) root.iconRequested()
+        Keys.onSpacePressed: if (root.iconInteractive && root.menuOpen) root.iconRequested()
 
         Image {
             id: activeChatTreeIcon
             anchors.fill: parent
-            source: Qt.resolvedUrl(root.activeTree.iconPath)
+            source: Qt.resolvedUrl(root.iconInteractive && root.iconSelected && root.iconOpenPath
+                ? root.iconOpenPath : root.iconInteractive && (iconHit.containsMouse || chatTreeIconHost.activeFocus) && root.iconHoverPath
+                    ? root.iconHoverPath : root.activeTree.iconPath)
             sourceSize: Qt.size(64, 64)
             fillMode: Image.PreserveAspectFit
             smooth: true
@@ -34,6 +48,16 @@ Item {
             samples: 17
             opacity: 0.82
             z: -1
+        }
+        MouseArea {
+            id: iconHit
+            objectName: "forestHeadingIconButton"
+            anchors.fill: parent
+            enabled: root.iconInteractive && root.menuOpen
+            hoverEnabled: enabled
+            acceptedButtons: Qt.LeftButton
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (enabled) root.iconRequested()
         }
     }
 

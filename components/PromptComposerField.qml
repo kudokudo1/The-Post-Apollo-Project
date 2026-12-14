@@ -15,6 +15,7 @@ Rectangle {
     property int leftInset: 11
     property int rightInset: 6
     property int verticalInset: 4
+    property int bottomInset: verticalInset
     property string placeholder: ""
     // The owning workspace can draw its surrounding divider instead.
     property bool flatPresentation: false
@@ -37,7 +38,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.topMargin: frame.verticalInset
-        anchors.bottomMargin: frame.verticalInset
+        anchors.bottomMargin: frame.bottomInset
     }
     GohuText {
         anchors.left: viewport.left

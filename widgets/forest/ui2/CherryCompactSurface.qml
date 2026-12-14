@@ -731,7 +731,7 @@ Item {
                 speechModeDial:draftField.speechDial
                 speechModeField:draftField
                 speechModeLampPrefix:"cherrySpeechModeLamp"
-                Layout.preferredHeight:root.surface==="VOICE"?120:Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
+                Layout.preferredHeight:root.surface==="VOICE"?120:draftField.mechanicalDeck?draftField.deckHeight+Math.max(40,Math.min(140,editor.implicitHeight+8)):Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
                 Layout.fillHeight:root.localTransportVisible
                 Layout.minimumHeight:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
@@ -866,6 +866,7 @@ Item {
                 Shared.AskSendButton {
                     id:primaryAction
                     objectName:"cherryComposerSend"
+                    mechanicalKey: draftField.mechanicalDeck
                     anchors.fill:composerRow.primaryGuide
                     visible:composerRow.primaryVisible
                     readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"

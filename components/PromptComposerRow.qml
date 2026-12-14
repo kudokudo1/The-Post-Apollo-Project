@@ -6,6 +6,16 @@ import QtQuick.Effects
 Item {
     id: row
     property bool primaryVisible: true
+    readonly property bool mechanicalDeck: !!speechModeField && speechModeField.mechanicalDeck === true
+    Rectangle {
+        visible: row.mechanicalDeck
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: row.mechanicalDeck ? row.speechModeField.deckHeight : 0
+        color: "#292a32"
+        border.color: "#656670"
+    }
     readonly property real primaryWidth: primaryVisible
         ? Math.max(54, Math.min(86, Math.round(width * 0.21))) : 0
     property alias fieldGuide: fieldGuide
@@ -47,7 +57,7 @@ Item {
         id: fieldGuide
         anchors.left: parent.left
         anchors.right: primaryGuide.left
-        anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0
+        anchors.rightMargin: row.primaryVisible && !row.mechanicalDeck ? VisualLanguage.forestComposerActionGap : 0
         anchors.top: parent.top
         anchors.bottom: parent.bottom
     }
@@ -55,7 +65,7 @@ Item {
         id: primaryGuide
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: VisualLanguage.forestPrimaryActionHeight
+        height: row.mechanicalDeck ? row.speechModeField.deckHeight : VisualLanguage.forestPrimaryActionHeight
         width: row.primaryWidth
     }
 }

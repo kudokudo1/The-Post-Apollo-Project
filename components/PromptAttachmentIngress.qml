@@ -13,6 +13,8 @@ Item {
     // whether a press may open the picker. Existing drop-only users are unchanged.
     property Item buttonHost: null
     property bool buttonAvailable: false
+    property bool mechanicalBay: false
+    property real bayWidth: 30
     property alias pickerButton: paperclip
     signal buttonPressed()
     signal buttonRequested()
@@ -24,8 +26,8 @@ Item {
         anchors.leftMargin: 4
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 4
-        width: 30
-        height: 32
+        width: ingress.mechanicalBay ? ingress.bayWidth : 30
+        height: ingress.mechanicalBay ? 52 : 32
         radius: 0
         z: 2
         visible: !!ingress.buttonHost
@@ -35,10 +37,11 @@ Item {
         showLabel: false
         Accessible.name: "Attach local files"
         contentGlowEnabled: true
-        contentGlowSource: clipArt
+        contentGlowSource: ingress.mechanicalBay ? bayArt : clipArt
         trackCustomGlowLocally: true
         Canvas {
             id: clipArt
+            visible: !ingress.mechanicalBay
             anchors.centerIn: parent
             width: 20
             height: 20
@@ -62,6 +65,29 @@ Item {
                 ctx.lineTo(3.2, 12.5);
                 ctx.quadraticCurveTo(0.2, 15.5, 3.2, 18.3);
                 ctx.stroke();
+            }
+        }
+        Item {
+            id: bayArt
+            anchors.fill: parent
+            anchors.margins: 4
+            visible: ingress.mechanicalBay
+            GohuText {
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "MEDIA"
+                color: paperclip.foregroundColor
+                font.pixelSize: 8
+            }
+            Rectangle {
+                x: 3; y: 14; width: parent.width - 6; height: 10
+                color: "#080a10"; border.color: Colors.white
+                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 2; color: paperclip.foregroundColor }
+            }
+            Rectangle {
+                x: 3; y: 29; width: parent.width - 6; height: 12
+                color: "#080a10"; border.color: Colors.white
+                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 6; color: "transparent"; border.color: Colors.magenta }
             }
         }
         onPressStateChanged: pressed => { if (pressed && available) ingress.buttonPressed(); }

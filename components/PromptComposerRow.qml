@@ -13,8 +13,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: row.mechanicalDeck ? row.speechModeField.deckHeight : 0
-        color: "#292a32"
-        border.color: "#656670"
+        color: row.mechanicalDeck ? row.speechModeField.plasticMaterial.base : Colors.black
+        border.color: row.mechanicalDeck ? row.speechModeField.plasticMaterial.edge : Colors.black
     }
     readonly property real primaryWidth: primaryVisible
         ? Math.max(54, Math.min(86, Math.round(width * 0.21))) : 0

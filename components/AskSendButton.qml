@@ -8,6 +8,7 @@ ActionButton {
 
     property bool enabledAction: false
     property bool mechanicalKey: false
+    property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
     readonly property color keyAccent: askLabel === "STOP" ? Colors.red : idleAccent
     property bool recording: false
     property bool processing: false
@@ -35,8 +36,8 @@ ActionButton {
     Accessible.name: processing ? "Sending unavailable while transcribing"
                      : recording ? sendLabel : askLabel
 
-    idleFillColor: mechanicalKey ? "#373840" : Colors.dark
-    hoverFillColor: mechanicalKey ? "#454650" : Colors.dark
+    idleFillColor: mechanicalKey ? plasticMaterial.base : Colors.dark
+    hoverFillColor: mechanicalKey ? plasticMaterial.edge : Colors.dark
     pressedFillColor: Colors.black
     selectedFillColor: Colors.dark
 
@@ -71,12 +72,12 @@ ActionButton {
         visible: askSendButton.mechanicalKey
         anchors.fill: parent
         anchors.margins: 4
-        color: askSendButton.pressed ? "#181920" : "#373840"
+        color: askSendButton.pressed ? askSendButton.plasticMaterial.recess : askSendButton.plasticMaterial.base
         border.color: askSendButton.keyAccent
         radius: 2
         Rectangle {
             x: 3; y: 2; width: parent.width - 6; height: 1
-            color: askSendButton.pressed ? "#22232b" : "#9697a0"
+            color: askSendButton.pressed ? askSendButton.plasticMaterial.edge : askSendButton.plasticMaterial.highlight
         }
     }
     Canvas {

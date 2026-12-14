@@ -869,6 +869,7 @@ Item {
                     id:primaryAction
                     objectName:"cherryComposerSend"
                     mechanicalKey: draftField.mechanicalDeck
+                    plasticMaterial: draftField.plasticMaterial
                     anchors.fill:composerRow.primaryGuide
                     visible:composerRow.primaryVisible
                     readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"

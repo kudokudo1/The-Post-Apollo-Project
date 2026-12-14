@@ -4,19 +4,20 @@ import QtQuick
 Item {
     id: tape
     property bool captureActive: false
+    property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
     property color accent: Colors.cyan
     implicitWidth: 108
     implicitHeight: 32
     Rectangle {
         anchors.fill: parent
-        color: "#171820"
-        border.color: "#555660"
+        color: tape.plasticMaterial.base
+        border.color: tape.plasticMaterial.edge
         radius: 2
     }
     Rectangle {
         anchors.fill: parent
         anchors.margins: 3
-        color: "#080a10"
+        color: tape.plasticMaterial.recess
         border.color: tape.accent
         Rectangle {
             anchors.centerIn: parent
@@ -37,7 +38,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: width / 2
-                    color: "#15161e"
+                    color: tape.plasticMaterial.base
                     border.color: Colors.white
                 }
                 Item {

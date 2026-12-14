@@ -5,6 +5,8 @@ import QtQuick
 PromptComposerField {
     id: field
     property bool chatMode: true
+    property string plasticPreset: "post-apollo-black"
+    readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     // Narrow mounts retain the legacy selector until their layout is widened.
     property bool mechanicalDeck: chatMode && width >= 300
     readonly property int deckHeight: mechanicalDeck ? 60 : 0
@@ -48,18 +50,25 @@ PromptComposerField {
     verticalInset: mechanicalDeck ? deckTopHeight + 4 : 4
     rightInset: mechanicalDeck ? 8 : 6
     recessedDisplay: mechanicalDeck
-    color: mechanicalDeck ? "#292a32" : flatPresentation ? "transparent" : Colors.dark
+    color: mechanicalDeck ? plasticMaterial.base : flatPresentation ? "transparent" : Colors.dark
     Rectangle {
         visible: field.mechanicalDeck
         x: 3; y: 3; width: parent.width - 6; height: 1
-        color: "#9697a0"
+        color: field.plasticMaterial.highlight
     }
     Rectangle {
         visible: field.mechanicalDeck
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: field.deckHeight
-        color: "#292a32"; border.color: "#656670"
+        color: field.plasticMaterial.base; border.color: field.plasticMaterial.edge
+        PlasticGrain {
+            anchors.fill: parent
+            anchors.margins: 2
+            strength: field.plasticMaterial.grain.strength
+            density: field.plasticMaterial.grain.density
+            mottleStrength: field.plasticMaterial.grain.mottle
+        }
         z: 1
     }
 
@@ -96,6 +105,7 @@ PromptComposerField {
         anchors.fill: dial
         z: 3
         selector: dial
+        plasticMaterial: field.plasticMaterial
         onChoose: index => {
             if (!dial.interactive || dial.speechCaptureActive) return;
             field.speechSelectionChanging();
@@ -146,6 +156,7 @@ PromptComposerField {
         anchors.fill: field.viewport
         buttonHost: field.attachmentShown ? field : null
         mechanicalBay: field.mechanicalDeck
+        plasticMaterial: field.plasticMaterial
         bayWidth: Math.max(30, modelButton.x - 12)
         buttonAvailable: false
         dropEnabled: false

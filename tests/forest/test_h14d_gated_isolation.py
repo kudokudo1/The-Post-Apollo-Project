@@ -322,6 +322,34 @@ class IsolationTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(Hold):
                 spirit._restricted_mounts(bad)
 
+    def test_selected_render_mount_profile_is_exact_and_opt_in(self):
+        raw = (b"21 1 8:1 /payload / ro,nosuid,nodev - ext4 /dev/root rw\n"
+               b"22 21 0:21 / /proc ro,nosuid,nodev,noexec - proc proc rw,hidepid=2\n"
+               b"23 21 8:1 /runtime /run/forest-first-light/runtime ro,nosuid,nodev - ext4 /dev/root rw\n"
+               b"24 21 8:1 /models /run/forest-first-light/models ro,nosuid,nodev,noexec - ext4 /dev/root rw\n"
+               b"25 21 8:1 /source /run/forest-first-light/source ro,nosuid,nodev,noexec - ext4 /dev/root rw\n"
+               b"26 21 0:44 / /run/forest-first-light/scratch rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
+               + b"".join(("%d 21 0:55 /%s /dev/%s ro,nosuid,noexec - tmpfs tmpfs rw\n"
+                            % (i, n, n)).encode() for i, n in enumerate(
+                                ("null", "zero", "full", "random", "urandom"), 27)))
+        path = b"/dev/dri/renderD128"
+        gpu = b"32 21 0:55 /dri/renderD128 /dev/dri/renderD128 ro,nosuid,noexec - devtmpfs udev rw\n"
+        self.assertEqual(len(spirit._restricted_mounts(raw+gpu, render_path=path)), 12)
+        with self.assertRaises(Hold):
+            spirit._restricted_mounts(raw+gpu)
+        for bad in (raw, raw+gpu.replace(b"renderD128", b"renderD129"),
+                    raw+gpu.replace(b"ro,nosuid,noexec", b"ro,nosuid,nodev,noexec"),
+                    raw+gpu.replace(b"ro,nosuid,noexec", b"rw,nosuid,noexec"),
+                    raw+gpu.replace(b"noexec -", b"noexec shared:4 -"),
+                    raw+gpu+b"33 21 0:55 /kfd /dev/kfd ro,nosuid,noexec - devtmpfs udev rw\n",
+                    raw+gpu+b"33 21 0:55 /dri /dev/dri ro,nosuid,noexec - devtmpfs udev rw\n"):
+            with self.subTest(bad=bad), self.assertRaises(Hold):
+                spirit._restricted_mounts(bad, render_path=path)
+        for wrong in (b"/dev/kfd", b"/dev/dri/renderD256", b"/dev/dri/card0"):
+            with self.assertRaises(Hold):
+                spirit._restricted_mounts(raw+gpu, render_path=wrong)
+
+
     def test_post_unix_only_original_kernel_autobind_pair(self):
         raw = (b"Num RefCount Protocol Flags Type St Inode Path\n"
                b"00000000: 00000003 00000000 00000000 0005 03 41 @123ab\n"

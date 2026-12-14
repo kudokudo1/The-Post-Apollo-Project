@@ -612,9 +612,27 @@ _ROOT_ETC = {
 }
 
 
-def _restricted_mounts(raw):
+def _selected_render_path(pin):
+    """Explicit opt-in only; preserve the existing CPU-only profile."""
+    if pin is None:
+        return None
+    from spirit_selected_render_s1 import RenderNodePin, _recheck_pin
+    require(type(pin) is RenderNodePin, "SPIRIT_RENDER_ROOT_PIN")
+    _recheck_pin(pin)
+    require(type(pin.identity[3]) is int and 128 <= pin.identity[3] <= 255,
+            "SPIRIT_RENDER_ROOT_PIN")
+    return b"/dev/dri/" + pin.name.encode("ascii")
+
+
+def _restricted_mounts(raw, *, render_path=None):
+    require(render_path is None or
+            (type(render_path) is bytes and re.fullmatch(
+                rb"/dev/dri/renderD(?:12[89]|1[3-9][0-9]|2[0-4][0-9]|25[0-5])",
+                render_path)), "SPIRIT_RENDER_ROOT_PATH")
     records = _mount_records(raw)
     expected = {b"/", b"/proc", *_ROOT_VIEWS, *_ROOT_DEVICES}
+    if render_path is not None:
+        expected.add(render_path)
     require(len(records) == len(expected)
             and {path for path, _ in records.values()} == expected,
             "SPIRIT_ROOT_MOUNT_INVENTORY")
@@ -635,7 +653,7 @@ def _restricted_mounts(raw):
                     and bool({b"hidepid=2", b"hidepid=invisible"}
                              & set(superflags.split(b","))),
                     "SPIRIT_ROOT_PROC")
-        elif path in _ROOT_DEVICES:
+        elif path in _ROOT_DEVICES or path == render_path:
             require({b"ro", b"nosuid", b"noexec"} <= flags and b"nodev" not in flags,
                     "SPIRIT_ROOT_DEVICE_MOUNT")
         else:
@@ -645,7 +663,7 @@ def _restricted_mounts(raw):
     return records
 
 
-def _root_contents(root, *, fedora=False):
+def _root_contents(root, *, fedora=False, render_pin=None):
     # The coordinator constructed this root from reviewed fixed public
     # system files; root ownership plus readonly mount prevents payload
     # mutation. Reject unexpected top-level names, synthetic etc changes,
@@ -662,8 +680,16 @@ def _root_contents(root, *, fedora=False):
                 and set(os.listdir(directory("run/forest-first-light"))) ==
                     {"runtime", "models", "source", "scratch"}
                 and set(os.listdir(directory("dev"))) ==
-                    {os.fsdecode(p).split("/")[-1] for p in _ROOT_DEVICES},
+                    ({os.fsdecode(p).split("/")[-1] for p in _ROOT_DEVICES}
+                     | ({"dri"} if render_pin is not None else set())),
                 "SPIRIT_ROOT_HOST_PATH")
+        if render_pin is not None:
+            from spirit_selected_render_s1 import verify_isolated_render_view
+            dri = directory("dev/dri")
+            info = os.fstat(dri)
+            require(info.st_uid == 0 and not info.st_mode & 0o222,
+                    "SPIRIT_RENDER_ROOT_DIRECTORY")
+            verify_isolated_render_view(render_pin, dri)
         etc = directory("etc")
         require(set(os.listdir(etc)) == set(_ROOT_ETC), "SPIRIT_ROOT_ETC")
         for name, body in _ROOT_ETC.items():
@@ -705,7 +731,8 @@ def _root_library_layout(directory, *, fedora):
 
 
 def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
-                source_fd, uid, gid, post, fedora=False):
+                source_fd, uid, gid, post, fedora=False, render_pin=None):
+    render_path = _selected_render_path(render_pin)
     handles = (root_fd, host_mount_fd, runtime_fd, models_fd, source_fd)
     require(all(type(fd) is int and fd > 2 for fd in handles)
             and len(set(handles)) == len(handles), "SPIRIT_ROOT_HANDLES")
@@ -728,7 +755,7 @@ def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
         require(os.fstat(root).st_uid == 0 and not os.fstat(root).st_mode & 0o222,
                 "SPIRIT_ROOT_OWNER")
         raw = _read_at(proc, "mountinfo")
-        records = _restricted_mounts(raw)
+        records = _restricted_mounts(raw, render_path=render_path)
         _readonly_view(records, b"/", _mount_id(root), no_children=False)
         for path, pinned in ((b"/run/forest-first-light/runtime", runtime_fd),
                              (b"/run/forest-first-light/models", models_fd),
@@ -749,9 +776,18 @@ def _root_views(proc, *, root_fd, host_mount_fd, runtime_fd, models_fd,
                     and (os.major(info.st_rdev), os.minor(info.st_rdev)) == (1, minor),
                     "SPIRIT_ROOT_DEVICE_IDENTITY")
             _readonly_view(records, path, _mount_id(fd), no_children=True)
-        _root_contents(root, fedora=fedora)
+        if render_pin is not None:
+            from spirit_selected_render_s1 import _node_reference
+            dri = _open_input(root, ["dev", "dri"], stack)
+            fd = keep(render_pin.name, os.O_PATH | os.O_NOFOLLOW, dri)
+            require(_node_reference(os.fstat(fd), render_pin.identity) == render_pin.node,
+                    "SPIRIT_RENDER_ROOT_DEVICE_IDENTITY")
+            _readonly_view(records, render_path, _mount_id(fd), no_children=True)
+        _root_contents(root, fedora=fedora, render_pin=render_pin)
         require(identity(os.stat("ns/mnt", dir_fd=proc)) == ns_id
-                and _restricted_mounts(_read_at(proc, "mountinfo")) == records,
+                and _selected_render_path(render_pin) == render_path
+                and _restricted_mounts(_read_at(proc, "mountinfo"),
+                                       render_path=render_path) == records,
                 "SPIRIT_ROOT_CHANGED")
         return ns_id, identity(os.fstat(root))
 
@@ -784,6 +820,28 @@ def _verify_root(original, *, root_fd, host_mount_fd, runtime_fd, models_fd,
         _root_views(proc, root_fd=root_fd, host_mount_fd=host_mount_fd,
                     runtime_fd=runtime_fd, models_fd=models_fd,
                     source_fd=source_fd, uid=uid, gid=gid, post=False, fedora=fedora)
+        _live(original)
+
+
+def verify_selected_render_root(original, *, root_fd, host_mount_fd, runtime_fd,
+                                models_fd, source_fd, uid, gid, render_pin):
+    """Candidate Fedora render-only root readback, not a GPU backend grant.
+
+    No changes to the CPU-only entry points. Runtime still owns preparation,
+    mount creation and exact GPU driver/library staging. This narrow root
+    rejects any additional host path (including KFD and sysfs).
+    """
+    require(type(original) is GatedOriginal and os.geteuid() == 0
+            and render_pin is not None, "SPIRIT_SUPERVISOR")
+    _live(original)
+    with ExitStack() as stack:
+        proc = os.open("/proc/%d" % original.pid, _DIR)
+        stack.callback(os.close, proc)
+        _credentials(_read_at(proc, "status"), uid, gid)
+        _root_views(proc, root_fd=root_fd, host_mount_fd=host_mount_fd,
+                    runtime_fd=runtime_fd, models_fd=models_fd,
+                    source_fd=source_fd, uid=uid, gid=gid, post=False,
+                    fedora=True, render_pin=render_pin)
         _live(original)
 
 

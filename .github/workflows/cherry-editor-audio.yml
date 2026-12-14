@@ -33,6 +33,7 @@ on:
       - 'services/speech/HyperVoice*.qml'
       - 'services/speech/HyperVoiceInteraction.js'
       - 'widgets/forest/ui2/CherryCompactSurface.qml'
+      - 'widgets/forest/ui2/CherryVoiceMenu.qml'
       - 'widgets/forest/ui2/CherryHistoryPanel.qml'
       - 'widgets/forest/ui2/CherryTranscriptReview.qml'
       - 'widgets/forest/ui2/CherrySettingsPanel.qml'

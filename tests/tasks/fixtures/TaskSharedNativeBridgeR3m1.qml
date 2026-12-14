@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../../services/projects/TaskSqliteSnapshotLifecycleM10z.js" as Lifecycle
 
 // Fixture-only native adapter. No production singleton or launcher.
 Scope {
@@ -26,10 +27,21 @@ Scope {
     property int nextId: 1
     property bool failed: false
     property bool started: false
+    property bool hostStopped: true
+    property string historyDigest: ""
+    property var interruptionReport: null
+    property var inspectionFlight: Lifecycle.idle()
+    property bool inspectionPending: false
+    property var admissionTarget: null
+    property string priorSession: ""
+    property string fixtureFaultPhase: ""
+    readonly property bool reviewAvailable: failed && hostStopped && !inspectionPending && !inspector.running
+        && revision>=0 && /^[0-9a-f]{64}$/.test(historyDigest)
     readonly property bool ready: !failed && awaiting===-1 && snapshot.writable===true
     function fail(reason) {
         if(failed)return
         failed=true;awaiting=-1;deadline.stop()
+        admissionTarget=null;interruptionReport=null
         reviewed=null;pendingReviewMethod=""
         snapshot=Object.assign({},snapshot,{state:"error",writable:false,error:reason})
         folderReceipts=({})
@@ -43,9 +55,59 @@ Scope {
         if(started || failed)return false
         if(!armed || !/^\/[^\n]+\/tasks-r3l3-[A-Za-z0-9_-]+\/hierarchy-r3c2\.db$/.test(fixturePath)
                 || fixturePath.includes("/../")){fail("FIXTURE_ONLY");return false}
-        started=true;awaiting=0;deadline.restart()
-        host.exec(["/usr/bin/python3","-B","-I",
-            Quickshell.shellPath("tests/tasks/fixtures/TaskSharedProcessHostR3m1.py"),fixturePath])
+        if(fixtureFaultPhase!=="" && (String(Quickshell.env("POST_APOLLO_R3M4C_FAULT_CI")||"")!=="1"
+                || !["before_commit","after_commit"].includes(fixtureFaultPhase))){
+            fail("FAULT_FIXTURE_ONLY");return false
+        }
+        launch(fixtureFaultPhase?["fault",fixtureFaultPhase]:[])
+        return true
+    }
+    function hostCommand(extra) {
+        return ["/usr/bin/python3","-B","-I",
+            Quickshell.shellPath("tests/tasks/fixtures/TaskSharedProcessHostR3m1.py"),fixturePath].concat(extra)
+    }
+    function launch(extra) {
+        started=true;hostStopped=false;awaiting=0;deadline.restart()
+        host.exec(hostCommand(extra))
+    }
+    function inspectInterruption() {
+        if(!reviewAvailable)return false
+        interruptionReport=null
+        inspectionFlight=Lifecycle.begin(inspectionFlight)
+        inspectionPending=true
+        inspectionDeadline.restart()
+        inspector.exec(hostCommand(["inspect",JSON.stringify({revision:revision,digest:digest,
+                                                             historyDigest:historyDigest})]))
+        return true
+    }
+    function settleInspection() {
+        if(!inspectionPending)return
+        const outcome=Lifecycle.outcome(inspectionFlight)
+        if(outcome.kind==="waiting" || outcome.kind==="idle")return
+        inspectionPending=false;inspectionDeadline.stop()
+        inspectionFlight=Lifecycle.settle(inspectionFlight)
+        if(outcome.kind!=="response" || outcome.text.length>16384)return
+        try {
+            const p=JSON.parse(outcome.text)
+            if(!p || !["BASELINE_OBSERVED","SUCCESSOR_OBSERVED_UNATTRIBUTED",
+                "DIVERGED_OR_UNVERIFIED_SUCCESSOR","UNVERIFIED_DATABASE","INVALID_REVIEW_INPUT"].includes(p.status)
+                || p.manualReviewRequired!==true || ["writeReady","savedAcknowledged","clearDraft",
+                    "replayAuthorized","attributionProven"].some(k=>p[k]!==false))return
+            interruptionReport=p
+        }catch(e){}
+    }
+    function readmit(observed,confirmed) {
+        const p=interruptionReport
+        if(!reviewAvailable || confirmed!==true || !p || !p.observed || !observed
+            || !["BASELINE_OBSERVED","SUCCESSOR_OBSERVED_UNATTRIBUTED"].includes(p.status)
+            || observed.revision!==p.observed.revision || observed.digest!==p.observed.digest
+            || observed.historyDigest!==p.observed.historyDigest)return false
+        admissionTarget=JSON.parse(JSON.stringify(p.observed))
+        priorSession=session
+        interruptionReport=null
+        failed=false;nextId=1;session=""
+        snapshot=Object.assign({},snapshot,{state:"loading",writable:false})
+        launch(["resume",JSON.stringify(admissionTarget)])
         return true
     }
     function send(surface,method,args) {
@@ -75,7 +137,7 @@ Scope {
             const p=r.packet
             const isReview=pendingReviewMethod!==""
             if(!p || !Number.isSafeInteger(p.revision) || p.revision<0
-                || !/^[0-9a-f]{64}$/.test(p.digest)
+                || !/^[0-9a-f]{64}$/.test(p.digest) || !/^[0-9a-f]{64}$/.test(p.historyDigest)
                 || (isReview && (p.revision!==revision || p.digest!==digest))
                 || (!isReview && awaiting!==0 && (p.revision!==revision+1 || p.digest===digest))
                 || !p.snapshot || p.snapshot.writable!==false
@@ -99,7 +161,11 @@ Scope {
                     || r.review.scope!=="ALL_LOCAL_TASKS" || r.review.writeReady!==false
                     || !/^[0-9a-f]{64}$/.test(r.review.targetDigest)))throw Error("INVALID_REVIEW")
             if(!isReview && r.review!==undefined)throw Error("UNSOLICITED_REVIEW")
-            session=r.session;revision=p.revision;digest=p.digest
+            if(admissionTarget && (awaiting!==0 || r.session===priorSession
+                || p.revision!==admissionTarget.revision || p.digest!==admissionTarget.digest
+                || p.historyDigest!==admissionTarget.historyDigest))throw Error("READMISSION_CHANGED")
+            admissionTarget=null
+            session=r.session;revision=p.revision;digest=p.digest;historyDigest=p.historyDigest
             awaiting=-1;pendingReviewMethod="";deadline.stop()
             // The host provides an observation. Only this explicit synthetic
             // admission adapter adds UI write readiness, never the production store.
@@ -193,11 +259,37 @@ Scope {
         function updateTaskDetails(id,priority,description,dueDate){return bridge.updateTaskDetails(id,priority,description,dueDate)}
     }
     Timer {id: deadline;interval:8000;repeat:false;onTriggered:bridge.fail("HOST_TIMEOUT")}
+    Timer {
+        id:inspectionDeadline;interval:8000;repeat:false
+        onTriggered:{
+            bridge.inspectionPending=false
+            bridge.inspectionFlight=Lifecycle.settle(bridge.inspectionFlight)
+            if(inspector.running)inspector.running=false
+        }
+    }
+    Process {
+        id:inspector
+        stdout:StdioCollector {
+            onStreamFinished:{
+                if(bridge.inspectionPending){
+                    bridge.inspectionFlight=Lifecycle.onStreamFinished(bridge.inspectionFlight,this.text)
+                    bridge.settleInspection()
+                }
+            }
+        }
+        stderr:StdioCollector {}
+        onExited:function(code,exitStatus){
+            if(bridge.inspectionPending){
+                bridge.inspectionFlight=Lifecycle.onExit(bridge.inspectionFlight,Number(code))
+                bridge.settleInspection()
+            }
+        }
+    }
     Process {
         id: host
         stdinEnabled:true
         stdout: SplitParser {splitMarker:"\n";onRead:function(line){bridge.accept(line)}}
         stderr: StdioCollector {}
-        onExited:function(code,exitStatus){bridge.fail("HOST_EXITED")}
+        onExited:function(code,exitStatus){bridge.hostStopped=true;bridge.fail("HOST_EXITED")}
     }
 }

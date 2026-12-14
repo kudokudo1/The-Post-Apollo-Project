@@ -1,0 +1,14 @@
+# TASKS R3m.4c // Native interrupted-write review and fresh admission
+Baseline 64affedf80df2b4786e6520af219669e81c0ca81; #3913 merged 20/20, native dynamic-project raw marker verified.
+
+## IMPLEMENTATION
+Extend the existing CI-only native host with history identity, a separate read-only inspection invocation after child exit, explicit confirmation of the observed identity, and fresh session launch that rechecks exact revision/digest/history. Failed saves never replay or acknowledge the old request. Only unchanged baseline or un-attributed immediate successor may be explicitly reviewed for new editing. Divergent or unreadable observations remain locked. No production writer or source changes.
+
+## VERIFY
+Two actual Quickshell child-loss fixtures terminate inside the transaction before and after commit. Hub pending completion must become unconfirmed and lock; independent review must classify the database, reject false/mismatched confirmation, admit a fresh session only against the reviewed state, then permit one explicitly new mutation. Independent final readback distinguishes pre/post commit and verifies no replay. CI pending.
+
+## WATCH OUT FOR
+This is a CI-only control contract, invoked by the smoke driver, not a finished operator recovery screen. It does not prove durable request attribution, authenticated host provenance, same-user adversary exclusion, process ownership after a UI crash, or production authority. Failed request drafts are not acknowledged or cleared by the recovery protocol; explicit UI draft disposition and operator review still required. No real data access or workstation changes.
+
+## NEXT
+Complete production-shaped single-writer admission and migration handoff review, with separate operator authorization for production implementation/activation. Integrate the reviewed recovery control into the actual operator UI before production use.

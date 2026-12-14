@@ -62,6 +62,76 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Hold, "R13_SUPERVISOR_SCOPE"):
             gate.prepare_supervisor_parent("ollama.service")
 
+    def test_exact_profile_unit_and_inner_placement_separation(self):
+        hosted = "forest-first-light-"+"a"*32+".service"
+        local = "forest-local-first-light-"+"a"*32+".service"
+        for unit, profile in ((hosted,gate.LOCAL_PROFILE),(local,gate.HOSTED_PROFILE),
+                              ("ollama.service",gate.LOCAL_PROFILE)):
+            with patch.object(gate,"_membership") as membership:
+                with self.assertRaisesRegex(gate.Hold,"R13_SUPERVISOR_SCOPE"):
+                    gate.prepare_supervisor_parent(unit,profile=profile)
+                membership.assert_not_called()
+        for profile,wrong in ((gate.HOSTED_PROFILE,local),(gate.LOCAL_PROFILE,hosted)):
+            child=gate.GatedOriginal(setup=lambda:None,run=lambda:None,
+                                     resource_profile=profile)
+            self.addCleanup(lambda ch=child:(ch.abort(),ch.reap(ch.final_ns))
+                            if ch.status is None else None)
+            inner=gate.Reader("/system.slice/"+wrong+"/trial/payload",
+                ((1,10),(1,11),(1,12),(1,13)),leaf=True)
+            with patch.object(inner,"_check") as check, patch.object(gate,"_write") as write:
+                with self.assertRaisesRegex(gate.Hold,"R13_INNER_SCOPE"):
+                    child.place_and_setup(inner)
+                check.assert_not_called()
+                write.assert_not_called()
+
+    def test_local_monitor_uses_heart_profile_from_prefix_to_terminal(self):
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import threading
+        import test_h14d_resource_witness as resource
+        fixture=resource.ResourceWitnessTests()
+        fixture.setUp()
+        local="forest-local-first-light-"+"a"*32+".service"
+        # Real validators use benign sample data; retained Reader handles,
+        # kernel placement and clock are synthetic, no cgroup writes.
+        outer=gate.Reader("/system.slice/"+local+"/trial",
+            ((1,9),(1,10),(1,11)),leaf=True)
+        inner=gate.Reader("/system.slice/"+local+"/trial/payload",
+            (*outer.expected,(1,12)),leaf=True)
+        # Heart sample fixture has two levels; actual shape here joins
+        # the retained identity suffix, with real validators on all data.
+        first=replace(fixture.active,host_available_mib=4096)
+        final=replace(fixture.final,host_available_mib=4096)
+        clock=[450]
+        child=SimpleNamespace(_resource_profile=gate.LOCAL_PROFILE,
+            phase="RELEASE_SPENT",inner=inner,launch_ns=200,stop_ns=1_000_000_000,
+            final_ns=2_000_000_000,pidfd=99,status=None,
+            _owner=Mock(),_require_watchdog=Mock(),watchdog=Mock())
+        child.watchdog.finish.return_value=0
+        def reap(deadline):
+            child.phase,child.status="REAPED",0
+            return 0
+        child.reap=reap
+        def terminal_sample():
+            clock[0]=600
+            return final
+        trial=resource.witness.PreparedTrial(outer,inner,-1)
+        with patch.object(outer,"sample",side_effect=terminal_sample), patch.object(
+                gate.time,"monotonic_ns",side_effect=lambda:clock[0]),patch.object(
+                gate.select,"select",return_value=([99],[],[])),patch.object(
+                gate,"retire_original") as retire:
+            result=gate.monitor_original(child,trial,fixture.parent,fixture.outer_baseline(),
+                first,selected=(0,1),cancelled=threading.Event())
+        self.assertEqual(result["resource_profile"],gate.LOCAL_PROFILE)
+        self.assertEqual(result["status"],"RESOURCE_ENVELOPE_OBSERVED")
+        self.assertFalse(result["permission_granted"])
+        child.watchdog.finish.assert_called_once()
+        retire.assert_not_called()
+        child._resource_profile=gate.HOSTED_PROFILE
+        with self.assertRaisesRegex(gate.Hold,"R13_SCOPE_JOIN"):
+            gate._trial_profile(child,trial)
+
     def test_cancel_retires_direct_original_even_when_scope_kill_fails(self):
         child, mark = self.make()
         from types import SimpleNamespace

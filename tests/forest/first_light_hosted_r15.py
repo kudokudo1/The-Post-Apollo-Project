@@ -374,8 +374,22 @@ def unit_argv(inputs):
     Actual systemd/kernel support and independent effective policy checks
     are mandatory before progression. This is a configuration, not proof.
     """
-    require(type(inputs) is UnitInputs and inputs.coordinator_pid == os.getpid(),
-            "R15_COORDINATOR")
+    require(type(inputs) is UnitInputs, "R15_COORDINATOR")
+    return _unit_argv(inputs)
+
+
+def local_unit_argv(inputs, *, reviewed_sha):
+    """Same fixed isolation configuration, distinct local entrypoint."""
+    from first_light_provider_r14 import LocalProviderPin
+    require(type(inputs) is LocalUnitInputs and inputs.disposition_fd is not None
+            and type(reviewed_sha) is str and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha),
+            "R41_LOCAL_INPUT")
+    pin = LocalProviderPin(inputs.manifest_digest, inputs.model_size)
+    return _unit_argv(inputs, local=(reviewed_sha, pin.manifest_digest, str(pin.model_size)))
+
+
+def _unit_argv(inputs, *, local=None):
+    require(inputs.coordinator_pid == os.getpid(), "R15_COORDINATOR")
     token, uid, gid = _token(inputs.token), _id(inputs.uid), _id(inputs.gid)
     fds = (inputs.runtime_fd, inputs.models_fd, inputs.source_fd,
            inputs.host_net_fd, inputs.host_mount_fd, inputs.root_fd, inputs.result_fd)
@@ -406,12 +420,14 @@ def unit_argv(inputs):
     )
     # 65s outer systemd backstop is distinct from <=60s original child
     # final accounting. It cannot extend the payload's +50s stop deadline.
+    prefix = "forest-first-light-" if local is None else "forest-local-first-light-"
+    supervisor = SUPERVISOR if local is None else SOURCE / "tests/forest/first_light_local_supervisor.py"
     return (SYSTEMD_RUN, "--system", "--wait", "--quiet",
-            "--unit=forest-first-light-" + token + ".service", "--service-type=exec",
+            "--unit=" + prefix + token + ".service", "--service-type=exec",
             *("--property=" + prop for prop in properties),
-            "--", PYTHON, "-I", "-B", str(SUPERVISOR),
+            "--", PYTHON, "-I", "-B", str(supervisor),
             token, str(uid), str(gid), str(inputs.coordinator_pid),
-            *(str(fd) for fd in fds))
+            *(str(fd) for fd in fds), *(() if local is None else local))
 
 
 # The fixed supervisor entrypoint performs gated preparation only.

@@ -354,9 +354,13 @@ _UNIT_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 _UNIT_TIMEOUT = 75
 
 
+def _check_unit(unit):
+    require(type(unit) is str and re.fullmatch(
+        r"forest-(?:local-)?first-light-[0-9a-f]{32}\.service", unit), "R22_UNIT")
+
+
 def _unit_snapshot(unit):
-    require(re.fullmatch(r"forest-first-light-[0-9a-f]{32}\.service", unit),
-            "R22_UNIT")
+    _check_unit(unit)
     argv = [SYSTEMCTL, "--system", "show", "--no-pager",
             *("--property=" + k for k in _UNIT_FIELDS), "--", unit]
     raw = _bounded_stdout(argv, cap=4096, timeout=3, env=_UNIT_ENV, cwd="/")
@@ -381,6 +385,7 @@ def _unit_absent(snapshot):
 
 def _scope_absent(unit, *, fresh=False):
     # Fixed candidate scope only; no deletion or fallback adoption.
+    _check_unit(unit)
     scope = Path("/sys/fs/cgroup/system.slice") / unit
     try:
         info = scope.lstat()
@@ -428,10 +433,37 @@ def _invoke_original_unit(inputs):
             and inputs.coordinator_pid == os.getpid(),
             "R22_ORIGINAL_COORDINATOR")
     unit = "forest-first-light-" + _token(inputs.token) + ".service"
+    return _invoke_unit(inputs, unit, lambda: unit_argv(inputs))
+
+
+def invoke_local_unit(inputs, *, reviewed_sha, recipient_fd, coordinator_pidfd):
+    """Only the original local coordinator may launch and read this receipt."""
+    from first_light_hosted_r15 import LocalUnitInputs, local_unit_argv
+    from first_light_provider_r14 import LocalProviderPin
+    from first_light_local_authority import verify_local_recipient
+    require(type(inputs) is LocalUnitInputs and os.getresuid() == (0,0,0)
+            and inputs.coordinator_pid == os.getpid() and inputs.disposition_fd is not None,
+            "R22_ORIGINAL_COORDINATOR")
+    pin = LocalProviderPin(inputs.manifest_digest, inputs.model_size)
+    def current():
+        verify_local_recipient(inputs.disposition_fd, token=inputs.token,
+            reviewed_sha=reviewed_sha, local_pin=pin, uid=inputs.uid, gid=inputs.gid,
+            recipient_fd=recipient_fd, coordinator_pidfd=coordinator_pidfd)
+    current()
+    unit = "forest-local-first-light-" + _token(inputs.token) + ".service"
+    terminal = _invoke_unit(inputs, unit, lambda: local_unit_argv(inputs, reviewed_sha=reviewed_sha),
+                            local_pin=pin, current=current)
+    current()
+    return terminal
+
+
+def _invoke_unit(inputs, unit, build_argv, *, local_pin=None, current=None):
     emit("UNIT_PREFLIGHT_BEGIN")
     require(_unit_absent(_unit_snapshot(unit)) and _scope_absent(unit, fresh=True)
             and not _uid_in_use(inputs.uid), "R22_UNIT_NOT_FRESH")
-    argv = unit_argv(inputs)
+    argv = build_argv()
+    if current is not None:
+        current()
     emit("UNIT_LAUNCH_BEGIN")
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -462,7 +494,13 @@ def _invoke_original_unit(inputs):
     require(status >= 0, "R22_UNIT_EXIT_UNKNOWN")
     if status == 0:
         # No successful service exit without the original sealed receipt.
-        result = read_sealed_result(inputs.result_fd, token=inputs.token)
+        if local_pin is None:
+            result = read_sealed_result(inputs.result_fd, token=inputs.token)
+        else:
+            from first_light_result_r23 import read_local_sealed_result
+            current()
+            result = read_local_sealed_result(inputs.result_fd, token=inputs.token,
+                                              local_pin=local_pin)
         return UnitTerminal(status, "ABSENT" if absent else "TERMINAL_RETAINED",
                             True, True, result)
     emit("R25_UNIT_EXEC_FAILED", failure=True)

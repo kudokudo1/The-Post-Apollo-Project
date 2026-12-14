@@ -202,3 +202,23 @@ actual fit and separate execution authority are Runtime/Spirit/operator
 requirements; this code supplies no grant. Runtime must propagate profile
 from original selected local inputs across R13 and R20 and reject hosted
 cross-binding. No workstation changes or inference in this PR.
+
+
+### Local residual PSI history (R41e observed HOST_PRESSURE refusal)
+
+Runtime #7711088511/#7711166768: actual Fedora staging succeeded, no
+child/provider/POST; later 16s with 14006–14275 MiB available, avg10=0.00,
+avg60<=0.04%, avg300<=0.10%, unchanged some/full cumulative totals.
+For explicitly selected local retained profile only, proposed inclusive
+bounds (0,4,10) hundredths percent on both rows at both Reader endpoints
+and every sample. Historical averages may vary within the observed
+envelope; any stall total increment or rollback within a read, across
+retained Reader samples or parent/baseline/active/final is HOLD.
+No rebaselining, retry or reset. Bounds reflect one quiet interval, not
+calibrated safe maxima. Hosted exact-zero policy unchanged. Existing
+10GiB initial / 4GiB active floor, 6GiB hard cap, zero swap, CPU/task/
+ancestor/event constraints and deadlines unchanged. Runtime must pass
+profile=LOCAL_PROFILE to its parent Reader in prepare_supervisor_parent
+(R13); Heart requires matching Reader profile and propagates to outer/
+inner. No Runtime-owned edits. Integrated review and separately approved
+new original required.

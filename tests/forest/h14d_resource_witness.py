@@ -33,6 +33,8 @@ MAX_SAMPLES = 121
 MAX_GAP_NS = 1_000_000_000
 HOSTED_PROFILE = "HOSTED_FIXED_PUBLIC"
 LOCAL_PROFILE = "LOCAL_CHERRY_CPU_QUALIFICATION"
+# Hundredths of a percent, bounded residual history from operator evidence.
+LOCAL_PSI_LIMITS = (0, 4, 10)
 LOCAL_PARENT = re.compile(r"forest-local-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
 
 
@@ -124,9 +126,15 @@ class Reader:
     No identity is inferred from a path alone. Scope removal before the
     final sample is HOLD; no attempt to re-open replacement as original.
     """
-    def __init__(self, path, expected, *, leaf):
+    def __init__(self, path, expected, *, leaf, profile=HOSTED_PROFILE):
         require(type(leaf) is bool, "INVALID_SCOPE")
         self.parts = I5._parts(path)
+        self.profile = _profile(profile)
+        if self.profile == LOCAL_PROFILE:
+            require(len(self.parts) >= 2 and self.parts[0] == "system.slice"
+                    and LOCAL_PARENT.fullmatch(self.parts[1]) is not None,
+                    "DEDICATED_PARENT_REQUIRED")
+        self._last_pressure = None
         require(type(expected) is tuple and len(expected) == len(self.parts)
                 and all(type(x) is tuple and len(x) == 2
                         and all(type(v) is int and v > 0 for v in x)
@@ -223,7 +231,13 @@ class Reader:
         self._check()
         end = time.monotonic_ns()
         require(type(host_a) is int and type(host_b) is int, "HOST_MEMORY_UNKNOWN")
-        require(psi_a == psi_b, "HOST_PRESSURE_CHANGED_DURING_READ")
+        require(_pressure_matches(psi_a, psi_b, self.profile),
+                "HOST_PRESSURE_CHANGED_DURING_READ")
+        if self.profile == LOCAL_PROFILE:
+            if self._last_pressure is not None:
+                require(_pressure_matches(self._last_pressure, psi_a, self.profile),
+                        "HOST_PRESSURE_CHANGED")
+            self._last_pressure = psi_b
         return Sample(start, end, levels, min(host_a, host_b), psi_b,
                       peak, swap, swap_max, cpu, populated)
 
@@ -322,6 +336,7 @@ def prepare_retained_trial(parent, *, selected, profile=HOSTED_PROFILE):
             and parent.parts[0] == "system.slice"
             and pattern.fullmatch(parent.parts[1]) is not None,
             "DEDICATED_PARENT_REQUIRED")
+    require(parent.profile == profile, "RESOURCE_PROFILE_INVALID")
     parent._check()
     preflight(parent.sample(), selected=selected, now_ns=time.monotonic_ns(), profile=profile)
     parent_fd = parent.fds[-1]
@@ -343,8 +358,8 @@ def prepare_retained_trial(parent, *, selected, profile=HOSTED_PROFILE):
         outer_path = "/" + "/".join((*parent.parts, "trial"))
         outer_expected = (*parent.expected, I5._identity(outer_fd))
         inner_expected = (*outer_expected, I5._identity(inner_fd))
-        outer = stack.enter_context(Reader(outer_path, outer_expected, leaf=True))
-        inner = stack.enter_context(Reader(outer_path + "/payload", inner_expected, leaf=True))
+        outer = stack.enter_context(Reader(outer_path, outer_expected, leaf=True, profile=profile))
+        inner = stack.enter_context(Reader(outer_path + "/payload", inner_expected, leaf=True, profile=profile))
         # Pin the original whole-subtree cancellation endpoint before
         # Runtime may place a payload; Runtime owns the actual kill write.
         kill_fd = os.open("cgroup.kill", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
@@ -390,20 +405,35 @@ def _covers(level, selected):
     return all(any(a <= c <= b for a, b in level.cpus) for c in selected)
 
 
-def _validate(sample, *, leaf):
+def _validate_pressure(pressure, profile):
+    _profile(profile)
+    require(type(pressure) is tuple and len(pressure) == 2
+            and all(type(p) is tuple and len(p) == 4 and all(_number(v) for v in p)
+                    and all(v <= 10000 for v in p[:3]) for p in pressure),
+            "PRESSURE_UNKNOWN")
+    limits = LOCAL_PSI_LIMITS if profile == LOCAL_PROFILE else (0, 0, 0)
+    require(all(all(v <= limit for v, limit in zip(p[:3], limits))
+                for p in pressure), "HOST_PRESSURE")
+
+
+def _pressure_matches(first, second, profile):
+    _profile(profile)
+    if profile == HOSTED_PROFILE:
+        return first == second
+    # Both endpoints must fit; historical decay never excuses a new stall.
+    _validate_pressure(first, profile)
+    _validate_pressure(second, profile)
+    return tuple(p[3] for p in first) == tuple(p[3] for p in second)
+
+
+def _validate(sample, *, leaf, profile=HOSTED_PROFILE):
     require(type(sample) is Sample and _number(sample.start_ns)
             and _number(sample.end_ns)
             and 0 < sample.end_ns - sample.start_ns <= MAX_SAMPLE_NS,
             "SAMPLE_WINDOW")
     require(type(sample.levels) is tuple and 1 <= len(sample.levels) <= 16
             and _number(sample.host_available_mib), "SAMPLE_INVALID")
-    require(type(sample.host_pressure) is tuple and len(sample.host_pressure) == 2
-            and all(type(p) is tuple and len(p) == 4 and all(_number(v) for v in p)
-                    for p in sample.host_pressure), "PRESSURE_UNKNOWN")
-    # Conservative proposed witness threshold: no displayed PSI or
-    # observed stall delta. False negatives are HOLD, not unsafe success.
-    require(all(p[:3] == (0, 0, 0) for p in sample.host_pressure),
-            "HOST_PRESSURE")
+    _validate_pressure(sample.host_pressure, profile)
     for level in sample.levels:
         require(type(level) is Level and type(level.identity) is tuple
                 and len(level.identity) == 2
@@ -441,7 +471,7 @@ def _limits(level, selected, memory_needed, tasks_needed):
 def preflight(sample, *, selected, now_ns, profile=HOSTED_PROFILE):
     """Check observed parent resource evidence only; never launch authority."""
     _profile(profile)
-    _validate(sample, leaf=False)
+    _validate(sample, leaf=False, profile=profile)
     require(type(selected) is tuple and len(selected) == 2
             and all(_number(v) for v in selected) and selected[0] < selected[1],
             "CPU_SELECTION")
@@ -462,7 +492,7 @@ def _expected_identity(parent, expected_leaf):
 
 
 def _scope_sample(parent, sample, selected, expected_leaf, *, profile=HOSTED_PROFILE, baseline_phase=False):
-    _validate(sample, leaf=True)
+    _validate(sample, leaf=True, profile=profile)
     require(len(sample.levels) == len(parent.levels) + 1, "ANCESTRY_MISMATCH")
     for original, current in zip(parent.levels, sample.levels[:-1]):
         require((current.identity, current.hard, current.high, current.quota,
@@ -483,7 +513,8 @@ def _scope_sample(parent, sample, selected, expected_leaf, *, profile=HOSTED_PRO
     require(child.current <= CAP and child.current <= sample.peak <= CAP
             and sample.swap == 0 and child.tasks <= TASK_CAP
             and child.events == (0,) * len(EVENT_KEYS), "LEAF_RESOURCE_EVENT")
-    require(sample.host_pressure == parent.host_pressure, "HOST_PRESSURE_CHANGED")
+    require(_pressure_matches(parent.host_pressure, sample.host_pressure, profile),
+            "HOST_PRESSURE_CHANGED")
     # MemAvailable includes estimated reclaimable pages, which can already
     # be charged to the child. Do not subtract those charges from the host
     # floor. Ancestor charge-domain headroom is a separate calculation.
@@ -571,7 +602,7 @@ def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
     An empty observation is not process terminal proof. No permission is
     returned; final evaluate and independent retirement remain necessary.
     """
-    _validate(previous, leaf=True)
+    _validate(previous, leaf=True, profile=profile)
     require(previous.populated == 1 and previous.levels[-1].tasks > 0,
             "PREVIOUS_NOT_ACTIVE")
     child = _scope_sample(parent, sample, selected, expected_leaf, profile=profile)

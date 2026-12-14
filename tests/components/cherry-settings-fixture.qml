@@ -57,6 +57,7 @@ ShellRoot {
     }
     property string longDraft:("long draft line\n").repeat(48)
     property double scrollRevision:-1
+    property real fixedMenuY:0
     Timer {
         interval:200;running:true;repeat:true
         property int phase:0
@@ -84,7 +85,31 @@ ShellRoot {
                     &&compact.chatDraft===root.longDraft,"scrollable draft survives surface change");
                 phase++;return;
             }
-            stop();
+            if(phase===3){
+                const menu=root.findItem(compact,"cherrySharedModelMenu");
+                const viewport=root.findItem(compact,"cherrySharedInventory");
+                const host=root.findItem(compact,"cherryModelPopupHost");
+                root.check(!!menu&&!!viewport&&!!host&&menu.visible
+                    &&Math.abs(menu.height-host.height)<1
+                    &&viewport.height>0&&viewport.contentHeight>viewport.height,
+                    "model menu fits actual host with bounded internal scroll");
+                if(menu&&viewport){
+                    root.fixedMenuY=menu.mapToItem(compact,0,0).y;
+                    viewport.positionViewAtEnd();
+                }
+                phase++;return;
+            }
+            if(phase===4){
+                stop();
+                const menu=root.findItem(compact,"cherrySharedModelMenu");
+                const viewport=root.findItem(compact,"cherrySharedInventory");
+                root.check(!!menu&&!!viewport
+                    &&Math.abs(menu.mapToItem(compact,0,0).y-root.fixedMenuY)<1
+                    &&viewport.contentY>viewport.originY,
+                    "inventory scroll does not move menu chrome");
+                if(!root.failed)console.info("CHERRY_SETTINGS_PASS");
+                Qt.quit();return;
+            }
             const trees={};
             for(const k of ["CHERRY","MAPLE","BRISTLECONE_PINE","CEDAR","MACINTOSH"])
                 trees[k]={small:"",big:"",form:"AUTO",reasoning:0};
@@ -248,8 +273,11 @@ ShellRoot {
             root.check(compact.chatDraft==="preserve chat"&&compact.voiceDraft==="preserve voice","drafts preserved");
             compact.visible=false;
             root.check(!compact.settingsObservationCurrent&&!settings.capture(),"hide retires observation");
-            if(!root.failed)console.info("CHERRY_SETTINGS_PASS");
-            Qt.quit();
+            compact.visible=true;
+            root.check(compact.setModelPopup(true),"fresh popup for scroll witness");
+            root.supplyMounted(trees);
+            compact.settingsModels=Array.from({length:15},(_,i)=>({name:"fixture:model"+i}));
+            phase++;
         }
     }
 }

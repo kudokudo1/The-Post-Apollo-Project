@@ -12,6 +12,7 @@ ShellRoot {
     property int writes:0
     property int loads:0
     property int saves:0
+    property int scans:0
     property var trees: ({
         CHERRY:{small:"",big:"",form:"AUTO",reasoning:0},
         MAPLE:{small:"",big:"",form:"AUTO",reasoning:3},
@@ -29,6 +30,7 @@ ShellRoot {
     QtObject {
         id: endpoint
         property var cherryPreferenceObservation:null
+        function refreshLocalModelEvidence() { fixture.scans++; return true; }
         function verifyCherryPreference(obs,revision,tree,action,verify) {
             return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
                 && tree==="CHERRY" && obs.actions.indexOf(action)>=0
@@ -70,8 +72,10 @@ ShellRoot {
         interval:200;running:true;repeat:false
         onTriggered:{
             endpoint.cherryPreferenceObservation=fixture.snapshot(0,["LOAD"]);
-            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.capture(),"outside settings held");
+            fixture.check(!compact.settingsObservation&&!compact.settingsPanel.capture()&&fixture.scans===0,"outside settings held; no scan");
+            const originalParent=compact.settingsPanel.parent;
             fixture.check(compact.setModelPopup(true)&&compact.surface==="CHAT"&&compact.preferenceScope==="MODELS"&&compact.settingsPanel.ready,"explicit model popup observed");
+            fixture.check(fixture.scans===1&&compact.settingsPanel.parent===originalParent,"first open scans once without moving settings panel");
             const unloaded=compact.settingsPanel.capture();
             fixture.check(!compact.settingsPanel.request(unloaded,"FORM","BIG"),"unloaded edit refused");
             fixture.check(compact.settingsPanel.request(unloaded,"LOAD",null)&&fixture.loads===1,"explicit load routed");
@@ -84,6 +88,7 @@ ShellRoot {
                 &&!mount.request(before.observation,2,"FORM","BIG"),"close retires popup recipient");
             fixture.check(compact.setModelPopup(true)&&compact.settingsPanel.ready
                 &&compact.settingsPanel.capture().observation!==before.observation,"reopen issues fresh ticket");
+            fixture.check(fixture.scans===2&&compact.settingsPanel.parent===originalParent,"reopen refreshes independently");
             const reopened=compact.settingsPanel.capture();
             fixture.check(compact.selectSurface("VOICE")&&!compact.modelPopupOpen&&!compact.settingsObservation
                 &&!mount.request(reopened.observation,2,"FORM","BIG"),"mode change retires popup ticket");
@@ -91,10 +96,12 @@ ShellRoot {
             fixture.check(compact.selectSurface("CHAT")&&compact.setCoffeeExpanded(true)&&compact.settingsPanel.ready
                 &&compact.preferenceScope==="COFFEE"&&compact.settingsAllowedActions.includes("REASONING")
                 &&!compact.settingsAllowedActions.includes("FORM"),"independent Coffee scope");
+            fixture.check(fixture.scans===2,"voice, settings and coffee never scan");
             const coffee=compact.settingsPanel.capture();
             fixture.check(!mount.request(coffee.observation,2,"FORM","BIG")&&compact.setModelPopup(true)
                 &&!compact.coffeeExpanded&&!mount.request(coffee.observation,2,"REASONING",3),"model popup retires Coffee ticket");
             fixture.check(compact.settingsPanel.ready,"model popup obtains fresh ticket");
+            fixture.check(fixture.scans===3,"one refresh on third popup opening");
             const after=compact.settingsPanel.capture();
             fixture.check(after&&after.observation!==before.observation
                 && !mount.request(before.observation,2,"FORM","BIG"),"same owner snapshot cannot replay old recipient");
@@ -105,6 +112,7 @@ ShellRoot {
             fixture.hostAllowed=false;
             fixture.check(!compact.settingsPanel.ready&&!mount.request(dirty.observation,2,"SAVE",null),"host revocation retires recipient");
             fixture.hostAllowed=true;
+            fixture.check(fixture.scans===3,"host changes and observation updates do not repeat scan");
             const fresh=compact.settingsPanel.capture();
             fixture.check(fresh&&fresh.observation!==dirty.observation,"fresh scope after revocation");
             fixture.check(compact.settingsPanel.request(fresh,"SAVE",null)&&fixture.saves===1

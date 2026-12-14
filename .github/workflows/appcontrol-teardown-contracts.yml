@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "widgets/AppControlW.qml"
+      - "components/SafeDropShadow.qml"
       - "services/kill/**"
       - "tests/appcontrol/**"
       - ".github/workflows/appcontrol-teardown-contracts.yml"
@@ -12,6 +13,7 @@ on:
       - main
     paths:
       - "widgets/AppControlW.qml"
+      - "components/SafeDropShadow.qml"
       - "services/kill/**"
       - "tests/appcontrol/**"
       - ".github/workflows/appcontrol-teardown-contracts.yml"
@@ -31,5 +33,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate AppControl teardown contracts
         run: python3 tests/appcontrol/test_icon_grab_teardown_contracts.py
+      - name: AppControl sourced shadows are window-guarded (SafeDropShadow)
+        run: python3 tests/appcontrol/test_appcontrol_safe_shadows.py
       - name: Verify snapshot history compatibility and stage markers
         run: node --test tests/appcontrol/test_snapshot_history_performance.cjs

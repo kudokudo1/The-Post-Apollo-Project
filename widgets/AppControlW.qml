@@ -12592,11 +12592,11 @@ PanelWindow {
                            : Colors.cyan
                 }
 
-                DropShadow {
+                SafeDropShadow {
                     anchors.fill: selectorModeHeaderText
-                    source: selectorModeHeaderText
+                    safeSource: selectorModeHeaderText
 
-                    visible: selectorModeHeaderText.visible
+                    requestedVisible: selectorModeHeaderText.visible
 
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -12657,9 +12657,9 @@ PanelWindow {
                 : Colors.cyan
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appsTitleLeftDecor
-                            source: appsTitleLeftDecor
+                            safeSource: appsTitleLeftDecor
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -12721,9 +12721,9 @@ PanelWindow {
                                 : Colors.cyan
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appsTitleWords
-                            source: appsTitleWords
+                            safeSource: appsTitleWords
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -12759,9 +12759,9 @@ PanelWindow {
                                 : Colors.cyan
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appsTitleRightDecor
-                            source: appsTitleRightDecor
+                            safeSource: appsTitleRightDecor
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -12819,9 +12819,9 @@ PanelWindow {
                                     color: Colors.orange
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: thermalTitleLeft
-                                    source: thermalTitleLeft
+                                    safeSource: thermalTitleLeft
                                     horizontalOffset: 0
                                     verticalOffset: 0
                                     radius: 11
@@ -12845,9 +12845,9 @@ PanelWindow {
                                     color: Colors.orange
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: thermalTitleWords
-                                    source: thermalTitleWords
+                                    safeSource: thermalTitleWords
                                     horizontalOffset: 0
                                     verticalOffset: 0
                                     radius: 8
@@ -12871,9 +12871,9 @@ PanelWindow {
                                     color: Colors.orange
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: thermalTitleRight
-                                    source: thermalTitleRight
+                                    safeSource: thermalTitleRight
                                     horizontalOffset: 0
                                     verticalOffset: 0
                                     radius: 11
@@ -13806,10 +13806,10 @@ PanelWindow {
                             }
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: selectorThermalIcon
-                            source: selectorThermalIcon
-                            visible: selectorThermalIcon.visible && !resultButton.isPressed
+                            safeSource: selectorThermalIcon
+                            requestedVisible: selectorThermalIcon.visible && !resultButton.isPressed
                             radius: 6
                             samples: 5
                             opacity: resultButton.isHovered || resultButton.isSelected ? 0.58 : 0.38
@@ -14025,14 +14025,11 @@ PanelWindow {
                             }
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: selectorAppIcon
-                            source:
-                                selectorAppIcon.Window.window !== null
-                                ? selectorAppIcon : null
-                            visible:
-                                source !== null
-                                && selectorAppIcon.status === Image.Ready
+                            safeSource: selectorAppIcon
+                            requestedVisible:
+                                selectorAppIcon.status === Image.Ready
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -14623,9 +14620,9 @@ PanelWindow {
                                  : 0.62
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: favoriteStarGlyph
-                        source: favoriteStarGlyph
+                        safeSource: favoriteStarGlyph
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -14919,9 +14916,9 @@ PanelWindow {
                                     }
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: favoriteScopeContent
-                                    source: favoriteScopeContent
+                                    safeSource: favoriteScopeContent
                                     radius: 11
                                     samples: 11
                                     opacity: favoriteScopeButton.isPressed ? 0.0
@@ -15086,10 +15083,10 @@ PanelWindow {
                                     }
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: favoriteFilterIcon
-                                    source: favoriteFilterIcon
-                                    visible: favoriteFilterButton.modelData !== appControlWindow.thermalModeIndex
+                                    safeSource: favoriteFilterIcon
+                                    requestedVisible: favoriteFilterButton.modelData !== appControlWindow.thermalModeIndex
                                     radius: 15
                                     samples: 15
                                     opacity: favoriteFilterButton.isPressed ? 0.0
@@ -15304,10 +15301,10 @@ PanelWindow {
                                             }
                                         }
 
-                                        DropShadow {
+                                        SafeDropShadow {
                                             anchors.fill: favCopiedPrimaryText
-                                            source: favCopiedPrimaryText
-                                            visible: favCopiedPrimaryText.visible
+                                            safeSource: favCopiedPrimaryText
+                                            requestedVisible: favCopiedPrimaryText.visible
                                             radius: 11
                                             samples: 11
                                             opacity: parent.pressed ? 0.0 : 0.78
@@ -15798,10 +15795,10 @@ PanelWindow {
                                 }
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: favoritesBottomSecondaryText
-                                source: favoritesBottomSecondaryText
-                                visible: favoritesBottomSecondaryText.visible
+                                safeSource: favoritesBottomSecondaryText
+                                requestedVisible: favoritesBottomSecondaryText.visible
                                 radius:
                                     modelData.group === "runPrefix"
                                     && modelData.value
@@ -15813,10 +15810,10 @@ PanelWindow {
                                 transparentBorder: true
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: favoritesBottomBottleContent
-                                source: favoritesBottomBottleContent
-                                visible: favoritesBottomBottleContent.visible
+                                safeSource: favoritesBottomBottleContent
+                                requestedVisible: favoritesBottomBottleContent.visible
                                 radius: 12
                                 samples: 11
                                 opacity: parent.pressed ? 0.0 : 0.78
@@ -15824,10 +15821,10 @@ PanelWindow {
                                 transparentBorder: true
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: favoritesBottomToolboxContent
-                                source: favoritesBottomToolboxContent
-                                visible: favoritesBottomToolboxContent.visible
+                                safeSource: favoritesBottomToolboxContent
+                                requestedVisible: favoritesBottomToolboxContent.visible
                                 radius: 8
                                 samples: 7
                                 opacity: parent.pressed ? 0.0 : 0.60
@@ -16205,9 +16202,9 @@ PanelWindow {
                             : windowListWindowsButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: windowListWindowsText
-                        source: windowListWindowsText
+                        safeSource: windowListWindowsText
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 8
@@ -16299,9 +16296,9 @@ PanelWindow {
                             : windowListTabsButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: windowListTabsText
-                        source: windowListTabsText
+                        safeSource: windowListTabsText
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 13
@@ -16479,9 +16476,9 @@ PanelWindow {
                                 : appSourceModeButton.subModeGlowColor
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appSourceModeText
-                            source: appSourceModeText
+                            safeSource: appSourceModeText
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -16633,9 +16630,9 @@ PanelWindow {
                                : runListUserButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runListUserText
-                        source: runListUserText
+                        safeSource: runListUserText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -16735,9 +16732,9 @@ PanelWindow {
                                : runListTerminalButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runListTerminalText
-                        source: runListTerminalText
+                        safeSource: runListTerminalText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -16831,9 +16828,9 @@ PanelWindow {
                                : runListAllButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runListAllText
-                        source: runListAllText
+                        safeSource: runListAllText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -16994,9 +16991,9 @@ PanelWindow {
                             : appLaunchNormalButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: appLaunchNormalText
-                        source: appLaunchNormalText
+                        safeSource: appLaunchNormalText
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 12
@@ -17111,9 +17108,9 @@ PanelWindow {
                         }
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: appLaunchBottleContent
-                        source: appLaunchBottleContent
+                        safeSource: appLaunchBottleContent
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 12
@@ -17221,9 +17218,9 @@ PanelWindow {
                         }
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: appLaunchToolboxContent
-                        source: appLaunchToolboxContent
+                        safeSource: appLaunchToolboxContent
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 8
@@ -17374,9 +17371,9 @@ PanelWindow {
                                : runPrefixNormalButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runPrefixNormalIcon
-                        source: runPrefixNormalIcon
+                        safeSource: runPrefixNormalIcon
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -17477,9 +17474,9 @@ PanelWindow {
                                : runPrefixKittyButton.subModeGlowColor
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runPrefixKittyIcon
-                        source: runPrefixKittyIcon
+                        safeSource: runPrefixKittyIcon
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -17591,9 +17588,9 @@ PanelWindow {
                         }
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runPrefixToolboxContent
-                        source: runPrefixToolboxContent
+                        safeSource: runPrefixToolboxContent
                         horizontalOffset: 0
                         verticalOffset: 0
                         radius: 8
@@ -18560,9 +18557,9 @@ PanelWindow {
                             : Colors.cyan
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: applicationControlTitle
-                        source: applicationControlTitle
+                        safeSource: applicationControlTitle
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -18641,10 +18638,10 @@ PanelWindow {
                             }
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: controlModeIcon
-                            source: controlModeIcon
-                            visible: controlModeIcon.visible
+                            safeSource: controlModeIcon
+                            requestedVisible: controlModeIcon.visible
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -18727,10 +18724,10 @@ PanelWindow {
                             }
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: controlModeIconRight
-                            source: controlModeIconRight
-                            visible: controlModeIconRight.visible
+                            safeSource: controlModeIconRight
+                            requestedVisible: controlModeIconRight.visible
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -19319,14 +19316,11 @@ PanelWindow {
                                         }
                                     }
 
-                                    DropShadow {
+                                    SafeDropShadow {
                                         anchors.fill: selectedAppIcon
-                                        source:
-                                            selectedAppIcon.Window.window !== null
-                                            ? selectedAppIcon : null
-                                        visible:
-                                            source !== null
-                                            && selectedAppIcon.status === Image.Ready
+                                        safeSource: selectedAppIcon
+                                        requestedVisible:
+                                            selectedAppIcon.status === Image.Ready
 
                                         horizontalOffset: 0
                                         verticalOffset: 0
@@ -19422,9 +19416,9 @@ PanelWindow {
                                             elide: Text.ElideRight
                                         }
 
-                                        DropShadow {
+                                        SafeDropShadow {
                                             anchors.fill: selectedAppName
-                                            source: selectedAppName
+                                            safeSource: selectedAppName
 
                                             horizontalOffset: 0
                                             verticalOffset: 0
@@ -19762,9 +19756,9 @@ PanelWindow {
                             : Colors.cyan
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runningStateHeaderText
-                        source: runningStateHeaderText
+                        safeSource: runningStateHeaderText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -19936,9 +19930,9 @@ PanelWindow {
                         color: Colors.cyan
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: commandStateHeaderText
-                        source: commandStateHeaderText
+                        safeSource: commandStateHeaderText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -20006,9 +20000,9 @@ PanelWindow {
                         color: Colors.white
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: windowStateHeaderText
-                        source: windowStateHeaderText
+                        safeSource: windowStateHeaderText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -20792,9 +20786,9 @@ PanelWindow {
                                : Colors.cyan
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: launchActionText
-                        source: launchActionText
+                        safeSource: launchActionText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -20863,9 +20857,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: launchActionFavoriteStarGlyph
-                            source: launchActionFavoriteStarGlyph
+                            safeSource: launchActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -20958,9 +20952,9 @@ PanelWindow {
                             color: Colors.orange
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: hiddenActionsHeaderText
-                            source: hiddenActionsHeaderText
+                            safeSource: hiddenActionsHeaderText
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -21656,9 +21650,9 @@ PanelWindow {
                                            : Colors.orange
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: desktopActionText
-                                    source: desktopActionText
+                                    safeSource: desktopActionText
 
                                     horizontalOffset: 0
                                     verticalOffset: 0
@@ -21727,9 +21721,9 @@ PanelWindow {
                                     : Colors.white
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: desktopActionFavoriteStarGlyph
-                                source: desktopActionFavoriteStarGlyph
+                                safeSource: desktopActionFavoriteStarGlyph
 
                                 horizontalOffset: 0
                                 verticalOffset: 0
@@ -22063,9 +22057,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appBottleActionFavoriteStarGlyph
-                            source: appBottleActionFavoriteStarGlyph
+                            safeSource: appBottleActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -22323,9 +22317,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: appToolboxActionFavoriteStarGlyph
-                            source: appToolboxActionFavoriteStarGlyph
+                            safeSource: appToolboxActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -22775,9 +22769,9 @@ PanelWindow {
                                        : Colors.omnitrix
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: appMuteActionIcon
-                                source: appMuteActionIcon
+                                safeSource: appMuteActionIcon
                                 radius: 15
                                 samples: 11
                                 opacity: appMuteAction.pressed
@@ -23664,10 +23658,10 @@ PanelWindow {
                                     }
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: appTabControlIcon
-                                    source: appTabControlIcon
-                                    visible: appTabControlIcon.visible
+                                    safeSource: appTabControlIcon
+                                    requestedVisible: appTabControlIcon.visible
                                     horizontalOffset: 0
                                     verticalOffset: 0
                                     radius: 5
@@ -24203,9 +24197,9 @@ PanelWindow {
                                            : Colors.white
                                 }
 
-                                DropShadow {
+                                SafeDropShadow {
                                     anchors.fill: windowPrimaryActionIcon
-                                    source: windowPrimaryActionIcon
+                                    safeSource: windowPrimaryActionIcon
 
                                     horizontalOffset: 0
                                     verticalOffset: 0
@@ -24652,9 +24646,9 @@ PanelWindow {
                                        : Colors.omnitrix
                             }
 
-                            DropShadow {
+                            SafeDropShadow {
                                 anchors.fill: windowMuteActionIcon
-                                source: windowMuteActionIcon
+                                safeSource: windowMuteActionIcon
 
                                 horizontalOffset: 0
                                 verticalOffset: 0
@@ -25271,9 +25265,9 @@ PanelWindow {
                                : Colors.cyan
                     }
 
-                    DropShadow {
+                    SafeDropShadow {
                         anchors.fill: runActionText
-                        source: runActionText
+                        safeSource: runActionText
 
                         horizontalOffset: 0
                         verticalOffset: 0
@@ -25342,9 +25336,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: runActionFavoriteStarGlyph
-                            source: runActionFavoriteStarGlyph
+                            safeSource: runActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -25622,9 +25616,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: runKittyActionFavoriteStarGlyph
-                            source: runKittyActionFavoriteStarGlyph
+                            safeSource: runKittyActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -25867,9 +25861,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: runFloatActionFavoriteStarGlyph
-                            source: runFloatActionFavoriteStarGlyph
+                            safeSource: runFloatActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -26112,9 +26106,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: runFullscreenActionFavoriteStarGlyph
-                            source: runFullscreenActionFavoriteStarGlyph
+                            safeSource: runFullscreenActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0
@@ -26345,10 +26339,10 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill:
                                 runToolboxActionFavoriteStarGlyph
-                            source:
+                            safeSource:
                                 runToolboxActionFavoriteStarGlyph
 
                             horizontalOffset: 0
@@ -26951,9 +26945,9 @@ PanelWindow {
                                 : Colors.white
                         }
 
-                        DropShadow {
+                        SafeDropShadow {
                             anchors.fill: runKillActionFavoriteStarGlyph
-                            source: runKillActionFavoriteStarGlyph
+                            safeSource: runKillActionFavoriteStarGlyph
 
                             horizontalOffset: 0
                             verticalOffset: 0

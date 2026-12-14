@@ -8,6 +8,8 @@ PromptComposerField {
     // Narrow mounts retain the legacy selector until their layout is widened.
     property bool mechanicalDeck: chatMode && width >= 300
     readonly property int deckHeight: mechanicalDeck ? 60 : 0
+    readonly property int deckTopHeight: mechanicalDeck ? 40 : 0
+    property real deckRightInset: 0
     property bool attachmentShown: true
     property Item alternateTrailingControl: null
     property alias speechDial: dial
@@ -43,7 +45,15 @@ PromptComposerField {
     trailingControl: mechanicalDeck ? null : chatMode ? modelButton : alternateTrailingControl
     leftInset: mechanicalDeck ? 8 : attachmentShown ? VisualLanguage.forestAttachmentInset : 6
     bottomInset: mechanicalDeck ? deckHeight + 4 : verticalInset
-    color: flatPresentation ? "transparent" : Colors.dark
+    verticalInset: mechanicalDeck ? deckTopHeight + 4 : 4
+    rightInset: mechanicalDeck ? 8 : 6
+    recessedDisplay: mechanicalDeck
+    color: mechanicalDeck ? "#292a32" : flatPresentation ? "transparent" : Colors.dark
+    Rectangle {
+        visible: field.mechanicalDeck
+        x: 3; y: 3; width: parent.width - 6; height: 1
+        color: "#9697a0"
+    }
     Rectangle {
         visible: field.mechanicalDeck
         anchors.left: parent.left; anchors.right: parent.right
@@ -58,6 +68,7 @@ PromptComposerField {
         objectName: "forestSpeechModeDial"
         visible: field.chatMode
         anchors.right: parent.right
+        anchors.rightMargin: field.mechanicalDeck ? field.deckRightInset : 0
         anchors.bottom: parent.bottom
         width: field.mechanicalDeck ? 150 : VisualLanguage.forestSpeechDialSize
         height: field.mechanicalDeck ? field.deckHeight : VisualLanguage.forestSpeechDialSize
@@ -123,8 +134,11 @@ PromptComposerField {
         visible: field.chatMode
         anchors.right: dial.left
         anchors.rightMargin: VisualLanguage.forestSpeechDialGap
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: field.mechanicalDeck ? 14 : VisualLanguage.forestComposerControlBottomGap
+        anchors.bottom: field.mechanicalDeck ? undefined : parent.bottom
+        anchors.bottomMargin: VisualLanguage.forestComposerControlBottomGap
+        anchors.top: field.mechanicalDeck ? parent.top : undefined
+        anchors.topMargin: field.mechanicalDeck ? 4 : 0
+        z: 4
         Accessible.name: field.modelAccessibleName
         onLeftClicked: field.modelPickerRequested()
     }

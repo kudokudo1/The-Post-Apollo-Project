@@ -25,13 +25,13 @@ Item {
     property Item speechModeDial: null
     property Item speechModeField: null
     property string speechModeLampPrefix: "forestSpeechModeLamp"
-    readonly property int speechModeTopClearance: speechModeDial ? 9 : 0
-    Row {
+    readonly property int speechModeTopClearance: speechModeDial && !mechanicalDeck ? 9 : 0
+    Grid {
         objectName: row.speechModeLampPrefix+"s"
         visible: !!row.speechModeDial && !!row.speechModeField && row.speechModeDial.visible
-        x: visible ? row.speechModeField.x+row.speechModeDial.x+(row.speechModeDial.width-width)/2 : 0
-        y: visible ? row.speechModeField.y+row.speechModeDial.y-height-3 : 0
-        height: 6
+        columns: row.mechanicalDeck ? 1 : 3
+        x: visible ? row.speechModeField.x + row.speechModeDial.x + (row.mechanicalDeck ? -width-8 : (row.speechModeDial.width-width)/2) : 0
+        y: visible ? row.speechModeField.y + row.speechModeDial.y + (row.mechanicalDeck ? (row.speechModeDial.height-height)/2 : -height-3) : 0
         spacing: 6
         z: 3
         Repeater {
@@ -56,13 +56,14 @@ Item {
     Item {
         id: fieldGuide
         anchors.left: parent.left
-        anchors.right: primaryGuide.left
-        anchors.rightMargin: row.primaryVisible && !row.mechanicalDeck ? VisualLanguage.forestComposerActionGap : 0
+        anchors.right: parent.right
+        anchors.rightMargin: row.primaryVisible && !row.mechanicalDeck ? row.primaryWidth + VisualLanguage.forestComposerActionGap : 0
         anchors.top: parent.top
         anchors.bottom: parent.bottom
     }
     Item {
         id: primaryGuide
+        z: 2
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: row.mechanicalDeck ? row.speechModeField.deckHeight : VisualLanguage.forestPrimaryActionHeight

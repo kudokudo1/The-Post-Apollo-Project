@@ -11,6 +11,8 @@ on:
       - 'tests/forest/test_first_light_stage1.py'
       - 'tests/forest/first_light_materialize_r12.py'
       - 'tests/forest/test_first_light_materialize_r12.py'
+      - 'tests/forest/first_light_local_artifact_r33.py'
+      - 'tests/forest/test_first_light_local_artifact_r33.py'
       - '.github/workflows/forest-first-light-stage1-offline.yml'
   push:
     paths:
@@ -23,6 +25,8 @@ on:
       - 'tests/forest/test_first_light_stage1.py'
       - 'tests/forest/first_light_materialize_r12.py'
       - 'tests/forest/test_first_light_materialize_r12.py'
+      - 'tests/forest/first_light_local_artifact_r33.py'
+      - 'tests/forest/test_first_light_local_artifact_r33.py'
       - '.github/workflows/forest-first-light-stage1-offline.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -51,3 +55,6 @@ jobs:
 
       - name: Offline pinned layout materialization fixtures only
         run: /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/python3 -I -B tests/forest/test_first_light_materialize_r12.py -v
+
+      - name: Installed selected model staging fixtures (no workstation access)
+        run: /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/python3 -I -B tests/forest/test_first_light_local_artifact_r33.py -v

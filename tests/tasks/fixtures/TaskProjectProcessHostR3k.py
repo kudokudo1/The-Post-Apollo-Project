@@ -11,18 +11,7 @@ from TaskHierarchySqliteR3c2 import check,read
 
 LIMIT=65536
 
-def unique(pairs):
-    result={}
-    for k,v in pairs:
-        check(k not in result,"DUPLICATE_KEY")
-        result[k]=v
-    return result
-
-def snapshot(host):
-    first=host.snapshot()
-    first.update(host.history_status())
-    check(host.snapshot()["digest"]==first["digest"],"SNAPSHOT_CHANGED")
-    return first
+from task_records.transport import unique,snapshot
 
 def emit(message):
     raw=json.dumps(message,ensure_ascii=True,allow_nan=False,separators=(",",":"))

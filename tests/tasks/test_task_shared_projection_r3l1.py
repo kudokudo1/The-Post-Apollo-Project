@@ -12,17 +12,10 @@ from TaskHierarchySourceBackupR3c3 import legacy_projection
 from TaskProjectDirectHostR3i import DirectHost
 from test_task_hierarchy_sqlite_r3c2 import baseline
 
+from task_records.projection import project as service_project
+
 def project(result):
-    s=result["state"]
-    # No projection may quietly discard remote project identity or custom fields.
-    store.check(all(p["family"]=="normal" and not p["fields"] for p in s["model"]["projects"])
-                and not s["model"]["operations"]
-                and all(not t["values"] and t["remote"] is None for t in s["model"]["tasks"]),
-                "UNREPRESENTABLE_SHARED_MODEL")
-    payload={"document":legacy_projection(s),"revision":s["revision"],"digest":result["digest"]}
-    p=subprocess.run(["node","tests/tasks/fixtures/shared_projection_r3l1.cjs"],
-                     input=json.dumps(payload),text=True,capture_output=True,check=True,timeout=10)
-    return json.loads(p.stdout)
+    return service_project(result,"2026-12-12")
 
 def local_state():
     s=baseline()

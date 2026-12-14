@@ -20,18 +20,7 @@ def guard(root):
     m10l._validator._owned_private_directory(root)
     check(read_bytes(root/"R3L3_TEST_ONLY")==MARKER,"FIXTURE_ONLY")
 
-def inspect(con):
-    current=load(con)
-    h=history(con,current["digest"])
-    check(con.execute("PRAGMA integrity_check").fetchone()[0]=="ok","INTEGRITY_FAILURE")
-    return {"result":current,"history":h,"historyDigest":m10l._hash(h)}
-
-def observe(file):
-    con=connect(file)
-    try:
-        con.execute("BEGIN")
-        return inspect(con)
-    finally:con.close()
+from task_records.observation import inspect,observe
 
 def sync_file(file):
     fd=os.open(file,os.O_RDONLY|os.O_NOFOLLOW)

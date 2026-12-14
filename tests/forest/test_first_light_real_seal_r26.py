@@ -58,10 +58,17 @@ class ActualSealTests(unittest.TestCase):
             source = base / "source"
             uid, gid = 31000, 31001
             for path in (stage, native, runtime, models, runtime / "bin",
-                         runtime / "lib", models / "blobs", source):
+                         runtime / "lib", runtime / "lib/ollama",
+                         models / "blobs", source):
                 path.mkdir(mode=0o700)
             binary = runtime / "bin/ollama"
             binary.write_bytes(b"benign non-executable fixture")
+            runner = runtime / hosted.layout.RUNNER_MEMBER
+            runner.write_bytes(Path("/usr/bin/true").read_bytes())
+            runner.chmod(0o400)
+            quantizer = runtime / "lib/ollama/llama-quantize"
+            quantizer.write_bytes(runner.read_bytes())
+            quantizer.chmod(0o500)
             library = runtime / "lib/fake.so"
             library.write_bytes(b"benign library fixture")
             link = runtime / "lib/fake.so.1"
@@ -80,6 +87,15 @@ class ActualSealTests(unittest.TestCase):
                     self.assertEqual(os.fstat(inputs.runtime_fd).st_uid, 0)
                     self.assertEqual(os.fstat(inputs.models_fd).st_gid, gid)
                     self.assertEqual(stat.S_IMODE(binary.stat().st_mode), 0o550)
+                    self.assertEqual(stat.S_IMODE(runner.stat().st_mode), 0o550)
+                    self.assertEqual((runner.stat().st_uid, runner.stat().st_gid), (0, gid))
+                    self.assertEqual(stat.S_IMODE(quantizer.stat().st_mode), 0o440)
+                    self.assertEqual(stat.S_IMODE(library.stat().st_mode), 0o440)
+                    # Execute only the benign fixture after the actual seal.
+                    subprocess.run([str(runner)], check=True, timeout=2,
+                                   env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+                    with self.assertRaises(PermissionError):
+                        subprocess.run([str(quantizer)], check=True, timeout=2)
                     self.assertEqual(stat.S_IMODE(model.stat().st_mode), 0o440)
                     self.assertEqual(link.readlink(), Path("fake.so"))
                     self.assertEqual(link.lstat().st_uid, 0)

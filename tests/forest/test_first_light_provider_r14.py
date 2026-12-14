@@ -22,6 +22,33 @@ class ProviderTests(unittest.TestCase):
             with self.assertRaises(p.ProviderHold):
                 p._check_metadata({"version": p.VERSION}, {"models": bad})
 
+    def test_runner_preflight_refuses_wrong_mode_or_identity(self):
+        import stat
+        from types import SimpleNamespace
+        info = SimpleNamespace(st_mode=stat.S_IFREG | 0o550,
+                                st_uid=0, st_gid=31001, st_nlink=1)
+        with patch.object(p, "RUNNER") as runner, patch.object(
+                p.os, "getegid", return_value=31001), patch.object(
+                p.os, "access", return_value=True) as access:
+            runner.lstat.return_value = info
+            p._check_runner()
+            access.assert_called_once_with(runner, p.os.X_OK, effective_ids=True)
+            for change in (dict(st_mode=stat.S_IFREG | 0o440),
+                           dict(st_mode=stat.S_IFLNK | 0o550),
+                           dict(st_uid=31001), dict(st_gid=31002),
+                           dict(st_nlink=2)):
+                runner.lstat.return_value = SimpleNamespace(
+                    **dict(vars(info), **change))
+                with self.assertRaisesRegex(p.ProviderHold, "^R14_RUNNER_UNAVAILABLE$"):
+                    p._check_runner()
+            runner.lstat.return_value = info
+            access.return_value = False
+            with self.assertRaisesRegex(p.ProviderHold, "^R14_RUNNER_UNAVAILABLE$"):
+                p._check_runner()
+            runner.lstat.side_effect = FileNotFoundError()
+            with self.assertRaisesRegex(p.ProviderHold, "^R14_RUNNER_UNAVAILABLE$"):
+                p._check_runner()
+
     def test_original_provider_fixed_argv_and_retirement(self):
         proc = MagicMock()
         proc.pid = 123

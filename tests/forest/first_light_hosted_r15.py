@@ -135,7 +135,8 @@ def _seal_dir(fd, *, owner, gid, root_device, root_mount, runtime, prefix=()):
                 require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1,
                         "R15_INPUT_FILE")
                 os.fchown(child, 0, gid)
-                mode = 0o550 if runtime and (*prefix, name) == ("bin", "ollama") else 0o440
+                mode = (0o550 if runtime and "/".join((*prefix, name))
+                        in layout.EXECUTABLE_MEMBERS else 0o440)
                 os.fchmod(child, mode)
         finally:
             os.close(child)

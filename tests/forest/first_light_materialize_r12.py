@@ -16,6 +16,10 @@ import first_light_stage1 as stage
 
 INVENTORY_SHA = "c346e6b36dbab73c6e75c86295700474ec32499b62de27c1e696594c02eafa6f"
 BINARY_SHA = "d0758d38ac5882a2c68fd930d0c1220af1952469fa9f30c268746d4021709bf4"
+# Ollama 0.32.14 starts the CPU llama-server subprocess from this
+# exact release member. Never preserve arbitrary archive executable bits.
+RUNNER_MEMBER = "lib/ollama/llama-server"
+EXECUTABLE_MEMBERS = frozenset(("bin/ollama", RUNNER_MEMBER))
 
 
 def regular(path):
@@ -75,6 +79,7 @@ def materialize(root, deadline):
         stage.require(stage.digest_bytes(inventory) == INVENTORY_SHA
                       and records["bin/ollama"][1] == BINARY_SHA,
                       "R12_INVENTORY_PIN")
+        stage.require(EXECUTABLE_MEMBERS <= records.keys(), "R12_RUNNER_MISSING")
         stage.require(shutil.disk_usage(root).free >= total + sum(blobs.values())
                       + len(raw) + stage.DISK_RESERVE, "R12_DISK")
         spool.seek(0)
@@ -99,7 +104,7 @@ def materialize(root, deadline):
                     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                     with archive.extractfile(member) as data:
                         copy_exact(data, target, size, digest, deadline,
-                                   0o500 if name == "bin/ollama" else 0o400)
+                                   0o500 if name in EXECUTABLE_MEMBERS else 0o400)
                     copied.add(name)
                 elif member.issym():
                     stage.require(name in links and name not in seen_links

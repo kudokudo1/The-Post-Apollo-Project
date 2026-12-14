@@ -31,6 +31,25 @@ def inspect(con,revision,digest,method):
     local(target)
     return old,h,action,target
 
+def review_changes(old,target):
+    """Describe actual record changes, including same-count edits and moves."""
+    collections=(("project","id",old["model"]["projects"],target["model"]["projects"]),
+                 ("task","id",old["model"]["tasks"],target["model"]["tasks"]),
+                 ("folder","id",old["buckets"],target["buckets"]),
+                 ("placement","id",old["placements"],target["placements"]),
+                 ("origin","taskId",old["origins"],target["origins"]))
+    rows=[]
+    for kind,key,left,right in collections:
+        before={r[key]:r for r in left};after={r[key]:r for r in right}
+        for ident in sorted(before.keys()|after.keys()):
+            a=before.get(ident);b=after.get(ident)
+            if a==b:continue
+            fields=sorted(k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)) if a is not None and b is not None else []
+            rows.append({"kind":kind,"id":ident,"action":"add" if a is None else "remove" if b is None else "change",
+                         "fields":fields,"beforeLabel":(a or {}).get("name",(a or {}).get("title","")),
+                         "afterLabel":(b or {}).get("name",(b or {}).get("title",""))})
+    return rows
+
 def preview(file,revision,digest,method):
     guard(file)
     con=connect(file)
@@ -42,7 +61,7 @@ def preview(file,revision,digest,method):
                     "folders":len(s["buckets"]),"origins":len(s["origins"])}
         return {"scope":"ALL_LOCAL_TASKS","revision":revision,"digest":digest,
                 "targetDigest":m10l._hash(target),"method":method,
-                "before":counts(old),"after":counts(target),"writeReady":False}
+                "before":counts(old),"after":counts(target),"changes":review_changes(old,target),"writeReady":False}
     finally:con.close()
 
 def recover_shared(file,revision,digest,method,target_digest,confirmed,stop_at=None):

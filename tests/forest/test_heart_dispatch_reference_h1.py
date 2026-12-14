@@ -11,8 +11,8 @@ from shared_context_b6r1 import TaskContext
 from resource_governor_p1 import ResourceRequest, ResourceRequirement, ResourceBudget, ResourceAvailability
 
 
-def fixture(*, form="small", clone=None, origin="INTERACTIVE", features=("chat",)):
-    ctx = TaskContext("owner", "tree", clone, "task", "execution", 1, origin)
+def fixture(*, form="small", clone=None, origin="INTERACTIVE", features=("chat",), suffix=""):
+    ctx = TaskContext("owner", "tree"+suffix, clone, "task"+suffix, "execution"+suffix, 1, origin)
     scope = R.TurnScope(ctx, "turn")
     reasoning = R.ReasoningReference(scope, "normal", "explicit")
     recommendation = R.recommend(R.RoutingInput(scope, form, reasoning))
@@ -21,14 +21,14 @@ def fixture(*, form="small", clone=None, origin="INTERACTIVE", features=("chat",
                                "runtime", "1.0", "sha256:"+"b"*64)
     binding = B.ModelBinding("binding", recommendation.form, identity,
                              settings.config_digest, 2048, 128)
-    registry = B.BindingRegistry("owner", "tree", 1, (binding,))
+    registry = B.BindingRegistry("owner", "tree"+suffix, 1, (binding,))
     evidence = B.BindingEvidence(scope, binding, "producer", "observation", True,
                                  ("chat",), 2048)
     result = B.resolve_reference(recommendation, registry, required_features=features,
                                  evidence=evidence)
-    req = ResourceRequest("task", "execution", recommendation.form, "normal",
+    req = ResourceRequest("task"+suffix, "execution"+suffix, recommendation.form, "normal",
                           "interactive", "heart")
-    return H.DispatchSnapshot(result, settings, "operation", "attempt", "clock",
+    return H.DispatchSnapshot(result, settings, "operation"+suffix, "attempt"+suffix, "clock",
                               100, req, ResourceRequirement(req, "requirements", 512, 256, 2),
                               ResourceBudget("budget", 1024, 512, 4),
                               ResourceAvailability("available", 1024, 512, 4))

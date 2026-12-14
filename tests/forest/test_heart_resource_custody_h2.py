@@ -240,3 +240,94 @@ class BindingCustodyTests(unittest.TestCase):
         self.assertFalse(self.c.status()["physical_resources_released"])
         self.assertFalse(self.c.status()["safe_to_start_inference"])
         self.assertNotIn(self.a.binding.identity.artifact_digest, str(self.c.status()))
+
+
+class SharedCustodyTests(unittest.TestCase):
+    def setUp(self):
+        self.c = H.SharedResourceCustody()
+
+    def pair(self, suffix, *, start=100, priority="interactive", memory=600):
+        s = fixture(suffix=suffix)
+        req = replace(s.request, priority=priority)
+        s = replace(s, captured_ns=start, request=req,
+                    requirement=replace(s.requirement, request=req, memory_mib=memory))
+        return s, replace(s, captured_ns=start+100)
+
+    def test_priority_and_no_double_spend_across_batches(self):
+        back = self.pair("-b", priority="background")
+        front = self.pair("-f")
+        result = self.c.claim_batch((back, front), now_ns=300)
+        self.assertEqual(result, ((reference(front[0]), "REFERENCE_HELD"),
+                                  (reference(back[0]), "CAPACITY_DEFER")))
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 600)
+        third = self.pair("-c", start=400)
+        self.assertEqual(self.c.claim_batch((third,), now_ns=600)[0][1], "CAPACITY_DEFER")
+        self.assertEqual(self.c.status()["active_reference_count"], 1)
+
+    def test_terminal_keeps_demand_and_release_allows_fresh_claim(self):
+        pair = self.pair("-a")
+        self.c.claim_batch((pair,), now_ns=300)
+        s = pair[0]
+        self.assertEqual(self.c.observe_terminal_reference(reference(s), outcome="COMMITTED",
+                         clock_domain="clock", observed_ns=400), "TERMINAL_REFERENCE_HELD")
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 600)
+        self.assertEqual(self.c.account_release_reference(release(s), now_ns=600),
+                         "REFERENCE_RELEASED")
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 0)
+        fresh = self.pair("-b", start=700)
+        self.assertEqual(self.c.claim_batch((fresh,), now_ns=900)[0][1], "REFERENCE_HELD")
+        with self.assertRaisesRegex(H.CustodyRefusal, "REPLAY_HOLD"):
+            self.c.claim_batch((self.pair("-a", start=1000),), now_ns=1200)
+
+    def test_unknown_keeps_full_commitment(self):
+        pair = self.pair("-a")
+        self.c.claim_batch((pair,), now_ns=300)
+        s = pair[0]
+        self.c.observe_terminal_reference(reference(s), outcome="UNKNOWN",
+                         clock_domain="clock", observed_ns=400)
+        self.assertEqual(self.c.account_release_reference(release(s), now_ns=600),
+                         "TERMINAL_REQUIRED_HOLD")
+        self.assertEqual(self.c.status()["unknown_reference_count"], 1)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 600)
+        self.assertFalse(self.c.status()["permission_granted"])
+
+    def test_concurrent_batches_same_window_no_double_spend(self):
+        barrier = threading.Barrier(2)
+        results = []
+        def worker(suffix):
+            pair = self.pair(suffix)
+            barrier.wait(timeout=3)
+            try:
+                results.append(self.c.claim_batch((pair,), now_ns=300)[0][1])
+            except H.CustodyRefusal as exc:
+                results.append(str(exc))
+        workers = [threading.Thread(target=worker, args=(suffix,)) for suffix in ("-a", "-b")]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(5)
+            self.assertFalse(worker.is_alive())
+        self.assertCountEqual(results, ["REFERENCE_HELD", "CUSTODY_CLOCK_HOLD"])
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 600)
+
+    def test_mixed_snapshot_and_duplicate_batch_are_atomic(self):
+        a = self.pair("-a")
+        b = self.pair("-b", start=101)
+        with self.assertRaisesRegex(H.CustodyRefusal, "CAPACITY_SNAPSHOT_MISMATCH"):
+            self.c.claim_batch((a,b), now_ns=300)
+        with self.assertRaisesRegex(H.CustodyRefusal, "REPLAY_HOLD"):
+            self.c.claim_batch((a,a), now_ns=300)
+        self.assertEqual(self.c.status()["active_reference_count"], 0)
+
+    def test_two_distinct_originals_fit_and_retire_independently(self):
+        a = self.pair("-a", memory=400)
+        b = self.pair("-b", memory=400)
+        results = self.c.claim_batch((a,b), now_ns=300)
+        self.assertEqual([status for _, status in results], ["REFERENCE_HELD"]*2)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 800)
+        self.c.observe_terminal_reference(reference(a[0]), outcome="CANCELLED",
+                         clock_domain="clock", observed_ns=400)
+        self.assertEqual(self.c.account_release_reference(release(a[0]), now_ns=600),
+                         "REFERENCE_RELEASED")
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 400)
+        self.assertEqual(self.c.status()["active_reference_count"], 1)

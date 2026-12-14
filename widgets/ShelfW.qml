@@ -59,13 +59,11 @@ PanelWindow {
         reloadAvailable: false
         currentSize: root.chassisLevel
         onManagedSizeRequested: level => root.requestSize(level)
-        soulExplanation: "Shelf is the independent file manager. File browsing is not connected yet."
+        soulExplanation: "Shelf is the independent file manager. The explorer is a visual preview with sample records. File browsing is not connected yet."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
         managedBody: Component {
-            Item {
-                // Intentionally empty until the file browsing milestone.
-            }
+            ShelfExplorerLayout {}
         }
     }
 }

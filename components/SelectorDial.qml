@@ -20,7 +20,7 @@ Item {
     readonly property real mountingClearance: showInstrumentChassis ? Math.max(0,Math.min(40,chassisClearance)) : 0
     // Legacy knob artwork keeps its original coordinate/input mapping; the
     // mount and labels are sized in the actual allocated logical pixels.
-    readonly property real legacyStageScale: compactFace ? Math.max(0.01,Math.min(width,height)/116) : Math.max(0.01,Math.min(width/136,height/160,(width-2*mountingClearance)/106,(height-34-2*mountingClearance)/106))
+    readonly property real legacyStageScale: compactFace ? Math.max(0.01,Math.min(width/116,height/116,(width-2*mountingClearance)/106,(height-2*mountingClearance)/106)) : Math.max(0.01,Math.min(width/136,height/160,(width-2*mountingClearance)/106,(height-34-2*mountingClearance)/106))
     readonly property real automotivePlateSize: Math.max(0,Math.floor(Math.min(width,height-34)))
     property string stopwatchArmStyle: "tapered"
     property real stopwatchArmReach: 95
@@ -633,6 +633,7 @@ Item {
     // so its screw slots are rasterized at actual layout size.
     Loader {
         anchors.centerIn: dialStage
+        objectName: "selectorDialMount"
         active: dialRoot.showInstrumentChassis && !dialRoot.stopwatchFace
         sourceComponent: InstrumentChassis {
             faceDiameter: 106*dialRoot.legacyStageScale
@@ -1076,7 +1077,7 @@ Item {
         }
         Loader {
             anchors.centerIn:parent
-            width:44;height:44
+            width:54;height:54
             active:dialRoot.compactFace&&!!dialRoot.centerArtwork
             sourceComponent:dialRoot.centerArtwork
         }
@@ -1119,7 +1120,7 @@ Item {
             // Flickable must never steal a rotation midway through a drag.
             preventStealing: true
             anchors.centerIn: parent
-            width: dialRoot.stopwatchFace ? Math.max(0,dialStage.width-2*dialRoot.mountingClearance) : 90
+            width: dialRoot.stopwatchFace ? Math.max(0,dialStage.width-2*dialRoot.mountingClearance) : dialRoot.compactFace ? Math.min(dialRoot.width,dialRoot.height)/dialRoot.legacyStageScale : 90
             height: width
 
             enabled: dialRoot.interactive || dialRoot.activationEnabled
@@ -1149,7 +1150,7 @@ Item {
 
                 if (!pressed || !dialRoot.dragging)
                     return;
-                if (Math.hypot(mouse.x-pressX,mouse.y-pressY)>9) { if(!moved)dialRoot.activationCanceled(); moved=true; }
+                if (Math.hypot(mouse.x-pressX,mouse.y-pressY)>(dialRoot.compactFace?3/dialRoot.legacyStageScale:9)) { if(!moved)dialRoot.activationCanceled(); moved=true; }
                 if (!dialRoot.interactive || (dialRoot.compactFace&&!moved)) return;
 
                 const cx = mouse.x - width / 2;
@@ -1223,8 +1224,14 @@ Item {
                 dialRoot.dragging = false;
                 dialRoot.dialHovered = containsMouse;
                 if(dialRoot.compactFace&&!moved){
+                    const dx=pressX-width/2,dy=pressY-height/2;
+                    const target=dialRoot.indexForAngle(dialRoot.pointerAngle(pressX,pressY,width,height));
                     dialRoot.stopMotion();dialRoot.snapToCurrent();
-                    if(dialRoot.activationEnabled)dialRoot.activationRequested();
+                    // Outer detents select directly; only a center press can activate audio.
+                    if(dialRoot.interactive&&dy<0&&Math.hypot(dx,dy)>30){
+                        dialRoot.activationCanceled();dialRoot.requestIndex(target);
+                    }else if(dialRoot.activationEnabled&&Math.hypot(dx,dy)<=30)dialRoot.activationRequested();
+                    else dialRoot.activationCanceled();
                     return;
                 }
                 if(!dialRoot.interactive){dialRoot.stopMotion();dialRoot.snapToCurrent();return;}

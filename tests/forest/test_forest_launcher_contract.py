@@ -1164,7 +1164,11 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("Shared.PromptComposerField {", cherry)
         self.assertIn('editorObjectName:"cherryDraftEditor"', cherry)
         self.assertIn("property alias editor: draftField.editor", cherry)
-        self.assertIn("trailingControl:cherryComposerMic", cherry)
+        self.assertIn('trailingControl:root.surface==="CHAT"?speechDial:cherryComposerMic', cherry)
+        self.assertIn("Shared.SelectorDial {", cherry)
+        self.assertIn("boundedDetents:true", cherry)
+        self.assertIn('options:["TALK","NEUTRAL","MIC"]', cherry)
+        self.assertNotIn('objectName:"cherryComposerTalk"', cherry)
         self.assertIn("anchors.right: frame.trailingControl ? frame.trailingControl.left : parent.right", chassis)
         self.assertIn("PromptComposerField 1.0 PromptComposerField.qml", (ROOT / "components/qmldir").read_text())
         self.assertIn("PromptTextEditor 1.0 PromptTextEditor.qml",

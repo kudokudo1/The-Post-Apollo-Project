@@ -28,6 +28,7 @@ on:
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
+      - 'tests/forest/test_first_light_fedora_root_r34.py'
       - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -63,6 +64,7 @@ on:
       - 'tests/forest/test_first_light_coordinator_r21.py'
       - 'tests/forest/test_first_light_supervisor_r20.py'
       - 'tests/forest/test_first_light_root_r19.py'
+      - 'tests/forest/test_first_light_fedora_root_r34.py'
       - 'tests/forest/test_first_light_real_seal_r26.py'
       - 'tests/forest/test_first_light_hosted_r15.py'
       - 'tests/forest/test_h14d_runtime_sequence.py'
@@ -152,3 +154,23 @@ jobs:
           test "$ImageOS" = ubuntu24
           sudo -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 FIRST_LIGHT_REAL_SEAL_FIXTURE=1 \
             /usr/bin/python3 -I -B -m unittest discover -s tests/forest -p test_first_light_real_seal_r26.py -v
+
+  fedora-root-compatibility:
+    # Disposable Fedora only. No Ollama, host model storage, device mounts
+    # or host service changes; no native admission.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Real Fedora 44 restricted-root compatibility
+        run: |
+          set -euo pipefail
+          docker build -t forest-r34-fedora-fixture - <<'DOCKERFILE'
+          FROM fedora:44
+          RUN dnf -y install python3 libstdc++ libgomp numactl-libs && dnf clean all
+          DOCKERFILE
+          docker run --rm --network none -v "$PWD:/source:ro" \
+            forest-r34-fedora-fixture /usr/bin/python3 -B -m unittest discover \
+            -s /source/tests/forest -p test_first_light_fedora_root_r34.py -v

@@ -324,6 +324,33 @@ PanelWindow {
     readonly property var modelInventorySource: localInventory
     readonly property var modelResidencySource: modelResidency
     readonly property var modelPreferenceSource: preferenceStore
+    // Published B0/P0 display evidence only, not adapter handles or authority.
+    readonly property var cherryModelEvidence: fixtureOnly ? null : Object.freeze({
+        inventoryStatus: localInventory.status,
+        inventoryScanning: localInventory.scanning,
+        models: Object.freeze(localInventory.models.map(row=>Object.freeze({name:row.name,size_bytes:row.size_bytes}))),
+        residencyStatus: modelResidency.status,
+        residencyScanning: modelResidency.scanning,
+        lastObservedLocalTime: modelResidency.lastObservedLocalTime,
+        residentModels: Object.freeze(modelResidency.models.slice()),
+        records: Object.freeze(modelResidency.records.map(row=>Object.freeze({
+            model:row.model,size_bytes_reported:row.size_bytes_reported,
+            vram_bytes_reported:row.vram_bytes_reported,context_length_reported:row.context_length_reported}))),
+        lastScannedModel: lastScannedModel,
+        lastModelScanResult: lastModelScanResult
+    })
+    function requestCherryModelScan(name, verifyRecipient) {
+        if (fixtureOnly || typeof verifyRecipient!=="function" || typeof name!=="string"
+                || (name!=="" && !ModelFormPolicy.installed(localInventory.status,localInventory.models,name)))
+            return false;
+        let verified=false;
+        try { verified=verifyRecipient()===true; } catch (_) {}
+        if (!verified || !refreshLocalModelEvidence()) return false;
+        pendingModelScan=name;
+        lastScannedModel="";
+        lastModelScanResult="";
+        return true;
+    }
     // Independent in-widget diagnostic menu; opening it does not scan.
     property bool diagnosticsOpen: false
     property bool workshopOpen: false

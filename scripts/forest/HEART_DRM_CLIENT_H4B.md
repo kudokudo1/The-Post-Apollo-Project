@@ -69,3 +69,18 @@ The function is importable by the existing Heart integration seam; no CLI,
 background process, GPU device open, model load or provider change.
 Actual selected accelerator mapping, enforcement, calibrated demand and
 desktop/native validation remain Runtime/Spirit/Heart joint evidence.
+
+## H4d // Original selected device to runtime client mapping
+
+The existing `observe(path, pid, fd_number, expected_device=original)`
+accepts the original H4c DeviceSnapshot and refuses a different boot,
+kernel device identity, render minor, changed VRAM total, or a client
+observation preceding the selected snapshot. Rechecks the fixed render
+link and AMD driver across the observation. Uses the original selected
+same-owner process membership and DRM fd identity checks; no scanning or
+new device access. `selected_preload_device_matched` is a narrow observed
+client/device relationship, not provider authentication, exhaustive
+descendant or physical VRAM attribution, or continued enforcement.
+The original pre-load capacity sample is not a fresh budget after load.
+Runtime must supply independently held provider/runner identity and the
+actual relevant client descriptors; Spirit owns device access enforcement.

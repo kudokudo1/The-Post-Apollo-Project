@@ -68,3 +68,74 @@ class StartupTests(unittest.TestCase):
         self.assertEqual([x[0] for x in events.mock_calls],
                          ["preflight","watchdog","prefix","isolation","inputs","devices","retire"])
         events.retire.assert_called_once_with(child,trial)
+
+
+
+class LocalStartupTests(unittest.TestCase):
+    def inp(self):
+        return r.LocalUnitOriginal("a"*32,31001,31002,1234,9,
+            10,11,12,13,14,15,16,17,reviewed_sha="b"*40,
+            local_pin=r.LocalProviderPin("c"*64,6146493931))
+
+    def test_local_startup_joins_resource_and_spirit_before_release(self):
+        from first_light_supervisor_r17 import LocalOriginalAdmissionExchange, LocalAdmissionMonitor
+        inp = self.inp()
+        parent, trial, child = Mock(), Mock(), Mock()
+        trial.outer.expected = ((1,2),)
+        events = Mock()
+        @contextmanager
+        def retained_parent(unit, *, profile):
+            self.assertEqual(unit,"forest-local-first-light-"+"a"*32+".service")
+            self.assertEqual(profile,r.LOCAL_PROFILE)
+            yield parent
+        @contextmanager
+        def retained_trial(original, *, selected, profile):
+            self.assertIs(original,parent)
+            self.assertEqual(profile,r.LOCAL_PROFILE)
+            yield trial
+        @contextmanager
+        def scratch(*args):
+            yield 22
+        with patch.object(r.LocalUnitOriginal,"check_live"), patch.object(
+                r,"_selected_cpus",return_value=(2,3)),patch.object(
+                r,"_identity",return_value=(1,2)),patch.object(
+                r,"prepare_supervisor_parent",retained_parent),patch.object(
+                r,"prepare_retained_trial",retained_trial),patch.object(
+                r,"preflight_outer",events.preflight),patch.object(
+                r,"GatedOriginal",return_value=child) as fork,patch.object(
+                r,"OriginalWatchdog",events.watchdog),patch.object(
+                r,"observe_prefix",events.prefix),patch.object(
+                r,"verify_gated_isolation",events.isolation),patch.object(
+                r,"verify_immutable_inputs",events.inputs),patch.object(
+                r,"observe_effective_device_policy",events.devices),patch.object(
+                r,"LocalGrantPolicy",return_value=events.policy),patch.object(
+                r,"retain_original_scratch",scratch),patch(
+                "first_light_supervisor_r17.LocalOriginalAdmissionExchange",
+                return_value=events.exchange),patch(
+                "first_light_supervisor_r17.LocalAdmissionMonitor",
+                return_value=events.monitor),patch.object(
+                r,"monitor_original",events.observe),patch.object(
+                r,"finish_local_original",events.finish),patch.object(
+                r,"retire_original",events.retire):
+            r.prepare_local_original(inp)
+            self.assertEqual(fork.call_args.kwargs["resource_profile"],r.LOCAL_PROFILE)
+            events.preflight.assert_called_once()
+            self.assertEqual(events.preflight.call_args.kwargs["profile"],r.LOCAL_PROFILE)
+            events.policy.verify_before_arm.assert_called_once()
+            events.exchange.queue_arm.assert_called_once()
+            child.release.assert_called_once()
+            events.observe.assert_called_once()
+            events.finish.assert_called_once()
+            events.retire.assert_not_called()
+        with self.assertRaisesRegex(ValueError,"R40_LOCAL_AUTHORITY_HOLD"):
+            r.prepare_local_original(r.UnitOriginal("a"*32,31001,31002,1234,9,
+                10,11,12,13,14,15,16,17))
+
+    def test_local_authority_refusal_prevents_scope_creation(self):
+        with patch.object(r.LocalUnitOriginal,"read_authority",
+                          side_effect=ValueError("caller lost")),patch.object(
+                r.select,"select",return_value=([],[],[])),patch.object(
+                r,"prepare_supervisor_parent") as create:
+            with self.assertRaisesRegex(ValueError,"caller lost"):
+                r.prepare_local_original(self.inp())
+            create.assert_not_called()

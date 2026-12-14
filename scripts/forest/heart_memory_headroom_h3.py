@@ -160,7 +160,91 @@ def _pressure_summary(first, second):
     }
 
 
-def observe(path, *, pressure=False):
+
+@dataclass(frozen=True, slots=True)
+class HighChange:
+    """Exact owner-supplied review target; not a creator credential."""
+    mount: tuple
+    identities: tuple
+    expected_hard: int
+    expected_high: int | str
+    target_high: int | str
+    reserve_mib: int
+    charge_margin_mib: int
+
+    def __post_init__(self):
+        def mib_bytes(v):
+            return type(v) is int and _MIB <= v <= I5.MAX_NUMBER and v % _MIB == 0
+
+        def threshold(v):
+            return v == "unlimited" if type(v) is str else mib_bytes(v)
+
+        if (type(self.mount) is not tuple or len(self.mount) != 2
+                or any(type(v) is not bytes or not v or len(v) > 64 for v in self.mount)
+                or type(self.identities) is not tuple or not 1 <= len(self.identities) <= 16
+                or any(type(i) is not tuple or len(i) != 2
+                       or any(type(v) is not int or v <= 0 for v in i)
+                       for i in self.identities)
+                or len(set(self.identities)) != len(self.identities)
+                or not mib_bytes(self.expected_hard)
+                or not threshold(self.expected_high) or not threshold(self.target_high)
+                or self.expected_high == self.target_high
+                or any(type(v) is not int or not 1 <= v <= I5.MAX_NUMBER // _MIB
+                       for v in (self.reserve_mib, self.charge_margin_mib))):
+            raise I5.CgroupRefusal("INVALID_HIGH_CHANGE")
+
+
+def _review_high(change, first, second, host_min, pressure_first, pressure_second):
+    """Check one prospective soft threshold, never a hard-cap reduction."""
+    leaf = second[-1]
+    if (leaf.hard != change.expected_hard or leaf.high != change.expected_high):
+        raise I5.CgroupRefusal("HIGH_CHANGE_STALE")
+    hard = change.expected_hard
+    old = hard if leaf.high == "unlimited" else leaf.high
+    target = hard if change.target_high == "unlimited" else change.target_high
+    if old > hard or target > hard:
+        raise I5.CgroupRefusal("HIGH_ABOVE_FIXED_HARD_CAP")
+    charged = max(first[-1].charged, leaf.charged)
+    if target < charged + change.charge_margin_mib * _MIB:
+        raise I5.CgroupRefusal("HIGH_BELOW_CHARGE_MARGIN")
+    pressure = _pressure_summary(pressure_first, pressure_second)
+    if (any(any(row[:3]) for values in (pressure_first[0], pressure_second[0])
+            for row in values.values())
+            or any(v["observed_delta_us"] for v in pressure["psi"].values())
+            or pressure_first[1] != pressure_second[1]):
+        raise I5.CgroupRefusal("HIGH_CHANGE_PRESSURE")
+    # Full prospective growth, not just the difference between limits.
+    # A soft threshold is not a reservation and can be exceeded.
+    growth = target - charged
+    if host_min * _MIB < growth + change.reserve_mib * _MIB:
+        raise I5.CgroupRefusal("HIGH_CHANGE_HOST_RESERVE")
+    for a, b in zip(first[:-1], second[:-1]):
+        used = max(a.charged, b.charged)
+        if any(type(limit) is int and limit - used < growth
+               for limit in (b.hard, b.high)):
+            raise I5.CgroupRefusal("HIGH_CHANGE_ANCESTOR_HEADROOM")
+    return {
+        "status": "HIGH_CHANGE_REFERENCE",
+        "controller": "memory.high",
+        "expected_hard_bytes": hard,
+        "expected_high": change.expected_high,
+        "target_high": change.target_high,
+        "direction": "expand" if target > old else "contract" if target < old else "equivalent",
+        "charged_bytes_sampled_max": charged,
+        "prospective_growth_bytes": growth,
+        "desktop_reserve_mib": change.reserve_mib,
+        "charge_margin_mib": change.charge_margin_mib,
+        "released_memory_credit_bytes": 0,
+        "hard_limit_changed": False,
+        "controller_written": False,
+        "physical_resources_released": False,
+    }
+
+
+def observe(path, *, pressure=False, high_change=None):
+    if high_change is not None:
+        if type(high_change) is not HighChange or pressure is not True:
+            raise I5.CgroupRefusal("HIGH_CHANGE_REQUIRES_PRESSURE")
     if type(pressure) is not bool:
         raise I5.CgroupRefusal("INVALID_PRESSURE_OPTION")
     parts = I5._parts(path)
@@ -179,6 +263,9 @@ def observe(path, *, pressure=False):
                 stack.callback(os.close, fd)
                 fds.append(fd)
             identities = tuple(I5._identity(fd) for fd in fds)
+            if high_change is not None and (mount != high_change.mount
+                    or identities != high_change.identities):
+                raise I5.CgroupRefusal("HIGH_CHANGE_SCOPE_MISMATCH")
             pressure_first = _read_pressure(fds[-1]) if pressure else None
             host_first = _host_memory_available_mib()
             first = tuple(_read_level(fd) for fd in fds)
@@ -200,6 +287,10 @@ def observe(path, *, pressure=False):
             result = _summarize(first, second, host_first, host_second)
             if pressure:
                 result["selected_cgroup_pressure"] = _pressure_summary(pressure_first, pressure_second)
+            if high_change is not None:
+                result["high_change_review"] = _review_high(
+                    high_change, first, second, min(host_first, host_second),
+                    pressure_first, pressure_second)
     except (OSError, OverflowError):
         raise I5.CgroupRefusal("HIERARCHY_OBSERVATION_UNAVAILABLE") from None
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}

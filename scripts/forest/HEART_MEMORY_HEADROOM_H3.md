@@ -77,3 +77,25 @@ host-wide pressure still needs separate evidence. No new thresholds,
 abort policy, trusted requirement or native execution authority.
 Future independently scoped trial must choose actual coverage and
 counter continuity/abort criteria separately. See H9 #2697.
+
+
+## Live RAM threshold change review
+
+Owner-facing read-only `observe(path, pressure=True, high_change=HighChange(...))`
+reuses the same H3 double sample and exact mount/ancestor identities.
+Expected finite MiB-aligned memory.max is immutable. Exact expected and
+target memory.high (finite MiB-aligned or unlimited within finite hard
+cap) must differ. Refuse a proposed effective threshold above hard cap
+or below maximum sampled charge plus explicit positive margin. Refuse
+selected-group pressure/stall/event change. Require prospective growth
+from current charge up to target plus explicit host reserve to fit the
+observed host; also check full growth against each ancestor's hard/high
+headroom. No swap credit or automatic memory release credit on shrink.
+Restoring a threshold is a new review, not replay of an old observation.
+No CLI for the change reference, no controller write, no memory.max
+adjustment. Caller-supplied identities are not ownership; the existing
+KILL creator lease/serialized journal and independently reviewed owner
+actuator must enforce scope, currentness, readback and authority. Host
+pressure, post-write races, actual reclaimed memory and provider
+descendants remain independently verified requirements. Original
+fixed Cherry qualification unchanged. CPU++ owner coordination #3245.

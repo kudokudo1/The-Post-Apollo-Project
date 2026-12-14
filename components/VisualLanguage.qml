@@ -5,6 +5,27 @@ import QtQuick
 // decide which recipe belongs to which surface. These are defaults, not a
 // universal semantic hierarchy.
 QtObject {
+    // Forest workspace assembly. Shared by full Forest and Cherry's compact
+    // mount; these are presentation metrics, never permissions or state.
+    readonly property int forestFooterHeight: 30
+    readonly property int forestFooterDividerHeight: 1
+    readonly property int forestFooterTextInset: 12
+    readonly property int forestFooterFontSize: 10
+    readonly property int forestComposerBottomGap: 13
+    readonly property int forestComposerLeftGap: 12
+    readonly property int forestComposerMinimumHeight: 40
+    readonly property int forestComposerMaximumHeight: 100
+    readonly property int forestComposerTextAllowance: 8
+    readonly property int forestPrimaryActionHeight: 40
+    readonly property int forestCoffeeWidth: 46
+    readonly property int forestCoffeeTopGap: 7
+    readonly property int forestCoffeeComposerGap: 4
+    readonly property int forestCoffeeOuterGap: 7
+    function forestComposerHeight(editorHeight) {
+        return Math.max(forestComposerMinimumHeight,
+            Math.min(forestComposerMaximumHeight,editorHeight+forestComposerTextAllowance));
+    }
+
     readonly property color modeHaloColor: Colors.orange
     readonly property real modeCloseSpread: 3
     readonly property real modeCloseActiveOpacity: 0.50

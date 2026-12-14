@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ForestHardwareViewP2CTests(unittest.TestCase):
     def test_popup_navigation_does_not_change_live_or_enable_inference(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         ui = (ROOT / "widgets/ForestHardwareCapacityView.qml").read_text()
         adapter = (ROOT / "services/forest/ForestCapacityAdapter.qml").read_text()
         self.assertIn("property bool diagnosticsOpen: false", view)
@@ -60,7 +60,7 @@ class ForestHardwareViewP2CTests(unittest.TestCase):
         self.assertIn('Quickshell.shellPath("scripts/forest/performance_capacity_p2c.py")', adapter)
         self.assertIn('"inspect"', adapter)
         self.assertIn('argv.push("--model", wanted);', adapter)
-        self.assertIn('selectedModelName: root.selectedLocalModel', view)
+        self.assertIn('selectedModelName: modelPopup.owner.selectedLocalModel', view)
         self.assertEqual(adapter.count("Process {"), 1)
         for forbidden in (
             "repeat: true", "onTriggered: capacity.inspectCapacity",

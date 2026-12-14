@@ -139,3 +139,107 @@ class LocalStartupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"caller lost"):
                 r.prepare_local_original(self.inp())
             create.assert_not_called()
+
+
+    def test_local_grant_policy_uses_independent_fedora_observers(self):
+        import time
+        import h14d_gated_isolation as spirit
+        import first_light_local_authority as authority
+        inp=self.inp()
+        # No actual privileged process; exact GatedOriginal type, mocked
+        # kernel reads and genuine independent observer call boundaries.
+        child=object.__new__(r.GatedOriginal)
+        child.owner=r.threading.current_thread()
+        child.phase="SETUP_COMPLETE"
+        child._resource_profile=r.LOCAL_PROFILE
+        child.prefix_ns=time.monotonic_ns()+5_000_000_000
+        child.stop_ns=child.prefix_ns+5_000_000_000
+        record={"request_sha256":"d"*64}
+        with patch.object(r.os,"geteuid",return_value=0),patch.object(
+                r.select,"select",return_value=([],[],[])),patch.object(
+                r,"_identity",return_value=(1,2)),patch.object(
+                authority,"read_local_disposition",return_value=record) as read,patch.object(
+                spirit,"verify_local_restricted_root") as root,patch.object(
+                spirit,"verify_local_current_post_isolation") as post,patch.object(
+                spirit,"verify_restricted_root") as hosted_root,patch.object(
+                spirit,"verify_current_post_isolation") as hosted_post:
+            policy=r.LocalGrantPolicy(child,inp,"fixture-device-policy")
+            with self.assertRaisesRegex(ValueError,"R24_POST_POLICY"):
+                policy.verify_before_post()
+            root.side_effect=ValueError("fixture root refusal")
+            with self.assertRaisesRegex(ValueError,"fixture root refusal"):
+                policy.verify_before_arm()
+            self.assertFalse(policy._arm_checked)
+            root.side_effect=None
+            policy.verify_before_arm()
+            self.assertTrue(policy._arm_checked)
+            child.phase="RELEASE_SPENT"
+            policy.verify_before_post()
+            post.assert_called_once_with(child,root_fd=inp.root_fd,
+                host_net_fd=inp.host_net_fd,host_mount_fd=inp.host_mount_fd,
+                runtime_fd=inp.runtime_fd,models_fd=inp.models_fd,
+                source_fd=inp.source_fd,uid=inp.uid,gid=inp.gid,
+                device_profile="fixture-device-policy")
+            read.assert_called_with(inp.disposition_fd,token=inp.token,
+                reviewed_sha=inp.reviewed_sha,local_pin=inp.local_pin,uid=inp.uid,
+                gid=inp.gid,coordinator_pid=inp.coordinator_pid,
+                coordinator_pidfd=inp.coordinator_pidfd)
+            hosted_root.assert_not_called()
+            hosted_post.assert_not_called()
+            read.side_effect=ValueError("caller lost")
+            with self.assertRaisesRegex(ValueError,"caller lost"):
+                policy.verify_before_post()
+            self.assertEqual(post.call_count,1)
+
+    def test_local_monitor_refuses_wrong_policy_and_spends_exact_grant(self):
+        import time
+        import first_light_supervisor_r17 as s
+        from first_light_authority_r24 import HostedGrantPolicy
+        inp=self.inp()
+        wire=object.__new__(s.LocalOriginalAdmissionExchange)
+        child=SimpleNamespace(_resource_profile=r.LOCAL_PROFILE,
+                              inner=Mock(),_owner=Mock())
+        wire.original=child
+        wire._state="ARMED"
+        wire.uid,wire.gid=inp.uid,inp.gid
+        wire.token=bytes.fromhex(inp.token)
+        wire.digest=b"d"*32
+        trial=SimpleNamespace(inner=child.inner,outer=Mock())
+        fd=os.open(".",os.O_RDONLY|os.O_DIRECTORY)
+        self.addCleanup(os.close,fd)
+        with self.assertRaisesRegex(ValueError,"R40_LOCAL_GRANT_POLICY"):
+            s.LocalAdmissionMonitor(wire,trial,runtime_fd=fd,
+                grant_policy=object.__new__(HostedGrantPolicy))
+        policy=object.__new__(r.LocalGrantPolicy)
+        policy._arm_checked=True
+        policy.original=child
+        policy.inp=inp
+        policy.runtime_fd=fd
+        policy.disposition={"request_sha256":wire.digest.hex()}
+        monitor=s.LocalAdmissionMonitor(wire,trial,runtime_fd=fd,grant_policy=policy)
+        wire._state="POST_RECEIVED"
+        wire._post=(b"a"*16,b"b"*16)
+        wire.deadline_ns=time.monotonic_ns()+5_000_000_000
+        sock=Mock()
+        def send(frame):
+            self.assertEqual(wire._state,"SPENT")
+            self.assertEqual(s._HOSTED_FRAME.unpack(frame)[0],s._LOCAL_GRANT)
+            return len(frame)
+        sock.send.side_effect=send
+        @contextmanager
+        def channel():
+            yield sock
+        sample=SimpleNamespace(end_ns=time.monotonic_ns())
+        provider=s.ProviderObservation(1,(1,2),3,4,time.monotonic_ns(),lambda:(3,4))
+        with patch.object(policy,"verify_before_post",side_effect=ValueError("isolation lost")) as verify,patch.object(
+                policy,"check_live"),patch.object(wire,"_live"),patch.object(
+                wire,"_channel",channel):
+            with self.assertRaisesRegex(ValueError,"isolation lost"):
+                monitor._grant_original(provider,sample)
+            sock.send.assert_not_called()
+            verify.side_effect=None
+            monitor._grant_original(provider,sample)
+            self.assertEqual(wire._state,"GRANTED")
+            with self.assertRaises(ValueError):
+                monitor._grant_original(provider,sample)
+            self.assertEqual(sock.send.call_count,1)

@@ -4,7 +4,8 @@ from TaskHierarchySqliteR3c2 import connect,load,read,validate,check,m10l,MAX,MA
 from TaskHierarchyHistoryR3i4 import record
 
 SHAPES={"createProject":{"name"},"renameProject":{"id","name"},
-        "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"}}
+        "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"},
+        "transferSubtree":{"id","projectId"},"deleteProjectToProject":{"id","projectId","confirmed"}}
 
 def mutate_project(file,revision,digest,method,args,now,stop_at=None):
     con=connect(file,write=True)
@@ -35,6 +36,24 @@ def mutate_project(file,revision,digest,method,args,now,stop_at=None):
         def roots(pid,exclude=None):
             return sorted([p for p in places.values() if p["id"]!=exclude and
                            nodes[p["id"]][0]==pid and p["parentId"] is None],key=lambda p:p["position"])
+        buckets={b["id"]:b for b in s["buckets"]}
+        def children(parent,pid):
+            return sorted([p for p in places.values() if nodes[p["id"]][0]==pid
+                           and p["parentId"]==parent],key=lambda p:p["position"])
+        def subtree(ident):
+            ids={ident}
+            while True:
+                more={p["id"] for p in places.values() if p["parentId"] in ids}
+                if more<=ids:return ids
+                ids|=more
+        def move_tree(ident,pid,position):
+            # Only the selected root changes parent; descendants retain order.
+            for key in sorted(subtree(ident)):
+                if key in tasks:
+                    touch(tasks[key]);tasks[key]["projectId"]=pid
+                else:buckets[key]["projectId"]=pid
+            places[ident]["parentId"]=None
+            places[ident]["position"]=position
         if method=="createProject":
             check(len(projects)<30 and model["nextProjectId"]<1000000000,"PROJECT_CAPACITY")
             ident="p"+str(model["nextProjectId"])
@@ -60,6 +79,30 @@ def mutate_project(file,revision,digest,method,args,now,stop_at=None):
             for i,p in enumerate(source):p["position"]=i
             places[ident]["position"]=len(dest)
             touch(t);t["projectId"]=pid
+        elif method=="transferSubtree":
+            ident=args["id"];pid=args["projectId"]
+            check(type(ident) is str and ident in nodes,"UNKNOWN_NODE")
+            check(type(pid) is str and pid in projects,"UNKNOWN_PROJECT")
+            previous=nodes[ident][0]
+            check(previous!=pid,"NO_CHANGE")
+            parent=places[ident]["parentId"]
+            siblings=children(parent,previous)
+            # A task with its last child removed changes completion semantics.
+            # Keep this explicit review boundary instead of guessing.
+            check(parent not in tasks or len(siblings)>1,"LAST_CHILD_REVIEW")
+            dest=len(roots(pid))
+            for i,p in enumerate(p for p in siblings if p["id"]!=ident):p["position"]=i
+            move_tree(ident,pid,dest)
+        elif method=="deleteProjectToProject":
+            ident=args["id"];pid=args["projectId"]
+            check(type(ident) is str and ident in projects and type(pid) is str
+                  and pid in projects,"UNKNOWN_PROJECT")
+            check(ident!=pid,"NO_CHANGE")
+            check(args["confirmed"] is True,"CONFIRM_REQUIRED")
+            check(now>=projects[ident]["updatedAtMs"],"STALE_EDIT_TIME")
+            for i,p in enumerate(roots(ident),len(roots(pid))):
+                move_tree(p["id"],pid,i)
+            model["projects"].remove(projects[ident])
         else:
             ident=args["id"]
             check(type(ident) is str and ident in projects,"UNKNOWN_PROJECT")
@@ -90,10 +133,14 @@ def mutate_project(file,revision,digest,method,args,now,stop_at=None):
         for t in model["tasks"]:
             if t!=old_tasks[t["id"]]:
                 con.execute("UPDATE tasks SET project_id=?,updated_ms=? WHERE id=?",(t["projectId"],t["updatedAtMs"],t["id"]))
+        old_buckets={b["id"]:b for b in old["buckets"]}
+        for b in s["buckets"]:
+            if b!=old_buckets[b["id"]]:
+                con.execute("UPDATE buckets SET project_id=? WHERE id=?",(b["projectId"],b["id"]))
         for p in s["placements"]:
             ident=p["id"]
             if p!=old_places[ident] or nodes[ident]!=new_nodes[ident]:
-                con.execute("UPDATE placements SET project_id=?,position=? WHERE id=?",(new_nodes[ident][0],p["position"],ident))
+                con.execute("UPDATE placements SET project_id=?,parent_id=?,position=? WHERE id=?",(new_nodes[ident][0],p["parentId"],p["position"],ident))
         m10l._stop(stop_at,"after_assignments")
         for ident in old_projects.keys()-new_projects.keys():
             con.execute("DELETE FROM projects WHERE id=?",(ident,))

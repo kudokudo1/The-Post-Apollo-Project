@@ -1,0 +1,21 @@
+name: TASKS R3l.7 explicit hierarchy transfer
+on:
+  pull_request:
+    paths:
+      - 'tests/tasks/**'
+      - '.github/workflows/tasks-hierarchy-transfer-r3l7.yml'
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tests/tasks/test_task_hierarchy_transfer_r3l7.py
+      - run: python3 tests/tasks/test_task_project_lifecycle_r3l5.py
+      - run: python3 tests/tasks/test_task_shared_admission_r3l3.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

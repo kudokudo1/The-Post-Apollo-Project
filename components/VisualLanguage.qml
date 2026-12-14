@@ -18,7 +18,9 @@ QtObject {
     readonly property int forestComposerTextAllowance: 8
     readonly property int forestPrimaryActionHeight: 40
     readonly property int forestSpeechDialSize: 40
-    readonly property int forestSpeechDialGap: 8
+    // A single edge-to-edge clearance on either side of the inset dial.
+    readonly property int forestComposerActionGap: 6
+    readonly property int forestSpeechDialGap: forestComposerActionGap
     readonly property int forestAttachmentInset: 38
     readonly property int forestComposerControlBottomGap: 4
     readonly property int forestCoffeeWidth: 46

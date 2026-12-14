@@ -262,7 +262,7 @@ ShellRoot {
                 check(!!modelButton && !modelButton.open && !!composerMic && !!draftViewport
                     && modelButton.parent===composerMic.parent
                     && composerMic.parent===draftViewport.parent
-                    && modelButton.x+modelButton.width+8<=composerMic.x
+                    && Math.abs(composerMic.x-modelButton.x-modelButton.width-6)<0.01
                     && modelButton.y+modelButton.height/2===composerMic.y+composerMic.height/2
                     && draftViewport.x+draftViewport.width<=modelButton.x,
                     "fruit left of mounted dial with glow clearance, shared centerline and reserved editor space");
@@ -282,6 +282,22 @@ ShellRoot {
                     && !sendControl.enabledAction,
                     "shared composer has same minimum height and single contextual primary action as Forest");
                 const composerParent=modelButton.parent;
+                const leftDivider=findNamed(composerParent,"forestSpeechDialLeftDivider");
+                const rightDivider=findNamed(composerParent,"forestSpeechDialRightDivider");
+                const dialRight=composerMic.mapToItem(composer,composerMic.width,0).x;
+                const leftGap=composerMic.x-modelButton.x-modelButton.width;
+                const rightGap=sendControl.mapToItem(composer,0,0).x-dialRight;
+                check(Math.abs(leftGap-rightGap)<0.01&&Math.abs(rightGap-6)<0.01,
+                    "equal physical clearance on both sides of the speech dial");
+                check(!!leftDivider&&!!rightDivider&&leftDivider.visible&&rightDivider.visible
+                    &&leftDivider.x===composerMic.x
+                    &&rightDivider.x+rightDivider.width===composerMic.x+composerMic.width
+                    &&leftDivider.y===composerMic.y&&rightDivider.y===composerMic.y
+                    &&leftDivider.height===composerMic.height&&rightDivider.height===composerMic.height
+                    &&leftDivider.width===composerParent.border.width&&rightDivider.width===composerParent.border.width
+                    &&Qt.colorEqual(leftDivider.color,composerParent.border.color)
+                    &&Qt.colorEqual(rightDivider.color,composerParent.border.color),
+                    "inset divider edges match the live prompt border and dial footprint");
                 modelButton.leftClicked(null);
                 check(cherry.surface==="CHAT" && heading.surfaceLabel==="CHAT" && modelButton.open
                     && cherry.modelPopupOpen && cherry.preferenceScope==="MODELS"

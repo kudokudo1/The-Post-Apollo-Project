@@ -47,7 +47,7 @@ Item {
         id: fieldGuide
         anchors.left: parent.left
         anchors.right: primaryGuide.left
-        anchors.rightMargin: row.primaryVisible ? 6 : 0
+        anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0
         anchors.top: parent.top
         anchors.bottom: parent.bottom
     }

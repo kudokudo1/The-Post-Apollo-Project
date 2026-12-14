@@ -65,6 +65,29 @@ PromptComposerField {
         onActivationCanceled: field.speechCanceled()
         onActivationRequested: field.speechActivated()
     }
+    // Continue the prompt's border across the inset dial. Draw on the
+    // plate edges (not in the shared 6px clearances), so both gaps remain
+    // equal. The right edge also stays visible over the mounting plate.
+    Rectangle {
+        objectName: "forestSpeechDialLeftDivider"
+        visible: dial.visible && field.border.width > 0
+        anchors.left: dial.left
+        anchors.top: dial.top
+        anchors.bottom: dial.bottom
+        width: field.border.width
+        color: field.border.color
+        z: dial.z + 1
+    }
+    Rectangle {
+        objectName: "forestSpeechDialRightDivider"
+        visible: dial.visible && field.border.width > 0
+        anchors.right: dial.right
+        anchors.top: dial.top
+        anchors.bottom: dial.bottom
+        width: field.border.width
+        color: field.border.color
+        z: dial.z + 1
+    }
     ForestModelPickerButton {
         id: modelButton
         objectName: "forestModelPickerButton"

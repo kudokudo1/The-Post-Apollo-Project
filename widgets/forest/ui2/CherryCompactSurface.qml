@@ -717,7 +717,7 @@ Item {
                 id:composerRow
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
-                Layout.preferredHeight:root.surface==="VOICE"?120:64
+                Layout.preferredHeight:root.surface==="VOICE"?120:Math.max(40,Math.min(100,editor.implicitHeight+8))
                 Layout.fillHeight:root.localTransportVisible
                 Layout.minimumHeight:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
@@ -730,8 +730,8 @@ Item {
                     clip:true
                     leftInset:38
                     rightInset:6
-                    verticalInset:6
-                    trailingControl:root.surface==="CHAT"?speechDial:cherryComposerMic
+                    verticalInset:root.surface==="CHAT"?4:6
+                    trailingControl:root.surface==="CHAT"?cherryModelPicker:cherryComposerMic
                     viewportObjectName:"cherryDraftScroll"
                     editorObjectName:"cherryDraftEditor"
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
@@ -744,8 +744,8 @@ Item {
                     Shared.ForestModelPickerButton {
                         id:cherryModelPicker
                         objectName:"cherryModelPickerButton"
-                        anchors.right:parent.right
-                        anchors.rightMargin:4
+                        anchors.right:speechDial.left
+                        anchors.rightMargin:8
                         anchors.bottom:parent.bottom
                         anchors.bottomMargin:4
                         visible:root.surface==="CHAT"
@@ -757,14 +757,18 @@ Item {
                         id:speechDial
                         objectName:"cherrySpeechModeDial"
                         visible:root.surface==="CHAT"
-                        anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
-                        anchors.rightMargin:4
-                        anchors.verticalCenter:parent.verticalCenter
-                        width:46
-                        height:46
+                        anchors.right:parent.right
+                        anchors.rightMargin:0
+                        anchors.bottom:parent.bottom
+                        width:40
+                        height:40
+                        z:2
+                        clip:true
                         compactFace:true
                         boundedDetents:true
-                        showInstrumentChassis:false
+                        showInstrumentChassis:true
+                        showChassisScrews:true
+                        chassisClearance:6
                         arcStartAngle:-150
                         arcSweepAngle:120
                         options:["TALK","NEUTRAL","MIC"]
@@ -774,7 +778,7 @@ Item {
                         readonly property bool ready:visible&&root.inputReady&&!!root.viewLease
                         readonly property bool audioActive:!!root.chatAudioObservation
                         readonly property string selectedAction:currentIndex===0?"TALK":currentIndex===2?"MIC":""
-                        interactive:ready&&!audioActive&&(talkAllowed||dictateAllowed)
+                        interactive:visible&&!audioActive
                         activationEnabled:ready&&((currentIndex===0&&talkAllowed)||(currentIndex===2&&dictateAllowed))
                             &&(!audioActive||root.chatAudioObservation.mode===(currentIndex===0?"TALK":"TRANSCRIBE"))
                         accentColor:currentIndex===0?Shared.Colors.cyan:currentIndex===2?Shared.Colors.omnitrix:Shared.Colors.white
@@ -791,7 +795,7 @@ Item {
                         function resetSelection(){clearCapture();stopMotion();dragging=false;currentIndex=1;snapToCurrent();}
                         onSelectionRequested:(index,value)=>{
                             clearCapture();
-                            if(index===1||(index===0&&talkAllowed)||(index===2&&dictateAllowed))currentIndex=index;
+                            if(interactive&&index>=0&&index<=2)currentIndex=index;
                             snapToCurrent();
                         }
                         onActivationPressed:{
@@ -809,8 +813,8 @@ Item {
                                 root.request(selectedAction,c.lease,c.surface,c);
                         }
                         onReadyChanged:if(!ready)resetSelection()
-                        onTalkAllowedChanged:if(currentIndex===0&&!talkAllowed)resetSelection()
-                        onDictateAllowedChanged:if(currentIndex===2&&!dictateAllowed)resetSelection()
+                        onTalkAllowedChanged:clearCapture()
+                        onDictateAllowedChanged:clearCapture()
                         Connections {
                             target:root
                             function onSurfaceEpochChanged(){speechDial.resetSelection();}
@@ -829,7 +833,7 @@ Item {
                             Item {
                                 Rectangle {
                                     anchors.centerIn:parent
-                                    width:42;height:42;radius:21
+                                    width:52;height:52;radius:26
                                     color:"#19171F"
                                     border.color:"#49414F"
                                 }
@@ -852,7 +856,7 @@ Item {
                                     anchors.centerIn:parent
                                     text:"🗣︎"
                                     textFormat:Text.PlainText
-                                    font.pixelSize:34
+                                    font.pixelSize:44
                                     color:Shared.Colors.omnitrix
                                 }
                                 Rectangle {
@@ -926,38 +930,34 @@ Item {
                 // The same primary composer control used by Forest. Keep
                 // the existing separate action identities and press captures;
                 // sharing artwork does not transfer owner or lease authority.
-                Column {
-                    id:primaryColumn
-                    anchors.fill:composerRow.primaryGuide
+                Shared.AskSendButton {
+                    id:primaryAction
+                    objectName:"cherryComposerSend"
+                    anchors.right:composerRow.primaryGuide.right
+                    anchors.bottom:composerRow.primaryGuide.bottom
+                    width:composerRow.primaryWidth
+                    height:40
                     visible:composerRow.primaryVisible
-                    spacing:4
-                    Repeater {
-                        model:root.surface==="CHAT"?["STOP_REPLY","SEND"]:[]
-                        Shared.AskSendButton {
-                            required property string modelData
-                            objectName:modelData==="SEND"?"cherryComposerSend":"cherryComposerStopReply"
-                            property var capturedLease:null
-                            property string capturedSurface:""
-                            property var capturedInput:null
-                            width:parent.width
-                            height:30
-                            askLabel:modelData==="STOP_REPLY"?"STOP":"SEND"
-                            idleAccent:Shared.Colors.green
-                            allowSecondaryAction:false
-                            enabledAction:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(modelData)>=0
-                                &&(!conversation.ownerClient||!!conversation.rendered&&(modelData==="SEND"
-                                    ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
-                            onPressStateChanged:pressed=>{
-                                if(pressed){
-                                    capturedLease=root.viewLease;capturedSurface=root.surface;
-                                    capturedInput=root.captureInput(editor.selectionStart,editor.selectionEnd);
-                                }
-                            }
-                            onPrimaryRequested:{
-                                root.request(modelData,capturedLease,capturedSurface,capturedInput);
-                                capturedInput=null;capturedLease=null;capturedSurface="";
-                            }
+                    readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"
+                    property var capturedInput:null
+                    property string capturedAction:""
+                    askLabel:action==="STOP_REPLY"?"STOP":"SEND"
+                    idleAccent:Shared.Colors.green
+                    allowSecondaryAction:false
+                    enabledAction:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(action)>=0
+                        &&(!conversation.ownerClient||!!conversation.rendered&&(action==="SEND"
+                            ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
+                    onPressStateChanged:pressed=>{
+                        if(pressed){
+                            capturedInput=enabledAction?root.captureEditorSelection():null;
+                            capturedAction=action;
                         }
+                    }
+                    onPrimaryRequested:{
+                        const c=capturedInput,a=capturedAction;
+                        capturedInput=null;capturedAction="";
+                        if(enabledAction&&a===action&&root.currentCapture(c))
+                            root.request(a,c.lease,c.surface,c);
                     }
                 }
             }

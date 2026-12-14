@@ -17,6 +17,8 @@ Item {
     readonly property int toolSize: narrowLayout ? 24 : compactLayout ? 26 : 30
     readonly property int toolHeight: compactLayout ? 24 : 28
     readonly property int paneInset: compactLayout ? 4 : 6
+    readonly property var material: Colors.forestPlastic("post-apollo-black")
+    readonly property int deckInset: compactLayout ? 4 : 6
     readonly property bool showPlaces: !compactLayout || compactPane === "places"
     readonly property bool showExplorer: !compactLayout || compactPane === "explorer"
     readonly property bool showDetails: !compactLayout || compactPane === "details"
@@ -44,6 +46,7 @@ Item {
         labelPixelSize: 15
         acceptedButtons: Qt.LeftButton
         normalFace: true
+        idleFillColor: root.material.base
         contentGlowEnabled: false
         softGlowEnabled: false
         wideGlowEnabled: false
@@ -61,50 +64,73 @@ Item {
         anchors.fill: parent
         spacing: root.compactLayout ? 4 : 6
 
-        RowLayout {
+        Item {
+            id: navigationDeck
             Layout.fillWidth: true
-            spacing: root.compactLayout ? 3 : 5
-            Tool { label: "←"; accentColor: Colors.red; Accessible.name: "Back (not connected)" }
-            Tool { label: "→"; accentColor: Colors.green; Accessible.name: "Forward (not connected)" }
-            Tool { label: "↑"; accentColor: Colors.yellow; Accessible.name: "Parent (not connected)" }
-            SectionFrame {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.toolHeight
-                Layout.minimumWidth: 0
-                borderColor: Colors.blue
-                borderWidth: 1
-                inset: 5
-                GohuText {
-                    anchors.fill: parent
-                    text: "HOME / Documents /"
-                    color: Colors.white
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
-                }
+            Layout.preferredHeight: navigationColumn.implicitHeight + 2 * root.deckInset
+            PlasticTopDeck {
+                anchors.fill: parent
+                plastic: root.material.base
+                plasticEdge: root.material.edge
+                plasticHighlight: root.material.highlight
+                recessShadow: root.material.recess
+                recessInset: 2
+                railX: navigationColumn.x
+                railY: navigationColumn.y
+                railWidth: navigationColumn.width
+                railHeight: navigationColumn.height
             }
-            Tool { label: "\uf002"; accentColor: Colors.cyan; Accessible.name: "Search (not connected)" }
-        }
-
-        // Compact mode exposes every pane without squeezing three columns.
-        RowLayout {
-            visible: root.compactLayout
-            Layout.fillWidth: true
-            spacing: 4
-            Repeater {
-                model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
-                delegate: Tool {
-                    required property var modelData
+            ColumnLayout {
+                id: navigationColumn
+                anchors.fill: parent
+                anchors.margins: root.deckInset
+                spacing: 4
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.maximumWidth: Infinity
-                    Layout.preferredWidth: 1
-                    label: modelData.label
-                    labelPixelSize: 10
-                    accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
-                    available: true
-                    selected: root.compactPane === modelData.key
-                    onLeftClicked: root.compactPane = modelData.key
+                    spacing: root.compactLayout ? 3 : 5
+                    Tool { label: "←"; accentColor: Colors.red; Accessible.name: "Back (not connected)" }
+                    Tool { label: "→"; accentColor: Colors.green; Accessible.name: "Forward (not connected)" }
+                    Tool { label: "↑"; accentColor: Colors.yellow; Accessible.name: "Parent (not connected)" }
+                    // Shared recessed prompt/search surface, read-only for this fixture.
+                    PromptComposerField {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.toolHeight
+                        Layout.minimumWidth: 0
+                        promptSurfaceColor: root.material.base
+                        promptRecessColor: root.material.recess
+                        recessedDisplay: true
+                        leftInset: 7
+                        rightInset: 7
+                        verticalInset: 5
+                        enabled: false
+                        editor.readOnly: true
+                        text: "HOME / Documents /"
+                        accessibleName: "Preview directory path"
+                    }
+                    Tool { label: "\uf002"; accentColor: Colors.cyan; Accessible.name: "Search (not connected)" }
+                }
+
+                // Compact mode exposes every pane without squeezing three columns.
+                RowLayout {
+                    visible: root.compactLayout
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Repeater {
+                        model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
+                        delegate: Tool {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: Infinity
+                            Layout.preferredWidth: 1
+                            label: modelData.label
+                            labelPixelSize: 10
+                            accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
+                            available: true
+                            selected: root.compactPane === modelData.key
+                            onLeftClicked: root.compactPane = modelData.key
+                        }
+                    }
                 }
             }
         }
@@ -318,34 +344,57 @@ Item {
             }
         }
 
-        RowLayout {
+        Item {
+            id: actionDeck
             Layout.fillWidth: true
-            spacing: 4
-            Tool { label: "+"; accentColor: Colors.green; Accessible.name: "Create (not connected)" }
-            Tool { label: "\uf0c5"; accentColor: Colors.cyan; Accessible.name: "Copy (not connected)" }
-            Tool { label: "\uf0c4"; accentColor: Colors.yellow; Accessible.name: "Cut (not connected)" }
-            Tool { label: "\uf0ea"; accentColor: Colors.green; Accessible.name: "Paste (not connected)" }
-            Tool { label: "\uf040"; accentColor: Colors.yellow; Accessible.name: "Rename (not connected)" }
-            GohuText {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                visible: !root.narrowLayout
-                text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
-                color: Colors.yellow
-                font.pixelSize: 10
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideRight
+            Layout.preferredHeight: actionColumn.implicitHeight + 2 * root.deckInset
+            PlasticTopDeck {
+                anchors.fill: parent
+                plastic: root.material.base
+                plasticEdge: root.material.edge
+                plasticHighlight: root.material.highlight
+                recessShadow: root.material.recess
+                recessInset: 2
+                railX: actionColumn.x
+                railY: actionColumn.y
+                railWidth: actionColumn.width
+                railHeight: actionColumn.height
             }
-            Tool { label: "\uf1f8"; accentColor: Colors.red; Accessible.name: "Trash (not connected)" }
-            Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-        }
-        GohuText {
-            visible: root.narrowLayout
-            Layout.fillWidth: true
-            text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
-            color: Colors.yellow
-            font.pixelSize: 10
-            elide: Text.ElideRight
+            ColumnLayout {
+                id: actionColumn
+                anchors.fill: parent
+                anchors.margins: root.deckInset
+                spacing: 3
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Tool { label: "+"; accentColor: Colors.green; Accessible.name: "Create (not connected)" }
+                    Tool { label: "\uf0c5"; accentColor: Colors.cyan; Accessible.name: "Copy (not connected)" }
+                    Tool { label: "\uf0c4"; accentColor: Colors.yellow; Accessible.name: "Cut (not connected)" }
+                    Tool { label: "\uf0ea"; accentColor: Colors.green; Accessible.name: "Paste (not connected)" }
+                    Tool { label: "\uf040"; accentColor: Colors.yellow; Accessible.name: "Rename (not connected)" }
+                    GohuText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        visible: !root.narrowLayout
+                        text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
+                        color: Colors.yellow
+                        font.pixelSize: 10
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                    }
+                    Tool { label: "\uf1f8"; accentColor: Colors.red; Accessible.name: "Trash (not connected)" }
+                    Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                }
+                GohuText {
+                    visible: root.narrowLayout
+                    Layout.fillWidth: true
+                    text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
+                    color: Colors.yellow
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+            }
         }
     }
 }

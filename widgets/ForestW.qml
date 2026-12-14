@@ -1099,6 +1099,7 @@ PanelWindow {
                     anchors.fill: promptRow.fieldGuide
                     enabled: root.menuOpen
                     trailingControl: modelPickerButton
+                    leftInset: root.frameWidth < 800 ? 6 : 11
                     editorObjectName: "forestPromptInput"
                     accessibleName: "Forest local draft text input"
                     accessibleDescription: root.fixtureOnly

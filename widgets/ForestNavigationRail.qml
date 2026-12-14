@@ -23,7 +23,7 @@ Column {
             id: treeRow
             width: nav.width
             objectName: nav.narrowIdentity ? "forestNarrowTreeButton" : ""
-            height: nav.compact ? nav.compactModeHeight : nav.narrowIdentity ? 78 : 59
+            height: nav.compact || nav.narrowIdentity ? nav.compactModeHeight : 59
             open: index === nav.selectedIndex
             // Three independent idle channels: identity sets the
             // outline/name/border ink; icon glow illuminates only
@@ -66,10 +66,10 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.topMargin: nav.compact ? Math.max(0, (nav.compactModeHeight - 26) / 2) : 6
-                anchors.leftMargin: 9
-                anchors.rightMargin: 9
-                height: nav.narrowIdentity ? 43 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
+                anchors.topMargin: nav.narrowIdentity ? 2 : nav.compact ? Math.max(0, (nav.compactModeHeight - 26) / 2) : 6
+                anchors.leftMargin: nav.narrowIdentity ? 4 : 9
+                anchors.rightMargin: nav.narrowIdentity ? 4 : 9
+                height: nav.narrowIdentity ? 17 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
 
                 Image {
                     id: treeGlyph
@@ -77,9 +77,8 @@ Column {
                     visible: !nav.compact
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: nav.narrowIdentity ? -8 : 0
-                    width: 26
-                    height: 26
+                    width: nav.narrowIdentity ? 16 : 26
+                    height: width
                     // Same vector silhouette in identity, hover,
                     // and open palettes: no overlay tint or font fallback.
                     source: nav.compact ? "" : Qt.resolvedUrl(
@@ -106,16 +105,15 @@ Column {
 
                 ForestGradientName {
                     id: treeName
-                    anchors.left: nav.compact || nav.narrowIdentity ? parent.left : treeGlyph.right
-                    anchors.leftMargin: nav.compact || nav.narrowIdentity ? 0 : 6
+                    anchors.left: nav.compact ? parent.left : treeGlyph.right
+                    anchors.leftMargin: nav.compact ? 0 : nav.narrowIdentity ? 3 : 6
                     anchors.right: parent.right
-                    anchors.rightMargin: nav.compact || nav.narrowIdentity ? 0 : 20
+                    anchors.rightMargin: nav.compact ? 0 : nav.narrowIdentity ? 19 : 20
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: nav.narrowIdentity ? 12 : 0
-                    height: nav.narrowIdentity ? 18 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
+                    height: nav.narrowIdentity ? 17 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
                     horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
                     text: modelData.name
-                    pixelSize: 12
+                    pixelSize: nav.narrowIdentity ? 11 : 12
                     bold: true
                     baseColor: treeRow.foregroundColor
                     accentColor: treeRow.energized
@@ -129,7 +127,6 @@ Column {
                     enabled: !nav.compact
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: nav.narrowIdentity ? -8 : 0
                     width: 16
                     height: 16
                 }
@@ -149,18 +146,32 @@ Column {
             // idle gradient as the Tree name. Normal DockButton
             // hover/open foreground replaces both colors, so
             // selected roles stay solid magenta on yellow.
+            // Measure the single-line role at its compact font size;
+            // fit the complete text horizontally rather than wrap or elide.
+            TextMetrics {
+                id: narrowRoleMeasure
+                font.family: "GohuFont 11 Nerd Font Mono"
+                font.pixelSize: 8
+                text: nav.narrowIdentity ? modelData.role : ""
+            }
             ForestGradientName {
                 id: treeRole
+                objectName: nav.narrowIdentity ? "forestNarrowTreeRole" : ""
                 visible: !nav.compact
                 anchors.left: parent.left
-                anchors.leftMargin: 9
+                anchors.leftMargin: nav.narrowIdentity ? 3 : 9
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: nav.narrowIdentity ? 5 : 9
-                width: parent.width - 18
-                height: nav.narrowIdentity ? 24 : 12
+                anchors.bottomMargin: nav.narrowIdentity ? 2 : 9
+                readonly property real availableWidth: Math.max(1,parent.width - (nav.narrowIdentity ? 6 : 18))
+                width: nav.narrowIdentity ? Math.max(availableWidth,Math.ceil(narrowRoleMeasure.advanceWidth)+2) : availableWidth
+                height: 12
+                transform: Scale {
+                    xScale: nav.narrowIdentity ? Math.min(1,treeRole.availableWidth/treeRole.width) : 1
+                    yScale: 1
+                }
                 horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
                 text: modelData.role
-                pixelSize: 9
+                pixelSize: nav.narrowIdentity ? 8 : 9
                 bold: false
                 baseColor: treeRow.foregroundColor
                 accentColor: treeRow.energized

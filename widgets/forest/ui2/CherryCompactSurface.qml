@@ -379,6 +379,7 @@ Item {
         ColumnLayout {
             id: identityAndModes
             objectName:"cherryIdentityAndModes"
+            readonly property int navigationButtonHeight:Math.max(32,Math.min(34,Math.floor((root.height-21)/4)))
             Layout.preferredWidth:96
             Layout.minimumWidth:96
             Layout.maximumWidth:96
@@ -391,9 +392,10 @@ Item {
                 Layout.fillWidth:true
                 Layout.preferredHeight:implicitHeight
                 narrowIdentity:true
+                compactModeHeight:identityAndModes.navigationButtonHeight
                 menuOpen:root.visible
                 // Same approved Tree artwork and idle identity as ForestW.
-                entries:[{name:"CHERRY",role:"GENERAL //\nASSISTANT",
+                entries:[{name:"CHERRY",role:"GENERAL // ASSISTANT",
                     iconPath:"../assets/forest/cherry-outline.svg",
                     hoverIconPath:"../assets/forest/cherry-hover-orange.svg",
                     openIconPath:"../assets/forest/cherry-open-magenta.svg",
@@ -409,7 +411,7 @@ Item {
                 objectName:"cherryNavigationRail"
                 Layout.fillWidth:true
                 Layout.preferredHeight:implicitHeight
-                compactModeHeight:Math.max(24,Math.min(34,Math.floor((root.height-identityRail.height-21)/3)))
+                compactModeHeight:identityAndModes.navigationButtonHeight
                 compact:true
                 menuOpen:root.visible
                 entries:root.nonChatModes.map(mode=>({name:mode,role:"",

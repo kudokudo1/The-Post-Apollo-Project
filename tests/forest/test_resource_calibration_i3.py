@@ -336,5 +336,91 @@ class CalibratedCandidateTests(unittest.TestCase):
             self.evaluate(request=req, requirement=replace(self.requirement, request=req))
 
 
+    def context_inputs(self, budget=84):
+        import json
+        info = {"general.architecture": "gemma4"}
+        info.update({"gemma4."+k: v for k, v in {
+            "block_count": 42, "attention.head_count": 8,
+            "attention.head_count_kv": 2,
+            "attention.key_length": 512, "attention.value_length": 512,
+            "attention.key_length_swa": 256, "attention.value_length_swa": 256,
+            "attention.sliding_window": 512,
+            "attention.sliding_window_pattern": ([True]*5+[False])*7,
+            "attention.shared_kv_layers": 18, "context_length": 131072,
+        }.items()})
+        return dict(model_metadata=json.dumps({"model_info": info,
+                    "template": "PRIVATE_MARKER"}).encode(),
+                    artifact_digest=self.profile.binding.identity.artifact_digest,
+                    kv_payload_budget_mib=budget)
+
+    def test_context_review_uses_frozen_context_without_double_counting(self):
+        r = self.evaluate(**self.context_inputs())
+        c = r["context_budget_reference"]
+        self.assertEqual(r["modeled_outcome"], "approve")
+        self.assertEqual(r["p1_modeled_outcome"], "approve")
+        self.assertEqual(r["context_budget_outcome"], "FITS_SCENARIO")
+        self.assertEqual((c["context_tokens"], c["output_tokens"], c["prompt_tokens"]),
+                         (4096, 256, 1024))
+        self.assertEqual(c["kv_payload_bytes"], 84*1048576)
+        self.assertEqual(c["full_context_retention_fp16_payload_bytes"], 224*1048576)
+        self.assertEqual(c["max_tokens_within_hypothetical_kv_budget"], 4096)
+        self.assertEqual(r["host_observed_margin_floor_mib"], 1281)
+        self.assertEqual(r["accelerator_observed_margin_floor_mib"], 641)
+        self.assertEqual(c["physical_memory_credit_bytes"], 0)
+        self.assertNotIn("PRIVATE_MARKER", str(r))
+        self.assertNotIn(self.profile.binding.identity.artifact_digest, str(r))
+        for key in ("model_identity_verified", "actual_cache_allocation_verified",
+                    "runtime_context_changed", "safe_to_start_inference", "permission_granted"):
+            self.assertIs(c[key], False)
+        self.assertFalse(r["resource_reserved"])
+
+    def test_context_budget_can_only_defer_never_promote_p1(self):
+        r = self.evaluate(**self.context_inputs(83))
+        self.assertEqual(r["modeled_outcome"], "defer")
+        self.assertEqual(r["p1_modeled_outcome"], "approve")
+        self.assertEqual(r["context_budget_outcome"], "EXCEEDS_SCENARIO")
+        self.assertEqual(r["context_budget_reference"]["context_tokens"], 4096)
+        for budget in (83, 84):
+            for expected, changes in (
+                ("deny", dict(budget=replace(self.budget, memory_mib=1280))),
+                ("defer", dict(availability=replace(self.available, memory_mib=1280))),
+            ):
+                self.assertEqual(self.evaluate(**self.context_inputs(budget), **changes)
+                                 ["modeled_outcome"], expected)
+        self.assertNotIn("context_budget_reference", self.evaluate())
+
+    def test_context_review_refuses_partial_wrong_or_unsupported_inputs(self):
+        import json
+        for key in ("model_metadata", "artifact_digest", "kv_payload_budget_mib"):
+            args = self.context_inputs()
+            del args[key]
+            with self.subTest(missing=key), self.assertRaisesRegex(
+                    CalibrationRefusal, "INCOMPLETE_CONTEXT_BUDGET_REFERENCE"):
+                self.evaluate(**args)
+        args = self.context_inputs()
+        with self.assertRaisesRegex(CalibrationRefusal, "CONTEXT_ARTIFACT_REFERENCE_MISMATCH"):
+            self.evaluate(**dict(args, artifact_digest=digest("2")))
+        data = json.loads(args["model_metadata"])
+        data["model_info"]["gemma4.context_length"] = 2048
+        for metadata in (b"{}", json.dumps(data).encode(), b'{"model_info":NaN}'):
+            with self.assertRaisesRegex(CalibrationRefusal, "CONTEXT_METADATA_UNAVAILABLE"):
+                self.evaluate(**dict(args, model_metadata=metadata))
+        for budget in (True, 0, -1):
+            with self.assertRaises(CalibrationRefusal):
+                self.evaluate(**dict(args, kv_payload_budget_mib=budget))
+
+    def test_context_fit_cannot_replace_exact_calibration_or_independent_demand(self):
+        args = self.context_inputs()
+        with self.assertRaisesRegex(CalibrationRefusal, "CANDIDATE_BELOW_OBSERVED_MARGIN"):
+            self.evaluate(**args, requirement=replace(self.requirement, memory_mib=1280))
+        changed = replace(self.profile, binding=replace(self.profile.binding, context_tokens=8192))
+        campaign = summarize(changed, (replace(self.trial, profile=changed),))
+        with self.assertRaisesRegex(CalibrationRefusal, "PROFILE_MISMATCH"):
+            self.evaluate(**args, campaign=campaign)
+        incomplete = summarize(self.profile, (replace(self.trial, accelerator=None),))
+        with self.assertRaisesRegex(CalibrationRefusal, "INCOMPLETE_MEMORY_CALIBRATION"):
+            self.evaluate(**args, campaign=incomplete)
+
+
 if __name__ == "__main__":
     unittest.main()

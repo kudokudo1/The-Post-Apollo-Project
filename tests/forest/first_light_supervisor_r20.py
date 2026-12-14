@@ -274,10 +274,14 @@ def _prepare_original(inp, *, local):
             run_and_record(deadline_ns=deadline, control_fd=fd, original_token=inp.token)
     emit("RESOURCE_SETUP_BEGIN")
     with prepare_supervisor_parent(unit, **profile) as parent:
+        emit("RESOURCE_PARENT_READY")
         with prepare_retained_trial(parent, selected=selected, **profile) as trial:
+            emit("RESOURCE_TRIAL_READY")
             parent_sample, baseline = parent.sample(), trial.outer.sample()
+            emit("RESOURCE_BASELINE_SAMPLED")
             preflight_outer(parent_sample, baseline, selected=selected,
                 now_ns=time.monotonic_ns(), expected_leaf=trial.outer.expected[-1], **profile)
+            emit("RESOURCE_PREFLIGHT_VERIFIED")
             child = GatedOriginal(
                 setup=lambda: _child_setup(inp, supervisor_pid=supervisor_pid,
                                            root_identity=root_identity),

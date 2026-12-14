@@ -42,15 +42,15 @@ PromptComposerField {
     clip: true
     trailingControl: mechanicalDeck ? null : chatMode ? modelButton : alternateTrailingControl
     leftInset: mechanicalDeck ? 8 : attachmentShown ? VisualLanguage.forestAttachmentInset : 6
-    viewport.anchors.bottomMargin: mechanicalDeck ? deckHeight + 4 : verticalInset
-    color: mechanicalDeck ? "#292a32" : flatPresentation ? "transparent" : Colors.dark
+    bottomInset: mechanicalDeck ? deckHeight + 4 : verticalInset
+    color: flatPresentation ? "transparent" : Colors.dark
     Rectangle {
         visible: field.mechanicalDeck
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: parent.top; anchors.bottom: parent.bottom
-        anchors.margins: 4; anchors.bottomMargin: field.deckHeight + 1
-        color: Colors.dark; border.color: field.promptBorderColor
-        z: -1
+        anchors.bottom: parent.bottom
+        height: field.deckHeight
+        color: "#292a32"; border.color: "#656670"
+        z: 1
     }
 
     SelectorDial {
@@ -132,6 +132,8 @@ PromptComposerField {
         id: pickerIngress
         anchors.fill: field.viewport
         buttonHost: field.attachmentShown ? field : null
+        mechanicalBay: field.mechanicalDeck
+        bayWidth: Math.max(30, modelButton.x - 12)
         buttonAvailable: false
         dropEnabled: false
         onButtonPressed: field.attachmentPressed()

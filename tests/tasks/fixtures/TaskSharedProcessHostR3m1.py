@@ -21,11 +21,14 @@ def emit(reply):
 def packet(result,file):
     view=project(result)
     p={k:view[k] for k in ("revision","digest","snapshot")}
-    # Explicit named fixture project only. All projections refer to the
-    # same confirmed authority revision; no second writer process.
-    folder=snapshot(DirectHost(file,"p1"))
-    check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
-    p["folder"]=folder
+    # Every local project has its own scoped receipt, at the same authority
+    # revision. An absent project never falls back to p1 or another project.
+    p["folders"]={}
+    for project_row in result["state"]["model"]["projects"]:
+        ident=project_row["id"]
+        folder=snapshot(DirectHost(file,ident))
+        check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
+        p["folders"][ident]={**folder,"projectId":ident}
     check(read(file)==result,"READBACK_CHANGED")
     return p
 
@@ -68,8 +71,9 @@ def main():
             reviewed=None
             if surface=="FOLDER":
                 check(q["method"]=="edit" and type(q["args"]) is dict
-                      and set(q["args"])=={"command"},"INVALID_REQUEST")
-                result=adapter.project_edit("p1",q["revision"],q["digest"],q["args"]["command"])
+                      and set(q["args"])=={"projectId","command"}
+                      and type(q["args"]["projectId"]) is str,"INVALID_REQUEST")
+                result=adapter.project_edit(q["args"]["projectId"],q["revision"],q["digest"],q["args"]["command"])
                 observed=read(file)
                 check(result["revision"]==observed["state"]["revision"]
                       and result["digest"]==observed["digest"],"READBACK_CHANGED")

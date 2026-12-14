@@ -11,7 +11,10 @@ Scope {
     readonly property bool productionActivation: false
     property var snapshot: ({state:"loading",writable:false,items:[],projects:[],total:0,remaining:0})
     readonly property string storageState: snapshot.state
-    property var folderReceipt: null
+    property var folderReceipts: ({})
+    readonly property var folderReceipt: folderReceipts["p1"] || null
+    property var extraFolderStores: ({})
+    property var pendingFolderStore: null
     property var imported: null
     property var reviewed: null
     property string pendingReviewMethod: ""
@@ -29,8 +32,11 @@ Scope {
         failed=true;awaiting=-1;deadline.stop()
         reviewed=null;pendingReviewMethod=""
         snapshot=Object.assign({},snapshot,{state:"error",writable:false,error:reason})
-        folderReceipt=null
+        folderReceipts=({})
+        pendingFolderStore=null
         folderStore.completed(JSON.stringify({ok:false,error:reason}))
+        for(const key of Object.keys(extraFolderStores))
+            extraFolderStores[key].completed(JSON.stringify({ok:false,error:reason}))
         if(host.running)host.running=false
     }
     function start() {
@@ -75,10 +81,19 @@ Scope {
                 || !p.snapshot || p.snapshot.writable!==false
                 || !["ready","empty"].includes(p.snapshot.state)
                 || !Array.isArray(p.snapshot.items) || !Array.isArray(p.snapshot.projects)
-                || !p.folder || p.folder.revision!==p.revision || p.folder.digest!==p.digest
-                || p.folder.writeReady!==false || !p.folder.state || !Array.isArray(p.folder.state.nodes)
-                || !Number.isInteger(p.folder.undo) || !Number.isInteger(p.folder.redo))
+                || !p.folders || typeof p.folders!=="object" || Array.isArray(p.folders))
                 throw Error("INVALID_SNAPSHOT")
+            const projectIds=p.snapshot.projects.map(x=>x.id).sort()
+            if(JSON.stringify(Object.keys(p.folders).sort())!==JSON.stringify(projectIds))
+                throw Error("INVALID_PROJECT_RECEIPTS")
+            for(const id of projectIds){
+                const f=p.folders[id]
+                if(!/^p[1-9][0-9]*$/.test(id) || !f || f.projectId!==id
+                    || f.revision!==p.revision || f.digest!==p.digest || f.writeReady!==false
+                    || !f.state || !Array.isArray(f.state.nodes)
+                    || !Number.isInteger(f.undo) || !Number.isInteger(f.redo))
+                    throw Error("INVALID_FOLDER_RECEIPT")
+            }
             if(isReview && (!r.review || r.review.method!==pendingReviewMethod
                     || r.review.revision!==revision || r.review.digest!==digest
                     || r.review.scope!=="ALL_LOCAL_TASKS" || r.review.writeReady!==false
@@ -88,13 +103,13 @@ Scope {
             awaiting=-1;pendingReviewMethod="";deadline.stop()
             // The host provides an observation. Only this explicit synthetic
             // admission adapter adds UI write readiness, never the production store.
-            folderReceipt=p.folder
+            folderReceipts=p.folders
             imported=r.imported || null
             snapshot=Object.assign({},p.snapshot,{writable:true})
             if(isReview) {
                 reviewed=r.review
                 reviewCompleted(reviewed)
-            } else folderStore.completed(JSON.stringify({ok:true,snapshot:p.folder}))
+            } else publishFolders()
         } catch(e){fail("INVALID_REPLY")}
     }
     function addTask(title){return send("HUB","addTask",{title:title})}
@@ -125,16 +140,51 @@ Scope {
         return send("NOTES","importNoteTasks",{batch:batch})
             ? {ok:true} : {ok:false,reason:"WRITE_NOT_ADMITTED"}
     }
-    property QtObject folderStore: QtObject {
+    // A distinct object binds deferred edits to their original project.
+    // Read-only projection updates are never acknowledgments of edits.
+    component ProjectFacade: QtObject {
+        id: scoped
+        property string projectId: ""
+        readonly property bool admissionReady: bridge.ready && !!bridge.folderReceipts[projectId]
         signal completed(string wire)
+        signal snapshotUpdated(var data)
         function requestSnapshot() {
-            if(bridge.ready && bridge.folderReceipt)
-                completed(JSON.stringify({ok:true,snapshot:bridge.folderReceipt}))
+            const p=bridge.folderReceipts[projectId]
+            if(admissionReady && p)completed(JSON.stringify({ok:true,snapshot:p}))
+            else if(bridge.ready)completed(JSON.stringify({ok:false,error:"PROJECT_UNAVAILABLE"}))
         }
         function requestEdit(revision,digest,wire) {
-            if(!bridge.ready || revision!==bridge.revision || digest!==bridge.digest)return false
-            try{return bridge.send("FOLDER","edit",{command:JSON.parse(wire)})}
-            catch(e){return false}
+            if(!admissionReady || revision!==bridge.revision || digest!==bridge.digest
+                || bridge.pendingFolderStore!==null)return false
+            try {
+                const command=JSON.parse(wire)
+                if(!bridge.send("FOLDER","edit",{projectId:projectId,command:command}))return false
+                bridge.pendingFolderStore=scoped
+                return true
+            } catch(e){return false}
+        }
+    }
+    property QtObject folderStore: ProjectFacade { projectId:"p1" }
+    Component {id: facadeFactory;ProjectFacade {}}
+    function folderStoreFor(projectId) {
+        if(projectId==="p1")return folderStore
+        const key=typeof projectId==="string" && /^p[1-9][0-9]*$/.test(projectId)?projectId:""
+        if(!Object.prototype.hasOwnProperty.call(extraFolderStores,key)){
+            const scoped=facadeFactory.createObject(bridge,{projectId:key})
+            if(!scoped)return null
+            extraFolderStores[key]=scoped
+        }
+        return extraFolderStores[key]
+    }
+    function publishFolders() {
+        const pending=pendingFolderStore
+        pendingFolderStore=null
+        const stores=[folderStore].concat(Object.keys(extraFolderStores).map(k=>extraFolderStores[k]))
+        for(const scoped of stores){
+            const p=folderReceipts[scoped.projectId] || null
+            if(scoped===pending)
+                scoped.completed(JSON.stringify(p?{ok:true,snapshot:p}:{ok:false,error:"PROJECT_UNAVAILABLE"}))
+            else scoped.snapshotUpdated(p)
         }
     }
     // Separate named facade for the Planner's add method preserves route attribution.

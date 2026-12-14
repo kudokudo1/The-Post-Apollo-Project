@@ -11,7 +11,8 @@ Item {
     property bool componentReady: false
     readonly property bool persistent: persistentHost !== null && persistentHost !== undefined
     readonly property bool busy: pendingCommand !== null
-    readonly property bool canEdit: componentReady && (!persistent || (!!receipt && !busy))
+    readonly property bool canEdit: componentReady && (!persistent || (!!receipt && !busy
+        && persistentHost.admissionReady !== false))
     readonly property int undoCount: persistent ? (receipt ? receipt.undo : 0) : undoStack.length
     readonly property int redoCount: persistent ? (receipt ? receipt.redo : 0) : redoStack.length
     property var state: Folder.seed()
@@ -34,6 +35,20 @@ Item {
     }
     Connections {
         target: root.persistentHost
+        ignoreUnknownSignals: true
+        // Shared-host broadcasts do not acknowledge a deferred edit.
+        // The legacy fixture host still uses its existing completed signal.
+        function onSnapshotUpdated(snapshot) {
+            if(!root.componentReady || !root.persistentHost || root.pendingCommand)return
+            if(!root.acceptSnapshot(snapshot)){
+                root.receipt=null
+                root.state={nextId:1,nodes:[]}
+                root.selected="";root.closed=[]
+                root.message="PROJECT UNAVAILABLE // TEST DATABASE"
+                return
+            }
+            root.message="SAVED // TEST DATABASE"
+        }
         function onCompleted(wire) {
             if(!root.componentReady || !root.persistentHost)return
             const p=root.pendingCommand

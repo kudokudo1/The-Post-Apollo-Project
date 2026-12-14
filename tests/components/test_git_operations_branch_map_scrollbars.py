@@ -56,7 +56,20 @@ assert 'boxSideGeometry ? Math.max(0, boxEnd - boxStart)' in shared
 # The Branches page owns one BranchMap which draws Canvas/row topology.
 # Remove only the legacy on-scroll star overlay, not topology/repaint code
 # nor the independent horizontal branch-selector rail.
-assert 'BranchMap {' in branches
+# 43c07aaf2 replaced the Branches page BranchMap with the unified
+# full-history map (GitMapControlHost -> GitMapVirtualViewport), which owns
+# its own star scrollbar. BranchMap stays a shared component (Hospital).
+assert 'import "git" as FullHistoryMap' in branches
+assert 'FullHistoryMap.GitMapControlHost {' in branches
+assert 'BranchMap {' not in branches
+map_host = (ROOT / "widgets/git/GitMapControlHost.qml").read_text(encoding="utf-8")
+assert 'GitMapVirtualViewport {' in map_host
+viewport = (ROOT / "widgets/git/GitMapVirtualViewport.qml").read_text(encoding="utf-8")
+rail = viewport[viewport.index('NeonScrollBar {'):]
+rail = rail[:rail.index('}')]
+assert 'id: rail' in rail and 'flickable: flick' in rail
+assert 'geometryHost: root' in rail and 'handleStyle: "star"' in rail
+assert 'BranchMap {' in (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 assert 'id: topologyFlick' in branch_map
 assert 'id: graphCanvas' in branch_map
 assert 'commitSelected(string sha)' in branch_map

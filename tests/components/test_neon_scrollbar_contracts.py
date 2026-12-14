@@ -114,16 +114,16 @@ MIGRATED = {
         "handleOpacity: scrollable ? 0.92 : 0.0672",
         "preserveDragOffset: true",
     ),
-    "widgets/appcontrol/TaskManagerView.qml": (
+    # 068657e35 moved the process scope out of TaskManagerView into the
+    # shared ProcessInformationPanel popup (AppControl and CPU++).
+    "widgets/appcontrol/ProcessInformationPanel.qml": (
         "NeonScrollBar {",
-        "id: taskProcessScopeScrollTrack",
-        "barAreaWidth: 8",
-        "railWidth: 8",
-        "barHandleWidth: 5",
-        "minimumHandleHeight: 18",
-        "railOpacity: 0.90",
-        "handleOpacity: 0.90",
-        "barGlowIdleOpacity: 0.22",
+        'objectName: "processInformationScopeRail"',
+        "flickable: scopeScroll",
+        'geometryMode: "box"',
+        "geometryHost: scopeFrame",
+        "railColor: Colors.cyan",
+        "handleColor: Colors.magenta",
     ),
     "widgets/appcontrol/DestructiveConfirmOverlay.qml": (
         "NeonScrollBar {",
@@ -186,3 +186,7 @@ for needle in ("id: scroll", "id: body", "width: scroll.width",
                "rightInset: effectiveGlowPadding + 2", "visible: pane.visible && scrollable"):
     require(workshop, needle, "Workshop scrollbar binding")
 print("Forest Workshop scrollbar contract: PASS")
+
+# The shared process popup that now owns the scope scrollbar stays mounted.
+assert "ProcessInformationPanel {" in (ROOT / "widgets/AppControlW.qml").read_text(encoding="utf-8")
+assert "ProcessInformationPanel {" in (ROOT / "widgets/cpuplus/CpuPlusKillWorkspace.qml").read_text(encoding="utf-8")

@@ -65,12 +65,21 @@ for file_path in [
     "widgets/GitHubWorkItemsView.qml",
     "widgets/WorkflowLibraryView.qml",
     "widgets/RepositoryProfileView.qml",
-    "widgets/appcontrol/TaskManagerView.qml",
     "widgets/notifications/NotificationsHubW.qml",
 ]:
     content = source(file_path)
     assert "railGlowEnabled: true" in content, f"{file_path}: rail glow missing"
     assert "handleGlowEnabled: false" not in content, f"{file_path}: handle glow disabled"
+
+# 068657e35 moved the process scope scrollbar from TaskManagerView into the
+# shared ProcessInformationPanel. It keeps rail glow through the component
+# default and never disables either glow.
+assert "property bool railGlowEnabled: true" in source("components/NeonScrollBar.qml")
+process_panel = source("widgets/appcontrol/ProcessInformationPanel.qml")
+assert "NeonScrollBar {" in process_panel
+assert "railGlowEnabled: false" not in process_panel, "process scope: rail glow disabled"
+assert "handleGlowEnabled: false" not in process_panel, "process scope: handle glow disabled"
+assert "ProcessInformationPanel {" in source("widgets/AppControlW.qml")
 
 # Rounds owns viewport/card clearance because NeonScrollBar only reports
 # reservedExtent; it must never silently change the host Flickable geometry.
@@ -104,6 +113,9 @@ SPECIALIZED_SCROLL_TRACKS = {
     "widgets/AppControlW.qml": 3,         # Results, resource scope, detail
     "widgets/GitBranchesView.qml": 1,     # Existing horizontal branch strip
     "widgets/GitW.qml": 1,                # Tiny horizontal status-value rail
+    # One listRail switches its flickable between the mutually exclusive
+    # alarm list and tone library list (0f3cdea88); both stay covered.
+    "widgets/AlarmManagerPane.qml": 1,
 }
 all_scroll_targets = 0
 all_neon_bars = 0

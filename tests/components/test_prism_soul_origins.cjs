@@ -76,8 +76,14 @@ test("recursive header controls manage only the immediate Soul surface", () => {
     const chrome = read("components/WidgetChrome.qml");
     assert.match(frame, /function dismissMenus\(\) \{\s*return managedChrome.item \? managedChrome.item.dismissMenus\(\) : false/);
     assert.match(chrome, /if \(tesseractOpen\) \{\s*if \(!tesseract.closeDescendant\(\)\) tesseractOpen = false;\s*return true;/);
-    assert.match(chrome, /if \(prismOpen\) \{ prismOpen = false; return true; \}/);
-    assert.match(chrome, /if \(soul.informationOpen\) \{\s*soul.dismissInformation\(\);\s*return true;/);
+    // f9cb5b789: one Escape closes only the deepest open layer, so nested
+    // Prism help closes before its Prism or Soul information owner.
+    assert.match(chrome, /if \(prismOpen\) \{\s*if \(!prismInformation\.closePrismHelp\(\)\) prismOpen = false;\s*return true;\s*\}/);
+    assert.match(chrome, /if \(soul.informationOpen\) \{\s*if \(information\.closePrismHelp\(\)\) return true;\s*soul.dismissInformation\(\);\s*return true;/);
+    assert.match(chrome, /SoulPopup \{\s*id: information\b/);
+    assert.match(chrome, /SoulPopup \{\s*id: prismInformation\b/);
+    const popup = read("components/SoulPopup.qml");
+    assert.match(popup, /function closePrismHelp\(\) \{\s*if \(!prismHelpOpen\) return false;/);
     assert.match(reader, /height: Origins.surfaceHeight\(reader.height, reader.navigationReserve, reader.sizeLevel === 1\)/);
     for (const h of [0, 20, 200, 360, 420, 650, 1000, 1300]) {
         assert.equal(policy.surfaceHeight(h, 43, false), Math.max(0, h-43));

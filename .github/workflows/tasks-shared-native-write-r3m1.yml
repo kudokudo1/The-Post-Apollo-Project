@@ -1,0 +1,27 @@
+name: TASKS R3m.1 native shared writing
+on:
+  pull_request:
+    paths:
+      - 'TaskSharedNativeWriteSmokeR3m1.qml'
+      - 'tests/tasks/**'
+      - 'widgets/tasks/**'
+      - 'widgets/hub/ApolloHubTodoMini.qml'
+      - '.github/workflows/tasks-shared-native-write-r3m1.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container:
+      image: debian:unstable-slim
+    env:
+      POST_APOLLO_R3M1_DISPOSABLE_CI: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
+      - uses: actions/checkout@v4
+      - run: xvfb-run -a -s "-screen 0 1920x768x24 -nolisten tcp" python3 tests/tasks/native_shared_write_r3m1.py
+      - run: python3 tests/tasks/test_task_shared_admission_r3l3.py
+      - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

@@ -888,7 +888,7 @@ Scope {
                 anchors.fill: parent
                 // Preserve the existing reader and its editor state. The
                 // alternate surface is only a held visual mount; no grants.
-                Rectangle {
+                ForestWorkspaceFooter {
                     id: previewFooter
                     objectName: "cherryPreviewFooter"
                     // Match Forest's outer-frame footer, not the inset chrome body.
@@ -899,40 +899,14 @@ Scope {
                     anchors.rightMargin: -chromeInset
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: -chromeInset
-                    height: panel.previewActionsInChrome ? 30 : 36
-                    color: Colors.black
                     visible: root.heldCompactPreview
-                    Rectangle {
-                        objectName: "cherryPreviewFooterDivider"
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        height: 1
-                        color: Colors.green
-                    }
-                    Loader {
-                        id: previewFooterActions
-                        anchors.right: parent.right
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        active: root.heldCompactPreview && !panel.previewActionsInChrome
-                        visible: active
-                        sourceComponent: previewActions
-                        width: item ? item.implicitWidth : 0
-                        height: parent.height-2
-                    }
-                    GohuText {
-                        objectName: "cherryPreviewDraftNotice"
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.right: previewFooterActions.left
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "HELD // TEMPORARY DRAFTS"
-                        color: Colors.orange
-                        font.pixelSize: 10
-                        elide: Text.ElideRight
-                    }
+                    narrowActionRow: !panel.previewActionsInChrome
+                    dividerObjectName: "cherryPreviewFooterDivider"
+                    noticeObjectName: "cherryPreviewDraftNotice"
+                    trailingActive: root.heldCompactPreview && !panel.previewActionsInChrome
+                    trailingComponent: previewActions
+                    leftText: "HELD // TEMPORARY DRAFTS"
+                    leftTextColor: Colors.orange
                 }
                 Loader {
                     id: compactPreviewLoader

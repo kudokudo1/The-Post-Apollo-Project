@@ -61,7 +61,8 @@ ShellRoot {
                     smoke.stop("REVIEW");return
                 }
                 smoke.observation=p.observed
-                if(bridge.readmit(p.observed,false) || bridge.readmit({...p.observed,digest:"0".repeat(64)},true)){
+                const wrongIdentity=Object.assign({},p.observed,{digest:"0".repeat(64)})
+                if(bridge.readmit(p.observed,false) || bridge.readmit(wrongIdentity,true)){
                     smoke.stop("BAD_CONFIRMATION");return
                 }
                 smoke.step++

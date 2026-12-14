@@ -73,7 +73,9 @@ Scope {
     function inspectInterruption() {
         if(!reviewAvailable)return false
         interruptionReport=null
-        inspectionFlight=Lifecycle.begin(inspectionFlight)
+        const flight=Lifecycle.begin(inspectionFlight)
+        if(!flight)return false
+        inspectionFlight=flight
         inspectionPending=true
         inspectionDeadline.restart()
         inspector.exec(hostCommand(["inspect",JSON.stringify({revision:revision,digest:digest,
@@ -262,9 +264,11 @@ Scope {
     Timer {
         id:inspectionDeadline;interval:8000;repeat:false
         onTriggered:{
-            bridge.inspectionPending=false
-            bridge.inspectionFlight=Lifecycle.settle(bridge.inspectionFlight)
+            // Cancel publication, but keep the flight active until both
+            // process exit and stdout completion have been observed.
+            bridge.inspectionFlight=Lifecycle.cancel(bridge.inspectionFlight)
             if(inspector.running)inspector.running=false
+            bridge.settleInspection()
         }
     }
     Process {

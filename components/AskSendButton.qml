@@ -7,6 +7,8 @@ ActionButton {
     id: askSendButton
 
     property bool enabledAction: false
+    property bool mechanicalKey: false
+    readonly property color keyAccent: askLabel === "STOP" ? Colors.red : idleAccent
     property bool recording: false
     property bool processing: false
     property bool allowSecondaryAction: false
@@ -33,17 +35,17 @@ ActionButton {
     Accessible.name: processing ? "Sending unavailable while transcribing"
                      : recording ? sendLabel : askLabel
 
-    idleFillColor: Colors.dark
-    hoverFillColor: Colors.dark
+    idleFillColor: mechanicalKey ? "#373840" : Colors.dark
+    hoverFillColor: mechanicalKey ? "#454650" : Colors.dark
     pressedFillColor: Colors.black
     selectedFillColor: Colors.dark
 
-    idleForegroundColor: recording ? recordingAccent : idleAccent
+    idleForegroundColor: recording ? recordingAccent : mechanicalKey ? keyAccent : idleAccent
     hoverForegroundColor: recording ? recordingAccent : Colors.orange
     pressedForegroundColor: recording ? recordingAccent : Colors.orange
     selectedForegroundColor: recordingAccent
 
-    idleBorderColor: recording ? recordingAccent : idleAccent
+    idleBorderColor: recording ? recordingAccent : mechanicalKey ? keyAccent : idleAccent
     hoverBorderColor: recording ? recordingAccent : Colors.orange
     pressedBorderColor: recording ? recordingAccent : Colors.orange
     selectedBorderColor: recordingAccent
@@ -51,7 +53,7 @@ ActionButton {
     hoverBorderWidth: 2
     pressedBorderWidth: 2
 
-    softGlowEnabled: true
+    softGlowEnabled: !mechanicalKey
     softGlowSpread: 4
     idleSoftGlowColor: recording ? recordingAccent : idleAccent
     hoverSoftGlowColor: recording ? recordingAccent : Colors.orange
@@ -65,9 +67,40 @@ ActionButton {
     contentGlowEnabled: false
     wideGlowEnabled: false
 
+    Rectangle {
+        visible: askSendButton.mechanicalKey
+        anchors.fill: parent
+        anchors.margins: 4
+        color: askSendButton.pressed ? "#181920" : "#373840"
+        border.color: askSendButton.keyAccent
+        radius: 2
+        Rectangle {
+            x: 3; y: 2; width: parent.width - 6; height: 1
+            color: askSendButton.pressed ? "#22232b" : "#9697a0"
+        }
+    }
+    Canvas {
+        visible: askSendButton.mechanicalKey
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 10; width: 26; height: 22
+        property color ink: askSendButton.foregroundColor
+        property bool stopping: askSendButton.askLabel === "STOP"
+        onInkChanged: requestPaint()
+        onStoppingChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d");
+            c.reset(); c.fillStyle = ink;
+            if (stopping) { c.fillRect(6,4,14,14); return; }
+            c.beginPath(); c.moveTo(2,7); c.lineTo(13,7); c.lineTo(13,1);
+            c.lineTo(25,11); c.lineTo(13,21); c.lineTo(13,15); c.lineTo(2,15);
+            c.closePath(); c.fill();
+        }
+    }
     GohuText {
         id: askSendText
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: askSendButton.mechanicalKey ? 13 : 0
         text: askSendButton.processing ? askSendButton.processingLabel
             : askSendButton.recording ? askSendButton.sendLabel
             : askSendButton.askLabel

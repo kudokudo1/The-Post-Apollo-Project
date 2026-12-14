@@ -101,14 +101,27 @@ def activation_identity(generation,release_digest):
     return record,anchor
 
 def main():
-    require(len(sys.argv)==3 and sys.argv[1]=="--serve","EXPLICIT_REVIEW_REQUIRED")
+    require((len(sys.argv)==3 and sys.argv[1]=="--serve")
+            or (len(sys.argv)==4 and sys.argv[1]=="--prepare-offline"),"EXPLICIT_ACTION_REQUIRED")
     generation,release_digest=release_identity()
-    record,anchor=activation_identity(generation,release_digest)
-    review=json.loads(sys.argv[2],object_pairs_hook=unique)
     # Trusted system interpreter and node. No user PATH, NODE_OPTIONS,
     # Python module injection or mutable checkout dependency.
     os.environ.clear();os.environ["PATH"]="/usr/bin";os.umask(0o077)
     sys.path.insert(0,str(RELEASE/"services/projects"))
+    if sys.argv[1]=="--prepare-offline":
+        # Explicitly staged migration, never an implicit startup operation.
+        # Activation must be separately reviewed and installed by admin.
+        activation=Path("/etc/post-apollo")/("tasks-activation-"+str(os.geteuid())+".json")
+        require(not activation.exists() and not activation.is_symlink(),"ALREADY_ACTIVATED")
+        require(SHA.fullmatch(sys.argv[3]) is not None,"REVIEWED_SOURCE_DIGEST_REQUIRED")
+        from task_records.production_prepare import prepare_offline
+        result=prepare_offline(Path(sys.argv[2]),sys.argv[3],generation,release_digest)
+        require(object_at(POLICY)[1]==release_digest and not activation.exists()
+                and not activation.is_symlink(),"DEPLOYMENT_AUTHORITY_CHANGED")
+        print(json.dumps(result,sort_keys=True),flush=True)
+        return
+    record,anchor=activation_identity(generation,release_digest)
+    review=json.loads(sys.argv[2],object_pairs_hook=unique)
     from datetime import date
     from task_records.production_session import ProductionSession
     from task_records.transport import packet,serve

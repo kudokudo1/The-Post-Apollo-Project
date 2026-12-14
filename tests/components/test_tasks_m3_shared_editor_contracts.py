@@ -19,7 +19,7 @@ assert "todoStore: ApolloHubTodoStore" in MENU
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in MENU
 assert "todoStore: ApolloHubTodoStore" in HUB
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in HUB
-assert "visible: root.menuOpen && root.activeMode.id === \"tasks\"" in MENU
+assert "visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === \"tasks\"" in MENU
 assert 'visible: root.activeMode.id !== "tasks"' in MENU
 
 # The TASKS page alone opts into the standard scrollable checklist star.
@@ -61,7 +61,7 @@ assert 'taskScrollbarEnabled: true' not in HUB
 # The standalone TASKS panel can receive window-local Escape in all
 # five modes. Only the editor pages create text inputs, and closing still
 # empties pointer/keyboard capture without a permanent exclusive lock.
-assert 'root.menuOpen && root.activeMode.id === "tasks"' in MENU
+assert 'root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"' in MENU
 assert "WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None" in MENU
 assert "focusable: root.menuOpen" in MENU
 assert "Keys.onEscapePressed: function(event)" in MENU

@@ -3,15 +3,19 @@ from pathlib import Path
 from TaskHierarchySqliteR3c2 import read,check
 from TaskLifecycleSqliteR3c2c import mutate
 from TaskProjectDirectHostR3i import DirectHost
+from TaskProjectLifecycleR3l5 import mutate_project
 
 # Match the already-inventoried M12q route names. Only operations backed by
 # the hierarchy transaction implementation are admitted in this increment.
 ROUTES={"HUB":{"addTask","renameTask","setTaskDone","removeTask"},
         "PLANNER":{"addTask","updateTaskDetails"},
-        "DETAILS":{"updateTaskDetails"}}
+        "DETAILS":{"updateTaskDetails"},
+        "PROJECTS":{"createProject","renameProject","deleteProject","assignTaskProject"}}
 SHAPES={"addTask":{"title"},"renameTask":{"id","title"},
         "setTaskDone":{"id","done"},"removeTask":{"id","confirmed"},
-        "updateTaskDetails":{"id","priority","description","dueDate"}}
+        "updateTaskDetails":{"id","priority","description","dueDate"},
+        "createProject":{"name"},"renameProject":{"id","name"},
+        "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"}}
 
 class SharedAdmission:
     def __init__(self,file):
@@ -38,7 +42,9 @@ class SharedAdmission:
         check(type(args) is dict and set(args)==SHAPES[method],"INVALID_ARGUMENTS")
         current=self.baseline(revision,digest)
         s=current["state"]
-        now=max([1800000000000]+[t["updatedAtMs"] for t in s["model"]["tasks"]])+1
+        now=max([1800000000000]+[t["updatedAtMs"] for t in s["model"]["tasks"]]+[p["updatedAtMs"] for p in s["model"]["projects"]])+1
+        if surface=="PROJECTS":
+            return mutate_project(self.file,revision,digest,method,args,now)
         if method=="addTask":
             # Existing addTask creates an unassigned root, not a project child.
             unassigned={t["id"] for t in s["model"]["tasks"] if t["projectId"] is None}

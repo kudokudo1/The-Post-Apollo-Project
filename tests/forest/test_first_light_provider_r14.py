@@ -22,6 +22,87 @@ class ProviderTests(unittest.TestCase):
             with self.assertRaises(p.ProviderHold):
                 p._check_metadata({"version": p.VERSION}, {"models": bad})
 
+    def test_local_profile_exact_identity_context_and_metadata(self):
+        pin = p.LocalProviderPin("f"*64, 6146493931)
+        env = p._environment(local_pin=pin)
+        self.assertEqual(env["OLLAMA_CONTEXT_LENGTH"], "4096")
+        self.assertEqual(env["OLLAMA_MODELS"], str(p.MODELS))
+        self.assertEqual(env["OLLAMA_KEEP_ALIVE"], "0")
+        self.assertEqual(p._environment()["OLLAMA_CONTEXT_LENGTH"], "2048")
+        row = {"name": "Cherry:Tree", "model": "Cherry:Tree",
+               "digest": pin.manifest_digest, "size": pin.model_size}
+        version = {"version": p.VERSION}
+        p._check_metadata(version, {"models":[row]}, local_pin=pin)
+        p._check_metadata(version, {"models":[dict(row,
+            digest="sha256:"+pin.manifest_digest)]}, local_pin=pin)
+        for bad in (dict(row,name=p.MODEL),dict(row,model=p.MODEL),
+                    dict(row,digest=p.MANIFEST_SHA),dict(row,size=pin.model_size+1),
+                    dict(row,size=True),dict(row,size=None)):
+            with self.assertRaisesRegex(p.ProviderHold,"R14_PROVIDER_MODEL"):
+                p._check_metadata(version,{"models":[bad]},local_pin=pin)
+        with self.assertRaises(p.ProviderHold):
+            p._check_metadata(version,{"models":[row,row]},local_pin=pin)
+        with self.assertRaises(p.ProviderHold):
+            p._check_metadata(version,{"models":[row]})
+        for digest,size in (("f"*12,1),("f"*64,True),("f"*64,0),
+                            ("f"*64,p.MAX_MODEL_BYTES+1)):
+            with self.assertRaisesRegex(p.ProviderHold,"R37_LOCAL_PIN"):
+                p.LocalProviderPin(digest,size)
+
+    def test_local_preflight_checks_selected_manifest_not_granite(self):
+        pin = p.LocalProviderPin("f"*64, 6146493931)
+        deadline = time.monotonic_ns()+10**9
+        from types import SimpleNamespace
+        with patch.object(p.os,"getuid",return_value=31001), patch.object(
+                p.os,"geteuid",return_value=31001), patch.object(
+                p.os,"getgid",return_value=31001), patch.object(
+                p.os,"getegid",return_value=31001), patch.object(
+                p.os,"getgroups",return_value=[]), patch.object(
+                p.os,"statvfs",side_effect=[SimpleNamespace(f_flag=p.os.ST_RDONLY),
+                    SimpleNamespace(f_flag=p.os.ST_RDONLY),SimpleNamespace(f_flag=0)]), patch.object(
+                p,"SCRATCH") as scratch, patch.object(p,"_check_runner"), patch.object(
+                p,"_hash_file") as digest, patch.object(p,"_check_no_listener") as listener:
+            scratch.is_dir.return_value=True
+            scratch.iterdir.return_value=iter(())
+            p._provider_preflight(deadline,local_pin=pin)
+            self.assertEqual(digest.call_args_list[0].args,
+                (p.BINARY,p.BINARY_SHA,512*1024*1024,deadline))
+            self.assertEqual(digest.call_args_list[1].args,
+                (p.MODELS.joinpath(*p.MANIFEST_PARTS),pin.manifest_digest,p.MANIFEST_LIMIT,deadline))
+            listener.assert_called_once_with(deadline)
+
+    def test_local_lifetime_retires_original_on_metadata_refusal(self):
+        pin = p.LocalProviderPin("f"*64, 6146493931)
+        deadline = time.monotonic_ns()+10**9
+        proc = MagicMock(pid=123)
+        proc.poll.return_value=None
+        with patch.object(p,"_provider_preflight") as preflight, patch.object(
+                p.subprocess,"Popen",return_value=proc) as launch, patch.object(
+                p.os,"pidfd_open",return_value=99), patch.object(
+                p,"_await_ready",side_effect=p.ProviderHold("R14_PROVIDER_MODEL")) as ready, patch.object(
+                p.signal,"pidfd_send_signal") as kill, patch.object(p.os,"close"):
+            with self.assertRaisesRegex(p.ProviderHold,"R14_PROVIDER_MODEL"):
+                with p._provider_lifetime(deadline_ns=deadline,local_pin=pin):
+                    self.fail("wrong provider identity yielded")
+            preflight.assert_called_once_with(deadline,local_pin=pin)
+            ready.assert_called_once_with(proc,deadline,local_pin=pin)
+            self.assertEqual(launch.call_args.args[0],[str(p.BINARY),"serve"])
+            self.assertEqual(launch.call_args.kwargs["env"]["OLLAMA_CONTEXT_LENGTH"],"4096")
+            kill.assert_called_once_with(99,p.signal.SIGKILL)
+            proc.wait.assert_called_once_with(timeout=2)
+
+    def test_local_pin_is_not_an_admission(self):
+        with patch.object(p.subprocess,"Popen") as launch:
+            with self.assertRaisesRegex(p.ProviderHold,"R37_LOCAL_PIN"):
+                with p._provider_lifetime(deadline_ns=time.monotonic_ns()+10**9,
+                                          local_pin=True):
+                    self.fail("untyped local pin accepted")
+            launch.assert_not_called()
+        with patch.object(p,"original_provider") as launch:
+            with self.assertRaisesRegex(ValueError,"NATIVE_ADMISSION_HOLD"):
+                p.run_public_turn(deadline_ns=time.monotonic_ns()+10**9)
+            launch.assert_not_called()
+
     def test_runner_preflight_refuses_wrong_mode_or_identity(self):
         import stat
         from types import SimpleNamespace

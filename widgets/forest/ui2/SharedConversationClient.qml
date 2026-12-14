@@ -10,6 +10,8 @@ Item {
     property var inputLease: null
     property var rendered: null
     property alias feed: panel.feed
+    property bool flatPresentation:false
+    property string emptyConversationLabel:"SELECT A CONTACT"
     onOwnerClientChanged: if(feed)refresh()
     onSubscriptionChanged: if(feed)refresh()
     onInputLeaseChanged: if(feed)refresh()
@@ -41,6 +43,8 @@ Item {
     Shared.ForestConversationPanel {
         id: panel
         anchors.fill: parent
+        flatPresentation:root.flatPresentation
+        emptyConversationLabel:root.emptyConversationLabel
         conversation: root.subscription ? ({id:"held-shared-view"}) : null
         scopeId: root.subscription ? "held-shared-"+root.subscription.epoch : ""
         statusObjectName: "cherryConversationStatus"

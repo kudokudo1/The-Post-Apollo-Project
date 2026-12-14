@@ -469,17 +469,35 @@ Item {
             Layout.fillHeight:true
             spacing:root.localTransportVisible?4:6
             ForestWidgets.ForestConversationHeading {
+                id:conversationHeading
                 objectName:"cherryConversationHeading"
                 Layout.fillWidth:true
+                Layout.topMargin:root.surface==="CHAT"?8:0
                 Layout.preferredHeight:27
                 menuOpen:root.visible
                 surfaceLabel:root.surface
             }
+            Item {
+                Layout.fillWidth:true
+                Layout.preferredHeight:1
+                visible:root.surface==="CHAT"
+                Rectangle {
+                    objectName:"cherryChatHeaderDivider"
+                    x:-8
+                    width:parent.width+8+coffeeRailHost.width
+                    height:1
+                    color:Shared.Colors.green
+                }
+            }
             SharedConversationClient {
                 id:conversation
+                objectName:"cherryFlatConversation"
                 Layout.fillWidth:true
                 Layout.fillHeight:true
                 visible:root.surface==="CHAT"
+                flatPresentation:true
+                emptyConversationLabel:root.activeChatListCurrent
+                    ?"SELECT A CONVERSATION":"CHAT HOST OFFLINE"
             }
             CherryHistoryPanel {
                 id:history
@@ -510,6 +528,18 @@ Item {
                 elide:Text.ElideRight
                 wrapMode:root.localTransportVisible?Text.NoWrap:Text.WordWrap
             }
+            Item {
+                Layout.fillWidth:true
+                Layout.preferredHeight:1
+                visible:root.surface==="CHAT"
+                Rectangle {
+                    objectName:"cherryChatComposerDivider"
+                    x:-8
+                    width:parent.width+8+coffeeRailHost.width
+                    height:1
+                    color:Shared.Colors.green
+                }
+            }
             Shared.PromptComposerRow {
                 id:composerRow
                 objectName:"cherryComposerRow"
@@ -521,7 +551,9 @@ Item {
                 primaryVisible:root.surface==="CHAT"
                 Shared.PromptComposerField {
                     id:draftField
+                    objectName:"cherryComposerField"
                     anchors.fill:composerRow.fieldGuide
+                    flatPresentation:root.surface==="CHAT"
                     clip:true
                     leftInset:6
                     rightInset:6
@@ -770,6 +802,7 @@ Item {
             Layout.preferredWidth:46
             Layout.minimumWidth:46
             Layout.maximumWidth:46
+            Layout.topMargin:root.surface==="CHAT"?42:0
             Layout.fillHeight:true
             visible:root.surface==="CHAT"
         }

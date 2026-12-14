@@ -158,7 +158,7 @@ assert.strictEqual(p.parse(JSON.stringify(bad)),null);
         self.assertIn("Component.onCompleted: {\n        if (!fixtureOnly) preferenceStore.load();",view)
         self.assertIn("function saveModelPreferences() {\n        if (fixtureOnly)\n            return false;",view)
         self.assertIn("function refreshLocalModelEvidence() {\n        if (fixtureOnly)\n            return false;",view)
-        self.assertIn("onClicked: root.saveModelPreferences()",view)
+        self.assertIn("onPreferenceRequested: root.saveModelPreferences()",view)
         self.assertEqual(view.count("preferenceStore.save(currentPreferences)"),1)
         self.assertIn("if (!preferenceDirty)",view)
         self.assertIn("if (preferenceStore.status !== \"READY\")",view)

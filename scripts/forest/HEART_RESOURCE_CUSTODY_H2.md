@@ -119,3 +119,24 @@ scope custody and device verification remain Spirit/Runtime obligations.
 Legacy unbound fixture custody is unchanged and does not qualify native
 accelerator admission. No actual allocation, physical reclamation,
 persistent journal, production or native authority.
+
+
+## Per-Tree accounting / Tomograph reader boundary
+
+The existing shared custody object exposes `read_tree_accounting(context)`
+for an explicit owner-side manual read. It aggregates held demand and
+active, terminal-awaiting-release, unknown and selected-accelerator
+retirement-required reference counts across the exact principal and Tree
+(including its different task contexts). It takes the existing batch lock,
+returns an independent redacted snapshot and does not add a collector,
+timer, storage or source of resource authority. Actual measured usage and
+net capacity remain null. A zero reference count is not proof of Tree
+existence, idleness or zero physical consumption.
+
+The selector is an existing TaskContext reference, not a recipient grant.
+The eventual authenticated Runtime owner must expose this through its
+existing boundary to Tomograph's manual read callback. Do not connect the
+UI directly to caller-supplied context references or create a second
+custody instance as a reader. No live producer/transport is introduced
+here; the UI must report unavailable until an existing owner supplies
+an authorized reader. Do not display held demand as measured consumption.

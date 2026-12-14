@@ -1961,6 +1961,7 @@ PanelWindow {
     // Independent masked reader; preserve Power at the far-right corner.
     HyperVoice {
         id: hyperVoiceReader
+        dockRightMargin: 131 // Shift left one 50px face + 8px utility gap.
         // Operator-selected primary Cherry interface; EXIT PREVIEW retains legacy.
         heldCompactPreview: true
         geometryStore: widgetGeometryStore
@@ -1969,6 +1970,9 @@ PanelWindow {
         preferenceOwner: forestWindow
         microphoneHost: hospitalWindow.cherryMicrophoneBroker
     }
+
+    // Shelf uses Cherry's former slot; Power retains its independent anchor.
+    ShelfDock { screen: hyperVoiceReader.screen }
 
     // ===== POWER ================================================
 

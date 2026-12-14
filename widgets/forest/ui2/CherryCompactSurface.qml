@@ -293,7 +293,7 @@ Item {
     }
     function cancelPicker() {
         pickerCapture=null;
-        attachmentIngress.closePicker();
+        if(draftField)draftField.attachmentIngress.closePicker();
     }
     onViewLeaseChanged: {cancelPicker();clearAttachmentSelections();}
     onInputReadyChanged: if(!inputReady){cancelPicker();clearAttachmentSelections();}
@@ -305,7 +305,7 @@ Item {
         const capture=captureInput(editor.selectionStart,editor.selectionEnd);
         if(!capture)return false;
         pickerCapture=capture;
-        attachmentIngress.openPicker();return true;
+        draftField.attachmentIngress.openPicker();return true;
     }
     function acceptFileSelection(capture,urls) {
         if(!capture||capture!==pickerCapture)return false;
@@ -720,7 +720,7 @@ Item {
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
                 Layout.topMargin:root.surface==="CHAT"?composerRow.speechModeTopClearance:0
-                speechModeDial:speechDial
+                speechModeDial:draftField.speechDial
                 speechModeField:draftField
                 speechModeLampPrefix:"cherrySpeechModeLamp"
                 Layout.preferredHeight:root.surface==="VOICE"?120:Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
@@ -728,16 +728,19 @@ Item {
                 Layout.minimumHeight:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 primaryVisible:root.surface==="CHAT"
-                Shared.PromptComposerField {
+                Shared.ForestPromptComposerField {
                     id:draftField
                     objectName:"cherryComposerField"
                     anchors.fill:composerRow.fieldGuide
                     flatPresentation:false
-                    clip:true
-                    leftInset:38
-                    rightInset:6
                     verticalInset:root.surface==="CHAT"?4:6
-                    trailingControl:root.surface==="CHAT"?cherryModelPicker:cherryComposerMic
+                    chatMode:root.surface==="CHAT"
+                    alternateTrailingControl:cherryComposerMic
+                    modelObjectName:"cherryModelPickerButton"
+                    modelPickerOpen:root.modelPopupOpen
+                    modelAccessibleName:modelPickerOpen?"Close Cherry model menu":"Open Cherry model menu"
+                    onModelPickerRequested:root.setModelPopup(!modelPickerOpen)
+                    speechObjectName:"cherrySpeechModeDial"
                     viewportObjectName:"cherryDraftScroll"
                     editorObjectName:"cherryDraftEditor"
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
@@ -747,82 +750,51 @@ Item {
                             if(!root.edit(text))text=root.currentText();
                         }
                     }
-                    Shared.ForestModelPickerButton {
-                        id:cherryModelPicker
-                        objectName:"cherryModelPickerButton"
-                        anchors.right:speechDial.left
-                        anchors.rightMargin:Shared.VisualLanguage.forestSpeechDialGap
-                        anchors.bottom:parent.bottom
-                        anchors.bottomMargin:4
-                        visible:root.surface==="CHAT"
-                        open:root.modelPopupOpen
-                        Accessible.name:open?"Close Cherry model menu":"Open Cherry model menu"
-                        onLeftClicked:root.setModelPopup(!open)
+                    // All authority and press snapshots stay in the Cherry owner.
+                    readonly property bool talkAllowed:root.surface==="CHAT"&&root.allowedActions.indexOf("TALK")>=0
+                    readonly property bool dictateAllowed:root.allowedActions.indexOf("MIC")>=0
+                    readonly property bool speechReady:speechDial.visible&&root.inputReady&&!!root.viewLease
+                    readonly property bool audioActive:!!root.chatAudioObservation
+                    readonly property string selectedAction:speechDial.currentIndex===0?"TALK":speechDial.currentIndex===2?"MIC":""
+                    speechInteractive:speechDial.visible&&!audioActive
+                    speechActivationEnabled:speechReady&&((speechDial.currentIndex===0&&talkAllowed)||(speechDial.currentIndex===2&&dictateAllowed))
+                        &&(!audioActive||root.chatAudioObservation.mode===(speechDial.currentIndex===0?"TALK":"TRANSCRIBE"))
+                    speechCaptureActive:audioActive
+                    property var capturedSpeech:null
+                    property int capturedSpeechIndex:-1
+                    property var capturedAudio:null
+                    property bool observedCapture:false
+                    function clearSpeechCapture(){capturedSpeech=null;capturedSpeechIndex=-1;capturedAudio=null;}
+                    function resetOwnedSpeechSelection(){clearSpeechCapture();resetSpeechSelection();}
+                    onSpeechSelectionChanging:clearSpeechCapture()
+                    onSpeechPressed:{
+                        clearSpeechCapture();
+                        if(speechActivationEnabled){
+                            capturedSpeech=root.captureEditorSelection();capturedSpeechIndex=speechDial.currentIndex;
+                            capturedAudio=root.chatAudioObservation;
+                        }
                     }
-                    Shared.SelectorDial {
-                        id:speechDial
-                        objectName:"cherrySpeechModeDial"
-                        visible:root.surface==="CHAT"
-                        anchors.right:parent.right
-                        anchors.rightMargin:0
-                        anchors.bottom:parent.bottom
-                        width:Shared.VisualLanguage.forestSpeechDialSize
-                        height:Shared.VisualLanguage.forestSpeechDialSize
-                        z:2
-                        clip:true
-                        forestSpeechFace:true
-                        readonly property bool talkAllowed:root.surface==="CHAT"&&root.allowedActions.indexOf("TALK")>=0
-                        readonly property bool dictateAllowed:root.allowedActions.indexOf("MIC")>=0
-                        readonly property bool ready:visible&&root.inputReady&&!!root.viewLease
-                        readonly property bool audioActive:!!root.chatAudioObservation
-                        readonly property string selectedAction:currentIndex===0?"TALK":currentIndex===2?"MIC":""
-                        interactive:visible&&!audioActive
-                        activationEnabled:ready&&((currentIndex===0&&talkAllowed)||(currentIndex===2&&dictateAllowed))
-                            &&(!audioActive||root.chatAudioObservation.mode===(currentIndex===0?"TALK":"TRANSCRIBE"))
-                        speechCaptureActive:audioActive
-                        Accessible.role:Accessible.Button
-                        Accessible.name:"Speech mode: "+(currentIndex===0?"Talk":currentIndex===2?"Dictate":"Neutral")
-                        Accessible.description:"Rotate or scroll to select. Click or press Space to start or finish selected speech mode."
-                        property var captured:null
-                        property int capturedIndex:-1
-                        property var capturedAudio:null
-                        property bool observedCapture:false
-                        function clearCapture(){captured=null;capturedIndex=-1;capturedAudio=null;}
-                        function resetSelection(){clearCapture();stopMotion();dragging=false;currentIndex=1;snapToCurrent();}
-                        onSelectionRequested:(index,value)=>{
-                            clearCapture();
-                            if(interactive&&index>=0&&index<=2)currentIndex=index;
-                            snapToCurrent();
-                        }
-                        onActivationPressed:{
-                            clearCapture();
-                            if(activationEnabled){
-                                captured=root.captureEditorSelection();capturedIndex=currentIndex;
-                                capturedAudio=root.chatAudioObservation;
-                            }
-                        }
-                        onActivationCanceled:clearCapture()
-                        onActivationRequested:{
-                            const c=captured, i=capturedIndex, audio=capturedAudio;
-                            clearCapture();
-                            if(activationEnabled&&i===currentIndex&&audio===root.chatAudioObservation&&root.currentCapture(c))
-                                root.request(selectedAction,c.lease,c.surface,c);
-                        }
-                        onReadyChanged:if(!ready)resetSelection()
-                        onTalkAllowedChanged:clearCapture()
-                        onDictateAllowedChanged:clearCapture()
-                        Connections {
-                            target:root
-                            function onSurfaceEpochChanged(){speechDial.resetSelection();}
-                            function onViewLeaseChanged(){speechDial.resetSelection();}
-                            function onChatAudioObservationChanged(){
-                                const a=root.chatAudioObservation;
-                                if(a&&(a.mode==="TALK"||a.mode==="TRANSCRIBE")){
-                                    speechDial.clearCapture();speechDial.stopMotion();speechDial.dragging=false;
-                                    speechDial.observedCapture=true;speechDial.currentIndex=a.mode==="TALK"?0:2;speechDial.snapToCurrent();
-                                }else if(speechDial.observedCapture){
-                                    speechDial.observedCapture=false;speechDial.resetSelection();
-                                }
+                    onSpeechCanceled:clearSpeechCapture()
+                    onSpeechActivated:{
+                        const c=capturedSpeech,i=capturedSpeechIndex,audio=capturedAudio;
+                        clearSpeechCapture();
+                        if(speechActivationEnabled&&i===speechDial.currentIndex&&audio===root.chatAudioObservation&&root.currentCapture(c))
+                            root.request(selectedAction,c.lease,c.surface,c);
+                    }
+                    onSpeechReadyChanged:if(!speechReady)resetOwnedSpeechSelection()
+                    onTalkAllowedChanged:clearSpeechCapture()
+                    onDictateAllowedChanged:clearSpeechCapture()
+                    Connections {
+                        target:root
+                        function onSurfaceEpochChanged(){draftField.resetOwnedSpeechSelection();}
+                        function onViewLeaseChanged(){draftField.resetOwnedSpeechSelection();}
+                        function onChatAudioObservationChanged(){
+                            const a=root.chatAudioObservation;
+                            if(a&&(a.mode==="TALK"||a.mode==="TRANSCRIBE")){
+                                draftField.clearSpeechCapture();draftField.speechDial.stopMotion();draftField.speechDial.dragging=false;
+                                draftField.observedCapture=true;draftField.speechDial.currentIndex=a.mode==="TALK"?0:2;draftField.speechDial.snapToCurrent();
+                            }else if(draftField.observedCapture){
+                                draftField.observedCapture=false;draftField.resetOwnedSpeechSelection();
                             }
                         }
                     }
@@ -830,7 +802,7 @@ Item {
                         id:cherryComposerMic
                         objectName:"cherryComposerMic"
                         visible:root.surface==="VOICE"
-                        anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
+                        anchors.right:parent.right
                         anchors.rightMargin:4
                         anchors.bottom:parent.bottom
                         anchors.bottomMargin:4
@@ -854,35 +826,30 @@ Item {
                             capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
-                    Shared.PromptAttachmentIngress {
-                        id:attachmentIngress
-                        anchors.fill:draftField.viewport
-                        pickerTitle:"CHERRY // SELECT LOCAL FILES"
-                        buttonHost:draftField
-                        buttonAvailable:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("ATTACH")>=0
-                            &&root.pickerCapture===null
-                        property var buttonCapture:null
-                        onButtonPressed:buttonCapture=root.captureInput(editor.selectionStart,editor.selectionEnd)
-                        onButtonRequested:{
-                            const capture=buttonCapture;
-                            buttonCapture=null;
-                            if(root.currentCapture(capture))root.request("ATTACH",capture.lease,capture.surface,capture);
-                        }
-                        dropEnabled:root.inputReady&&!!root.viewLease
-                        onFilesSelected:urls=>{
-                            const capture=root.pickerCapture;
-                            if(!root.acceptFileSelection(capture,urls))
-                                root.inputNotice="FILE SELECTION REFUSED";
-                        }
-                        onSelectionRejected:root.pickerCapture=null
-                        handleDrop:function(urls,text) {
-                            const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
-                            let accepted=false;
-                            if(urls!==null)accepted=root.requestFiles(urls,capture);
-                            else if(text!==null)accepted=root.applyInput(capture,text);
-                            if(!accepted)root.inputNotice="DROP REFUSED";
-                            return accepted;
-                        }
+                    pickerTitle:"CHERRY // SELECT LOCAL FILES"
+                    attachmentAvailable:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("ATTACH")>=0
+                        &&root.pickerCapture===null
+                    property var buttonCapture:null
+                    onAttachmentPressed:buttonCapture=root.captureInput(editor.selectionStart,editor.selectionEnd)
+                    onAttachmentRequested:{
+                        const capture=buttonCapture;
+                        buttonCapture=null;
+                        if(root.currentCapture(capture))root.request("ATTACH",capture.lease,capture.surface,capture);
+                    }
+                    attachmentDropEnabled:root.inputReady&&!!root.viewLease
+                    onAttachmentFilesSelected:urls=>{
+                        const capture=root.pickerCapture;
+                        if(!root.acceptFileSelection(capture,urls))
+                            root.inputNotice="FILE SELECTION REFUSED";
+                    }
+                    onAttachmentSelectionRejected:root.pickerCapture=null
+                    attachmentDropHandler:function(urls,text) {
+                        const capture=root.captureInput(editor.selectionStart,editor.selectionEnd);
+                        let accepted=false;
+                        if(urls!==null)accepted=root.requestFiles(urls,capture);
+                        else if(text!==null)accepted=root.applyInput(capture,text);
+                        if(!accepted)root.inputNotice="DROP REFUSED";
+                        return accepted;
                     }
                 }
                 // The same primary composer control used by Forest. Keep
@@ -891,10 +858,7 @@ Item {
                 Shared.AskSendButton {
                     id:primaryAction
                     objectName:"cherryComposerSend"
-                    anchors.right:composerRow.primaryGuide.right
-                    anchors.bottom:composerRow.primaryGuide.bottom
-                    width:composerRow.primaryWidth
-                    height:Shared.VisualLanguage.forestPrimaryActionHeight
+                    anchors.fill:composerRow.primaryGuide
                     visible:composerRow.primaryVisible
                     readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"
                     property var capturedInput:null

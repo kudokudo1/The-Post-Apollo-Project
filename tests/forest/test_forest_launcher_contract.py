@@ -156,6 +156,9 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("ForestWidgets.ForestNavigationRail {", cherry)
         self.assertIn("compact:true", cherry)
         self.assertIn("narrowIdentity:true", cherry)
+        self.assertEqual(cherry.count("compactModeHeight:identityAndModes.navigationButtonHeight"), 2)
+        self.assertIn('role:"GENERAL // ASSISTANT"', cherry)
+        self.assertIn("height: nav.compact || nav.narrowIdentity ? nav.compactModeHeight : 59", nav)
         self.assertIn('objectName:"cherryIdentityRail"', cherry)
         self.assertIn('hoverIconPath:"../assets/forest/cherry-hover-orange.svg"', cherry)
         self.assertIn('openIconPath:"../assets/forest/cherry-open-magenta.svg"', cherry)
@@ -175,8 +178,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("modelData.hoverIconPath", view)
         self.assertIn("modelData.openIconPath", view)
         self.assertIn("fillMode: Image.PreserveAspectFit", view)
-        self.assertIn("width: 26", view)
-        self.assertIn("height: 26", view)
+        self.assertIn("width: nav.narrowIdentity ? 16 : 26", view)
+        self.assertIn("height: width", view)
         self.assertIn("text: modelData.name", view)
         self.assertIn("onLeftClicked: nav.selectionRequested(index)", nav)
         self.assertIn("open: index === nav.selectedIndex", nav)
@@ -458,7 +461,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("text: modelData.role", view)
         self.assertIn("pixelSize: 9", view)
         self.assertIn("bold: false", view)
-        self.assertIn("height: nav.narrowIdentity ? 24 : 12", view)
+        self.assertIn("height: 12", view)
         self.assertIn('text: root.activeTree.name + " // " + root.surfaceLabel', view)
         self.assertIn("baseColor: root.activeTree.identityColor", view)
         self.assertIn("accentColor: root.activeTree.gradientAccentColor", view)
@@ -510,9 +513,9 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("? treeRow.foregroundColor : modelData.gradientAccentColor",
                       role_block)
         self.assertIn("accentTopRight: modelData.gradientTopRight", role_block)
-        self.assertIn("pixelSize: 9", role_block)
+        self.assertIn("pixelSize: nav.narrowIdentity ? 8 : 9", role_block)
         self.assertIn("bold: false", role_block)
-        self.assertIn("height: nav.narrowIdentity ? 24 : 12", role_block)
+        self.assertIn("height: 12", role_block)
 
         # Both the button-name and the chat title use the measured GohuFont
         # glyph gradient, while the selected button still uses solid magenta.

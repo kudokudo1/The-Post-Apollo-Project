@@ -138,10 +138,18 @@ ShellRoot {
             const tree=root.findItem(compact,"forestNarrowTreeButton");
             const glyph=root.findItem(compact,"forestNarrowTreeGlyph");
             const rail=root.findItem(compact,"cherryIdentityAndModes");
+            const modes=root.findItem(compact,"cherryNavigationRail");
+            const role=root.findItem(compact,"forestNarrowTreeRole");
             root.check(!!identity&&!!tree&&!!glyph&&!!rail&&identity.narrowIdentity,"shared original Tree mounted");
             if(tree&&glyph&&rail){
-                root.check(Math.abs(tree.width-96)<1&&tree.height===78&&glyph.visible
+                root.check(Math.abs(tree.width-96)<1&&tree.height===34&&glyph.visible
                     &&rail.height<=compact.height,"Tree geometry "+tree.width+"x"+tree.height+" rail "+rail.height+"/"+compact.height+" glyph "+glyph.visible);
+                root.check(!!modes&&modes.selectorRepeater.count===3
+                    &&[0,1,2].every(i=>modes.selectorRepeater.itemAt(i).height===tree.height),
+                    "Tree and all navigation buttons share equal height");
+                root.check(!!role&&role.text==="GENERAL // ASSISTANT"&&role.height===12
+                    &&role.y>=glyph.height&&role.width*role.transform[0].xScale<=role.availableWidth+0.01,
+                    "complete role fits one line under artwork");
                 const asset=tree.open||tree.pressed?"cherry-open-magenta.svg":tree.hovered?"cherry-hover-orange.svg":"cherry-outline.svg";
                 root.check(String(glyph.source).endsWith("/"+asset),"Tree state SVG "+String(glyph.source));
             }

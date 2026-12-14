@@ -41,13 +41,21 @@ assert bridge.count('observeNative("HOST_FROZEN")')==1
 assert bridge.count('observeNative("HOST_EXIT")')==1
 assert bridge.count('observeNative("RECOVERY_REVIEW")')==1
 assert "TaskFileViewNativeEvidenceM11i" not in (ROOT/"shell.qml").read_text()
+# 0216f559d: the M11m JSON-gate bridge is itself an isolated native test
+# harness ("never mount this in shell.qml or TASKS") that reuses the M11i
+# recorder; test_task_json_gate_transport_m11m.py requires that import.
+# It may import M11i only while no production file mounts it.
+M11M_BRIDGE=ROOT/"services/projects/TaskJsonGateHostBridgeM11m.qml"
+assert "isolated native test" in M11M_BRIDGE.read_text().lower()
+assert "TaskJsonGateHostBridgeM11m" not in (ROOT/"shell.qml").read_text()
 for parent in ("widgets","modules","services"):
     for filename in (ROOT/parent).rglob("*.qml"):
-        if filename==BRIDGE:
+        if filename in (BRIDGE, M11M_BRIDGE):
             continue
         text=filename.read_text()
         assert "TaskFileViewNativeEvidenceM11i" not in text,filename
         assert "TaskFileViewHostHarnessM11g" not in text,filename
+        assert "TaskJsonGateHostBridgeM11m" not in text,filename
 
 assert 'bridge.nativeSummary.label' in panel
 assert 'bridge.nativeSummary.saveChains' in panel

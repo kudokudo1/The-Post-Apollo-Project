@@ -101,7 +101,8 @@ def activation_identity(generation,release_digest):
     return record,anchor
 
 def main():
-    require((len(sys.argv)==3 and sys.argv[1]=="--serve")
+    require((len(sys.argv)==2 and sys.argv[1]=="--inspect")
+            or (len(sys.argv)==3 and sys.argv[1]=="--serve")
             or (len(sys.argv)==4 and sys.argv[1]=="--prepare-offline"),"EXPLICIT_ACTION_REQUIRED")
     generation,release_digest=release_identity()
     # Trusted system interpreter and node. No user PATH, NODE_OPTIONS,
@@ -121,14 +122,17 @@ def main():
         print(json.dumps(result,sort_keys=True),flush=True)
         return
     record,anchor=activation_identity(generation,release_digest)
-    review=json.loads(sys.argv[2],object_pairs_hook=unique)
     from datetime import date
-    from task_records.production_session import ProductionSession
+    from task_records.production_session import ProductionSession,inspect_session
     from task_records.transport import packet,serve
     def recheck():
         require(object_at(POLICY)[1]==release_digest,"RELEASE_REVOKED")
         now,actual=activation_identity(generation,release_digest)
         require(actual==anchor and now==record,"ACTIVATION_REVOKED")
+    if sys.argv[1]=="--inspect":
+        print(json.dumps(inspect_session(record,recheck,anchor),sort_keys=True),flush=True)
+        return
+    review=json.loads(sys.argv[2],object_pairs_hook=unique)
     with ProductionSession(record,review,recheck,anchor) as owned:
         before=owned.baseline(owned.last["revision"],owned.last["digest"])
         day=date.today().isoformat()

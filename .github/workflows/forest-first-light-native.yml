@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       reviewed_sha:
-        description: Exact independently reviewed integrated commit SHA
+        description: Exact SHA of selected forest/first-light-reviewed/<sha> branch
         required: true
         type: string
       disposition:
@@ -17,10 +17,24 @@ concurrency:
   cancel-in-progress: false
 jobs:
   original-public-trial:
-    if: github.repository == 'kudokudo1/The-Post-Apollo-Project' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.actor == 'kudokudo1' && github.triggering_actor == github.actor && inputs.reviewed_sha == github.sha && inputs.disposition == 'ONE_FIXED_PUBLIC_NATIVE_FIRST_LIGHT'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # Report bad launch inputs before checkout or any privileged action.
+      - name: Validate original reviewed snapshot and operator disposition
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          DISPOSITION: ${{ inputs.disposition }}
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          refuse() { echo "FIRST_LIGHT_DIAG FAIL $1"; exit 2; }
+          [[ "$GITHUB_REPOSITORY" == "kudokudo1/The-Post-Apollo-Project" && "$PRIVATE_REPOSITORY" == "false" ]] || refuse R24_DISPATCH_REPOSITORY
+          [[ "$GITHUB_ACTOR" == "kudokudo1" && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_ACTOR" ]] || refuse R24_DISPATCH_IDENTITY
+          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || refuse R24_DISPATCH_ORIGINAL
+          [[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$REVIEWED_SHA" ]] || refuse R24_DISPATCH_SHA
+          [[ "$GITHUB_REF" == "refs/heads/forest/first-light-reviewed/$REVIEWED_SHA" ]] || refuse R24_DISPATCH_REF
+          [[ "$DISPOSITION" == "ONE_FIXED_PUBLIC_NATIVE_FIRST_LIGHT" ]] || refuse R24_DISPATCH_DISPOSITION
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}

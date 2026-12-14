@@ -51,11 +51,11 @@
   ],
   "hostBindings": {
     "widgets/TasksW.qml": {
-      "store": "todoStore: ApolloHubTodoStore",
+      "store": "todoStore: ApolloHubTodoStore.consumerStore",
       "snapshot": "todoSnapshot: ApolloHubTodoStore.snapshot"
     },
     "widgets/ApolloHubW.qml": {
-      "store": "todoStore: ApolloHubTodoStore",
+      "store": "todoStore: ApolloHubTodoStore.consumerStore",
       "snapshot": "todoSnapshot: ApolloHubTodoStore.snapshot"
     },
     "widgets/hub/ApolloHubTile.qml": {

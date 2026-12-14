@@ -198,6 +198,8 @@ Scope {
             } else publishFolders()
         } catch(e){fail("INVALID_REPLY")}
     }
+    // Reload is not a legacy fallback. A lost session requires review.
+    function reloadFromDisk(){return false}
     function addTask(title){return send("HUB","addTask",{title:title})}
     function renameTask(id,title){return send("HUB","renameTask",{id:id,title:title})}
     function setTaskDone(id,done){return send("HUB","setTaskDone",{id:id,done:done})}

@@ -45,6 +45,30 @@ class RootTests(unittest.TestCase):
                 for directory, dirs, files in os.walk(base):
                     os.chmod(directory, 0o700)
 
+    def test_fedora_profile_never_autoselects_or_accepts_another_release(self):
+        from types import SimpleNamespace
+        with patch.object(r.sys, "platform", "linux"), patch.object(
+                r.sys, "version_info", (3, 14, 10)), patch.object(
+                r.os, "uname", return_value=SimpleNamespace(machine="x86_64")), patch.object(
+                r.platform, "freedesktop_os_release",
+                return_value={"ID":"fedora", "VERSION_ID":"44"}), patch.object(
+                r, "_prepare_root", return_value="fixture") as build:
+            self.assertEqual(r.prepare_fedora_payload_root(Path("/fixture")), "fixture")
+            build.assert_called_once_with(Path("/fixture"),
+                library_tree=r.FEDORA_LIBRARY_TREE, python_tree=r.FEDORA_PYTHON_TREE,
+                libraries=r.FEDORA_LIBRARIES, fedora=True)
+            build.reset_mock()
+            r.prepare_payload_root(Path("/fixture"))
+            build.assert_called_once_with(Path("/fixture"),
+                library_tree=r.LIBRARY_TREE, python_tree=r.PYTHON_TREE,
+                libraries=r.LIBRARIES, fedora=False)
+            build.reset_mock()
+            with patch.object(r.platform, "freedesktop_os_release",
+                              return_value={"ID":"fedora", "VERSION_ID":"45"}):
+                with self.assertRaisesRegex(ValueError, "R34_FEDORA_RELEASE"):
+                    r.prepare_fedora_payload_root(Path("/fixture"))
+            build.assert_not_called()
+
     def test_stdlib_excludes_local_packages_and_symlink(self):
         with tempfile.TemporaryDirectory() as temp:
             tree = Path(temp)

@@ -1,6 +1,7 @@
 """R19 fixed restricted filesystem for the original hosted payload.
 
-Fresh Ubuntu 24.04 x86-64 host only. No package installation, downloads,
+Fixed Ubuntu 24.04 hosted root and explicit Fedora 44 local candidate.
+No package installation, downloads,
 generic bind list, arbitrary executable or production use. Copy the fixed
 public system runtime into a new root; never expose host /etc, /home, /var,
 /usr/local, /run sockets or cgroup control files to the payload.
@@ -10,6 +11,8 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
+import platform
 
 from first_light_hosted_r15 import require, _identity, HEADLESS_DEVICES
 
@@ -30,6 +33,21 @@ LIBRARIES = (
     # The real-image fixture checks its ELF dependency table; do not require
     # a nonexistent external libmpdec.so.3 or install a substitute.
     "libzstd.so.1", "libpython3.12.so.1.0",
+)
+# Fedora 44 x86-64 Python 3.14 RPM library names, not a generic search
+# or an approved local runtime. In particular Fedora uses external mpdecimal.
+FEDORA_PYTHON_TREE = Path("/usr/lib64/python3.14")
+FEDORA_LIBRARY_TREE = Path("/usr/lib64")
+FEDORA_LIBRARIES = (
+    "ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libpthread.so.0",
+    "libdl.so.2", "librt.so.1", "libutil.so.1", "libresolv.so.2",
+    "libgcc_s.so.1", "libstdc++.so.6", "libgomp.so.1", "libnuma.so.1",
+    "libssl.so.3", "libcrypto.so.3", "libsqlite3.so.0", "libz.so.1",
+    "libbz2.so.1", "liblzma.so.5", "libffi.so.8", "libexpat.so.1",
+    "libreadline.so.8", "libncursesw.so.6", "libtinfo.so.6",
+    "libuuid.so.1", "libgdbm.so.6", "libgdbm_compat.so.4",
+    "libzstd.so.1", "libpython3.14.so.1.0", "libmpdec.so.4",
+    "libpanelw.so.6",
 )
 VIEWS = ("runtime", "models", "source", "scratch")
 MAX_FILE = 64 * 1024 * 1024
@@ -77,9 +95,9 @@ def _public_file(path, allowed_root, budget):
 def _put(root, name, data, *, executable=False):
     # Only the fixed ELF interpreter needs an execute bit in this root.
     # Shared objects and Python source remain nonwritable/nonexecutable.
-    require(type(executable) is bool and (not executable or name ==
-            "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"),
-            "R19_ROOT_EXECUTABLE")
+    require(type(executable) is bool and (not executable or name in (
+            "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+            "usr/lib64/ld-linux-x86-64.so.2")), "R19_ROOT_EXECUTABLE")
     mode = 0o555 if executable else 0o444
     target = root / name
     require(target.is_relative_to(root) and not target.exists(),
@@ -113,7 +131,26 @@ def _stdlib_entries(tree):
 
 
 def prepare_payload_root(base):
-    """Create only the fresh original coordinator-owned root, never adopt one."""
+    """Unchanged hosted root; never auto-select a workstation profile."""
+    return _prepare_root(base, library_tree=LIBRARY_TREE,
+                         python_tree=PYTHON_TREE, libraries=LIBRARIES,
+                         fedora=False)
+
+
+def prepare_fedora_payload_root(base):
+    """Explicit Fedora 44 candidate; no local launch or native authority."""
+    require(sys.platform == "linux" and os.uname().machine == "x86_64"
+            and sys.version_info[:2] == (3, 14), "R34_FEDORA_RUNTIME")
+    release = platform.freedesktop_os_release()
+    require(release.get("ID") == "fedora" and release.get("VERSION_ID") == "44",
+            "R34_FEDORA_RELEASE")
+    return _prepare_root(base, library_tree=FEDORA_LIBRARY_TREE,
+                         python_tree=FEDORA_PYTHON_TREE,
+                         libraries=FEDORA_LIBRARIES, fedora=True)
+
+
+def _prepare_root(base, *, library_tree, python_tree, libraries, fedora):
+    """Fresh original root, fixed internal profiles only."""
     require(os.geteuid() == 0 and isinstance(base, Path), "R19_ROOT_OWNER")
     info = base.stat()
     require(info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o700
@@ -121,19 +158,24 @@ def prepare_payload_root(base):
     root = base / "payload-root"
     root.mkdir(mode=0o700)
     budget = [0, 0]
-    for name in LIBRARIES:
-        path = LIBRARY_TREE / name
-        _put(root, "usr/lib/x86_64-linux-gnu/" + name,
-             _public_file(path, LIBRARY_TREE, budget),
-             executable=name == "ld-linux-x86-64.so.2")
-    for path in _stdlib_entries(PYTHON_TREE):
+    if fedora:
+        require(python_tree.is_dir() and not python_tree.is_symlink(),
+                "R19_SYSTEM_DIRECTORY")
+    for name in libraries:
+        path = library_tree / name
         _put(root, str(path.relative_to("/")),
-             _public_file(path, PYTHON_TREE, budget))
+             _public_file(path, library_tree, budget),
+             executable=name == "ld-linux-x86-64.so.2")
+    for path in _stdlib_entries(python_tree):
+        _put(root, str(path.relative_to("/")),
+             _public_file(path, python_tree, budget))
     # Recreate only the standard loader aliases; never copy host /etc.
+    (root / "usr/lib").mkdir(mode=0o755, exist_ok=True)
     (root / "lib").symlink_to("usr/lib")
-    (root / "usr/lib64").mkdir(mode=0o755)
-    (root / "usr/lib64/ld-linux-x86-64.so.2").symlink_to(
-        "../lib/x86_64-linux-gnu/ld-linux-x86-64.so.2")
+    if not fedora:
+        (root / "usr/lib64").mkdir(mode=0o755)
+        (root / "usr/lib64/ld-linux-x86-64.so.2").symlink_to(
+            "../lib/x86_64-linux-gnu/ld-linux-x86-64.so.2")
     (root / "lib64").symlink_to("usr/lib64")
     for name in ("proc", "dev", "etc", "tmp", "sys", "run/forest-first-light",
                  "var", "home", "usr/bin", *("run/forest-first-light/" + v for v in VIEWS)):

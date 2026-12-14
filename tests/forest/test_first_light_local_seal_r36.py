@@ -108,7 +108,9 @@ class LocalSealTests(unittest.TestCase):
             self.assertEqual((layout/"models").joinpath(*r33.MANIFEST_PARTS).read_bytes(),self.raw)
             self.assertEqual((self.base/"payload-root/lib64").readlink(),Path("usr/lib64"))
             self.assertFalse((self.base/"payload-root/etc/shadow").exists())
-            result.verify_result_fd(inputs.result_fd,fresh=True)
+            result.verify_local_result_fd(inputs.result_fd,fresh=True)
+            with self.assertRaisesRegex(hosted.HostedHold,"R23_RESULT_HANDLE"):
+                result.verify_result_fd(inputs.result_fd,fresh=True)
             for fd in (inputs.runtime_fd,inputs.models_fd,inputs.source_fd,inputs.root_fd):
                 self.assertEqual(os.fstat(fd).st_uid,0)
                 self.assertFalse(os.get_inheritable(fd))

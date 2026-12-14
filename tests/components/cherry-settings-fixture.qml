@@ -248,10 +248,18 @@ ShellRoot {
             const voice=settings.captureVoiceEngine();
             root.check(!!voice&&!settings.requestVoiceEngine(voice,"espeak")
                 &&!settings.requestVoiceEngine(voice,"unknown"),"only explicit different engine");
-            const toggle=root.findItem(compact,"cherryVoiceEngineToggle");
-            root.check(!!toggle&&toggle.visible&&toggle.label==="ESPEAK NG"&&toggle.available,"chat engine toggle");
-            if(toggle){toggle.pressStateChanged(true);toggle.leftClicked(null);}
-            root.check(root.voiceSelections===1&&toggle.label==="PIPER // FORTUNE"
+            const picker=root.findItem(compact,"cherryVoicePickerButton");
+            const voiceMenu=root.findItem(compact,"cherryVoiceMenu");
+            const piper=root.findItem(compact,"cherryVoiceEnginePiper");
+            const espeak=root.findItem(compact,"cherryVoiceEngineEspeak");
+            root.check(!!picker&&picker.visible&&!!voiceMenu&&!voiceMenu.visible&&root.voiceSelections===0,"voice menu initially closed");
+            picker.leftClicked(null);
+            root.check(compact.voicePopupOpen&&voiceMenu.visible&&compact.preferenceScope==="VOICE"
+                &&!!piper&&piper.available&&!!espeak&&espeak.selected&&root.voiceSelections===0,
+                "explicit independent voice menu; opening does not switch engine");
+            piper.pressStateChanged(true);
+            piper.leftClicked(null);
+            root.check(root.voiceSelections===1&&piper.selected&&!piper.available&&espeak.available
                 &&!settings.requestVoiceEngine(voice,"espeak"),"owner acknowledgement and stale observation");
             const captured=settings.captureVoiceEngine();
             root.voiceAllowed=false;
@@ -260,10 +268,18 @@ ShellRoot {
             root.voiceObservation=Object.freeze({engine:"piper",selectable:false});
             root.check(settings.voiceEngineKnown&&!settings.voiceEngineReady&&!settings.captureVoiceEngine(),"busy locked");
             root.voiceObservation=Object.freeze({engine:"piper",selectable:true});
+            espeak.pressStateChanged(true);
+            picker.leftClicked(null);
+            picker.leftClicked(null);
+            espeak.leftClicked(null);
+            root.check(root.voiceSelections===1,"old menu gesture cannot switch engine after reopening");
             const priorVoice=settings.captureVoiceEngine();
-            root.check(compact.selectSurface("VOICE")&&toggle.visible&&toggle.label==="PIPER // FORTUNE"
-                &&!settings.requestVoiceEngine(priorVoice,"espeak"),"same engine shown in VOICE; stale CHAT gesture refused");
-            root.check(settings.requestVoiceEngine(settings.captureVoiceEngine(),"espeak")&&root.voiceSelections===2,"VOICE selects same owner");
+            root.check(compact.selectSurface("VOICE")&&!compact.voicePopupOpen&&picker.visible
+                &&!settings.requestVoiceEngine(priorVoice,"espeak"),"surface change closes menu and retires prior gesture");
+            picker.leftClicked(null);
+            root.check(voiceMenu.visible&&piper.selected&&espeak.available,"same voice owner shown in VOICE");
+            espeak.pressStateChanged(true);espeak.leftClicked(null);
+            root.check(root.voiceSelections===2&&espeak.selected,"VOICE selects same owner");
             root.check(compact.selectSurface("CHAT")&&compact.setModelPopup(true),"model popup remains independent");
             root.supplyMounted(trees);
             const mounted=settings.capture();

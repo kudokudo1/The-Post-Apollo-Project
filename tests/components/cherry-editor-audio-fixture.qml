@@ -237,6 +237,22 @@ ShellRoot {
                 talk.pressStateChanged(true);
                 talk.leftClicked(null);
                 check(!input.busy&&!audioCoordinator.occupied,"held waveform cannot dispatch");
+                const replySpeaker=findNamed(cherry,"cherrySpeakReply");
+                const stopAudio=findNamed(cherry,"cherryComposerStopAudio");
+                const readerActions=findNamed(cherry,"cherryReaderActionFlow");
+                const paperclipControl=findNamed(cherry,"promptAttachmentPicker");
+                const previewControl=findNamed(cherry,"cherryPublicPreviewButton");
+                check(!!replySpeaker&&replySpeaker.visible&&!replySpeaker.available
+                    &&replySpeaker.parent===heading.parent&&replySpeaker.x+replySpeaker.width<=previewControl.x
+                    &&heading.x+heading.width<=replySpeaker.x
+                    &&!!stopAudio&&stopAudio.visible&&!stopAudio.available
+                    &&stopAudio.parent===promptField&&stopAudio.height>0
+                    &&stopAudio.y+stopAudio.height<=paperclipControl.y
+                    &&!!readerActions&&!readerActions.visible,
+                    "CHAT has independent header speaker, composer audio stop and no bottom action row");
+                stopAudio.pressStateChanged(true);stopAudio.leftClicked(null);
+                replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
+                check(!input.busy&&!player.busy&&!audioCoordinator.occupied,"held playback controls cannot dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");
                 check(!!heldMic && !heldMic.backendReady && !heldMic.available,
                     "shared microphone is held by default");
@@ -368,6 +384,13 @@ ShellRoot {
                 check(!audioCoordinator.occupied,"manual lease retired");
                 const replyCapture=cherry.captureInput(0,0);
                 cherry.committedReplyRef=fixtureReply;
+                check(replySpeaker.available&&stopAudio.available,"existing exact reply and stop grants exposed");
+                replySpeaker.pressStateChanged(true);
+                cherry.committedReplyRef=Object.freeze({id:"replacement"});
+                mount.lastAccepted=false;
+                replySpeaker.leftClicked(null);
+                check(!mount.lastAccepted&&!player.busy,"stale committed reply gesture refused");
+                cherry.committedReplyRef=fixtureReply;
                 check(!cherry.request("SPEAK_REPLY",leaseA,"CHAT"),"generic draft speech refused");
                 check(!cherry.requestReply(replyCapture,Object.freeze({id:"synthetic-held-reply"})),"copied ref refused");
                 mount.lastAccepted=false;
@@ -400,9 +423,18 @@ ShellRoot {
                     && !player.busy && !audioCoordinator.occupied,"acquisition boundary rechecks recipient");
                 audioCoordinator.occupiedChanged.disconnect(revokeDuringAcquire);
                 ownerPermitsAudio=true;
-                check(cherry.requestReply(replyCapture,fixtureReply) && mount.lastAccepted
-                    && player.lastRead==="exact synthetic reply" && sends===0,"dedicated exact reply, synthetic resolver only");
-                gesture("STOP_AUDIO"); player.retire();
+                mount.lastAccepted=false;
+                replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
+                check(mount.lastAccepted&&player.lastRead==="exact synthetic reply"&&sends===0,
+                    "actual speaker reads only exact committed reply");
+                stopAudio.pressStateChanged(true);
+                cherry.edit("stale audio stop press");
+                mount.lastAccepted=false;
+                stopAudio.leftClicked(null);
+                check(!mount.lastAccepted&&player.busy,"stale audio stop cannot retire playback");
+                stopAudio.pressStateChanged(true);stopAudio.leftClicked(null);
+                check(mount.lastAccepted&&stops===0&&sends===0,"actual audio stop never stops model generation");
+                player.retire();
                 check(!audioCoordinator.occupied,"reply audio retired");
                 cherry.committedReplyRef=null; replyAuthorized=false;
                 check(cherry.selectSurface("VOICE") && !audioCoordinator.occupied,"surface retires idle manual lease");

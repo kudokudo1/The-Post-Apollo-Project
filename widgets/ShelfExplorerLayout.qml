@@ -166,6 +166,7 @@ Item {
                         currentIndex: root.selectedIndex
                         interactive: true
                         delegate: ActionButton {
+                            id: entryButton
                             required property int index
                             required property var modelData
                             width: Math.max(0, files.cellWidth - 3)
@@ -185,7 +186,7 @@ Item {
                                 width: root.gridMode ? parent.width : 22
                                 height: root.gridMode ? 38 : parent.height
                                 text: modelData.glyph
-                                color: parent.parent ? modelData.tone : Colors.white
+                                color: entryButton.pressed ? Colors.black : modelData.tone
                                 font.pixelSize: root.gridMode ? 28 : 16
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter

@@ -67,6 +67,7 @@ SurfaceFrame 1.0 SurfaceFrame.qml
 SectionFrame 1.0 SectionFrame.qml
 WindowPanelFrame 1.0 WindowPanelFrame.qml
 ForestWorkspaceFrame 1.0 ForestWorkspaceFrame.qml
+ForestWorkspaceFooter 1.0 ForestWorkspaceFooter.qml
 internal WidgetChrome WidgetChrome.qml
 RelationshipFocusBroker 1.0 RelationshipFocusBroker.qml
 KeyboardOwnershipCoordinator 1.0 KeyboardOwnershipCoordinator.qml

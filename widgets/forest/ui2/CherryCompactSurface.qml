@@ -462,6 +462,7 @@ Item {
             Item { Layout.fillHeight:true }
             ForestWidgets.ForestNavigationRail {
                 objectName:"cherryBottomSettingsRail"
+                Layout.alignment:Qt.AlignBottom
                 Layout.fillWidth:true
                 Layout.preferredHeight:implicitHeight
                 compactModeHeight:identityAndModes.navigationButtonHeight
@@ -488,17 +489,15 @@ Item {
                 objectName:"cherryMiddleStatus"
                 anchors.fill:parent
                 leftDivider:true
-                footerComponent: Component {
-                    Shared.ActionButton {
-                        objectName:"cherryNewChat"
-                        implicitHeight:26
-                        label:"NEW CHAT"
-                        accentColor:Shared.Colors.green
-                        available:root.newChatAvailable
-                        property var captured:null
-                        onPressStateChanged:p=>{if(p)captured=root.captureActiveChat("NEW","",-1);}
-                        onLeftClicked:{if(captured)root.performActiveChat(captured);captured=null;}
-                    }
+                newChatShown:true
+                newChatObjectName:"cherryNewChat"
+                newChatAvailable:root.newChatAvailable
+                property var capturedNewChat:null
+                onNewChatPressed:capturedNewChat=root.captureActiveChat("NEW","",-1)
+                onNewChatRequested:{
+                    const c=capturedNewChat;
+                    capturedNewChat=null;
+                    if(c)root.performActiveChat(c);
                 }
                 treeKey:root.activeTreeKey
                 treeName:"CHERRY"
@@ -715,6 +714,15 @@ Item {
                 elide:Text.ElideRight
                 wrapMode:root.localTransportVisible?Text.NoWrap:Text.WordWrap
             }
+            // Keep auxiliary CHAT content above the fixed bottom composer.
+            // The same objects move to the legacy post-composer VOICE slot,
+            // preserving drafts, review custody and attachment handlers.
+            ColumnLayout {
+                id:chatComposerSupplement
+                Layout.fillWidth:true
+                spacing:contentColumn.spacing
+                visible:root.surface==="CHAT"
+            }
             Shared.PromptComposerRow {
                 id:composerRow
                 objectName:"cherryComposerRow"
@@ -893,8 +901,15 @@ Item {
                 sourceComponent:root.localTransportComponent
                 onLoaded:item.compactView=root
             }
+            ColumnLayout {
+                id:voiceComposerSupplement
+                Layout.fillWidth:true
+                spacing:contentColumn.spacing
+                visible:root.surface!=="CHAT"
+            }
             CherryTranscriptReview {
                 id:reviewPanel
+                parent:root.surface==="CHAT"?chatComposerSupplement:voiceComposerSupplement
                 Layout.fillWidth:true
                 Layout.preferredHeight:implicitHeight
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
@@ -908,6 +923,7 @@ Item {
                 inserter:root.transcriptInserter
             }
             Shared.GohuText {
+                parent:root.surface==="CHAT"?chatComposerSupplement:voiceComposerSupplement
                 Layout.fillWidth:true
                 visible:root.inputNotice!==""
                 text:root.inputNotice
@@ -915,6 +931,7 @@ Item {
                 wrapMode:Text.WordWrap
             }
             Shared.PromptAttachmentList {
+                parent:root.surface==="CHAT"?chatComposerSupplement:voiceComposerSupplement
                 objectName:"cherryComposerAttachments"
                 Layout.fillWidth:true
                 rows:root.visibleAttachments

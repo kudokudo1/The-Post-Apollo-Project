@@ -28,7 +28,24 @@ Rectangle {
     // ForestW already supplies the left divider on its Tree pane.
     // Standalone mounts can request that exact divider here instead.
     property bool leftDivider: false
-    property Component footerComponent: null
+    property bool newChatShown: false
+    property bool newChatAvailable: false
+    property string newChatObjectName: "forestNewChat"
+    signal newChatPressed()
+    signal newChatRequested()
+    property Component footerComponent: newChatShown ? sharedNewChat : null
+    Component {
+        id: sharedNewChat
+        ActionButton {
+            objectName: chatListRoot.newChatObjectName
+            implicitHeight: 26
+            label: "NEW CHAT"
+            accentColor: Colors.green
+            available: chatListRoot.newChatAvailable
+            onPressStateChanged: pressed => { if (pressed) chatListRoot.newChatPressed(); }
+            onLeftClicked: chatListRoot.newChatRequested()
+        }
+    }
     signal sessionRequested(string sessionId, double revision)
     readonly property var matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
     function requestSession(id,revision) {
@@ -233,6 +250,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: active ? VisualLanguage.forestComposerBottomGap : 0
         anchors.leftMargin: 6
         anchors.rightMargin: 6
         active: chatListRoot.footerComponent !== null

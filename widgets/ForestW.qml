@@ -820,6 +820,10 @@ PanelWindow {
         // NeonScrollBar family and stays empty until a trusted session host.
         ForestChatList {
             id: activeChatRail
+            objectName: "forestActiveChatRail"
+            newChatShown: true
+            // No trusted session creation owner in this mount yet.
+            newChatAvailable: false
             anchors.left: treePane.right
             anchors.top: header.bottom
             anchors.bottom: footer.top

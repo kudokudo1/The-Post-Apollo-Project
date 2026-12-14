@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150">
+  <!-- Operator-approved Shelf S.47: transparent, canonical Post Apollo palette. -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="butt">
+    <g stroke="#5B5FD4" stroke-width="1.5">
+      <path d="M25 35V119M110 35V119"/>
+      <path d="M30 119V128H36V119M104 119V128H110V119M45 119V122H51V119M130 106V115H124V109.9"/>
+      <path d="M25 30L45 17H130L110 30Z M130 17V106 M25 30V35M110 30V35"/>
+      <path d="M25 74V79H110V74M25 114V119H110L130 106V101"/>
+      <path d="M25.75 35H109.25M25.75 74H109.25M25.75 114H109.25"/>
+    </g>
+    <g fill="#DCF3FA" stroke="none">
+      <path d="M44.25 35.75H45.75V41H44.25Z M44.25 79.75H45.75V82.65H44.70L44.25 82.9425Z"/>
+      <path d="M25.75 72.617L33 67.904V69.694L25.75 74.407Z M25.75 112.617L33 107.904V109.694L25.75 114.407Z"/>
+      <path d="M67 60.25H67.93L68.24 61.75H67Z M84.6 60.25H86V61.75H84.9Z M107 60.25H109.25V61.75H107Z M70 100.25H73.9V101.75H70Z M106 100.25H109.25V101.75H106Z"/>
+    </g>
+    <g stroke="#5B5FD4" stroke-width="1.5">
+      <path d="M25 70V74H28M25 110V114H28"/>
+    </g>
+    <g stroke="#ED981A" stroke-width="1.5">
+      <path d="M35 70V46H44V70Z M35 46L40 42.75H49L44 46M44 70L49 66.75V42.75M37.5 50H41.5M37.5 65H41.5"/>
+      <path d="M88 55H101V70H88Z M88 55L92 52.4H105L101 55M101 70L105 67.4V52.4M88 60H101L105 57.4M92 64H97"/>
+    </g>
+    <g stroke="#55CFCA" stroke-width="1.5">
+      <path d="M51 70V41H61V70Z M51 41L55 38.4H65L61 41M61 70L65 67.4V38.4M53.5 45H58.5M54.5 61H57.5M53.5 65H58.5"/>
+    </g>
+    <g stroke="#C74EC7" stroke-width="1.5">
+      <path d="M72 70L67 46L75 44.4L80 70Z M67 46L71 43.4L79 41.8L75 44.4M79 41.8L84 67.4L80 70M70.8 49.92L74 49.28"/>
+    </g>
+    <g stroke="#C74EC7" stroke-width="1.6" transform="translate(2 0.65)">
+      <path d="M33 90L43 83.5H66L56 90Z M33 90V111H56V90M56 111L66 104.5V83.5M33 96H56L66 89.5M40 101H49"/>
+    </g>
+    <g stroke="#55CFCA" stroke-width="1.6" transform="translate(2 -1.3)">
+      <path d="M74 97L81 92.45H102L95 97Z M74 97V111H95V97M95 111L102 106.45V92.45M74 100.5H95L102 95.95M81 104H88"/>
+    </g>
+    <g stroke="#DCF3FA" stroke-width="1.6" stroke-linecap="round">
+      <path d="M14 37Q16 45 24 47Q16 49 14 57Q12 49 4 47Q12 45 14 37Z"/>
+      <path d="M143 72Q145 79 152 81Q145 83 143 90Q141 83 134 81Q141 79 143 72Z"/>
+      <path d="M140 29V37M136 33H144"/>
+    </g>
+  </g>
+</svg>

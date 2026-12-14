@@ -13,6 +13,8 @@ Scope {
     id: root
     readonly property alias legacyDraftEditor: scroll.editor
     property alias screen: dockWindow.screen
+    // Host-controlled spacing keeps the standalone Cherry default intact.
+    property int dockRightMargin: 73
     property bool menuOpen: false
     // Held desktop presentation only. Explicit preview selection, never startup.
     property bool heldCompactPreview: false
@@ -726,7 +728,7 @@ Scope {
         id: dockWindow
         objectName: "hyperVoiceWindow"
         anchors { bottom: true; right: true }
-        margins { bottom: 10; right: 73 }
+        margins { bottom: 10; right: root.dockRightMargin }
         implicitWidth: 70
         implicitHeight: 70
         color: "transparent"

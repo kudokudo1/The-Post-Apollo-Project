@@ -38,10 +38,19 @@ class PhoneCallActionColorTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertEqual(action_accent(self.phone, label), "green")
 
+    def test_facetime_actions_open_the_reviewed_handoff(self):
+        self.assertNotIn('label: "FACETIME"', self.contact)
+        self.assertIn('onTriggered: detail.openFaceTimeMode("audio")', self.contact)
+        self.assertIn('onTriggered: detail.openFaceTimeMode("video")', self.contact)
+        self.assertIn("PhoneFaceTimeHandoff {", self.contact)
+
     def test_non_call_semantics_unchanged(self):
         for source, label, expected in (
             (self.contact, "MESSAGE", "cyan"),
-            (self.contact, "FACETIME", "orange"),
+            # 400a31ded split the inert FACETIME action into FT AUDIO and
+            # FT VIDEO, which open the reviewed handoff panel.
+            (self.contact, "FT AUDIO", "cyan"),
+            (self.contact, "FT VIDEO", "orange"),
             (self.contact, "EMAIL", "magenta"),
             (self.phone, "DECLINE", "red"),
             (self.phone, "HANG UP", "red"),

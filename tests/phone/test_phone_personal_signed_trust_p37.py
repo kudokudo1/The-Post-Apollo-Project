@@ -133,7 +133,11 @@ class SignedTrustP37Tests(unittest.TestCase):
         self.denied(host_public_key=b"x" * 32)
         self.denied(host_signature=b"short")
         self.denied(consent_signature=b"short")
-        self.denied(host_signature=sig[:-1] + b"\x00")
+        # Flip a bit so the signature always changes. Overwriting the last
+        # byte with 0x00 left it unchanged whenever the fresh Ed25519
+        # signature already ended in 0x00 (1 run in 256), a flaky pass.
+        self.denied(host_signature=sig[:-1] + bytes([sig[-1] ^ 0x01]))
+        self.denied(host_signature=bytes([sig[0] ^ 0x80]) + sig[1:])
 
     def test_changed_signature_domain_and_unsigned_payload_denied(self):
         hf, hs = signed(self.host_key, trust.HOST_DOMAIN, self.host)

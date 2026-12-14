@@ -6,11 +6,13 @@ Spirit/Heart pre-progression verification. The outer watchdog owns scope
 retirement; this module owns only its direct provider and local B3 result.
 """
 from contextlib import contextmanager
+from dataclasses import dataclass
 import http.client
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import stat
@@ -19,7 +21,11 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
-from first_light_trial_host import HostedOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT
+from first_light_trial_host import (
+    HostedOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT,
+    CHERRY_DESKTOP_PROFILE,
+)
+from first_light_local_artifact_r33 import MANIFEST_PARTS, MAX_MODEL_BYTES
 from first_light_materialize_r12 import BINARY_SHA, RUNNER_MEMBER
 from first_light_stage1 import MANIFEST_SHA, MANIFEST_LIMIT, CHUNK
 
@@ -41,6 +47,32 @@ class ProviderHold(ValueError):
 def require(ok, reason):
     if not ok:
         raise ProviderHold(reason)
+
+
+@dataclass(frozen=True, slots=True)
+class LocalProviderPin:
+    """Selected installed artifact evidence supplied by the local supervisor.
+
+    Neither this data nor a matching provider response is an admission.
+    The local supervisor must retain and authenticate the exact input
+    handles, original request, resource scope and recipient independently.
+    """
+    manifest_digest: str
+    model_size: int
+
+    def __post_init__(self):
+        require(type(self.manifest_digest) is str
+                and re.fullmatch(r"[0-9a-f]{64}", self.manifest_digest)
+                and type(self.model_size) is int
+                and 0 < self.model_size <= MAX_MODEL_BYTES, "R37_LOCAL_PIN")
+
+
+def _profile(local_pin):
+    if local_pin is None:
+        return MODEL, MANIFEST, MANIFEST_SHA, 2048
+    require(type(local_pin) is LocalProviderPin, "R37_LOCAL_PIN")
+    return (CHERRY_DESKTOP_PROFILE.model, MODELS.joinpath(*MANIFEST_PARTS),
+            local_pin.manifest_digest, CHERRY_DESKTOP_PROFILE.num_ctx)
 
 
 def remaining(deadline):
@@ -71,14 +103,15 @@ def _hash_file(path, expected, cap, deadline):
         os.close(fd)
 
 
-def _environment():
+def _environment(*, local_pin=None):
     # Runtime settings are requests, not proof of effective placement.
     # Independent device/network prevention remains mandatory.
+    _, _, _, context = _profile(local_pin)
     return {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
             "HOME": str(SCRATCH), "TMPDIR": str(SCRATCH),
             "OLLAMA_HOST": "127.0.0.1:11434", "OLLAMA_MODELS": str(MODELS),
             "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_MAX_LOADED_MODELS": "1",
-            "OLLAMA_KEEP_ALIVE": "0", "OLLAMA_CONTEXT_LENGTH": "2048",
+            "OLLAMA_KEEP_ALIVE": "0", "OLLAMA_CONTEXT_LENGTH": str(context),
             "OLLAMA_NOPRUNE": "true", "OLLAMA_NO_CLOUD": "1"}
 
 
@@ -101,14 +134,20 @@ def _metadata(path, deadline):
         conn.close()
 
 
-def _check_metadata(version, tags):
+def _check_metadata(version, tags, *, local_pin=None):
+    model, _, digest, _ = _profile(local_pin)
     require(type(version) is dict and version.get("version") == VERSION,
             "R14_PROVIDER_VERSION")
     models = tags.get("models") if type(tags) is dict else None
     require(type(models) is list and len(models) == 1
-            and type(models[0]) is dict and models[0].get("name") == MODEL
-            and models[0].get("digest") in (MANIFEST_SHA, "sha256:" + MANIFEST_SHA),
+            and type(models[0]) is dict and models[0].get("name") == model
+            and models[0].get("digest") in (digest, "sha256:" + digest),
             "R14_PROVIDER_MODEL")
+    if local_pin is not None:
+        require(models[0].get("model", model) == model
+                and type(models[0].get("size")) is int
+                and models[0]["size"] == local_pin.model_size,
+                "R14_PROVIDER_MODEL")
 
 
 def _check_no_listener(deadline):
@@ -123,7 +162,7 @@ def _check_no_listener(deadline):
         raise ProviderHold("R14_LISTENER_EXISTS")
 
 
-def _await_ready(proc, deadline):
+def _await_ready(proc, deadline, *, local_pin=None):
     # Read-only readiness probes of the original local provider, never
     # retry a POST or restart a process. Refuse a contradictory response.
     while True:
@@ -133,7 +172,7 @@ def _await_ready(proc, deadline):
             break
         except ConnectionRefusedError:
             time.sleep(min(0.05, remaining(deadline)))
-    _check_metadata(version, _metadata("/api/tags", deadline))
+    _check_metadata(version, _metadata("/api/tags", deadline), local_pin=local_pin)
     require(proc.poll() is None, "R14_PROVIDER_EXITED")
 
 
@@ -152,7 +191,8 @@ def _check_runner():
         raise ProviderHold("R14_RUNNER_UNAVAILABLE") from None
 
 
-def _provider_preflight(deadline):
+def _provider_preflight(deadline, *, local_pin=None):
+    _, manifest, digest, _ = _profile(local_pin)
     require(os.getuid() == os.geteuid() != 0 and os.getgid() == os.getegid() != 0
             and not os.getgroups(), "R14_NONROOT_REQUIRED")
     require(os.statvfs(RUNTIME).f_flag & os.ST_RDONLY
@@ -163,7 +203,7 @@ def _provider_preflight(deadline):
             "R14_SCRATCH_NOT_FRESH")
     _check_runner()
     _hash_file(BINARY, BINARY_SHA, 512 * 1024 * 1024, deadline)
-    _hash_file(MANIFEST, MANIFEST_SHA, MANIFEST_LIMIT, deadline)
+    _hash_file(manifest, digest, MANIFEST_LIMIT, deadline)
     _check_no_listener(deadline)
 
 
@@ -174,15 +214,27 @@ def original_provider(*, deadline_ns):
     The caller owns the original operation and independent Spirit
     isolation/admission. No API or environment flag here grants it.
     """
-    _provider_preflight(deadline_ns)
+    with _provider_lifetime(deadline_ns=deadline_ns) as proc:
+        yield proc
+
+
+@contextmanager
+def _provider_lifetime(*, deadline_ns, local_pin=None):
+    """Shared original lifecycle, internal to independently gated payloads.
+
+    Local profile support is not wired to an entry point until the separate
+    local admission is integrated. No shared-service reuse or fallback.
+    """
+    _profile(local_pin)
+    _provider_preflight(deadline_ns, local_pin=local_pin)
     proc = subprocess.Popen([str(BINARY), "serve"], cwd=SCRATCH,
-                            env=_environment(), stdin=subprocess.DEVNULL,
+                            env=_environment(local_pin=local_pin), stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             close_fds=True, shell=False)
     pidfd = None
     try:
         pidfd = os.pidfd_open(proc.pid)
-        _await_ready(proc, deadline_ns)
+        _await_ready(proc, deadline_ns, local_pin=local_pin)
         yield proc
     finally:
         # Original direct child cannot be PID-reused while unreaped.

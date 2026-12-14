@@ -180,6 +180,43 @@ class ProviderTests(unittest.TestCase):
                                   control_fd=fd, original_token="a"*32)
             launch.assert_not_called()
 
+    def test_local_child_refuses_missing_channel_before_provider(self):
+        pin = p.LocalProviderPin("f"*64,6146493931)
+        with patch.object(p,"_provider_lifetime") as launch:
+            with self.assertRaisesRegex(p.ProviderHold,"NATIVE_ADMISSION_HOLD"):
+                p.run_local_public_turn(deadline_ns=time.monotonic_ns()+10**9,local_pin=pin)
+            launch.assert_not_called()
+
+    def test_local_child_requires_arm_before_provider_and_uses_same_owner(self):
+        import socket
+        pin = p.LocalProviderPin("f"*64,6146493931)
+        deadline = time.monotonic_ns()+10**9
+        for refuse in (True,False):
+            first,second = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+            with first,second,patch.object(p,"LocalOriginalAdmission") as admit,patch.object(
+                p,"RealLocalTrialHost") as factory,patch.object(
+                p,"_provider_lifetime") as launch,patch.object(
+                p,"_consume_turn",return_value=("fixture",None)) as consume:
+                host = factory.return_value
+                host.stage_submission.side_effect = ValueError("ARM refused") if refuse else None
+                kwargs = dict(deadline_ns=deadline,local_pin=pin,
+                              control_fd=first.detach(),original_token="a"*32)
+                if refuse:
+                    with self.assertRaisesRegex(ValueError,"ARM refused"):
+                        p.run_local_public_turn(**kwargs)
+                    launch.assert_not_called()
+                    consume.assert_not_called()
+                else:
+                    self.assertEqual(p.run_local_public_turn(**kwargs),("fixture",None))
+                    launch.assert_called_once_with(deadline_ns=deadline,local_pin=pin)
+                    consume.assert_called_once_with(host,launch.return_value.__enter__.return_value)
+                factory.assert_called_once_with(endpoint=p.ENDPOINT,
+                    owner_lifetime_deadline_ns=deadline,profile=p.CHERRY_DESKTOP_PROFILE,
+                    local_admission=admit.return_value)
+                host.stage_submission.assert_called_once_with("Cherry:Tree",p.PROMPT)
+                host.close.assert_called_once()
+                admit.return_value.close.assert_called_once()
+
     def test_existing_host_receives_same_original_admission_and_deadline(self):
         deadline = time.monotonic_ns()+50*10**9
         admission = MagicMock()

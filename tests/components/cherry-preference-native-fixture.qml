@@ -6,7 +6,8 @@ import "modules" as Modules
 import "widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 
 // Actual Forest owner, existing preference helper, actual compact settings.
-// CI-only disposable storage; no inventory refresh or audio/Runtime host.
+// CI-only disposable storage and deterministic inventory subprocess replies;
+// no network, audio or Runtime host.
 ShellRoot {
     id: fixture
     property bool restoring: Quickshell.env("CHERRY_PREFERENCE_RESTORE")==="1"
@@ -71,7 +72,17 @@ ShellRoot {
                     fixture.check(fixture.spoken()===fixture.restoring,"actual desktop owner reads exact saved preference");
                     compact.allowedActions=[];
                     fixture.check(cherry.releaseHeldPreviewOwner(),"release held conversation before settings");
-                    fixture.check(compact.setModelPopup(true)&&compact.settingsPanel.ready,"actual mounted model popup");
+                    fixture.check(compact.setModelPopup(true)&&!forest.menuOpen&&!forest.modelPopupOpen,"independent mounted model popup");
+                    fixture.phase=11;return;
+                }
+                if(fixture.phase===11){
+                    if(!obs||!compact.settingsPanel.ready)return;
+                    fixture.check(!forest.menuOpen&&!forest.modelPopupOpen
+                        &&obs.inventoryStatus==="REACHABLE"&&obs.models.length===1
+                        &&obs.models[0].name==="fixture:local"
+                        &&compact.settingsPanel.modelNames.length===1
+                        &&compact.settingsPanel.modelNames[0]==="fixture:local",
+                        "first open obtains actual adapter inventory without opening Forest");
                     fixture.check(!compact.inputReady&&compact.allowedActions.length===0,"no conversation or audio grant");
                     if(fixture.restoring){
                         fixture.check(obs.revision===1&&compact.settingsPanel.choice.form==="BIG"
@@ -149,6 +160,10 @@ ShellRoot {
                     if(!compact.settingsPanel.ready)return;
                     fixture.check(forest.cherryPreferenceObservation.revision===0,"no implicit save");
                     fixture.check(compact.setModelPopup(true),"open MODELS for save");
+                    fixture.phase=35;return;
+                }
+                if(fixture.phase===35){
+                    if(!compact.settingsPanel.ready)return;
                     fixture.check(compact.settingsPanel.request(compact.settingsPanel.capture(),"SAVE",null),"explicit save routed");
                     fixture.phase=4;return;
                 }

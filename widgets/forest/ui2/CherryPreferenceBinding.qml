@@ -20,7 +20,8 @@ Scope {
     property string boundScope: ""
     function scopeActions(scope) {
         return scope==="MODELS" ? ["SMALL","BIG","FORM","LOAD","SAVE"]
-            : scope==="COFFEE" ? ["REASONING","SPOKEN_REPLIES"] : [];
+            : scope==="COFFEE" ? ["REASONING","SPOKEN_REPLIES"]
+            : scope==="VOICE" ? ["SPOKEN_REPLIES"] : [];
     }
     property bool initialized: false
     property bool synchronizing: false

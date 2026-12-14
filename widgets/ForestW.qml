@@ -18,6 +18,7 @@ import "forest/ui2/CherryPreferenceAccess.js" as CherryPreferences
 PanelWindow {
     id: root
     property alias forestPromptInput: sendGate.editor
+    readonly property var modelWorkspace: modelPopup
 
     property bool menuOpen: false
     // Explicit separate fixture host construction only; never a trust grant.

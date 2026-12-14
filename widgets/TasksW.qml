@@ -454,7 +454,7 @@ PanelWindow {
                     if (root.menuOpen)
                         tasksFrame.forceActiveFocus();
                 }
-                todoStore: ApolloHubTodoStore
+                todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
                 onTaskSelected: function(taskId) {
                     taskDetails.chooseTask(taskId);
@@ -469,7 +469,7 @@ PanelWindow {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 visible: root.menuOpen && root.activeMode.id === "tasks"
-                todoStore: ApolloHubTodoStore
+                todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
             }
 
@@ -477,7 +477,7 @@ PanelWindow {
             // Keep its draft mounted across mode, size and window changes.
             ApolloHubNotesMini {
                 id: taskNotes
-                todoStore: ApolloHubTodoStore
+                todoStore: ApolloHubTodoStore.consumerStore
                 onOpenImportedTasks: root.selectMainMode(0)
                 fullNotebookMode: true
                 anchors.fill: parent
@@ -504,8 +504,10 @@ PanelWindow {
                 id: taskProjects
                 anchors.fill: parent
                 visible: root.menuOpen && root.activeMode.id === "projects"
-                todoStore: ApolloHubTodoStore
+                todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
+                folderPersistentHost: ApolloHubTodoStore.sqliteSelectedR3p4b
+                    ? ApolloHubTodoStore.consumerStore.folderStoreFor(selectedProjectId) : null
                 onOpenTaskRequested: function(taskId) {
                     root.selectMainMode(0);
                     taskDetails.chooseTask(taskId);
@@ -519,7 +521,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: root.menuOpen && root.activeMode.id === "planner"
                 todoSnapshot: ApolloHubTodoStore.snapshot
-                todoStore: ApolloHubTodoStore
+                todoStore: ApolloHubTodoStore.consumerStore
                 onOpenTaskRequested: function(taskId) {
                     root.selectMainMode(0);
                     taskDetails.chooseTask(taskId);
@@ -541,7 +543,7 @@ PanelWindow {
                     detailsDirty: taskDetails.dirty,
                     entrySavePending: taskEditor.pendingWriteKind !== "",
                     detailsSavePending: taskDetails.pendingWrite,
-                    sourceState: ApolloHubTodoStore.storageState
+                    sourceState: ApolloHubTodoStore.consumerStore.storageState
                 })
                 onOpenGithubProjectsRequested: root.openGithubProjectsRequested()
             }

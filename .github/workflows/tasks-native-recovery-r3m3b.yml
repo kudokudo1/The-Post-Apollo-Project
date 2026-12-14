@@ -4,6 +4,10 @@ on:
     paths:
       - 'TaskSharedNativeRecoverySmokeR3m3b.qml'
       - 'services/projects/TaskSharedNativeBridgeR3p4.qml'
+      - 'services/projects/TaskStorageRouteR3p4b.qml'
+      - 'services/hub/ApolloHubTodoStore.qml'
+      - 'widgets/TasksW.qml'
+      - 'widgets/ApolloHubW.qml'
       - 'services/projects/TaskOwnedProcessCandidateR3p3b.py'
       - 'services/projects/task_records/**'
       - 'tests/tasks/**'
@@ -30,3 +34,4 @@ jobs:
       - run: python3 tests/tasks/test_task_shared_recovery_r3l8.py
       - run: python3 tests/tasks/test_task_history_review_r3m3.py
       - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py
+      - run: python3 tests/tasks/test_task_storage_selection_r3p4b.py

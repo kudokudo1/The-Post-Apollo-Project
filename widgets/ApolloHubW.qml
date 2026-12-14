@@ -1157,7 +1157,7 @@ PanelWindow {
                             }
                             // B7 task data belongs to a separate guarded
                             // singleton; never mix it with hub layout JSON.
-                            todoStore: ApolloHubTodoStore
+                            todoStore: ApolloHubTodoStore.consumerStore
                             todoSnapshot: ApolloHubTodoStore.snapshot
                             onTodoTextFocusChanged: function(focused) {
                                 hub.todoInputFocused = focused;

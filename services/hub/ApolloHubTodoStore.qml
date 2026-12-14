@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "ApolloHubTodoPolicy.js" as TodoPolicy
 import "TaskLocalTicketProducerM12q.js" as TicketProducer
+import "../projects" as Projects
 
 // B7: one local, opt-in checklist store for Hub To-do.
 // This is NOT a Hospital assignment manager, calendar, or AppControl task.
@@ -15,6 +16,20 @@ Scope {
 
     readonly property string storagePath:
         Quickshell.dataDir + "/apollo-hub-todo-v1.json"
+
+    // R3p.4b: one startup consumer selection. Both production settings are
+    // hard-disabled; no fixture bridge, process or activation setting is mounted.
+    // A future separately authorized deployment must supply a verified provider
+    // only after offline writer handoff, never hot-switch an in-flight FileView.
+    readonly property bool sqliteSelectedR3p4b: false
+    readonly property var sqliteProviderR3p4b: null
+    readonly property var consumerStore: storageRoute.activeStore
+    Projects.TaskStorageRouteR3p4b {
+        id: storageRoute
+        sqliteSelected: todo.sqliteSelectedR3p4b
+        legacyStore: todo
+        sqliteStore: todo.sqliteProviderR3p4b
+    }
 
     // M11l: no operator-facing activation exists. Enabling guarded mode
     // without a verified OS host must fail closed, not fall through to JSON.
@@ -74,8 +89,8 @@ Scope {
     property string errorCode: ""
     property var document: TodoPolicy.emptyDocument()
     property var pendingDocument: null
-    readonly property var snapshot:
-        TodoPolicy.view(storageState, document, errorCode)
+    readonly property var snapshot: sqliteSelectedR3p4b
+        ? consumerStore.snapshot : TodoPolicy.view(storageState, document, errorCode)
 
     // Reuses todoFile; no new FileView, daemon, or real-data migration.
     // A caller receives a ticket on admission, never a durable-success bool.
@@ -145,6 +160,8 @@ Scope {
     }
 
     function acceptLoaded(raw) {
+        if (todo.sqliteSelectedR3p4b === true)
+            return;
         if (ticketProducerEnabled && storageState === "saving") {
             ticketReadback(raw);
             return;
@@ -167,6 +184,8 @@ Scope {
     }
 
     function reloadFromDisk() {
+        if (todo.sqliteSelectedR3p4b === true)
+            return false;
         if (storageState === "saving")
             return false;
         storageState = "loading";
@@ -179,6 +198,8 @@ Scope {
         // The single shared write seam remains the only entry point.
         // An unverified guarded-mode request may never use legacy FileView.
         if (guardedWriterEnabled)
+            return false;
+        if (todo.sqliteSelectedR3p4b === true)
             return false;
         if (storageState !== "ready" && storageState !== "empty")
             return false;
@@ -256,7 +277,7 @@ Scope {
 
     FileView {
         id: todoFile
-        path: todo.storagePath
+        path: todo.sqliteSelectedR3p4b ? "" : todo.storagePath
         watchChanges: false
         atomicWrites: true
         blockWrites: false
@@ -264,6 +285,7 @@ Scope {
 
         onLoaded: todo.acceptLoaded(todoFile.text())
         onLoadFailed: function(error) {
+            if (todo.sqliteSelectedR3p4b) return;
             if (todo.ticketProducerEnabled && todo.pendingTicket) {
                 todo.ticketReview("FILE_RELOAD_FAILED");
                 return;
@@ -282,6 +304,7 @@ Scope {
             }
         }
         onSaved: {
+            if (todo.sqliteSelectedR3p4b) return;
             // The real Quickshell callback is observed here, but the sender,
             // saved bytes and cross-process durability are NOT authenticated.
             // This changes no write, reload, callback ordering or ACK logic.
@@ -317,6 +340,7 @@ Scope {
             todo.errorCode = "";
         }
         onSaveFailed: function(error) {
+            if (todo.sqliteSelectedR3p4b) return;
             // Do not leak the native error argument or treat callback as an
             // authenticated source-owner report.
             todo.nativeSaveEventM14a = "FILEVIEW_SAVE_FAILED";

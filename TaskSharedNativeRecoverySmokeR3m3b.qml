@@ -6,6 +6,8 @@ import Quickshell
 import "./tests/tasks/fixtures" as Fixture
 import "./widgets/hub" as Hub
 import "./widgets/tasks" as Tasks
+import "./services/projects" as Projects
+import qs.services.hub as HubServices
 
 ShellRoot {
     id: smoke
@@ -38,6 +40,18 @@ ShellRoot {
             })
         }
     }
+    Projects.TaskStorageRouteR3p4b {
+        id: route
+        sqliteSelected:smoke.ownedMode
+        legacyStore:smoke.ownedMode?null:bridge
+        sqliteStore:smoke.ownedMode?bridge:null
+    }
+    Projects.TaskStorageRouteR3p4b {
+        id: missing
+        sqliteSelected:true
+        legacyStore:bridge
+        sqliteStore:null
+    }
     FloatingWindow {
         visible:bridge.armed
         implicitWidth:smoke.ownedMode?1880:1450;implicitHeight:750
@@ -49,13 +63,13 @@ ShellRoot {
                 fullNotebookMode:true
                 notesStore:smoke.noteSource
                 notesSnapshot:({state:"ready",writable:true,items:[],folders:[],total:1})
-                todoStore:bridge
+                todoStore:route.activeStore
             }
             Hub.ApolloHubTodoMini {
                 id: hub
                 width:360;height:parent.height
-                todoStore:bridge
-                todoSnapshot:bridge.snapshot
+                todoStore:route.activeStore
+                todoSnapshot:route.activeStore.snapshot
             }
             Loader {
                 id:projectsLoader
@@ -64,9 +78,9 @@ ShellRoot {
                 width:active?400:0;height:parent.height
                 sourceComponent:Component {
                     Tasks.TaskProjectsPane {
-                        todoStore:bridge
-                        todoSnapshot:bridge.snapshot
-                        folderPersistentHost:bridge.folderStoreFor(selectedProjectId)
+                        todoStore:route.activeStore
+                        todoSnapshot:route.activeStore.snapshot
+                        folderPersistentHost:route.activeStore.folderStoreFor(selectedProjectId)
                     }
                 }
             }
@@ -107,6 +121,19 @@ ShellRoot {
             if(!bridge.ready)return
             if(smoke.step===0){
                 if(bridge.revision!==smoke.baseRevision+0 || hub.total!==3){smoke.stop("INITIAL");return}
+                const production=HubServices.ApolloHubTodoStore
+                if(production.sqliteSelectedR3p4b || production.sqliteProviderR3p4b!==null
+                    || production.consumerStore!==production || route.activeStore!==bridge){
+                    smoke.stop("PRODUCTION_SELECTION");return
+                }
+                if(missing.activeStore===bridge || missing.activeStore.snapshot.writable
+                    || missing.activeStore.addTask("MUST NOT WRITE")
+                    || missing.activeStore.reloadFromDisk()
+                    || missing.activeStore.importNoteTasks({}).ok
+                    || missing.activeStore.folderStoreFor("p1").admissionReady
+                    || bridge.nextId!==1){
+                    smoke.stop("FALLBACK_ADMITTED");return
+                }
                 notes.openNote({id:"n2"})
                 if(!notes.editorOpen || notes.openedRevision!==1 || notes.draftDirty || !notes.taskTransferReady){
                     smoke.stop("NOTE_NOT_READY");return

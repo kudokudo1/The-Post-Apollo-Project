@@ -22,7 +22,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/forest"))
 from first_light_trial_host import (
-    HostedOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT,
+    HostedOriginalAdmission, LocalOriginalAdmission, RealLocalTrialHost, MODEL, PROMPT,
     CHERRY_DESKTOP_PROFILE,
 )
 from first_light_local_artifact_r33 import MANIFEST_PARTS, MAX_MODEL_BYTES
@@ -273,6 +273,35 @@ def run_public_turn(*, deadline_ns, control_fd=None, original_token=None):
             admission.close()
 
 
+def run_local_public_turn(*, deadline_ns, local_pin, control_fd=None,
+                          original_token=None):
+    """Original local child composition, not a standalone entrypoint.
+
+    The trusted supervisor must have completed independent isolation and
+    resource checks before release and sent a local ARM. Verify that exact
+    ARM before starting even the private provider. The POST still waits for
+    the separate one-use grant; no hosted approval or shared service.
+    """
+    require(type(local_pin) is LocalProviderPin, "R37_LOCAL_PIN")
+    require(type(control_fd) is int and control_fd > 2
+            and type(original_token) is str, "NATIVE_ADMISSION_HOLD")
+    with socket.socket(fileno=control_fd) as control:
+        admission = LocalOriginalAdmission(control=control,
+            original_token=original_token, owner_deadline_ns=deadline_ns)
+        try:
+            host = RealLocalTrialHost(endpoint=ENDPOINT,
+                owner_lifetime_deadline_ns=deadline_ns,
+                profile=CHERRY_DESKTOP_PROFILE, local_admission=admission)
+            try:
+                host.stage_submission(CHERRY_DESKTOP_PROFILE.model, PROMPT)
+                with _provider_lifetime(deadline_ns=deadline_ns, local_pin=local_pin) as provider:
+                    return _consume_turn(host, provider)
+            finally:
+                host.close()
+        finally:
+            admission.close()
+
+
 def _run_admitted_turn(*, deadline_ns, admission):
     with original_provider(deadline_ns=deadline_ns) as provider:
         host = RealLocalTrialHost(endpoint=ENDPOINT,
@@ -280,22 +309,25 @@ def _run_admitted_turn(*, deadline_ns, admission):
                                   hosted_admission=admission)
         try:
             host.stage_submission(MODEL, PROMPT)
-            host.submit(PROMPT)
-            frames = host.run_internal()
-            reply = None
-            try:
-                for frame in frames:
-                    require(provider.poll() is None, "R14_PROVIDER_EXITED")
-                    if frame.payload["event"] == "COMMITTED":
-                        require(reply is None, "R14_DUPLICATE_COMMIT")
-                        reply = frame.payload.get("text")
-            finally:
-                frames.close()
-            ref = host.local_commit_reference()
-            require(type(reply) is str and bool(reply),
-                    host.native_failure_code())
-            require(ref is not None and host.local_outcome() == "COMMITTED_LOCAL",
-                    "R14_COMMIT_EVIDENCE")
-            return reply, ref
+            return _consume_turn(host, provider)
         finally:
             host.close()
+
+
+def _consume_turn(host, provider):
+    host.submit(PROMPT)
+    frames = host.run_internal()
+    reply = None
+    try:
+        for frame in frames:
+            require(provider.poll() is None, "R14_PROVIDER_EXITED")
+            if frame.payload["event"] == "COMMITTED":
+                require(reply is None, "R14_DUPLICATE_COMMIT")
+                reply = frame.payload.get("text")
+    finally:
+        frames.close()
+    ref = host.local_commit_reference()
+    require(type(reply) is str and bool(reply), host.native_failure_code())
+    require(ref is not None and host.local_outcome() == "COMMITTED_LOCAL",
+            "R14_COMMIT_EVIDENCE")
+    return reply, ref

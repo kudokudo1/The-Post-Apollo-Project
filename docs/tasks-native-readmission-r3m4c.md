@@ -15,3 +15,6 @@ Complete production-shaped single-writer admission and migration handoff review,
 
 ## Correction checkpoint
 The first corrected native run (job 151534520109) passed QML loading but failed REVIEW; 15/16 workflows passed. The combined assertion did not expose which condition failed. Add phase, status, revision and gate-only diagnostics and independently read the DB before fixture cleanup on failure. Add actual host-wire preflight covering both crash boundaries, read-only inspection and rejected/accepted fresh sessions. This separates a backend/transport fault from a native UI state fault. Existing native assertions remain required; no diagnosis of the second failure is asserted yet.
+
+## Host-level diagnostic result
+Job 151536096537 reproduced INVALID_REVIEW_INPUT in both before-commit and after-commit cases. The earlier standalone inspector tests create the marker via write_new (exclusive mode 0600); both native/host harnesses instead used Path.write_bytes (normally mode 0644 under CI umask 022). guard() delegates marker reads to read_bytes(), which rejects group/other permission bits. Correct both harnesses to reuse write_new and add a negative permission regression proving 0644 remains refused. This is a source-grounded diagnosis pending corrected CI; no inspection guard or acknowledgment semantics are relaxed.

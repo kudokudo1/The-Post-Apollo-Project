@@ -8,6 +8,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(Path(__file__).parent/"fixtures"))
 from TaskHierarchySqliteR3c2 import initialize,read
+from TaskHierarchySourceBackupR3c3 import write_new
 from test_task_shared_projection_r3l1 import local_state
 
 def main():
@@ -17,7 +18,7 @@ def main():
     for phase in ("before_commit","after_commit"):
         with tempfile.TemporaryDirectory(prefix="tasks-r3l3-") as temp:
             base=Path(temp);file=base/"hierarchy-r3c2.db"
-            (base/"R3L3_TEST_ONLY").write_bytes(b"R3L3_SYNTHETIC_ONLY\n")
+            write_new(base/"R3L3_TEST_ONLY",b"R3L3_SYNTHETIC_ONLY\n")
             old=local_state();initialize(file,old)
             env=os.environ.copy()
             for key,sub in (("HOME","home"),("XDG_CONFIG_HOME","config"),("XDG_DATA_HOME","data"),

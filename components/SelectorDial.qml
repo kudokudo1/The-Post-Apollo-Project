@@ -7,13 +7,13 @@ Item {
     property string labelText: "SELECT"
     property color titleColor: Colors.magenta
     property int titlePixelSize: 10
-    property real idleRingGlowStrength: 0.28
+    property real idleRingGlowStrength: forestSpeechFace ? (speechCaptureActive ? 0.85 : 0.22) : 0.28
     property string readoutUnit: ""
     // Opt-in interval stopwatch face. The owner supplies observed timing;
     // the existing rotary input/keyboard machinery remains authoritative.
     property bool showInstrumentChassis: true
     property string chassisStyle: "square"
-    property real chassisClearance: 10
+    property real chassisClearance: forestSpeechFace ? 4.5 : 10
     property bool showChassisScrews: true
     property color screwColor: "#40899b"
     property real screwColorStrength: 0.75
@@ -40,27 +40,61 @@ Item {
     property int numericLabelPixelSize: 10
     property int textLabelPixelSize: 8
     property int readoutPixelSize: 11
-    property var options: []
+    property var options: forestSpeechFace ? ["TALK","NEUTRAL","MIC"] : []
     property var displayOptions: []
     // "discrete" preserves the accepted Git behavior. "continuous" exposes
     // a numerical range; "zones" assigns names to angular regions. Neither
     // free-position variant snaps on pointer release.
     property string selectorMode: "discrete"
     // Compact bounded discrete variant; original circular consumers unchanged.
-    property bool compactFace: false
-    property bool boundedDetents: false
+    // Shared Forest speech artwork preset. Selection is presentation only;
+    // the mounting owner supplies all activation and capture permission.
+    property bool forestSpeechFace: false
+    property bool speechCaptureActive: false
+    property bool compactFace: forestSpeechFace
+    property bool boundedDetents: forestSpeechFace
     property bool activationEnabled: false
-    property Component centerArtwork: null
+    property Component centerArtwork: forestSpeechFace ? forestSpeechArtwork : null
     signal activationPressed()
     signal activationRequested()
     signal activationCanceled()
+    Component {
+        id: forestSpeechArtwork
+        Item {
+            Row {
+                visible: dialRoot.currentIndex===0
+                anchors.centerIn: parent
+                height:44; spacing:4
+                Repeater {
+                    model:[15,32,44,27,15]
+                    Rectangle {
+                        required property int modelData
+                        width:6; height:modelData; y:(44-height)/2; radius:3
+                        color:Colors.cyan
+                    }
+                }
+            }
+            GohuText {
+                visible:dialRoot.currentIndex===2
+                anchors.centerIn:parent
+                text:"🗣︎"; textFormat:Text.PlainText
+                font.pixelSize:54; color:Colors.omnitrix
+            }
+            Rectangle {
+                visible:dialRoot.currentIndex===1
+                anchors.centerIn:parent
+                width:26; height:26; radius:13
+                color:"transparent"; border.color:Colors.white; border.width:5
+            }
+        }
+    }
     // QtQuick angles are screen-oriented: 0 = right, +90 = down.
     // By default, center the unused portion of any bounded arc at 6 o'clock.
     // With a 300° sweep the active interval is 120°..420°: the 60°
     // dead zone runs from 60°..120°, centered at +90° (straight down).
     // Owners may override arcStartAngle for deliberately asymmetric dials.
-    property real arcStartAngle: 90 + (360 - boundedSweep) / 2
-    property real arcSweepAngle: 300
+    property real arcStartAngle: forestSpeechFace ? -150 : 90 + (360 - boundedSweep) / 2
+    property real arcSweepAngle: forestSpeechFace ? 120 : 300
     readonly property real boundedSweep: Math.max(1, Math.min(359, arcSweepAngle))
     property real minimumValue: 0
     property real maximumValue: 100
@@ -78,7 +112,7 @@ Item {
     property var numericReferenceValues: []
     property real continuousDragRawAngle: -90
     property int valueDecimals: 2
-    property int currentIndex: 0
+    property int currentIndex: forestSpeechFace ? 1 : 0
     readonly property real previewNumericValue: selectorMode === "continuous"
         ? valueForAngle(visualAngle) : currentValue
     property string readoutText: selectorMode === "continuous"
@@ -89,14 +123,14 @@ Item {
         : options && options.length > 1
     // Power is visual state, independent of input permission. A real
     // running operation retains feedback even while rotary input is locked.
-    readonly property bool powered: interactive || (stopwatchFace && stopwatchActive)
+    readonly property bool powered: interactive || (forestSpeechFace && speechCaptureActive) || (stopwatchFace && stopwatchActive)
         || (!stopwatchFace && loadingState !== "idle")
     function lampColor(litColor) { return powered ? litColor : Qt.darker(litColor, 3.0); }
     property bool keyboardSelected: false
     property var keyboardHost: null
 
-    property color accentColor: Colors.cyan
-    property color markerColor: Colors.orange
+    property color accentColor: forestSpeechFace ? (currentIndex===0 ? Colors.cyan : currentIndex===2 ? Colors.omnitrix : Colors.white) : Colors.cyan
+    property color markerColor: forestSpeechFace ? accentColor : Colors.orange
     // Opt-in independent selection and contrast; existing dial defaults retained.
     property color activeDetentColor: Colors.orange
     property bool outlinedOptionLabels: false

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import "../../../components" as Shared
 import "../.." as ForestWidgets
 import "CherryInputDraft.js" as Draft
@@ -720,7 +719,10 @@ Item {
                 id:composerRow
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
-                Layout.topMargin:root.surface==="CHAT"?9:0
+                Layout.topMargin:root.surface==="CHAT"?composerRow.speechModeTopClearance:0
+                speechModeDial:speechDial
+                speechModeField:draftField
+                speechModeLampPrefix:"cherrySpeechModeLamp"
                 Layout.preferredHeight:root.surface==="VOICE"?120:Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
                 Layout.fillHeight:root.localTransportVisible
                 Layout.minimumHeight:root.localTransportVisible?54:0
@@ -749,7 +751,7 @@ Item {
                         id:cherryModelPicker
                         objectName:"cherryModelPickerButton"
                         anchors.right:speechDial.left
-                        anchors.rightMargin:8
+                        anchors.rightMargin:Shared.VisualLanguage.forestSpeechDialGap
                         anchors.bottom:parent.bottom
                         anchors.bottomMargin:4
                         visible:root.surface==="CHAT"
@@ -764,19 +766,11 @@ Item {
                         anchors.right:parent.right
                         anchors.rightMargin:0
                         anchors.bottom:parent.bottom
-                        width:40
-                        height:40
+                        width:Shared.VisualLanguage.forestSpeechDialSize
+                        height:Shared.VisualLanguage.forestSpeechDialSize
                         z:2
                         clip:true
-                        compactFace:true
-                        boundedDetents:true
-                        showInstrumentChassis:true
-                        showChassisScrews:true
-                        chassisClearance:4.5
-                        arcStartAngle:-150
-                        arcSweepAngle:120
-                        options:["TALK","NEUTRAL","MIC"]
-                        currentIndex:1
+                        forestSpeechFace:true
                         readonly property bool talkAllowed:root.surface==="CHAT"&&root.allowedActions.indexOf("TALK")>=0
                         readonly property bool dictateAllowed:root.allowedActions.indexOf("MIC")>=0
                         readonly property bool ready:visible&&root.inputReady&&!!root.viewLease
@@ -785,9 +779,7 @@ Item {
                         interactive:visible&&!audioActive
                         activationEnabled:ready&&((currentIndex===0&&talkAllowed)||(currentIndex===2&&dictateAllowed))
                             &&(!audioActive||root.chatAudioObservation.mode===(currentIndex===0?"TALK":"TRANSCRIBE"))
-                        accentColor:currentIndex===0?Shared.Colors.cyan:currentIndex===2?Shared.Colors.omnitrix:Shared.Colors.white
-                        markerColor:accentColor
-                        idleRingGlowStrength:audioActive?0.85:0.22
+                        speechCaptureActive:audioActive
                         Accessible.role:Accessible.Button
                         Accessible.name:"Speech mode: "+(currentIndex===0?"Talk":currentIndex===2?"Dictate":"Neutral")
                         Accessible.description:"Rotate or scroll to select. Click or press Space to start or finish selected speech mode."
@@ -830,38 +822,6 @@ Item {
                                     speechDial.observedCapture=true;speechDial.currentIndex=a.mode==="TALK"?0:2;speechDial.snapToCurrent();
                                 }else if(speechDial.observedCapture){
                                     speechDial.observedCapture=false;speechDial.resetSelection();
-                                }
-                            }
-                        }
-                        centerArtwork:Component {
-                            Item {
-                                Row {
-                                    visible:speechDial.currentIndex===0
-                                    anchors.centerIn:parent
-                                    height:44;spacing:4
-                                    Repeater {
-                                        model:[15,32,44,27,15]
-                                        Rectangle {
-                                            required property int modelData
-                                            width:6;height:modelData
-                                            y:(44-height)/2;radius:3
-                                            color:Shared.Colors.cyan
-                                        }
-                                    }
-                                }
-                                Shared.GohuText {
-                                    visible:speechDial.currentIndex===2
-                                    anchors.centerIn:parent
-                                    text:"🗣︎"
-                                    textFormat:Text.PlainText
-                                    font.pixelSize:54
-                                    color:Shared.Colors.omnitrix
-                                }
-                                Rectangle {
-                                    visible:speechDial.currentIndex===1
-                                    anchors.centerIn:parent
-                                    width:26;height:26;radius:13
-                                    color:"transparent";border.color:Shared.Colors.white;border.width:5
                                 }
                             }
                         }
@@ -928,36 +888,6 @@ Item {
                 // The same primary composer control used by Forest. Keep
                 // the existing separate action identities and press captures;
                 // sharing artwork does not transfer owner or lease authority.
-                // Actual-pixel status lamps above the plate, outside the clipped
-                // prompt field. They report the committed selector position only.
-                Row {
-                    id:speechModeLamps
-                    objectName:"cherrySpeechModeLamps"
-                    visible:speechDial.visible
-                    x:draftField.x+speechDial.x+(speechDial.width-width)/2
-                    y:draftField.y+speechDial.y-height-3
-                    height:6
-                    spacing:6
-                    z:3
-                    Repeater {
-                        model:[Shared.Colors.cyan,Shared.Colors.white,Shared.Colors.omnitrix]
-                        Rectangle {
-                            required property int index
-                            required property color modelData
-                            objectName:"cherrySpeechModeLamp"+index
-                            readonly property bool selected:speechDial.currentIndex===index
-                            width:6;height:6;radius:3
-                            color:selected?modelData:Qt.darker(modelData,4)
-                            layer.enabled:selected
-                            layer.effect:MultiEffect {
-                                shadowEnabled:true
-                                shadowColor:modelData
-                                shadowOpacity:0.9
-                                shadowBlur:0.65
-                            }
-                        }
-                    }
-                }
                 Shared.AskSendButton {
                     id:primaryAction
                     objectName:"cherryComposerSend"

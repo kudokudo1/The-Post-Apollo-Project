@@ -912,7 +912,7 @@ PanelWindow {
                 z: 30
                 anchors.right: promptRow.right
                 anchors.bottom: promptRow.top
-                anchors.bottomMargin: 6
+                anchors.bottomMargin: Math.max(6,promptRow.speechModeTopClearance)
                 width: Math.min(390, chatPane.width - 24)
                 // Compact stages retain a scrollable list without covering
                 // the Forest header or escaping the 340px viewport.
@@ -949,7 +949,7 @@ PanelWindow {
                 anchors.top: chatDivider.bottom
                 anchors.topMargin: 12
                 anchors.bottom: promptRow.top
-                anchors.bottomMargin: 8
+                anchors.bottomMargin: Math.max(8,promptRow.speechModeTopClearance)
                 anchors.left: parent.left
                 // Labels now live in the slider's bottom readout.
                 // The compact coffee button reserves only the rail column.
@@ -1089,6 +1089,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: VisualLanguage.forestComposerBottomGap
                 height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)
+                speechModeDial: speechDial
+                speechModeField: sendGate
 
                 // Local-only, unsubmitted draft. No provider/session/transport
                 // ownership has been authorized; SEND and voice remain gated.
@@ -1096,7 +1098,8 @@ PanelWindow {
                     id: sendGate
                     anchors.fill: promptRow.fieldGuide
                     enabled: root.menuOpen
-                    trailingControl: voiceToTextButton
+                    trailingControl: modelPickerButton
+                    leftInset: root.frameWidth < 800 ? 6 : 11
                     editorObjectName: "forestPromptInput"
                     accessibleName: "Forest local draft text input"
                     accessibleDescription: root.fixtureOnly
@@ -1110,39 +1113,36 @@ PanelWindow {
                         ? "SEND LOCKED // HOST NOT CONNECTED"
                         : "SEND LOCKED // B4 TRUSTED HOST NOT CONNECTED"
 
-                    // Shared Hospital-derived presentation component. Reusing a
-                    // button does not import or start Hospital's mic service.
-                    // Disabled until a separately reviewed Forest voice host
-                    // supplies recorder custody, consent and stop behavior.
-                    VoiceToTextButton {
-                        id: voiceToTextButton
+                    // Shared dial presentation only. Full Forest has no trusted
+                    // recorder owner; rotation selects a visual mode, never starts audio.
+                    SelectorDial {
+                        id: speechDial
                         objectName: "forestVoiceButton"
-                        anchors.right: modelPickerButton.left
-                        anchors.rightMargin: 4
-
+                        anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 4
-                        height: 32
-                        width: Math.max(28, Math.min(34,
-                            Math.round(sendGate.width * 0.16)))
-                        idleAccent: Colors.omnitrix
-                        // The talking-mouth text is centered dynamically as this
-                        // button resizes. Sampling the glyph directly can leave
-                        // a stale DropShadow origin when that center moves.
-                        // Sample ActionButton's anchored contentHost instead:
-                        // the same glyph still glows, but both source and glow
-                        // keep a resize-stable (0, 0) origin in contentLayer.
-                        glyphGlowEnabled: true
-                        contentGlowSource: contentItem
-                        backendReady: root.voiceHostTrusted
-                        busy: false
-                        processing: false
-                        available: root.voiceHostTrusted && !processing
-                        Accessible.name:
-                            "VOICE LOCKED // TRUSTED FOREST AUDIO HOST NOT CONNECTED"
-                        // No onToggleRequested: protected voice service unavailable.
+                        width: VisualLanguage.forestSpeechDialSize
+                        height: VisualLanguage.forestSpeechDialSize
+                        clip: true
+                        z: 2
+                        forestSpeechFace: true
+                        interactive: root.menuOpen
+                        activationEnabled: false
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "VOICE LOCKED // TRUSTED FOREST AUDIO HOST NOT CONNECTED"
+                        Accessible.description: "Rotate to preview speech mode; audio activation is unavailable."
+                        function resetSelection() {
+                            stopMotion(); dragging=false; currentIndex=1; snapToCurrent();
+                        }
+                        onSelectionRequested: (index,value) => {
+                            if(interactive && index>=0 && index<=2) currentIndex=index;
+                            snapToCurrent();
+                        }
+                        Connections {
+                            target: root
+                            function onMenuOpenChanged() { speechDial.resetSelection(); }
+                            function onActiveTreeChanged() { speechDial.resetSelection(); }
+                        }
                     }
-
 
                     // Match Forest's ordinary DockButton state grammar: green
                     // fruit identity and perimeter when idle/hovered, magenta
@@ -1151,8 +1151,8 @@ PanelWindow {
                     // and its teardown-safe source-sampled artwork glow.
                     ForestModelPickerButton {
                         id: modelPickerButton
-                        anchors.right: parent.right
-                        anchors.rightMargin: 4
+                        anchors.right: speechDial.left
+                        anchors.rightMargin: VisualLanguage.forestSpeechDialGap
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
                         open: root.modelPopupOpen

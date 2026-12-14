@@ -20,7 +20,7 @@ Item {
     readonly property real mountingClearance: showInstrumentChassis ? Math.max(0,Math.min(40,chassisClearance)) : 0
     // Legacy knob artwork keeps its original coordinate/input mapping; the
     // mount and labels are sized in the actual allocated logical pixels.
-    readonly property real legacyStageScale: Math.max(0.01,Math.min(width/136,height/160,(width-2*mountingClearance)/106,(height-34-2*mountingClearance)/106))
+    readonly property real legacyStageScale: compactFace ? Math.max(0.01,Math.min(width,height)/116) : Math.max(0.01,Math.min(width/136,height/160,(width-2*mountingClearance)/106,(height-34-2*mountingClearance)/106))
     readonly property real automotivePlateSize: Math.max(0,Math.floor(Math.min(width,height-34)))
     property string stopwatchArmStyle: "tapered"
     property real stopwatchArmReach: 95
@@ -46,6 +46,14 @@ Item {
     // a numerical range; "zones" assigns names to angular regions. Neither
     // free-position variant snaps on pointer release.
     property string selectorMode: "discrete"
+    // Compact bounded discrete variant; original circular consumers unchanged.
+    property bool compactFace: false
+    property bool boundedDetents: false
+    property bool activationEnabled: false
+    property Component centerArtwork: null
+    signal activationPressed()
+    signal activationRequested()
+    signal activationCanceled()
     // QtQuick angles are screen-oriented: 0 = right, +90 = down.
     // By default, center the unused portion of any bounded arc at 6 o'clock.
     // With a 300° sweep the active interval is 120°..420°: the 60°
@@ -287,7 +295,7 @@ Item {
         if (count <= 0)
             return 0;
 
-        return ((Number(index) % count) + count) % count;
+        return boundedDetents ? Math.max(0,Math.min(count-1,Number(index))) : ((Number(index) % count) + count) % count;
     }
 
     function angleForIndex(index) {
@@ -302,6 +310,7 @@ Item {
         }
         if (selectorMode === "zones")
             return arcStartAngle + boundedSweep * (index + 0.5) / Math.max(1, count);
+        if (boundedDetents) return arcStartAngle + boundedSweep * normalizedIndex(index)/Math.max(1,count-1);
         if (count <= 1)
             return -90;
         return -90 + (360 * normalizedIndex(index) / count);
@@ -328,6 +337,7 @@ Item {
             const fraction = (boundedAngle(angle) - arcStartAngle) / boundedSweep;
             return Math.max(0, Math.min(count - 1, Math.floor(fraction * count)));
         }
+        if (boundedDetents) return normalizedIndex(Math.round((boundedAngle(nearestEquivalent(angle,arcStartAngle+boundedSweep/2))-arcStartAngle)/boundedSweep*(count-1)));
         const step = 360 / count;
         let wrapped = (Number(angle) + 90) % 360;
         if (wrapped < 0)
@@ -393,7 +403,7 @@ Item {
         }
         pendingIndex = indexForAngle(visualAngle);
         previewIndex = pendingIndex;
-        pendingTargetAngle = nearestEquivalent(angleForIndex(pendingIndex), visualAngle);
+        pendingTargetAngle = boundedDetents ? angleForIndex(pendingIndex) : nearestEquivalent(angleForIndex(pendingIndex), visualAngle);
         settleAnimation.duration = 165;
         settleAnimation.from = visualAngle;
         settleAnimation.to = pendingTargetAngle;
@@ -411,7 +421,7 @@ Item {
         const next = selectorMode === "zones"
             ? Math.max(0, Math.min(count - 1, Number(index)))
             : normalizedIndex(index);
-        const destination = selectorMode === "zones"
+        const destination = selectorMode === "zones" || boundedDetents
             ? angleForIndex(next)
             : nearestEquivalent(angleForIndex(next), visualAngle);
         stopMotion();
@@ -462,7 +472,7 @@ Item {
         }
         if (optionCount() <= 0)
             return;
-        visualAngle = selectorMode === "zones" ? angleForIndex(currentIndex)
+        visualAngle = selectorMode === "zones" || boundedDetents ? angleForIndex(currentIndex)
             : nearestEquivalent(angleForIndex(currentIndex), visualAngle);
     }
 
@@ -511,6 +521,12 @@ Item {
 
     Component.onCompleted: snapToCurrent()
 
+    Keys.onSpacePressed: function(event) {
+        if(activationEnabled&&!rotating&&!event.isAutoRepeat){activationPressed();activationRequested();event.accepted=true;}
+    }
+    Keys.onReturnPressed: function(event) {
+        if(activationEnabled&&!rotating&&!event.isAutoRepeat){activationPressed();activationRequested();event.accepted=true;}
+    }
     Keys.onLeftPressed: function(event) {
         stepIndex(-1);
         event.accepted = true;
@@ -595,6 +611,7 @@ Item {
             horizontalCenter: parent.horizontalCenter
         }
 
+        visible: !dialRoot.compactFace
         text: dialRoot.labelText
         width: parent.width-2
         horizontalAlignment: Text.AlignHCenter
@@ -630,7 +647,7 @@ Item {
     Item {
         id: dialStage
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: dialRoot.stopwatchFace ? 0 : -4
+        anchors.verticalCenterOffset: dialRoot.stopwatchFace || dialRoot.compactFace ? 0 : -4
         width: dialRoot.stopwatchFace ? dialRoot.automotivePlateSize : 116
         height: width
         scale: dialRoot.stopwatchFace ? 1 : dialRoot.legacyStageScale
@@ -960,7 +977,7 @@ Item {
 
         // Each printed position is itself a direct-jump control.
         Repeater {
-            model: dialRoot.stopwatchFace ? 0 : dialRoot.optionCount()
+            model: dialRoot.stopwatchFace || dialRoot.compactFace ? 0 : dialRoot.optionCount()
 
             delegate: Item {
                 id: optionMark
@@ -1045,6 +1062,25 @@ Item {
             }
         }
 
+        // Compact face retains the original housing, ring and selector arm.
+        Repeater {
+            model: dialRoot.compactFace ? dialRoot.optionCount() : 0
+            Rectangle {
+                required property int index
+                readonly property real angle: dialRoot.angleForIndex(index)*Math.PI/180
+                width:7; height:7; radius:3.5
+                x:dialStage.width/2+Math.cos(angle)*51-width/2
+                y:dialStage.height/2+Math.sin(angle)*51-height/2
+                color:dialRoot.isOptionActive(index)?dialRoot.markerColor:"#55505B"
+            }
+        }
+        Loader {
+            anchors.centerIn:parent
+            width:44;height:44
+            active:dialRoot.compactFace&&!!dialRoot.centerArtwork
+            sourceComponent:dialRoot.centerArtwork
+        }
+
         // Passive shared automotive face, retaining rotary input and capture locks.
         Loader {
             anchors.fill: parent
@@ -1086,9 +1122,12 @@ Item {
             width: dialRoot.stopwatchFace ? Math.max(0,dialStage.width-2*dialRoot.mountingClearance) : 90
             height: width
 
-            enabled: dialRoot.interactive
+            enabled: dialRoot.interactive || dialRoot.activationEnabled
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton
+            property real pressX:0
+            property real pressY:0
+            property bool moved:false
             cursorShape: dialRoot.dragging
                          ? Qt.ClosedHandCursor
                          : Qt.OpenHandCursor
@@ -1110,6 +1149,8 @@ Item {
 
                 if (!pressed || !dialRoot.dragging)
                     return;
+                if (Math.hypot(mouse.x-pressX,mouse.y-pressY)>9) { if(!moved)dialRoot.activationCanceled(); moved=true; }
+                if (!dialRoot.interactive || (dialRoot.compactFace&&!moved)) return;
 
                 const cx = mouse.x - width / 2;
                 const cy = mouse.y - height / 2;
@@ -1129,7 +1170,7 @@ Item {
                         dialRoot.steppedValue(dialRoot.valueForAngle(
                             dialRoot.continuousDragRawAngle)));
                 } else {
-                    dialRoot.visualAngle = dialRoot.selectorMode === "discrete"
+                    dialRoot.visualAngle = dialRoot.selectorMode === "discrete" && !dialRoot.boundedDetents
                         ? dialRoot.visualAngle + delta
                         : dialRoot.boundedAngle(dialRoot.visualAngle + delta);
                 }
@@ -1157,6 +1198,8 @@ Item {
                     dialRoot.keyboardHost.selectGitControlFromMouse(dialRoot);
 
                 dialRoot.forceActiveFocus();
+                pressX=mouse.x;pressY=mouse.y;moved=false;
+                if(dialRoot.activationEnabled&&!dialRoot.motionActive)dialRoot.activationPressed();
                 dialRoot.stopMotion();
                 dialRoot.angularVelocity = 0;
                 dialRoot.lastMoveTime = Date.now();
@@ -1179,6 +1222,12 @@ Item {
 
                 dialRoot.dragging = false;
                 dialRoot.dialHovered = containsMouse;
+                if(dialRoot.compactFace&&!moved){
+                    dialRoot.stopMotion();dialRoot.snapToCurrent();
+                    if(dialRoot.activationEnabled)dialRoot.activationRequested();
+                    return;
+                }
+                if(!dialRoot.interactive){dialRoot.stopMotion();dialRoot.snapToCurrent();return;}
                 dialRoot.motionActive = true;
                 // A stale velocity reading after holding the pointer still
                 // must not cause accidental inertia.
@@ -1190,7 +1239,7 @@ Item {
                         && dialRoot.snapContinuousToStep) {
                     // Hourly physical detents, no flick overshoot or wraparound.
                     dialRoot.finishFreePosition();
-                } else if (!atBound && recentlyMoving
+                } else if (!dialRoot.boundedDetents && !atBound && recentlyMoving
                         && Math.abs(dialRoot.angularVelocity) >= dialRoot.flickThreshold) {
                     dialRoot.inertial = true;
                     inertiaTimer.start();
@@ -1204,6 +1253,7 @@ Item {
             }
 
             onCanceled: {
+                dialRoot.activationCanceled();
                 dialRoot.dragging = false;
                 dialRoot.dialHovered = containsMouse;
                 dialRoot.stopMotion();
@@ -1243,6 +1293,7 @@ Item {
         }
 
         width: parent.width - 6
+        visible: !dialRoot.compactFace
         objectName: "selectorDialReadableValue"
         text: dialRoot.readoutUnit === "" ? dialRoot.readoutText
             : dialRoot.readoutText.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")

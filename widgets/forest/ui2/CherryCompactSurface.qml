@@ -731,7 +731,7 @@ Item {
                     leftInset:38
                     rightInset:6
                     verticalInset:6
-                    trailingControl:cherryComposerMic
+                    trailingControl:root.surface==="CHAT"?speechDial:cherryComposerMic
                     viewportObjectName:"cherryDraftScroll"
                     editorObjectName:"cherryDraftEditor"
                     text:root.surface==="CHAT"?root.chatDraft:root.voiceDraft
@@ -753,9 +753,121 @@ Item {
                         Accessible.name:open?"Close Cherry model menu":"Open Cherry model menu"
                         onLeftClicked:root.setModelPopup(!open)
                     }
+                    Shared.SelectorDial {
+                        id:speechDial
+                        objectName:"cherrySpeechModeDial"
+                        visible:root.surface==="CHAT"
+                        anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
+                        anchors.rightMargin:4
+                        anchors.verticalCenter:parent.verticalCenter
+                        width:46
+                        height:46
+                        compactFace:true
+                        boundedDetents:true
+                        showInstrumentChassis:false
+                        arcStartAngle:-150
+                        arcSweepAngle:120
+                        options:["TALK","NEUTRAL","MIC"]
+                        currentIndex:1
+                        readonly property bool talkAllowed:root.surface==="CHAT"&&root.allowedActions.indexOf("TALK")>=0
+                        readonly property bool dictateAllowed:root.allowedActions.indexOf("MIC")>=0
+                        readonly property bool ready:visible&&root.inputReady&&!!root.viewLease
+                        readonly property bool audioActive:!!root.chatAudioObservation
+                        readonly property string selectedAction:currentIndex===0?"TALK":currentIndex===2?"MIC":""
+                        interactive:ready&&!audioActive&&(talkAllowed||dictateAllowed)
+                        activationEnabled:ready&&((currentIndex===0&&talkAllowed)||(currentIndex===2&&dictateAllowed))
+                            &&(!audioActive||root.chatAudioObservation.mode===(currentIndex===0?"TALK":"TRANSCRIBE"))
+                        accentColor:currentIndex===0?Shared.Colors.cyan:currentIndex===2?Shared.Colors.omnitrix:Shared.Colors.white
+                        markerColor:accentColor
+                        idleRingGlowStrength:audioActive?0.85:0.22
+                        Accessible.role:Accessible.Button
+                        Accessible.name:"Speech mode: "+(currentIndex===0?"Talk":currentIndex===2?"Dictate":"Neutral")
+                        Accessible.description:"Rotate or scroll to select. Click or press Space to start or finish selected speech mode."
+                        property var captured:null
+                        property int capturedIndex:-1
+                        property var capturedAudio:null
+                        property bool observedCapture:false
+                        function clearCapture(){captured=null;capturedIndex=-1;capturedAudio=null;}
+                        function resetSelection(){clearCapture();stopMotion();dragging=false;currentIndex=1;snapToCurrent();}
+                        onSelectionRequested:(index,value)=>{
+                            clearCapture();
+                            if(index===1||(index===0&&talkAllowed)||(index===2&&dictateAllowed))currentIndex=index;
+                            snapToCurrent();
+                        }
+                        onActivationPressed:{
+                            clearCapture();
+                            if(activationEnabled){
+                                captured=root.captureEditorSelection();capturedIndex=currentIndex;
+                                capturedAudio=root.chatAudioObservation;
+                            }
+                        }
+                        onActivationCanceled:clearCapture()
+                        onActivationRequested:{
+                            const c=captured, i=capturedIndex, audio=capturedAudio;
+                            clearCapture();
+                            if(activationEnabled&&i===currentIndex&&audio===root.chatAudioObservation&&root.currentCapture(c))
+                                root.request(selectedAction,c.lease,c.surface,c);
+                        }
+                        onReadyChanged:if(!ready)resetSelection()
+                        onTalkAllowedChanged:if(currentIndex===0&&!talkAllowed)resetSelection()
+                        onDictateAllowedChanged:if(currentIndex===2&&!dictateAllowed)resetSelection()
+                        Connections {
+                            target:root
+                            function onSurfaceEpochChanged(){speechDial.resetSelection();}
+                            function onViewLeaseChanged(){speechDial.resetSelection();}
+                            function onChatAudioObservationChanged(){
+                                const a=root.chatAudioObservation;
+                                if(a&&(a.mode==="TALK"||a.mode==="TRANSCRIBE")){
+                                    speechDial.clearCapture();speechDial.stopMotion();speechDial.dragging=false;
+                                    speechDial.observedCapture=true;speechDial.currentIndex=a.mode==="TALK"?0:2;speechDial.snapToCurrent();
+                                }else if(speechDial.observedCapture){
+                                    speechDial.observedCapture=false;speechDial.resetSelection();
+                                }
+                            }
+                        }
+                        centerArtwork:Component {
+                            Item {
+                                Rectangle {
+                                    anchors.centerIn:parent
+                                    width:42;height:42;radius:21
+                                    color:"#19171F"
+                                    border.color:"#49414F"
+                                }
+                                Row {
+                                    visible:speechDial.currentIndex===0
+                                    anchors.centerIn:parent
+                                    height:30;spacing:3
+                                    Repeater {
+                                        model:[10,22,30,18,10]
+                                        Rectangle {
+                                            required property int modelData
+                                            width:4;height:modelData
+                                            y:(30-height)/2;radius:2
+                                            color:Shared.Colors.cyan
+                                        }
+                                    }
+                                }
+                                Shared.GohuText {
+                                    visible:speechDial.currentIndex===2
+                                    anchors.centerIn:parent
+                                    text:"🗣︎"
+                                    textFormat:Text.PlainText
+                                    font.pixelSize:34
+                                    color:Shared.Colors.omnitrix
+                                }
+                                Rectangle {
+                                    visible:speechDial.currentIndex===1
+                                    anchors.centerIn:parent
+                                    width:14;height:14;radius:7
+                                    color:"transparent";border.color:Shared.Colors.white;border.width:3
+                                }
+                            }
+                        }
+                    }
                     Shared.VoiceToTextButton {
                         id:cherryComposerMic
                         objectName:"cherryComposerMic"
+                        visible:root.surface==="VOICE"
                         anchors.right:root.surface==="CHAT"?cherryModelPicker.left:parent.right
                         anchors.rightMargin:4
                         anchors.bottom:parent.bottom
@@ -765,7 +877,7 @@ Item {
                         property var capturedInput:null
                         width:34
                         height:32
-                        backendReady:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
+                        backendReady:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("MIC")>=0
                         available:backendReady&&!processing
                         glyphGlowEnabled:true
                         contentGlowSource:contentItem
@@ -778,54 +890,6 @@ Item {
                         onToggleRequested:{
                             root.request("MIC",capturedLease,capturedSurface,capturedInput);
                             capturedInput=null;capturedLease=null;capturedSurface="";
-                        }
-                    }
-                    // TALK is conversational capture (start/finish), not MIC dictation.
-                    // Stack above the microphone to preserve the narrow editor width.
-                    Shared.ActionButton {
-                        id:cherryComposerTalk
-                        objectName:"cherryComposerTalk"
-                        anchors.right:cherryComposerMic.right
-                        anchors.top:parent.top
-                        anchors.topMargin:3
-                        width:cherryComposerMic.width
-                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
-                        visible:root.surface==="CHAT"
-                        available:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("TALK")>=0
-                        acceptedButtons:Qt.LeftButton
-                        radius:0
-                        accentColor:Shared.Colors.cyan
-                        showLabel:false
-                        Accessible.name:"Talk to Cherry"
-                        Accessible.description:"Start or finish conversational voice capture; not dictation"
-                        property var capturedInput:null
-                        contentGlowEnabled:true
-                        contentGlowSource:talkArtwork
-                        Row {
-                            id:talkArtwork
-                            anchors.centerIn:parent
-                            height:Math.min(16,Math.max(0,cherryComposerTalk.height-4))
-                            spacing:2
-                            Repeater {
-                                model:[5,11,16,9,5]
-                                Rectangle {
-                                    required property int modelData
-                                    width:2
-                                    height:Math.min(modelData,Math.max(0,cherryComposerTalk.height-4))
-                                    y:(talkArtwork.height-height)/2
-                                    radius:1
-                                    color:cherryComposerTalk.foregroundColor
-                                }
-                            }
-                        }
-                        onPressStateChanged:pressed=>{
-                            if(pressed)capturedInput=available?root.captureInput(editor.selectionStart,editor.selectionEnd):null;
-                        }
-                        onLeftClicked:{
-                            const capture=capturedInput;
-                            capturedInput=null;
-                            if(available&&root.currentCapture(capture))
-                                root.request("TALK",capture.lease,capture.surface,capture);
                         }
                     }
                     Shared.PromptAttachmentIngress {

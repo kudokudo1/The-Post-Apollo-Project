@@ -179,20 +179,28 @@ ShellRoot {
         check(cherry.request(action,currentLease,cherry.surface) && mount.lastAccepted,"gesture "+action);
     }
     function talkGesture() {
-        const talk=findNamed(cherry,"cherryComposerTalk");
-        check(!!talk && talk.visible && talk.available,"actual conversational waveform control");
+        const talk=findNamed(cherry,"cherrySpeechModeDial");
+        if(talk.currentIndex!==0)talk.selectionRequested(0,"TALK");
+        check(!!talk && talk.visible && talk.activationEnabled,"actual conversational dial control");
         mount.lastAccepted=false;
-        talk.pressStateChanged(true);
-        talk.leftClicked(null);
+        talk.activationPressed();
+        talk.activationRequested();
         check(mount.lastAccepted,"waveform routes original TALK gesture");
     }
     function captureSpeech(text) {
-        const mic=findNamed(cherry,"cherryComposerMic");
-        check(!!mic && mic.backendReady && mic.available,"actual shared microphone control");
-        mic.pressStateChanged(true); mic.toggleRequested();
+        const isChat=cherry.surface==="CHAT";
+        const mic=findNamed(cherry,isChat?"cherrySpeechModeDial":"cherryComposerMic");
+        if(isChat)mic.selectionRequested(2,"MIC");
+        check(!!mic && (isChat?mic.activationEnabled:mic.backendReady&&mic.available),"actual dictation control");
+        function click(){
+            if(isChat){mic.activationPressed();mic.activationRequested();}
+            else{mic.pressStateChanged(true);mic.toggleRequested();}
+        }
+        mount.lastAccepted=false;
+        click();
         check(mount.lastAccepted && input.busy,"shared microphone routes original capture");
         mount.lastAccepted=false;
-        mic.pressStateChanged(true); mic.toggleRequested();
+        click();
         check(mount.lastAccepted,"shared microphone routes original finish");
         broker.partial(input.epoch,text); broker.finished(input.epoch);
         check(!audioCoordinator.reviewedText,"before mic retirement");
@@ -237,7 +245,7 @@ ShellRoot {
                 check(!!heading&&heading.surfaceLabel==="CHAT"&&heading.activeTree.name==="CHERRY",
                     "shared conversation heading uses original Cherry identity");
                 const modelButton=findNamed(cherry,"cherryModelPickerButton");
-                const composerMic=findNamed(cherry,"cherryComposerMic");
+                const composerMic=findNamed(cherry,"cherrySpeechModeDial");
                 const draftViewport=findNamed(cherry,"cherryDraftScroll");
                 check(!!modelButton && !modelButton.open && !!composerMic && !!draftViewport
                     && modelButton.parent===composerMic.parent
@@ -263,13 +271,16 @@ ShellRoot {
                 check(cherry.surface==="CHAT" && !modelButton.open && !cherry.modelPopupOpen
                     && modelButton.parent===composerParent
                     && !input.busy && sends===0,"picker returns to composer without dispatch");
-                const talk=findNamed(cherry,"cherryComposerTalk");
-                check(!!talk&&talk.visible&&!talk.available&&talk.parent===composerMic.parent
-                    &&talk.height>0&&talk.x===composerMic.x&&talk.y+talk.height<=composerMic.y,
-                    "waveform mounted above mic without overlapping it");
-                talk.pressStateChanged(true);
-                talk.leftClicked(null);
-                check(!input.busy&&!audioCoordinator.occupied,"held waveform cannot dispatch");
+                const talk=composerMic;
+                check(!!talk&&talk.visible&&!talk.activationEnabled&&!talk.interactive
+                    &&talk.currentIndex===1&&talk.options.length===3
+                    &&talk.angleForIndex(0)===-150&&talk.angleForIndex(1)===-90&&talk.angleForIndex(2)===-30
+                    &&talk.normalizedIndex(-1)===0&&talk.normalizedIndex(3)===2
+                    &&!findNamed(cherry,"cherryComposerTalk"),
+                    "one compact bounded three-detent selector, neutral by default");
+                talk.activationPressed();
+                talk.activationRequested();
+                check(!input.busy&&!audioCoordinator.occupied,"held dial cannot dispatch");
                 const replySpeaker=findNamed(cherry,"cherrySpeakReply");
                 const removedStop=findNamed(cherry,"cherryComposerStopAudio");
                 const readerActions=findNamed(cherry,"cherryReaderActionFlow");
@@ -284,8 +295,8 @@ ShellRoot {
                 replySpeaker.pressStateChanged(true);replySpeaker.leftClicked(null);
                 check(!input.busy&&!player.busy&&!audioCoordinator.occupied,"held playback controls cannot dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");
-                check(!!heldMic && !heldMic.backendReady && !heldMic.available,
-                    "shared microphone is held by default");
+                check(!!heldMic && !heldMic.visible && !heldMic.backendReady && !heldMic.available,
+                    "VOICE-only microphone hidden in CHAT");
                 heldMic.toggleRequested();
                 check(!input.busy && !audioCoordinator.occupied,"no default microphone grant");
                 mountOwner();
@@ -537,11 +548,14 @@ ShellRoot {
                 broker.retired(captureEpoch);
                 check(!audioCoordinator.occupied && !mount.bound,"no automatic rebind");
                 check(bindAudio(),"explicit fresh bind after retirement");
-                const waveform=findNamed(cherry,"cherryComposerTalk");
-                waveform.pressStateChanged(true);
+                const waveform=findNamed(cherry,"cherrySpeechModeDial");
+                waveform.selectionRequested(0,"TALK");
+                check(waveform.currentIndex===0&&!input.busy&&!audioCoordinator.occupied,
+                    "dial selection alone never starts audio");
+                waveform.activationPressed();
                 cherry.edit("stale talk press");
                 mount.lastAccepted=false;
-                waveform.leftClicked(null);
+                waveform.activationRequested();
                 check(!mount.lastAccepted&&!input.busy&&!audioCoordinator.occupied,"stale waveform gesture refused");
                 // Authority disappears after a valid TALK gesture but
                 // before the microphone releases its transcript.

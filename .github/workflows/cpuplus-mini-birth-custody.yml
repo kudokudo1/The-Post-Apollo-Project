@@ -5,6 +5,8 @@ on:
       - 'services/system/ProcessTelemetry.qml'
       - 'services/kill/KillStore.qml'
       - 'tests/cpuplus/test_mini_birth_custody.cjs'
+      - 'tests/cpuplus/test_idle_lean_census.cjs'
+      - 'shell.qml'
       - '.github/workflows/cpuplus-mini-birth-custody.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -21,3 +23,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/cpuplus/test_mini_birth_custody.cjs
+      - run: node --test tests/cpuplus/test_idle_lean_census.cjs

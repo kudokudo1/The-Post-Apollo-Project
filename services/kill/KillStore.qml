@@ -30,6 +30,15 @@ Scope {
     property bool donorFavoritesVisible: false
     property bool donorFavoriteTasksVisible: false
     property bool donorCombiVisible: false
+    // Hub process list demand. The Hub clones display fields only (no argv),
+    // so it keeps the previous 3.2 s cadence on a lean census.
+    property bool hubProcessesVisible: false
+    onHubProcessesVisibleChanged: if (hubProcessesVisible && collectionEnabled) refreshSnapshot()
+    // Any open CPU++ mode. AppControl openness is donorGraphVisible.
+    property bool cpuPlusOpen: false
+    // No row consumer that may read argv is open; Hub may be.
+    readonly property bool quietDemand: !cpuPlusOpen && !donorGraphVisible
+        && !donorFavoritesVisible
     readonly property bool hasTaskFavorites: FavoriteIdentity.hasTaskFavorites(
         favoriteStore.favoriteTaskMetricKeys,
         function() { return root.favoriteStore.favoriteKeys; })
@@ -47,7 +56,14 @@ Scope {
     readonly property int snapshotInterval: snapshotCadence(cpuVisible,
         donorResourceVisible, donorKillVisible, donorFavoriteTasksVisible,
         donorCombiVisible, histories.taskMiniPreloadSnapshots,
-        histories.taskMiniPreloadTarget, hasTaskFavorites)
+        histories.taskMiniPreloadTarget, hasTaskFavorites, quietDemand,
+        hubProcessesVisible)
+    // Only the Hub-only and fully idle cadences are lean. Every consumer that
+    // reads argv, task favorites or warm-up history keeps the full census.
+    readonly property bool snapshotLean: quietDemand && snapshotInterval >= 3200
+    // Leaving lean demand must not wait out the old interval: fetch argv now.
+    // Rows still flagged censusLean are refused by the argv safety checks.
+    onSnapshotLeanChanged: if (!snapshotLean && collectionEnabled) refreshSnapshot()
     readonly property var refreshAfterActionTimer: afterAction
 
     // Single custody for existing runtime locks, process mutation primitives
@@ -326,6 +342,11 @@ Scope {
         if (!entry)
             return false;
 
+        // A lean (idle) census carries no argv. Fail safe: treat the row as
+        // interactive until a full census replaces it.
+        if (entry.censusLean === true)
+            return true;
+
         const tty = String(entry.tty || "?").trim();
         if (tty.length > 0 && tty !== "?" && tty !== "-")
             return true;
@@ -415,6 +436,10 @@ Scope {
     function hunterMouseProtectedReason(entry) {
         if (!entry)
             return "INVALID";
+
+        // The token checks below need argv; a lean census has none.
+        if (entry.censusLean === true)
+            return "LEAN CENSUS";
 
         if (!Array.isArray(hunterVisibleWindows))
             return "WINDOW INVENTORY UNAVAILABLE";
@@ -556,13 +581,16 @@ Scope {
     }
 
     function snapshotCadence(cpu, resource, kill, taskFavorites, combi,
-                             preload, target, favorites) {
+                             preload, target, favorites, quiet, hub) {
         if (cpu) return 600;
         if (resource) return 900;
         if (kill || taskFavorites) return 600;
         if (combi) return 1800;
         if (preload < target) return 700;
-        return favorites ? 1400 : 3200;
+        if (favorites) return 1400;
+        // An open widget keeps the previous cadence; only a quiet shell idles.
+        if (quiet !== true || hub) return 3200;
+        return 10000;
     }
 
     function refreshSnapshot() {
@@ -811,6 +839,7 @@ Scope {
 
     ProcessTelemetry {
         id: sampler
+        snapshotLean: root.snapshotLean
         miniCollectionAllowed: root.collectionEnabled && root.miniProbeNeeded
         historyMode: root.circularMiniCandidateEnabled
             ? "ring:" + (root.miniProbeNeeded ? "mini:" : "snapshot:")

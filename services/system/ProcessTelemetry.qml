@@ -75,6 +75,12 @@ Scope {
     property bool detailOnly: false
     property var rows: []
     property bool snapshotLoading: false
+    // Lean census: owner-declared idle demand. Lean rows omit argv and carry
+    // censusLean:true; argv-based safety checks must refuse them.
+    property bool snapshotLean: false
+    // Built once per variant; no per-tick script string rebuild.
+    readonly property string fullCensusScript: snapshotCensusScript(false)
+    readonly property string leanCensusScript: snapshotCensusScript(true)
     property string snapshotError: ""
     property int processCount: 0
 
@@ -214,7 +220,7 @@ Scope {
                     : state.stderr.trim() || "Process census failed";
                 return;
             }
-            finishSnapshotAcquisition(state.stdout);
+            finishSnapshotAcquisition(state.stdout, state.lean === true);
         } finally {
             snapshotLoading = false;
             snapshotSettlement = null;
@@ -370,20 +376,24 @@ Scope {
         // is still outstanding, even if another callback cleared loading.
         if (snapshotStreamsPending || snapshotProcess.running) return;
         snapshotHistoryTicket = issueHistoryTicket("snapshot");
+        const lean = snapshotLean === true;
         snapshotSettlement = newAcquisitionSettlement();
+        snapshotSettlement.lean = lean;
         snapshotStreamsPending = 2;
         snapshotLoading = true;
         snapshotError = "";
 
         accountAttempt("snapshot");
         snapshotProcess.exec([
-            "/usr/bin/python3", "-c", snapshotCensusScript()
+            "/usr/bin/python3", "-c", lean ? leanCensusScript : fullCensusScript
         ]);
     }
 
     // P1.1: bounded one-shot reader, no login shell or per-PID subprocess.
     // Keep the existing wire format, boot-clock brackets and birth recheck.
-    function snapshotCensusScript() {
+    function snapshotCensusScript(lean) {
+        const columns = "pid=,ppid=,user=,stat=,tty=,pcpu=,pmem=,rss=,vsz=,nlwp=,etime=,comm="
+            + (lean === true ? "" : ",args=");
         return "import os, subprocess, sys\n"
              + "def proc_read(path):\n"
              + "    try:\n"
@@ -425,11 +435,13 @@ Scope {
              + "    except (OSError, ValueError):\n"
              + "        clk = b'100'\n"
              + "    # One child for the existing ps metadata; all procfs reads are in-process.\n"
-             + "    result = subprocess.run(['ps','-eo','pid=,ppid=,user=,stat=,tty=,pcpu=,pmem=,rss=,vsz=,nlwp=,etime=,comm=,args=','--sort=-pcpu'], stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL='C'), check=True, timeout=5)\n"
+             + "    result = subprocess.run(['ps','-eo','" + columns + "','--sort=-pcpu'], stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL='C'), check=True, timeout=5)\n"
              + "    out = sys.stdout.buffer\n"
+             + "    # The census's own ps child is the only child of this process.\n"
+             + "    me = str(os.getpid()).encode('ascii')\n"
              + "    for line in result.stdout.split(b'\\n'):\n"
              + "        f = line.strip().split(None, 1)\n"
-             + "        if len(f) == 2 and f[0].isdigit():\n"
+             + "        if len(f) == 2 and f[0].isdigit() and f[1].split(None, 1)[0] != me:\n"
              + "            out.write(sample(f[0], f[1], clk)+b'\\n')\n"
              + "    out.write(b'__POST_APOLLO_CENSUS_COMPLETE__\\n')\n"
              + "if __name__ == '__main__':\n"
@@ -443,7 +455,7 @@ Scope {
             === "__POST_APOLLO_CENSUS_COMPLETE__";
     }
 
-    function parseSnapshot(output) {
+    function parseSnapshot(output, lean) {
         const lines = String(output || "").split("\n");
         const parsed = [];
         const nowMs = Date.now();
@@ -638,7 +650,9 @@ Scope {
                 ioRate: ioReadRate + ioWriteRate,
                 ioRateObserved: ioRateObserved,
                 name: String(fields[15] || "PROCESS"),
-                label: String(fields[15] || "PROCESS")
+                label: String(fields[15] || "PROCESS"),
+                // No argv was collected; args above is only comm.
+                censusLean: lean === true
             });
         }
 
@@ -1153,7 +1167,7 @@ Scope {
         }
     }
 
-    function finishSnapshotAcquisition(output) {
+    function finishSnapshotAcquisition(output, lean) {
         const completionTrace = beginCompletionProbe("snapshot-stdout", output.length);
         try {
             if (!snapshotOutputComplete(output)) {
@@ -1162,7 +1176,7 @@ Scope {
             }
             let parsed;
             const parseTrace = beginSnapshotPhase("parse", completionTrace);
-            try { parsed = parseSnapshot(output); }
+            try { parsed = parseSnapshot(output, lean === true); }
             finally { endSnapshotPhase("parse", parseTrace); }
             if (!parsed.length) {
                 snapshotError = "Process census unavailable";

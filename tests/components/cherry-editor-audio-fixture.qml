@@ -227,13 +227,15 @@ ShellRoot {
                     &&!composerDivider,
                     "unboxed conversation, original input field and no extra composer divider");
                 const coffeeHost=findNamed(cherry,"cherryRightCoffeeRailHost");
-                const coffeeButton=findNamed(cherry,"forestReasoningCoffee");
+                const coffeeButton=coffeeHost?findNamed(coffeeHost,"forestReasoningCoffee"):null;
                 const baselineComposer=findNamed(cherry,"cherryComposerRow");
                 const composerBottom=baselineComposer.mapToItem(cherry,0,baselineComposer.height).y;
                 check(!!coffeeHost&&!!coffeeButton
                     &&Math.abs(coffeeHost.mapToItem(cherry,0,coffeeHost.height).y-composerBottom)<1
                     &&Math.abs(coffeeButton.mapToItem(cherry,0,coffeeButton.height).y-composerBottom)<1,
-                    "actual coffee button and rail share composer bottom edge");
+                    "actual coffee button and rail share composer bottom edge: composer="+composerBottom
+                    +" host="+(coffeeHost?coffeeHost.mapToItem(cherry,0,coffeeHost.height).y:"missing")
+                    +" button="+(coffeeButton?coffeeButton.mapToItem(cherry,0,coffeeButton.height).y:"missing"));
                 const nav=findNamed(cherry,"cherryNavigationRail");
                 const identity=findNamed(cherry,"cherryIdentityRail");
                 check(!!nav&&nav.compact&&nav.selectorRepeater.count===2&&nav.selectedIndex===-1
@@ -294,11 +296,22 @@ ShellRoot {
                     &&talk.normalizedIndex(-1)===0&&talk.normalizedIndex(3)===2
                     &&!findNamed(cherry,"cherryComposerTalk"),
                     "one compact bounded three-detent selector, neutral by default");
+                const lamps=findNamed(cherry,"cherrySpeechModeLamps");
+                const leftLamp=findNamed(lamps,"cherrySpeechModeLamp0");
+                const centerLamp=findNamed(lamps,"cherrySpeechModeLamp1");
+                const rightLamp=findNamed(lamps,"cherrySpeechModeLamp2");
+                const innerRing=findNamed(talk,"selectorInnerRing");
+                check(!!lamps&&lamps.visible&&!!leftLamp&&!!centerLamp&&!!rightLamp
+                    &&lamps.mapToItem(cherry,0,lamps.height).y<talk.mapToItem(cherry,0,0).y
+                    &&!!innerRing&&innerRing.visible&&centerLamp.selected&&!leftLamp.selected&&!rightLamp.selected
+                    &&Qt.colorEqual(innerRing.border.color,centerLamp.color),"neutral ring and external lamps agree");
                 talk.selectionRequested(0,"TALK");
-                check(talk.currentIndex===0&&!talk.activationEnabled,"held dial can visibly select TALK without a grant");
+                check(talk.currentIndex===0&&!talk.activationEnabled&&leftLamp.selected&&!centerLamp.selected&&!rightLamp.selected
+                    &&Qt.colorEqual(innerRing.border.color,leftLamp.color),"held TALK lamp and inner ring update without grant");
                 talk.activationPressed();talk.activationRequested();
                 talk.selectionRequested(2,"MIC");
-                check(talk.currentIndex===2&&!talk.activationEnabled,"held dial can visibly select dictation");
+                check(talk.currentIndex===2&&!talk.activationEnabled&&rightLamp.selected&&!leftLamp.selected&&!centerLamp.selected
+                    &&Qt.colorEqual(innerRing.border.color,rightLamp.color),"held dictation lamp and ring update without grant");
                 talk.activationPressed();talk.activationRequested();
                 talk.selectionRequested(1,"NEUTRAL");
                 check(talk.currentIndex===1&&!input.busy&&!audioCoordinator.occupied,"held selection never dispatches audio");

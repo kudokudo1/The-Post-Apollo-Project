@@ -44,7 +44,7 @@ class ForestObservationFreshnessTests(unittest.TestCase):
         self.assertIn("status = next.status;",p2c)
 
     def test_model_and_hardware_views_expose_staleness_not_live_grant(self):
-        view=(ROOT/"widgets/ForestW.qml").read_text()
+        view=(ROOT/"widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         hardware=(ROOT/"widgets/ForestHardwareCapacityView.qml").read_text()
         diagnostics=(ROOT/"widgets/ForestDiagnosticsMenu.qml").read_text()
         self.assertIn("ForestDiagnosticsMenu {",view)

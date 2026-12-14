@@ -9,13 +9,25 @@ PanelWindow {
     id: root
     objectName: "shelfWindow"
     property bool menuOpen: false
+    property string chassisLevel: "compact"
+    readonly property int viewportWidth: screen ? screen.width : 560
+    readonly property int viewportHeight: screen ? screen.height : 625
+    function requestSize(level) {
+        if (!menuOpen || ["compact", "expanded", "fullscreen"].indexOf(level) < 0) return;
+        chassisLevel = level;
+    }
     function toggle() { menuOpen = !menuOpen; }
     function close() { menuOpen = false; }
 
     anchors { bottom: true; right: true }
     margins { bottom: 73; right: 15 }
-    implicitWidth: Math.max(1, Math.min(560, screen ? screen.width - 30 : 560))
-    implicitHeight: Math.max(1, Math.min(460, screen ? screen.height - 165 : 460))
+    // Keep the same top/bottom reserve and right anchor at all three sizes.
+    readonly property int targetWidth: chassisLevel === "compact" ? 560
+        : chassisLevel === "expanded" ? 1000 : viewportWidth
+    readonly property int targetHeight: chassisLevel === "compact" ? 460
+        : chassisLevel === "expanded" ? 720 : viewportHeight
+    implicitWidth: Math.max(1, Math.min(targetWidth, viewportWidth - 30))
+    implicitHeight: Math.max(1, Math.min(targetHeight, viewportHeight - 165))
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -41,8 +53,12 @@ PanelWindow {
         widgetName: "SHELF"
         managedHeadingColor: Colors.blue
         managedDividerColor: Colors.blue
-        sizeOptions: [{ id: "compact", label: "COMPACT" }]
-        currentSize: "compact"
+        // Use the canonical managed header: Soul, Prism, Reload, Cube, Close.
+        // Reload is visible but unavailable until the actual file service exists.
+        reloadSupported: true
+        reloadAvailable: false
+        currentSize: root.chassisLevel
+        onManagedSizeRequested: level => root.requestSize(level)
         soulExplanation: "Shelf is the independent file manager. File browsing is not connected yet."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()

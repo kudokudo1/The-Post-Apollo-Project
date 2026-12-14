@@ -208,7 +208,9 @@ ShellRoot {
         check(audioCoordinator.reviewedText===text,"reviewable transcript after retirement");
     }
     Timer {
-        interval: 100; running: true; repeat: false
+        // Initial geometry includes the shared Coffee button's 170ms animation.
+        // Measure the settled visual baseline, not a transient startup frame.
+        interval: 350; running: true; repeat: false
         onTriggered: {
             try {
                 check(!cherry.request("MIC",leaseA,"CHAT"),"held default");

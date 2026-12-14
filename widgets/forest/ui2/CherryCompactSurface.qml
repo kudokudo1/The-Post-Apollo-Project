@@ -38,10 +38,10 @@ Item {
     readonly property var upperModes:nonChatModes.filter(mode=>mode!=="SETTINGS")
     // Forest uses a 30px footer, a 13px bottom clearance, a 46px
     // Coffee rail with 4px composer and 7px outside gaps.
-    readonly property int chatBottomGap:13
-    readonly property int coffeeLeftGap:4
+    readonly property int chatBottomGap:Shared.VisualLanguage.forestComposerBottomGap
+    readonly property int coffeeLeftGap:Shared.VisualLanguage.forestCoffeeComposerGap
     // The compact chassis adds its own inset; bring the rail face to the edge.
-    readonly property int coffeeRightGap:1
+    readonly property int coffeeRightGap:Math.max(0,Shared.VisualLanguage.forestCoffeeOuterGap-6)
     readonly property bool statusRailVisible:visible&&surface==="CHAT"
     // Mounting canonical owner must supply a current Tree-scoped catalog
     // and exact verifier/dispatcher. The local reader never creates one.
@@ -721,7 +721,7 @@ Item {
                 objectName:"cherryComposerRow"
                 Layout.fillWidth:true
                 Layout.topMargin:root.surface==="CHAT"?9:0
-                Layout.preferredHeight:root.surface==="VOICE"?120:Math.max(40,Math.min(100,editor.implicitHeight+8))
+                Layout.preferredHeight:root.surface==="VOICE"?120:Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
                 Layout.fillHeight:root.localTransportVisible
                 Layout.minimumHeight:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
@@ -964,7 +964,7 @@ Item {
                     anchors.right:composerRow.primaryGuide.right
                     anchors.bottom:composerRow.primaryGuide.bottom
                     width:composerRow.primaryWidth
-                    height:40
+                    height:Shared.VisualLanguage.forestPrimaryActionHeight
                     visible:composerRow.primaryVisible
                     readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"
                     property var capturedInput:null
@@ -1083,9 +1083,9 @@ Item {
         Item {
             id:coffeeRailColumn
             objectName:"cherryRightCoffeeRailColumn"
-            Layout.preferredWidth:46
-            Layout.minimumWidth:46
-            Layout.maximumWidth:46
+            Layout.preferredWidth:Shared.VisualLanguage.forestCoffeeWidth
+            Layout.minimumWidth:Shared.VisualLanguage.forestCoffeeWidth
+            Layout.maximumWidth:Shared.VisualLanguage.forestCoffeeWidth
             Layout.leftMargin:root.coffeeLeftGap
             Layout.rightMargin:root.coffeeRightGap
             Layout.fillHeight:true
@@ -1095,7 +1095,7 @@ Item {
                 objectName:"cherryRightCoffeeRailHost"
                 anchors.left:parent.left
                 anchors.right:parent.right
-                y:Math.max(0,contentColumn.y+chatHeaderDividerHost.y+chatHeaderDividerHost.height+7-parent.y)
+                y:Math.max(0,contentColumn.y+chatHeaderDividerHost.y+chatHeaderDividerHost.height+Shared.VisualLanguage.forestCoffeeTopGap-parent.y)
                 height:Math.max(0,contentColumn.y+composerRow.y+composerRow.height-parent.y-y)
             }
         }

@@ -22,7 +22,7 @@ Item {
     onMenuOpenChanged: invalidateReasoningGesture()
     onVisibleChanged: invalidateReasoningGesture()
     enabled: root.menuOpen
-    width: 46
+    width: VisualLanguage.forestCoffeeWidth
     ActionButton {
         id: reasoningCoffeeButton
         objectName: "forestReasoningCoffee"

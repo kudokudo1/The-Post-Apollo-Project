@@ -10,6 +10,29 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ForestLauncherContract(unittest.TestCase):
+    def test_shared_workspace_footer_and_geometry(self):
+        forest = (ROOT / "widgets/ForestW.qml").read_text()
+        mini = (ROOT / "modules/HyperVoice.qml").read_text()
+        cherry = (ROOT / "widgets/forest/ui2/CherryCompactSurface.qml").read_text()
+        footer = (ROOT / "components/ForestWorkspaceFooter.qml").read_text()
+        grammar = (ROOT / "components/VisualLanguage.qml").read_text()
+        for source in (forest, mini):
+            self.assertIn("ForestWorkspaceFooter {", source)
+        for metric in ("forestComposerHeight", "forestComposerBottomGap",
+                       "forestCoffeeComposerGap", "forestCoffeeTopGap",
+                       "forestPrimaryActionHeight"):
+            self.assertIn("VisualLanguage." + metric, forest)
+            self.assertIn("Shared.VisualLanguage." + metric, cherry)
+        self.assertIn("VisualLanguage.forestFooterHeight", footer)
+        self.assertIn("VisualLanguage.forestFooterDividerHeight", footer)
+        self.assertIn("VisualLanguage.forestFooterFontSize", footer)
+        self.assertIn("readonly property int forestFooterHeight: 30", grammar)
+        self.assertIn("trailingComponent: previewActions", mini)
+        self.assertIn("narrowActionRow: !panel.previewActionsInChrome", mini)
+        self.assertIn('rightText: "TOOLS OFF"', forest)
+        self.assertIn("ForestWorkspaceFooter 1.0 ForestWorkspaceFooter.qml",
+                      (ROOT / "components/qmldir").read_text())
+
     def test_dock_uses_shared_component_and_click_toggle(self):
         text = (ROOT / "modules/Forest.qml").read_text()
         self.assertIn("DockButton {", text)
@@ -757,7 +780,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("anchors.right: parent.right", view)
         self.assertIn("anchors.right: reasoningRailHost.left", view)
         self.assertIn("anchors.rightMargin: 8", view)  # no external label gutter
-        self.assertIn("width: 46", view)                 # composer unchanged
+        self.assertIn("width: VisualLanguage.forestCoffeeWidth", view) # shared composer geometry
         self.assertIn("width: 40", view)                 # real slider width
         self.assertIn('selectorProfile: "index"', view)
         self.assertIn('property string interactionMode: "legacy"', rail_source)
@@ -1174,7 +1197,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("PromptTextEditor 1.0 PromptTextEditor.qml",
                       (ROOT / "components/qmldir").read_text())
         self.assertIn("height: viewport.height", chassis)
-        self.assertIn("height: Math.max(40, Math.min(100, forestPromptInput.implicitHeight + 8))", view)
+        self.assertIn("height: VisualLanguage.forestComposerHeight(forestPromptInput.implicitHeight)", view)
         cursor = (ROOT / "components/AnimatedTextCursor.qml").read_text()
         self.assertIn("property bool multiline: false", cursor)
         self.assertIn("cursor.multiline ? cursor.input.cursorRectangle.y : 3", cursor)

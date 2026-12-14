@@ -701,6 +701,7 @@ Item {
                         Row {
                             id:talkArtwork
                             anchors.centerIn:parent
+                            height:Math.min(16,Math.max(0,cherryComposerTalk.height-4))
                             spacing:2
                             Repeater {
                                 model:[5,11,16,9,5]

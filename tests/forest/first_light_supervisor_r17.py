@@ -286,7 +286,7 @@ def retain_post_provider(exchange, *, runtime_fd):
     listener to that client's actual connected socket. Read-only observation,
     not a permission token. No grant or provider launch is performed here.
     """
-    require(type(exchange) is OriginalAdmissionExchange
+    require(type(exchange) in (OriginalAdmissionExchange, LocalOriginalAdmissionExchange)
             and exchange._state == "POST_RECEIVED", "R17_POST_UNAVAILABLE")
     exchange._live("RELEASE_SPENT")
     original = exchange.original
@@ -368,8 +368,10 @@ class HostedAdmissionMonitor:
     A future grant must occur inside the retained provider context, never
     from a cached observation or after the supervisor's original deadline.
     """
+    _exchange_type = OriginalAdmissionExchange
+
     def __init__(self, exchange, trial, *, runtime_fd, grant_policy=None):
-        require(type(exchange) is OriginalAdmissionExchange
+        require(type(exchange) is self._exchange_type
                 and exchange._state == "ARMED"
                 and exchange.original.inner is trial.inner
                 and type(runtime_fd) is int and runtime_fd > 2,
@@ -384,7 +386,11 @@ class HostedAdmissionMonitor:
         self.last_sample_ns = None
         if grant_policy is not None:
             from first_light_authority_r24 import HostedGrantPolicy
-            require(type(grant_policy) is HostedGrantPolicy
+            policy_type = HostedGrantPolicy
+            if type(self) is LocalAdmissionMonitor:
+                from first_light_supervisor_r20 import LocalGrantPolicy
+                policy_type = LocalGrantPolicy
+            require(type(grant_policy) is policy_type
                     and grant_policy.original is exchange.original
                     and grant_policy.runtime_fd == runtime_fd
                     and grant_policy.inp.uid == exchange.uid
@@ -452,3 +458,20 @@ class HostedAdmissionMonitor:
         require(self.exchange._state == "GRANTED", "R18_POST_NOT_GRANTED")
         if self.grant_policy is not None:
             self.grant_policy.check_live()
+
+
+
+class LocalAdmissionMonitor(HostedAdmissionMonitor):
+    """Same retained provider witness and grant boundary, local policy only."""
+    _exchange_type = LocalOriginalAdmissionExchange
+
+    def __init__(self, exchange, trial, *, runtime_fd, grant_policy):
+        from first_light_supervisor_r20 import LocalGrantPolicy
+        from h14d_resource_witness import LOCAL_PROFILE
+        require(type(grant_policy) is LocalGrantPolicy
+                and grant_policy._arm_checked
+                and type(exchange) is LocalOriginalAdmissionExchange
+                and exchange.original._resource_profile == LOCAL_PROFILE,
+                "R40_LOCAL_GRANT_POLICY")
+        super().__init__(exchange, trial, runtime_fd=runtime_fd,
+                         grant_policy=grant_policy)

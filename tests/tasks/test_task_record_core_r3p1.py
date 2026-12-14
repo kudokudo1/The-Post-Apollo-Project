@@ -26,6 +26,19 @@ class RecordCore(unittest.TestCase):
         from task_records import TaskHierarchyHistoryR3i4 as history
         self.assertIs(store.m10l,lifecycle.m10l)
         self.assertIs(store.m10l,history.m10l)
+    def test_legacy_direct_file_loader_forwards_to_canonical(self):
+        # Earlier R3c.2 tests retain the object returned by module_from_spec.
+        # Reassigning sys.modules alone cannot update that reference.
+        for name in NAMES:
+            canonical=importlib.import_module("task_records."+name)
+            alias="_r3p1_direct_"+name
+            spec=importlib.util.spec_from_file_location(alias,FIXTURES/(name+".py"))
+            module=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertNotIn(alias,sys.modules)
+            for attr in ("read","mutate","recover","initialize","m10l","Error"):
+                if hasattr(canonical,attr):
+                    self.assertIs(getattr(module,attr),getattr(canonical,attr),(name,attr))
     def test_import_without_test_tree_or_default_data(self):
         code="""import importlib,sys
 from pathlib import Path

@@ -12,3 +12,6 @@ This is source preparation, not the production host: the service core still enfo
 
 ## NEXT
 Prepare the production-facing route/projection layer using this single core and actual clock inputs, then the independently authorized process/authority adapter and disabled singleton integration. Do not mount or repurpose a fixture executable. Keep trust-root custodian and same-UID threat model undecided until operator explicitly accepts.
+
+## Compatibility correction
+Initial head 74ae77b0839315500649f651992ffe6ec5977820 passed 20/26 workflows. Six failed through the R3c.2 direct-file loader, which retains the original module object returned by module_from_spec. Normal import aliases worked, including every native workflow. Compatibility modules now forward attribute reads to the canonical implementation even when executed without module registration; normal imports retain identity. Added direct-loader regression for all five compatibility modules. No transaction implementation changes. Corrected CI pending.

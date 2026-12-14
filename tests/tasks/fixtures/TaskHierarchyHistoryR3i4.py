@@ -11,5 +11,11 @@ if str(_PROJECTS) not in sys.path:
     sys.path.insert(0,str(_PROJECTS))
 from task_records import TaskHierarchyHistoryR3i4 as _implementation
 
-# Preserve module identity, including StoreError and the shared fault seam.
-sys.modules[__name__]=_implementation
+# A normal import returns the canonical module object. A legacy caller
+# using module_from_spec/exec_module holds its own module reference;
+# forward attribute reads there too, without registering a synthetic alias.
+def __getattr__(name):
+    return getattr(_implementation,name)
+
+if __name__ in sys.modules:
+    sys.modules[__name__]=_implementation

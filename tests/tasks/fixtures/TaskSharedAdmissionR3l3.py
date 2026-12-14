@@ -4,17 +4,23 @@ from TaskHierarchySqliteR3c2 import read,check
 from TaskLifecycleSqliteR3c2c import mutate
 from TaskProjectDirectHostR3i import DirectHost
 from TaskProjectLifecycleR3l5 import mutate_project
+from TaskNotesImportR3l6 import import_notes
+from TaskSharedRecoveryR3l8 import preview,recover_shared
 
 # Match the already-inventoried M12q route names. Only operations backed by
 # the hierarchy transaction implementation are admitted in this increment.
 ROUTES={"HUB":{"addTask","renameTask","setTaskDone","removeTask"},
         "PLANNER":{"addTask","updateTaskDetails"},
         "DETAILS":{"updateTaskDetails"},
+        "NOTES":{"importNoteTasks"},
+        "RECOVERY":{"undoShared","redoShared"},
         "PROJECTS":{"createProject","renameProject","deleteProject","assignTaskProject",
                     "transferSubtree","deleteProjectToProject"}}
 SHAPES={"addTask":{"title"},"renameTask":{"id","title"},
         "setTaskDone":{"id","done"},"removeTask":{"id","confirmed"},
         "updateTaskDetails":{"id","priority","description","dueDate"},
+        "importNoteTasks":{"batch"},
+        "undoShared":{"confirmed","targetDigest"},"redoShared":{"confirmed","targetDigest"},
         "createProject":{"name"},"renameProject":{"id","name"},
         "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"},
         "transferSubtree":{"id","projectId"},"deleteProjectToProject":{"id","projectId","confirmed"}}
@@ -45,6 +51,10 @@ class SharedAdmission:
         current=self.baseline(revision,digest)
         s=current["state"]
         now=max([1800000000000]+[t["updatedAtMs"] for t in s["model"]["tasks"]]+[p["updatedAtMs"] for p in s["model"]["projects"]])+1
+        if surface=="NOTES":
+            return import_notes(self.file,revision,digest,args["batch"],now)
+        if surface=="RECOVERY":
+            return recover_shared(self.file,revision,digest,method,args["targetDigest"],args["confirmed"])
         if surface=="PROJECTS":
             return mutate_project(self.file,revision,digest,method,args,now)
         if method=="addTask":
@@ -66,6 +76,10 @@ class SharedAdmission:
         # The actual transaction rechecks revision/digest under BEGIN IMMEDIATE.
         # Record all accepted writes in the existing history, never another DB.
         return mutate(self.file,revision,digest,q,record_history=True)
+
+    def recovery_preview(self,revision,digest,method):
+        self.baseline(revision,digest)
+        return preview(self.file,revision,digest,method)
 
     def project_edit(self,project_id,revision,digest,command):
         self.baseline(revision,digest)

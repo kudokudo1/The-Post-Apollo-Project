@@ -65,7 +65,57 @@ class InstalledHost(unittest.TestCase):
         self.assertEqual(sha(policy.read_bytes()),pin_result["releaseDigest"])
         activation_path=ADMIN/("tasks-activation-"+str(UID)+".json")
         with tempfile.TemporaryDirectory(prefix="tasks-production-ci-") as temp:
-            data=Path(temp);candidate=data/"tasks-sqlite-v1";db=candidate/"hierarchy-r3c2.db"
+            base=Path(temp)
+            data=base
+            run_singleton=None
+            if os.environ.get("POST_APOLLO_R3P7_NATIVE_CI")=="1":
+                # A second native fixture uses the actual application singleton
+                # and review pane, not a separately instantiated bridge.
+                os.chown(base,UID,UID)
+                config=base/"singleton-config";config.mkdir(mode=0o700)
+                for rel in ("services/hub","components"):
+                    shutil.copytree(ROOT/rel,config/rel)
+                for rel in ("TaskProductionSingletonSmokeR3p7.qml",
+                            "services/projects/TaskSharedNativeBridgeR3p4.qml",
+                            "services/projects/TaskSqliteSnapshotLifecycleM10z.js",
+                            "services/projects/TaskStorageRouteR3p4b.qml",
+                            "services/projects/TaskProductionStartupGate.qml",
+                            "services/projects/TaskProductionStartupProbe.py",
+                            "widgets/tasks/TaskProductionReviewPane.qml",
+                            "widgets/tasks/TaskGlowText.qml"):
+                    destination=config/rel
+                    destination.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(ROOT/rel,destination)
+                singleton_env={"PATH":"/usr/bin","LANG":"C.UTF-8",
+                    "POST_APOLLO_R3P7_NATIVE_CI":"1","POST_APOLLO_R3P7_ROOT":str(base),
+                    "QT_QPA_PLATFORM":"xcb","QT_QUICK_BACKEND":"software","LIBGL_ALWAYS_SOFTWARE":"1"}
+                for key,sub in (("HOME","singleton-home"),("XDG_CONFIG_HOME","singleton-settings"),
+                                ("XDG_DATA_HOME","singleton-data"),("XDG_STATE_HOME","singleton-state"),
+                                ("XDG_CACHE_HOME","singleton-cache"),("XDG_RUNTIME_DIR","singleton-runtime")):
+                    target=base/sub;target.mkdir(mode=0o700);singleton_env[key]=str(target)
+                for item in base.rglob("*"):
+                    os.chown(item,UID,UID);item.chmod(0o700 if item.is_dir() else 0o600)
+                qs=shutil.which("qs");self.assertIsNotNone(qs)
+                def run_singleton(route):
+                    result=subprocess.run(["/usr/bin/xvfb-run","-a","-s",
+                        "-screen 0 1024x768x24 -nolisten tcp",qs,"-p",
+                        str(config/"TaskProductionSingletonSmokeR3p7.qml"),"--no-color"],
+                        cwd=config,env=dict(singleton_env,POST_APOLLO_R3P7_EXPECT=route),
+                        user=UID,group=UID,extra_groups=[],capture_output=True,text=True,timeout=40)
+                    output=result.stdout+result.stderr
+                    self.assertEqual(result.returncode,0,output[-12000:])
+                    self.assertIn("R3P7_NATIVE_PASS "+route,output)
+                    self.assertNotIn("R3P7_NATIVE_FAIL",output)
+                    self.assertIn("R3P7_DATA_DIR|",output)
+                    found=Path(output.split("R3P7_DATA_DIR|",1)[1].splitlines()[0].strip())
+                    self.assertTrue(found.is_relative_to(base))
+                    self.assertEqual(found.name,"tasks-production-singleton-smoke")
+                    return found
+                data=run_singleton("LEGACY")
+                data.mkdir(parents=True,exist_ok=True)
+                os.chown(data,UID,UID)
+                self.assertFalse((data/"apollo-hub-todo-v1.json").exists())
+            candidate=data/"tasks-sqlite-v1";db=candidate/"hierarchy-r3c2.db"
             raw=legacy(3);write_new(data/"apollo-hub-todo-v1.json",raw)
             for path in [data,*data.rglob("*")]:
                 os.chown(path,UID,UID);path.chmod(0o700 if path.is_dir() else 0o600)
@@ -81,6 +131,10 @@ class InstalledHost(unittest.TestCase):
             prepared=json.loads(staged.stdout)
             self.assertFalse(prepared["writeReady"]);self.assertFalse(prepared["activationAuthorized"])
             self.assertFalse(activation_path.exists())
+            if run_singleton:
+                self.assertEqual(run_singleton("BLOCKED"),data)
+                self.assertFalse((candidate/"writer-owner.sqlite").exists())
+                self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual(prepared["tasks"],1);self.assertEqual(prepared["projects"],1)
             self.assertEqual(prepared["origins"],1)
             self.assertNotEqual(prepare(sha(raw)).returncode,0)
@@ -296,10 +350,21 @@ class InstalledHost(unittest.TestCase):
                 observed=updated;fresh={"confirmed":True,"identity":identity(observed)}
                 self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
                 print("R3P6D_NATIVE_INSTALLED_PASS: explicit review, real QML request, persisted SQLite edit")
+            if run_singleton:
+                self.assertEqual(run_singleton("SQLITE"),data)
+                updated=read_independent()
+                self.assertEqual(identity(updated)["revision"],identity(observed)["revision"]+1)
+                self.assertEqual(updated["result"]["state"]["model"]["tasks"][0]["title"],
+                                 "Native singleton edit")
+                observed=updated;fresh={"confirmed":True,"identity":identity(observed)}
+                self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             # Revoked policy and changed frozen source must prevent any start.
             (data/"apollo-hub-todo-v1.json").write_bytes(raw+b"\n");refused(fresh);inspect()
             (data/"apollo-hub-todo-v1.json").write_bytes(raw)
             activation_path.unlink();refused(fresh);inspect()
+            if run_singleton:
+                self.assertEqual(run_singleton("BLOCKED"),data)
+                print("R3P7_NATIVE_SINGLETON_PASS: legacy, partial migration blocked, actual review controls, SQLite edit, revoked fallback refused")
             self.assertEqual(read_independent(),observed)
             self.assertEqual((data/"apollo-hub-todo-v1.json").read_bytes(),raw)
             self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)

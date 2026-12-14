@@ -145,6 +145,14 @@ ShellRoot {
         mount.lastAccepted=false;
         check(cherry.request(action,currentLease,cherry.surface) && mount.lastAccepted,"gesture "+action);
     }
+    function talkGesture() {
+        const talk=findNamed(cherry,"cherryComposerTalk");
+        check(!!talk && talk.visible && talk.available,"actual conversational waveform control");
+        mount.lastAccepted=false;
+        talk.pressStateChanged(true);
+        talk.leftClicked(null);
+        check(mount.lastAccepted,"waveform routes original TALK gesture");
+    }
     function captureSpeech(text) {
         const mic=findNamed(cherry,"cherryComposerMic");
         check(!!mic && mic.backendReady && mic.available,"actual shared microphone control");
@@ -222,6 +230,13 @@ ShellRoot {
                 check(cherry.surface==="CHAT" && !modelButton.open && !cherry.modelPopupOpen
                     && modelButton.parent===composerParent
                     && !input.busy && sends===0,"picker returns to composer without dispatch");
+                const talk=findNamed(cherry,"cherryComposerTalk");
+                check(!!talk&&talk.visible&&!talk.available&&talk.parent===composerMic.parent
+                    &&talk.height>0&&talk.x===composerMic.x&&talk.y+talk.height<=composerMic.y,
+                    "waveform mounted above mic without overlapping it");
+                talk.pressStateChanged(true);
+                talk.leftClicked(null);
+                check(!input.busy&&!audioCoordinator.occupied,"held waveform cannot dispatch");
                 const heldMic=findNamed(cherry,"cherryComposerMic");
                 check(!!heldMic && !heldMic.backendReady && !heldMic.available,
                     "shared microphone is held by default");
@@ -430,9 +445,15 @@ ShellRoot {
                 broker.retired(captureEpoch);
                 check(!audioCoordinator.occupied && !mount.bound,"no automatic rebind");
                 check(bindAudio(),"explicit fresh bind after retirement");
+                const waveform=findNamed(cherry,"cherryComposerTalk");
+                waveform.pressStateChanged(true);
+                cherry.edit("stale talk press");
+                mount.lastAccepted=false;
+                waveform.leftClicked(null);
+                check(!mount.lastAccepted&&!input.busy&&!audioCoordinator.occupied,"stale waveform gesture refused");
                 // Authority disappears after a valid TALK gesture but
                 // before the microphone releases its transcript.
-                gesture("TALK"); gesture("TALK");
+                talkGesture(); talkGesture();
                 ownerPermitsAudio=false;
                 broker.partial(input.epoch,"never submit"); broker.finished(input.epoch); broker.retired(input.epoch);
                 check(sends===0 && !audioCoordinator.occupied && !session.active
@@ -440,7 +461,7 @@ ShellRoot {
                 ownerPermitsAudio=true;
                 // TALK must submit through the actual owner, not an
                 // independent conversation or the manual insertion path.
-                gesture("TALK"); gesture("TALK");
+                talkGesture(); talkGesture();
                 broker.partial(input.epoch,"spoken question"); broker.finished(input.epoch);
                 check(sends===0,"no submit before microphone retirement");
                 broker.retired(input.epoch);

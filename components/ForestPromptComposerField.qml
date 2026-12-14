@@ -68,7 +68,7 @@ PromptComposerField {
         objectName: "forestSpeechModeDial"
         visible: field.chatMode
         anchors.right: parent.right
-        anchors.rightMargin: field.mechanicalDeck ? field.deckRightInset + 4 : 0
+        anchors.rightMargin: field.mechanicalDeck ? field.deckRightInset : 0
         anchors.bottom: parent.bottom
         width: field.mechanicalDeck ? 150 : VisualLanguage.forestSpeechDialSize
         height: field.mechanicalDeck ? field.deckHeight : VisualLanguage.forestSpeechDialSize
@@ -132,7 +132,7 @@ PromptComposerField {
         id: modelButton
         objectName: "forestModelPickerButton"
         visible: field.chatMode
-        anchors.right: field.mechanicalDeck ? parent.right : dial.left
+        anchors.right: dial.left
         anchors.rightMargin: VisualLanguage.forestSpeechDialGap
         anchors.bottom: field.mechanicalDeck ? undefined : parent.bottom
         anchors.bottomMargin: VisualLanguage.forestComposerControlBottomGap
@@ -147,7 +147,7 @@ PromptComposerField {
         anchors.fill: field.viewport
         buttonHost: field.attachmentShown ? field : null
         mechanicalBay: field.mechanicalDeck
-        bayWidth: Math.max(30, dial.x - 12)
+        bayWidth: Math.max(30, modelButton.x - 12)
         buttonAvailable: false
         dropEnabled: false
         onButtonPressed: field.attachmentPressed()

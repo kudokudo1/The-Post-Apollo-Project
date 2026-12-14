@@ -1120,8 +1120,8 @@ PanelWindow {
                         objectName: "forestVoiceButton"
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        width: 40
-                        height: 40
+                        width: VisualLanguage.forestSpeechDialSize
+                        height: VisualLanguage.forestSpeechDialSize
                         clip: true
                         z: 2
                         forestSpeechFace: true
@@ -1152,7 +1152,7 @@ PanelWindow {
                     ForestModelPickerButton {
                         id: modelPickerButton
                         anchors.right: speechDial.left
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: VisualLanguage.forestSpeechDialGap
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
                         open: root.modelPopupOpen

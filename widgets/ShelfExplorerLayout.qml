@@ -19,6 +19,9 @@ Item {
     readonly property int paneInset: compactLayout ? 4 : 6
     readonly property var material: Colors.forestPlastic("post-apollo-black")
     readonly property int deckInset: compactLayout ? 4 : 6
+    // Report actual allocated rail heights to the outer, edge-to-edge housing.
+    readonly property real topDeckHeight: navigationDeck.y + navigationDeck.height
+    readonly property real bottomDeckTop: actionDeck.y
     readonly property bool showPlaces: !compactLayout || compactPane === "places"
     readonly property bool showExplorer: !compactLayout || compactPane === "explorer"
     readonly property bool showDetails: !compactLayout || compactPane === "details"
@@ -68,18 +71,6 @@ Item {
             id: navigationDeck
             Layout.fillWidth: true
             Layout.preferredHeight: navigationColumn.implicitHeight + 2 * root.deckInset
-            PlasticTopDeck {
-                anchors.fill: parent
-                plastic: root.material.base
-                plasticEdge: root.material.edge
-                plasticHighlight: root.material.highlight
-                recessShadow: root.material.recess
-                recessInset: 2
-                railX: navigationColumn.x
-                railY: navigationColumn.y
-                railWidth: navigationColumn.width
-                railHeight: navigationColumn.height
-            }
             ColumnLayout {
                 id: navigationColumn
                 anchors.fill: parent
@@ -154,6 +145,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.cyan
                 borderWidth: 1
+                fillColor: Colors.dark
                 inset: root.paneInset
                 clipContent: true
                 ColumnLayout {
@@ -204,6 +196,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.blue
                 borderWidth: 1
+                fillColor: Colors.dark
                 inset: root.paneInset
                 clipContent: true
 
@@ -215,6 +208,7 @@ Item {
                         spacing: 4
                         Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "DOCUMENTS //" }
                         Tool {
+                            idleFillColor: Colors.dark
                             label: "\uf03a"; accentColor: Colors.yellow
                             available: true
                             selected: !root.gridMode
@@ -222,6 +216,7 @@ Item {
                             onLeftClicked: root.gridMode = false
                         }
                         Tool {
+                            idleFillColor: Colors.dark
                             label: "\uf00a"; accentColor: Colors.cyan
                             available: true
                             selected: root.gridMode
@@ -251,6 +246,7 @@ Item {
                             height: files.cellHeight - 3
                             normalFace: true
                             accentColor: modelData.tone
+                            idleFillColor: Colors.dark
                             selected: root.selectedIndex === index
                             contentGlowEnabled: false
                             softGlowEnabled: false
@@ -296,6 +292,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.magenta
                 borderWidth: 1
+                fillColor: Colors.dark
                 inset: root.paneInset
                 clipContent: true
                 Flickable {
@@ -351,18 +348,6 @@ Item {
             id: actionDeck
             Layout.fillWidth: true
             Layout.preferredHeight: actionColumn.implicitHeight + 2 * root.deckInset
-            PlasticTopDeck {
-                anchors.fill: parent
-                plastic: root.material.base
-                plasticEdge: root.material.edge
-                plasticHighlight: root.material.highlight
-                recessShadow: root.material.recess
-                recessInset: 2
-                railX: actionColumn.x
-                railY: actionColumn.y
-                railWidth: actionColumn.width
-                railHeight: actionColumn.height
-            }
             ColumnLayout {
                 id: actionColumn
                 anchors.fill: parent

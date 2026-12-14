@@ -542,9 +542,11 @@ PanelWindow {
         right: true
     }
 
+    // Match the bottom corner dock faces: 10px outer + 15px inner.
+    // The top module rows already have 5px internal side insets.
     margins {
-        left: 50
-        right: 50
+        left: 20
+        right: 20
         bottom: 3
     }
 
@@ -1683,7 +1685,7 @@ PanelWindow {
     // ===== BOTTOM-CENTER SYSTEM TRAY =============================
     // Center on the entire DP-5 output (the screenshot also includes a
     // DIFFERENT right-hand output). Never center relative to the top bar's
-    // 50px side margins or to the count of currently registered tray icons.
+    // side margins or to the count of currently registered tray icons.
     // Use TOP, not OVERLAY: Sway draws the top layer above ordinary windows
     // but below true fullscreen windows; Post-Apollo full-window overlays
     // also stack above it. The empty state is a visible 92px Gohu plaque.

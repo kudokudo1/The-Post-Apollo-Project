@@ -287,8 +287,8 @@ def _retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid, local_p
         from first_light_root_r19 import prepare_payload_root, prepare_fedora_payload_root
         builder = prepare_payload_root if local_pin is None else prepare_fedora_payload_root
         root = keep(builder(base), _dir)
-        from first_light_result_r23 import new_result_fd
-        result = new_result_fd()
+        from first_light_result_r23 import new_result_fd, new_local_result_fd
+        result = new_result_fd() if local_pin is None else new_local_result_fd()
         stack.callback(os.close, result)
         fields = (token, uid, gid, runtime, models, source, net, mnt,
                   os.getpid(), root, result)

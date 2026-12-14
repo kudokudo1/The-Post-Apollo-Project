@@ -78,25 +78,8 @@ PanelWindow {
     //
     // Keep the function/return types explicit: Quickshell only exposes
     // typed IPC functions.
-    IpcHandler {
-        target: "appControl"
-
-        function toggle(): void {
-            appControlWindow.menuOpen = !appControlWindow.menuOpen;
-        }
-
-        function open(): void {
-            appControlWindow.menuOpen = true;
-        }
-
-        function close(): void {
-            appControlWindow.menuOpen = false;
-        }
-
-        function isOpen(): bool {
-            return appControlWindow.menuOpen;
-        }
-    }
+    // The "appControl" IpcHandler lives in shell.qml beside appControlHost:
+    // this window is built on first open, and IPC must answer before that.
 
     readonly property int favoritesModeIndex: 0
     readonly property int appsModeIndex: 1

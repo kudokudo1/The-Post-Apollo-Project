@@ -63,11 +63,11 @@ PanelWindow {
         blocked: CpuPlusDiagnostics.busy || CpuPlusDiagnostics.faulted || CpuPlusDiagnostics.archiveBusy ||
             CpuPlusDiagnostics.workflowCatalogBusy || CpuPlusDiagnostics.setActive
         sources: ({
-            "appcontrol": appControlWindow,
+            "appcontrol": appControlHost.window,
             "camera": cameraWindow,
             "hospital": hospitalWindow,
             "finance": financeWindow,
-            "git": gitWindow,
+            "git": gitHost.window,
             "company-network": companyNetworkWindow,
             "tasks": tasksWindow,
             "forest": forestWindow,
@@ -88,11 +88,11 @@ PanelWindow {
     Binding {
         target: CpuPlusDiagnostics
         property: "appControlMode"
-        value: cpuPlusWindow.menuOpen && appControlWindow.menuOpen ? "mixed"
+        value: cpuPlusWindow.menuOpen && appControlHost.menuOpen ? "mixed"
             : cpuPlusWindow.menuOpen ? (cpuPlusWindow.selectedModeIndex === 1 ? "cpu-kill" : "other")
-            : !appControlWindow.menuOpen ? "closed"
-            : appControlWindow.selectedModeIndex === appControlWindow.appsModeIndex ? "app"
-            : appControlWindow.selectedModeIndex === appControlWindow.killModeIndex ? "kill" : "other"
+            : !appControlHost.menuOpen || !appControlHost.window ? "closed"
+            : appControlHost.window.selectedModeIndex === appControlHost.window.appsModeIndex ? "app"
+            : appControlHost.window.selectedModeIndex === appControlHost.window.killModeIndex ? "kill" : "other"
     }
     Connections {
         target: CpuPlusDiagnostics
@@ -178,7 +178,7 @@ PanelWindow {
                 console.warn(
                     "SYNTAGMA_LAG_PROBE // event-loop interval "
                     + elapsed + "ms (target 100ms)"
-                    + " // git=" + gitWindow.menuOpen
+                    + " // git=" + gitHost.menuOpen
                     + " hospital=" + hospitalWindow.menuOpen
                     + " notifications=" + notificationsHubWindow.menuOpen
                     + " tsMs=" + now
@@ -315,6 +315,9 @@ PanelWindow {
             return true;
         }
         if (widget === "git") {
+            const gitWindow = gitHost.build();
+            if (!gitWindow)
+                return false;
             if (route.view === "pull") {
                 if (!gitWindow.openGithubPullRequest(
                         String(route.repository || ""), Number(route.number || 0)))
@@ -365,7 +368,9 @@ PanelWindow {
     function openApolloSavedThermal(token) {
         if(!ThermalFavoriteSelection.validToken(token))
             return false;
-        if(!appControlWindow.selectSavedThermal(token))
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedThermal(token);
+            }))
             return false;
         shellRoot.requestControlKeyboard("appcontrol","favorites-thermal-reading");
         return true;
@@ -376,7 +381,9 @@ PanelWindow {
     function openApolloSavedSystemMetric(metric) {
         if(!SystemFavoriteSelection.validMetric(metric))
             return false;
-        if(!appControlWindow.selectSavedSystemMetric(metric))
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedSystemMetric(metric);
+            }))
             return false;
         shellRoot.requestControlKeyboard("appcontrol","favorites-system-metric");
         return true;
@@ -388,7 +395,9 @@ PanelWindow {
     function openApolloSavedSystemWatch(token) {
         if(!SystemWatchSelection.validToken(token))
             return false;
-        if(!appControlWindow.selectSavedSystemWatch(token))
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedSystemWatch(token);
+            }))
             return false;
         shellRoot.requestControlKeyboard("appcontrol","favorites-system-watch");
         return true;
@@ -400,7 +409,9 @@ PanelWindow {
     function openApolloSavedApp(desktopId) {
         if(!AppFavoriteSelection.validDesktopId(desktopId))
             return false;
-        if(!appControlWindow.selectSavedApplication(desktopId))
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedApplication(desktopId);
+            }))
             return false;
         shellRoot.requestControlKeyboard("appcontrol","favorites-saved-app");
         return true;
@@ -458,6 +469,11 @@ PanelWindow {
             return true;
         }
         if(owner==="appcontrol") {
+            // Validate before building: a rejected route must not build it.
+            if (["FAVORITES","APPS","FILES","RUN","WINDOWS","THERMAL","SYSTEM"]
+                    .indexOf(view) === -1) return false;
+            const appControlWindow=appControlHost.build();
+            if (!appControlWindow) return false;
             const modes={
                 "FAVORITES":appControlWindow.favoritesModeIndex,
                 "APPS":appControlWindow.appsModeIndex,
@@ -468,7 +484,7 @@ PanelWindow {
                 "SYSTEM":appControlWindow.systemModeIndex
             };
             if (!Object.prototype.hasOwnProperty.call(modes,view)) return false;
-            appControlWindow.menuOpen=true;
+            appControlHost.menuOpen=true;
             // Owner performs its own mode switch. No selected item actuation.
             appControlWindow.switchMode(modes[view],false);
             shellRoot.requestControlKeyboard("appcontrol","favorites-owner");
@@ -498,7 +514,7 @@ PanelWindow {
     }
 
     function swapControlKeyboardOwner() {
-        if (!hospitalWindow.menuOpen || !gitWindow.menuOpen)
+        if (!hospitalWindow.menuOpen || !gitHost.menuOpen)
             return;
 
         shellRoot.requestControlKeyboard(
@@ -511,9 +527,9 @@ PanelWindow {
     // focusable layer-shell menu registry and the selected menu keyboard.
     RelationshipFocusBroker {
         id: relationshipFocus
-        appControl: appControlWindow
+        appControl: appControlHost.window
         hospital: hospitalWindow
-        git: gitWindow
+        git: gitHost.window
         finance: financeWindow
         cpu: cpuPlusWindow
         weather: weatherStationWindow
@@ -534,7 +550,7 @@ PanelWindow {
             // another compositor steal when the held gesture ends.
             if (previous === "hospital" && hospitalWindow.menuOpen)
                 shellRoot.controlKeyboardOwner = "hospital";
-            else if (previous === "git" && gitWindow.menuOpen)
+            else if (previous === "git" && gitHost.menuOpen)
                 shellRoot.controlKeyboardOwner = "git";
             else if (previous === "finance" && financeWindow.menuOpen)
                 shellRoot.controlKeyboardOwner = "finance";
@@ -572,8 +588,41 @@ PanelWindow {
         sequence: "Ctrl+Tab"
         context: Qt.ApplicationShortcut
         enabled: !relationshipFocus.active
-                 && hospitalWindow.menuOpen && gitWindow.menuOpen
+                 && hospitalWindow.menuOpen && gitHost.menuOpen
         onActivated: shellRoot.swapControlKeyboardOwner()
+    }
+
+    // Moved from AppControlW: the window is built on first open, so the
+    // resident host answers IPC (same four functions, same semantics).
+    IpcHandler {
+        target: "appControl"
+
+        function toggle(): void {
+            appControlHost.menuOpen = !appControlHost.menuOpen;
+        }
+
+        function open(): void {
+            appControlHost.menuOpen = true;
+        }
+
+        function close(): void {
+            appControlHost.menuOpen = false;
+        }
+
+        function isOpen(): bool {
+            return appControlHost.menuOpen;
+        }
+    }
+
+    // CPU++ borrows AppControl's display/action helpers (Monitor icons,
+    // accents, contributor rows, system actions, favorite descriptors), so
+    // the first CPU++ open builds AppControl without opening it.
+    Connections {
+        target: cpuPlusWindow
+        function onMenuOpenChanged() {
+            if (cpuPlusWindow.menuOpen)
+                appControlHost.build();
+        }
     }
 
     // Sway owns the global Mod4 keystrokes; these IPC functions route them
@@ -582,7 +631,7 @@ PanelWindow {
         target: "controlMenus"
 
         function git(): void {
-            gitWindow.toggle();
+            gitHost.toggle();
         }
 
         function hospital(): void {
@@ -745,7 +794,9 @@ PanelWindow {
             }
             if (cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3)
                 include(cpuPlusWindow.selectedMonitorEntry());
-            if (appControlWindow.menuOpen && appControlWindow.selectedResultIsSystemComponent()) {
+            const appControlWindow = appControlHost.window;
+            if (appControlHost.menuOpen && appControlWindow
+                    && appControlWindow.selectedResultIsSystemComponent()) {
                 const entry = appControlWindow.selectedResult();
                 include(appControlWindow.favoriteSourceItem(entry) || entry);
             }
@@ -880,38 +931,45 @@ PanelWindow {
 
                 anchors.fill: parent
 
-                appControlWindow: appControlWindow
+                appControlWindow: appControlHost
             }
 
-            AppControlW {
-                id: appControlWindow
-                TesseractBackend.SpatialWidgetRegistration {
-                    registry: sharedWidgetRegistry
-                    owner: appControlWindow
-                    widgetId: "appcontrol"
-                    displayName: "APP CONTROL"
-                }
-                diagnosticCaptureActive: CpuPlusDiagnostics.appControlCaptureActive || universalLifecycle.measures("appcontrol")
-                onDiagnosticOpeningStage: function(stage, sequence, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","opening",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
-                }
-                onDiagnosticKillWorkStage: function(stage, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordKillWork(stage, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","kill-work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
-                }
-                onDiagnosticWorkStage: function(stage, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordWork(stage, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
-                }
+            // Built on first open, never torn down (memory: PR 1).
+            LazyWidgetHost {
+                id: appControlHost
+                widgetId: "appcontrol"
+                component: Component {
+                    AppControlW {
+                        id: appControlWindow
+                        TesseractBackend.SpatialWidgetRegistration {
+                            registry: sharedWidgetRegistry
+                            owner: appControlWindow
+                            widgetId: "appcontrol"
+                            displayName: "APP CONTROL"
+                        }
+                        diagnosticCaptureActive: CpuPlusDiagnostics.appControlCaptureActive || universalLifecycle.measures("appcontrol")
+                        onDiagnosticOpeningStage: function(stage, sequence, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","opening",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
+                        onDiagnosticKillWorkStage: function(stage, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordKillWork(stage, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","kill-work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
+                        onDiagnosticWorkStage: function(stage, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordWork(stage, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
 
-                systemTelemetry: sharedSystemTelemetry
-                fanControl: sharedFanControl
-                relationshipFocusModeActive: relationshipFocus.active
-                relationshipFocused: relationshipFocus.owner === "appcontrol"
+                        systemTelemetry: sharedSystemTelemetry
+                        fanControl: sharedFanControl
+                        relationshipFocusModeActive: relationshipFocus.active
+                        relationshipFocused: relationshipFocus.owner === "appcontrol"
+                    }
+                }
             }
         }
 
@@ -1030,10 +1088,12 @@ PanelWindow {
                     shellRoot.requestControlKeyboard("hospital", "pointer")
 
                 onGithubPullRequestRequested: function(repository, number) {
-                    gitWindow.openGithubPullRequest(
-                        repository,
-                        number
-                    );
+                    gitHost.withWindow(function(gitWindow) {
+                        return gitWindow.openGithubPullRequest(
+                            repository,
+                            number
+                        );
+                    });
                     shellRoot.requestControlKeyboard("git", "cross-widget");
                 }
 
@@ -1119,45 +1179,52 @@ PanelWindow {
 
                 anchors.fill: parent
 
-                menuOpen: gitWindow.menuOpen
+                menuOpen: gitHost.menuOpen
 
                 onToggleRequested: {
                     const startMs = (shellRoot.syntagmaLagProbeEnabled || universalLifecycle.measures("git"))
                                     ? Date.now() : 0;
-                    gitWindow.toggle();
+                    gitHost.toggle();
                     shellRoot.reportSyntagmaToggleTime(
-                        "git", startMs, gitWindow.menuOpen
+                        "git", startMs, gitHost.menuOpen
                     );
                 }
             }
 
-            GitW {
-                id: gitWindow
-                TesseractBackend.SpatialWidgetRegistration {
-                    registry: sharedWidgetRegistry
-                    owner: gitWindow
-                    widgetId: "git"
-                    displayName: "GIT"
-                }
-                focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
+            // Built on first open, never torn down (memory: PR 1).
+            LazyWidgetHost {
+                id: gitHost
+                widgetId: "git"
+                component: Component {
+                    GitW {
+                        id: gitWindow
+                        TesseractBackend.SpatialWidgetRegistration {
+                            registry: sharedWidgetRegistry
+                            owner: gitWindow
+                            widgetId: "git"
+                            displayName: "GIT"
+                        }
+                        focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
 
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
-                notificationsReference: notificationsHubWindow
-                keyboardActive: relationshipFocus.active
-                                ? relationshipFocus.owner === "git"
-                                : shellRoot.controlKeyboardOwner === "git"
-                keyboardLock: keyboardOwnership.boostOwner === "git"
-                relationshipFocusModeActive: relationshipFocus.active
-                relationshipFocused: relationshipFocus.owner === "git"
+                        screen: Quickshell.screens.find(s => s.name === "DP-5")
+                        notificationsReference: notificationsHubWindow
+                        keyboardActive: relationshipFocus.active
+                                        ? relationshipFocus.owner === "git"
+                                        : shellRoot.controlKeyboardOwner === "git"
+                        keyboardLock: keyboardOwnership.boostOwner === "git"
+                        relationshipFocusModeActive: relationshipFocus.active
+                        relationshipFocused: relationshipFocus.owner === "git"
 
-                onKeyboardOwnershipRequested:
-                    shellRoot.requestControlKeyboard("git", "pointer")
+                        onKeyboardOwnershipRequested:
+                            shellRoot.requestControlKeyboard("git", "pointer")
 
-                onMenuOpenChanged: {
-                    if (menuOpen)
-                        shellRoot.requestControlKeyboard("git", "open");
-                    else
-                        keyboardOwnership.release("git");
+                        onMenuOpenChanged: {
+                            if (menuOpen)
+                                shellRoot.requestControlKeyboard("git", "open");
+                            else
+                                keyboardOwnership.release("git");
+                        }
+                    }
                 }
             }
         }
@@ -1226,10 +1293,13 @@ PanelWindow {
                 // GitHub credentials or permission to mutate remote state.
                 onOpenGithubProjectsRequested: {
                     tasksWindow.menuOpen = false;
-                    if (!gitWindow.menuOpen)
-                        gitWindow.open();
-                    gitWindow.showGithubPage();
-                    gitWindow.showGithubProjects();
+                    gitHost.withWindow(function(gitWindow) {
+                        if (!gitWindow.menuOpen)
+                            gitWindow.open();
+                        gitWindow.showGithubPage();
+                        gitWindow.showGithubProjects();
+                        return true;
+                    });
                     shellRoot.requestControlKeyboard("git", "cross-widget");
                 }
             }
@@ -1258,7 +1328,8 @@ PanelWindow {
                 }
                 screen: shellRoot.screen
                 // Read Git's fullscreen cap without resizing or controlling Git.
-                gitFullscreenReference: gitWindow
+                // Null until Git is first built; Forest has its own fallback cap.
+                gitFullscreenReference: gitHost.window
                 dockCenterX: shellRoot.margins.left + leftModules.x
                              + forestHost.x + forestButton.width / 2
             }
@@ -1356,7 +1427,8 @@ PanelWindow {
             }
             // AppControl navigation remains a widget concern. Process state
             // and explicit typed actions come from the single KILL service.
-            appControlAvailable: appControlWindow !== null
+            // "AppControl can be opened": the host always exists.
+            appControlAvailable: appControlHost !== null
             processActionGate: KillBackend.KillStore.collectionEnabled
                                ? KillBackend.KillStore.actionGate : null
             // Clone only bounded display fields, no argv, user, command or
@@ -1375,8 +1447,7 @@ PanelWindow {
                                  activeAppIndex: messagingWindow.activeAppIndex })
                             : null
             onOpenAppControlRequested: {
-                if (appControlWindow)
-                    appControlWindow.menuOpen = true;
+                appControlHost.menuOpen = true;
             }
             onOpenSocialRequested: {
                 if (messagingWindow)
@@ -1450,7 +1521,9 @@ PanelWindow {
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 notificationsReference: notificationsHubWindow
 
-                appControlWindow: appControlWindow
+                // CPU++ borrows AppControl's display/action helpers; the
+                // first CPU++ open builds AppControl (see appControlHost).
+                appControlWindow: appControlHost.window
                 systemTelemetry: sharedSystemTelemetry
                 fanControl: sharedFanControl
                 // The existing Network dock does the probing. CPU++ only
@@ -1731,8 +1804,8 @@ PanelWindow {
         // the tray while those modes own the output so it cannot show
         // through a partially transparent panel or win a same-layer race.
         readonly property bool fullscreenWidgetActive:
-            (gitWindow.menuOpen
-             && gitWindow.resizeLevel === gitWindow.resizeSteps.length - 1)
+            (gitHost.menuOpen && gitHost.window
+             && gitHost.window.resizeLevel === gitHost.window.resizeSteps.length - 1)
             || (apolloHubWindow.menuOpen
                 && apolloHubWindow.resizeLevel
                    === apolloHubWindow.resizeSteps.length - 1)

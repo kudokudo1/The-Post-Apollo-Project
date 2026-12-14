@@ -1461,11 +1461,11 @@ for token in ('"media", "apps", "cpu", "network", "social"',
               'network: "NETWORK", social: "SOCIAL"'):
     assert token in layout, f"Social module registration missing {token}"
 for token in (
-    'appControlAvailable: appControlWindow !== null',
+    'appControlAvailable: appControlHost !== null',
     'socialActionsAvailable: messagingWindow !== null',
     'activeAppIndex: messagingWindow.activeAppIndex',
     'onOpenAppControlRequested:',
-    'appControlWindow.menuOpen = true;',
+    'appControlHost.menuOpen = true;',
     'onOpenSocialRequested:',
     'messagingWindow.menuOpen = true;',
     'onSocialPlatformRequested: function(index)',

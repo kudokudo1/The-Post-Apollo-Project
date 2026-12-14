@@ -40,7 +40,7 @@ assert "readonly property bool fullscreenWidgetActive:" in bottom
 assert "visible: !bottomCenterTrayWindow.fullscreenWidgetActive" in bottom
 assert "visible: true" in bottom  # Surface remains mapped while art + input hide
 for owner in (
-    "gitWindow", "apolloHubWindow", "cpuPlusWindow", "financeWindow",
+    "gitHost", "apolloHubWindow", "cpuPlusWindow", "financeWindow",
     "weatherStationWindow", "companyNetworkWindow", "hospitalWindow",
     "forestWindow", "trashWindow",
 ):
@@ -71,7 +71,8 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const expression = process.argv[1];
 const root = {
- gitWindow: {menuOpen:false, resizeLevel:1, resizeSteps:[0,1,2,3]},
+ // Git is built on first open: menuOpen lives on its host, tiers on the window.
+ gitHost: {menuOpen:false, window:{resizeLevel:1, resizeSteps:[0,1,2,3]}},
  apolloHubWindow: {menuOpen:false, resizeLevel:1, resizeSteps:[0,1,2,3]},
  cpuPlusWindow: {menuOpen:false, resizeLevel:1, resizeSteps:[0,1,2,3]},
  financeWindow: {menuOpen:false, chassisLevel:"compact"},
@@ -83,7 +84,18 @@ const root = {
 };
 function blocked() { return vm.runInNewContext("Boolean(" + expression + ")", root); }
 assert.equal(blocked(), false);
-for(const key of ["gitWindow", "apolloHubWindow", "cpuPlusWindow"]) {
+root.gitHost.menuOpen = true;
+root.gitHost.window.resizeLevel = 2;
+assert.equal(blocked(), false, "git mid tier");
+root.gitHost.window.resizeLevel = 3;
+assert.equal(blocked(), true, "git full tier");
+const gitBuilt = root.gitHost.window;
+root.gitHost.window = null;
+assert.equal(blocked(), false, "git open but not yet built");
+root.gitHost.window = gitBuilt;
+root.gitHost.menuOpen = false;
+assert.equal(blocked(), false, "git closed");
+for(const key of ["apolloHubWindow", "cpuPlusWindow"]) {
  root[key].menuOpen = true;
  root[key].resizeLevel = 2;
  assert.equal(blocked(), false, key + " mid tier");

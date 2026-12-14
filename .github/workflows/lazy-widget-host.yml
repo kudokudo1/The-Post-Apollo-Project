@@ -1,0 +1,41 @@
+name: Lazy widget host (build on first open)
+
+on:
+  pull_request:
+    paths:
+      - "shell.qml"
+      - "components/LazyWidgetHost.qml"
+      - "components/qmldir"
+      - "widgets/AppControlW.qml"
+      - "widgets/GitW.qml"
+      - "tests/components/test_lazy_widget_host.py"
+      - "tests/components/fixtures/lazy_widget_host/**"
+      - ".github/workflows/lazy-widget-host.yml"
+  push:
+    branches: [main]
+    paths:
+      - "shell.qml"
+      - "components/LazyWidgetHost.qml"
+      - "components/qmldir"
+      - "widgets/AppControlW.qml"
+      - "widgets/GitW.qml"
+      - "tests/components/test_lazy_widget_host.py"
+      - "tests/components/fixtures/lazy_widget_host/**"
+      - ".github/workflows/lazy-widget-host.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # The native offscreen fixture runs where quickshell is installed;
+      # on CI only the source contract runs.
+      - run: python3 -B -I tests/components/test_lazy_widget_host.py

@@ -56,11 +56,12 @@ vm.runInContext(`
 `,ctx);
 const shell=fs.readFileSync(path.join(__dirname,"../../shell.qml"),"utf8");
 const adapter=fs.readFileSync(path.join(__dirname,"../../services/diagnostics/DiagnosticWidgetLifecycleAdapter.qml"),"utf8");
-assert(shell.includes('"appcontrol": appControlWindow'));assert(adapter.includes('recorder.subscribed("appcontrol")'));
+// AppControl and Git are built on first open: the lifecycle source is the built window or null.
+assert(shell.includes('"appcontrol": appControlHost.window'));assert(adapter.includes('recorder.subscribed("appcontrol")'));
 assert(shell.includes('"camera": cameraWindow'));assert(adapter.includes('recorder.subscribed("camera")'));
 assert(shell.includes('"hospital": hospitalWindow'));assert(adapter.includes('recorder.subscribed("hospital")'));
 assert(shell.includes('"finance": financeWindow'));assert(adapter.includes('recorder.subscribed("finance")'));
-assert(shell.includes('"git": gitWindow'));assert(adapter.includes('recorder.subscribed("git")'));
+assert(shell.includes('"git": gitHost.window'));assert(adapter.includes('recorder.subscribed("git")'));
 assert(shell.includes('"company-network": companyNetworkWindow'));assert(adapter.includes('recorder.subscribed("company-network")'));
 assert(shell.includes('"tasks": tasksWindow'));assert(adapter.includes('recorder.subscribed("tasks")'));
 assert(shell.includes('"forest": forestWindow'));assert(adapter.includes('recorder.subscribed("forest")'));

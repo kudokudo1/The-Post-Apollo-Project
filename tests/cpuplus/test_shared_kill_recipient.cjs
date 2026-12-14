@@ -949,7 +949,8 @@ test("K5a: Hub process projection and guarded action route use KillStore directl
     assert.match(shell,/processActionGate: KillBackend\.KillStore\.collectionEnabled\s*\? KillBackend\.KillStore\.actionGate : null/);
     assert.match(shell,/processSnapshot: KillBackend\.KillStore\.collectionEnabled\s*&& apolloHubWindow\.menuOpen\s*\? HubProcessesPolicy\.snapshot\(\s*KillBackend\.KillStore\.rows,\s*KillBackend\.KillStore\.telemetry\.snapshotLoading,\s*KillBackend\.KillStore\.telemetry\.snapshotError\)\s*: null/);
     assert.doesNotMatch(shell,/process(?:Snapshot|ActionGate): appControlWindow/);
-    assert.match(shell,/appControlAvailable: appControlWindow !== null/);
+    // AppControl is built on first open; availability means "can be opened".
+    assert.match(shell,/appControlAvailable: appControlHost !== null/);
     assert.match(store,/readonly property var rows: sampler\.rows/);
     assert.match(store,/readonly property var actionGate: guardedActions/);
     assert.match(gate,/if \(busy \|\| pending \|\| bulkBlocked\)/);

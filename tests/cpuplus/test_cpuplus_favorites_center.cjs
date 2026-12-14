@@ -2511,12 +2511,14 @@ test("K6e: KILL owner navigation stays within CPU++ and retains legacy favorite 
     open:()=>{calls.push(["cpu-open"]);cpu.menuOpen=true;}};
   const store={collectionEnabled:true};
   const app={menuOpen:false,appsModeIndex:2,switchMode:(...v)=>calls.push(["app-mode",...v])};
-  const route=new Function("KillBackend","cpuPlusWindow","appControlWindow","shellRoot",
-    shell.slice(a,b)+"\nreturn openApolloFavoriteOwner;")({KillStore:store},cpu,app,
+  // AppControl is built on first open through its resident host.
+  const host={menuOpen:false,build:()=>{calls.push(["app-build"]);return app;}};
+  const route=new Function("KillBackend","cpuPlusWindow","appControlHost","shellRoot",
+    shell.slice(a,b)+"\nreturn openApolloFavoriteOwner;")({KillStore:store},cpu,host,
       {requestControlKeyboard:(...v)=>calls.push(["focus",...v])});
   assert.equal(route("appcontrol","KILL"),true);
   assert.deepEqual(calls,[["cpu-mode",1],["focus","cpu","favorites-owner"]]);
-  assert.equal(app.menuOpen,false);
+  assert.equal(host.menuOpen,false);
   calls.length=0; cpu.menuOpen=false;
   assert.equal(route("appcontrol","KILL"),true);
   assert.deepEqual(calls,[["cpu-mode",1],["cpu-open"],["focus","cpu","favorites-owner"]]);
@@ -2526,7 +2528,8 @@ test("K6e: KILL owner navigation stays within CPU++ and retains legacy favorite 
   assert.equal(route("appcontrol","INVALID"),false);
   assert.deepEqual(calls,[]);
   assert.equal(route("appcontrol","APPS"),true);
-  assert.deepEqual(calls,[["app-mode",2,false],["focus","appcontrol","favorites-owner"]]);
+  assert.deepEqual(calls,[["app-build"],["app-mode",2,false],["focus","appcontrol","favorites-owner"]]);
+  assert.equal(host.menuOpen,true);
   assert.doesNotMatch(shell.slice(a,b),/"KILL":appControlWindow\.killModeIndex/);
   assert.match(shell,/onFavoriteOwnerNavigationRequested: function\(owner,view\)[\s\S]*?&& !\(owner==="appcontrol" && view==="KILL"\)/);
 });

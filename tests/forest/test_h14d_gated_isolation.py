@@ -395,5 +395,72 @@ class IsolationTests(unittest.TestCase):
             child.reap(child.final_ns)
 
 
+    def test_fedora_root_library_profile_not_hosted_or_broader(self):
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import tempfile
+        import first_light_root_r19 as builder
+        # Actual private fixture files; fake only root ownership for
+        # nonroot offline CI. No chroot or mounts.
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            base = Path(tmp)
+            for name in ("usr/bin", "usr/lib", "usr/lib64/python3.14"):
+                (base / name).mkdir(parents=True)
+            for name in builder.FEDORA_LIBRARIES:
+                path = base / "usr/lib64" / name
+                path.write_bytes(b"fixture")
+                path.chmod(0o555 if name == "ld-linux-x86-64.so.2" else 0o444)
+            def directory(path):
+                fd = os.open(base / path, spirit._DIR)
+                stack.callback(os.close, fd)
+                return fd
+            actual_stat = os.stat
+            def owner_stat(name, *args, **kwargs):
+                st = actual_stat(name, *args, **kwargs)
+                if name in builder.FEDORA_LIBRARIES and kwargs.get("dir_fd") is not None:
+                    return SimpleNamespace(st_mode=st.st_mode, st_uid=0,
+                                           st_nlink=st.st_nlink)
+                return st
+            with patch.object(spirit.os, "stat", side_effect=owner_stat):
+                spirit._root_library_layout(directory, fedora=True)
+                with self.assertRaises(Hold):
+                    spirit._root_library_layout(directory, fedora=False)
+                foreign = base / "usr/lib64/foreign.so"
+                foreign.write_bytes(b"foreign")
+                with self.assertRaises(Hold):
+                    spirit._root_library_layout(directory, fedora=True)
+                foreign.unlink()
+                library = base / "usr/lib64/libc.so.6"
+                library.chmod(0o644)
+                with self.assertRaises(Hold):
+                    spirit._root_library_layout(directory, fedora=True)
+                library.chmod(0o444)
+                loader = base / "usr/lib64/ld-linux-x86-64.so.2"
+                loader.unlink()
+                loader.symlink_to("libc.so.6")
+                with self.assertRaises(Hold):
+                    spirit._root_library_layout(directory, fedora=True)
+
+    def test_local_root_and_post_wrappers_keep_platform_separate(self):
+        from unittest.mock import patch
+        original = object()
+        kwargs = dict(root_fd=11, host_mount_fd=12, runtime_fd=13,
+                      models_fd=14, source_fd=15, uid=31001, gid=31001)
+        with patch.object(spirit, "_verify_root") as verify:
+            spirit.verify_restricted_root(original, **kwargs)
+            verify.assert_called_once_with(original, **kwargs, fedora=False)
+            verify.reset_mock()
+            spirit.verify_local_restricted_root(original, **kwargs)
+            verify.assert_called_once_with(original, **kwargs, fedora=True)
+        kwargs.update(host_net_fd=16, device_profile=((1, 2, "fixture"),))
+        with patch.object(spirit, "_verify_post") as verify:
+            spirit.verify_current_post_isolation(original, **kwargs)
+            verify.assert_called_once_with(original, **kwargs, fedora=False)
+            verify.reset_mock()
+            spirit.verify_local_current_post_isolation(original, **kwargs)
+            verify.assert_called_once_with(original, **kwargs, fedora=True)
+
+
 if __name__ == "__main__":
     unittest.main()

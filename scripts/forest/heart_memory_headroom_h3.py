@@ -233,11 +233,17 @@ def _review_high(change, first, second, host_min, pressure_first, pressure_secon
         raise I5.CgroupRefusal("HIGH_CHANGE_HOST_PRESSURE")
     if host_min * _MIB < growth + change.reserve_mib * _MIB:
         raise I5.CgroupRefusal("HIGH_CHANGE_HOST_RESERVE")
+    # Report the feasible MiB-aligned interval for this same observation,
+    # without picking a new target or weakening the caller's request.
+    lower = charged + change.charge_margin_mib * _MIB
+    upper = min(hard, charged_min + (host_min - change.reserve_mib) * _MIB)
     for a, b in zip(first[:-1], second[:-1]):
         used = max(a.charged, b.charged)
-        if any(type(limit) is int and limit - used < growth
-               for limit in (b.hard, b.high)):
-            raise I5.CgroupRefusal("HIGH_CHANGE_ANCESTOR_HEADROOM")
+        for limit in (b.hard, b.high):
+            if type(limit) is int:
+                if limit - used < growth:
+                    raise I5.CgroupRefusal("HIGH_CHANGE_ANCESTOR_HEADROOM")
+                upper = min(upper, charged_min + limit - used)
     return {
         "status": "HIGH_CHANGE_REFERENCE",
         "controller": "memory.high",
@@ -248,6 +254,9 @@ def _review_high(change, first, second, host_min, pressure_first, pressure_secon
         "charged_bytes_sampled_max": charged,
         "charged_bytes_sampled_min": charged_min,
         "prospective_growth_bytes": growth,
+        "reviewed_min_effective_high_mib": (lower + _MIB - 1) // _MIB,
+        "reviewed_max_effective_high_mib": upper // _MIB,
+        "range_is_sampled_reference_only": True,
         "desktop_reserve_mib": change.reserve_mib,
         "charge_margin_mib": change.charge_margin_mib,
         "released_memory_credit_bytes": 0,
@@ -312,6 +321,32 @@ def observe(path, *, pressure=False, high_change=None):
     except (OSError, OverflowError):
         raise I5.CgroupRefusal("HIERARCHY_OBSERVATION_UNAVAILABLE") from None
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}
+
+
+def review_restore_high(path, original_change):
+    """Review exact inverse threshold against fresh observations.
+
+    The original reference is not proof that any write occurred. The
+    current controller must still equal its original requested target,
+    on the same mount/ancestor identities and immutable hard cap.
+    An owner must separately verify creator custody and authorize a
+    serialized write. This function never restores the controller.
+    """
+    if type(original_change) is not HighChange:
+        raise I5.CgroupRefusal("INVALID_HIGH_CHANGE")
+    inverse = HighChange(original_change.mount, original_change.identities,
+                         original_change.expected_hard,
+                         original_change.target_high, original_change.expected_high,
+                         original_change.reserve_mib, original_change.charge_margin_mib)
+    result = observe(path, pressure=True, high_change=inverse)
+    result["restoration_reference"] = {
+        "expected_current_high": original_change.target_high,
+        "original_high_to_restore": original_change.expected_high,
+        "original_application_verified": False,
+        "restoration_applied": False,
+        "released_memory_credit_bytes": 0,
+    }
+    return result
 
 
 def main(argv=None):

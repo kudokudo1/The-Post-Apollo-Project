@@ -274,3 +274,19 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
     assert.doesNotMatch(deck, /\bdeck\.menuOpen\s*=/);
     assert.doesNotMatch(deck, /onManagedReloadRequested\s*:/);
 });
+
+test("media plastic is scoped to header and control bay", () => {
+    assert.match(deck, /plasticPreset: "post-apollo-black"/);
+    assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
+    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHeader"/);
+    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticControlBay"/);
+    const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));
+    assert.doesNotMatch(middle, /PlasticTopDeck|plasticMaterial|PlasticGrain/);
+    assert.match(middle, /id: grooveCassette/);
+    const controls = deck.slice(deck.indexOf("id: controlSection"));
+    assert.match(controls, /fillColor: deck\.plasticMaterial\.base/);
+    assert.match(controls, /PlasticGrain\s*\{/);
+    assert.match(controls, /onClicked: deck\.runTransport\(transportKey\.modelData\.action\)/);
+    const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
+    assert.match(browser, /color: bay\.plasticMaterial\.recess/);
+});

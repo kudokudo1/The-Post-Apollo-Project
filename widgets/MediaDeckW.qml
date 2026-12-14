@@ -14,6 +14,9 @@ PanelWindow {
     id: deck
 
     property bool menuOpen: false
+    // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
+    property string plasticPreset: "post-apollo-black"
+    readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     // The dock module owns the open state. Writing menuOpen from inside
     // this panel would replace the parent's declarative QML binding.
     signal closeRequested()
@@ -482,6 +485,20 @@ PanelWindow {
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
         onManagedCloseRequested: deck.closeRequested()
 
+        // Mount the managed chrome on the same opaque material as the control bay.
+        PlasticTopDeck {
+            objectName: "mediaDeckPlasticHeader"
+            parent: deckFrame.contentItem
+            x: 2; y: 2
+            width: Math.max(0, parent.width - 4)
+            height: Math.max(0, Math.min(parent.height - 4, deck.managedHeaderHeight - 2))
+            plastic: deck.plasticMaterial.base
+            plasticEdge: deck.plasticMaterial.edge
+            plasticHighlight: deck.plasticMaterial.highlight
+            recessShadow: deck.plasticMaterial.recess
+            z: -1
+        }
+
         Column {
             id: deckSections
 
@@ -759,10 +776,21 @@ PanelWindow {
                 height: deckSections.height - displaySection.height
                         - cassetteSection.height - 2 * deckSections.spacing
                 inset: 14
-                fillColor: Colors.black
-                fillOpacity: 0.48
-                borderColor: Colors.cyan
-                borderOpacity: 0.68
+                fillColor: deck.plasticMaterial.base
+                fillOpacity: 1
+                borderColor: deck.plasticMaterial.edge
+                borderOpacity: 1
+
+                PlasticTopDeck {
+                    objectName: "mediaDeckPlasticControlBay"
+                    parent: controlSection.surfaceItem.contentItem
+                    anchors.fill: parent
+                    plastic: deck.plasticMaterial.base
+                    plasticEdge: deck.plasticMaterial.edge
+                    plasticHighlight: deck.plasticMaterial.highlight
+                    recessShadow: deck.plasticMaterial.recess
+                    z: -1
+                }
 
                 FocusScope {
                     id: controlKeys
@@ -831,6 +859,21 @@ PanelWindow {
                         color: Colors.cyan
                         font.pixelSize: 16
                     }
+                    // Passive recessed mounting wells. Existing controls stay above them.
+                    Repeater {
+                        model: [modeRow, browserControls, transportGrid, audioTestButtons]
+                        delegate: Rectangle {
+                            required property var modelData
+                            visible: modelData.visible
+                            x: modelData.x - 3
+                            y: modelData.y - 2
+                            width: modelData.width + 6
+                            height: modelData.height + 4
+                            color: deck.plasticMaterial.recess
+                            border.color: deck.plasticMaterial.edge
+                            z: -1
+                        }
+                    }
                     Row {
                         id: modeRow
                         anchors {
@@ -841,6 +884,8 @@ PanelWindow {
                         height: 30
 
                         ActionButton {
+                            idleFillColor: deck.plasticMaterial.base
+                            idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
                             label: "HI-FI / MPD"
@@ -849,6 +894,8 @@ PanelWindow {
                             onClicked: deck.transportMode = "mpd"
                         }
                         ActionButton {
+                            idleFillColor: deck.plasticMaterial.base
+                            idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
                             label: "USE MPRIS"
@@ -862,6 +909,8 @@ PanelWindow {
                             }
                         }
                         ActionButton {
+                            idleFillColor: deck.plasticMaterial.base
+                            idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
                             label: "NEXT PLAYER"
@@ -929,12 +978,28 @@ PanelWindow {
                                 height: 38
                                 radius: 3
                                 opacity: transportKey.canControl ? 1.0 : 0.45
-                                color: keyMouse.pressed ? "#16131B"
-                                    : keyMouse.containsMouse ? "#39333E" : "#29252E"
+                                color: keyMouse.pressed ? deck.plasticMaterial.recess
+                                    : keyMouse.containsMouse ? Qt.lighter(deck.plasticMaterial.base, 1.25) : deck.plasticMaterial.base
                                 border.width: 1
                                 border.color: keyMouse.pressed ? Colors.orange
-                                    : keyMouse.containsMouse ? Colors.cyan : "#69616F"
+                                    : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge
                                 transform: Translate { y: keyMouse.pressed ? 1 : 0 }
+                                PlasticGrain {
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    strength: deck.plasticMaterial.grain.strength
+                                    density: deck.plasticMaterial.grain.density
+                                    mottleStrength: deck.plasticMaterial.grain.mottle
+                                }
+                                Rectangle {
+                                    x: 4; y: 3; width: parent.width - 8; height: 1
+                                    color: deck.plasticMaterial.highlight
+                                    opacity: keyMouse.pressed ? 0.16 : 0.60
+                                }
+                                Rectangle {
+                                    x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
+                                    color: deck.plasticMaterial.recess
+                                }
                                 GohuText {
                                     anchors.centerIn: parent
                                     text: transportKey.modelData.label
@@ -972,6 +1037,8 @@ PanelWindow {
                                 {label: "VOLUME / 3S", action: "volume"}
                             ]
                             ActionButton {
+                                idleFillColor: deck.plasticMaterial.base
+                                idleBorderColor: deck.plasticMaterial.edge
                                 required property var modelData
                                 width: (audioTestButtons.width - 3 * audioTestButtons.spacing) / 4
                                 height: 29

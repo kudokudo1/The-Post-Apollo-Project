@@ -9,6 +9,7 @@ Item {
     required property var controller
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
+    readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
     Item {
         id: searchRow
@@ -16,6 +17,8 @@ Item {
         height: 30
 
         ActionButton {
+            idleFillColor: bay.plasticMaterial.base
+            idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             anchors { right: parent.right; top: parent.top }
             width: 84
@@ -35,7 +38,7 @@ Item {
                 top: parent.top; bottom: parent.bottom
                 leftMargin: 7; rightMargin: 7
             }
-            color: Colors.black
+            color: bay.plasticMaterial.recess
             radius: 2
             border.width: searchInput.activeFocus ? 2 : 1
             border.color: Colors.magenta
@@ -72,6 +75,8 @@ Item {
         }
 
         ActionButton {
+            idleFillColor: bay.plasticMaterial.base
+            idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             anchors { left: parent.left; top: parent.top }
             width: 79
@@ -139,6 +144,8 @@ Item {
             spacing: 6
 
             ActionButton {
+                idleFillColor: bay.plasticMaterial.base
+                idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "SELECT"
                 labelPixelSize: 12
@@ -147,6 +154,8 @@ Item {
                 onClicked: bay.deckHost.selectHighlighted()
             }
             ActionButton {
+                idleFillColor: bay.plasticMaterial.base
+                idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "ENTER"
                 labelPixelSize: 12
@@ -154,6 +163,8 @@ Item {
                 onClicked: bay.deckHost.enterHighlighted()
             }
             ActionButton {
+                idleFillColor: bay.plasticMaterial.base
+                idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "LOAD"
                 labelPixelSize: 12
@@ -166,6 +177,8 @@ Item {
                 onClicked: bay.deckHost.loadStaged()
             }
             ActionButton {
+                idleFillColor: bay.plasticMaterial.base
+                idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width
                 height: 16
                 visible: bay.deckHost.catalogSource === "radio-browser"

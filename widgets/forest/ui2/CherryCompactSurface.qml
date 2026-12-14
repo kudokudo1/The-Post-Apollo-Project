@@ -677,6 +677,54 @@ Item {
                             capturedInput=null;capturedLease=null;capturedSurface="";
                         }
                     }
+                    // TALK is conversational capture (start/finish), not MIC dictation.
+                    // Stack above the microphone to preserve the narrow editor width.
+                    Shared.ActionButton {
+                        id:cherryComposerTalk
+                        objectName:"cherryComposerTalk"
+                        anchors.right:cherryComposerMic.right
+                        anchors.top:parent.top
+                        anchors.topMargin:3
+                        width:cherryComposerMic.width
+                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
+                        visible:root.surface==="CHAT"
+                        available:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("TALK")>=0
+                        acceptedButtons:Qt.LeftButton
+                        radius:0
+                        accentColor:Shared.Colors.cyan
+                        showLabel:false
+                        Accessible.name:"Talk to Cherry"
+                        Accessible.description:"Start or finish conversational voice capture; not dictation"
+                        property var capturedInput:null
+                        contentGlowEnabled:true
+                        contentGlowSource:talkArtwork
+                        Row {
+                            id:talkArtwork
+                            anchors.centerIn:parent
+                            height:Math.min(16,Math.max(0,cherryComposerTalk.height-4))
+                            spacing:2
+                            Repeater {
+                                model:[5,11,16,9,5]
+                                Rectangle {
+                                    required property int modelData
+                                    width:2
+                                    height:Math.min(modelData,Math.max(0,cherryComposerTalk.height-4))
+                                    y:(talkArtwork.height-height)/2
+                                    radius:1
+                                    color:cherryComposerTalk.foregroundColor
+                                }
+                            }
+                        }
+                        onPressStateChanged:pressed=>{
+                            if(pressed)capturedInput=available?root.captureInput(editor.selectionStart,editor.selectionEnd):null;
+                        }
+                        onLeftClicked:{
+                            const capture=capturedInput;
+                            capturedInput=null;
+                            if(available&&root.currentCapture(capture))
+                                root.request("TALK",capture.lease,capture.surface,capture);
+                        }
+                    }
                     Shared.PromptAttachmentIngress {
                         id:attachmentIngress
                         anchors.fill:draftField.viewport
@@ -832,7 +880,7 @@ Item {
                 // Same voice-to-text presentation as Forest. The mounting
                 // audio owner still controls capture, stopping and admission.
                 Repeater {
-                    model:root.surface==="CHAT"?["TALK","SPEAK_REPLY","STOP_AUDIO"]
+                    model:root.surface==="CHAT"?["SPEAK_REPLY","STOP_AUDIO"]
                         :root.surface==="VOICE"?(root.localTransportVisible?["PASTE","CLEAR","COPY"]:["READ","STOP_AUDIO","COPY"]):[]
                     Shared.ActionButton {
                         required property string modelData

@@ -105,13 +105,14 @@ Column {
 
                 ForestGradientName {
                     id: treeName
+                    objectName: nav.narrowIdentity ? "forestNarrowTreeName" : ""
                     anchors.left: nav.compact ? parent.left : treeGlyph.right
-                    anchors.leftMargin: nav.compact ? 0 : nav.narrowIdentity ? 3 : 6
+                    anchors.leftMargin: nav.compact ? 0 : 6
                     anchors.right: parent.right
                     anchors.rightMargin: nav.compact ? 0 : nav.narrowIdentity ? 19 : 20
                     anchors.verticalCenter: parent.verticalCenter
                     height: nav.narrowIdentity ? 17 : nav.compact ? Math.min(26, nav.compactModeHeight) : 26
-                    horizontalAlignment: nav.narrowIdentity ? Text.AlignHCenter : Text.AlignLeft
+                    horizontalAlignment: Text.AlignLeft
                     text: modelData.name
                     pixelSize: nav.narrowIdentity ? 11 : 12
                     bold: true

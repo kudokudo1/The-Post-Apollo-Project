@@ -173,16 +173,16 @@ ShellRoot {
                 const composerDivider=findNamed(cherry,"cherryChatComposerDivider");
                 const promptField=findNamed(cherry,"cherryComposerField");
                 check(sharedFeed.flatPresentation&&!!outerFrame&&!outerFrame.visible
-                    &&!!promptField&&promptField.flatPresentation&&promptField.border.width===0
+                    &&!!promptField&&!promptField.flatPresentation&&promptField.border.width>=1
                     &&!!headDivider&&headDivider.visible&&headDivider.height===1
-                    &&!!composerDivider&&composerDivider.visible&&composerDivider.height===1,
-                    "flat Forest conversation and footer with section dividers, no nested frames");
+                    &&!composerDivider,
+                    "unboxed conversation, original input field and no extra composer divider");
                 const nav=findNamed(cherry,"cherryNavigationRail");
                 const identity=findNamed(cherry,"cherryIdentityRail");
-                check(!!nav&&nav.compact&&nav.selectorRepeater.count===3&&nav.selectedIndex===-1
+                check(!!nav&&nav.compact&&nav.selectorRepeater.count===2&&nav.selectedIndex===-1
                     &&!!identity&&identity.selectorRepeater.count===1&&identity.selectedIndex===0,
-                    "actual Tree selector and three shared non-chat modes");
-                if(nav&&identity&&nav.selectorRepeater.count===3&&identity.selectorRepeater.count===1){
+                    "actual Tree selector and two upper modes");
+                if(nav&&identity&&nav.selectorRepeater.count===2&&identity.selectorRepeater.count===1){
                     const voice=nav.selectorRepeater.itemAt(0);
                     const chat=identity.selectorRepeater.itemAt(0);
                     check(!!voice&&!!chat&&chat.open&&!voice.open,"shared DockButton selection state");

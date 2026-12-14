@@ -877,7 +877,7 @@ Scope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: panel.previewActionsInChrome ? 22 : 36
+                    height: panel.previewActionsInChrome ? 30 : 36
                     color: Colors.black
                     visible: root.heldCompactPreview
                     Rectangle {
@@ -902,7 +902,7 @@ Scope {
                     GohuText {
                         objectName: "cherryPreviewDraftNotice"
                         anchors.left: parent.left
-                        anchors.leftMargin: 8
+                        anchors.leftMargin: 12
                         anchors.right: previewFooterActions.left
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter

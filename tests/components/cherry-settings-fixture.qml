@@ -144,9 +144,18 @@ ShellRoot {
             if(tree&&glyph&&rail){
                 root.check(Math.abs(tree.width-96)<1&&tree.height===34&&glyph.visible
                     &&rail.height<=compact.height,"Tree geometry "+tree.width+"x"+tree.height+" rail "+rail.height+"/"+compact.height+" glyph "+glyph.visible);
-                root.check(!!modes&&modes.selectorRepeater.count===3
-                    &&[0,1,2].every(i=>modes.selectorRepeater.itemAt(i).height===tree.height),
-                    "Tree and all navigation buttons share equal height");
+                const settingsRail=root.findItem(compact,"cherryBottomSettingsRail");
+                const treesHeading=root.findItem(compact,"cherryTreesHeading");
+                const name=root.findItem(compact,"forestNarrowTreeName");
+                root.check(!!modes&&modes.selectorRepeater.count===2
+                    &&[0,1].every(i=>modes.selectorRepeater.itemAt(i).height===tree.height)
+                    &&!!settingsRail&&settingsRail.selectorRepeater.count===1
+                    &&settingsRail.selectorRepeater.itemAt(0).height===tree.height
+                    &&Math.abs(settingsRail.y+settingsRail.height-rail.height)<1,
+                    "equal Tree/mode keys, SETTINGS pinned to rail bottom");
+                root.check(!!treesHeading&&treesHeading.text==="TREES // 01"
+                    &&!!name&&name.x===glyph.x+glyph.width+6,
+                    "actual Tree count and original title gap");
                 root.check(!!role&&role.text==="GENERAL // ASSISTANT"&&role.height===12
                     &&role.y>=glyph.height&&role.width*role.transform[0].xScale<=role.availableWidth+0.01,
                     "complete role fits one line under artwork");

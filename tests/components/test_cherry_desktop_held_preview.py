@@ -45,7 +45,7 @@ assert "sourceComponent: previewActions" in src
 assert "ForestWidgets.ForestWorkshopButton {" in src
 assert "ForestWidgets.ForestWorkshopMenu {" in src
 assert "profileSupported: false" in src
-assert "height: panel.previewActionsInChrome ? 22 : 36" in src
+assert "height: panel.previewActionsInChrome ? 30 : 36" in src
 footer = src.split("id: previewFooter",1)[1].split("id: compactPreviewLoader",1)[0]
 assert 'text: "HELD // TEMPORARY DRAFTS"' in footer
 assert "anchors.bottom: parent.bottom" in footer

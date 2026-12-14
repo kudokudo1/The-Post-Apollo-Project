@@ -122,7 +122,9 @@ ShellRoot {
             if(smoke.step===0){
                 if(bridge.revision!==smoke.baseRevision+0 || hub.total!==3){smoke.stop("INITIAL");return}
                 const production=HubServices.ApolloHubTodoStore
-                if(production.sqliteSelectedR3p4b || production.sqliteProviderR3p4b!==null
+                if(production.startupRouteR3p7==="CHECKING")return
+                if(production.startupRouteR3p7!=="LEGACY" || !production.legacyAllowedR3p7
+                    || production.sqliteSelectedR3p4b || production.sqliteProviderR3p4b!==null
                     || production.consumerStore!==production || route.activeStore!==bridge){
                     smoke.stop("PRODUCTION_SELECTION");return
                 }

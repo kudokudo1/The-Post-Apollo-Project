@@ -306,3 +306,83 @@ class HighChangeTests(unittest.TestCase):
         for a, b in ((quiet, stall), (busy, busy), (stall, quiet)):
             with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_HOST_PRESSURE"):
                 H._review_high(c, levels, levels, 8192, p, p, a, b)
+
+
+    def test_reviewed_range_uses_charge_rounding_host_and_ancestor(self):
+        c = H.HighChange((b"12", b"0:1"), ((1, 2), (1, 3)), 4096*M,
+                         2048*M, 2560*M, 4096, 128)
+        quiet = H._pressure(b"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                            b"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+        p = (quiet, H._events(PressureTests.EVENTS))
+        first = (H.Level(1024*M, 4096*M, 3072*M),
+                 H.Level(1024*M+1, 4096*M, 2048*M))
+        second = (H.Level(1280*M+2, 4096*M, 3072*M),
+                  H.Level(1280*M+2, 4096*M, 2048*M))
+        for a, b in ((first, second), (second, first)):
+            for host, upper in ((6144, 2815), (5888, 2815), (5632, 2560)):
+                result = H._review_high(c, a, b, host, p, p, quiet, quiet)
+                self.assertEqual(result["reviewed_min_effective_high_mib"], 1409)
+                self.assertEqual(result["reviewed_max_effective_high_mib"], upper)
+                self.assertTrue(result["range_is_sampled_reference_only"])
+                self.assertFalse(result["controller_written"])
+
+    def test_restoration_rechecks_original_scope_current_limit_and_pressure(self):
+        with tempfile.TemporaryDirectory() as root:
+            leaf = Path(root)
+            quiet = (b"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                     b"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+            for name, value in (("memory.current", str(512*M).encode()),
+                                ("memory.max", str(4096*M).encode()),
+                                ("memory.high", str(3072*M).encode()),
+                                ("memory.pressure", quiet),
+                                ("memory.events", PressureTests.EVENTS)):
+                (leaf/name).write_bytes(value)
+            mount = (b"12", b"0:1")
+            ids = ((leaf.stat().st_dev, leaf.stat().st_ino),)
+            change = H.HighChange(mount, ids, 4096*M, 2048*M, 3072*M, 4096, 128)
+            with patch.object(H.I5, "_open_group",
+                              side_effect=lambda _: os.open(root, os.O_RDONLY | os.O_DIRECTORY)), \
+                 patch.object(H.I5, "_mount", return_value=mount), \
+                 patch.object(H, "_host_memory_available_mib", return_value=8192), \
+                 patch.object(H, "_host_pressure", return_value=H._pressure(quiet)):
+                restored = H.review_restore_high("/fixture", change)
+                self.assertEqual(restored["high_change_review"]["direction"], "contract")
+                self.assertEqual(restored["high_change_review"]["target_high"], 2048*M)
+                self.assertFalse(restored["restoration_reference"]["restoration_applied"])
+                self.assertFalse(restored["restoration_reference"]["original_application_verified"])
+                self.assertEqual(restored["restoration_reference"]["released_memory_credit_bytes"], 0)
+                self.assertFalse(restored["permission_granted"])
+                self.assertEqual((leaf/"memory.high").read_text(), str(3072*M))
+                (leaf/"memory.current").write_text(str(2048*M))
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_BELOW_CHARGE_MARGIN"):
+                    H.review_restore_high("/fixture", change)
+                (leaf/"memory.current").write_text(str(512*M))
+                (leaf/"memory.high").write_text(str(2560*M))
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_STALE"):
+                    H.review_restore_high("/fixture", change)
+                (leaf/"memory.high").write_text(str(3072*M))
+                (leaf/"memory.pressure").write_bytes(PressureTests.PSI)
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_PRESSURE"):
+                    H.review_restore_high("/fixture", change)
+                (leaf/"memory.pressure").write_bytes(quiet)
+                from dataclasses import replace
+                with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_SCOPE_MISMATCH"):
+                    H.review_restore_high("/fixture", replace(change, identities=((1, 999),)))
+
+    def test_restoration_preserves_unlimited_representation_and_rechecks_growth(self):
+        change = H.HighChange((b"12", b"0:1"), ((1, 2),), 4096*M,
+                              "unlimited", 2048*M, 4096, 128)
+        with patch.object(H, "observe", return_value={}) as observe:
+            result = H.review_restore_high("/fixture", change)
+            inverse = observe.call_args.kwargs["high_change"]
+            self.assertEqual(inverse.expected_high, 2048*M)
+            self.assertEqual(inverse.target_high, "unlimited")
+            self.assertEqual(inverse.expected_hard, 4096*M)
+            self.assertEqual(inverse.mount, change.mount)
+            self.assertEqual(inverse.identities, change.identities)
+            self.assertEqual(inverse.reserve_mib, change.reserve_mib)
+            self.assertEqual(inverse.charge_margin_mib, change.charge_margin_mib)
+            self.assertTrue(observe.call_args.kwargs["pressure"])
+            self.assertEqual(result["restoration_reference"]["original_high_to_restore"], "unlimited")
+        with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_HIGH_CHANGE"):
+            H.review_restore_high("/fixture", None)

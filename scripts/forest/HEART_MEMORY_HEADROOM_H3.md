@@ -112,3 +112,27 @@ Nonzero averages, changed cumulative stall totals or missing host PSI
 refuse. Ordinary H3 calls incur no additional read. This is still a soft
 threshold review, not a hard bound on growth; memory.high may be exceeded,
 and the owner must retain separately accounted hard-cap commitments.
+
+
+## H3 // Sampled adjustment range and exact restoration review
+
+A successful high-change review now reports the MiB-aligned effective
+threshold interval for the same two observations. The lower endpoint is
+the maximum sampled charge plus the required margin rounded up. The
+upper endpoint is the minimum of the immutable hard cap, host headroom
+after desktop reserve plus minimum sampled charge, and each ancestor's
+finite headroom plus minimum sampled charge, rounded down. The result
+does not choose or substitute a different target. The existing requested
+target must independently pass every check.
+
+`review_restore_high(path, original_change)` reverses the original
+expected/target threshold values (including the unlimited representation)
+and invokes a fresh H3 pressure-aware review. The same mount, ancestor
+identities, fixed hard ceiling and margins must still match; the actual
+current threshold must equal the original requested target. Any stale
+threshold, pressure, charge or capacity refusal prevents the review.
+This is not proof the original change was applied or that the caller
+owns the group. The actuator owner must independently verify custody,
+serialize writes and journal/read back the outcome. The review itself
+never writes or claims physical memory release. No automatic restoration,
+reclaim, hard-cap contraction or execution authority.

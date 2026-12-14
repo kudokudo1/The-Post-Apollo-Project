@@ -1028,7 +1028,7 @@ Item {
         visible:root.voicePopupOpen
         z:24
         width:Math.min(300,Math.max(0,contentColumn.width))
-        readonly property real headingBottom:chatHeadingHost.mapToItem(root,0,chatHeadingHost.height).y
+        readonly property real headingBottom:contentColumn.y+chatHeadingHost.y+chatHeadingHost.height
         height:Math.min(220,Math.max(0,root.height-headingBottom-6))
         x:contentColumn.x+conversationHeading.x
         y:headingBottom+4

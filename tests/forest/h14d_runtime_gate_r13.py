@@ -16,7 +16,8 @@ import socket
 import threading
 import time
 
-from h14d_resource_witness import Reader, I5, Hold, require, _read
+from h14d_resource_witness import (Reader, I5, Hold, require, _read,
+    HOSTED_PROFILE, LOCAL_PROFILE, LOCAL_PARENT)
 
 _UNIT = re.compile(r"forest-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
 _CONTROLLERS = {b"cpu", b"cpuset", b"memory", b"pids"}
@@ -41,14 +42,42 @@ def _membership(pid, parts):
         require(source.read(4097).strip() == expected, "R13_MEMBERSHIP")
 
 
-def prepare_supervisor_parent(unit):
+def _unit_pattern(profile):
+    require(type(profile) is str and profile in (HOSTED_PROFILE, LOCAL_PROFILE),
+            "RESOURCE_PROFILE_INVALID")
+    return _UNIT if profile == HOSTED_PROFILE else LOCAL_PARENT
+
+
+def _trial_profile(child, trial):
+    """Bind all observations to the original child and exact dedicated scope.
+
+    The same profile follows placement, prefix, active samples and final
+    retirement. No local fallback when the hosted resource check refuses.
+    """
+    profile = getattr(child, "_resource_profile", HOSTED_PROFILE)
+    pattern = _unit_pattern(profile)
+    outer, inner = trial.outer, trial.inner
+    if isinstance(outer, Reader) or isinstance(inner, Reader) or profile == LOCAL_PROFILE:
+        require(type(outer) is Reader and type(inner) is Reader
+                and outer.leaf and inner.leaf
+                and len(outer.parts) == 3 and outer.parts[0] == "system.slice"
+                and pattern.fullmatch(outer.parts[1])
+                and outer.parts[2] == "trial"
+                and inner.parts == (*outer.parts, "payload")
+                and inner.expected[:-1] == outer.expected,
+                "R13_SCOPE_JOIN")
+    return profile
+
+
+def prepare_supervisor_parent(unit, *, profile=HOSTED_PROFILE):
     """Move only this trusted supervisor into its fresh management sibling.
 
     Caller must have created and independently verified the original exclusive
     delegated systemd service. No systemd-run invocation or privilege change
     here. Refusal is spent; caller retains original unit for disposal.
     """
-    require(type(unit) is str and _UNIT.fullmatch(unit)
+    pattern = _unit_pattern(profile)
+    require(type(unit) is str and pattern.fullmatch(unit)
             and os.geteuid() == 0 and threading.active_count() == 1,
             "R13_SUPERVISOR_SCOPE")
     parts = ("system.slice", unit)
@@ -245,11 +274,14 @@ class GatedOriginal:
     retain outer cgroup.kill for descendants and a hard stop timer; pidfd
     retirement alone is only proof of this direct child.
     """
-    def __init__(self, *, setup, run, admission_socket=False, hosted_deadline=False):
+    def __init__(self, *, setup, run, admission_socket=False, hosted_deadline=False,
+                 resource_profile=HOSTED_PROFILE):
+        _unit_pattern(resource_profile)
         require(threading.active_count() == 1 and callable(setup) and callable(run)
                 and type(admission_socket) is bool and type(hosted_deadline) is bool
                 and (not hosted_deadline or admission_socket), "R13_OWNER")
         self.owner = threading.current_thread()
+        self._resource_profile = resource_profile
         self.launch_ns = time.monotonic_ns()
         self.prefix_ns = self.launch_ns + PREFIX_NS
         self.stop_ns = self.launch_ns + STOP_NS
@@ -338,7 +370,7 @@ class GatedOriginal:
         inner = self.inner
         require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
                 and inner.parts[0] == "system.slice"
-                and _UNIT.fullmatch(inner.parts[1])
+                and _unit_pattern(self._resource_profile).fullmatch(inner.parts[1])
                 and inner.parts[2:] == ("trial", "payload"),
                 "R13_INNER_SCOPE")
         inner._check()
@@ -352,7 +384,8 @@ class GatedOriginal:
                 "R13_ORIGINAL_SPENT")
         self.phase = "PLACEMENT_HOLD"
         require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
-                and inner.parts[0] == "system.slice" and _UNIT.fullmatch(inner.parts[1])
+                and inner.parts[0] == "system.slice"
+                and _unit_pattern(self._resource_profile).fullmatch(inner.parts[1])
                 and inner.parts[2:] == ("trial", "payload"), "R13_INNER_SCOPE")
         inner._check()
         require(not _read(inner.fds[-1], "cgroup.procs").strip(),
@@ -418,6 +451,7 @@ def observe_prefix(child, parent, trial, parent_sample, baseline, *, selected):
     """Actual retained Heart sample before release; never grants admission."""
     from h14d_resource_witness import validate_prefix
     child._owner()
+    profile = _trial_profile(child, trial)
     require(child.phase == "SETUP_COMPLETE" and child.inner is trial.inner
             and trial.outer.expected[:-1] == parent.expected
             and trial.inner.expected[:-1] == trial.outer.expected,
@@ -429,7 +463,7 @@ def observe_prefix(child, parent, trial, parent_sample, baseline, *, selected):
     validate_prefix(parent_sample, first, selected=selected,
                     launch_ns=child.launch_ns,
                     expected_leaf=trial.outer.expected[-1],
-                    scope="RETAINED_OUTER", baseline=baseline)
+                    scope="RETAINED_OUTER", baseline=baseline, profile=profile)
     require(time.monotonic_ns() < child.prefix_ns, "R13_PREFIX_LATE")
     return first
 
@@ -620,6 +654,7 @@ def _complete_retirement(child, trial, parent_sample, samples, *, selected,
     """
     from h14d_resource_witness import validate_next_sample, MAX_SAMPLES
     child._owner()
+    profile = _trial_profile(child, trial)
     require(child.status == 0 and child.phase == "REAPED"
             and child.inner is trial.inner, "R13_REAP_SCOPE")
     terminal_ns = time.monotonic_ns()
@@ -636,7 +671,7 @@ def _complete_retirement(child, trial, parent_sample, samples, *, selected,
                 and not cancelled.is_set(), "R13_DESCENDANTS_REMAIN")
         validate_next_sample(parent_sample, samples[-1], sample,
                              selected=selected, launch_ns=child.launch_ns,
-                             expected_leaf=expected)
+                             expected_leaf=expected, profile=profile)
         require(len(samples) < MAX_SAMPLES, "R13_SAMPLE_CONTINUITY")
         samples.append(sample)
         if sample.populated == 0 and sample.levels[-1].tasks == 0:
@@ -670,8 +705,11 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
     samples = [first]
     expected = trial.outer.expected[-1]
     try:
+        profile = _trial_profile(child, trial)
         if admission is not None:
             # Fixed hosted integration only, never a generic callback.
+            # Local resource observations alone cannot grant local POST.
+            require(profile == HOSTED_PROFILE, "R18_MONITOR_ADMISSION")
             from first_light_supervisor_r17 import HostedAdmissionMonitor
             require(type(admission) is HostedAdmissionMonitor
                     and admission.exchange.original is child
@@ -681,7 +719,7 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
         child._require_watchdog()
         validate_prefix(parent_sample, first, selected=selected,
                         launch_ns=child.launch_ns, expected_leaf=expected,
-                        scope="RETAINED_OUTER", baseline=baseline)
+                        scope="RETAINED_OUTER", baseline=baseline, profile=profile)
         while True:
             now = time.monotonic_ns()
             require(now < child.stop_ns and not cancelled.is_set(),
@@ -701,7 +739,7 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
             sample = trial.outer.sample()
             validate_next_sample(parent_sample, samples[-1], sample,
                                  selected=selected, launch_ns=child.launch_ns,
-                                 expected_leaf=expected)
+                                 expected_leaf=expected, profile=profile)
             require(sample.populated == 1 and sample.levels[-1].tasks > 0
                     and len(samples) < MAX_SAMPLES - 1,
                     "R13_SAMPLE_CONTINUITY")
@@ -713,7 +751,7 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                 admission.observe_after_sample(sample)
         result = evaluate(parent_sample, tuple(samples), selected=selected,
                           launch_ns=child.launch_ns, expected_leaf=expected,
-                          scope="RETAINED_OUTER", baseline=baseline)
+                          scope="RETAINED_OUTER", baseline=baseline, profile=profile)
         require(child.watchdog.finish() == 0, "R13_WATCHDOG_FIRED")
         return result
     except BaseException:

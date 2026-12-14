@@ -22,7 +22,7 @@ Item {
         anchors.topMargin: 4
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 5
+        anchors.leftMargin: 18
         anchors.rightMargin: 5
         height: Math.max(16, parent.height - 29)
         captureActive: !!transport.selector && transport.selector.speechCaptureActive
@@ -33,6 +33,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 4
+        anchors.leftMargin: 18
         height: 20
         spacing: 3
         Repeater {

@@ -7,9 +7,11 @@ from TaskProjectDirectHostR3i import DirectHost
 # Match the already-inventoried M12q route names. Only operations backed by
 # the hierarchy transaction implementation are admitted in this increment.
 ROUTES={"HUB":{"addTask","renameTask","setTaskDone","removeTask"},
-        "PLANNER":{"addTask"}}
+        "PLANNER":{"addTask","updateTaskDetails"},
+        "DETAILS":{"updateTaskDetails"}}
 SHAPES={"addTask":{"title"},"renameTask":{"id","title"},
-        "setTaskDone":{"id","done"},"removeTask":{"id","confirmed"}}
+        "setTaskDone":{"id","done"},"removeTask":{"id","confirmed"},
+        "updateTaskDetails":{"id","priority","description","dueDate"}}
 
 class SharedAdmission:
     def __init__(self,file):
@@ -48,6 +50,9 @@ class SharedAdmission:
             q={"action":"renameTask","id":args["id"],"title":args["title"],"nowMs":now}
         elif method=="setTaskDone":
             q={"action":"complete","id":args["id"],"done":args["done"],"nowMs":now}
+        elif method=="updateTaskDetails":
+            q={"action":"updateDetails","id":args["id"],"priority":args["priority"],
+               "description":args["description"],"dueDate":args["dueDate"],"nowMs":now}
         else:
             q={"action":"delete","id":args["id"],"confirmed":args["confirmed"],"nowMs":now}
         # The actual transaction rechecks revision/digest under BEGIN IMMEDIATE.

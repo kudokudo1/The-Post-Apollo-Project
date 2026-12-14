@@ -51,7 +51,7 @@ class SharedAdmissionTests(unittest.TestCase):
     def test_refusal_leaves_authority_unchanged(self):
         for surface,method,args in [
             ("TODAY","addTask",{"title":"No"}),
-            ("PLANNER","updateTaskDetails",{"id":"t1","priority":"high","description":"","dueDate":None}),
+            ("HUB","updateTaskDetails",{"id":"t1","priority":"high","description":"","dueDate":None}),
             ("HUB","addTask",{"title":"No","unexpected":True}),
             ("HUB","removeTask",{"id":"t1","confirmed":False}),
             ("HUB","setTaskDone",{"id":"t2","done":True}),

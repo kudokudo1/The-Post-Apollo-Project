@@ -47,7 +47,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None, *, r
             model["tasks"].append(t)
             p={"id":ident,"parentId":parent,"position":pos}
             dest.insert(pos,p);order(dest);places[ident]=p
-        elif action in ("complete","delete","detachLastSubtask","renameTask"):
+        elif action in ("complete","delete","detachLastSubtask","renameTask","updateDetails"):
             check(ident in tasks,"UNKNOWN_TASK")
             t=tasks[ident];pid=t["projectId"];local(pid);p=places[ident]
             if action=="renameTask":
@@ -56,6 +56,14 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None, *, r
                 check(type(title) is str and m10l._validator._text(title,160,True),"INVALID_TITLE")
                 check(t["title"]!=title,"NO_CHANGE")
                 touch(t);t["title"]=title
+            elif action=="updateDetails":
+                fields=("priority","description","dueDate")
+                check(set(request)=={"action","id","nowMs",*fields},"INVALID_REQUEST")
+                for field in fields:
+                    check(m10l._validator._task_value(field,request[field]),"INVALID_"+field.upper())
+                check(any(t[field]!=request[field] for field in fields),"NO_CHANGE")
+                touch(t)
+                for field in fields:t[field]=request[field]
             elif action=="complete":
                 check(set(request)=={"action","id","done","nowMs"} and type(request["done"]) is bool,"INVALID_REQUEST")
                 check(not siblings(pid,ident),"DERIVED_GROUP_COMPLETION")
@@ -100,7 +108,7 @@ def mutate(file, expected_revision, expected_digest, request, stop_at=None, *, r
             key=t["id"]
             if key not in ot:m10l._insert_task(con,t,i)
             else:
-                con.execute("UPDATE tasks SET position=?,title=?,done=?,updated_ms=? WHERE id=?",(i,t["title"],int(t["done"]),t["updatedAtMs"],key))
+                con.execute("UPDATE tasks SET position=?,title=?,done=?,updated_ms=?,priority=?,description=?,due_date=? WHERE id=?",(i,t["title"],int(t["done"]),t["updatedAtMs"],t["priority"],t["description"],t["dueDate"],key))
         m10l._stop(stop_at,"after_tasks")
         for key,p in np.items():
             if key not in op:con.execute("INSERT INTO placements VALUES(?,?,?,?)",(key,next_nodes[key][0],p["parentId"],p["position"]))

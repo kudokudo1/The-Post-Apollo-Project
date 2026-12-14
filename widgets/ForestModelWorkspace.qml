@@ -13,6 +13,23 @@ ForestModelMenu {
     required property var localInventory
     required property var modelResidency
     required property var preferenceStore
+    property string inventoryObjectName: "forestModelInventory"
+    property string equipmentObjectName: "forestModelEquipmentSlots"
+    property bool formAllowed: !preferenceStore.busy
+    property bool equipSmallAllowed: !localInventory.scanning
+    property bool equipBigAllowed: !localInventory.scanning
+    property bool clearOffered: true
+    property bool clearAllowed: !preferenceStore.busy
+    property bool individualScanAllowed: !localInventory.scanning && !modelResidency.scanning
+    // Optional opaque recipient captures. Full Forest keeps its existing
+    // Tree-index ownership; compact never calls Full Forest's selected Tree.
+    property var capturePreferenceContext: null
+    property var commitPreferenceContext: null
+    property var preferenceEpoch: null
+    onPreferenceEpochChanged: {
+        if(modelFormRow) modelFormRow.invalidateGestures();
+        if(modelFormSlider) modelFormSlider.cancelIndexPreview();
+    }
 
     // Per-instance submenu navigation, never shared with another mount.
     property bool autoPreviewOpen: false
@@ -23,7 +40,7 @@ ForestModelMenu {
         if (!visible) {
             autoPreviewOpen = false;
             benchmarkReportsOpen = false;
-            modelList.positionViewAtBeginning();
+            if(modelList) modelList.positionViewAtBeginning();
         }
     }
 
@@ -79,12 +96,13 @@ ForestModelMenu {
             anchors.rightMargin: 3
             selectedForm: modelPopup.owner.selectedModelForm
             targetKey: modelPopup.owner.menuOpen && modelPopup.owner.visible && modelPopup.owner.modelPopupOpen
-                && !preferenceStore.busy && modelPopup.owner.selectedTreeIndex >= 0
+                && modelPopup.formAllowed && modelPopup.owner.selectedTreeIndex >= 0
                 && modelPopup.owner.selectedTreeIndex < modelPopup.owner.selectedTreeEquipment.length
                 ? "tree-" + modelPopup.owner.selectedTreeIndex : ""
-            captureContext: () => modelFormRow.targetKey
-            commitContext: (context, form) => context === modelFormRow.targetKey
-                && modelPopup.owner.chooseModelForm(form)
+            captureContext: () => modelPopup.capturePreferenceContext ? modelPopup.capturePreferenceContext() : modelFormRow.targetKey
+            commitContext: (context, form) => modelPopup.commitPreferenceContext
+                ? modelPopup.commitPreferenceContext(context,"FORM",form)
+                : context === modelFormRow.targetKey && modelPopup.owner.chooseModelForm(form)
             Connections {
                 target: modelPopup.owner
                 function onSelectedTreeIndexChanged() { modelFormRow.invalidateGestures(); }
@@ -101,6 +119,7 @@ ForestModelMenu {
             }
         }
         ForestModelEquipmentSlots {
+            objectName: modelPopup.equipmentObjectName
             anchors.top: modelFormRow.bottom
             anchors.topMargin: 1
             anchors.left: modelFormRow.left
@@ -111,8 +130,8 @@ ForestModelMenu {
                 localInventory.status, localInventory.models)
             bigLabel: ModelFormPolicy.slotLabel(modelPopup.owner.selectedEquipment, "big",
                 localInventory.status, localInventory.models)
-            clearOffered: true
-            clearEnabled: modelPopup.owner.menuOpen && modelPopup.owner.modelPopupOpen && !preferenceStore.busy
+            clearOffered: modelPopup.clearOffered
+            clearEnabled: modelPopup.owner.menuOpen && modelPopup.owner.modelPopupOpen && modelPopup.clearAllowed
             onClearRequested: slot => modelPopup.owner.clearLocalModel(slot)
         }
     }
@@ -174,6 +193,7 @@ ForestModelMenu {
 
     ListView {
         id: modelList
+        objectName: modelPopup.inventoryObjectName
         visible: !modelPopup.autoPreviewOpen && !modelPopup.benchmarkReportsOpen
         anchors.top: selectedModelProfilePanel.bottom
         anchors.topMargin: selectedModelProfilePanel.visible ? 3 : 2
@@ -200,13 +220,15 @@ ForestModelMenu {
                 modelResidency.status, modelResidency.records, modelName)
             observedState: ResidencyPolicy.modelState(
                 modelResidency.status, modelResidency.models, modelName)
-            canEquipSmall: !localInventory.scanning
-            canEquipBig: !localInventory.scanning
+            canEquipSmall: modelPopup.equipSmallAllowed
+            canEquipBig: modelPopup.equipBigAllowed
             scanOffered: true
-            scanEnabled: !localInventory.scanning && !modelResidency.scanning
-            captureContext: () => modelPopup.owner.selectedTreeIndex
+            scanEnabled: modelPopup.individualScanAllowed
+            captureContext: () => modelPopup.capturePreferenceContext ? modelPopup.capturePreferenceContext() : modelPopup.owner.selectedTreeIndex
             onEquipRequested: (slot, name, context) => {
-                if (context === modelPopup.owner.selectedTreeIndex)
+                if (modelPopup.commitPreferenceContext)
+                    modelPopup.commitPreferenceContext(context,slot.toUpperCase(),name);
+                else if (context === modelPopup.owner.selectedTreeIndex)
                     modelPopup.owner.equipLocalModel(slot, name);
             }
             onScanRequested: name => modelPopup.owner.scanModel(name)
@@ -259,7 +281,7 @@ ForestModelMenu {
         handleGlowColor: modelPopup.owner.activeTree.spiritualIdleGlowColor
         activityGlowColor: modelPopup.owner.activeTree.iconIdleGlowColor
         enabledSlider: modelPopup.owner.menuOpen && modelPopup.owner.modelPopupOpen && visible
-            && modelPopup.owner.visible && !preferenceStore.busy
+            && modelPopup.owner.visible && modelPopup.formAllowed
         Accessible.name: "Forest model form, Big, Auto or Small"
         Accessible.description: "Local model selection only. Auto routing is not connected."
         onVisibleChanged: {

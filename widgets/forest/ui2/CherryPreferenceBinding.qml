@@ -11,6 +11,30 @@ Scope {
     property bool hostActive: false
     property var verifyRecipient: null
     readonly property var sourceObservation: owner ? owner.cherryPreferenceObservation : null
+    readonly property var sourceModelEvidence: owner ? owner.cherryModelEvidence || null : null
+    Binding {
+        target: root.surfaceView
+        property: "settingsModelEvidence"
+        when: !!root.surfaceView
+        value: root.initialized && root.surfaceView && root.surfaceView.preferenceScope==="MODELS"
+            && root.recipientCurrent(root.owner,root.surfaceView) ? root.sourceModelEvidence : null
+    }
+    Binding {
+        target: root.surfaceView
+        property: "settingsModelScanAvailable"
+        when: !!root.surfaceView
+        value: root.initialized && root.surfaceView && root.surfaceView.preferenceScope==="MODELS"
+            && root.recipientCurrent(root.owner,root.surfaceView) && !!root.sourceModelEvidence
+            && !root.sourceModelEvidence.inventoryScanning && !root.sourceModelEvidence.residencyScanning
+            && typeof root.owner.requestCherryModelScan==="function"
+    }
+    function requestModelScan(name) {
+        const o=owner,v=surfaceView;
+        if (!initialized || !v || v.preferenceScope!=="MODELS" || !recipientCurrent(o,v)
+                || typeof o.requestCherryModelScan!=="function") return false;
+        try { return o.requestCherryModelScan(name,()=>root.recipientCurrent(o,v)
+            && v.preferenceScope==="MODELS")===true; } catch (_) { return false; }
+    }
     property var boundOwner: null
     property var boundView: null
     property var boundSource: null
@@ -19,7 +43,7 @@ Scope {
     property double viewGeneration: -1
     property string boundScope: ""
     function scopeActions(scope) {
-        return scope==="MODELS" ? ["SMALL","BIG","FORM","LOAD","SAVE"]
+        return scope==="MODELS" ? ["SMALL","BIG","FORM","LOAD","SAVE","CLEAR_SMALL","CLEAR_BIG"]
             : scope==="COFFEE" ? ["REASONING","SPOKEN_REPLIES"]
             : scope==="VOICE" ? ["SPOKEN_REPLIES"] : [];
     }
@@ -145,6 +169,7 @@ Scope {
         function onSurfaceChanged() { root.refresh(); }
         function onPreferenceScopeChanged() { root.refresh(); }
         function onModelInventoryRefreshRequested() { root.refreshModelInventory(); }
+        function onModelScanRequested(name) { root.requestModelScan(name); }
         function onVisibleChanged() { root.refresh(); }
         function onSettingsPreferenceRequested(observation,revision,action,value) {
             root.request(observation,revision,action,value);

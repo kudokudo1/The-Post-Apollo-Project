@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ForestModelFormEquipmentTests(unittest.TestCase):
     def test_local_equipment_form_and_reasoning_are_independent(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         self.assertIn("ModelFormPolicy.emptyEquipment(5)", view)
         self.assertIn("ModelFormPolicy.selectedModel(", view)
         self.assertIn("ModelFormPolicy.equip(selectedTreeEquipment, selectedTreeIndex", view)
@@ -20,11 +20,12 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         slots = (ROOT / "components/ForestModelEquipmentSlots.qml").read_text()
         self.assertIn('model: ["small", "big"]', slots)
         self.assertIn("ForestModelEquipmentSlots {", view)
-        self.assertIn("onClearRequested: slot => root.clearLocalModel(slot)", view)
+        self.assertIn("onClearRequested: slot => modelPopup.owner.clearLocalModel(slot)", view)
         self.assertIn("property bool clearOffered: false", slots)
         self.assertIn("property bool clearEnabled: false", slots)
         cherry = (ROOT / "widgets/forest/ui2/CherrySettingsPanel.qml").read_text()
-        self.assertIn("Shared.ForestModelEquipmentSlots {", cherry)
+        self.assertIn("ForestWidgets.ForestModelWorkspace {", cherry)
+        self.assertIn('clearAllowed:root.ready&&clearOffered', cherry)
         self.assertNotIn("clearOffered: true", cherry)
         self.assertNotIn("onClearRequested:", cherry)
         self.assertIn("id: modelEquipmentPanel", view)
@@ -37,7 +38,7 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn('readonly property bool chatHostTrusted: false', view)
         self.assertIn('readonly property bool voiceHostTrusted: false', view)
         self.assertIn("InventoryPolicy.diskComparison(localInventory.status, localInventory.models)", view)
-        self.assertIn("selectedModelName: root.selectedLocalModel", view)
+        self.assertIn("selectedModelName: modelPopup.owner.selectedLocalModel", view)
         self.assertIn("modelResidency.status, modelResidency.models, selectedLocalModel", view)
         self.assertEqual(view.count("ForestInventoryAdapter {"), 1)
         self.assertEqual(view.count("ForestResidencyAdapter {"), 1)
@@ -53,31 +54,31 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertNotIn("exec", equipment)
 
     def test_model_form_slider_shares_owner_state_and_keeps_compact_fallback(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         slider = (ROOT / "components/SelectorSlider.qml").read_text()
         rail = view.split("id: modelFormSlider", 1)[1].split(
-            "visible: !root.autoPreviewOpen && !root.benchmarkReportsOpen && localInventory.modelCount === 0", 1)[0]
+            "visible: !modelPopup.autoPreviewOpen && !modelPopup.benchmarkReportsOpen && localInventory.modelCount === 0", 1)[0]
         self.assertEqual(view.count("SelectorSlider {"), 1)
         self.assertEqual((ROOT / "widgets/ForestReasoningRail.qml").read_text().count("SelectorSlider {"), 1)
         self.assertIn('indexInteraction: "preview-release"', rail)
         self.assertIn('optionLabels: ["BIG", "AUTO", "SMALL"]', rail)
-        self.assertIn('currentIndex: root.selectedModelForm === "BIG" ? 0', rail)
-        self.assertIn(': root.selectedModelForm === "SMALL" ? 2 : 1', rail)
-        self.assertIn("root.chooseModelForm(optionLabels[index]);", rail)
-        self.assertIn("enabledSlider: root.menuOpen && root.modelPopupOpen && visible", rail)
+        self.assertIn('currentIndex: modelPopup.owner.selectedModelForm === "BIG" ? 0', rail)
+        self.assertIn(': modelPopup.owner.selectedModelForm === "SMALL" ? 2 : 1', rail)
+        self.assertIn("modelPopup.owner.chooseModelForm(optionLabels[index]);", rail)
+        self.assertIn("enabledSlider: modelPopup.owner.menuOpen && modelPopup.owner.modelPopupOpen && visible", rail)
         self.assertIn("if (!visible)", rail)
         self.assertIn("cancelIndexPreview();", rail)
-        self.assertIn("&& root.visible && !preferenceStore.busy", rail)
+        self.assertIn("&& modelPopup.owner.visible && modelPopup.formAllowed", rail)
         self.assertIn("onEnabledSliderChanged:", rail)
         for transition in ("onSelectedTreeIndexChanged()", "onMenuOpenChanged()",
                            "onModelPopupOpenChanged()", "onVisibleChanged()",
                            "onBusyChanged()", "onCommittedChanged()"):
             self.assertIn(transition + " { modelFormSlider.cancelIndexPreview(); }", rail)
-        self.assertIn("root.modelPopupOpen && modelPopup.width >= 320", rail)
+        self.assertIn("modelPopup.owner.modelPopupOpen && modelPopup.width >= 320", rail)
         self.assertIn("&& modelPopup.height >= 320", rail)
         self.assertEqual(view.count("anchors.rightMargin: modelFormSlider.visible ? 53 : 7"), 2)
         self.assertIn('model: ["SMALL", "AUTO", "BIG"]', (ROOT / "components/ForestModelFormRow.qml").read_text())
-        self.assertIn("&& root.chooseModelForm(form)", view)
+        self.assertIn("&& modelPopup.owner.chooseModelForm(form)", view)
         self.assertIn("onSelectedTreeIndexChanged: modelPopupOpen = false", view)
         self.assertNotIn("equipLocalModel(", rail)
         self.assertNotIn("clearLocalModel(", rail)
@@ -119,7 +120,7 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertGreaterEqual(320 - 53 - 7 - 43 - 32 - 45 - 20, 100)
 
     def test_direct_model_form_has_explicit_gesture_custody(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         button = (ROOT / "components/ForestModelFormRow.qml").read_text()
         for witness in ("GestureLatch.createTargetLatch()", "gestureLatch.observe(target)",
                         "gestureLatch.begin(target)", "gestureLatch.finish(ticket, formTarget())",
@@ -134,13 +135,13 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         for witness in ("onSelectedTreeIndexChanged()", "onSelectedTreeEquipmentChanged()",
                         "onSelectedTreeReasoningStepsChanged()", "onMenuOpenChanged()",
                         "onModelPopupOpenChanged()", "onVisibleChanged()", "onBusyChanged()",
-                        "onCommittedChanged()", "!preferenceStore.busy"):
+                        "onCommittedChanged()", "modelPopup.formAllowed"):
             self.assertIn(witness, row)
         self.assertIn("modelFormRow.invalidateGestures()", row)
-        self.assertIn("&& root.chooseModelForm(form)", row)
+        self.assertIn("&& modelPopup.owner.chooseModelForm(form)", row)
         cherry = (ROOT / "widgets/forest/ui2/CherrySettingsPanel.qml").read_text()
-        self.assertIn("Shared.ForestModelFormRow {", cherry)
-        self.assertIn('commitContext:(captured,form)=>root.request(captured,"FORM",form)', cherry)
+        self.assertIn("ForestWidgets.ForestModelWorkspace {", cherry)
+        self.assertIn('commitPreferenceContext:(c,a,v)=>root.request(c,a,v)', cherry)
         self.assertNotIn("preferenceStore.save(", button)
         self.assertNotIn("scanModels(", button)
 

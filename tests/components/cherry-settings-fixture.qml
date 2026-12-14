@@ -151,10 +151,12 @@ ShellRoot {
             if(modelMenu){modelMenu.preferencePressed();modelMenu.preferenceRequested();}
             root.check(root.mountedEvents.length===0,"shared header cannot bypass recipient verifier");
             const slots=root.findItem(compact,"cherryModelEquipmentSlots");
+            root.check(!!modelMenu&&modelMenu.owner&&modelMenu.owner.selectedTreeIndex===0,"shared workspace mounted on Cherry-only owner");
+            if(modelMenu){modelMenu.autoPreviewOpen=true;root.check(!modelMenu.benchmarkReportsOpen,"AUTO page independent");modelMenu.benchmarkReportsOpen=true;root.check(!modelMenu.autoPreviewOpen,"BENCH page replaces AUTO");modelMenu.benchmarkReportsOpen=false;}
             root.check(!!slots&&slots.smallLabel==="EMPTY"&&slots.bigLabel==="EMPTY"
                 &&!slots.clearOffered&&!slots.clearEnabled,"shared equipment rows retain held clear permission");
             const popupCapture=compact.settingsPanel.capture();
-            if(modelMenu)modelMenu.closeRequested();
+            if(modelMenu){modelMenu.autoPreviewOpen=true;modelMenu.closeRequested();root.check(!modelMenu.autoPreviewOpen&&!modelMenu.benchmarkReportsOpen,"close resets independent submenu");}
             root.check(compact.surface==="CHAT"&&!compact.modelPopupOpen&&!compact.settingsObservation&&!compact.settingsPanel.request(popupCapture,"FORM","BIG"),"close retires popup capture");
             const settings=compact.settingsPanel;
             root.check(compact.selectSurface("SETTINGS")&&!modelMenu.visible&&!compact.preferenceScope

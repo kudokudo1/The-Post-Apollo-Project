@@ -14,6 +14,9 @@ on:
       - 'components/ForestModelEquipmentSlots.qml'
       - 'widgets/ForestReasoningRail.qml'
       - 'widgets/ForestModelMenu.qml'
+      - 'widgets/ForestModelWorkspace.qml'
+      - 'widgets/ForestAutoPolicyPreview.qml'
+      - 'widgets/ForestBenchmarkReportView.qml'
       - 'components/CrossCloseButton.qml'
       - 'widgets/ForestConversationHeading.qml'
       - 'widgets/ForestNavigationRail.qml'
@@ -69,10 +72,10 @@ jobs:
           mkdir -p "$config/widgets/forest/ui2" "$config/services/forest" "$config/components"
           cp widgets/forest/ui2/*.qml widgets/forest/ui2/*.js "$config/widgets/forest/ui2/"
           cp widgets/{ForestLocalRequestOwner.js,ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
-          cp widgets/{ForestModelMenu.qml,ForestReasoningRail.qml,ForestConversationHeading.qml,ForestNavigationRail.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
+          cp widgets/{ForestModelMenu.qml,ForestModelWorkspace.qml,ForestAutoPolicyPreview.qml,ForestBenchmarkReportView.qml,ForestReasoningRail.qml,ForestConversationHeading.qml,ForestNavigationRail.qml,ForestGradientName.qml,ForestCornerGradientBorder.qml} "$config/widgets/"
           mkdir -p "$config/assets/forest"
           cp assets/forest/cherry-outline.svg "$config/assets/forest/"
-          cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js} "$config/services/forest/"
+          cp services/forest/{ForestPreferencePolicy.js,ForestModelFormPolicy.js,ForestInventoryPolicy.js,ForestResidencyPolicy.js,ForestAutoPolicyPreview.js,ForestBenchmarkReportPolicy.js} "$config/services/forest/"
           cp components/{CrossCloseButton.qml,ActionButton.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,ConversationFeed.qml,ForestConversationPanel.qml,NeonScrollBar.qml,PromptTextEditor.qml,PromptComposerField.qml,PromptComposerRow.qml,AnimatedTextCursor.qml,AskSendButton.qml,VoiceToTextButton.qml,PromptAttachmentList.qml,PromptAttachmentIngress.qml,ForestModelPickerButton.qml,DockButton.qml,DockPerimeterGlow.qml,ForestModelFormRow.qml,ForestModelInventoryCard.qml,ForestModelEquipmentSlots.qml,SelectorSlider.qml,SelectorRangeSurface.qml,HaloGlow.qml,TextHashGlow.qml} "$config/components/"
           printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nCrossCloseButton 1.0 CrossCloseButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nConversationFeed 1.0 ConversationFeed.qml\nForestConversationPanel 1.0 ForestConversationPanel.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\nPromptTextEditor 1.0 PromptTextEditor.qml\nPromptComposerField 1.0 PromptComposerField.qml\nPromptComposerRow 1.0 PromptComposerRow.qml\nAnimatedTextCursor 1.0 AnimatedTextCursor.qml\nAskSendButton 1.0 AskSendButton.qml\nVoiceToTextButton 1.0 VoiceToTextButton.qml\nPromptAttachmentList 1.0 PromptAttachmentList.qml\nPromptAttachmentIngress 1.0 PromptAttachmentIngress.qml\nForestModelPickerButton 1.0 ForestModelPickerButton.qml\nDockButton 1.0 DockButton.qml\nDockPerimeterGlow 1.0 DockPerimeterGlow.qml\nForestModelFormRow 1.0 ForestModelFormRow.qml\nForestModelInventoryCard 1.0 ForestModelInventoryCard.qml\nForestModelEquipmentSlots 1.0 ForestModelEquipmentSlots.qml\nSelectorSlider 1.0 SelectorSlider.qml\nSelectorRangeSurface 1.0 SelectorRangeSurface.qml\nHaloGlow 1.0 HaloGlow.qml\nTextHashGlow 1.0 TextHashGlow.qml\n' > "$config/components/qmldir"
           cp tests/components/cherry-preference-binding-fixture.qml "$config/shell.qml"

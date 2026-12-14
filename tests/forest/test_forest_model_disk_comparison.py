@@ -10,9 +10,9 @@ ROOT=Path(__file__).resolve().parents[2]
 
 class ForestModelDiskComparisonTests(unittest.TestCase):
     def test_rows_reuse_b0_without_new_process_or_controls(self):
-        view=(ROOT/"widgets/ForestW.qml").read_text()
+        view=(ROOT/"widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         self.assertIn("InventoryPolicy.diskComparison(localInventory.status, localInventory.models)",view)
-        self.assertIn("InventoryPolicy.diskProfile(root.modelDiskComparison, modelName)",view)
+        self.assertIn("InventoryPolicy.diskProfile(modelPopup.owner.modelDiskComparison, modelName)",view)
         card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()
         self.assertIn("delegate: ForestModelInventoryCard {",view)
         self.assertIn('text: "DISK REP // " + modelEntry.diskProfile.label',card)
@@ -27,7 +27,7 @@ class ForestModelDiskComparisonTests(unittest.TestCase):
         self.assertIn("id: forestDiagnosticsPopup",view)
         self.assertIn('modelEntry.equipRequested("small", modelEntry.modelName, context)',card)
         self.assertIn('modelEntry.equipRequested("big", modelEntry.modelName, context)',card)
-        self.assertIn("root.equipLocalModel(slot, name);",view)
+        self.assertIn("modelPopup.owner.equipLocalModel(slot, name);",view)
         self.assertIn("readonly property bool chatHostTrusted: false",view)
         self.assertIn("readonly property bool voiceHostTrusted: false",view)
         # Existing 82px row: controls end y=27, text y=29..41,

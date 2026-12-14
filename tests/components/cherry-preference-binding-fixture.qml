@@ -13,6 +13,8 @@ ShellRoot {
     property int loads:0
     property int saves:0
     property int scans:0
+    property int manualScans:0
+    property int clears:0
     property int spokenChanges:0
     property var trees: ({
         CHERRY:{small:"",big:"",form:"AUTO",reasoning:0,spokenReplies:false},
@@ -31,6 +33,8 @@ ShellRoot {
     QtObject {
         id: endpoint
         property var cherryPreferenceObservation:null
+        readonly property var cherryModelEvidence:Object.freeze({inventoryStatus:"REACHABLE",inventoryScanning:false,models:[{name:"fixture:model",size_bytes:1024}],residencyStatus:"OBSERVED",residencyScanning:false,lastObservedLocalTime:"fixture",residentModels:["fixture:model"],records:[{model:"fixture:model",size_bytes_reported:1024,vram_bytes_reported:512,context_length_reported:2048}],lastScannedModel:"",lastModelScanResult:""})
+        function requestCherryModelScan(name,verify) { if(!verify()||["","fixture:model"].indexOf(name)<0)return false;fixture.manualScans++;return true; }
         function refreshLocalModelEvidence() { fixture.scans++; return true; }
         function verifyCherryPreference(obs,revision,tree,action,verify) {
             return !!obs && obs===cherryPreferenceObservation && obs.revision===revision
@@ -49,6 +53,10 @@ ShellRoot {
                 next.CHERRY.form=value;fixture.trees=next;fixture.writes++;
                 cherryPreferenceObservation=fixture.snapshot(2,["FORM","SAVE"]);
                 return true;
+            }
+            if(action==="CLEAR_SMALL" && value===null){
+                const next=JSON.parse(JSON.stringify(fixture.trees));next.CHERRY.small="";fixture.trees=next;fixture.clears++;
+                cherryPreferenceObservation=fixture.snapshot(2,["FORM","REASONING","SMALL","CLEAR_SMALL","CLEAR_BIG"]);return true;
             }
             if(action==="SPOKEN_REPLIES" && typeof value==="boolean") {
                 const next=JSON.parse(JSON.stringify(fixture.trees));
@@ -96,8 +104,10 @@ ShellRoot {
             fixture.check(compact.setModelPopup(true)&&compact.settingsPanel.ready
                 &&compact.settingsPanel.capture().observation!==before.observation,"reopen issues fresh ticket");
             fixture.check(fixture.scans===2&&compact.settingsPanel.parent===originalParent,"reopen refreshes independently");
+            fixture.check(compact.settingsModelEvidence===endpoint.cherryModelEvidence&&compact.settingsModelScanAvailable,"shared read-only evidence exposed to exact recipient");
+            fixture.check(mount.requestModelScan("fixture:model")&&mount.requestModelScan("")&&!mount.requestModelScan("unknown")&&fixture.manualScans===2,"manual and individual read-only scans");
             const reopened=compact.settingsPanel.capture();
-            fixture.check(compact.selectSurface("VOICE")&&!compact.modelPopupOpen&&!compact.settingsObservation
+            fixture.check(compact.selectSurface("VOICE")&&!compact.settingsModelEvidence&&!compact.settingsModelScanAvailable&&!mount.requestModelScan("")&&!compact.modelPopupOpen&&!compact.settingsObservation
                 &&!mount.request(reopened.observation,2,"FORM","BIG"),"mode change retires popup ticket");
             fixture.check(compact.selectSurface("SETTINGS")&&!compact.settingsPanel.ready&&!compact.preferenceScope,"empty settings has no preference scope");
             fixture.check(compact.selectSurface("CHAT")&&compact.setCoffeeExpanded(true)&&compact.settingsPanel.ready

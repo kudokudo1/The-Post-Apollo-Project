@@ -96,6 +96,9 @@ Item {
     property bool modelPopupOpen: false
     property bool voicePopupOpen: false
     signal modelInventoryRefreshRequested()
+    signal modelScanRequested(string name)
+    property var settingsModelEvidence: null
+    property bool settingsModelScanAvailable: false
     property bool coffeeExpanded:false
     readonly property string preferenceScope: (surface==="CHAT"||surface==="VOICE")&&voicePopupOpen ? "VOICE"
         : surface==="CHAT"&&modelPopupOpen ? "MODELS"
@@ -1054,6 +1057,9 @@ Item {
         revision:root.settingsRevision
         inventoryStatus:root.settingsInventoryStatus
         models:root.settingsModels
+        modelEvidence:root.settingsModelEvidence
+        modelScanAvailable:root.settingsModelScanAvailable
+        onModelScanRequested:name=>root.modelScanRequested(name)
         spokenReplies:root.settingsSpokenReplies
         allowedActions:root.settingsAllowedActions
         presentationEpoch:root.settingsGeneration

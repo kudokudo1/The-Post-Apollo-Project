@@ -11,10 +11,10 @@ ROOT=Path(__file__).resolve().parents[2]
 
 class ForestBenchmarkReportsTests(unittest.TestCase):
     def test_ui_has_no_benchmark_execution_path(self):
-        view=(ROOT/"widgets/ForestW.qml").read_text()
+        view=(ROOT/"widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         pane=(ROOT/"widgets/ForestBenchmarkReportView.qml").read_text()
-        self.assertIn("visible: root.modelPopupOpen && root.benchmarkReportsOpen",view)
-        self.assertIn("visible: !root.autoPreviewOpen && !root.benchmarkReportsOpen",view)
+        self.assertIn("visible: modelPopup.owner.modelPopupOpen && modelPopup.benchmarkReportsOpen",view)
+        self.assertIn("visible: !modelPopup.autoPreviewOpen && !modelPopup.benchmarkReportsOpen",view)
         self.assertIn("onAutoPreviewOpenChanged: if (autoPreviewOpen) benchmarkReportsOpen = false",view)
         self.assertIn("onBenchmarkReportsOpenChanged: if (benchmarkReportsOpen) autoPreviewOpen = false",view)
         self.assertIn("IMPORTED REPORTS // UNVERIFIED",view)

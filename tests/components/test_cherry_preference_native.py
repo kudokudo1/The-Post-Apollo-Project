@@ -53,6 +53,31 @@ with tempfile.TemporaryDirectory(prefix="cherry-preference-wayland-") as name:
     helper = "scripts/forest/ui_model_preferences.py"
     (scene / helper).parent.mkdir(parents=True)
     shutil.copyfile(ROOT / helper, scene / helper)
+    # The production QML scan adapters execute these disposable, deterministic
+    # helpers. No network connection or actual Ollama model is involved.
+    inventory_reply = {
+        "schema_version": 1, "provider": "ollama", "status": "REACHABLE",
+        "models": [{"name": "fixture:local", "size_bytes": 1024}],
+        "model_count": 1, "capabilities": ["list_models"],
+        "generation_enabled": False, "tools_enabled": False,
+        "sessions_enabled": False,
+    }
+    residency_reply = {
+        "schema": "post-apollo.forest.performance-snapshot.readonly-p0",
+        "production_authority": False, "generation_requested": False,
+        "model_load_requested": False, "inference_latency_measured": False,
+        "status": "UNAVAILABLE", "reason": "FIXTURE_NO_PROVIDER",
+        "resident_models": [], "resident_model_count": 0,
+    }
+    for filename, command, reply, exit_code in (
+        ("ollama_inventory.py", "list-models", inventory_reply, 0),
+        ("performance_snapshot_p0.py", "snapshot", residency_reply, 2),
+    ):
+        (scene / "scripts/forest" / filename).write_text(
+            "import sys\n"
+            f"if sys.argv[1:] != [{command!r}]: sys.exit(99)\n"
+            f"print({json.dumps(reply)!r})\n"
+            f"sys.exit({exit_code})\n", encoding="utf-8")
     config = work / "sway.conf"
     config.write_text("xwayland disable\noutput * mode 1366x768\n", encoding="utf-8")
     env = {

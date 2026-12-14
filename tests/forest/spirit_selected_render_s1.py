@@ -382,3 +382,130 @@ def observe_original_accelerator(original_scope, pin, *, provider, runner,
             "gpu_computation_verified": False,
             "retirement_verified": False,
             "permission_granted": False}
+
+
+def _retirement_scope(original, trial, *, terminal):
+    from h14d_resource_witness import PreparedTrial
+    require(type(original) is spirit.GatedOriginal and
+            type(trial) is PreparedTrial and original.inner is trial.inner and
+            trial.inner.parts == trial.outer.parts + ("payload",) and
+            trial.inner.expected[:-1] == trial.outer.expected,
+            "SPIRIT_RETIREMENT_SCOPE")
+    original._owner()
+    trial.outer._check()
+    trial.inner._check()
+    if terminal:
+        require(original.phase == "REAPED" and type(original.status) is int and
+                time.monotonic_ns() < original.final_ns,
+                "SPIRIT_RETIREMENT_TERMINAL")
+    else:
+        spirit._post_live(original)
+    return (trial.outer.mount, trial.outer.expected, trial.inner.expected,
+            original.pid, original.launch_ns)
+
+
+def _retirement_empty(trial):
+    require(trial.outer.retirement_empty() and trial.inner.retirement_empty(),
+            "SPIRIT_RETIREMENT_NOT_EMPTY")
+
+
+def _retirement_device(pin, start_ns, deadline_ns):
+    first = heart.observe_device(pin.identity[3])
+    second = heart.observe_device(pin.identity[3])
+    identity = selected_render_identity(first, second)
+    require(identity == pin.identity and first.total_bytes == pin.original.total_bytes,
+            "SPIRIT_RETIREMENT_DEVICE_CHANGED")
+    now = time.monotonic_ns()
+    require(start_ns <= first.started_ns < first.ended_ns <= second.started_ns
+            < second.ended_ns <= now < deadline_ns and
+            now - start_ns <= heart.MAX_WINDOW_NS,
+            "SPIRIT_RETIREMENT_DEVICE_WINDOW")
+    return first, second
+
+
+class AcceleratorRetirement:
+    """Single original active-to-terminal evidence context, not a release token.
+
+    Runtime owns terminal/reap and disposal. Heart owns commitment custody.
+    Unknown or interrupted evidence is sticky HOLD. Original provider and
+    runner pidfds are retained through final readback.
+    """
+    def __init__(self, original, trial, pin, identity, pidfds):
+        self._original = original
+        self._trial = trial
+        self._pin = pin
+        self._identity = identity
+        self._pidfds = pidfds
+        self._state = "ACTIVE"
+
+    def observe_terminal(self):
+        require(self._state == "ACTIVE", "SPIRIT_RETIREMENT_SPENT")
+        self._state = "UNKNOWN_HOLD"
+        original, trial, pin = self._original, self._trial, self._pin
+        start_ns = time.monotonic_ns()
+        require(_retirement_scope(original, trial, terminal=True) == self._identity,
+                "SPIRIT_RETIREMENT_SCOPE_CHANGED")
+        _recheck_pin(pin)
+        require(len(self._pidfds) == 2 and len(set(self._pidfds)) == 2 and
+                all(select.select([fd], [], [], 0)[0] == [fd]
+                    for fd in self._pidfds), "SPIRIT_RETIREMENT_MEMBER_LIVE")
+        _retirement_empty(trial)
+        first, second = _retirement_device(pin, start_ns, original.final_ns)
+        _retirement_empty(trial)
+        require(_retirement_scope(original, trial, terminal=True) == self._identity,
+                "SPIRIT_RETIREMENT_SCOPE_CHANGED")
+        _recheck_pin(pin)
+        require(all(select.select([fd], [], [], 0)[0] == [fd]
+                    for fd in self._pidfds), "SPIRIT_RETIREMENT_MEMBER_LIVE")
+        end_ns = time.monotonic_ns()
+        require(start_ns < end_ns < original.final_ns and
+                end_ns - start_ns <= heart.MAX_WINDOW_NS,
+                "SPIRIT_RETIREMENT_DEVICE_WINDOW")
+        used = max(first.used_max_bytes, second.used_max_bytes)
+        self._state = "OBSERVED"
+        return {
+            "status": "ORIGINAL_PROCESS_RETIREMENT_OBSERVED",
+            "selected_device_identity": pin.identity,
+            "original_scope_identity": self._identity,
+            "original_child_exit": original.status,
+            "observed_start_ns": start_ns,
+            "observed_end_ns": end_ns,
+            "device_total_vram_bytes": second.total_bytes,
+            "device_used_vram_sampled_max_bytes": used,
+            "device_used_above_original_preload": used > pin.original.used_max_bytes,
+            "physical_vram_release_verified": False,
+            "accelerator_commitment_release_permitted": False,
+            "permission_granted": False,
+        }
+
+
+@contextmanager
+def retain_accelerator_retirement(original, trial, pin, *, provider, runner,
+                                  uid, gid, device_profile):
+    """Capture active mapping and retain original pidfds until retirement.
+
+    Must start while both members are alive; no reconstruction after exit.
+    Failure before capture remains unqualified, not free. Caller keeps
+    the original trial and RenderNodePin contexts alive through retirement.
+    """
+    identity = _retirement_scope(original, trial, terminal=False)
+    with ExitStack() as stack:
+        copies = []
+        for member in (provider, runner):
+            require(type(member) is AcceleratorMember, "SPIRIT_ACCELERATOR_ORIGINAL")
+            _verify_pidfd(member.pidfd, member.pid)
+            fd = os.dup(member.pidfd)
+            stack.callback(os.close, fd)
+            _verify_pidfd(fd, member.pid)
+            copies.append(fd)
+        observe_original_accelerator(original, pin, provider=provider, runner=runner,
+                                     uid=uid, gid=gid, device_profile=device_profile)
+        require(_retirement_scope(original, trial, terminal=False) == identity,
+                "SPIRIT_RETIREMENT_SCOPE_CHANGED")
+        for fd, member in zip(copies, (provider, runner)):
+            _verify_pidfd(fd, member.pid)
+        witness = AcceleratorRetirement(original, trial, pin, identity, tuple(copies))
+        try:
+            yield witness
+        finally:
+            witness._state = "CLOSED"

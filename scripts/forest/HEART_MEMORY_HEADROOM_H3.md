@@ -99,3 +99,16 @@ actuator must enforce scope, currentness, readback and authority. Host
 pressure, post-write races, actual reclaimed memory and provider
 descendants remain independently verified requirements. Original
 fixed Cherry qualification unchanged. CPU++ owner coordination #3245.
+
+
+### Conservative changing-charge and host-pressure correction
+
+Review contraction margin against the larger sampled charge, but compute
+prospective growth against the smaller charge. Use minimum host available
+and maximum ancestor charges; do not discount potential growth using a
+temporarily high leaf charge. The same explicitly requested review reads
+host PSI before/after the existing H3 observation using its strict parser.
+Nonzero averages, changed cumulative stall totals or missing host PSI
+refuse. Ordinary H3 calls incur no additional read. This is still a soft
+threshold review, not a hard bound on growth; memory.high may be exceeded,
+and the owner must retain separately accounted hard-cap commitments.

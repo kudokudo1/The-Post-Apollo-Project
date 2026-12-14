@@ -13,6 +13,9 @@ Scope {
     readonly property string storageState: snapshot.state
     property var folderReceipt: null
     property var imported: null
+    property var reviewed: null
+    property string pendingReviewMethod: ""
+    signal reviewCompleted(var data)
     property int revision: -1
     property string digest: ""
     property string session: ""
@@ -24,6 +27,7 @@ Scope {
     function fail(reason) {
         if(failed)return
         failed=true;awaiting=-1;deadline.stop()
+        reviewed=null;pendingReviewMethod=""
         snapshot=Object.assign({},snapshot,{state:"error",writable:false,error:reason})
         folderReceipt=null
         folderStore.completed(JSON.stringify({ok:false,error:reason}))
@@ -46,7 +50,9 @@ Scope {
         if(wire.length>65536)return false
         awaiting=nextId++
         imported=null
-        snapshot=Object.assign({},snapshot,{state:"saving",writable:false})
+        reviewed=null
+        pendingReviewMethod=surface==="RECOVERY_REVIEW"?method:""
+        snapshot=Object.assign({},snapshot,{state:pendingReviewMethod?"loading":"saving",writable:false})
         deadline.restart()
         host.write(wire+"\n")
         return true
@@ -61,9 +67,11 @@ Scope {
                 || (awaiting!==0 && r.session!==session))throw Error("INVALID_REPLY")
             if(!r.ok){fail("WRITE_NOT_CONFIRMED");return}
             const p=r.packet
+            const isReview=pendingReviewMethod!==""
             if(!p || !Number.isSafeInteger(p.revision) || p.revision<0
                 || !/^[0-9a-f]{64}$/.test(p.digest)
-                || (awaiting!==0 && (p.revision!==revision+1 || p.digest===digest))
+                || (isReview && (p.revision!==revision || p.digest!==digest))
+                || (!isReview && awaiting!==0 && (p.revision!==revision+1 || p.digest===digest))
                 || !p.snapshot || p.snapshot.writable!==false
                 || !["ready","empty"].includes(p.snapshot.state)
                 || !Array.isArray(p.snapshot.items) || !Array.isArray(p.snapshot.projects)
@@ -71,14 +79,22 @@ Scope {
                 || p.folder.writeReady!==false || !p.folder.state || !Array.isArray(p.folder.state.nodes)
                 || !Number.isInteger(p.folder.undo) || !Number.isInteger(p.folder.redo))
                 throw Error("INVALID_SNAPSHOT")
+            if(isReview && (!r.review || r.review.method!==pendingReviewMethod
+                    || r.review.revision!==revision || r.review.digest!==digest
+                    || r.review.scope!=="ALL_LOCAL_TASKS" || r.review.writeReady!==false
+                    || !/^[0-9a-f]{64}$/.test(r.review.targetDigest)))throw Error("INVALID_REVIEW")
+            if(!isReview && r.review!==undefined)throw Error("UNSOLICITED_REVIEW")
             session=r.session;revision=p.revision;digest=p.digest
-            awaiting=-1;deadline.stop()
+            awaiting=-1;pendingReviewMethod="";deadline.stop()
             // The host provides an observation. Only this explicit synthetic
             // admission adapter adds UI write readiness, never the production store.
             folderReceipt=p.folder
             imported=r.imported || null
             snapshot=Object.assign({},p.snapshot,{writable:true})
-            folderStore.completed(JSON.stringify({ok:true,snapshot:p.folder}))
+            if(isReview) {
+                reviewed=r.review
+                reviewCompleted(reviewed)
+            } else folderStore.completed(JSON.stringify({ok:true,snapshot:p.folder}))
         } catch(e){fail("INVALID_REPLY")}
     }
     function addTask(title){return send("HUB","addTask",{title:title})}
@@ -91,6 +107,19 @@ Scope {
     function assignTaskProject(taskId,projectId){return send("PROJECTS","assignTaskProject",{taskId:taskId,projectId:projectId})}
     function updateTaskDetails(id,priority,description,dueDate){
         return send("PLANNER","updateTaskDetails",{id:id,priority:priority,description:description,dueDate:dueDate})
+    }
+    function requestRecovery(method) {
+        if(!["undoShared","redoShared"].includes(method))return false
+        return send("RECOVERY_REVIEW",method,{})
+    }
+    function confirmRecovery(request) {
+        const p=reviewed
+        if(!ready || !p || !request || request.surface!=="RECOVERY"
+                || request.method!==p.method || request.revision!==revision
+                || request.digest!==digest || p.revision!==revision || p.digest!==digest
+                || !request.args || request.args.confirmed!==true
+                || request.args.targetDigest!==p.targetDigest)return false
+        return send("RECOVERY",request.method,{confirmed:true,targetDigest:p.targetDigest})
     }
     function importNoteTasks(batch) {
         return send("NOTES","importNoteTasks",{batch:batch})

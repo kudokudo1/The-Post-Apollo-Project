@@ -467,9 +467,9 @@ PanelWindow {
         id: deckFrame
         anchors.fill: parent
 
-        fillColor: Colors.black
-        fillOpacity: 0.96
-        borderColor: Colors.cyan
+        fillColor: deck.plasticMaterial.base
+        fillOpacity: 1
+        borderColor: deck.plasticMaterial.edge
         borderWidth: 2
         glowVisible: false
         managed: true
@@ -485,13 +485,12 @@ PanelWindow {
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
         onManagedCloseRequested: deck.closeRequested()
 
-        // Mount the managed chrome on the same opaque material as the control bay.
+        // One continuous molded housing: header, side rails, lower bay and
+        // bottom edge are the same surface, with no seams between them.
         PlasticTopDeck {
-            objectName: "mediaDeckPlasticHeader"
+            objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
-            x: 2; y: 2
-            width: Math.max(0, parent.width - 4)
-            height: Math.max(0, Math.min(parent.height - 4, deck.managedHeaderHeight - 2))
+            anchors.fill: parent
             plastic: deck.plasticMaterial.base
             plasticEdge: deck.plasticMaterial.edge
             plasticHighlight: deck.plasticMaterial.highlight
@@ -517,7 +516,8 @@ PanelWindow {
                 )
                 inset: 14
                 fillColor: Colors.black
-                fillOpacity: 0.48
+                // Opaque screen pocket: do not show housing grain through the display.
+                fillOpacity: 1
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
@@ -639,7 +639,8 @@ PanelWindow {
                 )
                 inset: 14
                 fillColor: Colors.black
-                fillOpacity: 0.48
+                // Opaque screen pocket: do not show housing grain through the display.
+                fillOpacity: 1
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
@@ -776,21 +777,10 @@ PanelWindow {
                 height: deckSections.height - displaySection.height
                         - cassetteSection.height - 2 * deckSections.spacing
                 inset: 14
-                fillColor: deck.plasticMaterial.base
-                fillOpacity: 1
-                borderColor: deck.plasticMaterial.edge
-                borderOpacity: 1
-
-                PlasticTopDeck {
-                    objectName: "mediaDeckPlasticControlBay"
-                    parent: controlSection.surfaceItem.contentItem
-                    anchors.fill: parent
-                    plastic: deck.plasticMaterial.base
-                    plasticEdge: deck.plasticMaterial.edge
-                    plasticHighlight: deck.plasticMaterial.highlight
-                    recessShadow: deck.plasticMaterial.recess
-                    z: -1
-                }
+                // The control layout is inset for clearance, not a separate
+                // panel. The continuous housing is visible through this slot.
+                fillVisible: false
+                borderVisible: false
 
                 FocusScope {
                     id: controlKeys

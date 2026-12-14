@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ForestModelResidencyUITests(unittest.TestCase):
     def test_one_status_source_for_header_and_popup(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         adapter = (ROOT / "services/forest/ForestResidencyAdapter.qml").read_text()
         policy = (ROOT / "services/forest/ForestResidencyPolicy.js").read_text()
         self.assertEqual(view.count("ForestResidencyAdapter {"), 1)
@@ -43,7 +43,7 @@ class ForestModelResidencyUITests(unittest.TestCase):
         self.assertIn("refreshLocalModelEvidence();", rescan)
         self.assertNotRegex(rescan, r"(?i)session|submit|attach|generation|voice|Process")
         self.assertIn("onClicked: modelEntry.scanRequested(modelEntry.modelName)", card)
-        self.assertIn("onScanRequested: name => root.scanModel(name)", view)
+        self.assertIn("onScanRequested: name => modelPopup.owner.scanModel(name)", view)
         self.assertIn("Quickshell.shellPath(\"scripts/forest/performance_snapshot_p0.py\")", adapter)
         self.assertIn('"snapshot"', adapter)
         self.assertEqual(adapter.count("Process {"), 1)

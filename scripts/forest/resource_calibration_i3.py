@@ -344,3 +344,78 @@ def residency_budget_reference(binding_result, current_profile, *, cold=None, wa
         "productionAuthority": False,
         "safeActions": [],
     }
+
+
+def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
+                                  request, requirement, budget, availability,
+                                  host_margin_mib, accelerator_margin_mib):
+    """Cross-check independently supplied mixed-placement demand against I3.
+
+    The owner supplies exact current profile, independent requirements
+    and already-net-of-reserve capacity. Historical observed increments
+    plus explicit margins are lower bounds on a candidate, not guaranteed
+    requirements or a substitute for model/device admission. No automatic
+    selection, CPU-only assumption, fallback or budget reduction.
+    """
+    from resource_governor_p1 import (
+        ResourceRequest, ResourceRequirement, ResourceBudget,
+        ResourceAvailability, evaluate_resource_request,
+    )
+    if (type(current_profile) is not CalibrationProfile
+            or current_profile.accelerator_id is None
+            or type(campaign) is not CalibrationSummary
+            or campaign != summarize(campaign.profile, campaign.trials)
+            or type(request) is not ResourceRequest
+            or type(requirement) is not ResourceRequirement
+            or requirement.request is not request
+            or type(budget) is not ResourceBudget
+            or type(availability) is not ResourceAvailability):
+        raise CalibrationRefusal("INVALID_CALIBRATED_CANDIDATE")
+    if not match_turn(binding_result, current_profile):
+        raise CalibrationRefusal("CURRENT_BINDING_MISMATCH")
+    scope = binding_result.recommendation.original.scope
+    if (request.task_id != scope.context.task_id
+            or request.execution_context_id != scope.context.execution_context_id
+            or request.model_form != current_profile.binding.form
+            or request.reasoning_mode != current_profile.reasoning_mode):
+        raise CalibrationRefusal("CANDIDATE_SCOPE_MISMATCH")
+    for margin in (host_margin_mib, accelerator_margin_mib):
+        _quantity(margin, _MAX // _MIB, 1)
+    if campaign.profile != current_profile:
+        raise CalibrationRefusal("PROFILE_MISMATCH")
+    if (campaign.reason != "OBSERVED_REFERENCE_ONLY"
+            or campaign.host_incremental_bytes is None
+            or campaign.accelerator_incremental_bytes is None):
+        raise CalibrationRefusal("INCOMPLETE_MEMORY_CALIBRATION")
+    host_floor = (campaign.host_incremental_bytes + _MIB - 1) // _MIB + host_margin_mib
+    gpu_floor = (campaign.accelerator_incremental_bytes + _MIB - 1) // _MIB + accelerator_margin_mib
+    if (requirement.memory_mib is None or requirement.memory_mib < host_floor
+            or requirement.accelerator_memory_mib is None
+            or requirement.accelerator_memory_mib < gpu_floor):
+        raise CalibrationRefusal("CANDIDATE_BELOW_OBSERVED_MARGIN")
+    if (requirement.cpu_threads is None or requirement.cpu_threads <= 0
+            or requirement.cpu_threads > current_profile.cpu_thread_limit):
+        raise CalibrationRefusal("CPU_CANDIDATE_UNESTABLISHED")
+    # A candidate must remain independently bounded. Unset budgets are
+    # permissible in P1 generally but not at this mixed-device review seam.
+    if any(v is None for v in (budget.memory_mib, budget.accelerator_memory_mib,
+                               budget.cpu_threads)):
+        raise CalibrationRefusal("EXPLICIT_CANDIDATE_BUDGET_REQUIRED")
+    decision = evaluate_resource_request(request, requirement, budget, availability)
+    return {
+        "status": "CALIBRATED_CANDIDATE_REFERENCE",
+        "modeled_outcome": decision.outcome,
+        "host_observed_margin_floor_mib": host_floor,
+        "accelerator_observed_margin_floor_mib": gpu_floor,
+        "candidate_host_demand_mib": requirement.memory_mib,
+        "candidate_accelerator_demand_mib": requirement.accelerator_memory_mib,
+        "candidate_cpu_threads": requirement.cpu_threads,
+        "requirements_established": False,
+        "source_authenticated": False,
+        "availability_established": False,
+        "resource_reserved": False,
+        "safe_to_start_inference": False,
+        "permission_granted": False,
+        "production_authority": False,
+        "safe_actions": [],
+    }

@@ -106,3 +106,22 @@ Real baseline attribution, native workload bounds, measured coverage,
 independent headroom and operator-approved trial still required.
 No R6 source or runtime changes. H7 requires its own independent review
 and merge decision; H8 does not depend on its new function.
+
+
+## Mixed-placement candidate cross-check
+
+`evaluate_calibrated_candidate` consumes the existing exact I3 campaign,
+I2 frozen binding and P1 resource request/independent requirement/budget/
+availability. Requires an explicitly selected accelerator, exact current
+profile including residency and baseline, complete measured host and
+accelerator incremental references, positive per-dimension memory margins,
+and independent candidate demands not below rounded-up observed increments
+plus margins. CPU thread candidate is independently supplied, positive,
+and within calibrated configuration. Require explicit candidate budgets;
+P1 decides modeled fit without changing model, reasoning or budget.
+Availability is caller-supplied net capacity after separate desktop/device
+reserves and other commitments. No reuse of historical file sizes,
+unknown or changed baseline, no CPU-only inference, no assumed physical
+reservation. Actual profile currentness, device identity/placement,
+calibration provenance and native admission still independent. No
+provider execution, actuator, or changes to fixed local qualification.

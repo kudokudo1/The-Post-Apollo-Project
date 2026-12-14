@@ -267,5 +267,74 @@ class ResidencyBudgetTests(unittest.TestCase):
             self.evaluate(replace(self.warm_profile, reasoning_mode="light"))
 
 
+class CalibratedCandidateTests(unittest.TestCase):
+    def setUp(self):
+        from resource_governor_p1 import ResourceRequest, ResourceRequirement, ResourceBudget, ResourceAvailability
+        from resource_calibration_i3 import evaluate_calibrated_candidate
+        fixture = CalibrationTests()
+        fixture.setUp()
+        self.result, self.profile = fixture.result, fixture.profile
+        self.trial = replace(fixture.trial, host=MemoryObservation(0, 1024*1048576+1),
+                             accelerator=MemoryObservation(0, 512*1048576+1))
+        self.campaign = summarize(self.profile, (self.trial,))
+        self.request = ResourceRequest("task", "context", "big", "deep", "interactive", "heart")
+        self.requirement = ResourceRequirement(self.request, "independent-reference", 1281, 641, 2)
+        self.budget = ResourceBudget("explicit", 2048, 1024, 4)
+        self.available = ResourceAvailability("net-capacity", 1500, 800, 4)
+        self.evaluate_fn = evaluate_calibrated_candidate
+
+    def evaluate(self, **changes):
+        args = dict(campaign=self.campaign, request=self.request,
+                    requirement=self.requirement, budget=self.budget,
+                    availability=self.available, host_margin_mib=256,
+                    accelerator_margin_mib=128)
+        args.update(changes)
+        return self.evaluate_fn(self.result, self.profile, **args)
+
+    def test_exact_profile_rounded_observed_margin_and_p1_fit(self):
+        r = self.evaluate()
+        self.assertEqual(r["modeled_outcome"], "approve")
+        self.assertEqual(r["host_observed_margin_floor_mib"], 1281)
+        self.assertEqual(r["accelerator_observed_margin_floor_mib"], 641)
+        self.assertEqual(r["safe_actions"], [])
+        for key in ("requirements_established", "source_authenticated", "availability_established",
+                    "resource_reserved", "safe_to_start_inference", "permission_granted", "production_authority"):
+            self.assertIs(r[key], False)
+
+    def test_unknown_or_understated_independent_demand_refused(self):
+        for changes in (dict(memory_mib=1280), dict(accelerator_memory_mib=640),
+                        dict(memory_mib=None), dict(accelerator_memory_mib=None)):
+            with self.assertRaisesRegex(CalibrationRefusal, "CANDIDATE_BELOW_OBSERVED_MARGIN"):
+                self.evaluate(requirement=replace(self.requirement, **changes))
+        with self.assertRaises(CalibrationRefusal):
+            self.evaluate(host_margin_mib=0)
+        with self.assertRaisesRegex(CalibrationRefusal, "CPU_CANDIDATE_UNESTABLISHED"):
+            self.evaluate(requirement=replace(self.requirement, cpu_threads=5))
+
+    def test_p1_preserves_explicit_budget_and_capacity(self):
+        self.assertEqual(self.evaluate(availability=replace(self.available, accelerator_memory_mib=640))
+                         ["modeled_outcome"], "defer")
+        self.assertEqual(self.evaluate(budget=replace(self.budget, memory_mib=1280))
+                         ["modeled_outcome"], "deny")
+        with self.assertRaisesRegex(CalibrationRefusal, "EXPLICIT_CANDIDATE_BUDGET_REQUIRED"):
+            self.evaluate(budget=replace(self.budget, accelerator_memory_mib=None))
+
+    def test_no_reuse_of_changed_baseline_or_incomplete_calibration(self):
+        profile = replace(self.profile, baseline_state_digest=digest("1"))
+        changed = summarize(profile, (replace(self.trial, profile=profile),))
+        with self.assertRaisesRegex(CalibrationRefusal, "PROFILE_MISMATCH"):
+            self.evaluate(campaign=changed)
+        incomplete = summarize(self.profile, (replace(self.trial, accelerator=None),))
+        with self.assertRaisesRegex(CalibrationRefusal, "INCOMPLETE_MEMORY_CALIBRATION"):
+            self.evaluate(campaign=incomplete)
+        with self.assertRaisesRegex(CalibrationRefusal, "INVALID_CALIBRATED_CANDIDATE"):
+            self.evaluate(campaign=replace(self.campaign, host_incremental_bytes=1))
+
+    def test_frozen_request_scope_and_reasoning_preserved(self):
+        req = replace(self.request, reasoning_mode="light")
+        with self.assertRaisesRegex(CalibrationRefusal, "CANDIDATE_SCOPE_MISMATCH"):
+            self.evaluate(request=req, requirement=replace(self.requirement, request=req))
+
+
 if __name__ == "__main__":
     unittest.main()

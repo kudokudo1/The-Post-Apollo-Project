@@ -3,10 +3,12 @@ import QtQuick
 import Quickshell.Wayland
 import "../components"
 
-// SHELF // S.47 visual preview. File operations and the window are a later assignment.
+// SHELF // Dock state follows the independent Shelf widget.
 PanelWindow {
     id: shelfDock
     objectName: "shelfDock"
+    property bool menuOpen: false
+    signal toggleRequested()
     anchors { bottom: true; right: true }
     margins { bottom: 10; right: 73 }
     implicitWidth: 70
@@ -31,10 +33,11 @@ PanelWindow {
         normalDockGlowColor: Colors.blue
         // Keep the multicolor SVG crisp. The shared rear/perimeter glow is blue.
         contentGlowEnabled: false
-        // Visual qualification only; no pretend file-manager action.
-        acceptedButtons: Qt.NoButton
+        open: shelfDock.menuOpen
+        acceptedButtons: Qt.LeftButton
         Accessible.name: "Shelf"
-        Accessible.description: "Shelf artwork preview; file manager not yet connected"
+        Accessible.description: "Open or close Shelf"
+        onLeftClicked: shelfDock.toggleRequested()
 
         Image {
             anchors.centerIn: parent

@@ -53,6 +53,29 @@ def _exclusive_file(path):
     os.close(fd)
 
 
+def acquire_owner_lock(lock):
+    """One cooperating OS owner; never unlink a lock file on close."""
+    if lock.is_symlink():
+        raise AdmissionError("UNSAFE_LOCK_LINK")
+    try:
+        _exclusive_file(lock)
+    except FileExistsError:
+        pass
+    _safe_regular(lock)
+    fd=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        a=os.fstat(fd);b=lock.lstat()
+        if not (stat.S_ISREG(a.st_mode) and a.st_uid==os.geteuid()
+                and not stat.S_IMODE(a.st_mode)&0o077 and a.st_nlink==1
+                and (a.st_dev,a.st_ino)==(b.st_dev,b.st_ino)):
+            raise AdmissionError("UNSAFE_LOCK_FILE")
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:raise AdmissionError("OTHER_PROCESS_OWNS_HANDOFF") from exc
+        return fd
+    except BaseException:
+        os.close(fd);raise
+
+
 class Authority:
     """One process owns the test fixture while holding an exclusive flock.
 
@@ -73,21 +96,8 @@ class Authority:
         self._connection = None
         self._lock_fd = None
 
-        lock = path.parent / "handoff-test.lock"
-        if lock.is_symlink():
-            raise AdmissionError("UNSAFE_LOCK_LINK")
         try:
-            try:
-                _exclusive_file(lock)
-            except FileExistsError:
-                pass
-            _safe_regular(lock)
-            self._lock_fd = os.open(lock, os.O_RDONLY |
-                                    getattr(os, "O_NOFOLLOW", 0))
-            try:
-                fcntl.flock(self._lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise AdmissionError("OTHER_PROCESS_OWNS_HANDOFF") from exc
+            self._lock_fd = acquire_owner_lock(path.parent / "handoff-test.lock")
 
             exists = path.exists()
             if path.is_symlink():

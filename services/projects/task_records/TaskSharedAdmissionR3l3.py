@@ -26,14 +26,20 @@ SHAPES={"addTask":{"title"},"renameTask":{"id","title"},
         "deleteProject":{"id","confirmed"},"assignTaskProject":{"taskId","projectId"},
         "transferSubtree":{"id","projectId"},"deleteProjectToProject":{"id","projectId","confirmed"}}
 
-class SharedAdmission:
+class _CommandAdmission:
+    """Internal common routes; entry adapters own path and writer authority."""
     def __init__(self,file,*,clock=None):
-        check(isinstance(file,Path) and file.is_absolute()
-              and file.parent.name.startswith("tasks-r3l3-")
-              and file.parent.resolve()==file.parent,"FIXTURE_ONLY")
-        check((file.parent/"R3L3_TEST_ONLY").read_bytes()==b"R3L3_SYNTHETIC_ONLY\n","FIXTURE_ONLY")
         self.file=file
         self.clock=clock
+
+    def _notes(self,revision,digest,batch,now):
+        return import_notes(self.file,revision,digest,batch,now)
+
+    def _recover(self,revision,digest,method,target,confirmed):
+        return recover_shared(self.file,revision,digest,method,target,confirmed)
+
+    def _review(self,revision,digest,method):
+        return preview(self.file,revision,digest,method)
 
     def baseline(self,revision,digest):
         current=read(self.file)
@@ -54,9 +60,9 @@ class SharedAdmission:
         s=current["state"]
         now=mutation_time(s,self.clock)
         if surface=="NOTES":
-            return import_notes(self.file,revision,digest,args["batch"],now)
+            return self._notes(revision,digest,args["batch"],now)
         if surface=="RECOVERY":
-            return recover_shared(self.file,revision,digest,method,args["targetDigest"],args["confirmed"])
+            return self._recover(revision,digest,method,args["targetDigest"],args["confirmed"])
         if surface=="PROJECTS":
             return mutate_project(self.file,revision,digest,method,args,now)
         if method=="addTask":
@@ -81,8 +87,17 @@ class SharedAdmission:
 
     def recovery_preview(self,revision,digest,method):
         self.baseline(revision,digest)
-        return preview(self.file,revision,digest,method)
+        return self._review(revision,digest,method)
 
     def project_edit(self,project_id,revision,digest,command):
         self.baseline(revision,digest)
         return DirectHost(self.file,project_id,clock=self.clock).execute(revision,digest,command)
+
+
+class SharedAdmission(_CommandAdmission):
+    def __init__(self,file,*,clock=None):
+        check(isinstance(file,Path) and file.is_absolute()
+              and file.parent.name.startswith("tasks-r3l3-")
+              and file.parent.resolve()==file.parent,"FIXTURE_ONLY")
+        check((file.parent/"R3L3_TEST_ONLY").read_bytes()==b"R3L3_SYNTHETIC_ONLY\n","FIXTURE_ONLY")
+        super().__init__(file,clock=clock)

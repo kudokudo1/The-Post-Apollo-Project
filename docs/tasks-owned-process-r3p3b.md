@@ -12,3 +12,6 @@ The process is a dedicated service-located candidate, not a production authorize
 
 ## NEXT
 Native adapter connection to this owned session, then exact production path, trust/installation and freeze/migration review. Production authorization remains a separate operator decision; no environment toggle enables it.
+
+## Native service connection (R3p.4a)
+R3p.3b #3927 merged 26/26 workflows, including actual owner contention/death/restart tests. Baseline 13926abd52ca1d4ee686d8031e78a31ed8faa5d1. Revalidated changed-path blobs after the concurrent merge. Use one service-located native bridge; old native tests import the same component. Owned mode has an explicit reviewed identity, a distinct CI-only launch command targeting the dedicated owned process and no fallback to the former fixture host. The existing actual Notes/HUB/history smoke runs in its default mode, and also runs against a freshly migrated disposable JSON source through the owned process, adding a real PROJECTS folder edit. Independent final DB and original JSON/backup checks, and an explicit fresh owner launch after native shell exit, are required. Owned-mode interruption inspection/readmission UI remains disabled rather than using the incompatible old fixture recovery command. Production singleton and actual workstation source remain untouched. CI pending.

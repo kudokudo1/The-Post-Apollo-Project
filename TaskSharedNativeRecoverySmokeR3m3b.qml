@@ -5,12 +5,16 @@ import QtQuick
 import Quickshell
 import "./tests/tasks/fixtures" as Fixture
 import "./widgets/hub" as Hub
+import "./widgets/tasks" as Tasks
 
 ShellRoot {
     id: smoke
     property int step:0
     property bool finished:false
     property var stale:null
+    readonly property string ownedWire:String(Quickshell.env("POST_APOLLO_R3P4_OWNED_REVIEW")||"")
+    readonly property bool ownedMode:ownedWire!==""
+    readonly property int baseRevision:ownedMode?0:1
     property QtObject noteSource: QtObject {
         readonly property bool pagedNotebook:false
         readonly property bool asyncNotebook:false
@@ -27,6 +31,7 @@ ShellRoot {
     Fixture.TaskSharedNativeBridgeR3m1 {
         id: bridge
         fixturePath:String(Quickshell.env("POST_APOLLO_R3M1_FIXTURE")||"")
+        ownedReview:smoke.ownedMode?JSON.parse(smoke.ownedWire):null
         onReviewCompleted:function(data){
             Qt.callLater(function(){
                 if(!smoke.finished && !review.accept(data))smoke.stop("REVIEW_REFUSED")
@@ -35,7 +40,7 @@ ShellRoot {
     }
     FloatingWindow {
         visible:bridge.armed
-        implicitWidth:1450;implicitHeight:750
+        implicitWidth:smoke.ownedMode?1880:1450;implicitHeight:750
         Row {
             anchors.fill:parent;spacing:8
             Hub.ApolloHubNotesMini {
@@ -51,6 +56,19 @@ ShellRoot {
                 width:360;height:parent.height
                 todoStore:bridge
                 todoSnapshot:bridge.snapshot
+            }
+            Loader {
+                id:projectsLoader
+                active:smoke.ownedMode
+                visible:active
+                width:active?400:0;height:parent.height
+                sourceComponent:Component {
+                    Tasks.TaskProjectsPane {
+                        todoStore:bridge
+                        todoSnapshot:bridge.snapshot
+                        folderPersistentHost:bridge.folderStoreFor(selectedProjectId)
+                    }
+                }
             }
             Fixture.TaskSharedHistoryReviewR3m3 {
                 id:review
@@ -73,13 +91,22 @@ ShellRoot {
         console.error("R3M3B_NATIVE_FAIL "+reason);Qt.quit()
     }
     function find(id){return hub.entries.find(t=>t.id===id)}
+    function locate(item){
+        if(!item)return null
+        if(item.objectName==="projectFolderDraft")return item
+        for(const child of item.children||[]){
+            const found=locate(child)
+            if(found)return found
+        }
+        return null
+    }
     Timer {
         interval:50;repeat:true;running:bridge.armed&&!smoke.finished
         onTriggered:{
             if(bridge.failed){smoke.stop("HOST_FAILED");return}
             if(!bridge.ready)return
             if(smoke.step===0){
-                if(bridge.revision!==1 || hub.total!==3){smoke.stop("INITIAL");return}
+                if(bridge.revision!==smoke.baseRevision+0 || hub.total!==3){smoke.stop("INITIAL");return}
                 notes.openNote({id:"n2"})
                 if(!notes.editorOpen || notes.openedRevision!==1 || notes.draftDirty || !notes.taskTransferReady){
                     smoke.stop("NOTE_NOT_READY");return
@@ -92,7 +119,7 @@ ShellRoot {
                 notes.createTasksFromNote()
                 if(bridge.nextId!==2){smoke.stop("DUPLICATE_ADMISSION");return}
             } else if(smoke.step===1){
-                if(bridge.revision!==2 || hub.total!==5 || !smoke.find("t5") || !smoke.find("t6")
+                if(bridge.revision!==smoke.baseRevision+1 || hub.total!==5 || !smoke.find("t5") || !smoke.find("t6")
                         || smoke.find("t5").done || !smoke.find("t6").done || notes.pendingTaskTransfer!==null
                         || notes.taskTransferFeedback!=="TASKS CREATED" || notes.draftDirty){
                     smoke.stop("NOTE_READBACK");return
@@ -101,27 +128,27 @@ ShellRoot {
                 if(!review.request("undoShared")){smoke.stop("UNDO_REVIEW");return}
             } else if(smoke.step===2){
                 if(!review.reviewed)return
-                if(bridge.revision!==2 || hub.total!==5 || review.reviewed.before.tasks!==5
+                if(bridge.revision!==smoke.baseRevision+1 || hub.total!==5 || review.reviewed.before.tasks!==5
                         || review.reviewed.after.tasks!==3 || !review.canConfirm){
                     smoke.stop("UNDO_PREVIEW");return
                 }
                 smoke.step++
                 if(!review.confirm() || review.confirm()){smoke.stop("UNDO_CONFIRM");return}
             } else if(smoke.step===3){
-                if(bridge.revision!==3 || hub.total!==3 || smoke.find("t5") || review.canConfirm){
+                if(bridge.revision!==smoke.baseRevision+2 || hub.total!==3 || smoke.find("t5") || review.canConfirm){
                     smoke.stop("UNDO_READBACK");return
                 }
                 smoke.step++
                 if(!review.request("redoShared")){smoke.stop("REDO_REVIEW");return}
             } else if(smoke.step===4){
                 if(!review.reviewed)return
-                if(bridge.revision!==3 || review.reviewed.before.tasks!==3 || review.reviewed.after.tasks!==5){
+                if(bridge.revision!==smoke.baseRevision+2 || review.reviewed.before.tasks!==3 || review.reviewed.after.tasks!==5){
                     smoke.stop("REDO_PREVIEW");return
                 }
                 smoke.step++
                 if(!review.confirm()){smoke.stop("REDO_CONFIRM");return}
             } else if(smoke.step===5){
-                if(bridge.revision!==4 || hub.total!==5 || !smoke.find("t6") || !smoke.find("t6").done){
+                if(bridge.revision!==smoke.baseRevision+3 || hub.total!==5 || !smoke.find("t6") || !smoke.find("t6").done){
                     smoke.stop("REDO_READBACK");return
                 }
                 smoke.step++
@@ -136,12 +163,38 @@ ShellRoot {
                     smoke.stop("BUSY_REVIEW");return
                 }
             } else if(smoke.step===7){
-                if(bridge.revision!==5 || hub.total!==6 || review.canConfirm || bridge.confirmRecovery(smoke.stale)
+                if(bridge.revision!==smoke.baseRevision+4 || hub.total!==6 || review.canConfirm || bridge.confirmRecovery(smoke.stale)
                         || notes.draftDirty || notes.openedRevision!==1 || bridge.reviewed!==null){
                     smoke.stop("STALE_REVIEW_ACCEPTED");return
                 }
+                if(smoke.ownedMode){
+                    if(!projectsLoader.item)return
+                    projectsLoader.item.chooseProject("p1")
+                    projectsLoader.item.folderDraftOpen=true
+                    smoke.step++
+                }else{
+                    smoke.finished=true
+                    console.log("R3M3B_NATIVE_PASS")
+                    Qt.quit()
+                }
+            } else if(smoke.step===8){
+                const editor=smoke.locate(projectsLoader.item)
+                if(!editor || !editor.canEdit || !editor.receipt)return
+                if(editor.receipt.projectId!=="p1" || bridge.revision!==smoke.baseRevision+4){
+                    smoke.stop("OWNED_FOLDER_BASELINE");return
+                }
+                smoke.step++
+                if(!editor.submit({action:"create",kind:"folder",parent:null,title:"Owned native folder"})){
+                    smoke.stop("OWNED_FOLDER_CREATE");return
+                }
+            } else if(smoke.step===9){
+                const editor=smoke.locate(projectsLoader.item)
+                if(!editor || !editor.canEdit || !editor.receipt)return
+                if(bridge.revision!==smoke.baseRevision+5 || !editor.state.nodes.some(n=>n.kind==="folder" && n.title==="Owned native folder")){
+                    smoke.stop("OWNED_FOLDER_READBACK");return
+                }
                 smoke.finished=true
-                console.log("R3M3B_NATIVE_PASS")
+                console.log("R3P4_NATIVE_OWNED_PASS")
                 Qt.quit()
             }
         }

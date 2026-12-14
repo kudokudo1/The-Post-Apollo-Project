@@ -30,7 +30,7 @@ Item {
         objectName: row.speechModeLampPrefix+"s"
         visible: !!row.speechModeDial && !!row.speechModeField && row.speechModeDial.visible
         columns: row.mechanicalDeck ? 1 : 3
-        x: visible ? row.speechModeField.x + row.speechModeDial.x + (row.mechanicalDeck ? -width-8 : (row.speechModeDial.width-width)/2) : 0
+        x: visible ? row.speechModeField.x + row.speechModeDial.x + (row.mechanicalDeck ? 6 : (row.speechModeDial.width-width)/2) : 0
         y: visible ? row.speechModeField.y + row.speechModeDial.y + (row.mechanicalDeck ? (row.speechModeDial.height-height)/2 : -height-3) : 0
         spacing: 6
         z: 3

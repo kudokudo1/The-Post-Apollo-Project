@@ -8,7 +8,7 @@ PromptComposerField {
     // Narrow mounts retain the legacy selector until their layout is widened.
     property bool mechanicalDeck: chatMode && width >= 300
     readonly property int deckHeight: mechanicalDeck ? 60 : 0
-    readonly property int deckTopHeight: mechanicalDeck ? 40 : 0
+    readonly property int deckTopHeight: mechanicalDeck ? 6 : 0
     property real deckRightInset: 0
     property bool attachmentShown: true
     property Item alternateTrailingControl: null
@@ -134,10 +134,9 @@ PromptComposerField {
         visible: field.chatMode
         anchors.right: dial.left
         anchors.rightMargin: VisualLanguage.forestSpeechDialGap
-        anchors.bottom: field.mechanicalDeck ? undefined : parent.bottom
-        anchors.bottomMargin: VisualLanguage.forestComposerControlBottomGap
-        anchors.top: field.mechanicalDeck ? parent.top : undefined
-        anchors.topMargin: field.mechanicalDeck ? 4 : 0
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: field.mechanicalDeck ? Math.round((field.deckHeight - height) / 2) : VisualLanguage.forestComposerControlBottomGap
+        // The model key sits above the plastic rail, not behind it.
         z: 4
         Accessible.name: field.modelAccessibleName
         onLeftClicked: field.modelPickerRequested()

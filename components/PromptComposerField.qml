@@ -17,13 +17,15 @@ Rectangle {
     property int verticalInset: 4
     property int bottomInset: verticalInset
     property bool recessedDisplay: false
+    property color promptSurfaceColor: Colors.black
+    property color promptRecessColor: Colors.black
     property string placeholder: ""
     // The owning workspace can draw its surrounding divider instead.
     property bool flatPresentation: false
     readonly property color promptBorderColor:
         editor.activeFocus ? Colors.magenta
         : promptHover.hovered ? Colors.orange : Colors.cyan
-    color: flatPresentation ? "transparent" : Colors.dark
+    color: flatPresentation ? "transparent" : promptSurfaceColor
     border.width: flatPresentation ? 0 : editor.activeFocus ? 2 : 1
     border.color: promptBorderColor
     HoverHandler {
@@ -35,7 +37,7 @@ Rectangle {
         visible: frame.recessedDisplay
         anchors.fill: viewport
         anchors.margins: -3
-        color: Colors.dark
+        color: frame.promptRecessColor
         border.color: frame.promptBorderColor
         border.width: 1
         radius: 1

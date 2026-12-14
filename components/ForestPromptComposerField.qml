@@ -5,6 +5,9 @@ import QtQuick
 PromptComposerField {
     id: field
     property bool chatMode: true
+    // Narrow mounts retain the legacy selector until their layout is widened.
+    property bool mechanicalDeck: chatMode && width >= 300
+    readonly property int deckHeight: mechanicalDeck ? 60 : 0
     property bool attachmentShown: true
     property Item alternateTrailingControl: null
     property alias speechDial: dial
@@ -37,8 +40,18 @@ PromptComposerField {
     }
 
     clip: true
-    leftInset: attachmentShown ? VisualLanguage.forestAttachmentInset : 6
-    trailingControl: chatMode ? modelButton : alternateTrailingControl
+    trailingControl: mechanicalDeck ? null : chatMode ? modelButton : alternateTrailingControl
+    leftInset: mechanicalDeck ? 8 : attachmentShown ? VisualLanguage.forestAttachmentInset : 6
+    viewport.anchors.bottomMargin: mechanicalDeck ? deckHeight + 4 : verticalInset
+    color: mechanicalDeck ? "#292a32" : flatPresentation ? "transparent" : Colors.dark
+    Rectangle {
+        visible: field.mechanicalDeck
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.top: parent.top; anchors.bottom: parent.bottom
+        anchors.margins: 4; anchors.bottomMargin: field.deckHeight + 1
+        color: Colors.dark; border.color: field.promptBorderColor
+        z: -1
+    }
 
     SelectorDial {
         id: dial
@@ -46,8 +59,10 @@ PromptComposerField {
         visible: field.chatMode
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        width: VisualLanguage.forestSpeechDialSize
-        height: VisualLanguage.forestSpeechDialSize
+        width: field.mechanicalDeck ? 150 : VisualLanguage.forestSpeechDialSize
+        height: field.mechanicalDeck ? field.deckHeight : VisualLanguage.forestSpeechDialSize
+        opacity: field.mechanicalDeck ? 0 : 1
+        enabled: !field.mechanicalDeck
         clip: true
         z: 2
         forestSpeechFace: true
@@ -65,12 +80,26 @@ PromptComposerField {
         onActivationCanceled: field.speechCanceled()
         onActivationRequested: field.speechActivated()
     }
+    ForestCassetteTransport {
+        visible: field.mechanicalDeck
+        anchors.fill: dial
+        z: 3
+        selector: dial
+        onChoose: index => {
+            if (!dial.interactive || dial.speechCaptureActive) return;
+            field.speechSelectionChanging();
+            dial.stopMotion(); dial.currentIndex = index; dial.snapToCurrent();
+        }
+        onActivationPressed: field.speechPressed()
+        onActivationCanceled: field.speechCanceled()
+        onActivationRequested: field.speechActivated()
+    }
     // Continue the prompt's border across the inset dial. Draw on the
     // plate edges (not in the shared 6px clearances), so both gaps remain
     // equal. The right edge also stays visible over the mounting plate.
     Rectangle {
         objectName: "forestSpeechDialLeftDivider"
-        visible: dial.visible && field.border.width > 0
+        visible: !field.mechanicalDeck && dial.visible && field.border.width > 0
         anchors.left: dial.left
         anchors.top: dial.top
         anchors.bottom: dial.bottom
@@ -80,7 +109,7 @@ PromptComposerField {
     }
     Rectangle {
         objectName: "forestSpeechDialRightDivider"
-        visible: dial.visible && field.border.width > 0
+        visible: !field.mechanicalDeck && dial.visible && field.border.width > 0
         anchors.right: dial.right
         anchors.top: dial.top
         anchors.bottom: dial.bottom
@@ -95,7 +124,7 @@ PromptComposerField {
         anchors.right: dial.left
         anchors.rightMargin: VisualLanguage.forestSpeechDialGap
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: VisualLanguage.forestComposerControlBottomGap
+        anchors.bottomMargin: field.mechanicalDeck ? 14 : VisualLanguage.forestComposerControlBottomGap
         Accessible.name: field.modelAccessibleName
         onLeftClicked: field.modelPickerRequested()
     }

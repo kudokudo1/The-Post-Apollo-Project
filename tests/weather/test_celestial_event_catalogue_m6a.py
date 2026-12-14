@@ -76,6 +76,18 @@ def model(*bodies, **options):
 
 
 class M6aContractTests(unittest.TestCase):
+    def test_m6a_accepts_exactly_the_current_m4_query_schema(self):
+        # A new M4 query knob must be reviewed into M6-A, never ignored.
+        self.assertEqual(set(catalogue.QUERY_FIELDS), set(visual.QUERY_FIELDS))
+        source = model("moon", "sun")
+        source["query"]["unreviewed_knob"] = True
+        with self.assertRaises(contract.ContractError):
+            catalogue.build_catalogue(source)
+        source = model("moon", "sun")
+        del source["query"]["solar_overview_bodies"]
+        with self.assertRaises(contract.ContractError):
+            catalogue.build_catalogue(source)
+
     def test_catalogue_contains_5_major_aspect_crossings_from_m4(self):
         original = model("moon", "sun")
         result = catalogue.build_catalogue(original)

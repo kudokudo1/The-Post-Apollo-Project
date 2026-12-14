@@ -25,9 +25,13 @@ MAX_EVENTS = 2048
 MAX_INPUT_BYTES = 4 * 1024 * 1024
 PROVENANCE_FIELDS = ("engine", "engine_version", "ephemeris_id",
                      "ephemeris_sha256", "time_data_id", "generated_at_utc")
+# Exactly the current M4 query schema (celestial_visual_data.QUERY_FIELDS);
+# any other field still fails closed. 291223b39 and 41508831d added the
+# heliocentric spatial and solar overview knobs to M4.
 QUERY_FIELDS = ("format", "start_utc", "end_utc", "bodies", "step_hours",
                 "rate_window_hours", "orb_degrees", "include_events",
-                "detect_tangents", "tangent_tolerance_deg")
+                "detect_tangents", "tangent_tolerance_deg",
+                "include_heliocentric_spatial", "solar_overview_bodies")
 STATION_NAMES = frozenset(("direct_to_retrograde", "retrograde_to_direct"))
 ASPECT_TARGETS = {(float(angle), name): float(separation)
                   for angle, name, separation in ASPECTS}

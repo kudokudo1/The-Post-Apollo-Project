@@ -101,7 +101,10 @@ Item {
                         recessedDisplay: true
                         leftInset: 7
                         rightInset: 7
-                        verticalInset: 5
+                        verticalInset: 4
+                        viewport.fontPixelSize: 11
+                        editor.wrapMode: TextEdit.NoWrap
+                        editor.verticalAlignment: TextEdit.AlignVCenter
                         enabled: false
                         editor.readOnly: true
                         text: "HOME / Documents /"

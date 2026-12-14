@@ -31,8 +31,10 @@ Item {
         return Math.atan2(height/2-y,width/2-x)-Math.PI/4;
     }
     // The cross is deliberately larger than a decorative rivet.
-    readonly property real screwDiameter: Math.min(11, Math.max(8, Math.round(Math.min(width,height)*0.09)))
-    readonly property real screwSlotWidth: Math.max(1.5, Math.round(screwDiameter*0.20))
+    // Opt-in small fastener diameter for densely mounted instruments.
+    property real compactScrewDiameter: 0
+    readonly property real screwDiameter: compactScrewDiameter>0 ? Math.max(4,Math.min(11,compactScrewDiameter)) : Math.min(11, Math.max(8, Math.round(Math.min(width,height)*0.09)))
+    readonly property real screwSlotWidth: compactScrewDiameter>0 ? Math.max(0.8,screwDiameter*0.20) : Math.max(1.5, Math.round(screwDiameter*0.20))
     // Centre the fasteners farther inside the border, but keep the complete
     // head outside the circular instrument. No screws on impossible mounts.
     readonly property real screwInset: Math.max(0,Math.min(screwDiameter/2+5,

@@ -102,7 +102,8 @@ def activation_identity(generation,release_digest):
 
 def main():
     require((len(sys.argv)==2 and sys.argv[1]=="--inspect")
-            or (len(sys.argv)==3 and sys.argv[1]=="--serve")
+            or (len(sys.argv)==3 and sys.argv[1] in ("--serve","--inspect-for"))
+            or (len(sys.argv)==4 and sys.argv[1]=="--serve-for")
             or (len(sys.argv)==4 and sys.argv[1]=="--prepare-offline"),"EXPLICIT_ACTION_REQUIRED")
     generation,release_digest=release_identity()
     # Trusted system interpreter and node. No user PATH, NODE_OPTIONS,
@@ -122,6 +123,13 @@ def main():
         print(json.dumps(result,sort_keys=True),flush=True)
         return
     record,anchor=activation_identity(generation,release_digest)
+    # Native consumer supplies its own data directory. A valid activation
+    # for a different Quickshell data directory is never silently selected.
+    if sys.argv[1] in ("--inspect-for","--serve-for"):
+        supplied=Path(sys.argv[2])
+        require(supplied.is_absolute() and ".." not in supplied.parts
+                and supplied.resolve(strict=True)==Path(record["dataDir"]),
+                "ACTIVATION_DATA_DIRECTORY_MISMATCH")
     from datetime import date
     from task_records.production_session import ProductionSession,inspect_session
     from task_records.transport import packet,serve
@@ -129,10 +137,10 @@ def main():
         require(object_at(POLICY)[1]==release_digest,"RELEASE_REVOKED")
         now,actual=activation_identity(generation,release_digest)
         require(actual==anchor and now==record,"ACTIVATION_REVOKED")
-    if sys.argv[1]=="--inspect":
+    if sys.argv[1] in ("--inspect","--inspect-for"):
         print(json.dumps(inspect_session(record,recheck,anchor),sort_keys=True),flush=True)
         return
-    review=json.loads(sys.argv[2],object_pairs_hook=unique)
+    review=json.loads(sys.argv[-1],object_pairs_hook=unique)
     with ProductionSession(record,review,recheck,anchor) as owned:
         before=owned.baseline(owned.last["revision"],owned.last["digest"])
         day=date.today().isoformat()

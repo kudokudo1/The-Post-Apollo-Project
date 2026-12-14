@@ -40,14 +40,16 @@ assert "root.heldCompactPreview && width >= 470" in src
 assert 'objectName: "cherryHeaderDiagnostics"' in src
 assert "ForestWidgets.ForestDiagnosticsMenu {" in src
 assert "checkEnabled: root.menuOpen && root.heldCompactPreview && root.heldPreviewMounted" in src
-assert "active: root.heldCompactPreview && !panel.previewActionsInChrome" in src
-assert "sourceComponent: previewActions" in src
+assert "trailingActive: root.heldCompactPreview && !panel.previewActionsInChrome" in src
+assert "trailingComponent: previewActions" in src
 assert "ForestWidgets.ForestWorkshopButton {" in src
 assert "ForestWidgets.ForestWorkshopMenu {" in src
 assert "profileSupported: false" in src
-assert "height: panel.previewActionsInChrome ? 30 : 36" in src
+assert "narrowActionRow: !panel.previewActionsInChrome" in src
+shared_footer = (root / "components/ForestWorkspaceFooter.qml").read_text()
+assert "height: VisualLanguage.forestFooterHeight + (narrowActionRow ? 6 : 0)" in shared_footer
 footer = src.split("id: previewFooter",1)[1].split("id: compactPreviewLoader",1)[0]
-assert 'text: "HELD // TEMPORARY DRAFTS"' in footer
+assert 'leftText: "HELD // TEMPORARY DRAFTS"' in footer
 assert "anchors.bottom: parent.bottom" in footer
 assert "anchors.bottom: previewFooter.top" in src
 assert "previewHeader" not in src

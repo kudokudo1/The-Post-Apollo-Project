@@ -120,3 +120,90 @@ class ContextFootprintTests(unittest.TestCase):
         self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 2048)
         self.assertEqual(out["context_scenarios"][0]["context_tokens"], 2048)
         self.assertFalse(out["runtime_context_changed"])
+
+
+    def gemma4_fixture(self, **changes):
+        # Published E4B-like shape, not authenticated installed Cherry metadata.
+        return fixture("gemma4", **{
+            "block_count": 42, "attention.head_count": 8,
+            "attention.head_count_kv": 2, "embedding_length": 2560,
+            "attention.key_length": 512, "attention.value_length": 512,
+            "attention.key_length_swa": 256, "attention.value_length_swa": 256,
+            "attention.sliding_window": 512,
+            "attention.sliding_window_pattern": [True]*5 + [False],
+            "attention.shared_kv_layers": 18,
+            **changes,
+        })
+
+    def gemma4(self, **changes):
+        data = self.gemma4_fixture(**changes)
+        if "attention.sliding_window_pattern" not in changes:
+            data["model_info"]["gemma4.attention.sliding_window_pattern"] *= 7
+        return data
+
+    def test_gemma4_shared_and_sliding_logical_payload(self):
+        raw = json.dumps(self.gemma4()).encode()
+        out = H.estimate(raw, contexts=(512, 4096, 131072),
+                         baseline_context=512, kv_budget_mib=84)
+        layout = out["gemma4_layout"]
+        self.assertEqual(layout["cache_owning_global_layers"], 4)
+        self.assertEqual(layout["cache_owning_sliding_layers"], 20)
+        self.assertEqual(layout["shared_suffix_layers"], 18)
+        self.assertEqual(layout["global_fp16_bytes_per_retained_token"], 16384)
+        self.assertEqual(layout["sliding_fp16_bytes_per_retained_token"], 40960)
+        rows = out["context_scenarios"]
+        self.assertEqual([r["kv_payload_bytes"] for r in rows],
+                         [28*H.MIB, 84*H.MIB, 2068*H.MIB])
+        self.assertEqual(rows[-1]["full_context_retention_fp16_payload_bytes"], 7168*H.MIB)
+        self.assertEqual(rows[1]["additional_kv_payload_bytes"], 56*H.MIB)
+        self.assertEqual([r["fits_hypothetical_kv_payload_budget"] for r in rows],
+                         [True, True, False])
+        self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 4096)
+        self.assertNotIn("bytes_per_token_fp16_scenario", out)
+        self.assertFalse(out["actual_sliding_retention_verified"])
+        self.assertFalse(out["safe_to_start_inference"])
+
+    def test_gemma4_per_layer_heads_and_budget_before_window(self):
+        out = H.estimate(json.dumps(self.gemma4(**{
+            "attention.head_count_kv": ([2]*5 + [1])*7,
+        })).encode(), contexts=(1, 512, 513), kv_budget_mib=1)
+        self.assertEqual(out["gemma4_layout"]["global_fp16_bytes_per_retained_token"], 8192)
+        self.assertEqual(out["context_scenarios"][0]["kv_payload_bytes"], 49152)
+        self.assertEqual(out["context_scenarios"][2]["kv_payload_bytes"] -
+                         out["context_scenarios"][1]["kv_payload_bytes"], 8192)
+        self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 21)
+
+    def test_gemma4_refuses_incomplete_or_inconsistent_layout(self):
+        for key, value in (
+            ("attention.sliding_window_pattern", [True]*42),
+            ("attention.sliding_window_pattern", [1]*41 + [0]),
+            ("attention.sliding_window_pattern", [True, False]),
+            ("attention.shared_kv_layers", 41),
+            ("attention.shared_kv_layers", 17),
+            ("attention.head_count_kv", [2]*41),
+            ("attention.head_count_kv", 3),
+            ("attention.head_count_kv", [2]*41 + [1]),
+            ("attention.key_length_swa", 0),
+            ("attention.value_length_swa", 128),
+            ("attention.sliding_window", 0),
+            ("attention.kv_lora_rank", 4),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaises(H.FootprintRefusal):
+                estimate(self.gemma4(**{key: value}))
+        for key in ("attention.shared_kv_layers", "attention.sliding_window",
+                    "attention.key_length_swa", "attention.head_count_kv",
+                    "attention.sliding_window_pattern"):
+            data = self.gemma4()
+            del data["model_info"]["gemma4."+key]
+            with self.subTest(missing=key), self.assertRaises(H.FootprintRefusal):
+                estimate(data)
+
+    def test_gemma4_no_sharing_and_no_reclamation_credit(self):
+        raw = json.dumps(self.gemma4(**{"attention.shared_kv_layers": 0})).encode()
+        out = H.estimate(raw, contexts=(4096,), baseline_context=131072)
+        self.assertEqual(out["gemma4_layout"]["cache_owning_global_layers"], 7)
+        self.assertEqual(out["gemma4_layout"]["cache_owning_sliding_layers"], 35)
+        self.assertEqual(out["context_scenarios"][0]["additional_kv_payload_bytes"], 0)
+        self.assertEqual(out["context_scenarios"][0]["recovered_physical_memory_credit_bytes"], 0)
+        self.assertFalse(out["resource_reserved"])
+        self.assertFalse(out["runtime_context_changed"])

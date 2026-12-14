@@ -35,6 +35,7 @@ Item {
         available: visible && ingress.buttonAvailable
         acceptedButtons: Qt.LeftButton
         accentColor: Colors.cyan
+        idleFillColor: ingress.mechanicalBay ? ingress.plasticMaterial.base : Colors.black
         showLabel: false
         Accessible.name: "Attach local files"
         contentGlowEnabled: true

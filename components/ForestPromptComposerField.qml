@@ -50,7 +50,9 @@ PromptComposerField {
     verticalInset: mechanicalDeck ? deckTopHeight + 4 : 4
     rightInset: mechanicalDeck ? 8 : 6
     recessedDisplay: mechanicalDeck
-    color: mechanicalDeck ? plasticMaterial.base : flatPresentation ? "transparent" : Colors.dark
+    promptSurfaceColor: plasticMaterial.base
+    promptRecessColor: plasticMaterial.recess
+    color: flatPresentation ? "transparent" : promptSurfaceColor
     Rectangle {
         visible: field.mechanicalDeck
         x: 3; y: 3; width: parent.width - 6; height: 1
@@ -148,6 +150,7 @@ PromptComposerField {
         anchors.bottomMargin: field.mechanicalDeck ? Math.round((field.deckHeight - height) / 2) : VisualLanguage.forestComposerControlBottomGap
         // The model key sits above the plastic rail, not behind it.
         z: 4
+        closedFillColor: field.plasticMaterial.base
         Accessible.name: field.modelAccessibleName
         onLeftClicked: field.modelPickerRequested()
     }

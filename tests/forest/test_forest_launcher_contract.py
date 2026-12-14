@@ -15,6 +15,12 @@ class ForestLauncherContract(unittest.TestCase):
         field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
         self.assertIn('property string plasticPreset: "post-apollo-black"', field)
         self.assertIn("Colors.forestPlastic(plasticPreset)", field)
+        self.assertIn("promptSurfaceColor: plasticMaterial.base", field)
+        self.assertIn("promptRecessColor: plasticMaterial.recess", field)
+        self.assertIn("closedFillColor: field.plasticMaterial.base", field)
+        prompt = (ROOT / "components/PromptComposerField.qml").read_text()
+        self.assertIn("property color promptSurfaceColor: Colors.black", prompt)
+        self.assertIn("color: frame.promptRecessColor", prompt)
         for value in ("#1B0623", "#3A2146", "#60496E", "#12041A",
                       "#30143F", "#54305F", "#80558F", "#16091F",
                       "#19171F", "#3D3746", "#5E5867", "#070609"):

@@ -2,9 +2,9 @@
 
 Runtime supplies independently pinned original host/cgroup identity and owns
 launch/terminal; Security owns isolation. Reader/evaluators remain passive.
-Explicit prepare_retained_trial provisions only a fresh delegated hosted scope;
+Explicit prepare_retained_trial provisions only a fresh delegated trial scope;
 no launch, process migration, network, device probe or authority. No CLI.
-Do not invoke on operator host.
+Local profile is development-only until separately authorized exact integration.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -31,6 +31,17 @@ MAX_NS = 60_000_000_000
 MAX_SAMPLE_NS = 1_000_000_000
 MAX_SAMPLES = 121
 MAX_GAP_NS = 1_000_000_000
+HOSTED_PROFILE = "HOSTED_FIXED_PUBLIC"
+LOCAL_PROFILE = "LOCAL_CHERRY_CPU_QUALIFICATION"
+LOCAL_PARENT = re.compile(r"forest-local-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
+
+
+def _profile(profile):
+    require(type(profile) is str and profile in (HOSTED_PROFILE, LOCAL_PROFILE),
+            "RESOURCE_PROFILE_INVALID")
+    return profile
+
+
 EVENT_KEYS = (b"low", b"high", b"max", b"oom", b"oom_kill", b"oom_group_kill")
 
 
@@ -294,10 +305,10 @@ def _fresh_child(parent_fd, name, stack):
 
 
 @contextmanager
-def prepare_retained_trial(parent, *, selected):
+def prepare_retained_trial(parent, *, selected, profile=HOSTED_PROFILE):
     """Provision exact preventive limits, before any payload is placed.
 
-    Explicit hosted-only integration seam. Runtime must have already
+    Explicit profile-bound integration seam. Runtime must have already
     created an exclusive delegated system service, placed its trusted
     supervisor in a sibling management group, and enabled all four
     controllers on the parent. Its independent custody is a precondition,
@@ -305,12 +316,14 @@ def prepare_retained_trial(parent, *, selected):
     writes. Runtime owns cleanup even on setup failure (no automatic retry).
     Neither context exit nor an open kill FD is evidence of termination.
     """
+    _profile(profile)
+    pattern = _TRIAL_PARENT if profile == HOSTED_PROFILE else LOCAL_PARENT
     require(type(parent) is Reader and not parent.leaf and len(parent.parts) == 2
             and parent.parts[0] == "system.slice"
-            and _TRIAL_PARENT.fullmatch(parent.parts[1]) is not None,
+            and pattern.fullmatch(parent.parts[1]) is not None,
             "DEDICATED_PARENT_REQUIRED")
     parent._check()
-    preflight(parent.sample(), selected=selected, now_ns=time.monotonic_ns())
+    preflight(parent.sample(), selected=selected, now_ns=time.monotonic_ns(), profile=profile)
     parent_fd = parent.fds[-1]
     require(_read(parent_fd, "cgroup.type", 64).strip() == b"domain"
             and _read(parent_fd, "cgroup.procs") == b""
@@ -345,7 +358,7 @@ def prepare_retained_trial(parent, *, selected):
         # Fresh samples are still required immediately before actual launch.
         p, baseline = parent.sample(), outer.sample()
         preflight_outer(p, baseline, selected=selected, now_ns=time.monotonic_ns(),
-                        expected_leaf=outer_expected[-1])
+                        expected_leaf=outer_expected[-1], profile=profile)
         yield PreparedTrial(outer, inner, kill_fd)
 
 
@@ -425,8 +438,9 @@ def _limits(level, selected, memory_needed, tasks_needed):
             or level.pids_max - level.tasks >= tasks_needed, "ANCESTOR_TASK_HEADROOM")
 
 
-def preflight(sample, *, selected, now_ns):
+def preflight(sample, *, selected, now_ns, profile=HOSTED_PROFILE):
     """Check observed parent resource evidence only; never launch authority."""
+    _profile(profile)
     _validate(sample, leaf=False)
     require(type(selected) is tuple and len(selected) == 2
             and all(_number(v) for v in selected) and selected[0] < selected[1],
@@ -447,7 +461,7 @@ def _expected_identity(parent, expected_leaf):
             "LEAF_IDENTITY_INVALID")
 
 
-def _scope_sample(parent, sample, selected, expected_leaf):
+def _scope_sample(parent, sample, selected, expected_leaf, *, profile=HOSTED_PROFILE, baseline_phase=False):
     _validate(sample, leaf=True)
     require(len(sample.levels) == len(parent.levels) + 1, "ANCESTRY_MISMATCH")
     for original, current in zip(parent.levels, sample.levels[:-1]):
@@ -473,23 +487,27 @@ def _scope_sample(parent, sample, selected, expected_leaf):
     # MemAvailable includes estimated reclaimable pages, which can already
     # be charged to the child. Do not subtract those charges from the host
     # floor. Ancestor charge-domain headroom is a separate calculation.
-    require(sample.host_available_mib >= MIN_HOST_MIB, "HOST_MARGIN")
+    _profile(profile)
+    # Local pre-launch retains full cap plus reserve. During execution
+    # require an absolute reserve; never add charged/reclaimable pages.
+    floor = MIN_HOST_MIB if profile == HOSTED_PROFILE or baseline_phase else HOST_MARGIN_MIB
+    require(sample.host_available_mib >= floor, "HOST_MARGIN")
     remaining = CAP - child.current
     for level in sample.levels[:-1]:
         _limits(level, selected, remaining + 4 * GIB, TASK_CAP - child.tasks)
     return child
 
 
-def preflight_outer(parent, baseline, *, selected, now_ns, expected_leaf):
+def preflight_outer(parent, baseline, *, selected, now_ns, expected_leaf, profile=HOSTED_PROFILE):
     """Check original empty retained group before launch, not permission.
 
     Runtime must establish fresh exclusive creation and independently
     pin mount/ancestry/identity. Nonzero observed peak/current is allowed;
     neither this function nor Reader resets any kernel counter.
     """
-    preflight(parent, selected=selected, now_ns=now_ns)
+    preflight(parent, selected=selected, now_ns=now_ns, profile=profile)
     _expected_identity(parent, expected_leaf)
-    outer = _scope_sample(parent, baseline, selected, expected_leaf)
+    outer = _scope_sample(parent, baseline, selected, expected_leaf, profile=profile, baseline_phase=True)
     require(0 <= now_ns - baseline.end_ns <= MAX_SAMPLE_NS, "BASELINE_STALE")
     require(baseline.populated == 0 and outer.tasks == 0, "BASELINE_NOT_EMPTY")
     return "OUTER_RESOURCE_PREFLIGHT_REFERENCE"
@@ -503,7 +521,7 @@ def _continuity(previous, sample):
 
 
 def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
-                    scope="DIRECT", baseline=None):
+                    scope="DIRECT", baseline=None, profile=HOSTED_PROFILE):
     """Shared preventive *reference* check; no permission to progress.
 
     Runtime must independently pin original identity, bind the exact same
@@ -512,14 +530,16 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
     """
     require(type(scope) is str and scope in ("DIRECT", "RETAINED_OUTER"),
             "ACCOUNTING_SCOPE_INVALID")
+    _profile(profile)
+    require(profile != LOCAL_PROFILE or scope == "RETAINED_OUTER", "LOCAL_RETAINED_SCOPE_REQUIRED")
     if scope == "DIRECT":
         require(baseline is None, "UNEXPECTED_OUTER_BASELINE")
-        preflight(parent, selected=selected, now_ns=launch_ns)
+        preflight(parent, selected=selected, now_ns=launch_ns, profile=profile)
         _expected_identity(parent, expected_leaf)
     else:
         preflight_outer(parent, baseline, selected=selected, now_ns=launch_ns,
-                        expected_leaf=expected_leaf)
-    child = _scope_sample(parent, first, selected, expected_leaf)
+                        expected_leaf=expected_leaf, profile=profile)
+    child = _scope_sample(parent, first, selected, expected_leaf, profile=profile)
     require(launch_ns <= first.start_ns < first.end_ns <= launch_ns + MAX_NS,
             "WITNESS_WINDOW")
     require(0 <= first.start_ns - launch_ns <= MAX_GAP_NS, "SAMPLE_GAP")
@@ -543,7 +563,7 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
 
 
 def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
-                         expected_leaf):
+                         expected_leaf, profile=HOSTED_PROFILE):
     """Check a new original sample immediately, using final audit predicates.
 
     Runtime must hold the same Reader and immutable prefix/previous sample,
@@ -554,7 +574,7 @@ def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
     _validate(previous, leaf=True)
     require(previous.populated == 1 and previous.levels[-1].tasks > 0,
             "PREVIOUS_NOT_ACTIVE")
-    child = _scope_sample(parent, sample, selected, expected_leaf)
+    child = _scope_sample(parent, sample, selected, expected_leaf, profile=profile)
     require(launch_ns <= previous.start_ns < previous.end_ns
             <= sample.start_ns < sample.end_ns <= launch_ns + MAX_NS,
             "WITNESS_WINDOW")
@@ -567,7 +587,7 @@ def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
 
 
 def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
-             scope="DIRECT", baseline=None):
+             scope="DIRECT", baseline=None, profile=HOSTED_PROFILE):
     """Evaluate explicit accounting scope, not model demand or terminal proof.
 
     DIRECT preserves original child behavior. RETAINED_OUTER is selected
@@ -579,7 +599,7 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
             "SAMPLE_COUNT")
     first = samples[0]
     validate_prefix(parent, first, selected=selected, launch_ns=launch_ns,
-                    expected_leaf=expected_leaf, scope=scope, baseline=baseline)
+                    expected_leaf=expected_leaf, scope=scope, baseline=baseline, profile=profile)
     previous = first
     max_charge = first.levels[-1].current
     minimum_host = min(parent.host_available_mib, first.host_available_mib)
@@ -588,7 +608,7 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
         minimum_host = min(minimum_host, baseline.host_available_mib)
     for sample in samples[1:]:
         child = validate_next_sample(parent, previous, sample, selected=selected,
-                                     launch_ns=launch_ns, expected_leaf=expected_leaf)
+                                     launch_ns=launch_ns, expected_leaf=expected_leaf, profile=profile)
         max_charge = max(max_charge, child.current)
         minimum_host = min(minimum_host, sample.host_available_mib)
         previous = sample
@@ -598,6 +618,7 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
     return {
         "status": "RESOURCE_ENVELOPE_OBSERVED",
         "accounting_scope": scope,
+        **({"resource_profile": LOCAL_PROFILE} if profile == LOCAL_PROFILE else {}),
         "samples": len(samples),
         "outer_baseline_observed": baseline is not None,
         "outer_baseline_current_bytes": baseline.levels[-1].current if baseline is not None else None,

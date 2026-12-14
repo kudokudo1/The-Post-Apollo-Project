@@ -526,5 +526,65 @@ class PreventiveSetupTests(unittest.TestCase):
                 witness._check_empty_limits(19, (0, 1))
 
 
+class LocalProfileTests(unittest.TestCase):
+    setUp = ResourceWitnessTests.setUp
+    outer_baseline = ResourceWitnessTests.outer_baseline
+
+    def args(self):
+        return dict(selected=(0, 1), launch_ns=200, expected_leaf=(1, 11),
+                    scope="RETAINED_OUTER", baseline=self.outer_baseline(),
+                    profile=witness.LOCAL_PROFILE)
+
+    def test_local_full_preflight_and_absolute_live_reserve(self):
+        args = self.args()
+        active = replace(self.active, host_available_mib=4096)
+        final = replace(self.final, host_available_mib=4096)
+        self.assertEqual(validate_prefix(self.parent, active, **args)["status"],
+                         "RESOURCE_PREFIX_REFERENCE")
+        self.assertEqual(evaluate(self.parent, (active, final), **args)["resource_profile"],
+                         witness.LOCAL_PROFILE)
+        self.assertFalse(evaluate(self.parent, (active, final), **args)["permission_granted"])
+        for bad in (replace(active, host_available_mib=4095),
+                    replace(active, swap=1), replace(active, peak=CAP+1)):
+            with self.assertRaises(Hold):
+                validate_prefix(self.parent, bad, **args)
+        with self.assertRaisesRegex(Hold, "HOST_MARGIN"):
+            evaluate(self.parent, (active, replace(final, host_available_mib=4095)), **args)
+
+    def test_local_preflight_does_not_use_live_floor(self):
+        args = self.args()
+        with self.assertRaisesRegex(Hold, "HOST_HEADROOM"):
+            validate_prefix(replace(self.parent, host_available_mib=10239), self.active, **args)
+        args["baseline"] = replace(args["baseline"], host_available_mib=10239)
+        with self.assertRaisesRegex(Hold, "HOST_MARGIN"):
+            validate_prefix(self.parent, self.active, **args)
+
+    def test_hosted_unchanged_and_no_direct_local(self):
+        args = self.args()
+        args["profile"] = witness.HOSTED_PROFILE
+        with self.assertRaisesRegex(Hold, "HOST_MARGIN"):
+            validate_prefix(self.parent, replace(self.active, host_available_mib=4096), **args)
+        args.update(profile=witness.LOCAL_PROFILE, scope="DIRECT", baseline=None)
+        with self.assertRaisesRegex(Hold, "LOCAL_RETAINED_SCOPE_REQUIRED"):
+            validate_prefix(self.parent, self.active, **args)
+        args["profile"] = "auto"
+        with self.assertRaisesRegex(Hold, "RESOURCE_PROFILE_INVALID"):
+            validate_prefix(self.parent, self.active, **args)
+
+    def test_profile_parent_separation_before_io(self):
+        for name, profile in (
+            ("forest-first-light-" + "a"*32, witness.LOCAL_PROFILE),
+            ("forest-local-first-light-" + "a"*32, witness.HOSTED_PROFILE),
+            ("ollama", witness.LOCAL_PROFILE),
+        ):
+            parent = Reader("/system.slice/" + name + ".service",
+                            ((1, 10), (1, 11)), leaf=False)
+            with patch.object(parent, "_check") as check:
+                with self.assertRaisesRegex(Hold, "DEDICATED_PARENT_REQUIRED"):
+                    with witness.prepare_retained_trial(parent, selected=(0, 1), profile=profile):
+                        self.fail("wrong parent")
+                check.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

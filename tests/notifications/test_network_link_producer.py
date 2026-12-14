@@ -14,8 +14,11 @@ SERVICE = ROOT / "services/notifications/NotificationsService.qml"
 source = PRODUCER.read_text(encoding="utf-8")
 module = NETWORK.read_text(encoding="utf-8")
 assert 'NetworkLinkNotificationProducer {' in module
-assert 'networkLinkProducer.observeDeviceResult(text);' in module
-assert 'command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]' in module
+# 4748207fa moved device polling into NetworkReadProbe with a -w 2 bound; the
+# producer still receives the raw nmcli device payload.
+assert 'networkLinkProducer.observeDeviceResult(payload);' in module
+assert ('ethernetProcess.request(["nmcli", "-w", "2", "-t", "-f",\n'
+        '                "DEVICE,TYPE,STATE,CONNECTION", "device"], 0);') in module
 assert "NetworkLinkNotificationProducer 1.0 NetworkLinkNotificationProducer.qml" in QM.read_text()
 assert 'function observeDeviceResult(output)' in source
 assert 'NetworkLinkPolicy.parseDeviceStatus(output)' in source

@@ -149,6 +149,19 @@ ShellRoot {
             root.check(compact.surface==="CHAT","Tree button returns to CHAT");
             const status=root.findItem(compact,"cherryMiddleStatus");
             const newChat=root.findItem(compact,"cherryNewChat");
+            const railHeader=root.findItem(status,"forestChatRailHeader");
+            const headerDivider=root.findItem(status,"forestChatRailHeaderDivider");
+            const inventory=root.findItem(status,"forestChatRailInventory");
+            const leftDivider=root.findItem(status,"forestChatRailLeftDivider");
+            const rightDivider=root.findItem(status,"forestChatRailRightDivider");
+            const footer=root.findItem(status,"forestChatRailFooter");
+            root.check(!!railHeader&&!!headerDivider&&!!inventory&&!!leftDivider&&!!rightDivider&&!!footer
+                &&railHeader.y===0&&railHeader.height===55&&headerDivider.height===1
+                &&inventory.y===55&&inventory.height===56
+                &&leftDivider.visible&&leftDivider.width===1&&rightDivider.width===1
+                &&leftDivider.height===status.height&&rightDivider.height===status.height
+                &&footer.y+footer.height===status.height&&newChat.parent===footer,
+                "original Forest heading/inventory/divider geometry, new action in footer");
             root.check(!!status&&status.visible&&!status.statusOnly&&!status.inventoryObserved
                 &&!status.selectionEnabled&&!status.hostConnected&&!!newChat&&!newChat.available
                 &&tree.open&&compact.nonChatModes.join(",")==="VOICE,HISTORY,SETTINGS","Tree is CHAT and permanent rail held without owner");

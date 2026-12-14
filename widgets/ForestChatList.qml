@@ -25,6 +25,10 @@ Rectangle {
     property bool selectionEnabled: false
     // Display the owner's acknowledged selection; never select on click alone.
     property string selectedSessionId: ""
+    // ForestW already supplies the left divider on its Tree pane.
+    // Standalone mounts can request that exact divider here instead.
+    property bool leftDivider: false
+    property Component footerComponent: null
     signal sessionRequested(string sessionId, double revision)
     readonly property var matchingSessions: searchText === "" ? visibleSessions : visibleSessions.filter(row=>row.title.toLowerCase().indexOf(searchText.toLowerCase())>=0)
     function requestSession(id,revision) {
@@ -44,6 +48,7 @@ Rectangle {
 
     Rectangle {
         id: chatListHeader
+        objectName: "forestChatRailHeader"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -79,6 +84,7 @@ Rectangle {
             Accessible.ignored: !chatListRoot.enabled
         }
         Rectangle {
+            objectName: "forestChatRailHeaderDivider"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -91,6 +97,7 @@ Rectangle {
     // remain unavailable. This status never means that a Tree is running.
     Rectangle {
         id: modelStatusStrip
+        objectName: "forestChatRailInventory"
         anchors.top: chatListHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -140,7 +147,7 @@ Rectangle {
         id: activeChatList
         Accessible.ignored: !chatListRoot.enabled
         anchors.top: modelStatusStrip.bottom
-        anchors.bottom: parent.bottom
+        anchors.bottom: footerHost.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 6
@@ -218,11 +225,37 @@ Rectangle {
         visible: chatListRoot.statusOnly || !chatListRoot.hostConnected || chatListRoot.matchingSessions.length === 0
     }
 
+    // Optional local action slot. The original heading and status strip
+    // always stay flush with the top, as in ForestW.
+    Loader {
+        id: footerHost
+        objectName: "forestChatRailFooter"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        active: chatListRoot.footerComponent !== null
+        sourceComponent: chatListRoot.footerComponent
+        height: item ? item.implicitHeight : 0
+    }
     Rectangle {
+        objectName: "forestChatRailLeftDivider"
+        visible: chatListRoot.leftDivider
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 1
+        color: Colors.green
+        z: 2
+    }
+    Rectangle {
+        objectName: "forestChatRailRightDivider"
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 1
         color: Colors.green
+        z: 2
     }
 }

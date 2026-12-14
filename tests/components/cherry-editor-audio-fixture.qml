@@ -169,11 +169,13 @@ ShellRoot {
                     &&!sharedStatus.visible&&sharedFeed.y===0&&!sharedFeed.showComposer
                     &&!sharedFeed.sendEnabled,"shared panel retains held feed and status geometry");
                 const nav=findNamed(cherry,"cherryNavigationRail");
-                check(!!nav&&nav.compact&&nav.selectorRepeater.count===4&&nav.selectedIndex===0,
-                    "actual compact navigation shares Forest rail with four mode entries");
-                if(nav&&nav.selectorRepeater.count===4){
-                    const voice=nav.selectorRepeater.itemAt(1);
-                    const chat=nav.selectorRepeater.itemAt(0);
+                const identity=findNamed(cherry,"cherryIdentityRail");
+                check(!!nav&&nav.compact&&nav.selectorRepeater.count===3&&nav.selectedIndex===-1
+                    &&!!identity&&identity.selectorRepeater.count===1&&identity.selectedIndex===0,
+                    "actual Tree selector and three shared non-chat modes");
+                if(nav&&identity&&nav.selectorRepeater.count===3&&identity.selectorRepeater.count===1){
+                    const voice=nav.selectorRepeater.itemAt(0);
+                    const chat=identity.selectorRepeater.itemAt(0);
                     check(!!voice&&!!chat&&chat.open&&!voice.open,"shared DockButton selection state");
                     voice.leftClicked(null);
                     check(cherry.surface==="VOICE"&&voice.open&&!chat.open,"shared navigation switches to voice");

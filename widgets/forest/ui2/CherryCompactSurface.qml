@@ -375,7 +375,7 @@ Item {
     }
     RowLayout {
         anchors.fill:parent
-        spacing:8
+        spacing:root.surface==="CHAT"?0:8
         ColumnLayout {
             id: identityAndModes
             objectName:"cherryIdentityAndModes"
@@ -383,6 +383,7 @@ Item {
             Layout.minimumWidth:96
             Layout.maximumWidth:96
             Layout.alignment:Qt.AlignTop
+            Layout.rightMargin:root.surface==="CHAT"?8:0
             spacing:7
             ForestWidgets.ForestNavigationRail {
                 id:identityRail
@@ -419,7 +420,7 @@ Item {
                 onSelectionRequested:index=>root.selectSurface(root.nonChatModes[index])
             }
         }
-        ColumnLayout {
+        Item {
             id:middleRail
             objectName:"cherryActiveChatRail"
             visible:root.statusRailVisible
@@ -427,23 +428,23 @@ Item {
             Layout.minimumWidth:Layout.preferredWidth
             Layout.maximumWidth:Layout.preferredWidth
             Layout.fillHeight:true
-            spacing:4
-            Shared.ActionButton {
-                objectName:"cherryNewChat"
-                Layout.fillWidth:true
-                Layout.preferredHeight:26
-                label:"NEW CHAT"
-                accentColor:Shared.Colors.green
-                available:root.newChatAvailable
-                property var captured:null
-                onPressStateChanged:p=>{if(p)captured=root.captureActiveChat("NEW","",-1);}
-                onLeftClicked:{if(captured)root.performActiveChat(captured);captured=null;}
-            }
             ForestWidgets.ForestChatList {
                 id:middleStatus
                 objectName:"cherryMiddleStatus"
-                Layout.fillWidth:true
-                Layout.fillHeight:true
+                anchors.fill:parent
+                leftDivider:true
+                footerComponent: Component {
+                    Shared.ActionButton {
+                        objectName:"cherryNewChat"
+                        implicitHeight:26
+                        label:"NEW CHAT"
+                        accentColor:Shared.Colors.green
+                        available:root.newChatAvailable
+                        property var captured:null
+                        onPressStateChanged:p=>{if(p)captured=root.captureActiveChat("NEW","",-1);}
+                        onLeftClicked:{if(captured)root.performActiveChat(captured);captured=null;}
+                    }
+                }
                 treeKey:root.activeTreeKey
                 treeName:"CHERRY"
                 sessions:root.activeChatListCurrent?root.activeChatObservation.records:[]
@@ -461,6 +462,7 @@ Item {
         }
         ColumnLayout {
             id:contentColumn
+            Layout.leftMargin:root.surface==="CHAT"?8:0
             Layout.fillWidth:true
             Layout.fillHeight:true
             spacing:root.localTransportVisible?4:6

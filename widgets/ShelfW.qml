@@ -62,6 +62,20 @@ PanelWindow {
         soulExplanation: "Shelf is the independent file manager. The explorer is a visual preview with sample records. File browsing is not connected yet."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
+        // Same passive molded header housing used by Tomograph.
+        PlasticTopDeck {
+            parent: panel.contentItem
+            x: 1
+            y: 1
+            width: Math.max(0, parent.width - 2)
+            height: Math.max(0, panel.managedBodyTop - y)
+            plastic: Colors.forestPlastic("post-apollo-black").base
+            plasticEdge: Colors.forestPlastic("post-apollo-black").edge
+            plasticHighlight: Colors.forestPlastic("post-apollo-black").highlight
+            recessShadow: Colors.forestPlastic("post-apollo-black").recess
+            visible: root.menuOpen && panel.managedBodyTop > 0
+            z: -1
+        }
         managedBody: Component {
             ShelfExplorerLayout {}
         }

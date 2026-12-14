@@ -20,6 +20,9 @@ on:
       - 'tests/forest/first_light_result_r23.py'
       - 'tests/forest/first_light_authority_r24.py'
       - 'tests/forest/first_light_local_authority.py'
+      - 'tests/forest/first_light_local_launcher.py'
+      - 'tests/forest/first_light_local_supervisor.py'
+      - 'tests/forest/test_first_light_local_launcher.py'
       - 'tests/forest/first_light_dispatch_r24.py'
       - 'tests/forest/first_light_diagnostics_r25.py'
       - 'tests/forest/test_first_light_diagnostics_r25.py'
@@ -60,6 +63,9 @@ on:
       - 'tests/forest/first_light_result_r23.py'
       - 'tests/forest/first_light_authority_r24.py'
       - 'tests/forest/first_light_local_authority.py'
+      - 'tests/forest/first_light_local_launcher.py'
+      - 'tests/forest/first_light_local_supervisor.py'
+      - 'tests/forest/test_first_light_local_launcher.py'
       - 'tests/forest/first_light_dispatch_r24.py'
       - 'tests/forest/first_light_diagnostics_r25.py'
       - 'tests/forest/test_first_light_diagnostics_r25.py'
@@ -132,6 +138,9 @@ jobs:
 
       - name: Original external coordinator source proof and composition (no acquisition)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_coordinator_r21.py' -v
+
+      - name: Local launcher and original coordinator fixtures (no invocation)
+        run: python3 -m unittest discover -s tests/forest -p 'test_first_light_local_launcher.py' -v
 
       - name: Original result identity and kernel sealing (no inference)
         run: python3 -m unittest discover -s tests/forest -p 'test_first_light_result_r23.py' -v

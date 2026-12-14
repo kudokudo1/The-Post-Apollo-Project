@@ -674,6 +674,9 @@ _HOSTED_CRED = struct.Struct("=iII")
 _HOSTED_ARM = b"FLA1"
 _HOSTED_POST = b"FLP1"
 _HOSTED_GRANT = b"FLG1"
+_LOCAL_ARM = b"CLA1"
+_LOCAL_POST = b"CLP1"
+_LOCAL_GRANT = b"CLG1"
 
 
 def _hosted_nonce(value, prefix):
@@ -738,6 +741,9 @@ class HostedOriginalAdmission:
     the client half, not an issuer or proof that those checks occurred.
     Absent integration, default RealLocalTrialHost remains HOLD.
     """
+    _arm_marker, _post_marker, _grant_marker = _HOSTED_ARM, _HOSTED_POST, _HOSTED_GRANT
+    _model = MODEL
+
     def __init__(self, *, control, original_token, owner_deadline_ns):
         if (sys.platform != "linux" or type(control) is not socket.socket
                 or control.family != socket.AF_UNIX
@@ -782,13 +788,13 @@ class HostedOriginalAdmission:
         if (self._state != "FRESH" or owner_deadline_ns != self._deadline
                 or type(prepared) is not PreparedChatRequest
                 or prepared.host != "127.0.0.1" or prepared.port != 11434
-                or prepared.model != MODEL
+                or prepared.model != self._model
                 or prepared.body_sha256 != hashlib.sha256(prepared.body).hexdigest()):
             raise FirstLightRefusal("HOSTED_ADMISSION_REQUEST_REFUSED")
         self._state = "SPENT"
         self._digest = bytes.fromhex(prepared.body_sha256)
         try:
-            if _hosted_receive(self._control, self._deadline, self._sender) != self._frame(_HOSTED_ARM):
+            if _hosted_receive(self._control, self._deadline, self._sender) != self._frame(self._arm_marker):
                 raise FirstLightRefusal("HOSTED_ADMISSION_ARM_REFUSED")
             self._current()
             self._state = "ARMED"
@@ -812,7 +818,7 @@ class HostedOriginalAdmission:
         try:
             if (type(prepared) is not PreparedChatRequest
                     or prepared.host != "127.0.0.1" or prepared.port != 11434
-                    or prepared.model != MODEL
+                    or prepared.model != self._model
                     or hashlib.sha256(prepared.body).digest() != self._digest
                     or type(operation) is not OperationRef
                     or type(deadline_ns) is not int or deadline_ns > self._deadline
@@ -824,11 +830,11 @@ class HostedOriginalAdmission:
             if left <= 0:
                 raise FirstLightRefusal("HOSTED_ADMISSION_EXPIRED")
             self._control.settimeout(left)
-            request = self._frame(_HOSTED_POST, op, attempt_id)
+            request = self._frame(self._post_marker, op, attempt_id)
             if self._control.send(request) != len(request):
                 raise FirstLightRefusal("HOSTED_ADMISSION_POST_REFUSED")
             if (_hosted_receive(self._control, deadline_ns, self._sender)
-                    != self._frame(_HOSTED_GRANT, op, attempt_id)):
+                    != self._frame(self._grant_marker, op, attempt_id)):
                 raise FirstLightRefusal("HOSTED_ADMISSION_GRANT_REFUSED")
             self._current()
             if time.monotonic_ns() >= deadline_ns:
@@ -842,6 +848,28 @@ class HostedOriginalAdmission:
     def close(self):
         self._state = "SPENT"
         self._control.close()
+
+
+class LocalOriginalAdmission(HostedOriginalAdmission):
+    """Desktop recipient of the original credentialed one-use exchange.
+
+    Distinct wire markers and fixed selected request. This is not a grant
+    issuer, an operator disposition or evidence of Heart/Spirit checks.
+    Only the separately authorized local supervisor may send these frames.
+    """
+    _arm_marker, _post_marker, _grant_marker = _LOCAL_ARM, _LOCAL_POST, _LOCAL_GRANT
+    _model = CHERRY_DESKTOP_PROFILE.model
+
+    def arm(self, prepared, owner_deadline_ns):
+        # Pin the exact public candidate, not any request for this model.
+        expected = prepare_chat_request(model=self._model,
+            messages=[{"role": "user", "content": PROMPT}], endpoint=ENDPOINT,
+            num_ctx=CHERRY_DESKTOP_PROFILE.num_ctx,
+            max_predict=CHERRY_DESKTOP_PROFILE.max_predict)
+        if type(prepared) is not PreparedChatRequest or prepared != expected:
+            self.close()
+            raise FirstLightRefusal("HOSTED_ADMISSION_REQUEST_REFUSED")
+        super().arm(prepared, owner_deadline_ns)
 
 
 _NATIVE_TRANSPORT_CODES = frozenset((
@@ -860,24 +888,28 @@ _NATIVE_TRANSPORT_CODES = frozenset((
 
 
 class RealLocalTrialHost(_SingleInputTrialHost):
-    """Real B2 path; default HOLD, hosted original supervisor channel only.
+    """Real B2 path; default HOLD, exact original supervisor channels only.
 
     The endpoint is supplied by the independently reviewed host owner,
     never by the composer; no default shared-service endpoint or injected
     test transport. Fixed first-trial candidates are not approved settings.
     No UI flag, environment variable or callback lifts native HOLD. Only
-    the original hosted supervisor channel can provide admission; its actual
+    the matching original supervisor channel can provide admission; its
     independent enforcement and authorization remain mandatory.
     """
     def __init__(self, *, endpoint=None, owner_lifetime_deadline_ns=None,
-                 hosted_admission=None, profile=FIRST_LIGHT_PROFILE):
+                 hosted_admission=None, profile=FIRST_LIGHT_PROFILE,
+                 local_admission=None):
         _check_profile(profile)
         if hosted_admission is not None and (
                 type(hosted_admission) is not HostedOriginalAdmission
-                or profile is not FIRST_LIGHT_PROFILE):
-            # Hosted Granite approval cannot be used for the desktop model.
+                or profile is not FIRST_LIGHT_PROFILE or local_admission is not None):
             raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
-        self._hosted_admission = hosted_admission
+        if local_admission is not None and (
+                type(local_admission) is not LocalOriginalAdmission
+                or profile is not CHERRY_DESKTOP_PROFILE):
+            raise FirstLightRefusal("HOSTED_ADMISSION_CHANNEL_REFUSED")
+        self._admission = hosted_admission if local_admission is None else local_admission
         self._prepared = None
         self._post_spent = False
         self._native_failure = "R14_BEFORE_STREAM"
@@ -887,9 +919,9 @@ class RealLocalTrialHost(_SingleInputTrialHost):
                          profile=profile)
 
     def _require_native_admission(self):
-        if self._hosted_admission is None:
+        if self._admission is None:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
-        self._hosted_admission.require_current()
+        self._admission.require_current()
 
     def _bind_original_transport_deadline(self):
         """One absolute local time fence, never a native grant.
@@ -934,15 +966,15 @@ class RealLocalTrialHost(_SingleInputTrialHost):
                 max_predict=self._profile.max_predict)
         except ChatRefusal:
             raise FirstLightRefusal("NATIVE_REQUEST_REFUSED") from None
-        if self._hosted_admission is None:
+        if self._admission is None:
             raise FirstLightRefusal("NATIVE_ADMISSION_HOLD")
-        self._hosted_admission.arm(prepared, self._owner_lifetime_deadline_ns)
+        self._admission.arm(prepared, self._owner_lifetime_deadline_ns)
         self._require_native_admission()
         try:
             self._bind_original_transport_deadline()
             self._prepared = prepared
         except BaseException:
-            self._hosted_admission.close()
+            self._admission.close()
             raise
 
     def submit(self, prompt):
@@ -983,7 +1015,7 @@ class RealLocalTrialHost(_SingleInputTrialHost):
         # Spend before seeking final approval or possible network effect.
         self._post_spent = True
         self._native_failure = "R14_ADMISSION_NOT_CONFIRMED"
-        self._hosted_admission.before_post(prepared, self._operation,
+        self._admission.before_post(prepared, self._operation,
                                            self._attempt, deadline)
         self._native_failure = "R14_POST_NOT_CONFIRMED"
 
@@ -1030,6 +1062,6 @@ class RealLocalTrialHost(_SingleInputTrialHost):
     def close(self):
         result = super().close()
         self._prepared = None
-        if self._hosted_admission is not None:
-            self._hosted_admission.close()
+        if self._admission is not None:
+            self._admission.close()
         return result

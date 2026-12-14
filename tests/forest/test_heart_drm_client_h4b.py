@@ -133,3 +133,59 @@ class DrmTests(unittest.TestCase):
                 with patch.object(H.I6, "_member", side_effect=["member", "changed"]):
                     with self.assertRaisesRegex(H.I5.CgroupRefusal, "DRM_SCOPE_CHANGED"):
                         H.observe("/fixture", 123, 7)
+
+
+class PreloadDeviceTests(unittest.TestCase):
+    def snapshot(self, **kwargs):
+        return replace(H.DeviceSnapshot(b"boot", (1, 2), 128, 100, 200,
+                                        4096, 1024), **kwargs)
+
+    def test_preload_actual_counter_reads_without_process(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            (p/"mem_info_vram_total").write_text("4096\n")
+            (p/"mem_info_vram_used").write_text("1024\n")
+            with patch.object(H, "_render_device", return_value=root), \
+                 patch.object(H, "_driver_identity", return_value=(1, 2)), \
+                 patch.object(H.I6, "_boot", return_value=b"boot"):
+                observed = H.observe_device(128)
+                self.assertEqual(observed.total_bytes, 4096)
+                self.assertEqual(observed.used_max_bytes, 1024)
+                with patch.object(H, "_driver_identity", side_effect=[(1, 2), (1, 3)]):
+                    with self.assertRaisesRegex(H.I5.CgroupRefusal, "DRM_SCOPE_CHANGED"):
+                        H.observe_device(128)
+
+    def test_budget_reserve_and_worst_observed_usage(self):
+        original = self.snapshot(used_max_bytes=2048)
+        current = self.snapshot(started_ns=300, ended_ns=400)
+        result = H.evaluate_device_budget(original, current, demand_bytes=1536,
+                                          reserve_bytes=512, now_ns=500)
+        self.assertEqual(result["status"], "CANDIDATE_FIT")
+        self.assertEqual(result["headroom_after_reserve_hint_bytes"], 1536)
+        for key in ("resource_reserved", "allocatable_vram_established",
+                    "resource_budget_enforced", "permission_granted",
+                    "safe_to_start_inference"):
+            self.assertIs(result[key], False)
+        self.assertEqual(H.evaluate_device_budget(original, current, demand_bytes=1537,
+                         reserve_bytes=512, now_ns=500)["status"], "INSUFFICIENT")
+
+    def test_budget_refuses_identity_staleness_and_unknown_demand(self):
+        original = self.snapshot()
+        current = self.snapshot(started_ns=300, ended_ns=400)
+        for bad in (replace(current, boot=b"other"),
+                    replace(current, device=(1, 3)), replace(current, render_minor=129),
+                    replace(current, total_bytes=8192), replace(current, started_ns=150),
+                    replace(current, used_max_bytes=4097)):
+            with self.subTest(bad=bad), self.assertRaises(H.I5.CgroupRefusal):
+                H.evaluate_device_budget(original, bad, demand_bytes=1,
+                                         reserve_bytes=1, now_ns=500)
+        for demand, reserve, now in ((0, 1, 500), (1, 0, 500), (True, 1, 500),
+                                      (1, 1, 1_000_000_101)):
+            with self.assertRaises(H.I5.CgroupRefusal):
+                H.evaluate_device_budget(original, current, demand_bytes=demand,
+                                         reserve_bytes=reserve, now_ns=now)
+
+    def test_render_selection_refuses_invalid_before_io(self):
+        for minor in (0, 127, 256, True, "128"):
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_RENDER_MINOR"):
+                H.observe_device(minor)

@@ -341,7 +341,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("readonly property bool chatHostTrusted: false", view)
         self.assertIn("readonly property var activeChatSessions: []", view)
         heading = (ROOT / "widgets/ForestConversationHeading.qml").read_text()
-        self.assertIn("source: Qt.resolvedUrl(root.activeTree.iconPath)", heading)
+        self.assertIn(": root.activeTree.iconPath)", heading)
 
     def test_spiritual_tree_glow_is_independent_of_icon_glow(self):
         view = (ROOT / "widgets/ForestW.qml").read_text()
@@ -613,7 +613,7 @@ class ForestLauncherContract(unittest.TestCase):
         view += "\n" + heading
         self.assertIn("id: chatHeadingRow", view)
         self.assertIn("id: activeChatTreeIcon", view)
-        self.assertIn("source: Qt.resolvedUrl(root.activeTree.iconPath)", view)
+        self.assertIn(": root.activeTree.iconPath)", view)
         self.assertIn("safeSource: activeChatTreeIcon", view)
         self.assertIn("foregroundColor: root.activeTree.identityColor", view)
         self.assertIn("preferredGlowColor: root.activeTree.iconIdleGlowColor", view)

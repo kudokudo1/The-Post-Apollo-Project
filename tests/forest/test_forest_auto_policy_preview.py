@@ -15,13 +15,13 @@ from ui_routing_example import evaluate
 
 class ForestAutoPreviewTests(unittest.TestCase):
     def test_preview_is_opt_in_and_nonactuating(self):
-        view=(ROOT/"widgets/ForestW.qml").read_text()
+        view=(ROOT/"widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         preview=(ROOT/"widgets/ForestAutoPolicyPreview.qml").read_text()
         policy=(ROOT/"services/forest/ForestAutoPolicyPreview.js").read_text()
         self.assertIn("property bool autoPreviewOpen: false",view)
-        self.assertIn("onClicked: root.autoPreviewOpen = !root.autoPreviewOpen",view)
-        self.assertIn("visible: root.modelPopupOpen && root.autoPreviewOpen",view)
-        self.assertIn("visible: !root.autoPreviewOpen",view)
+        self.assertIn("onClicked: modelPopup.autoPreviewOpen = !modelPopup.autoPreviewOpen",view)
+        self.assertIn("visible: modelPopup.owner.modelPopupOpen && modelPopup.autoPreviewOpen",view)
+        self.assertIn("visible: !modelPopup.autoPreviewOpen",view)
         self.assertIn("autoPreviewOpen = false;",view)
         self.assertIn("EXAMPLE ONLY // NOT ROUTED",view)
         self.assertIn("AUTO // OFFLINE POLICY PREVIEW",preview)

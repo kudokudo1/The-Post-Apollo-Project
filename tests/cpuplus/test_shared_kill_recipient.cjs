@@ -536,15 +536,23 @@ test("K2c preserves all snapshot cadence priorities and mini request data", () =
     const cadence=new Function(extract("snapshotCadence","refreshSnapshot")+"\nreturn snapshotCadence;")();
     const mini=new Function(extract("miniRequestForRows","refreshMiniProbe")+"\nreturn miniRequestForRows;")();
     for(const [args,want] of [
-        [[true,true,true,true,true,0,48,true],600],
-        [[false,true,true,true,true,0,48,true],900],
-        [[false,false,true,false,true,0,48,true],600],
-        [[false,false,false,true,true,0,48,true],600],
-        [[false,false,false,false,true,0,48,true],1800],
-        [[false,false,false,false,false,47,48,true],700],
-        [[false,false,false,false,false,48,48,true],1400],
-        [[false,false,false,false,false,48,48,false],3200]
+        [[true,true,true,true,true,0,48,true,true,true],600],
+        [[false,true,true,true,true,0,48,true,true,true],900],
+        [[false,false,true,false,true,0,48,true,true,true],600],
+        [[false,false,false,true,true,0,48,true,true,true],600],
+        [[false,false,false,false,true,0,48,true,true,true],1800],
+        [[false,false,false,false,false,47,48,true,true,false],700],
+        [[false,false,false,false,false,48,48,true,true,false],1400],
+        // An open widget (not quiet) keeps the previous cadence.
+        [[false,false,false,false,false,48,48,false,false,false],3200],
+        // Hub-only keeps 3.2 s; a quiet shell idles at 10 s.
+        [[false,false,false,false,false,48,48,false,true,true],3200],
+        [[false,false,false,false,false,48,48,false,true,false],10000]
     ]) assert.equal(cadence(...args),want);
+    assert.match(source,/readonly property bool quietDemand: !cpuPlusOpen && !donorGraphVisible\s*&& !donorFavoritesVisible/);
+    assert.match(source,/readonly property bool snapshotLean: quietDemand && snapshotInterval >= 3200/);
+    assert.match(source,/onSnapshotLeanChanged: if \(!snapshotLean && collectionEnabled\) refreshSnapshot\(\)/);
+    assert.match(source,/snapshotLean: root\.snapshotLean/);
     assert.deepEqual(mini([null,{pid:1},{pid:4321,comm:"synthetic",cpu:5,cpuInstant:31},
         {pid:4322,name:"fallback",cpu:4}]),[
         {pid:4321,comm:"synthetic",fallbackCpu:31},{pid:4322,comm:"fallback",fallbackCpu:4}]);
@@ -939,7 +947,7 @@ test("K5a: Hub process projection and guarded action route use KillStore directl
     const store=read("services/kill/KillStore.qml");
     const gate=read("services/kill/AppControlHubActionGate.qml");
     assert.match(shell,/processActionGate: KillBackend\.KillStore\.collectionEnabled\s*\? KillBackend\.KillStore\.actionGate : null/);
-    assert.match(shell,/processSnapshot: KillBackend\.KillStore\.collectionEnabled\s*\? HubProcessesPolicy\.snapshot\(\s*KillBackend\.KillStore\.rows,\s*KillBackend\.KillStore\.telemetry\.snapshotLoading,\s*KillBackend\.KillStore\.telemetry\.snapshotError\)\s*: null/);
+    assert.match(shell,/processSnapshot: KillBackend\.KillStore\.collectionEnabled\s*&& apolloHubWindow\.menuOpen\s*\? HubProcessesPolicy\.snapshot\(\s*KillBackend\.KillStore\.rows,\s*KillBackend\.KillStore\.telemetry\.snapshotLoading,\s*KillBackend\.KillStore\.telemetry\.snapshotError\)\s*: null/);
     assert.doesNotMatch(shell,/process(?:Snapshot|ActionGate): appControlWindow/);
     assert.match(shell,/appControlAvailable: appControlWindow !== null/);
     assert.match(store,/readonly property var rows: sampler\.rows/);
@@ -952,16 +960,22 @@ test("K5a: Hub process projection and guarded action route use KillStore directl
     assert.ok(a>=0 && b>a && c>b && d>c);
     const gateExpr=shell.slice(a,b).split("processActionGate:")[1].trim();
     const snapExpr=shell.slice(c,d).split("processSnapshot:")[1].trim();
-    const project=new Function("KillBackend","HubProcessesPolicy",
+    const project=new Function("KillBackend","HubProcessesPolicy","apolloHubWindow",
         "return {gate:"+gateExpr+",snapshot:"+snapExpr+"};");
+    const hub={menuOpen:true};
     const row={pid:42}, guarded={tag:"existing gate"};
     const model={collectionEnabled:false,rows:[row],telemetry:{snapshotLoading:true,snapshotError:""},actionGate:guarded};
     let projected=0;
     const policy={snapshot:(rows,loading,error)=>{projected++;return {rows,loading,error};}};
-    assert.deepEqual(project({KillStore:model},policy),{gate:null,snapshot:null});
+    assert.deepEqual(project({KillStore:model},policy,hub),{gate:null,snapshot:null});
     assert.equal(projected,0);
     model.collectionEnabled=true;
-    const result=project({KillStore:model},policy);
+    // Hub gate: a closed Hub never clones census rows.
+    hub.menuOpen=false;
+    assert.deepEqual(project({KillStore:model},policy,hub),{gate:guarded,snapshot:null});
+    assert.equal(projected,0);
+    hub.menuOpen=true;
+    const result=project({KillStore:model},policy,hub);
     assert.equal(result.gate,guarded);
     assert.equal(result.snapshot.rows,model.rows);
     assert.equal(result.snapshot.loading,true);
@@ -1356,12 +1370,14 @@ test("K8b3: restart observes original exit and refuses duplicate replacement on 
 
 test("P1.1: census uses one child and preserves procfs counter and birth semantics", () => {
     const telemetry=read("services/system/ProcessTelemetry.qml");
-    const begin=telemetry.indexOf("    function snapshotCensusScript()");
+    const begin=telemetry.indexOf("    function snapshotCensusScript(");
     const end=telemetry.indexOf("    function snapshotOutputComplete(",begin);
     assert.ok(begin>=0 && end>begin);
     const script=new Function(telemetry.slice(begin,end)+"return snapshotCensusScript();")();
     const launch=telemetry.slice(telemetry.indexOf("    function refreshSnapshot()"),begin);
-    assert.match(launch,/snapshotProcess\.exec\(\[\s*"\/usr\/bin\/python3", "-c", snapshotCensusScript\(\)/);
+    assert.match(launch,/snapshotProcess\.exec\(\[\s*"\/usr\/bin\/python3", "-c", lean \? leanCensusScript : fullCensusScript/);
+    assert.match(telemetry,/readonly property string fullCensusScript: snapshotCensusScript\(false\)/);
+    assert.match(telemetry,/readonly property string leanCensusScript: snapshotCensusScript\(true\)/);
     assert.doesNotMatch(launch,/"-lc"|awk/);
     const harness=[
         "import ast, io, types",

@@ -42,6 +42,16 @@ PanelWindow {
         property: "cpuVisible"
         value: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 1
     }
+    Binding {
+        target: KillBackend.KillStore
+        property: "cpuPlusOpen"
+        value: cpuPlusWindow.menuOpen
+    }
+    Binding {
+        target: KillBackend.KillStore
+        property: "hubProcessesVisible"
+        value: apolloHubWindow.menuOpen
+    }
 
     // Keep the idle diagnostic session referenced by the root, not a transient pane.
     readonly property var diagnosticSessionOwner: CpuPlusDiagnostics
@@ -1351,7 +1361,9 @@ PanelWindow {
                                ? KillBackend.KillStore.actionGate : null
             // Clone only bounded display fields, no argv, user, command or
             // mutation handles and no new ProcessTelemetry instance.
+            // Gated on the Hub being open: a closed Hub clones nothing.
             processSnapshot: KillBackend.KillStore.collectionEnabled
+                             && apolloHubWindow.menuOpen
                              ? HubProcessesPolicy.snapshot(
                                    KillBackend.KillStore.rows,
                                    KillBackend.KillStore.telemetry.snapshotLoading,

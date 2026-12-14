@@ -102,7 +102,7 @@ test('census requires producer success marker and does not mistake partial outpu
   assert.equal(complete(marker+'\npartial'),false);
   assert.equal(complete('row\n'+marker+'\n'),true);
   // Exercise the actual producer command with a controlled failing ps.
-  const begin=source.indexOf('    function snapshotCensusScript()');
+  const begin=source.indexOf('    function snapshotCensusScript(');
   const finish=source.indexOf('    function snapshotOutputComplete(',begin);
   const script=new Function(source.slice(begin,finish)+'return snapshotCensusScript();')();
   const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'census-failure-'));

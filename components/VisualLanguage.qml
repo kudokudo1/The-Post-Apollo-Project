@@ -19,6 +19,8 @@ QtObject {
     readonly property int forestPrimaryActionHeight: 40
     readonly property int forestSpeechDialSize: 40
     readonly property int forestSpeechDialGap: 8
+    readonly property int forestAttachmentInset: 38
+    readonly property int forestComposerControlBottomGap: 4
     readonly property int forestCoffeeWidth: 46
     readonly property int forestCoffeeTopGap: 7
     readonly property int forestCoffeeComposerGap: 4

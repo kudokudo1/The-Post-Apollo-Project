@@ -226,6 +226,14 @@ ShellRoot {
                     &&!!headDivider&&headDivider.visible&&headDivider.height===1
                     &&!composerDivider,
                     "unboxed conversation, original input field and no extra composer divider");
+                const coffeeHost=findNamed(cherry,"cherryRightCoffeeRailHost");
+                const coffeeButton=findNamed(cherry,"forestReasoningCoffee");
+                const baselineComposer=findNamed(cherry,"cherryComposerRow");
+                const composerBottom=baselineComposer.mapToItem(cherry,0,baselineComposer.height).y;
+                check(!!coffeeHost&&!!coffeeButton
+                    &&Math.abs(coffeeHost.mapToItem(cherry,0,coffeeHost.height).y-composerBottom)<1
+                    &&Math.abs(coffeeButton.mapToItem(cherry,0,coffeeButton.height).y-composerBottom)<1,
+                    "actual coffee button and rail share composer bottom edge");
                 const nav=findNamed(cherry,"cherryNavigationRail");
                 const identity=findNamed(cherry,"cherryIdentityRail");
                 check(!!nav&&nav.compact&&nav.selectorRepeater.count===2&&nav.selectedIndex===-1
@@ -257,7 +265,7 @@ ShellRoot {
                 const mountPlate=findNamed(composerMic,"selectorDialMount");
                 check(!!mountPlate&&mountPlate.active&&mountPlate.item&&mountPlate.item.showScrews
                     &&mountPlate.item.screwsFit&&mountPlate.item.width<=composerMic.width+0.01
-                    &&mountPlate.item.screwDiameter===4.5&&mountPlate.item.faceDiameter>=33,
+                    &&mountPlate.item.screwDiameter===4.5&&Math.abs(mountPlate.item.faceDiameter-31)<0.01,
                     "real InstrumentChassis mounts compact face with all screws fitting");
                 const composer=findNamed(cherry,"cherryComposerRow");
                 const sendControl=findNamed(cherry,"cherryComposerSend");
@@ -269,13 +277,6 @@ ShellRoot {
                     &&sendControl.y+sendControl.height===composer.height
                     && !sendControl.enabledAction,
                     "shared composer has same minimum height and single contextual primary action as Forest");
-                const coffeeHost=findNamed(cherry,"cherryRightCoffeeRailHost");
-                const coffeeButton=findNamed(cherry,"forestReasoningCoffee");
-                const composerBottom=composer.mapToItem(cherry,0,composer.height).y;
-                check(!!coffeeHost&&!!coffeeButton
-                    &&Math.abs(coffeeHost.mapToItem(cherry,0,coffeeHost.height).y-composerBottom)<1
-                    &&Math.abs(coffeeButton.mapToItem(cherry,0,coffeeButton.height).y-composerBottom)<1,
-                    "actual coffee button and rail share composer bottom edge");
                 const composerParent=modelButton.parent;
                 modelButton.leftClicked(null);
                 check(cherry.surface==="CHAT" && heading.surfaceLabel==="CHAT" && modelButton.open

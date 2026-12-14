@@ -240,7 +240,7 @@ ShellRoot {
             const rightHost=root.findItem(compact,"cherryRightCoffeeRailHost");
             root.check(!!coffee&&!!coffeeButton&&coffee.parent===rightHost&&coffee.visible
                 &&!coffee.reasoningRailExpanded&&!coffee.selectionEnabled
-                &&Math.abs(compact.width-(rightHost.x+rightHost.width)-1)<1,
+                &&Math.abs(compact.width-rightHost.mapToItem(compact,rightHost.width,0).x-1)<1,
                 "shared Coffee held at right of CHAT with reduced edge inset");
             coffeeButton.leftClicked(null);
             root.check(compact.surface==="CHAT"&&compact.preferenceScope==="COFFEE"

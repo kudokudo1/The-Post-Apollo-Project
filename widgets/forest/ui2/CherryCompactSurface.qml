@@ -769,7 +769,7 @@ Item {
                         boundedDetents:true
                         showInstrumentChassis:true
                         showChassisScrews:true
-                        chassisClearance:3
+                        chassisClearance:4.5
                         arcStartAngle:-150
                         arcSweepAngle:120
                         options:["TALK","NEUTRAL","MIC"]
@@ -832,22 +832,16 @@ Item {
                         }
                         centerArtwork:Component {
                             Item {
-                                Rectangle {
-                                    anchors.centerIn:parent
-                                    width:36;height:36;radius:18
-                                    color:"#19171F"
-                                    border.color:"#49414F"
-                                }
                                 Row {
                                     visible:speechDial.currentIndex===0
                                     anchors.centerIn:parent
-                                    height:26;spacing:2
+                                    height:44;spacing:4
                                     Repeater {
-                                        model:[9,19,26,16,9]
+                                        model:[15,32,44,27,15]
                                         Rectangle {
                                             required property int modelData
-                                            width:4;height:modelData
-                                            y:(26-height)/2;radius:2
+                                            width:6;height:modelData
+                                            y:(44-height)/2;radius:3
                                             color:Shared.Colors.cyan
                                         }
                                     }
@@ -857,14 +851,14 @@ Item {
                                     anchors.centerIn:parent
                                     text:"🗣︎"
                                     textFormat:Text.PlainText
-                                    font.pixelSize:34
+                                    font.pixelSize:54
                                     color:Shared.Colors.omnitrix
                                 }
                                 Rectangle {
                                     visible:speechDial.currentIndex===1
                                     anchors.centerIn:parent
-                                    width:14;height:14;radius:7
-                                    color:"transparent";border.color:Shared.Colors.white;border.width:3
+                                    width:26;height:26;radius:13
+                                    color:"transparent";border.color:Shared.Colors.white;border.width:5
                                 }
                             }
                         }

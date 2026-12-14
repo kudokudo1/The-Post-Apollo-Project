@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ForestSelectedProfileTests(unittest.TestCase):
     def test_ui_reuses_existing_p0_and_hides_compact_profile(self):
-        view = (ROOT / "widgets/ForestW.qml").read_text()
+        view = (ROOT / "widgets/ForestW.qml").read_text() + "\n" + (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
         adapter = (ROOT / "services/forest/ForestResidencyAdapter.qml").read_text()
         self.assertEqual(view.count("ForestResidencyAdapter {"), 1)
         self.assertIn("readonly property var selectedModelProfile:", view)
@@ -18,9 +18,9 @@ class ForestSelectedProfileTests(unittest.TestCase):
         self.assertIn("id: selectedModelProfilePanel", view)
         self.assertIn("height: modelPopup.height >= 340 ? 48 : 0", view)
         self.assertIn("anchors.top: selectedModelProfilePanel.bottom", view)
-        self.assertIn("root.selectedModelProfile.sizeMiB", view)
-        self.assertIn("root.selectedModelProfile.vramMiB", view)
-        self.assertIn("root.selectedModelProfile.context", view)
+        self.assertIn("modelPopup.owner.selectedModelProfile.sizeMiB", view)
+        self.assertIn("modelPopup.owner.selectedModelProfile.vramMiB", view)
+        self.assertIn("modelPopup.owner.selectedModelProfile.context", view)
         self.assertIn("contextProfile: ResidencyPolicy.modelProfile(", view)
         self.assertIn("modelResidency.status, modelResidency.records, modelName)", view)
         card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()

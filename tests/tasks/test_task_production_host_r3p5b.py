@@ -177,6 +177,15 @@ class InstalledHost(unittest.TestCase):
             refused(entry=ROOT/ENTRY)
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
             inspect("INITIAL_REVIEW",origin)
+            for args in (["--inspect-for",str(data/"baseline")],
+                         ["--serve-for",str(data/"baseline"),json.dumps(review)]):
+                wrong=subprocess.run([sys.executable,"-B","-I",str(RELEASE/ENTRY),*args],
+                                     capture_output=True,text=True,timeout=15,**child_args)
+                self.assertNotEqual(wrong.returncode,0);self.assertEqual(wrong.stdout,"")
+            bound=subprocess.run([sys.executable,"-B","-I",str(RELEASE/ENTRY),"--inspect-for",str(data)],
+                                 capture_output=True,text=True,timeout=15,**child_args)
+            self.assertEqual(bound.returncode,0,bound.stderr)
+            self.assertEqual(json.loads(bound.stdout)["review"],{"confirmed":False,"identity":origin})
             self.assertFalse((candidate/"writer-owner.lock").exists())
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
             p,first=launch(review)
@@ -251,6 +260,42 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(read_independent(),observed)
             with sqlite3.connect(ledger) as con:
                 self.assertIsNone(con.execute("SELECT pending FROM owner").fetchone()[0])
+            # Real native QML process, installed host and independent database
+            # readback. This is not a fixture host or a simulated response.
+            if os.environ.get("POST_APOLLO_R3P6D_NATIVE_CI")=="1":
+                native=data/"native-smoke"
+                native.mkdir(mode=0o700)
+                for rel in ("TaskProductionProviderSmokeR3p6d.qml",
+                            "services/projects/TaskSharedNativeBridgeR3p4.qml",
+                            "services/projects/TaskSqliteSnapshotLifecycleM10z.js"):
+                    destination=native/rel
+                    destination.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(ROOT/rel,destination)
+                native_env=dict(env,POST_APOLLO_R3P6D_NATIVE_CI="1",
+                                POST_APOLLO_R3P6D_DATA=str(data),QT_QPA_PLATFORM="xcb",
+                                QT_QUICK_BACKEND="software",LIBGL_ALWAYS_SOFTWARE="1")
+                for key,sub in (("HOME","home"),("XDG_CONFIG_HOME","config"),("XDG_DATA_HOME","data"),
+                                ("XDG_STATE_HOME","state"),("XDG_CACHE_HOME","cache"),("XDG_RUNTIME_DIR","runtime")):
+                    target=native/sub;target.mkdir(mode=0o700);native_env[key]=str(target)
+                for path in [native,*native.rglob("*")]:
+                    os.chown(path,UID,UID);path.chmod(0o700 if path.is_dir() else 0o600)
+                qs=shutil.which("qs");self.assertIsNotNone(qs)
+                native_run=subprocess.run(["/usr/bin/xvfb-run","-a","-s",
+                    "-screen 0 1024x768x24 -nolisten tcp",qs,"-p",
+                    str(native/"TaskProductionProviderSmokeR3p6d.qml"),"--no-color"],
+                    cwd=native,env=native_env,user=UID,group=UID,extra_groups=[],
+                    capture_output=True,text=True,timeout=40)
+                output=native_run.stdout+native_run.stderr
+                self.assertEqual(native_run.returncode,0,output[-10000:])
+                self.assertIn("R3P6D_NATIVE_PASS",output)
+                self.assertNotIn("R3P6D_NATIVE_FAIL",output)
+                updated=read_independent()
+                self.assertEqual(identity(updated)["revision"],identity(observed)["revision"]+1)
+                self.assertEqual(updated["result"]["state"]["model"]["tasks"][0]["title"],
+                                 "Native installed provider edit")
+                observed=updated;fresh={"confirmed":True,"identity":identity(observed)}
+                self.assertEqual((candidate/"source-export.backup").read_bytes(),raw)
+                print("R3P6D_NATIVE_INSTALLED_PASS: explicit review, real QML request, persisted SQLite edit")
             # Revoked policy and changed frozen source must prevent any start.
             (data/"apollo-hub-todo-v1.json").write_bytes(raw+b"\n");refused(fresh);inspect()
             (data/"apollo-hub-todo-v1.json").write_bytes(raw)

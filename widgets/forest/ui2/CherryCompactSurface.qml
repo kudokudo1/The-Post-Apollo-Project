@@ -731,17 +731,19 @@ Item {
                 speechModeDial:draftField.speechDial
                 speechModeField:draftField
                 speechModeLampPrefix:"cherrySpeechModeLamp"
-                Layout.preferredHeight:root.surface==="VOICE"?120:draftField.mechanicalDeck?draftField.deckHeight+Math.max(40,Math.min(140,editor.implicitHeight+8)):Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
+                Layout.preferredHeight:root.surface==="VOICE"?120:draftField.mechanicalDeck?draftField.deckTopHeight+draftField.deckHeight+Math.max(40,Math.min(140,editor.implicitHeight+8)):Shared.VisualLanguage.forestComposerHeight(editor.implicitHeight)
                 Layout.fillHeight:root.localTransportVisible
-                Layout.minimumHeight:root.localTransportVisible?54:0
+                Layout.minimumHeight:draftField.mechanicalDeck?draftField.deckTopHeight+draftField.deckHeight+40:root.localTransportVisible?54:0
                 visible:root.surface==="CHAT"||root.surface==="VOICE"
                 primaryVisible:root.surface==="CHAT"
                 Shared.ForestPromptComposerField {
                     id:draftField
                     objectName:"cherryComposerField"
                     anchors.fill:composerRow.fieldGuide
+                    mechanicalDeck: chatMode && composerRow.width - composerRow.primaryWidth >= 300
+                    deckRightInset: composerRow.primaryWidth
                     flatPresentation:false
-                    verticalInset:root.surface==="CHAT"?4:6
+                    verticalInset:mechanicalDeck?deckTopHeight+4:root.surface==="CHAT"?4:6
                     chatMode:root.surface==="CHAT"
                     alternateTrailingControl:cherryComposerMic
                     modelObjectName:"cherryModelPickerButton"

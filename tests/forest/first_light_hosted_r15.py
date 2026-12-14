@@ -160,6 +160,67 @@ class UnitInputs:
     disposition_fd: int | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class LocalUnitInputs(UnitInputs):
+    """Retained Fedora candidate, not accepted by the hosted unit launcher.
+
+    Exact local model pin is kept with the original handles. Neither this
+    type nor the result memfd is an operator disposition.
+    """
+    manifest_digest: str = ""
+    model_size: int = 0
+
+
+@contextmanager
+def retain_local_unit_inputs(token, *, install_fd, store_fd, expected_digest,
+                             expected_size, deadline, payload_uid, payload_gid):
+    """Stage and seal the actual selected local layout in one private original.
+
+    Trusted root coordinator only, after separate authorization for source
+    intake. No UI-supplied paths, service launch, or provider admission.
+    Root reads the service-owned files as data; never grant the payload
+    access to the original store or change source ownership. The reviewed
+    source directory must already be retained by the coordinator. Caller
+    owns exclusive base/source custody and failed-original disposal.
+    """
+    require(os.geteuid() == 0 and sys.platform == "linux", "R36_LOCAL_OWNER")
+    uid, gid = _id(payload_uid), _id(payload_gid)
+    base = _base(token)
+    # Validate the actual Fedora profile before spending the staging slot.
+    from first_light_root_r19 import require_fedora_runtime
+    require_fedora_runtime()
+    stage.remaining(deadline)
+    base_fd = _dir(base)
+    try:
+        info = os.fstat(base_fd)
+        require(info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o700,
+                "R15_BASE_OWNER")
+        source_fd = os.open("source", os.O_RDONLY | os.O_DIRECTORY |
+                            os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=base_fd)
+        try:
+            info = os.fstat(source_fd)
+            require(info.st_uid == 0 and not info.st_mode & 0o022,
+                    "R15_SOURCE_OWNER")
+        finally:
+            os.close(source_fd)
+        # The private base is exclusively owned by the trusted coordinator.
+        # R35 copies verified bytes, never executes them. Unlike the hosted
+        # network downloader there is no unprivileged acquisition process.
+        os.mkdir("stage", mode=0o700, dir_fd=base_fd)
+        from first_light_installed_runtime_r35 import stage_local_layout
+        stage_local_layout(install_fd, store_fd, base / "stage",
+                           expected_digest=expected_digest,
+                           expected_size=expected_size, deadline=deadline)
+        stage.remaining(deadline)
+        with _retain_unit_inputs(token, staging_uid=0, payload_uid=uid,
+                                 payload_gid=gid,
+                                 local_pin=(expected_digest, expected_size)) as inputs:
+            stage.remaining(deadline)
+            yield inputs
+    finally:
+        os.close(base_fd)
+
+
 @contextmanager
 def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
     """Seal exact R12 output and retain original source/namespace handles.
@@ -170,8 +231,20 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
     exact reviewed checkout and exclusively controlled. No account creation,
     actual unit launch, namespace mutation or native authority here.
     """
+    with _retain_unit_inputs(token, staging_uid=_id(staging_uid),
+                             payload_uid=payload_uid, payload_gid=payload_gid) as inputs:
+        yield inputs
+
+
+@contextmanager
+def _retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid, local_pin=None):
     require(os.geteuid() == 0 and sys.platform == "linux", "R15_HOST_OWNER")
-    uid, gid, stage_uid = _id(payload_uid), _id(payload_gid), _id(staging_uid)
+    uid, gid = _id(payload_uid), _id(payload_gid)
+    if local_pin is None:
+        stage_uid = _id(staging_uid)
+    else:
+        require(staging_uid == 0, "R36_LOCAL_OWNER")
+        stage_uid = 0
     require(uid != stage_uid, "R15_SEPARATE_STAGING")
     base = _base(token)
     with ExitStack() as stack:
@@ -211,13 +284,19 @@ def retain_unit_inputs(token, *, staging_uid, payload_uid, payload_gid):
         # this root-directory check alone is not a source attestation.
         net = keep("/proc/self/ns/net", lambda path: os.open(path, os.O_RDONLY | os.O_CLOEXEC))
         mnt = keep("/proc/self/ns/mnt", lambda path: os.open(path, os.O_RDONLY | os.O_CLOEXEC))
-        from first_light_root_r19 import prepare_payload_root
-        root = keep(prepare_payload_root(base), _dir)
+        from first_light_root_r19 import prepare_payload_root, prepare_fedora_payload_root
+        builder = prepare_payload_root if local_pin is None else prepare_fedora_payload_root
+        root = keep(builder(base), _dir)
         from first_light_result_r23 import new_result_fd
         result = new_result_fd()
         stack.callback(os.close, result)
-        yield UnitInputs(token, uid, gid, runtime, models, source, net, mnt,
-                         os.getpid(), root, result)
+        fields = (token, uid, gid, runtime, models, source, net, mnt,
+                  os.getpid(), root, result)
+        if local_pin is None:
+            yield UnitInputs(*fields)
+        else:
+            yield LocalUnitInputs(*fields, manifest_digest=local_pin[0],
+                                  model_size=local_pin[1])
 
 
 def _prctl(option, arg=0):

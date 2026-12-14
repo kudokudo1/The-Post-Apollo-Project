@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(data)
     # Isolate actual Market QML from the live Quickshell environment.
-    for name in ["FinanceStockHistoryPane.qml","FinanceStockDiscoveryPane.qml","FinanceGlobalPricePane.qml","FinanceAlphaVantageFreePane.qml","FinanceStockModePolicy.js","FinanceStockChartPointPolicy.js","FinanceStockRangeAnalysisPolicy.js","FinanceMarketDateControls.qml","FinanceDateInput.qml","tasks/TaskDateSegment.qml"]:
+    for name in ["FinanceStockHistoryPane.qml","FinanceStockDiscoveryPane.qml","FinanceGlobalPricePane.qml","FinanceAlphaVantageFreePane.qml","FinanceStockModePolicy.js","FinanceStockChartPointPolicy.js","FinanceStockRangeAnalysisPolicy.js","FinanceMarketDateControls.qml","FinanceDateInput.qml","tasks/TaskDateSegment.qml","tasks/TaskGlowText.qml"]:
         path=p/"widgets"/name
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT/"widgets"/name,path)
@@ -30,7 +30,11 @@ with tempfile.TemporaryDirectory() as tmp:
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT/"services"/"finance"/name,path)
     put("widgets/FinanceMarketQuotaStatusPane.qml", "import QtQuick\nItem { property bool active: false; signal exitRequested() }")
-    put("components/qmldir", "singleton Colors 1.0 Colors.qml\nGohuText 1.0 GohuText.qml\nActionButton 1.0 ActionButton.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\n")
+    put("components/qmldir", "singleton Colors 1.0 Colors.qml\nGohuText 1.0 GohuText.qml\nActionButton 1.0 ActionButton.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\nTextHashGlow 1.0 TextHashGlow.qml\n")
+    # 48e431c19: TaskDateSegment draws labels through TaskGlowText, whose
+    # optical TextHashGlow layer is stubbed like the other effects here.
+    put("components/TextHashGlow.qml", """import QtQuick
+Item { property Item safeSource; property color foregroundColor; property bool requestedVisible }""")
     for name in ["Colors.qml","GohuText.qml"]:
         shutil.copyfile(ROOT/"components"/name,p/"components"/name)
     put("components/ActionButton.qml", """import QtQuick

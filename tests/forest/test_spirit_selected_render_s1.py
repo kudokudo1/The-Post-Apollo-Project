@@ -80,5 +80,94 @@ class SelectedRenderTests(unittest.TestCase):
             spirit.selected_render_identity(replace(self.a, render_minor=0), self.b)
 
 
+
+
+class RenderNodeTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        import stat
+        from types import SimpleNamespace
+        self.a = DeviceSnapshot(b"fixture", (2,3), 128, 10, 20, 4096, 8)
+        self.identity = (b"fixture", (2,3), 226, 128)
+        self.node = SimpleNamespace(st_mode=stat.S_IFCHR | 0o660,
+                                    st_dev=4, st_ino=5,
+                                    st_rdev=os.makedev(226,128))
+        self.pin = spirit.RenderNodePin(self.a, self.identity, 17,
+                                       (4,5,self.node.st_rdev))
+
+    def test_node_identity_requires_character_device_and_exact_minor(self):
+        import os
+        import stat
+        from types import SimpleNamespace
+        self.assertEqual(spirit._node_reference(self.node,self.identity),self.pin.node)
+        for mode, major, minor in ((stat.S_IFREG,226,128),(stat.S_IFLNK,226,128),
+                                   (stat.S_IFCHR,226,129),(stat.S_IFCHR,235,0)):
+            wrong = SimpleNamespace(st_mode=mode,st_dev=4,st_ino=5,
+                                    st_rdev=os.makedev(major,minor))
+            with self.subTest(major=major,minor=minor), self.assertRaises(Hold):
+                spirit._node_reference(wrong,self.identity)
+
+    def test_exact_isolated_view(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit.os,"listdir",return_value=["renderD128"]) as listing, \
+             patch.object(spirit.os,"stat",return_value=self.node) as info:
+            spirit.verify_isolated_render_view(self.pin, 19)
+            info.assert_called_once_with("renderD128",dir_fd=19,follow_symlinks=False)
+            listing.return_value=["renderD128","renderD129"]
+            with self.assertRaises(Hold):
+                spirit.verify_isolated_render_view(self.pin,19)
+            listing.return_value=["renderD128"]
+            info.return_value=SimpleNamespace(**{**vars(self.node),"st_ino":9})
+            with self.assertRaises(Hold):
+                spirit.verify_isolated_render_view(self.pin,19)
+
+    def test_pin_rechecks_and_closes_metadata_handle(self):
+        import os
+        from unittest.mock import patch
+        b=replace(self.a,started_ns=21,ended_ns=30)
+        with patch.object(spirit.heart,"observe_device",return_value=b), \
+             patch.object(spirit.time,"monotonic_ns",return_value=31), \
+             patch.object(spirit,"_recheck_pin") as recheck, \
+             patch.object(spirit.os,"open",return_value=17) as op, \
+             patch.object(spirit.os,"fstat",return_value=self.node), \
+             patch.object(spirit.os,"stat",return_value=self.node), \
+             patch.object(spirit.os,"close") as close:
+            with spirit.pin_selected_render_node(self.a,19) as pin:
+                self.assertEqual(pin,self.pin)
+                close.assert_not_called()
+            op.assert_called_once_with("renderD128",os.O_PATH|os.O_NOFOLLOW|os.O_CLOEXEC,
+                                       dir_fd=19)
+            close.assert_called_once_with(17)
+            recheck.assert_called_once_with(self.pin)
+
+    def test_pin_identity_drift(self):
+        from unittest.mock import patch
+        with patch.object(spirit.os,"fstat",return_value=self.node), \
+             patch.object(spirit.heart.I6,"_boot",return_value=b"fixture"), \
+             patch.object(spirit.heart,"_device_identity",return_value=(2,4)):
+            with self.assertRaises(Hold):
+                spirit._recheck_pin(self.pin)
+
+    def test_descriptor_requires_actual_rw_and_same_original_node(self):
+        import os
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(spirit,"_recheck_pin"), \
+             patch.object(spirit.os,"open",side_effect=[20,21,20,21,20,21]), \
+             patch.object(spirit.os,"close"), \
+             patch.object(spirit.os,"stat",return_value=self.node) as info, \
+             patch.object(cpu,"_fd_flags",return_value=os.O_RDWR) as flags:
+            spirit.verify_original_render_descriptor(self.pin,19,8)
+            flags.return_value=os.O_PATH
+            with self.assertRaises(Hold):
+                spirit.verify_original_render_descriptor(self.pin,19,8)
+            flags.return_value=os.O_RDWR
+            info.return_value=SimpleNamespace(**{**vars(self.node),"st_ino":9})
+            with self.assertRaises(Hold):
+                spirit.verify_original_render_descriptor(self.pin,19,8)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1137,6 +1137,7 @@ PanelWindow {
                 AskSendButton {
                     id: forestAskSendButton
                     objectName: "forestSendButton"
+                    mechanicalKey: sendGate.mechanicalDeck
                     anchors.fill: promptRow.primaryGuide
                     enabledAction: root.fixtureOnly ? root.fixtureDemoActionAvailable
                         : root.localViewWanted && (root.localRequestState.canStop

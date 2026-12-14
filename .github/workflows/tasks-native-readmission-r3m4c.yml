@@ -21,6 +21,7 @@ jobs:
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects
       - uses: actions/checkout@v4
+      - run: python3 tests/tasks/test_task_shared_host_readmission_r3m4c.py
       - run: xvfb-run -a -s "-screen 0 1920x768x24 -nolisten tcp" python3 tests/tasks/native_shared_readmission_r3m4c.py
       - run: python3 tests/tasks/test_task_interrupted_write_review_r3m4a.py
       - run: python3 tests/tasks/test_task_writer_gate_inventory_m11d.py

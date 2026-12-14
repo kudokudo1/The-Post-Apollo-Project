@@ -12,3 +12,6 @@ This is a CI-only control contract, invoked by the smoke driver, not a finished 
 
 ## NEXT
 Complete production-shaped single-writer admission and migration handoff review, with separate operator authorization for production implementation/activation. Integrate the reviewed recovery control into the actual operator UI before production use.
+
+## Correction checkpoint
+The first corrected native run (job 151534520109) passed QML loading but failed REVIEW; 15/16 workflows passed. The combined assertion did not expose which condition failed. Add phase, status, revision and gate-only diagnostics and independently read the DB before fixture cleanup on failure. Add actual host-wire preflight covering both crash boundaries, read-only inspection and rejected/accepted fresh sessions. This separates a backend/transport fault from a native UI state fault. Existing native assertions remain required; no diagnosis of the second failure is asserted yet.

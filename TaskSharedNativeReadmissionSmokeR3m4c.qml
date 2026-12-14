@@ -56,9 +56,16 @@ ShellRoot {
                 if(!bridge.interruptionReport || !bridge.reviewAvailable)return
                 const p=bridge.interruptionReport
                 const status=smoke.committed?"SUCCESSOR_OBSERVED_UNATTRIBUTED":"BASELINE_OBSERVED"
-                if(p.status!==status || p.savedAcknowledged || p.clearDraft || p.replayAuthorized
-                    || p.observed.revision!==(smoke.committed?2:1) || bridge.ready || hub.writable){
-                    smoke.stop("REVIEW");return
+                const expectedRevision=smoke.committed?2:1
+                if(p.status!==status || !p.observed || p.observed.revision!==expectedRevision
+                    || p.savedAcknowledged || p.clearDraft || p.replayAuthorized || bridge.ready || hub.writable){
+                    // No task content, paths, or full digests in diagnostics.
+                    smoke.stop("REVIEW "+JSON.stringify({phase:smoke.phase,expectedStatus:status,
+                        actualStatus:p.status,expectedRevision:expectedRevision,
+                        observedRevision:p.observed?p.observed.revision:null,
+                        savedAcknowledged:p.savedAcknowledged,clearDraft:p.clearDraft,
+                        replayAuthorized:p.replayAuthorized,bridgeReady:bridge.ready,hubWritable:hub.writable}))
+                    return
                 }
                 smoke.observation=p.observed
                 const wrongIdentity=Object.assign({},p.observed,{digest:"0".repeat(64)})

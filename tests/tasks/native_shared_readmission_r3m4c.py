@@ -27,7 +27,17 @@ def main():
                        WAYLAND_DISPLAY="",POST_APOLLO_R3M1_FIXTURE=str(file),POST_APOLLO_R3M4C_PHASE=phase)
             p=subprocess.run([qs,"-p",str(ROOT/"TaskSharedNativeReadmissionSmokeR3m4c.qml"),"--no-color"],
                              cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=40)
-            assert p.returncode==0 and "R3M4C_NATIVE_PASS" in p.stdout and "R3M4C_NATIVE_FAIL" not in p.stdout,p.stdout[-16000:]
+            if p.returncode!=0 or "R3M4C_NATIVE_PASS" not in p.stdout or "R3M4C_NATIVE_FAIL" in p.stdout:
+                # Record independently observed synthetic DB metadata before
+                # cleanup. Never mask a native failure with this readback.
+                from TaskHierarchyBackupR3n1 import observe
+                try:
+                    s=observe(file)
+                    print("R3M4C_FAILURE_DB",phase,"revision",s["result"]["state"]["revision"],
+                          "undo",len(s["history"]["undo"]),"redo",len(s["history"]["redo"]),flush=True)
+                except Exception as e:
+                    print("R3M4C_FAILURE_DB",phase,type(e).__name__,flush=True)
+                raise AssertionError(p.stdout[-16000:])
             s=read(file)["state"];committed=phase=="after_commit"
             assert s["revision"]==s["model"]["revision"]==(3 if committed else 2)
             tasks={t["id"]:t for t in s["model"]["tasks"]}

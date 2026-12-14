@@ -7,6 +7,8 @@ A render-only profile explicitly does not qualify ROCm/KFD or CUDA.
 import struct
 import os
 import stat
+import select
+import re
 import time
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
@@ -219,3 +221,164 @@ def observe_effective_selected_render_policy(original_scope, pin, *, post=False)
                 "SPIRIT_DEVICE_DEADLINE")
         return (pin.identity, first[0][1], first[2],
                 spirit._reviewed_program_digest(data))
+
+
+# Exact original provider + one runner topology for the first mixed profile.
+# No general process discovery, provider launch, new permission or fallback.
+@dataclass(frozen=True, slots=True)
+class AcceleratorMember:
+    pid: int
+    parent_pid: int
+    proc_fd: int
+    pidfd: int
+    executable: tuple
+    member: object
+
+
+def _member_snapshot(proc_fd, pid, parent_pid, parts, uid, gid, executable):
+    status = spirit._read_at(proc_fd, "status")
+    spirit._credentials(status, uid, gid, gated=False)
+    require(spirit._fields(status, (b"PPid",))[b"PPid"] ==
+            str(parent_pid).encode("ascii"), "SPIRIT_ACCELERATOR_PARENT")
+    member = heart.I6._member(proc_fd, pid, parts, uid)
+    require(member.membership == parts and member.executable_identity == executable,
+            "SPIRIT_ACCELERATOR_MEMBER")
+    return member
+
+
+def _verify_pidfd(pidfd, pid):
+    require(not select.select([pidfd], [], [], 0)[0],
+            "SPIRIT_ACCELERATOR_MEMBER_EXITED")
+    with open("/proc/self/fdinfo/%d" % pidfd, "rb") as source:
+        raw = source.read(4097)
+    require(len(raw) <= 4096 and
+            spirit._fields(raw, (b"Pid",))[b"Pid"] == str(pid).encode("ascii"),
+            "SPIRIT_ACCELERATOR_PIDFD")
+
+
+def _pin_member(stack, pid, parent_pid, parts, uid, gid, executable_fd):
+    st = os.fstat(executable_fd)
+    require(stat.S_ISREG(st.st_mode), "SPIRIT_ACCELERATOR_EXECUTABLE")
+    executable = (st.st_dev, st.st_ino)
+    pidfd = os.pidfd_open(pid)
+    stack.callback(os.close, pidfd)
+    _verify_pidfd(pidfd, pid)
+    proc_fd = os.open("/proc/%d" % pid, spirit._DIR)
+    stack.callback(os.close, proc_fd)
+    member = _member_snapshot(proc_fd, pid, parent_pid, parts, uid, gid, executable)
+    ref = AcceleratorMember(pid, parent_pid, proc_fd, pidfd, executable, member)
+    _recheck_member(ref, parts, uid, gid)
+    return ref
+
+
+def _recheck_member(ref, parts, uid, gid):
+    _verify_pidfd(ref.pidfd, ref.pid)
+    st = os.stat("/proc/%d" % ref.pid, follow_symlinks=False)
+    require((st.st_dev, st.st_ino) == ref.member.directory_identity and
+            _member_snapshot(ref.proc_fd, ref.pid, ref.parent_pid, parts,
+                             uid, gid, ref.executable) == ref.member,
+            "SPIRIT_ACCELERATOR_MEMBER_CHANGED")
+    _verify_pidfd(ref.pidfd, ref.pid)
+
+
+def _scope_members(original_scope, provider_pid, runner_pid):
+    from first_light_supervisor_r17 import _pid_set
+    from h14d_resource_witness import _read
+    spirit._post_live(original_scope)
+    require(type(provider_pid) is int and type(runner_pid) is int and
+            1 < provider_pid <= heart.I4.MAX_PID and
+            1 < runner_pid <= heart.I4.MAX_PID and
+            len({original_scope.pid, provider_pid, runner_pid}) == 3,
+            "SPIRIT_ACCELERATOR_MEMBER_SELECTION")
+    require(_pid_set(_read(original_scope.inner.fds[-1], "cgroup.procs")) ==
+            {original_scope.pid, provider_pid, runner_pid},
+            "SPIRIT_ACCELERATOR_SCOPE")
+
+
+def _selected_member_fds(pin, member):
+    """Bounded inventory of character devices, not full FD isolation."""
+    allowed = {(1, minor) for minor in spirit._ROOT_DEVICES.values()}
+    with ExitStack() as stack:
+        fds = os.open("fd", spirit._DIR, dir_fd=member.proc_fd)
+        stack.callback(os.close, fds)
+        names = set(os.listdir(fds))
+        require({"0", "1", "2"} <= names and len(names) <= 512,
+                "SPIRIT_ACCELERATOR_FD_SET")
+        selected = []
+        for name in sorted(names):
+            require(re.fullmatch(r"[0-9]{1,10}", name) is not None and
+                    name == str(int(name)) and int(name) <= heart.MAX_FD,
+                    "SPIRIT_ACCELERATOR_FD_SET")
+            st = os.stat(name, dir_fd=fds)
+            require(not stat.S_ISBLK(st.st_mode), "SPIRIT_ACCELERATOR_FOREIGN_DEVICE")
+            if not stat.S_ISCHR(st.st_mode):
+                continue
+            dev = (os.major(st.st_rdev), os.minor(st.st_rdev))
+            if dev in allowed:
+                continue
+            require(dev == pin.identity[2:], "SPIRIT_ACCELERATOR_FOREIGN_DEVICE")
+            verify_original_render_descriptor(pin, member.proc_fd, int(name))
+            selected.append(int(name))
+        require(set(os.listdir(fds)) == names, "SPIRIT_ACCELERATOR_FD_SET_CHANGED")
+        return tuple(selected)
+
+
+@contextmanager
+def pin_original_accelerator_members(original_scope, *, provider_pid, runner_pid,
+                                     provider_executable_fd, runner_executable_fd,
+                                     uid, gid):
+    """Retain original explicit provider and runner PID/exec/ancestry evidence.
+
+    Only the trusted supervisor may supply already authenticated immutable
+    executable handles and the live Runtime original. Not an issuer.
+    """
+    require(type(original_scope) is spirit.GatedOriginal and os.geteuid() == 0,
+            "SPIRIT_SUPERVISOR")
+    _scope_members(original_scope, provider_pid, runner_pid)
+    parts = original_scope.inner.parts
+    with ExitStack() as stack:
+        provider = _pin_member(stack, provider_pid, original_scope.pid, parts,
+                               uid, gid, provider_executable_fd)
+        runner = _pin_member(stack, runner_pid, provider_pid, parts,
+                             uid, gid, runner_executable_fd)
+        _scope_members(original_scope, provider_pid, runner_pid)
+        yield provider, runner
+
+
+def observe_original_accelerator(original_scope, pin, *, provider, runner,
+                                 uid, gid, device_profile):
+    """Bind a selected runner FD and effective policy to original live members.
+
+    The supplied policy must be the original pre-release readback. Full
+    isolation and immutable attachment custody remain mandatory elsewhere.
+    This is observation, not a GPU computation/VRAM or retirement claim.
+    """
+    require(type(original_scope) is spirit.GatedOriginal and os.geteuid() == 0
+            and type(provider) is AcceleratorMember and type(runner) is AcceleratorMember
+            and provider.parent_pid == original_scope.pid
+            and runner.parent_pid == provider.pid,
+            "SPIRIT_ACCELERATOR_ORIGINAL")
+    _scope_members(original_scope, provider.pid, runner.pid)
+    parts = original_scope.inner.parts
+    for ref in (provider, runner):
+        _recheck_member(ref, parts, uid, gid)
+    _recheck_pin(pin)
+    require(observe_effective_selected_render_policy(original_scope, pin, post=True)
+            == device_profile, "SPIRIT_ACCELERATOR_POLICY_CHANGED")
+    provider_fds = _selected_member_fds(pin, provider)
+    runner_fds = _selected_member_fds(pin, runner)
+    require(bool(runner_fds), "SPIRIT_ACCELERATOR_RUNNER_DEVICE_MISSING")
+    require(_selected_member_fds(pin, provider) == provider_fds and
+            _selected_member_fds(pin, runner) == runner_fds,
+            "SPIRIT_ACCELERATOR_FD_SET_CHANGED")
+    for ref in (provider, runner):
+        _recheck_member(ref, parts, uid, gid)
+    require(observe_effective_selected_render_policy(original_scope, pin, post=True)
+            == device_profile, "SPIRIT_ACCELERATOR_POLICY_CHANGED")
+    _scope_members(original_scope, provider.pid, runner.pid)
+    return {"selected_device_identity": pin.identity,
+            "provider_selected_fd_count": len(provider_fds),
+            "runner_selected_fd_count": len(runner_fds),
+            "gpu_computation_verified": False,
+            "retirement_verified": False,
+            "permission_granted": False}

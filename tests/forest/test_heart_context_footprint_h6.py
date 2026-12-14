@@ -79,3 +79,44 @@ class ContextFootprintTests(unittest.TestCase):
                     "safe_to_start_inference", "permission_granted", "production_authority"):
             self.assertIs(out[key], False)
         self.assertEqual(out["safe_actions"], [])
+
+
+    def test_explicit_large_context_growth_and_payload_budget(self):
+        raw = json.dumps(fixture()).encode()
+        out = H.estimate(raw, contexts=(4096, 64000, 131072),
+                         baseline_context=4096, kv_budget_mib=3072)
+        rows = out["context_scenarios"]
+        self.assertEqual([r["kv_payload_bytes"] for r in rows],
+                         [201326592, 3145728000, 6442450944])
+        self.assertEqual([r["additional_kv_payload_bytes"] for r in rows],
+                         [0, 2944401408, 6241124352])
+        self.assertEqual([r["fits_hypothetical_kv_payload_budget"] for r in rows],
+                         [True, True, False])
+        self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 65536)
+        self.assertFalse(out["runtime_context_changed"])
+        self.assertFalse(out["safe_to_start_inference"])
+
+    def test_context_contraction_never_credits_physical_memory(self):
+        out = H.estimate(json.dumps(fixture()).encode(), contexts=(512, 4096),
+                         baseline_context=64000)
+        for row in out["context_scenarios"]:
+            self.assertEqual(row["additional_kv_payload_bytes"], 0)
+            self.assertEqual(row["recovered_physical_memory_credit_bytes"], 0)
+
+    def test_explicit_context_and_budget_refusal(self):
+        raw = json.dumps(fixture(context_length=4096)).encode()
+        for contexts in ((), (8192,), (True,), (0,), (512,512),
+                         tuple(range(1,18)), [512]):
+            with self.subTest(contexts=contexts), self.assertRaises(H.FootprintRefusal):
+                H.estimate(raw, contexts=contexts)
+        for changes in (dict(baseline_context=8192), dict(kv_budget_mib=0),
+                        dict(kv_budget_mib=True), dict(kv_budget_mib=2**63)):
+            with self.subTest(changes=changes), self.assertRaises(H.FootprintRefusal):
+                H.estimate(raw, **changes)
+
+    def test_budget_max_respects_model_context_and_no_implicit_resize(self):
+        out = H.estimate(json.dumps(fixture(context_length=2048)).encode(),
+                         contexts=(2048,), kv_budget_mib=1024)
+        self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 2048)
+        self.assertEqual(out["context_scenarios"][0]["context_tokens"], 2048)
+        self.assertFalse(out["runtime_context_changed"])

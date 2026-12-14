@@ -46,3 +46,21 @@ Compare 512/1024/2048/4096/8192 context scenarios within model's reported
 maximum. Granite/Qwen3 initial scope only. No automatic downgrade or
 silent context truncation. Actual model demand remains pending approved
 native trial and CPU++ memory headroom. Nurse2F review requested.
+
+
+## Explicit larger-context comparisons
+
+The same H6 metadata reader accepts `--contexts 4096 64000 131072`
+(up to 16 distinct explicit contexts within the reported model maximum),
+`--baseline-context 4096` for hypothetical additional KV payload,
+and `--kv-budget-mib 3072` to compare each scenario against a manually
+specified payload-only budget. Reports exact byte arithmetic and maximum
+tokens within that hypothetical budget, limited by the model's reported
+maximum. Shrink never credits physical memory; no context is changed.
+Default 512–8192 comparison unchanged. Explicit unsupported contexts,
+invalid budget or special layouts refuse rather than downgrade. This
+is a planning diagnostic for the existing supported dense architectures,
+not a total RAM/VRAM budget or authenticated runtime calibration.
+Cherry Gemma hybrid metadata remains unsupported; no assumption of
+dense attention, cache type, placement or runtime allocation.
+No inference or modification of the fixed First Light profile.

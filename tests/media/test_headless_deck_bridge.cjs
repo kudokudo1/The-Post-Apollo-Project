@@ -275,16 +275,18 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
     assert.doesNotMatch(deck, /onManagedReloadRequested\s*:/);
 });
 
-test("media plastic is scoped to header and control bay", () => {
+test("media plastic is one full housing behind opaque screen pockets and controls", () => {
     assert.match(deck, /plasticPreset: "post-apollo-black"/);
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
-    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHeader"/);
-    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticControlBay"/);
+    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
+    assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
+    assert.match(deck, /borderColor: deck\.plasticMaterial\.edge/);
     const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));
     assert.doesNotMatch(middle, /PlasticTopDeck|plasticMaterial|PlasticGrain/);
     assert.match(middle, /id: grooveCassette/);
+    assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
     const controls = deck.slice(deck.indexOf("id: controlSection"));
-    assert.match(controls, /fillColor: deck\.plasticMaterial\.base/);
+    assert.match(controls, /fillVisible: false\s*borderVisible: false/);
     assert.match(controls, /PlasticGrain\s*\{/);
     assert.match(controls, /onClicked: deck\.runTransport\(transportKey\.modelData\.action\)/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");

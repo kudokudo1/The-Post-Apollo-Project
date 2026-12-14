@@ -24,6 +24,15 @@ class ForestLauncherContract(unittest.TestCase):
             self.assertIn("Shared.VisualLanguage." + metric, cherry)
         composer_row = (ROOT / "components/PromptComposerRow.qml").read_text()
         self.assertIn("height: VisualLanguage.forestPrimaryActionHeight", composer_row)
+        field = (ROOT / "components/ForestPromptComposerField.qml").read_text()
+        self.assertIn("forestComposerActionGap: 6", grammar)
+        self.assertIn("forestSpeechDialGap: forestComposerActionGap", grammar)
+        self.assertIn("anchors.rightMargin: VisualLanguage.forestSpeechDialGap", field)
+        self.assertIn("anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0", composer_row)
+        for edge in ("Left", "Right"):
+            self.assertIn('objectName: "forestSpeechDial' + edge + 'Divider"', field)
+        self.assertEqual(field.count("width: field.border.width"), 2)
+        self.assertEqual(field.count("color: field.border.color"), 2)
         self.assertIn("VisualLanguage.forestFooterHeight", footer)
         self.assertIn("VisualLanguage.forestFooterDividerHeight", footer)
         self.assertIn("VisualLanguage.forestFooterFontSize", footer)
@@ -722,7 +731,7 @@ class ForestLauncherContract(unittest.TestCase):
             box = prompt - send - 6
             # Common 40px speech dial, 8px gap and 39px flower.
             left_inset = 6 if frame_width < 800 else 38
-            local_draft = box - left_inset - 6 - 40 - 8 - 39
+            local_draft = box - left_inset - 6 - 40 - 6 - 39
             self.assertGreaterEqual(local_draft, 100)
 
     def test_forest_section_dividers_use_grassy_green(self):
@@ -1230,7 +1239,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("anchors.fill: promptRow.fieldGuide", view)
         self.assertIn("anchors.fill: promptRow.primaryGuide", view)
         self.assertIn("anchors.right: primaryGuide.left", row)
-        self.assertIn("anchors.rightMargin: row.primaryVisible ? 6 : 0", row)
+        self.assertIn("anchors.rightMargin: row.primaryVisible ? VisualLanguage.forestComposerActionGap : 0", row)
         self.assertIn("Math.max(54, Math.min(86, Math.round(width * 0.21)))", row)
         self.assertIn("Shared.PromptComposerRow {", cherry)
         self.assertIn("anchors.fill:composerRow.fieldGuide", cherry)
@@ -1286,7 +1295,7 @@ class ForestLauncherContract(unittest.TestCase):
             box = row - send - 6
             # Common 40px speech dial, 8px gap and 39px flower.
             left_inset = 6 if frame_width < 800 else 38
-            local_draft = box - left_inset - 6 - 40 - 8 - 39
+            local_draft = box - left_inset - 6 - 40 - 6 - 39
             self.assertGreaterEqual(local_draft, 100)
 
     def test_b0_inventory_ui_is_explicit_and_fail_closed(self):
@@ -1449,7 +1458,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         self.assertIn("id: pickerLeftStar", picker)
         self.assertIn("id: pickerRightStars", picker)
         self.assertIn("modelPickerOpen: root.modelPopupOpen", view)
-        self.assertIn("open: root.modelPopupOpen", view)
+        self.assertIn("modelPickerOpen: root.modelPopupOpen", view)
         self.assertIn("acceptedButtons: Qt.LeftButton", picker)
         self.assertIn("normalForegroundColor: Colors.green", picker)
         self.assertIn("hoverForegroundColor: Colors.green", picker)

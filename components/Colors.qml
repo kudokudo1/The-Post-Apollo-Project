@@ -16,6 +16,20 @@ QtObject {
     readonly property color black: "#1B0623"
     readonly property color dark: "#16051F"
 
+    // Forest molded-plastic finishes. The canonical semantic colors above
+    // remain unchanged. Unknown presets deliberately fall back to Black.
+    function forestPlastic(preset) {
+        const grain = {strength: 0.11, density: 0.075, mottle: 0.040};
+        switch (preset) {
+        case "apollo-purple":
+            return {base: "#30143F", edge: "#54305F", highlight: "#80558F", recess: "#16091F", grain: grain};
+        case "original-crt":
+            return {base: "#19171F", edge: "#3D3746", highlight: "#5E5867", recess: "#070609", grain: grain};
+        default:
+            return {base: black, edge: "#3A2146", highlight: "#60496E", recess: "#12041A", grain: grain};
+        }
+    }
+
     // Subject palette; execution and warning state colors remain caller-owned.
     function resourceColor(subject) {
         switch (String(subject).toUpperCase()) {

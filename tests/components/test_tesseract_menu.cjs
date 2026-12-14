@@ -218,12 +218,18 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/anchors \{ bottom: true; right: true \}/);
     assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
-    assert.match(c,/onLeftClicked: speech.speak\(legacyDraftEditor.text\)/);
-    // STOP must continue to retire the actual conversation or reader.
-    // The old single-expression reader callback predates TALK.
-    const stop = c.match(/label: "STOP"[\s\S]*?onLeftClicked:\s*\{([^{}]*)\}/);
-    assert.ok(stop, "legacy STOP control retains a guarded click handler");
-    assert.match(stop[1], /^\s*if \(voiceSession\.active\) voiceSession\.control\("STOP", false\);\s*else speech\.stop\(\);\s*$/);
+    // Reader controls now use the shared transport deck with exact captured
+    // mount/run/text checks; preserve both legacy READ and actual STOP paths.
+    assert.match(c,/text:action==="START"\?\(view\?view.currentText\(\):legacyDraftEditor.text\)/);
+    assert.match(c,/capture.text!==\(view\?view.currentText\(\):legacyDraftEditor.text\)/);
+    assert.match(c,/!deckCanStart\(view,capture.text\)/);
+    assert.match(c,/seekableReaderPreferred\?speech.speakSeekable\(capture.text\):speech.speak\(capture.text\)/);
+    const stop = c.match(/if \(action==="STOP"\) \{([^{}]*)\}/);
+    assert.ok(stop, "shared transport STOP retains the owner-checked path");
+    assert.match(stop[1], /if \(!deckCanStop\(view\)\) return false;/);
+    assert.match(stop[1], /if \(view\) return retireLocalReader\(\);/);
+    assert.match(stop[1], /if \(voiceSession\.active\) voiceSession\.control\("STOP", false\);\s*else speech\.stop\(\);/);
+    assert.match(c,/id:legacyTransport[\s\S]*?sourceComponent:readerTransport/);
     assert.equal((c.match(/Speech\.HyperVoiceService\s*\{/g)||[]).length,1);
     assert.equal((c.match(/PanelWindow\s*\{/g)||[]).length,2);
     assert.doesNotMatch(c,/\b(?:CrossCloseButton|ResizeCubeButton|TesseractMenu)\s*\{/);

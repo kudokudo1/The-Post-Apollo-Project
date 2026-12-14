@@ -39,7 +39,8 @@ Item {
     // Coffee rail with 4px composer and 7px outside gaps.
     readonly property int chatBottomGap:13
     readonly property int coffeeLeftGap:4
-    readonly property int coffeeRightGap:7
+    // The compact chassis adds its own inset; bring the rail face to the edge.
+    readonly property int coffeeRightGap:1
     readonly property bool statusRailVisible:visible&&surface==="CHAT"
     // Mounting canonical owner must supply a current Tree-scoped catalog
     // and exact verifier/dispatcher. The local reader never creates one.
@@ -531,6 +532,12 @@ Item {
                     width:root.surface==="CHAT"?Math.max(1,replySpeaker.x-anchors.leftMargin-4):parent.width
                     menuOpen:root.visible
                     surfaceLabel:root.surface
+                    iconInteractive:root.surface==="CHAT"||root.surface==="VOICE"
+                    iconSelected:root.voicePopupOpen
+                    iconHoverPath:"../assets/forest/cherry-hover-orange.svg"
+                    iconOpenPath:"../assets/forest/cherry-open-magenta.svg"
+                    iconAccessibleName:root.voicePopupOpen?"Close voice settings":"Open voice settings"
+                    onIconRequested:root.setVoicePopup(!root.voicePopupOpen)
                 }
                 Shared.ActionButton {
                     id:replySpeaker
@@ -789,24 +796,6 @@ Item {
                                 root.request("TALK",capture.lease,capture.surface,capture);
                         }
                     }
-                    Shared.ActionButton {
-                        id:cherryVoicePicker
-                        objectName:"cherryVoicePickerButton"
-                        anchors.right:parent.right
-                        anchors.rightMargin:4
-                        anchors.top:parent.top
-                        anchors.topMargin:3
-                        width:root.surface==="CHAT"?cherryModelPicker.width:cherryComposerMic.width
-                        height:Math.min(24,Math.max(0,cherryComposerMic.y-y-2))
-                        radius:0
-                        accentColor:Shared.Colors.magenta
-                        selected:root.voicePopupOpen
-                        label:"♪"
-                        labelPixelSize:19
-                        acceptedButtons:Qt.LeftButton
-                        Accessible.name:root.voicePopupOpen?"Close voice menu":"Open voice menu"
-                        onLeftClicked:root.setVoicePopup(!root.voicePopupOpen)
-                    }
                     // Separate audio retirement from model STOP. Use the
                     // existing left control strip, not additional text width.
                     Shared.ActionButton {
@@ -1056,9 +1045,10 @@ Item {
         visible:root.voicePopupOpen
         z:24
         width:Math.min(300,Math.max(0,contentColumn.width))
-        height:Math.min(220,Math.max(0,root.surface==="CHAT"?composerRow.y-conversation.y-6:contentColumn.height))
-        x:contentColumn.x+contentColumn.width-width
-        y:root.surface==="CHAT"?contentColumn.y+composerRow.y-height-6:contentColumn.y
+        readonly property real headingBottom:chatHeadingHost.mapToItem(root,0,chatHeadingHost.height).y
+        height:Math.min(220,Math.max(0,root.height-headingBottom-6))
+        x:contentColumn.x+conversationHeading.x
+        y:headingBottom+4
         controller:settings
         onCloseRequested:root.setVoicePopup(false)
     }

@@ -233,7 +233,9 @@ class HighChangeTests(unittest.TestCase):
             with patch.object(H.I5, "_open_group",
                               side_effect=lambda parts: os.open(Path(root).joinpath(*parts), os.O_RDONLY | os.O_DIRECTORY)), \
                  patch.object(H.I5, "_mount", return_value=mount), \
-                 patch.object(H, "_host_memory_available_mib", return_value=8192):
+                 patch.object(H, "_host_memory_available_mib", return_value=8192), \
+                 patch.object(H, "_host_pressure", return_value=H._pressure(
+                     (leaf/"memory.pressure").read_bytes())):
                 result = H.observe("/parent/child", pressure=True, high_change=change)
                 self.assertEqual(result["high_change_review"]["direction"], "expand")
                 self.assertEqual(result["high_change_review"]["released_memory_credit_bytes"], 0)
@@ -273,3 +275,34 @@ class HighChangeTests(unittest.TestCase):
                 replace(c, **changes)
         with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_REQUIRES_PRESSURE"):
             H.observe("/scope", high_change=c)
+
+
+    def test_fluctuating_charge_uses_both_conservative_bounds(self):
+        c = H.HighChange((b"12", b"0:1"), ((1, 2),), 4096*M, 2048*M,
+                         3072*M, 4096, 128)
+        quiet = H._pressure(b"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                            b"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+        p = (quiet, H._events(PressureTests.EVENTS))
+        first = (H.Level(1024*M, 4096*M, 2048*M),)
+        second = (H.Level(2048*M, 4096*M, 2048*M),)
+        for a, b in ((first, second), (second, first)):
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_HOST_RESERVE"):
+                H._review_high(c, a, b, 5120, p, p, quiet, quiet)
+            result = H._review_high(c, a, b, 6144, p, p, quiet, quiet)
+            self.assertEqual(result["prospective_growth_bytes"], 2048*M)
+            self.assertEqual(result["charged_bytes_sampled_max"], 2048*M)
+            self.assertEqual(result["charged_bytes_sampled_min"], 1024*M)
+
+    def test_host_pressure_independent_of_leaf(self):
+        c = H.HighChange((b"12", b"0:1"), ((1, 2),), 4096*M, 2048*M,
+                         3072*M, 4096, 128)
+        quiet = H._pressure(b"some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                            b"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+        p = (quiet, H._events(PressureTests.EVENTS))
+        levels = (H.Level(1024*M, 4096*M, 2048*M),)
+        stall = dict(quiet)
+        stall[b"some"] = (0, 0, 0, 1)
+        busy = H._pressure(PressureTests.PSI)
+        for a, b in ((quiet, stall), (busy, busy), (stall, quiet)):
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_HOST_PRESSURE"):
+                H._review_high(c, levels, levels, 8192, p, p, a, b)

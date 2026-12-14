@@ -194,7 +194,16 @@ class HighChange:
             raise I5.CgroupRefusal("INVALID_HIGH_CHANGE")
 
 
-def _review_high(change, first, second, host_min, pressure_first, pressure_second):
+def _host_pressure():
+    fd = os.open("/proc/pressure/memory", os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        return _pressure(I5._read_fd(fd, 4096))
+    finally:
+        os.close(fd)
+
+
+def _review_high(change, first, second, host_min, pressure_first, pressure_second,
+                 host_pressure_first, host_pressure_second):
     """Check one prospective soft threshold, never a hard-cap reduction."""
     leaf = second[-1]
     if (leaf.hard != change.expected_hard or leaf.high != change.expected_high):
@@ -205,6 +214,7 @@ def _review_high(change, first, second, host_min, pressure_first, pressure_secon
     if old > hard or target > hard:
         raise I5.CgroupRefusal("HIGH_ABOVE_FIXED_HARD_CAP")
     charged = max(first[-1].charged, leaf.charged)
+    charged_min = min(first[-1].charged, leaf.charged)
     if target < charged + change.charge_margin_mib * _MIB:
         raise I5.CgroupRefusal("HIGH_BELOW_CHARGE_MARGIN")
     pressure = _pressure_summary(pressure_first, pressure_second)
@@ -215,7 +225,12 @@ def _review_high(change, first, second, host_min, pressure_first, pressure_secon
         raise I5.CgroupRefusal("HIGH_CHANGE_PRESSURE")
     # Full prospective growth, not just the difference between limits.
     # A soft threshold is not a reservation and can be exceeded.
-    growth = target - charged
+    # The minimum charge gives the largest possible additional demand.
+    # Do not use peak charge to discount prospective growth.
+    growth = target - charged_min
+    if (host_pressure_first != host_pressure_second
+            or any(any(row[:3]) for row in host_pressure_second.values())):
+        raise I5.CgroupRefusal("HIGH_CHANGE_HOST_PRESSURE")
     if host_min * _MIB < growth + change.reserve_mib * _MIB:
         raise I5.CgroupRefusal("HIGH_CHANGE_HOST_RESERVE")
     for a, b in zip(first[:-1], second[:-1]):
@@ -231,6 +246,7 @@ def _review_high(change, first, second, host_min, pressure_first, pressure_secon
         "target_high": change.target_high,
         "direction": "expand" if target > old else "contract" if target < old else "equivalent",
         "charged_bytes_sampled_max": charged,
+        "charged_bytes_sampled_min": charged_min,
         "prospective_growth_bytes": growth,
         "desktop_reserve_mib": change.reserve_mib,
         "charge_margin_mib": change.charge_margin_mib,
@@ -266,12 +282,14 @@ def observe(path, *, pressure=False, high_change=None):
             if high_change is not None and (mount != high_change.mount
                     or identities != high_change.identities):
                 raise I5.CgroupRefusal("HIGH_CHANGE_SCOPE_MISMATCH")
+            host_pressure_first = _host_pressure() if high_change is not None else None
             pressure_first = _read_pressure(fds[-1]) if pressure else None
             host_first = _host_memory_available_mib()
             first = tuple(_read_level(fd) for fd in fds)
             second = tuple(_read_level(fd) for fd in reversed(fds))[::-1]
             host_second = _host_memory_available_mib()
             pressure_second = _read_pressure(fds[-1]) if pressure else None
+            host_pressure_second = _host_pressure() if high_change is not None else None
             for i, original in enumerate(identities, 1):
                 check = I5._open_group(parts[:i])
                 try:
@@ -290,7 +308,7 @@ def observe(path, *, pressure=False, high_change=None):
             if high_change is not None:
                 result["high_change_review"] = _review_high(
                     high_change, first, second, min(host_first, host_second),
-                    pressure_first, pressure_second)
+                    pressure_first, pressure_second, host_pressure_first, host_pressure_second)
     except (OSError, OverflowError):
         raise I5.CgroupRefusal("HIERARCHY_OBSERVATION_UNAVAILABLE") from None
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}

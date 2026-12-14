@@ -266,13 +266,36 @@ ShellRoot {
                 sendButton.primaryRequested();
                 check(sends===0,"stale primary button capture cannot submit");
                 cherry.allowedActions=actions;
+                const paperclip=findNamed(cherry,"promptAttachmentPicker");
+                const composerField=findNamed(cherry,"cherryComposerField");
+                check(!!paperclip&&!!composerField&&paperclip.parent===composerField
+                    &&paperclip.visible&&!paperclip.available,"paperclip mounted in prompt; no default attachment grant");
+                if(paperclip){
+                    paperclip.pressStateChanged(true);
+                    paperclip.leftClicked(null);
+                    check(cherry.pickerCapture===null,"held paperclip cannot open picker");
+                }
                 const attachmentList=findNamed(cherry,"cherryComposerAttachments");
                 check(!!attachmentList && attachmentList.rows.length===0,"shared attachment list");
                 const fileCapture=cherry.captureInput(0,0);
                 const syntheticUrl="file:///fixture/unopened.txt";
                 check(!cherry.requestFiles([syntheticUrl],fileCapture),"attachment needs explicit grant");
                 cherry.allowedActions=actions.concat(["ATTACH"]);
-                check(cherry.requestFiles([syntheticUrl],fileCapture)
+                check(!!paperclip&&paperclip.available,"paperclip observes existing attachment grant");
+                if(paperclip){
+                    paperclip.pressStateChanged(true);
+                    cherry.edit("stale attachment press");
+                    paperclip.leftClicked(null);
+                    check(cherry.pickerCapture===null,"stale draft cannot open file picker");
+                    // The real picker can be opened only by a fresh gesture.
+                    paperclip.pressStateChanged(true);
+                    paperclip.leftClicked(null);
+                    check(!!cherry.pickerCapture&&cherry.pickerCapture.lease===leaseA,
+                        "fresh paperclip routes original picker with captured lease");
+                    cherry.cancelPicker();
+                    check(cherry.pickerCapture===null,"picker cancellation retires capture");
+                }
+                check(cherry.requestFiles([syntheticUrl],cherry.captureInput(0,0))
                     && attachmentList.rows.length===1,"owner-checked attachment metadata");
                 check(!cherry.requestFiles([syntheticUrl],fileCapture),"duplicate attachment refused");
                 // Repeater materializes the real shared row. No picker or file read.

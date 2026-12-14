@@ -9,6 +9,63 @@ Item {
     property bool dropEnabled: false
     readonly property bool pickerVisible: picker.visible
     property var handleDrop: null
+    // Optional shared composer artwork; the mounting owner still decides
+    // whether a press may open the picker. Existing drop-only users are unchanged.
+    property Item buttonHost: null
+    property bool buttonAvailable: false
+    property alias pickerButton: paperclip
+    signal buttonPressed()
+    signal buttonRequested()
+    ActionButton {
+        id: paperclip
+        objectName: "promptAttachmentPicker"
+        parent: ingress.buttonHost || ingress
+        anchors.left: parent.left
+        anchors.leftMargin: 4
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        width: 30
+        height: 32
+        radius: 0
+        z: 2
+        visible: !!ingress.buttonHost
+        available: visible && ingress.buttonAvailable
+        acceptedButtons: Qt.LeftButton
+        accentColor: Colors.cyan
+        showLabel: false
+        Accessible.name: "Attach local files"
+        contentGlowEnabled: true
+        contentGlowSource: clipArt
+        Canvas {
+            id: clipArt
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            property color ink: paperclip.foregroundColor
+            onInkChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = 1.7;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.beginPath();
+                ctx.moveTo(13.8, 5.0);
+                ctx.lineTo(6.6, 12.2);
+                ctx.quadraticCurveTo(4.5, 14.3, 6.6, 16.3);
+                ctx.quadraticCurveTo(8.6, 18.3, 10.8, 16.1);
+                ctx.lineTo(17.2, 9.7);
+                ctx.quadraticCurveTo(20.0, 6.9, 17.1, 4.0);
+                ctx.quadraticCurveTo(14.4, 1.3, 11.5, 4.2);
+                ctx.lineTo(3.2, 12.5);
+                ctx.quadraticCurveTo(0.2, 15.5, 3.2, 18.3);
+                ctx.stroke();
+            }
+        }
+        onPressStateChanged: pressed => { if (pressed && available) ingress.buttonPressed(); }
+        onLeftClicked: { if (available) ingress.buttonRequested(); }
+    }
     signal filesSelected(var urls)
     signal selectionRejected()
     function openPicker() { picker.open(); }

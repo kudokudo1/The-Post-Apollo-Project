@@ -625,7 +625,7 @@ Item {
                     anchors.fill:composerRow.fieldGuide
                     flatPresentation:false
                     clip:true
-                    leftInset:6
+                    leftInset:38
                     rightInset:6
                     verticalInset:6
                     trailingControl:cherryComposerMic
@@ -681,6 +681,16 @@ Item {
                         id:attachmentIngress
                         anchors.fill:draftField.viewport
                         pickerTitle:"CHERRY // SELECT LOCAL FILES"
+                        buttonHost:draftField
+                        buttonAvailable:root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf("ATTACH")>=0
+                            &&root.pickerCapture===null
+                        property var buttonCapture:null
+                        onButtonPressed:buttonCapture=root.captureInput(editor.selectionStart,editor.selectionEnd)
+                        onButtonRequested:{
+                            const capture=buttonCapture;
+                            buttonCapture=null;
+                            if(root.currentCapture(capture))root.request("ATTACH",capture.lease,capture.surface,capture);
+                        }
                         dropEnabled:root.inputReady&&!!root.viewLease
                         onFilesSelected:urls=>{
                             const capture=root.pickerCapture;
@@ -822,8 +832,8 @@ Item {
                 // Same voice-to-text presentation as Forest. The mounting
                 // audio owner still controls capture, stopping and admission.
                 Repeater {
-                    model:root.surface==="CHAT"?["ATTACH","TALK","SPEAK_REPLY","STOP_AUDIO"]
-                        :root.surface==="VOICE"?(root.localTransportVisible?["PASTE","CLEAR","COPY","ATTACH"]:["ATTACH","READ","STOP_AUDIO","COPY"]):[]
+                    model:root.surface==="CHAT"?["TALK","SPEAK_REPLY","STOP_AUDIO"]
+                        :root.surface==="VOICE"?(root.localTransportVisible?["PASTE","CLEAR","COPY"]:["READ","STOP_AUDIO","COPY"]):[]
                     Shared.ActionButton {
                         required property string modelData
                         property var capturedLease:null
@@ -832,7 +842,7 @@ Item {
                         property var capturedReply:null
                         property var capturedLocalRead:null
                         property var capturedLocalEdit:null
-                        width:root.localTransportVisible?Math.max(44,(actionFlow.width-12)/4):90
+                        width:root.localTransportVisible?Math.max(44,(actionFlow.width-8)/3):90
                         height:root.localTransportVisible?24:32
                         label:modelData==="SPEAK_REPLY"?"SPEAK REPLY":modelData
                         accentColor:Shared.Colors.cyan

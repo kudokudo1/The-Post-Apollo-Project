@@ -428,3 +428,76 @@ class SelectedAcceleratorCustodyTests(unittest.TestCase):
             self.assertEqual(c.status()["active_reference_count"], 0)
         with self.assertRaisesRegex(H.CustodyRefusal, "INVALID_SELECTED_DEVICE"):
             H.SharedResourceCustody(selected_device=object())
+
+
+class TreeAccountingTests(unittest.TestCase):
+    def setUp(self):
+        self.c = H.SharedResourceCustody()
+        self.a = fixture(suffix="-a")
+        self.b = fixture(suffix="-b")
+        self.context = reference(self.a).context
+
+    def test_tree_snapshot_tracks_original_terminal_and_settlement(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),
+                            (self.b, replace(self.b, captured_ns=200))), now_ns=300)
+        snapshot = self.c.read_tree_accounting(self.context)
+        self.assertEqual(snapshot["held_demand"],
+                         {"memory_mib": 512, "accelerator_memory_mib": 256,
+                          "cpu_threads": 2})
+        self.assertEqual(snapshot["active_reference_count"], 1)
+        self.assertEqual(snapshot["running_or_unsettled_reference_count"], 1)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 1024)
+        self.c.observe_terminal_reference(reference(self.a), outcome="COMMITTED",
+                                          clock_domain="clock", observed_ns=400)
+        terminal = self.c.read_tree_accounting(self.context)
+        self.assertEqual(terminal["terminal_awaiting_release_count"], 1)
+        self.assertEqual(terminal["held_demand"], snapshot["held_demand"])
+        self.c.account_release_reference(release(self.a), now_ns=600)
+        settled = self.c.read_tree_accounting(self.context)
+        self.assertEqual(settled["active_reference_count"], 0)
+        self.assertEqual(settled["held_demand"]["memory_mib"], 0)
+        self.assertEqual(self.c.read_tree_accounting(reference(self.b).context)
+                         ["held_demand"]["memory_mib"], 512)
+
+    def test_tree_snapshot_unknown_holds_and_distinguishes_unobserved_usage(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        self.c.observe_terminal_reference(reference(self.a), outcome="UNKNOWN",
+                                          clock_domain="clock", observed_ns=400)
+        report = self.c.read_tree_accounting(self.context)
+        self.assertEqual(report["unknown_reference_count"], 1)
+        self.assertEqual(report["held_demand"]["memory_mib"], 512)
+        self.assertEqual(report["running_or_unsettled_reference_count"], 0)
+        self.assertIsNone(report["actual_usage"])
+        self.assertIsNone(report["net_available_capacity"])
+        for key in ("tree_existence_verified", "source_authenticated",
+                    "physical_resources_reserved", "physical_resources_released",
+                    "permission_granted", "safe_to_start_inference", "production_authority"):
+            self.assertIs(report[key], False)
+        self.assertEqual(report["safe_actions"], [])
+        self.assertNotIn("tree-a", str(report))
+        self.assertNotIn("example:latest", str(report))
+        self.assertNotIn("operation-a", str(report))
+
+    def test_tree_selector_is_exact_principal_and_tree_not_task_or_generation(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        sibling_context = replace(self.context, task_id="another-task",
+                                  execution_context_id="another-execution", generation=2,
+                                  clone_key="another-clone")
+        self.assertEqual(self.c.read_tree_accounting(sibling_context)["active_reference_count"], 1)
+        for other in (replace(self.context, principal_key="other-owner"),
+                      replace(self.context, tree_key="other-tree")):
+            report = self.c.read_tree_accounting(other)
+            self.assertEqual(report["active_reference_count"], 0)
+            self.assertEqual(report["held_demand"]["memory_mib"], 0)
+            self.assertIsNone(report["actual_usage"])
+            self.assertFalse(report["tree_existence_verified"])
+        with self.assertRaisesRegex(H.CustodyRefusal, "INVALID_CONTEXT"):
+            self.c.read_tree_accounting({"tree_key": "tree-a"})
+
+    def test_snapshot_copy_does_not_mutate_commitment(self):
+        self.c.claim_batch(((self.a, replace(self.a, captured_ns=200)),), now_ns=300)
+        report = self.c.read_tree_accounting(self.context)
+        report["held_demand"]["memory_mib"] = 0
+        report["unknown_reference_count"] = 99
+        self.assertEqual(self.c.read_tree_accounting(self.context)["held_demand"]["memory_mib"], 512)
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 512)

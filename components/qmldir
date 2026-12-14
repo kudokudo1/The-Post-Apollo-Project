@@ -71,6 +71,7 @@ ForestWorkspaceFrame 1.0 ForestWorkspaceFrame.qml
 ForestWorkspaceFooter 1.0 ForestWorkspaceFooter.qml
 internal WidgetChrome WidgetChrome.qml
 RelationshipFocusBroker 1.0 RelationshipFocusBroker.qml
+LazyWidgetHost 1.0 LazyWidgetHost.qml
 KeyboardOwnershipCoordinator 1.0 KeyboardOwnershipCoordinator.qml
 WidgetContentKeyboardNavigator 1.0 WidgetContentKeyboardNavigator.qml
 

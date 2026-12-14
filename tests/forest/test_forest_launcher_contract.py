@@ -1614,7 +1614,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         policy = (ROOT / "widgets/ForestChassisPolicy.js").read_text()
         self.assertIn("borderColor: Colors.green", view)
         self.assertIn("glowColor: Colors.green", view)
-        self.assertIn("gitFullscreenReference: gitWindow", shell)
+        self.assertIn("gitFullscreenReference: gitHost.window", shell)
         self.assertIn("gitFullscreenReference.visualBottomY", view)
         self.assertIn("gitFullscreenReference.glowGutter", view)
         self.assertIn("gitFullscreenWidthCap, gitFullscreenHeightCap", view)

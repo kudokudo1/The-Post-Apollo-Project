@@ -124,7 +124,9 @@ const git={menuOpen:false,open:recorder('git.open'),
 const notifications={open:recorder('notifications.open'),
  set activeFilter(v){calls.push(['notifications.filter',v])}};
 const Shell={String,Number,console,cpuPlusWindow:cpu,weatherStationWindow:weather,
- hospitalWindow:hospital,gitWindow:git,notificationsHubWindow:notifications,
+ // Git is built on first open: routes build it through its resident host.
+ hospitalWindow:hospital,gitHost:{build:()=>Shell.gitBuilt?git:null},gitBuilt:true,
+ notificationsHubWindow:notifications,
  shellRoot:{requestControlKeyboard:recorder('focus')}};
 vm.runInNewContext(extract(shell,'openApolloNotificationRoute'),Shell);
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'cpu',mode:'thermal',subMode:'fan'}),true);
@@ -136,6 +138,10 @@ assert.strictEqual(Shell.openApolloNotificationRoute({widget:'hospital',view:'re
 assert(calls.some(x=>x[0]==='hospital.reports'&&x[1]==='Team 3'));calls.length=0;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'git',view:'pull',repository:'owner/repo',number:12}),true);
 assert(calls.some(x=>x[0]==='git.pr'&&x[1]==='owner/repo'&&x[2]===12));calls.length=0;
+Shell.gitBuilt=false;
+assert.strictEqual(Shell.openApolloNotificationRoute({widget:'git',view:'issues'}),false,
+ 'an unbuildable Git window refuses the route');
+assert.deepStrictEqual(calls,[]);Shell.gitBuilt=true;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'notifications',view:'system'}),true);
 assert(calls.some(x=>x[0]==='notifications.filter'&&x[1]==='system'));calls.length=0;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'finance',view:'safety'}),false);

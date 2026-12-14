@@ -1,0 +1,101 @@
+import QtQuick
+import Quickshell
+
+// Always-resident host for a widget window that is BUILT ON FIRST OPEN and
+// never torn down. The host is the single source of truth for menuOpen, so
+// bar buttons, IPC and other widgets can read and toggle it before the
+// window exists. Code that needs the real window uses host.window (null
+// until built) or host.withWindow(action), which builds it on demand.
+//
+// No teardown: once built, the window lives for the rest of the session.
+// Shader-backed Qt5Compat effects crash QtQuick when detached on Qt 6.11
+// (QQuickShaderEffectSource::itemChange), so a later unload must only be
+// added for widgets whose effects are all window-guarded (Safe* wrappers).
+//
+// POST_APOLLO_PREWARM_WIDGETS=appcontrol,git builds the listed widgets at
+// startup, which restores the previous eager behavior for them.
+Scope {
+    id: host
+
+    // The window component. Declared inline in shell.qml so it keeps the
+    // shell's id scope.
+    property Component component: null
+    // Id used by POST_APOLLO_PREWARM_WIDGETS.
+    property string widgetId: ""
+
+    property bool menuOpen: false
+    // Latches true on the first open (or the first withWindow/build call).
+    // Never resets: the window is never unloaded.
+    property bool everOpened: false
+    readonly property bool prewarmed: host.widgetId !== ""
+        && String(Quickshell.env("POST_APOLLO_PREWARM_WIDGETS") || "")
+            .split(",").map(function(value) { return value.trim(); })
+            .indexOf(host.widgetId) !== -1
+
+    readonly property var window: loader.item
+    readonly property bool built: loader.item !== null
+
+    onMenuOpenChanged: if (menuOpen) everOpened = true
+
+    // Build without opening. Returns the window (synchronous build).
+    function build() {
+        everOpened = true;
+        return loader.item;
+    }
+
+    // Build if needed, then run action(window). Returns action's result,
+    // or false if the window could not be built.
+    function withWindow(action) {
+        const target = build();
+        if (!target) return false;
+        return action(target);
+    }
+
+    // Prefer the window's own open/close/toggle so its side effects
+    // (keyboard ownership requests, sub-menu resets) are unchanged.
+    function open() {
+        const target = build();
+        if (target && typeof target.open === "function") target.open();
+        else menuOpen = true;
+    }
+
+    function close() {
+        const target = loader.item;
+        if (target && typeof target.close === "function") target.close();
+        else menuOpen = false;
+    }
+
+    function toggle() {
+        if (menuOpen) close();
+        else open();
+    }
+
+    LazyLoader {
+        id: loader
+        // Setting active forces a synchronous load, so build() can return
+        // the item immediately.
+        active: host.everOpened || host.prewarmed
+        component: host.component
+    }
+
+    // Host -> window. RestoreNone: the window's own writes stand until the
+    // host value next changes, and they are mirrored back below.
+    Binding {
+        target: loader.item
+        property: "menuOpen"
+        value: host.menuOpen
+        when: loader.item !== null
+        restoreMode: Binding.RestoreNone
+    }
+
+    // Window -> host: close buttons, Escape, and the window's own
+    // open/close functions keep working through the single host value.
+    Connections {
+        target: loader.item
+        ignoreUnknownSignals: true
+        function onMenuOpenChanged() {
+            if (loader.item && host.menuOpen !== loader.item.menuOpen)
+                host.menuOpen = loader.item.menuOpen;
+        }
+    }
+}

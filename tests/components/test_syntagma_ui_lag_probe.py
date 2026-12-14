@@ -32,13 +32,13 @@ assert 'hospitalMode=' in shell
 assert 'tsMs=' in shell
 assert 'shellRoot.syntagmaHospitalLastModeChangeMs = now;' in shell
 assert shell.count("hospitalWindow.toggle();") == 2
-assert shell.count("gitWindow.toggle();") == 2
+assert shell.count("gitHost.toggle();") == 2
 
 # The synchronous duration wraps each *existing* dock toggle. Nothing changes
 # about which QML handler is invoked or what data the widgets refresh.
 # Both original toggle sites remain: IPC and dock. Only dock is timed.
 assert shell.count("hospitalWindow.toggle();") == 2
-assert shell.count("gitWindow.toggle();") == 2
+assert shell.count("gitHost.toggle();") == 2
 assert 'reportSyntagmaToggleTime(\n                        "hospital"' in shell
 assert 'reportSyntagmaToggleTime(\n                        "git"' in shell
 

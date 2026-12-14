@@ -72,7 +72,7 @@ assert "messagingWindow.menuOpen = !messagingWindow.menuOpen;" in handler
 # Existing Git/Hospital IPC methods are still intact.
 assert "function git(): void" in handler
 assert "function hospital(): void" in handler
-assert "gitWindow.toggle();" in handler
+assert "gitHost.toggle();" in handler
 assert "hospitalWindow.toggle();" in handler
 assert "sharedMediaDock.deckOpen =" not in handler
 

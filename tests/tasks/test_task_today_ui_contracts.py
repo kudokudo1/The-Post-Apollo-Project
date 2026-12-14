@@ -10,7 +10,7 @@ POLICY = (ROOT / "widgets/tasks/TaskTodayPolicy.js").read_text(encoding="utf-8")
 STORE = (ROOT / "services/hub/ApolloHubTodoStore.qml").read_text(encoding="utf-8")
 
 assert TASKS.count("TaskTodayPane {") == 1
-assert "visible: root.menuOpen && root.activeMode.id === \"today\"" in TASKS
+assert "visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === \"today\"" in TASKS
 assert 'visible: root.activeMode.id !== "tasks" && root.activeMode.id !== "today"' in TASKS
 assert '&& root.activeMode.id !== "projects"' in TASKS
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in TASKS

@@ -60,7 +60,7 @@ expected_public = MUTATORS | READERS | {"stage","acceptLoaded"} | ticket_api
 assert set(public_funcs) == expected_public, sorted(set(public_funcs)^expected_public)
 assert "readonly property bool ticketProducerEnabled: false" in store
 assert "readonly property bool independentlyAuthenticatedTicketReceipt: false" in store
-assert 'if (!ticketProducerEnabled || guardedWriterEnabled)' in public_funcs["submit"]
+assert 'if (!ticketProducerEnabled || guardedWriterEnabled || !todo.legacyAllowedR3p7)' in public_funcs["submit"]
 assert "todo.stage({ok:true,document:stage.expectedDocument})" in store
 assert "ticketEvent({ticketId:stage.ticketId,state:\"CONFIRMED\"" in store
 for name in ticket_api:
@@ -162,6 +162,7 @@ disposable = data.get("disposableNativeCallers", {})
 assert disposable == {
     "TaskNativeStoreSmokeM12s.qml": {"addTask": 1, "reloadFromDisk": 1},
     "TaskNativeSelfReportM12u.qml": {"addTask": 1, "reloadFromDisk": 1},
+    "TaskProductionSingletonSmokeR3p7.qml": {"addTask": 1},
 }
 fixture = (ROOT/"TaskNativeStoreSmokeM12s.qml").read_text()
 assert '//@ pragma DataDir $BASE/post-apollo-m12s-fixture' in fixture
@@ -183,6 +184,10 @@ assert '&& !ApolloHubTodoStore.guardedWriterEnabled' in auto_fixture
 assert 'M12U_RESULT|' in auto_fixture
 assert 'TaskNativeSelfReportM12u' not in (ROOT/"shell.qml").read_text()
 assert not re.search(r"\b(?:FileView|Process)\s*\{", auto_fixture)
+production_fixture = (ROOT/"TaskProductionSingletonSmokeR3p7.qml").read_text()
+assert "POST_APOLLO_R3P7_NATIVE_CI" in production_fixture
+assert "TaskProductionSingletonSmokeR3p7" not in (ROOT/"shell.qml").read_text()
+assert not re.search(r"\b(?:FileView|Process)\s*\{", production_fixture)
 expected_callers = dict(data["callers"])
 assert not (set(expected_callers) & set(disposable))
 expected_callers.update(disposable)

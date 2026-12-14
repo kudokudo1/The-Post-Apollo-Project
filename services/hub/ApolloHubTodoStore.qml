@@ -17,17 +17,27 @@ Scope {
     readonly property string storagePath:
         Quickshell.dataDir + "/apollo-hub-todo-v1.json"
 
-    // R3p.4b: one startup consumer selection. Both production settings are
-    // hard-disabled; no fixture bridge, process or activation setting is mounted.
-    // A future separately authorized deployment must supply a verified provider
-    // only after offline writer handoff, never hot-switch an in-flight FileView.
-    readonly property bool sqliteSelectedR3p4b: false
-    readonly property var sqliteProviderR3p4b: null
+    // R3p.7: one startup decision, never a hot switch. The FileView and
+    // every legacy mutation remain closed until a positive LEGACY result.
+    // SQLite selection is not activation or session approval.
+    readonly property string startupRouteR3p7: startupGate.route
+    readonly property bool legacyAllowedR3p7: startupGate.legacyAllowed
+    readonly property bool sqliteSelectedR3p4b: startupGate.productionSelected
+    readonly property var sqliteProviderR3p4b: sqliteSelectedR3p4b ? productionProvider : null
     readonly property var consumerStore: storageRoute.activeStore
+    Projects.TaskProductionStartupGate {
+        id: startupGate
+        dataDirectory: Quickshell.dataDir
+    }
+    Projects.TaskSharedNativeBridgeR3p4 {
+        id: productionProvider
+        productionSelected: todo.sqliteSelectedR3p4b
+        productionDataDirectory: Quickshell.dataDir
+    }
     Projects.TaskStorageRouteR3p4b {
         id: storageRoute
         sqliteSelected: todo.sqliteSelectedR3p4b
-        legacyStore: todo
+        legacyStore: todo.legacyAllowedR3p7 ? todo : null
         sqliteStore: todo.sqliteProviderR3p4b
     }
 
@@ -89,14 +99,14 @@ Scope {
     property string errorCode: ""
     property var document: TodoPolicy.emptyDocument()
     property var pendingDocument: null
-    readonly property var snapshot: sqliteSelectedR3p4b
-        ? consumerStore.snapshot : TodoPolicy.view(storageState, document, errorCode)
+    readonly property var snapshot: legacyAllowedR3p7
+        ? TodoPolicy.view(storageState, document, errorCode) : consumerStore.snapshot
 
     // Reuses todoFile; no new FileView, daemon, or real-data migration.
     // A caller receives a ticket on admission, never a durable-success bool.
     // This path remains inactive until separately authorized and tested.
     function submit(surface, method, payload) {
-        if (!ticketProducerEnabled || guardedWriterEnabled)
+        if (!ticketProducerEnabled || guardedWriterEnabled || !todo.legacyAllowedR3p7)
             return TicketProducer.refusal("M12Q_DISABLED_NO_WRITER");
         if (storageState !== "ready" && storageState !== "empty")
             return TicketProducer.refusal("STORAGE_NOT_READY");
@@ -160,7 +170,7 @@ Scope {
     }
 
     function acceptLoaded(raw) {
-        if (todo.sqliteSelectedR3p4b === true)
+        if (!todo.legacyAllowedR3p7)
             return;
         if (ticketProducerEnabled && storageState === "saving") {
             ticketReadback(raw);
@@ -184,7 +194,7 @@ Scope {
     }
 
     function reloadFromDisk() {
-        if (todo.sqliteSelectedR3p4b === true)
+        if (!todo.legacyAllowedR3p7)
             return false;
         if (storageState === "saving")
             return false;
@@ -199,7 +209,7 @@ Scope {
         // An unverified guarded-mode request may never use legacy FileView.
         if (guardedWriterEnabled)
             return false;
-        if (todo.sqliteSelectedR3p4b === true)
+        if (!todo.legacyAllowedR3p7)
             return false;
         if (storageState !== "ready" && storageState !== "empty")
             return false;
@@ -221,7 +231,7 @@ Scope {
 
     // Explicit local import through the same legacy writer gate.
     function importNoteTasks(batch) {
-        if (guardedWriterEnabled || ticketProducerEnabled ||
+        if (guardedWriterEnabled || ticketProducerEnabled || !todo.legacyAllowedR3p7 ||
             (storageState !== "ready" && storageState !== "empty"))
             return {ok:false,reason:"STORAGE_NOT_READY"};
         const result=TodoPolicy.importNoteTasks(document,batch,Date.now());
@@ -277,7 +287,7 @@ Scope {
 
     FileView {
         id: todoFile
-        path: todo.sqliteSelectedR3p4b ? "" : todo.storagePath
+        path: todo.legacyAllowedR3p7 ? todo.storagePath : ""
         watchChanges: false
         atomicWrites: true
         blockWrites: false
@@ -285,7 +295,7 @@ Scope {
 
         onLoaded: todo.acceptLoaded(todoFile.text())
         onLoadFailed: function(error) {
-            if (todo.sqliteSelectedR3p4b) return;
+            if (!todo.legacyAllowedR3p7) return;
             if (todo.ticketProducerEnabled && todo.pendingTicket) {
                 todo.ticketReview("FILE_RELOAD_FAILED");
                 return;
@@ -304,7 +314,7 @@ Scope {
             }
         }
         onSaved: {
-            if (todo.sqliteSelectedR3p4b) return;
+            if (!todo.legacyAllowedR3p7) return;
             // The real Quickshell callback is observed here, but the sender,
             // saved bytes and cross-process durability are NOT authenticated.
             // This changes no write, reload, callback ordering or ACK logic.
@@ -340,7 +350,7 @@ Scope {
             todo.errorCode = "";
         }
         onSaveFailed: function(error) {
-            if (todo.sqliteSelectedR3p4b) return;
+            if (!todo.legacyAllowedR3p7) return;
             // Do not leak the native error argument or treat callback as an
             // authenticated source-owner report.
             todo.nativeSaveEventM14a = "FILEVIEW_SAVE_FAILED";

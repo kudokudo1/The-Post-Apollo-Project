@@ -9,7 +9,7 @@ POLICY=(ROOT/"services/hub/ApolloHubTodoPolicy.js").read_text(encoding="utf-8")
 STORE=(ROOT/"services/hub/ApolloHubTodoStore.qml").read_text(encoding="utf-8")
 
 assert TASKS.count("TaskProjectsPane {") == 1
-assert 'visible: root.menuOpen && root.activeMode.id === "projects"' in TASKS
+assert 'visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "projects"' in TASKS
 assert "todoStore: ApolloHubTodoStore" in TASKS
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in TASKS
 assert "taskDetails.chooseTask(taskId)" in TASKS

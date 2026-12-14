@@ -38,11 +38,12 @@ function functionSource(name) {
     }
     throw Error("unbalanced QML method: "+name);
 }
-function mock(initialEnabled=false) {
+function mock(initialEnabled=false,legacyAllowed=true) {
     const writes=[],events=[];
     const s=vm.createContext({
         TodoPolicy:policy,TicketProducer:producer,
         ticketProducerEnabled:initialEnabled,guardedWriterEnabled:false,
+        legacyAllowedR3p7:legacyAllowed,
         storageState:"empty",errorCode:"",
         document:policy.emptyDocument(),pendingDocument:null,
         pendingTicket:null,ticketSequence:0,
@@ -70,6 +71,24 @@ test("compiled false gate blocks any actual submit and leaves storage untouched"
     assert.equal(s.pendingTicket,null);
     assert.equal(writes.length,0);
     assert.equal(events.length,0);
+});
+test("unselected legacy route refuses ticket, direct staging and load callbacks",()=>{
+    for(const route of ["CHECKING","BLOCKED","SQLITE"]){
+        // Even an explicitly enabled synthetic ticket producer must not
+        // bypass the new positive legacy startup decision.
+        const {s,writes,events}=mock(true,false);
+        const original=JSON.stringify(s.document);
+        const planned=policy.create(s.document,"Blocked "+route,1000);
+        assert.equal(admitted(s).admitted,false,route);
+        assert.equal(s.stage(planned),false,route);
+        s.acceptLoaded(JSON.stringify(planned.document));
+        assert.equal(JSON.stringify(s.document),original,route);
+        assert.equal(s.storageState,"empty",route);
+        assert.equal(s.pendingDocument,null);
+        assert.equal(s.pendingTicket,null);
+        assert.equal(writes.length,0);
+        assert.equal(events.length,0);
+    }
 });
 test("mock-only enabled admission reaches exactly one original stage/setText",()=>{
     const {s,writes,events}=mock(true);

@@ -5,10 +5,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 host = (root / "widgets/TasksW.qml").read_text()
 start = host.index("            TaskPlannerPane {")
-end = host.index("            // M9a SYNC Overview", start)
+end = host.index("\n            }", start) + len("\n            }")
 mount = host[start:end]
 assert host.count("TaskPlannerPane {") == 1
-assert 'visible: root.menuOpen && root.activeMode.id === "planner"' in mount
+assert 'visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "planner"' in mount
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in mount
 assert "onOpenTaskRequested: function(taskId)" in mount
 assert "root.selectMainMode(0);" in mount

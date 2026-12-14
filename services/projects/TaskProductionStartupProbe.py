@@ -31,8 +31,8 @@ def directory_chain(path,*,trusted=False):
     return True
 
 def select(data,uid,admin=ADMIN):
-    if type(uid) is not int or uid<=0:
-        raise ValueError("UNPRIVILEGED_USER_REQUIRED")
+    if type(uid) is not int or uid<0:
+        raise ValueError("INVALID_USER")
     if not data.is_absolute() or data==Path("/") or str(data).startswith("//") or ".." in data.parts:
         raise ValueError("INVALID_DATA_DIRECTORY")
     # A malformed activation path still counts as evidence of a transition;
@@ -45,6 +45,10 @@ def select(data,uid,admin=ADMIN):
     if data==Path("/"):raise ValueError("INVALID_DATA_DIRECTORY")
     data_exists=directory_chain(data)
     layout=absent_or_stat(data/"tasks-sqlite-v1") if data_exists else None
+    # Root may observe a clean legacy directory (including existing native
+    # CI fixtures), but is never permitted to select production SQLite.
+    if uid==0:
+        return "LEGACY" if activation is None and layout is None else "BLOCKED"
     if activation is not None:
         if not (stat.S_ISREG(activation.st_mode) and activation.st_uid==0
                 and not activation.st_mode&0o022 and activation.st_nlink==1):

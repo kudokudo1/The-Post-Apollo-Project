@@ -78,6 +78,10 @@ PanelWindow {
     readonly property string taskStoreState:
         ApolloHubTodoStore.snapshot
         ? ApolloHubTodoStore.snapshot.state : "loading"
+    readonly property var productionProvider: ApolloHubTodoStore.sqliteProviderR3p4b
+    readonly property bool storageReviewNeeded: !ApolloHubTodoStore.legacyAllowedR3p7
+        && (!productionProvider || !productionProvider.started || productionProvider.failed
+            || productionProvider.awaiting === 0)
     readonly property string notesStoreState: ApolloHubNotesStore.snapshot.state
     readonly property string feedStatus:
         activeMode.id === "notes" ? (notesStoreState === "ready" || notesStoreState === "empty" ? "LOCAL"
@@ -88,6 +92,8 @@ PanelWindow {
         : activeMode.id !== "tasks" && activeMode.id !== "today"
         && activeMode.id !== "projects"
         && activeMode.id !== "planner" ? "NO FEED"
+        : storageReviewNeeded ? (ApolloHubTodoStore.startupRouteR3p7 === "CHECKING" ? "READING"
+            : ApolloHubTodoStore.sqliteSelectedR3p4b ? "REVIEW" : "LOCKED")
         : taskStoreState === "ready" || taskStoreState === "empty" ? "LOCAL"
         : taskStoreState === "saving" ? "SAVING"
         : taskStoreState === "loading" ? "READING"
@@ -446,7 +452,7 @@ PanelWindow {
                     root.chassisLevel === "compact" ? 350
                     : root.chassisLevel === "expanded" ? 480 : 640,
                     mainModeContent.height * 0.55)
-                visible: root.menuOpen && root.activeMode.id === "tasks"
+                visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"
                 taskScrollbarEnabled: true
                 // First Escape exits the prompt; the next reaches tasksFrame
                 // and closes this window. Never discard the unsaved add draft.
@@ -468,7 +474,7 @@ PanelWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                visible: root.menuOpen && root.activeMode.id === "tasks"
+                visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"
                 todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
             }
@@ -490,7 +496,7 @@ PanelWindow {
             TaskTodayPane {
                 id: taskToday
                 anchors.fill: parent
-                visible: root.menuOpen && root.activeMode.id === "today"
+                visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "today"
                 todoSnapshot: ApolloHubTodoStore.snapshot
                 onOpenTaskRequested: function(taskId) {
                     root.selectMainMode(0);
@@ -503,10 +509,10 @@ PanelWindow {
             TaskProjectsPane {
                 id: taskProjects
                 anchors.fill: parent
-                visible: root.menuOpen && root.activeMode.id === "projects"
+                visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "projects"
                 todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
-                folderPersistentHost: ApolloHubTodoStore.sqliteSelectedR3p4b
+                folderPersistentHost: !ApolloHubTodoStore.legacyAllowedR3p7
                     ? ApolloHubTodoStore.consumerStore.folderStoreFor(selectedProjectId) : null
                 onOpenTaskRequested: function(taskId) {
                     root.selectMainMode(0);
@@ -519,13 +525,21 @@ PanelWindow {
             TaskPlannerPane {
                 id: taskPlanner
                 anchors.fill: parent
-                visible: root.menuOpen && root.activeMode.id === "planner"
+                visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "planner"
                 todoSnapshot: ApolloHubTodoStore.snapshot
                 todoStore: ApolloHubTodoStore.consumerStore
                 onOpenTaskRequested: function(taskId) {
                     root.selectMainMode(0);
                     taskDetails.chooseTask(taskId);
                 }
+            }
+
+            TaskProductionReviewPane {
+                anchors.fill: parent
+                visible: root.menuOpen && root.storageReviewNeeded
+                    && ["tasks","today","projects","planner"].includes(root.activeMode.id)
+                startupRoute: ApolloHubTodoStore.startupRouteR3p7
+                provider: root.productionProvider
             }
 
             // M9a SYNC Overview exposes local mapping and a navigation route

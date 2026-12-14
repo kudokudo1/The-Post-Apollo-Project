@@ -19,6 +19,7 @@ Item {
     property bool reasoningScopeActive:false
     property string engineSurface:""
     onEngineSurfaceChanged: voiceEngineGeneration++
+    readonly property var modelWorkspace:modelMenu
     property bool modelMenuVisible:true
     property bool generalSettingsVisible:true
     onModelMenuVisibleChanged: {

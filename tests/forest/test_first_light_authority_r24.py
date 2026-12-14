@@ -1,5 +1,8 @@
 """R24 exact dispatch and grant join; no workflow, acquisition or native invocation."""
 import os
+from pathlib import Path
+import subprocess
+import textwrap
 import time
 import unittest
 from unittest.mock import patch, Mock
@@ -38,6 +41,55 @@ class AuthorityTests(unittest.TestCase):
         for invalid in ("main", "b"*39, "B"*40, "b"*40+"/other", None):
             with self.assertRaises(ValueError):
                 a.reviewed_ref(invalid)
+
+    def test_actual_workflow_preflight_refuses_before_checkout(self):
+        workflow = (Path(__file__).resolve().parents[2] /
+                    ".github/workflows/forest-first-light-native.yml").read_text()
+        # Execute only the actual unprivileged validation step, not checkout
+        # or any later workflow step. No GitHub, network, sudo or provider.
+        step = workflow.split(
+            "- name: Validate original reviewed snapshot and operator disposition\n", 1)[1]
+        shell = textwrap.dedent(step.split("run: |\n", 1)[1].split(
+            "      - uses:", 1)[0])
+        sha = "b"*40
+        env = {
+            "PATH": "/usr/bin:/bin",
+            "GITHUB_REPOSITORY": a.REPOSITORY,
+            "PRIVATE_REPOSITORY": "false",
+            "GITHUB_ACTOR": a.OPERATOR,
+            "GITHUB_TRIGGERING_ACTOR": a.OPERATOR,
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_SHA": sha,
+            "REVIEWED_SHA": sha,
+            "GITHUB_REF": a.reviewed_ref(sha),
+            "DISPOSITION": a.DISPOSITION,
+        }
+        def check(**changes):
+            return subprocess.run(["/bin/bash", "-c", shell],
+                env=dict(env, **changes), capture_output=True, text=True,
+                timeout=5, check=False)
+        result = check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for changes, reason in (
+            ({"GITHUB_REPOSITORY":"foreign/repo"}, "REPOSITORY"),
+            ({"PRIVATE_REPOSITORY":"true"}, "REPOSITORY"),
+            ({"GITHUB_ACTOR":"foreign"}, "IDENTITY"),
+            ({"GITHUB_TRIGGERING_ACTOR":"foreign"}, "IDENTITY"),
+            ({"GITHUB_EVENT_NAME":"push"}, "ORIGINAL"),
+            ({"GITHUB_RUN_ATTEMPT":"2"}, "ORIGINAL"),
+            ({"REVIEWED_SHA":"c"*40}, "SHA"),
+            ({"GITHUB_SHA":"c"*40}, "SHA"),
+            ({"GITHUB_REF":"refs/heads/main"}, "REF"),
+            ({"GITHUB_REF":a.reviewed_ref("c"*40)}, "REF"),
+            ({"DISPOSITION":"fixture-secret"}, "DISPOSITION"),
+        ):
+            with self.subTest(reason=reason, changes=changes):
+                result = check(**changes)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout,
+                    "FIRST_LIGHT_DIAG FAIL R24_DISPATCH_"+reason+"\n")
+                self.assertEqual(result.stderr, "")
 
     def test_missing_independent_observer_refuses(self):
         with patch.object(a.spirit,"verify_restricted_root",None,create=True):

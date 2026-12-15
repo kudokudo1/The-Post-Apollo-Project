@@ -1,0 +1,15 @@
+name: GitW memory qualification arithmetic
+on:
+  pull_request:
+    paths:
+      - "scripts/gitw_memory_qualification.py"
+      - "tests/git/test_gitw_memory_qualification_contracts.py"
+      - ".github/workflows/gitw-memory-qualification.yml"
+permissions:
+  contents: read
+jobs:
+  arithmetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_gitw_memory_qualification_contracts.py

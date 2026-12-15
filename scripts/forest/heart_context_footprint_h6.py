@@ -197,6 +197,7 @@ def estimate(raw, *, contexts=None, baseline_context=None, kv_budget_mib=None):
             row["recovered_physical_memory_credit_bytes"] = 0
         if budget_bytes is not None:
             row["fits_hypothetical_kv_payload_budget"] = payload_bytes <= budget_bytes
+            row["fits_full_retention_fp16_payload_budget"] = full_retention(n) <= budget_bytes
         scenarios.append(row)
     result = {
         **base(),
@@ -219,6 +220,8 @@ def estimate(raw, *, contexts=None, baseline_context=None, kv_budget_mib=None):
         result["kv_payload_budget_bytes"] = budget_bytes
         result["max_tokens_within_hypothetical_kv_budget"] = (
             None if budget_bytes is None else _max_tokens(context, budget_bytes, payload))
+        result["max_tokens_within_full_retention_fp16_budget"] = (
+            None if budget_bytes is None else _max_tokens(context, budget_bytes, full_retention))
         result["runtime_context_changed"] = False
     return result
 

@@ -33,7 +33,8 @@ from first_light_result_r23 import (run_and_record, verify_result_fd,
     verify_local_result_fd, read_local_retired_payload, seal_local_result)
 from h14d_runtime_gate_r13 import (GatedOriginal, prepare_supervisor_parent,
     observe_prefix, OriginalWatchdog, retire_original, monitor_original)
-from h14d_resource_witness import prepare_retained_trial, preflight_outer, LOCAL_PROFILE
+from h14d_resource_witness import (prepare_retained_trial, preflight_outer,
+    LOCAL_PROFILE, DEVELOPMENT_PROFILE, LOCAL_PROFILES)
 from first_light_diagnostics_r25 import emit, reason
 from h14d_gated_isolation import (verify_gated_isolation,
     verify_immutable_inputs, observe_effective_device_policy)
@@ -64,6 +65,7 @@ class UnitOriginal:
 class LocalUnitOriginal(UnitOriginal):
     reviewed_sha: str = ""
     local_pin: LocalProviderPin | None = None
+    resource_profile: str = LOCAL_PROFILE
 
     def check_live(self):
         UnitOriginal.check_live(self)
@@ -77,7 +79,9 @@ class LocalUnitOriginal(UnitOriginal):
         return read_local_disposition(self.disposition_fd, token=self.token,
             reviewed_sha=self.reviewed_sha, local_pin=self.local_pin,
             uid=self.uid, gid=self.gid, coordinator_pid=self.coordinator_pid,
-            coordinator_pidfd=self.coordinator_pidfd)
+            coordinator_pidfd=self.coordinator_pidfd,
+            **({"resource_profile": DEVELOPMENT_PROFILE}
+               if self.resource_profile == DEVELOPMENT_PROFILE else {}))
 
 
 class LocalGrantPolicy:
@@ -85,8 +89,9 @@ class LocalGrantPolicy:
     def __init__(self, original, inp, device_profile):
         require(type(original) is GatedOriginal and os.geteuid() == 0
                 and original.phase == "SETUP_COMPLETE"
-                and original._resource_profile == LOCAL_PROFILE
-                and type(inp) is LocalUnitOriginal, "R40_LOCAL_GRANT_POLICY")
+                and type(inp) is LocalUnitOriginal
+                and original._resource_profile == inp.resource_profile
+                and inp.resource_profile in LOCAL_PROFILES, "R40_LOCAL_GRANT_POLICY")
         self.original, self.inp = original, inp
         self.runtime_fd = inp.runtime_fd
         self.device_profile = device_profile
@@ -152,12 +157,14 @@ def retain_original_handles(argv):
 
 
 @contextmanager
-def retain_local_original_handles(argv, *, reviewed_sha, local_pin):
+def retain_local_original_handles(argv, *, reviewed_sha, local_pin,
+                                  resource_profile=LOCAL_PROFILE):
     """Local-only coordinator handle intake, never a hosted disposition."""
     require(type(reviewed_sha) is str and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha)
-            and type(local_pin) is LocalProviderPin and len(argv) == 12,
+            and type(local_pin) is LocalProviderPin and len(argv) == 12
+            and resource_profile in LOCAL_PROFILES,
             "R40_LOCAL_AUTHORITY_HOLD")
-    with _retain_handles(argv, local=(reviewed_sha, local_pin)) as inp:
+    with _retain_handles(argv, local=(reviewed_sha, local_pin, resource_profile)) as inp:
         yield inp
 
 
@@ -208,7 +215,8 @@ def _retain_handles(argv, *, local=None):
             inp = UnitOriginal(token, uid, gid, pid, pidfd, *original)
         else:
             inp = LocalUnitOriginal(token, uid, gid, pid, pidfd, *original,
-                                    reviewed_sha=local[0], local_pin=local[1])
+                                    reviewed_sha=local[0], local_pin=local[1],
+                                    resource_profile=local[2])
             inp.check_live()
         for path, fd in ((RUNTIME, inp.runtime_fd), (MODELS, inp.models_fd),
                          (SOURCE, inp.source_fd), (ROOT_VIEW, inp.root_fd)):
@@ -254,7 +262,8 @@ def prepare_original(inp):
 def prepare_local_original(inp):
     """Full local original supervisor, only for the reviewed root coordinator."""
     require(type(inp) is LocalUnitOriginal and threading.active_count() == 1
-            and inp.disposition_fd is not None, "R40_LOCAL_AUTHORITY_HOLD")
+            and inp.disposition_fd is not None and inp.resource_profile in LOCAL_PROFILES,
+            "R40_LOCAL_AUTHORITY_HOLD")
     return _prepare_original(inp, local=True)
 
 
@@ -264,14 +273,16 @@ def _prepare_original(inp, *, local):
     supervisor_pid = os.getpid()
     root_identity = _identity(inp.root_fd)
     unit = ("forest-local-first-light-" if local else "forest-first-light-") + inp.token + ".service"
-    profile = {"profile": LOCAL_PROFILE} if local else {}
-    child_profile = {"resource_profile": LOCAL_PROFILE} if local else {}
+    profile = {"profile": inp.resource_profile} if local else {}
+    child_profile = {"resource_profile": inp.resource_profile} if local else {}
     def run(fd, deadline):
         if local:
             run_local_and_record(deadline_ns=deadline, control_fd=fd,
                 original_token=inp.token, local_pin=inp.local_pin)
         else:
             run_and_record(deadline_ns=deadline, control_fd=fd, original_token=inp.token)
+    if local and inp.resource_profile == DEVELOPMENT_PROFILE:
+        emit("DEVELOPMENT_PRESSURE_OBSERVE_ONLY")
     emit("RESOURCE_SETUP_BEGIN")
     with prepare_supervisor_parent(unit, **profile) as parent:
         emit("RESOURCE_PARENT_READY")
@@ -380,7 +391,7 @@ def finish_local_original(inp, child, trial, exchange, scratch_fd, audit):
             and child.inner is trial.inner, "R23_ORIGINAL_SCOPE")
     inp.check_live()
     result = read_local_retired_payload(exchange, trial, scratch_fd, audit,
-                                        local_pin=inp.local_pin)
+                                        local_pin=inp.local_pin, resource_profile=inp.resource_profile)
     inp.check_live()
     seal_local_result(inp.result_fd, result, local_pin=inp.local_pin)
     inp.check_live()

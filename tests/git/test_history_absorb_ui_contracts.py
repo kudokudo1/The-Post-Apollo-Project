@@ -137,8 +137,9 @@ require_regex(
 )
 require_regex(
     GITW,
-    r"GitHistoryView \{.*"
-    r"historyAbsorbService: historyAbsorbService",
+    r"readonly property var historyAbsorbServiceBackend: historyAbsorbService.*"
+    r"sourceComponent: GitHistoryView \{.*"
+    r"historyAbsorbService: gitHistoryViewLoader\.historyAbsorbServiceBackend",
     "GitW must pass Absorb into HISTORY",
 )
 

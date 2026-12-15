@@ -17,6 +17,7 @@ Scope {
     property var launchArgs: []
     property double sequence: 0
     readonly property bool busy: requestState !== null
+    readonly property bool workerPresent: workerLoader.item !== null
     property string lastOutcome: "NOT REQUESTED"
     property double launches: 0
     property double settlements: 0
@@ -45,7 +46,8 @@ Scope {
         const next = Policy.cancel(requestState,client,token,"CANCELLED");
         if (next === requestState) return false;
         requestState = next;
-        deadline.stop();
+        lastOutcome = "DRAINING";
+        // Keep the existing deadline as a bounded second stop request.
         if (workerLoader.item) workerLoader.item.stop();
         return true;
     }
@@ -100,10 +102,12 @@ Scope {
             owner.requestState = Policy.cancel(s,s.client,s.id,"TIMED_OUT");
             owner.lastOutcome = "DRAINING";
             if (workerLoader.item) workerLoader.item.stop();
-            else owner.finishWithoutWorker(s.id,"TIMED_OUT");
+            else owner.finishWithoutWorker(s.id,owner.requestState.cancel || "TIMED_OUT");
         }
     }
-    Loader {
+    Item {
+        visible: false
+        Loader {
         id: workerLoader
         active: false
         onLoaded: {
@@ -153,6 +157,7 @@ Scope {
                 }
                 id: parentToken
             }
+        }
         }
     }
 }

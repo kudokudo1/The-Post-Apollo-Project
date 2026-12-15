@@ -65,3 +65,44 @@ class DiagnosticTests(unittest.TestCase):
                 d.report_child_exit(d.child_exit(ValueError(code), payload=True))
         self.assertEqual(buf.getvalue().splitlines(),
                          ["FIRST_LIGHT_DIAG FAIL " + c for c in d._RESPONSE_CODES])
+
+    def test_primary_pressure_context_roundtrip_and_cleanup_separation(self):
+        from h14d_resource_witness import Hold, PressureChange
+        error = Hold("HOST_PRESSURE_CHANGED")
+        error.pressure_change = PressureChange("BETWEEN_READS",
+            "INCREASE_LT_1MS", "INCREASE_GE_100MS")
+        source, forwarded = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(source):
+            d.report_primary(error)
+            d.report_cleanup(Hold("R13_SCOPE_RETIREMENT_UNKNOWN"))
+        expected = ("FIRST_LIGHT_DIAG FAIL PRIMARY_HOST_PRESSURE_CHANGED\n"
+            "FIRST_LIGHT_DIAG FAIL PRESSURE_BETWEEN_READS_INCREASE_LT_1MS_INCREASE_GE_100MS\n"
+            "FIRST_LIGHT_DIAG FAIL CLEANUP_R13_SCOPE_RETIREMENT_UNKNOWN\n")
+        self.assertEqual(source.getvalue(), expected)
+        with contextlib.redirect_stderr(forwarded):
+            d.report_bytes((source.getvalue() +
+                "FIRST_LIGHT_DIAG FAIL PRESSURE_BETWEEN_READS_UNCHANGED_UNCHANGED\n"
+                "FIRST_LIGHT_DIAG FAIL PRESSURE_BETWEEN_READS_PRIVATE_UNCHANGED\n"
+                "FIRST_LIGHT_DIAG FAIL PRIMARY_/private\n").encode("ascii"))
+        self.assertEqual(forwarded.getvalue(), expected)
+        self.assertEqual(d.reason(ValueError("PRIMARY_HOST_PRESSURE_CHANGED")),
+                         "UNEXPECTED_REFUSAL")
+
+    def test_pressure_evidence_requires_exact_type_and_matching_reason(self):
+        from h14d_resource_witness import Hold, PressureChange
+        from types import SimpleNamespace
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            for exc, evidence in (
+                (Hold("HOST_PRESSURE_CHANGED"), SimpleNamespace(
+                    comparison="BETWEEN_READS", some="ROLLBACK", full="UNCHANGED")),
+                (Hold("HOST_PRESSURE_CHANGED"), PressureChange(
+                    "WITHIN_READ", "ROLLBACK", "UNCHANGED")),
+                (Hold("HOST_PRESSURE_CHANGED"), PressureChange(
+                    "BETWEEN_READS", "/private", "UNCHANGED")),
+                (ValueError("HOST_PRESSURE_CHANGED"), PressureChange(
+                    "BETWEEN_READS", "ROLLBACK", "UNCHANGED")),
+            ):
+                exc.pressure_change = evidence
+                d.report_pressure(exc)
+        self.assertEqual(buf.getvalue(), "")

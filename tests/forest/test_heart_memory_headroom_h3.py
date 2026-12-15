@@ -386,3 +386,58 @@ class HighChangeTests(unittest.TestCase):
             self.assertEqual(result["restoration_reference"]["original_high_to_restore"], "unlimited")
         with self.assertRaisesRegex(H.I5.CgroupRefusal, "INVALID_HIGH_CHANGE"):
             H.review_restore_high("/fixture", None)
+
+
+class DemandThresholdTests(unittest.TestCase):
+    def args(self, **changes):
+        args = dict(mount=(b"12", b"0:1"), identities=((1, 2),),
+                    expected_hard=4096*M, expected_high=1024*M,
+                    required_total_charge_bytes=1500*M+1,
+                    reserve_mib=4096, charge_margin_mib=128)
+        args.update(changes)
+        return args
+
+    def test_rounds_up_total_demand_and_preserves_exact_restore_target(self):
+        with patch.object(H, "observe", return_value={}) as observe:
+            change, result = H.review_high_demand("/fixture", **self.args())
+            self.assertEqual(change.target_high, 1629*M)
+            self.assertEqual(change.expected_high, 1024*M)
+            observe.assert_called_once_with("/fixture", pressure=True, high_change=change)
+            evidence = result["demand_threshold_reference"]
+            self.assertEqual(evidence["required_total_charge_bytes"], 1500*M+1)
+            self.assertEqual(evidence["derived_target_high_bytes"], 1629*M)
+            self.assertFalse(evidence["independent_demand_verified"])
+            self.assertFalse(evidence["controller_written"])
+            self.assertFalse(evidence["physical_resources_released"])
+            observe.reset_mock()
+            H.review_restore_high("/fixture", change)
+            inverse = observe.call_args.kwargs["high_change"]
+            self.assertEqual(inverse.expected_high, 1629*M)
+            self.assertEqual(inverse.target_high, 1024*M)
+
+    def test_no_fallback_for_unknown_excess_or_unchanged_demand(self):
+        cases = (
+            (dict(required_total_charge_bytes=None), "INVALID_TOTAL_CHARGE_DEMAND"),
+            (dict(required_total_charge_bytes=True), "INVALID_TOTAL_CHARGE_DEMAND"),
+            (dict(required_total_charge_bytes=0), "INVALID_TOTAL_CHARGE_DEMAND"),
+            (dict(charge_margin_mib=0), "INVALID_TOTAL_CHARGE_DEMAND"),
+            (dict(expected_hard="unlimited"), "INVALID_TOTAL_CHARGE_DEMAND"),
+            (dict(required_total_charge_bytes=4096*M), "HIGH_DEMAND_ABOVE_FIXED_HARD_CAP"),
+            (dict(required_total_charge_bytes=896*M), "HIGH_DEMAND_NO_CHANGE"),
+            (dict(expected_high="unlimited", required_total_charge_bytes=3968*M),
+             "HIGH_DEMAND_NO_CHANGE"),
+        )
+        with patch.object(H, "observe") as observe:
+            for changes, reason in cases:
+                with self.subTest(changes=changes):
+                    with self.assertRaisesRegex(H.I5.CgroupRefusal, reason):
+                        H.review_high_demand("/fixture", **self.args(**changes))
+            observe.assert_not_called()
+
+    def test_existing_review_refusal_propagates_without_retargeting(self):
+        with patch.object(H, "observe", side_effect=H.I5.CgroupRefusal(
+                "HIGH_CHANGE_STALE")) as observe:
+            with self.assertRaisesRegex(H.I5.CgroupRefusal, "HIGH_CHANGE_STALE"):
+                H.review_high_demand("/fixture", **self.args())
+            self.assertEqual(observe.call_count, 1)
+            self.assertEqual(observe.call_args.kwargs["high_change"].target_high, 1629*M)

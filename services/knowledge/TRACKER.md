@@ -1,6 +1,6 @@
 # Knowledge integration // milestone tracker
 
-Updated 2026-12-12. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 8/15 milestones native-accepted or complete (53.3% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
+Updated 2026-12-15. Status is evidence-based; completed means the stated milestone gate, not final acceptance of the whole system. 8/15 milestones native-accepted or complete (53.3% by count, not effort; historical K4c CI exception resolved at K4d.1). K3a/b are substeps of K3; K4a–e are counted separately. Update this file at milestone boundaries, with PR, CI, native evidence, remaining gaps and next action.
 
 | ID | State | Scope / completion gate | Evidence / next |
 |---|---|---|---|
@@ -12,8 +12,8 @@ Updated 2026-12-12. Status is evidence-based; completed means the stated milesto
 | K4b | COMPLETE (merged/CI) | Shared inert formatter; unchanged Notes limits/output, separate knowledge bound | [#3530](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3530), merge e839e992e2ec27bac8dc6a63b49ae462441c52ea; 3/3 workflows passed. No UI change. |
 | K4c | COMPLETE (native accepted; later CI green) | Mount selectable full-length formatted presentation, raw fallback, preserve geometry and diagnostics | [#3546](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3546), merged; native 6/6. Original CI 4/5; subsequent K4d.1 Soul contract green. Historical exception retained below. |
 | K4d | COMPLETE (K4d.1–4 native accepted) | Outline, navigation memory, bounded search and stable source references | K4d.1 [#3571](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3571) merged, CI 4/4, native 5/5; K4d.2 [#3583](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3583) and K4d.3 [#3588](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3588) merged, CI 5/5 each, combined native 6/6; K4d.4 [#3618](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3618) merged, CI 5/5, native 6/6; Projector repair accepted. Preserve full source, heading identity and query scope; no silent indexing. |
-| K4e | PLANNED | Verified local SVG resolution | No arbitrary files/network; validate asset safety, identity and bounds. |
-| K5 | PLANNED | Shared owner-mediated knowledge retrieval service | Audit Forest/Connections contracts; explicit request lifecycle, cancellation, stale responses, access/retention/learning separation; no always-on poll. |
+| K4e | IMPLEMENTED (merged/CI; native pending) | Verified local SVG resolution | [#3672](https://github.com/kudokudo1/The-Post-Apollo-Project/pull/3672) merged, CI 5/5; native SVG verification pending. Search styling #3690 merged, CI 4/4; native review pending. |
+| K5 | IN PROGRESS (K5a candidate) | Shared owner-mediated knowledge retrieval service | K5a exact reviewed identity/field acquisition candidate; K5b shared execution, K5c Projector migration, K5d Connections handoff. External release HOLD #3681. |
 | K6 | PLANNED | Tomograph observations | Coordinate owner, scalar state/history; measured resource evidence only. |
 | K7 | PLANNED | Notes references and lifecycle integration readiness | Coordinate Notes and Trash owners, no duplicate database; metadata/retention/recoverability contracts. No deletion by generic knowledge reader. |
 | K8 | PLANNED | Forest/Hospital authorized retrieval and Maple integration | Audit actual interfaces; Mycelial scope, Cedar protection, explicit learning/refinement and sharing gates; no automatic Syrup feeding. |
@@ -82,4 +82,4 @@ PR #3618 CI evidence: [snapshot](https://github.com/kudokudo1/The-Post-Apollo-Pr
 
 At every boundary: record IMPLEMENTATION, HOW TO USE, VERIFY, WATCH OUT FOR, CHECKLIST, NEXT, DECISIONS as applicable. Distinguish source readback, CI, native verification and operator acceptance. Recheck latest main, concurrent work, scope and canonical Syntagma instructions. Never infer Hospital registration or permission. Keep unfinished work visible.
 
-Next checkpoint: K4e verified local SVG assets. K4d complete; 8/15 major milestones accepted or complete. Documentation itself does not authorize additional integration or source mutation.
+Next checkpoint: K5a CI, K5b shared execution; K4e native verification remains outstanding. K4d complete; 8/15 major milestones accepted or complete. Documentation itself does not authorize additional integration or source mutation.

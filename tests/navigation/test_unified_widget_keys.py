@@ -31,9 +31,9 @@ def test_git_main_and_visible_lower_mode_keys_are_window_local():
     assert src.count("enabled: root.standardModeKeysAvailable") == 6
     assert src.count("enabled: root.topSubModeKeysAvailable") == 2
     assert "function cycleTopSubMode(direction)" in src
-    assert "gitChangesView.cycleSubMode(direction)" in src
-    assert "gitHistoryView.cycleSubMode(direction)" in src
-    assert "gitRepositoryView.cycleSubMode(direction)" in src
+    assert "gitChangesViewLoader.ensureLoaded().cycleSubMode(direction)" in src
+    assert "gitHistoryViewLoader.ensureLoaded().cycleSubMode(direction)" in src
+    assert "gitRepositoryViewLoader.ensureLoaded().cycleSubMode(direction)" in src
     assert "root.selectPrimaryMode(-1)" in src   # Shift+Up legacy
     assert "root.selectPrimaryMode(1)" in src    # Shift+Down legacy
     assert "context: Qt.WindowShortcut" in src

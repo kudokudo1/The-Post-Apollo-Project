@@ -154,6 +154,61 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot.acquire_catalog(self.manifest,self.destination,selected)
 
+
+    def test_owner_search_exact_scope(self):
+        snapshot.build(self.manifest, self.root, self.destination)
+        rev = self.manifest["collections"][0]["revision"]
+        selected = [(self.key, rev, self.record["blob"])]
+        other = b"Preserve SECRET excluded source\n"
+        self.manifest["collections"][0]["files"].append(
+            {"path":"OTHER.md","blob":snapshot.blob_id(other),"kind":"document",
+             "classification":"shared-rules-source"})
+        other_key = self.repo.name + "/OTHER.md"
+        (self.destination / other_key).write_bytes(other)
+        found = snapshot.acquire_search(self.manifest,self.destination,selected,"PRESERVE")
+        self.assertEqual(found["kind"],"knowledge-owner-search-v1")
+        self.assertEqual(found["verifiedDocuments"],1)
+        self.assertEqual(len(found["results"]),1)
+        self.assertEqual(found["results"][0]["id"],self.key)
+        self.assertEqual(found["results"][0]["blob"],self.record["blob"])
+        self.assertEqual(found["results"][0]["line"],3)
+        self.assertNotIn("SECRET",json.dumps(found))
+        self.assertEqual(snapshot.acquire_search(self.manifest,self.destination,selected,"SECRET")["results"],[])
+        self.assertEqual(snapshot.acquire_search(self.manifest,self.destination,selected,".*")["results"],[])
+        # Excluded bytes are not acquired, even if absent.
+        (self.destination / other_key).unlink()
+        self.assertEqual(snapshot.acquire_search(self.manifest,self.destination,selected,"Preserve")["verifiedDocuments"],1)
+        for query in ("", " ", "x"*121, "😀"*61, "x\n", "\ud800", None):
+            with self.assertRaises(ValueError):
+                snapshot.acquire_search(self.manifest,self.destination,selected,query)
+        for invalid in ([], selected+selected, [(self.key,rev,"0"*40)]):
+            with self.assertRaises(ValueError):
+                snapshot.acquire_search(self.manifest,self.destination,invalid,"Preserve")
+        (self.destination / self.key).write_text("changed")
+        with self.assertRaises(ValueError):
+            snapshot.acquire_search(self.manifest,self.destination,selected,"not present")
+
+    def test_owner_search_verifies_after_result_cap(self):
+        snapshot.build(self.manifest,self.root,self.destination)
+        rev = self.manifest["collections"][0]["revision"]
+        raw = b"match\n"*101
+        (self.destination/self.key).write_bytes(raw)
+        self.record["blob"] = snapshot.blob_id(raw)
+        other_key = self.repo.name+"/OTHER.md"
+        other = b"match later\n"
+        blob = snapshot.blob_id(other)
+        self.manifest["collections"][0]["files"].append(
+            {"path":"OTHER.md","blob":blob,"kind":"document","classification":"shared-rules-source"})
+        (self.destination/other_key).write_bytes(other)
+        selected = [(self.key,rev,self.record["blob"]),(other_key,rev,blob)]
+        found = snapshot.acquire_search(self.manifest,self.destination,selected,"match")
+        self.assertEqual(len(found["results"]),100)
+        self.assertTrue(found["truncated"])
+        self.assertEqual(found["verifiedDocuments"],2)
+        (self.destination/other_key).write_text("tampered")
+        with self.assertRaises(ValueError):
+            snapshot.acquire_search(self.manifest,self.destination,selected,"match")
+
     def test_traversal_refused_before_write(self):
         self.record["path"] = "../AGENTS.md"
         with self.assertRaises(ValueError):

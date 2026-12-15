@@ -183,3 +183,21 @@ preserves both outcomes and both maximum-token scenarios; a
 Existing P1 denials and deferrals are never promoted; callers without
 H6 inputs are unchanged. No context resize, actual demand estimate,
 memory release, native authorization or additional monitoring.
+
+## Retained outer audit pressure disposition
+
+R42 introduces an explicit LOCAL_CHERRY_CPU_DEVELOPMENT profile:
+valid host pressure is observational, not strict qualification. Use
+`retained_audit_reference(binding_result, profile, audit)` to import
+the complete H14-D retained-outer evaluation, preserving this label
+and its explicitly false pressure-qualified flag. Hosted and strict
+local audit shapes remain distinct; their labels are references, not
+authentication or independently verified pressure qualification.
+The adapter cross-checks the nested diagnostic against the outer
+sample count, baseline, sampled and kernel peaks, and CPU delta,
+and retains raw interval bounds and host availability minimum.
+The older nested-only intake still provides no pressure provenance.
+Neither path constructs a successful TrialReference, authenticates
+the Runtime original, establishes requirements, or permits inference.
+No fresh sample, policy change, or automatic reuse of development
+observations as strict campaign evidence.

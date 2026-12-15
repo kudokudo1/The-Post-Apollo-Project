@@ -209,6 +209,19 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot.acquire_search(self.manifest,self.destination,selected,"match")
 
+    def test_exact_reader_scope(self):
+        snapshot.build(self.manifest,self.root,self.destination)
+        rev = self.manifest["collections"][0]["revision"]
+        blob = self.record["blob"]
+        self.assertEqual(snapshot.read_exact(self.manifest,self.destination,"rules",self.key,rev,blob).encode(),self.raw)
+        for scope, key, revision, digest in [("soul",self.key,rev,blob),("rules","../secret",rev,blob),
+                ("rules",self.key,"0"*40,blob),("rules",self.key,rev,"0"*40)]:
+            with self.assertRaises(ValueError):
+                snapshot.read_exact(self.manifest,self.destination,scope,key,revision,digest)
+        (self.destination/self.key).write_text("changed")
+        with self.assertRaises(ValueError):
+            snapshot.read_exact(self.manifest,self.destination,"rules",self.key,rev,blob)
+
     def test_traversal_refused_before_write(self):
         self.record["path"] = "../AGENTS.md"
         with self.assertRaises(ValueError):

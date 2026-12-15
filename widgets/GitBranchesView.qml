@@ -23,6 +23,9 @@ Item {
     property string pendingFocusSha: ""
     property string editMode: "NAME"
     property string newBranchMode: "ABOVE"
+    property bool retirementRestoring: false
+    property bool retirementManagerVisited: false
+    onManagementModeChanged: if (managementMode !== "") retirementManagerVisited = true
     property string managementMode: ""
     property string managementMessage: ""
     property string managementArm: ""
@@ -97,6 +100,8 @@ Item {
     signal historyRequested(string branch)
 
     onSelectedBranchChanged: {
+        if (root.retirementRestoring)
+            return;
         root.managementMode = "";
         root.managementMessage = "";
         root.managementArm = "";
@@ -438,6 +443,89 @@ Item {
                       || "STACK SUBMISSION FAILED"
                     );
         }
+    }
+
+    // Initial retirement scope: ordinary browsing at the default graph position.
+    // Management sessions and graph custody remain live until separately qualified.
+    function retirementServicesIdle() {
+        const repo = root.gitService && root.gitService.repoRoot;
+        const workspace = root.branchWorkspaceService;
+        const planner = root.stackPlanner;
+        const executor = root.stackExecutor;
+        const submit = root.stackSubmitService;
+        return !!repo && !!workspace && !!root.branchStackStore
+            && !!planner && !!executor && !!submit
+            && workspace.repositoryPath === repo && planner.repositoryPath === repo
+            && executor.repositoryPath === repo && submit.repositoryPath === repo
+            && root.branchStackStore.repositoryKey === (root.gitService.repoRemoteSlug || repo)
+            && !workspace.refreshing && !workspace.actionBusy
+            && !planner.busy && !planner.startBranch && planner.plan.length === 0
+            && !executor.running && !executor.armed && !executor.pendingJournalId
+            && !executor.pendingSnapshotRequest && !executor.snapshotPhase
+            && executor.armedPlan.length === 0
+            && !submit.previewBusy && !submit.submitBusy && !submit.armed
+            && !submit.startBranch && submit.plan.length === 0 && submit.armedPlan.length === 0
+            && !submit.pendingJournalId && !submit.pendingSnapshotRequest && !submit.snapshotPhase;
+    }
+
+    function captureRetirementState() {
+        if (!root.retirementServicesIdle() || root.mapOperatorActive
+                || root.retirementManagerVisited || root.managementMode
+                || root.managementMessage || root.managementArm
+                || root.pendingFocusBranch || root.pendingFocusSha
+                || root.pendingRenameOld || root.pendingRenameNew || root.pendingDeleteBranch
+                || root.pendingCreateName || root.pendingCreateAnchor || root.pendingCreateMode
+                || root.pendingWorkspaceBranch || root.pendingWorkspaceAnchor || root.pendingWorkspacePath
+                || (root.keyboardHost && root.keyboardHost.activeTextEditor)
+                || root.mapCustodyController || branchMap.busy || branchMap.faulted
+                || branchMap.activeLease || branchMap.pendingLease || branchMap.pendingResult
+                || branchMap.searchQuery || branchMap.searchRequest || branchMap.lastMatch
+                || !branchMap.viewport || branchMap.viewport.readerBusy
+                || branchMap.viewport.bridgeFaulted
+                || branchMap.viewport.scrollPosition !== 0 || branchMap.viewport.laneOffset !== 0
+                || branchStripFlick.contentX !== 0 || branchStripFlick.moving)
+            return null;
+
+        const row = root.selectedBranch
+            ? root.branchWorkspaceService.branchForName(root.selectedBranch) : null;
+        if (root.selectedBranch && (!row || String(row.head || "") !== root.selectedSha))
+            return null;
+        if (!root.selectedBranch && root.selectedSha)
+            return null;
+
+        return {
+            version: 1,
+            repositoryPath: root.gitService.repoRoot,
+            repositoryKey: root.branchStackStore.repositoryKey,
+            selectedBranch: root.selectedBranch,
+            selectedSha: root.selectedSha
+        };
+    }
+
+    function restoreRetirementState(state) {
+        if (!state || state.version !== 1 || !root.retirementServicesIdle()
+                || state.repositoryPath !== root.gitService.repoRoot
+                || state.repositoryKey !== root.branchStackStore.repositoryKey
+                || typeof state.selectedBranch !== "string" || typeof state.selectedSha !== "string"
+                || root.managementMode || root.managementArm || root.retirementManagerVisited
+                || root.pendingFocusBranch || root.pendingFocusSha
+                || (root.keyboardHost && root.keyboardHost.activeTextEditor))
+            return false;
+        const row = state.selectedBranch
+            ? root.branchWorkspaceService.branchForName(state.selectedBranch) : null;
+        if (state.selectedBranch && (!row || String(row.head || "") !== state.selectedSha))
+            return false;
+        if (!state.selectedBranch && state.selectedSha)
+            return false;
+        // Restore presentation only, without clearing plans or disarming services.
+        root.retirementRestoring = true;
+        try {
+            root.selectedBranch = state.selectedBranch;
+            root.selectedSha = state.selectedSha;
+        } finally {
+            root.retirementRestoring = false;
+        }
+        return true;
     }
 
     function focusContext(branchName, sha) {
@@ -1717,6 +1805,7 @@ Item {
                 border.color: Colors.cyan
 
                 FullHistoryMap.GitMapControlHost {
+                    id: branchMap
                     custodyController: root.mapCustodyController
                     anchors {
                         top: parent.top

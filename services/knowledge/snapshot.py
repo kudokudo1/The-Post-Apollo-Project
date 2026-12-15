@@ -188,21 +188,11 @@ def read_asset(manifest, snapshot, scope, key, revision, blob):
             "bytes": len(raw), "width": width, "height": height,
             "base64": base64.b64encode(raw).decode("ascii")}
 
-def search_documents(manifest, snapshot, scope, query):
-    """Explicit literal line search; verify every scoped document before returning results."""
-    if scope not in ("rules", "soul") or not isinstance(query, str):
-        raise ValueError("Invalid search scope or query")
-    query = query.strip()
-    if not 1 <= len(query) <= 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
-        raise ValueError("Invalid search query")
-    records = [(k, v, r) for k, v, r in entries(manifest)
-               if r["kind"] == "document"
-               and (r["classification"] == "shared-rules-source") == (scope == "rules")]
-    if len(records) > 64:
-        raise ValueError("Search collection exceeds bound")
+def _search_verified(manifest, snapshot, identities, query):
+    """Shared literal matching engine; identities already validated by owner."""
     results, truncated = [], False
     needle = query.casefold()
-    for key, revision, record in records:
+    for key, revision, blob in identities:
         body = read_document(manifest, snapshot, key)
         for line, value in enumerate(body.split("\n"), 1):
             folded = value.casefold()
@@ -220,8 +210,43 @@ def search_documents(manifest, snapshot, scope, query):
             results.append({"id": key, "revision": revision, "line": line,
                             "excerpt": ("…" if start else "") + excerpt
                             + ("…" if start + 160 < len(value) else "")})
+    return results, truncated
+
+def search_documents(manifest, snapshot, scope, query):
+    """Explicit literal line search; verify every scoped document before returning results."""
+    if scope not in ("rules", "soul") or not isinstance(query, str):
+        raise ValueError("Invalid search scope or query")
+    query = query.strip()
+    if not 1 <= len(query) <= 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
+        raise ValueError("Invalid search query")
+    records = [(k, v, r) for k, v, r in entries(manifest)
+               if r["kind"] == "document"
+               and (r["classification"] == "shared-rules-source") == (scope == "rules")]
+    if len(records) > 64:
+        raise ValueError("Search collection exceeds bound")
+    results, truncated = _search_verified(manifest, snapshot,
+        [(key, revision, record["blob"]) for key, revision, record in records], query)
     return {"kind": "knowledge-search-v1", "scope": scope, "query": query,
             "results": results, "truncated": truncated, "verifiedDocuments": len(records)}
+
+
+def acquire_search(manifest, snapshot, selection, query):
+    """Internal owner-reviewed search. Excerpts require separate release consent."""
+    selected = reviewed_documents(manifest, selection)
+    if type(query) is not str or any(ord(c) < 32 or ord(c) == 127 for c in query):
+        raise ValueError("Invalid search query")
+    try:
+        units = len(query.encode("utf-16-le", errors="strict")) // 2
+    except UnicodeError as exc:
+        raise ValueError("Invalid search query") from exc
+    if not 1 <= units <= 120 or not query.strip():
+        raise ValueError("Invalid search query")
+    results, truncated = _search_verified(manifest, snapshot, selected, query.strip())
+    blobs = {key: blob for key, _, blob in selected}
+    for row in results:
+        row["blob"] = blobs[row["id"]]
+    return {"kind": "knowledge-owner-search-v1", "results": results,
+            "truncated": truncated, "verifiedDocuments": len(selected)}
 
 
 def reviewed_documents(manifest, selection):

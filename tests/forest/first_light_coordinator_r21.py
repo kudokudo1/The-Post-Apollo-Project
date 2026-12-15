@@ -436,11 +436,15 @@ def _invoke_original_unit(inputs):
     return _invoke_unit(inputs, unit, lambda: unit_argv(inputs))
 
 
-def invoke_local_unit(inputs, *, reviewed_sha, recipient_fd, coordinator_pidfd):
+def invoke_local_unit(inputs, *, reviewed_sha, recipient_fd, coordinator_pidfd,
+                      resource_profile=None):
     """Only the original local coordinator may launch and read this receipt."""
     from first_light_hosted_r15 import LocalUnitInputs, local_unit_argv
     from first_light_provider_r14 import LocalProviderPin
     from first_light_local_authority import verify_local_recipient
+    from h14d_resource_witness import LOCAL_PROFILE, DEVELOPMENT_PROFILE
+    require(resource_profile in (None, LOCAL_PROFILE, DEVELOPMENT_PROFILE), "R41_LOCAL_INPUT")
+    profile_options = {"resource_profile": DEVELOPMENT_PROFILE} if resource_profile == DEVELOPMENT_PROFILE else {}
     require(type(inputs) is LocalUnitInputs and os.getresuid() == (0,0,0)
             and inputs.coordinator_pid == os.getpid() and inputs.disposition_fd is not None,
             "R22_ORIGINAL_COORDINATOR")
@@ -448,10 +452,10 @@ def invoke_local_unit(inputs, *, reviewed_sha, recipient_fd, coordinator_pidfd):
     def current():
         verify_local_recipient(inputs.disposition_fd, token=inputs.token,
             reviewed_sha=reviewed_sha, local_pin=pin, uid=inputs.uid, gid=inputs.gid,
-            recipient_fd=recipient_fd, coordinator_pidfd=coordinator_pidfd)
+            recipient_fd=recipient_fd, coordinator_pidfd=coordinator_pidfd, **profile_options)
     current()
     unit = "forest-local-first-light-" + _token(inputs.token) + ".service"
-    terminal = _invoke_unit(inputs, unit, lambda: local_unit_argv(inputs, reviewed_sha=reviewed_sha),
+    terminal = _invoke_unit(inputs, unit, lambda: local_unit_argv(inputs, reviewed_sha=reviewed_sha, **profile_options),
                             local_pin=pin, current=current)
     current()
     return terminal

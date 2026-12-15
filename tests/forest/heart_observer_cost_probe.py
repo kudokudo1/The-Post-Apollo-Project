@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Explicit bounded read-only H14-D observer cost probe; no model launch."""
 import argparse
+import errno
 from contextlib import ExitStack
 import json
 import os
@@ -10,6 +11,51 @@ import h14d_resource_witness as witness
 
 I5 = witness.I5
 MAX_SAMPLES = 8
+
+# Only fixed reader/parser codes are exported. Never echo exception text,
+# scope paths or arbitrary OS filenames.
+_REFUSAL_CODES = frozenset((
+    "INVALID_CGROUP_SELECTION", "UNSUPPORTED_CGROUP_MOUNT",
+    "CGROUP_DEVICE_CHANGED", "CGROUP_SCOPE_CHANGED", "SCOPE_CHANGED",
+    "INVALID_SCOPE", "SCOPE_ALREADY_USED", "SCOPE_NOT_ACTIVE",
+    "OBSERVATION_LOST", "OBSERVATION_TOO_LARGE", "INVALID_COUNTER",
+    "INVALID_COUNTER_NAME", "INVALID_COUNTER_TABLE",
+    "INVALID_MEMORY_PRESSURE", "INVALID_MEMORY_EVENTS",
+    "EVENT_COUNTER_MISSING", "INVALID_CPU_COUNTER", "INVALID_CPU_QUOTA",
+    "INVALID_CPU_PERIOD", "CPUSET_UNAVAILABLE", "INVALID_CPUSET",
+    "CPUSET_TOO_LARGE", "HOST_MEMORY_UNKNOWN", "HOST_MEMORY_UNAVAILABLE",
+    "PRESSURE_UNKNOWN", "HOST_PRESSURE", "HOST_PRESSURE_CHANGED",
+    "HOST_PRESSURE_CHANGED_DURING_READ", "INVALID_PROBE_COUNT",
+))
+_COUNTER_NAMES = frozenset((
+    "memory.current", "memory.max", "memory.high", "memory.events",
+    "memory.peak", "memory.swap.current", "memory.swap.max",
+    "cpu.max", "cpu.stat", "cpuset.cpus.effective", "pids.current",
+    "pids.max", "cgroup.events", "/proc/pressure/memory",
+))
+
+
+def refusal_reference(exc, phase):
+    counter = None
+    if isinstance(exc, OSError):
+        reason = {
+            errno.ENOENT: "COUNTER_OR_SCOPE_MISSING",
+            errno.EACCES: "READ_ACCESS_DENIED",
+            errno.EPERM: "READ_ACCESS_DENIED",
+            errno.ENODEV: "DEVICE_UNAVAILABLE",
+            errno.EIO: "READ_IO_ERROR",
+        }.get(exc.errno, "OBSERVATION_IO_UNAVAILABLE")
+        if (phase == "SAMPLE" and type(exc.filename) is str
+                and exc.filename in _COUNTER_NAMES):
+            counter = exc.filename
+    elif (type(exc) in (witness.Hold, I5.CgroupRefusal, ValueError)
+            and len(exc.args) == 1 and type(exc.args[0]) is str
+            and exc.args[0] in _REFUSAL_CODES):
+        reason = exc.args[0]
+    else:
+        reason = "OBSERVATION_REASON_UNAVAILABLE"
+    return {"phase": phase, "reason": reason, "counter_reference": counter}
+
 
 
 def measure(path, *, samples=3):
@@ -26,6 +72,8 @@ def measure(path, *, samples=3):
     wall_start = time.monotonic_ns()
     cpu_start = time.process_time_ns()
     completed = 0
+    phase = "SCOPE_SETUP"
+    refusal = None
     try:
         mount = I5._mount()
         with ExitStack() as stack:
@@ -38,16 +86,20 @@ def measure(path, *, samples=3):
                 path, tuple(identities), leaf=True))
             if reader.mount != mount:
                 raise witness.Hold("SCOPE_CHANGED")
+            phase = "SAMPLE"
             for _ in range(samples):
                 reader.sample()
                 completed += 1
-    except (witness.Hold, I5.CgroupRefusal, OSError):
+            phase = "SCOPE_CLOSE"
+    except (witness.Hold, I5.CgroupRefusal, OSError) as exc:
         status = "OBSERVATION_HOLD"
+        refusal = refusal_reference(exc, phase)
     cpu_elapsed = time.process_time_ns() - cpu_start
     wall_elapsed = time.monotonic_ns() - wall_start
     cost = reader.observer_cost_reference() if reader is not None else None
     return {
         "status": status,
+        "refusal": refusal,
         "requested_samples": samples,
         "completed_samples": completed,
         "reader_cost": cost,
@@ -67,8 +119,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         report = measure(args.cgroup, samples=args.samples)
-    except (ValueError, OSError):
-        print(json.dumps({"status": "OBSERVATION_HOLD", "permission_granted": False}))
+    except (ValueError, OSError) as exc:
+        print(json.dumps({"status": "OBSERVATION_HOLD",
+                          "refusal": refusal_reference(exc, "INPUT"),
+                          "permission_granted": False}))
         return 1
     print(json.dumps(report, sort_keys=True))
     return 0 if report["status"] == "OBSERVED" else 1

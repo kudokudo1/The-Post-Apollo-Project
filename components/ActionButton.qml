@@ -69,6 +69,13 @@ Rectangle {
     // Optional molded face. Existing consumers retain their exact flat recipe.
     property var plasticMaterial: null
     readonly property bool plasticFace: plasticMaterial !== null
+    // Full socket clearance and four-pixel mechanical travel.
+    readonly property int plasticTravel: 4
+    readonly property int plasticSideInset: 3
+    readonly property int plasticFaceTop: pressed ? 2 + plasticTravel : 2
+    readonly property int plasticFaceHeight: Math.max(0, height - 7)
+    readonly property real artworkFaceWidth: plasticFace ? Math.max(0, width - 2 * plasticSideInset) : width
+    readonly property real artworkFaceHeight: plasticFace ? plasticFaceHeight : height
 
     // Red actions have their own filled-state recipe. Close × and specialized
     // controls may explicitly opt out; normal-face selectors stay separate.
@@ -390,11 +397,17 @@ Rectangle {
     Item {
         id: contentLayer
 
-        anchors.fill: parent
+        x: actionButton.plasticFace ? actionButton.plasticSideInset : 0
+        y: actionButton.plasticFace ? actionButton.plasticFaceTop : 0
+        width: actionButton.artworkFaceWidth
+        height: actionButton.artworkFaceHeight
+        clip: actionButton.plasticFace
         z: 1
 
         Loader {
+            parent: actionButton
             anchors.fill: parent
+            z: 0
             active: actionButton.plasticFace
             visible: active
             sourceComponent: Rectangle {
@@ -403,10 +416,10 @@ Rectangle {
                 border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                 border.width: 1
                 Rectangle {
-                    x: 3
-                    y: actionButton.pressed ? 5 : 2
-                    width: Math.max(0, parent.width - 6)
-                    height: Math.max(0, parent.height - 7)
+                    x: actionButton.plasticSideInset
+                    y: actionButton.plasticFaceTop
+                    width: actionButton.artworkFaceWidth
+                    height: actionButton.artworkFaceHeight
                     color: actionButton.selected || actionButton.hovered || actionButton.pressed
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
                     border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
@@ -427,11 +440,27 @@ Rectangle {
                 }
             }
         }
+        // Sample only the transparent artwork plane, not the molded socket.
+        // A narrow, offset dark contour suggests a cut into the plastic.
+        Loader {
+            anchors.fill: contentHost
+            active: actionButton.plasticFace
+            visible: active
+            sourceComponent: SafeDropShadow {
+                safeSource: contentHost
+                requestedVisible: actionButton.plasticFace
+                horizontalOffset: 0.8
+                verticalOffset: 1
+                radius: 1.5
+                samples: 5
+                color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
+                opacity: 0.95
+                transparentBorder: true
+            }
+        }
         Item {
             id: contentHost
             anchors.fill: parent
-            anchors.topMargin: actionButton.plasticFace ? (actionButton.pressed ? 1.5 : -1.5) : 0
-            anchors.bottomMargin: actionButton.plasticFace ? (actionButton.pressed ? -1.5 : 1.5) : 0
 
             opacity:
                 actionButton.available

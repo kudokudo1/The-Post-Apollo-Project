@@ -48,7 +48,15 @@ EVENT_KEYS = (b"low", b"high", b"max", b"oom", b"oom_kill", b"oom_group_kill")
 
 
 class Hold(ValueError):
-    """Fixed reason only."""
+    """Fixed reason; optional bounded local-pressure evidence on refusal."""
+
+
+@dataclass(frozen=True, slots=True)
+class PressureChange:
+    """Fixed categorical evidence, not workload attribution or raw counters."""
+    comparison: str
+    some: str
+    full: str
 
 
 def require(condition, reason):
@@ -231,12 +239,11 @@ class Reader:
         self._check()
         end = time.monotonic_ns()
         require(type(host_a) is int and type(host_b) is int, "HOST_MEMORY_UNKNOWN")
-        require(_pressure_matches(psi_a, psi_b, self.profile),
-                "HOST_PRESSURE_CHANGED_DURING_READ")
+        _require_pressure_match(psi_a, psi_b, self.profile, comparison="WITHIN_READ")
         if self.profile == LOCAL_PROFILE:
             if self._last_pressure is not None:
-                require(_pressure_matches(self._last_pressure, psi_a, self.profile),
-                        "HOST_PRESSURE_CHANGED")
+                _require_pressure_match(self._last_pressure, psi_a, self.profile,
+                                        comparison="BETWEEN_READS")
             self._last_pressure = psi_b
         return Sample(start, end, levels, min(host_a, host_b), psi_b,
                       peak, swap, swap_max, cpu, populated)
@@ -426,6 +433,37 @@ def _pressure_matches(first, second, profile):
     return tuple(p[3] for p in first) == tuple(p[3] for p in second)
 
 
+def _pressure_delta_category(first, second):
+    delta = second - first
+    if delta < 0:
+        return "ROLLBACK"
+    if delta == 0:
+        return "UNCHANGED"
+    if delta < 1000:
+        return "INCREASE_LT_1MS"
+    if delta < 100000:
+        return "INCREASE_1_TO_LT_100MS"
+    return "INCREASE_GE_100MS"
+
+
+def _require_pressure_match(first, second, profile, *, comparison):
+    # Preserve the existing exact predicate, original fixed reason and
+    # fail-closed Reader lifetime. Only valid local endpoint pairs that
+    # fail total continuity receive categorical evidence.
+    require(comparison in ("WITHIN_READ", "BETWEEN_READS", "PARENT_TO_SAMPLE"),
+            "PRESSURE_UNKNOWN")
+    if _pressure_matches(first, second, profile):
+        return
+    reason = ("HOST_PRESSURE_CHANGED_DURING_READ" if comparison == "WITHIN_READ"
+              else "HOST_PRESSURE_CHANGED")
+    error = Hold(reason)
+    if profile == LOCAL_PROFILE:
+        error.pressure_change = PressureChange(
+            comparison, _pressure_delta_category(first[0][3], second[0][3]),
+            _pressure_delta_category(first[1][3], second[1][3]))
+    raise error
+
+
 def _validate(sample, *, leaf, profile=HOSTED_PROFILE):
     require(type(sample) is Sample and _number(sample.start_ns)
             and _number(sample.end_ns)
@@ -513,8 +551,8 @@ def _scope_sample(parent, sample, selected, expected_leaf, *, profile=HOSTED_PRO
     require(child.current <= CAP and child.current <= sample.peak <= CAP
             and sample.swap == 0 and child.tasks <= TASK_CAP
             and child.events == (0,) * len(EVENT_KEYS), "LEAF_RESOURCE_EVENT")
-    require(_pressure_matches(parent.host_pressure, sample.host_pressure, profile),
-            "HOST_PRESSURE_CHANGED")
+    _require_pressure_match(parent.host_pressure, sample.host_pressure, profile,
+                            comparison="PARENT_TO_SAMPLE")
     # MemAvailable includes estimated reclaimable pages, which can already
     # be charged to the child. Do not subtract those charges from the host
     # floor. Ancestor charge-domain headroom is a separate calculation.

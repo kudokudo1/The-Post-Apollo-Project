@@ -643,10 +643,67 @@ class LocalHistoricalPressureTests(unittest.TestCase):
              patch.object(witness,"_level",return_value=self.ancestor), \
              patch.object(witness,"_host_pressure",side_effect=[before,after,changed,changed]):
             self.assertEqual(reader.sample().host_pressure,after)
-            with self.assertRaisesRegex(Hold,"HOST_PRESSURE_CHANGED"):
+            with self.assertRaisesRegex(Hold,"HOST_PRESSURE_CHANGED") as raised:
                 reader.sample()
+            self.assertEqual(raised.exception.pressure_change,
+                             witness.PressureChange("BETWEEN_READS","INCREASE_LT_1MS","UNCHANGED"))
             with self.assertRaisesRegex(Hold,"OBSERVATION_LOST"):
                 reader.sample()
+
+
+    def test_pressure_refusal_retains_fixed_reason_and_bounded_categories(self):
+        before = ((0,4,10,200000),(0,4,10,100000))
+        for comparison, reason in (("WITHIN_READ", "HOST_PRESSURE_CHANGED_DURING_READ"),
+                                   ("BETWEEN_READS", "HOST_PRESSURE_CHANGED"),
+                                   ("PARENT_TO_SAMPLE", "HOST_PRESSURE_CHANGED")):
+            for delta, category in ((-1,"ROLLBACK"), (1,"INCREASE_LT_1MS"),
+                                    (999,"INCREASE_LT_1MS"), (1000,"INCREASE_1_TO_LT_100MS"),
+                                    (99999,"INCREASE_1_TO_LT_100MS"),
+                                    (100000,"INCREASE_GE_100MS")):
+                for row in (0,1):
+                    after = list(before)
+                    after[row] = (*after[row][:3], after[row][3]+delta)
+                    with self.subTest(comparison=comparison,delta=delta,row=row):
+                        with self.assertRaises(Hold) as raised:
+                            witness._require_pressure_match(before,tuple(after),witness.LOCAL_PROFILE,
+                                                            comparison=comparison)
+                        error = raised.exception
+                        self.assertEqual(error.args,(reason,))
+                        expected = ("UNCHANGED",category) if row else (category,"UNCHANGED")
+                        self.assertEqual(error.pressure_change,
+                                         witness.PressureChange(comparison,*expected))
+                        self.assertNotIn(str(before[0][3]),str(error))
+
+    def test_local_pair_acceptance_and_hosted_failure_unchanged(self):
+        before=((0,4,10,10),(0,4,10,5))
+        after=((0,3,9,10),(0,3,9,5))
+        self.assertIsNone(witness._require_pressure_match(before,after,witness.LOCAL_PROFILE,
+                                                         comparison="BETWEEN_READS"))
+        with self.assertRaises(Hold) as raised:
+            witness._require_pressure_match(before,after,witness.HOSTED_PROFILE,
+                                            comparison="WITHIN_READ")
+        self.assertEqual(raised.exception.args,("HOST_PRESSURE_CHANGED_DURING_READ",))
+        self.assertFalse(hasattr(raised.exception,"pressure_change"))
+        for invalid, reason in ((((1,4,10,10),before[1]),"HOST_PRESSURE"),
+                                (((False,4,10,10),before[1]),"PRESSURE_UNKNOWN")):
+            with self.assertRaises(Hold) as raised:
+                witness._require_pressure_match(before,invalid,witness.LOCAL_PROFILE,
+                                                comparison="BETWEEN_READS")
+            self.assertEqual(raised.exception.args,(reason,))
+            self.assertFalse(hasattr(raised.exception,"pressure_change"))
+
+    def test_scope_sample_retains_parent_comparison_evidence(self):
+        before=((0,4,10,10),(0,4,10,5))
+        after=((0,3,9,11),(0,3,9,5))
+        p = replace(self.parent,host_pressure=before)
+        a = replace(self.active,host_pressure=before)
+        b = replace(self.outer_baseline(),host_pressure=before)
+        z = replace(self.final,host_pressure=after)
+        with self.assertRaises(Hold) as raised:
+            evaluate(p,(a,z),**self.args(b))
+        self.assertEqual(raised.exception.args,("HOST_PRESSURE_CHANGED",))
+        self.assertEqual(raised.exception.pressure_change,
+                         witness.PressureChange("PARENT_TO_SAMPLE","INCREASE_LT_1MS","UNCHANGED"))
 
 
 if __name__ == "__main__":

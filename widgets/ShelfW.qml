@@ -44,7 +44,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 10
         visible: root.menuOpen
-        fillColor: Colors.dark
+        fillColor: "#0B0410"
         borderColor: Colors.white
         glowColor: Colors.blue
         borderWidth: 1
@@ -64,8 +64,9 @@ PanelWindow {
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.
         // Only artwork reaches the perimeter; control hitboxes remain inset.
-        readonly property var shelfMaterial: Colors.forestPlastic("post-apollo-black")
+        readonly property var shelfMaterial: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})
         PlasticTopDeck {
+            id: topHousing
             objectName: "shelfTopHousing"
             parent: panel.contentItem
             x: 0
@@ -81,6 +82,7 @@ PanelWindow {
             z: -1
         }
         PlasticTopDeck {
+            id: bottomHousing
             objectName: "shelfBottomHousing"
             parent: panel.contentItem
             x: 0
@@ -95,9 +97,33 @@ PanelWindow {
             visible: root.menuOpen && !!panel.managedBodyHost
             z: -1
         }
+        // Bevels belong only to the two physical screen/housing junctions.
+        Rectangle {
+            parent: panel.contentItem
+            x: 0; y: Math.max(0, topHousing.height - 4)
+            width: parent.width; height: 4
+            color: panel.shelfMaterial.recess
+            visible: topHousing.visible
+            z: -1
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: panel.shelfMaterial.highlight }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Colors.blue; opacity: 0.65 }
+        }
+        Rectangle {
+            parent: panel.contentItem
+            x: 0; y: bottomHousing.y
+            width: parent.width; height: 4
+            color: panel.shelfMaterial.recess
+            visible: bottomHousing.visible
+            z: -1
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Colors.blue; opacity: 0.65 }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: panel.shelfMaterial.highlight }
+        }
         managedBodyItem: shelfBody
         ShelfExplorerLayout {
             id: shelfBody
+            material: panel.shelfMaterial
+            screenColor: panel.fillColor
+            outerBottomInset: panel.managedBodyHost ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12
             parent: panel.managedBodyHost
             anchors.fill: parent
             visible: root.menuOpen && !!panel.managedBodyHost

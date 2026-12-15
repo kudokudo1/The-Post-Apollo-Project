@@ -17,7 +17,9 @@ Item {
     readonly property int toolSize: narrowLayout ? 24 : compactLayout ? 26 : 30
     readonly property int toolHeight: compactLayout ? 24 : 28
     readonly property int paneInset: compactLayout ? 4 : 6
-    readonly property var material: Colors.forestPlastic("post-apollo-black")
+    property var material: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})
+    property color screenColor: "#0B0410"
+    property int outerBottomInset: 12
     readonly property int deckInset: compactLayout ? 4 : 6
     // Report actual allocated rail heights to the outer, edge-to-edge housing.
     readonly property real topDeckHeight: navigationDeck.y + navigationDeck.height
@@ -56,6 +58,80 @@ Item {
         available: false
         Accessible.name: label
     }
+    // Actual shared CRT hardware key; scale its fixed 84x62 face uniformly.
+    // The layout wrapper permits a wider engraved tab without stretching the key.
+    component HardwareKey: Item {
+        id: key
+        property string label: ""
+        property string accessibleLabel: label
+        property color accentColor: Colors.cyan
+        property bool available: false
+        property bool selected: false
+        property bool wide: false
+        signal triggered()
+        readonly property real keyScale: root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54
+        implicitWidth: Math.ceil(84 * keyScale)
+        implicitHeight: Math.ceil(62 * keyScale)
+        Layout.preferredWidth: implicitWidth
+        Layout.minimumWidth: implicitWidth
+        Layout.maximumWidth: wide ? Infinity : implicitWidth
+        Layout.preferredHeight: implicitHeight
+        Layout.minimumHeight: implicitHeight
+        Layout.maximumHeight: implicitHeight
+        DeckButton {
+            anchors.centerIn: parent
+            uiScale: key.keyScale
+            width: implicitWidth
+            height: implicitHeight
+            available: key.available
+            opacity: key.available ? 1 : 0.78
+            accessibleLabel: key.accessibleLabel
+            plastic: key.selected ? "#59405F" : root.material.base
+            plasticEdge: key.selected ? Colors.magenta : root.material.edge
+            plasticHighlight: root.material.highlight
+            artwork: [
+                GohuText {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
+                    text: key.label
+                    color: root.material.recess
+                    font.pixelSize: key.wide ? 11 : 29
+                },
+                GohuText {
+                    anchors.centerIn: parent
+                    text: key.label
+                    color: key.selected ? Colors.yellow : key.accentColor
+                    opacity: key.available ? 0.94 : 0.68
+                    font.pixelSize: key.wide ? 11 : 29
+                }
+            ]
+            onTriggered: key.triggered()
+        }
+    }
+    component EngravedStatus: Item {
+        property string text: ""
+        property int alignment: Text.AlignRight
+        implicitHeight: 15
+        Layout.minimumWidth: 0
+        GohuText {
+            anchors.fill: parent
+            anchors.topMargin: 1
+            text: parent.text
+            color: root.material.highlight
+            opacity: 0.70
+            font.pixelSize: 10
+            horizontalAlignment: parent.alignment
+            elide: Text.ElideRight
+        }
+        GohuText {
+            anchors.fill: parent
+            text: parent.text
+            color: root.material.recess
+            font.pixelSize: 10
+            horizontalAlignment: parent.alignment
+            elide: Text.ElideRight
+        }
+    }
     component Heading: GohuText {
         color: Colors.magenta
         font.pixelSize: 12
@@ -79,29 +155,44 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: root.compactLayout ? 3 : 5
-                    Tool { label: "←"; accentColor: Colors.red; Accessible.name: "Back (not connected)" }
-                    Tool { label: "→"; accentColor: Colors.green; Accessible.name: "Forward (not connected)" }
-                    Tool { label: "↑"; accentColor: Colors.yellow; Accessible.name: "Parent (not connected)" }
-                    // Shared recessed prompt/search surface, read-only for this fixture.
-                    PromptComposerField {
+                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back (not connected)" }
+                    HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward (not connected)" }
+                    HardwareKey { label: "↑"; accentColor: Colors.yellow; accessibleLabel: "Parent (not connected)" }
+                    // Passive single-line address display. Search donor is not yet confirmed.
+                    Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: root.toolHeight
+                        Layout.preferredHeight: Math.ceil(62 * (root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54))
                         Layout.minimumWidth: 0
-                        promptSurfaceColor: root.material.base
-                        promptRecessColor: root.material.recess
-                        recessedDisplay: true
-                        leftInset: 7
-                        rightInset: 7
-                        verticalInset: 4
-                        viewport.fontPixelSize: 11
-                        editor.wrapMode: TextEdit.NoWrap
-                        editor.verticalAlignment: TextEdit.AlignVCenter
-                        enabled: false
-                        editor.readOnly: true
-                        text: "HOME / Documents /"
-                        accessibleName: "Preview directory path"
+                        color: root.screenColor
+                        border.color: root.material.edge
+                        border.width: 1
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 1
+                            height: 2
+                            color: root.material.recess
+                        }
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 1
+                            height: 1
+                            color: root.material.highlight
+                        }
+                        GohuText {
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            text: "HOME / Documents /"
+                            color: Colors.magenta
+                            font.pixelSize: 11
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
                     }
-                    Tool { label: "\uf002"; accentColor: Colors.cyan; Accessible.name: "Search (not connected)" }
+                    HardwareKey { label: "\uf002"; accentColor: Colors.cyan; accessibleLabel: "Search (not connected)" }
                 }
 
                 // Compact mode exposes every pane without squeezing three columns.
@@ -111,20 +202,17 @@ Item {
                     spacing: 4
                     Repeater {
                         model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
-                        delegate: Tool {
+                        delegate: HardwareKey {
                             required property var modelData
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Layout.maximumWidth: Infinity
-                            Layout.preferredWidth: 1
                             label: modelData.label
-                            labelPixelSize: 10
+                            wide: true
                             accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
                             available: true
                             selected: root.compactPane === modelData.key
-                            onLeftClicked: root.compactPane = modelData.key
+                            onTriggered: root.compactPane = modelData.key
                         }
                     }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 }
             }
         }
@@ -145,7 +233,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.cyan
                 borderWidth: 1
-                fillColor: Colors.dark
+                fillColor: root.screenColor
                 inset: root.paneInset
                 clipContent: true
                 ColumnLayout {
@@ -196,7 +284,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.blue
                 borderWidth: 1
-                fillColor: Colors.dark
+                fillColor: root.screenColor
                 inset: root.paneInset
                 clipContent: true
 
@@ -208,7 +296,7 @@ Item {
                         spacing: 4
                         Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "DOCUMENTS //" }
                         Tool {
-                            idleFillColor: Colors.dark
+                            idleFillColor: root.screenColor
                             label: "\uf03a"; accentColor: Colors.yellow
                             available: true
                             selected: !root.gridMode
@@ -216,7 +304,7 @@ Item {
                             onLeftClicked: root.gridMode = false
                         }
                         Tool {
-                            idleFillColor: Colors.dark
+                            idleFillColor: root.screenColor
                             label: "\uf00a"; accentColor: Colors.cyan
                             available: true
                             selected: root.gridMode
@@ -246,7 +334,7 @@ Item {
                             height: files.cellHeight - 3
                             normalFace: true
                             accentColor: modelData.tone
-                            idleFillColor: Colors.dark
+                            idleFillColor: root.screenColor
                             selected: root.selectedIndex === index
                             contentGlowEnabled: false
                             softGlowEnabled: false
@@ -292,7 +380,7 @@ Item {
                 Layout.minimumHeight: 0
                 borderColor: Colors.magenta
                 borderWidth: 1
-                fillColor: Colors.dark
+                fillColor: root.screenColor
                 inset: root.paneInset
                 clipContent: true
                 Flickable {
@@ -347,40 +435,39 @@ Item {
         Item {
             id: actionDeck
             Layout.fillWidth: true
-            Layout.preferredHeight: actionColumn.implicitHeight + 2 * root.deckInset
+            Layout.preferredHeight: actionColumn.implicitHeight + 2 * root.deckInset + root.outerBottomInset
             ColumnLayout {
                 id: actionColumn
-                anchors.fill: parent
-                anchors.margins: root.deckInset
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: root.deckInset
+                anchors.rightMargin: root.deckInset
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: root.outerBottomInset / 2
+                height: implicitHeight
                 spacing: 3
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Tool { label: "+"; accentColor: Colors.green; Accessible.name: "Create (not connected)" }
-                    Tool { label: "\uf0c5"; accentColor: Colors.cyan; Accessible.name: "Copy (not connected)" }
-                    Tool { label: "\uf0c4"; accentColor: Colors.yellow; Accessible.name: "Cut (not connected)" }
-                    Tool { label: "\uf0ea"; accentColor: Colors.green; Accessible.name: "Paste (not connected)" }
-                    Tool { label: "\uf040"; accentColor: Colors.yellow; Accessible.name: "Rename (not connected)" }
-                    GohuText {
+                    HardwareKey { label: "+"; accentColor: Colors.green; accessibleLabel: "Create (not connected)" }
+                    HardwareKey { label: "\uf0c5"; accentColor: Colors.cyan; accessibleLabel: "Copy (not connected)" }
+                    HardwareKey { label: "\uf0c4"; accentColor: Colors.yellow; accessibleLabel: "Cut (not connected)" }
+                    HardwareKey { label: "\uf0ea"; accentColor: Colors.green; accessibleLabel: "Paste (not connected)" }
+                    HardwareKey { label: "\uf040"; accentColor: Colors.yellow; accessibleLabel: "Rename (not connected)" }
+                    EngravedStatus {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         visible: !root.narrowLayout
                         text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
-                        color: Colors.yellow
-                        font.pixelSize: 10
-                        horizontalAlignment: Text.AlignRight
-                        elide: Text.ElideRight
                     }
-                    Tool { label: "\uf1f8"; accentColor: Colors.red; Accessible.name: "Trash (not connected)" }
+                    HardwareKey { label: "\uf1f8"; accentColor: Colors.red; accessibleLabel: "Trash (not connected)" }
                     Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 }
-                GohuText {
+                EngravedStatus {
                     visible: root.narrowLayout
                     Layout.fillWidth: true
                     text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
-                    color: Colors.yellow
-                    font.pixelSize: 10
-                    elide: Text.ElideRight
+                    alignment: Text.AlignLeft
                 }
             }
         }

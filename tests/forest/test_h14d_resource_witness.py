@@ -157,6 +157,35 @@ class ResourceWitnessTests(unittest.TestCase):
         self.assertFalse(r["measurement_coverage_complete"])
         self.assertEqual(r["safe_actions"], [])
 
+    def test_retained_calibration_observation(self):
+        baseline = self.outer_baseline()
+        result = self.outer_check(baseline)
+        c = result["calibration_observation"]
+        self.assertEqual(c["baseline_charge_bytes"], 4*1024**2)
+        self.assertEqual(c["sampled_peak_charge_bytes"], 16*1024**2)
+        self.assertEqual(c["sampled_incremental_charge_bytes"], 12*1024**2)
+        self.assertEqual(c["kernel_peak_minus_baseline_charge_bytes"], 28*1024**2)
+        self.assertTrue(c["kernel_peak_advanced"])
+        self.assertEqual(c["cpu_usage_usec_delta"], 190)
+        self.assertEqual(c["cpu_counter_interval_min_ns"], 350)
+        self.assertEqual(c["cpu_counter_interval_max_ns"], 490)
+        self.assertEqual(c["average_cpu_millicores_lower"], 190000000//490)
+        self.assertEqual(c["average_cpu_millicores_upper"], (190000000+349)//350)
+        self.assertEqual(c["max_active_sample_gap_ns"], 100)
+        self.assertEqual(c["max_sample_duration_ns"], 100)
+        self.assertEqual(c["first_active_start_after_baseline_ns"], 150)
+        for key in ("model_only_measurement", "measurement_coverage_complete",
+                    "requirements_established", "source_authenticated", "permission_granted"):
+            self.assertIs(c[key], False)
+        self.assertNotIn("calibration_observation", self.check())
+
+    def test_retained_calibration_does_not_count_inherited_peak_as_new(self):
+        baseline = replace(self.outer_baseline(), peak=self.active.peak)
+        c = self.outer_check(baseline)["calibration_observation"]
+        self.assertFalse(c["kernel_peak_advanced"])
+        self.assertIsNone(c["kernel_peak_minus_baseline_charge_bytes"])
+        self.assertEqual(c["sampled_incremental_charge_bytes"], 12*1024**2)
+
     def test_scope_selection_no_fallback(self):
         baseline = self.outer_baseline()
         self.assertEqual(self.check()["accounting_scope"], "DIRECT")

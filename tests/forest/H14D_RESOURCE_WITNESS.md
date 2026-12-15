@@ -247,3 +247,21 @@ raw counters, provider identity or new native authority. Runtime owns
 any fixed-code serialization/allowlisting and must preserve this evidence
 before failure cleanup; not yet wired to public diagnostic output. No
 recovery of lost evidence, policy relaxation or repeat of spent original.
+
+
+### Retained resource calibration observations
+
+A successful retained-outer evaluate now includes a calibration_observation
+projection of the already validated baseline and active/final samples.
+No additional reads, timers or provider calls. Direct scope is unchanged.
+Sampled charge increment is peak sampled current minus baseline current;
+only an advanced kernel lifetime peak can supply a new high-water reference.
+CPU usage delta is divided by conservative counter-read interval bounds
+using sample start/end timestamps, not a guessed instantaneous CPU rate.
+Sample gaps and read durations remain explicit. Values describe the entire
+retained outer cgroup, not model weights or observer-only overhead.
+No complete I3 campaign, authenticated producer, terminal proof, VRAM
+measurement or physical requirement is inferred. Runtime must retain the
+original completed audit and independently bind the exact I3 profile and
+terminal result before using these observations for calibration. Failed
+witnesses still refuse; no change to policy or original deadlines.

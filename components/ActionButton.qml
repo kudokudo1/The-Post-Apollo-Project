@@ -440,17 +440,36 @@ Rectangle {
                 }
             }
         }
-        // Sample only the transparent artwork plane, not the molded socket.
-        // A narrow, offset dark contour suggests a cut into the plastic.
+        // Incised artwork: reverse the lighting of the raised keycap.
+        // The upper/left cut wall is shadowed; the lower/right lip catches light.
+        // Both effects sample only artwork, and remain clipped to the moving face.
         Loader {
             anchors.fill: contentHost
             active: actionButton.plasticFace
             visible: active
             sourceComponent: SafeDropShadow {
+                objectName: "moldedIconLowerLip"
                 safeSource: contentHost
                 requestedVisible: actionButton.plasticFace
-                horizontalOffset: 0.8
-                verticalOffset: 1
+                horizontalOffset: 0.55
+                verticalOffset: 0.8
+                radius: 1
+                samples: 3
+                color: actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
+                opacity: 0.48
+                transparentBorder: true
+            }
+        }
+        Loader {
+            anchors.fill: contentHost
+            active: actionButton.plasticFace
+            visible: active
+            sourceComponent: SafeDropShadow {
+                objectName: "moldedIconUpperCut"
+                safeSource: contentHost
+                requestedVisible: actionButton.plasticFace
+                horizontalOffset: -0.8
+                verticalOffset: -1
                 radius: 1.5
                 samples: 5
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"

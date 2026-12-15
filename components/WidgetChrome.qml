@@ -168,7 +168,7 @@ Item {
             x: root.inset
             y: root.headerTop
             width: Math.max(0, root.width - 2 * root.inset)
-            height: 34
+            height: root.headerPlasticMaterial ? 42 : 34
             spacing: root.headerGap
             Loader {
                 id: identitySlot
@@ -212,7 +212,8 @@ Item {
                 plasticMaterial: root.headerPlasticMaterial
                 objectName: "managedHeaderSoul"
                 visible: root.contextualControlsFit
-                width: 32
+                width: root.headerPlasticMaterial ? 42 : 32
+                height: root.headerPlasticMaterial ? 40 : width
                 contextId: root.widgetName
                 available: root.contextActive
                 informationEnabled: !root.tesseractOpen && !root.prismOpen
@@ -222,8 +223,8 @@ Item {
                 plasticMaterial: root.headerPlasticMaterial
                 objectName: "managedHeaderPrism"
                 visible: root.contextualControlsFit
-                width: 34
-                height: 32
+                width: root.headerPlasticMaterial ? 42 : 34
+                height: root.headerPlasticMaterial ? 40 : 32
                 available: root.contextActive
                 selected: root.prismOpen
                 onLeftClicked: {
@@ -275,6 +276,8 @@ Item {
                 washSafePerimeter: root.washSafePerimeter
                 id: reload
                 plasticMaterial: root.headerPlasticMaterial
+                width: root.headerPlasticMaterial ? 42 : implicitWidth
+                height: root.headerPlasticMaterial ? 40 : implicitHeight
                 objectName: "managedHeaderReload"
                 semanticColor: root.reloadColor
                 unavailableOpacity: root.reloadUnavailableOpacity
@@ -302,6 +305,8 @@ Item {
             ResizeCubeButton {
                 id: cube
                 plasticMaterial: root.headerPlasticMaterial
+                width: root.headerPlasticMaterial ? 42 : implicitWidth
+                height: root.headerPlasticMaterial ? 40 : width * 16 / 17
                 parent: root.statusHeaderOrder ? statusCubeHost
                     : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost)
                 objectName: "managedHeaderCube"
@@ -319,6 +324,8 @@ Item {
                 washSafePerimeter: root.washSafePerimeter
                 id: close
                 plasticMaterial: root.headerPlasticMaterial
+                width: root.headerPlasticMaterial ? 42 : implicitWidth
+                height: root.headerPlasticMaterial ? 40 : width * 16 / 17
                 objectName: "managedHeaderClose"
                 Accessible.name: root.closeAccessibleName
                 available: root.contextActive

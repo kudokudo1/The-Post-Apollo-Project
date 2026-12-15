@@ -753,8 +753,20 @@ def monitor_original(child, trial, parent_sample, baseline, first, *, selected,
                           scope="RETAINED_OUTER", baseline=baseline, profile=profile)
         require(child.watchdog.finish() == 0, "R13_WATCHDOG_FIRED")
         return result
-    except BaseException:
-        # Do not convert failure or cancellation into successful inference.
-        # The retained original scope is never silently substituted.
-        retire_original(child, trial)
+    except BaseException as exc:
+        # Publish fixed primary evidence before retirement can mask it.
+        # Cleanup remains mandatory even if reporting unexpectedly fails.
+        diagnostic = getattr(child, "hosted_diagnostic", False) is True
+        try:
+            if diagnostic:
+                from first_light_diagnostics_r25 import report_primary
+                report_primary(exc)
+        finally:
+            try:
+                retire_original(child, trial)
+            except BaseException as cleanup:
+                if diagnostic:
+                    from first_light_diagnostics_r25 import report_cleanup
+                    report_cleanup(cleanup)
+                raise
         raise

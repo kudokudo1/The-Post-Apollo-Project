@@ -431,7 +431,7 @@ Rectangle {
             id: contentHost
             anchors.fill: parent
             anchors.topMargin: actionButton.plasticFace ? (actionButton.pressed ? 1.5 : -1.5) : 0
-            anchors.bottomMargin: -anchors.topMargin
+            anchors.bottomMargin: actionButton.plasticFace ? (actionButton.pressed ? -1.5 : 1.5) : 0
 
             opacity:
                 actionButton.available

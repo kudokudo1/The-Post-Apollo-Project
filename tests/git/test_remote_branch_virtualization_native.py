@@ -125,7 +125,7 @@ ShellRoot {
 }
 """
 # QML ids start lowercase; substitute the fixture's local palette only.
-scene = scene.replace("id: Colors", "id: palette").replace("Colors.", "palette.")
+scene = scene.replace("id: Colors", "id: fixtureColors").replace("Colors.", "fixtureColors.")
 with tempfile.TemporaryDirectory(prefix="git-remote-branch-") as tmp:
     base=Path(tmp)
     path=base/"smoke.qml"
@@ -141,4 +141,4 @@ with tempfile.TemporaryDirectory(prefix="git-remote-branch-") as tmp:
                           text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=25)
     print(result.stdout)
     assert result.returncode==0 and "GIT_REMOTE_BRANCH_PASS" in result.stdout
-    assert not any(marker in result.stdout for marker in ("GIT_REMOTE_BRANCH_FAIL","TypeError:","ReferenceError:","Binding loop detected"))
+    assert not any(marker in result.stdout for marker in ("GIT_REMOTE_BRANCH_FAIL","TypeError:","ReferenceError:","Binding loop detected","Unable to assign"))

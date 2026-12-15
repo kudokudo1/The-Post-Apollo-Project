@@ -422,5 +422,83 @@ class CalibratedCandidateTests(unittest.TestCase):
             self.evaluate(**args, campaign=incomplete)
 
 
+
+class RetainedObservationTests(unittest.TestCase):
+    def setUp(self):
+        fixture = CalibrationTests()
+        fixture.setUp()
+        self.result, self.profile = fixture.result, fixture.profile
+        self.observation = dict(
+            measurement_scope="RETAINED_OUTER_CGROUP_CHARGES",
+            baseline_charge_bytes=100, sampled_peak_charge_bytes=301,
+            sampled_incremental_charge_bytes=201, kernel_lifetime_peak_bytes=400,
+            kernel_peak_advanced=True, kernel_peak_minus_baseline_charge_bytes=300,
+            cpu_usage_usec_delta=190, cpu_counter_interval_min_ns=350,
+            cpu_counter_interval_max_ns=490,
+            average_cpu_millicores_lower=190000000//490,
+            average_cpu_millicores_upper=(190000000+349)//350,
+            max_active_sample_gap_ns=100, max_sample_duration_ns=100,
+            first_active_start_after_baseline_ns=150,
+            model_only_measurement=False, measurement_coverage_complete=False,
+            requirements_established=False, source_authenticated=False,
+            permission_granted=False)
+
+    def evaluate(self, **changes):
+        from resource_calibration_i3 import retained_observation_reference
+        return retained_observation_reference(
+            self.result, self.profile, dict(self.observation, **changes))
+
+    def test_retained_observation_is_not_campaign(self):
+        r = self.evaluate()
+        self.assertEqual(r["host_observation"], MemoryObservation(100, 301))
+        self.assertEqual(r["host_observation"].incremental_bytes, 201)
+        self.assertEqual(r["kernel_peak_increment_bytes"], 300)
+        self.assertEqual(r["cpu_millicores_lower"], 190000000//490)
+        self.assertEqual(r["status"], "UNKNOWN_HOLD")
+        self.assertIsNone(r["accelerator_observation"])
+        for k in ("terminal_verified", "profile_provenance_verified",
+                  "measurement_coverage_complete", "requirements_established",
+                  "permission_granted", "production_authority"):
+            self.assertIs(r[k], False)
+        self.assertEqual(r["safe_actions"], [])
+        with self.assertRaises(CalibrationRefusal):
+            summarize(self.profile, (r,))
+
+    def test_inherited_peak_and_unbounded_upper(self):
+        r = self.evaluate(kernel_peak_advanced=False,
+                          kernel_peak_minus_baseline_charge_bytes=None,
+                          cpu_counter_interval_min_ns=0,
+                          average_cpu_millicores_upper=None)
+        self.assertIsNone(r["kernel_peak_increment_bytes"])
+        self.assertIsNone(r["cpu_millicores_upper"])
+        self.assertEqual(r["host_observation"].incremental_bytes, 201)
+
+    def test_refuses_malformed_or_promoted_observations(self):
+        for changes in (
+            dict(measurement_scope="DIRECT"), dict(permission_granted=True),
+            dict(measurement_coverage_complete=True), dict(extra=1),
+            dict(sampled_incremental_charge_bytes=200),
+            dict(kernel_lifetime_peak_bytes=300),
+            dict(kernel_peak_advanced=False),
+            dict(cpu_counter_interval_max_ns=0),
+            dict(cpu_counter_interval_min_ns=491),
+            dict(average_cpu_millicores_upper=1),
+            dict(max_sample_duration_ns=491),
+            dict(cpu_usage_usec_delta=True),
+        ):
+            with self.subTest(changes=changes), self.assertRaises(CalibrationRefusal):
+                self.evaluate(**changes)
+
+    def test_binding_mismatch_and_missing_field(self):
+        from resource_calibration_i3 import retained_observation_reference
+        with self.assertRaisesRegex(CalibrationRefusal, "CURRENT_BINDING_MISMATCH"):
+            retained_observation_reference(self.result,
+                replace(self.profile, reasoning_mode="light"), self.observation)
+        observation = dict(self.observation)
+        del observation["cpu_usage_usec_delta"]
+        with self.assertRaises(CalibrationRefusal):
+            retained_observation_reference(self.result, self.profile, observation)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -170,6 +170,66 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Hold,"R13_SCOPE_JOIN"):
             gate._trial_profile(child,trial)
 
+    def test_monitor_pressure_report_precedes_cleanup_even_when_cleanup_fails(self):
+        import contextlib
+        import io
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import h14d_resource_witness as resource
+        from first_light_diagnostics_r25 import report_child_exit
+
+        trial = SimpleNamespace(inner=object(), outer=SimpleNamespace(expected=(1,)))
+        child = SimpleNamespace(phase="RELEASE_SPENT", inner=trial.inner,
+            hosted_diagnostic=True, launch_ns=1, _owner=Mock(),
+            _require_watchdog=Mock())
+        original = resource.Hold("HOST_PRESSURE_CHANGED")
+        original.pressure_change = resource.PressureChange(
+            "BETWEEN_READS", "INCREASE_LT_1MS", "UNCHANGED")
+        cleanup_error = resource.Hold("R13_SCOPE_RETIREMENT_UNKNOWN")
+        for cleanup_fails in (False, True):
+            with self.subTest(cleanup_fails=cleanup_fails):
+                def retire(*args):
+                    report_child_exit(-9)
+                    if cleanup_fails:
+                        raise cleanup_error
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf), patch.object(
+                        gate, "_trial_profile", return_value=gate.LOCAL_PROFILE), patch.object(
+                        resource, "validate_prefix", side_effect=original), patch.object(
+                        gate, "retire_original", side_effect=retire) as cleanup:
+                    with self.assertRaises(resource.Hold) as caught:
+                        gate.monitor_original(child, trial, None, None, None,
+                            selected=(0,), cancelled=threading.Event())
+                self.assertIs(caught.exception, cleanup_error if cleanup_fails else original)
+                cleanup.assert_called_once_with(child, trial)
+                expected = [
+                    "FIRST_LIGHT_DIAG FAIL PRIMARY_HOST_PRESSURE_CHANGED",
+                    "FIRST_LIGHT_DIAG FAIL PRESSURE_BETWEEN_READS_INCREASE_LT_1MS_UNCHANGED",
+                    "FIRST_LIGHT_DIAG FAIL CHILD_EXIT_UNKNOWN"]
+                if cleanup_fails:
+                    expected.append("FIRST_LIGHT_DIAG FAIL CLEANUP_R13_SCOPE_RETIREMENT_UNKNOWN")
+                self.assertEqual(buf.getvalue().splitlines(), expected)
+
+    def test_monitor_diagnostic_failure_still_retires(self):
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import h14d_resource_witness as resource
+        import first_light_diagnostics_r25 as diagnostics
+        trial = SimpleNamespace(inner=object(), outer=SimpleNamespace(expected=(1,)))
+        child = SimpleNamespace(phase="RELEASE_SPENT", inner=trial.inner,
+            hosted_diagnostic=True, launch_ns=1, _owner=Mock(),
+            _require_watchdog=Mock())
+        with patch.object(gate, "_trial_profile", return_value=gate.LOCAL_PROFILE), patch.object(
+                resource, "validate_prefix", side_effect=resource.Hold("HOST_PRESSURE")), patch.object(
+                diagnostics, "report_primary", side_effect=RuntimeError("fixture")), patch.object(
+                gate, "retire_original") as cleanup:
+            with self.assertRaises(RuntimeError):
+                gate.monitor_original(child, trial, None, None, None,
+                    selected=(0,), cancelled=threading.Event())
+        cleanup.assert_called_once_with(child, trial)
+
     def test_cancel_retires_direct_original_even_when_scope_kill_fails(self):
         child, mark = self.make()
         from types import SimpleNamespace

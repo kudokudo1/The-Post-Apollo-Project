@@ -508,3 +508,77 @@ class TreeAccountingTests(unittest.TestCase):
         report["unknown_reference_count"] = 99
         self.assertEqual(self.c.read_tree_accounting(self.context)["held_demand"]["memory_mib"], 512)
         self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 512)
+
+
+class SharedCapacityReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.c = H.SharedResourceCustody()
+        self.a, self.b = fixture(suffix="-a"), fixture(suffix="-b")
+        self.c.claim_batch(tuple((s, replace(s, captured_ns=200))
+                                 for s in (self.a, self.b)), now_ns=300)
+
+    def review(self, availability=None, **changes):
+        args = dict(clock_domain="clock", observed_ns=350, now_ns=360)
+        args.update(changes)
+        return self.c.review_shared_capacity(
+            self.a.availability if availability is None else availability, **args)
+
+    def test_fresh_pool_uses_full_held_demand_and_preserves_unknown(self):
+        before = self.c.status()
+        r = self.review(ResourceAvailability("available", 900, None, 6))
+        dims = r["dimensions"]
+        self.assertEqual(dims["memory_mib"], dict(
+            supplied_net_capacity=900, held_demand=1024,
+            remaining_reference_capacity=0, reference_shortfall=124))
+        self.assertEqual(dims["accelerator_memory_mib"], dict(
+            supplied_net_capacity=None, held_demand=512,
+            remaining_reference_capacity=None, reference_shortfall=None))
+        self.assertEqual(dims["cpu_threads"]["remaining_reference_capacity"], 2)
+        self.assertEqual(r["active_reference_count"], 2)
+        self.assertIsNone(r["actual_usage"])
+        for key in ("source_authenticated", "physical_resources_reserved",
+                    "physical_resources_released", "commitments_changed",
+                    "permission_granted", "safe_to_start_inference",
+                    "production_authority"):
+            self.assertIs(r[key], False)
+        r["dimensions"]["memory_mib"]["held_demand"] = 0
+        self.assertEqual(self.c.status(), before)
+
+    def test_stale_future_foreign_and_expired_pool_refuse(self):
+        for changes in (dict(observed_ns=300), dict(observed_ns=361),
+                        dict(now_ns=350+H.MAX_AGE_NS+1),
+                        dict(clock_domain="other")):
+            with self.subTest(changes=changes):
+                with self.assertRaisesRegex(H.CustodyRefusal, "CUSTODY_CLOCK_HOLD"):
+                    self.review(**changes)
+        with self.assertRaisesRegex(H.CustodyRefusal, "CUSTODY_CLOCK_HOLD"):
+            self.review(ResourceAvailability("other", 1024, 512, 4))
+        with self.assertRaisesRegex(H.CustodyRefusal, "INVALID_CLOCK_REFERENCE"):
+            self.review(now_ns=True)
+        with self.assertRaisesRegex(H.CustodyRefusal, "CUSTODY_CLOCK_HOLD"):
+            H.SharedResourceCustody().review_shared_capacity(
+                self.a.availability, clock_domain="clock", observed_ns=350, now_ns=360)
+
+    def test_terminal_and_unknown_remain_held_until_separate_release(self):
+        self.c.observe_terminal_reference(reference(self.a), outcome="COMMITTED",
+                         clock_domain="clock", observed_ns=400)
+        self.c.observe_terminal_reference(reference(self.b), outcome="UNKNOWN",
+                         clock_domain="clock", observed_ns=410)
+        self.assertEqual(self.review(observed_ns=450, now_ns=460)
+                         ["dimensions"]["memory_mib"]["held_demand"], 1024)
+        self.assertEqual(self.c.account_release_reference(release(self.a), now_ns=600),
+                         "REFERENCE_RELEASED")
+        with self.assertRaisesRegex(H.CustodyRefusal, "CUSTODY_CLOCK_HOLD"):
+            self.review(observed_ns=450, now_ns=610)
+        r = self.review(ResourceAvailability("available", 400, 512, 4),
+                        observed_ns=650, now_ns=660)
+        self.assertEqual(r["dimensions"]["memory_mib"]["held_demand"], 512)
+        self.assertEqual(r["dimensions"]["memory_mib"]["reference_shortfall"], 112)
+
+    def test_review_does_not_consume_freshness_window(self):
+        self.review(observed_ns=450, now_ns=460)
+        self.c.observe_terminal_reference(reference(self.a), outcome="COMMITTED",
+                         clock_domain="clock", observed_ns=400)
+        self.assertEqual(self.c.account_release_reference(release(self.a), now_ns=600),
+                         "REFERENCE_RELEASED")
+        self.assertEqual(self.c.status()["active_reference_count"], 1)

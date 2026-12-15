@@ -562,3 +562,72 @@ def retained_observation_reference(binding_result, profile, observation):
         "production_authority": False,
         "safe_actions": [],
     }
+
+
+def retained_audit_reference(binding_result, profile, audit):
+    """Preserve H14-D's outer audit and explicit pressure disposition.
+
+    This is a diagnostic import, not verification of original custody.
+    Development pressure observation is never strict qualification.
+    The legacy nested observation alone has no pressure provenance.
+    """
+    common = {
+        "status", "accounting_scope", "samples", "outer_baseline_observed",
+        "outer_baseline_current_bytes", "outer_baseline_peak_bytes",
+        "host_available_mib_sampled_min", "charged_memory_sampled_max_bytes",
+        "kernel_peak_reported_bytes", "cpu_usage_usec_observed_delta",
+        "calibration_observation", "terminal_verified", "device_isolation_verified",
+        "measurement_coverage_complete", "resource_requirements_established",
+        "resource_reserved", "safe_to_start_inference", "permission_granted",
+        "production_authority", "safe_actions",
+    }
+    if type(audit) is not dict:
+        raise CalibrationRefusal("INVALID_RETAINED_AUDIT")
+    resource_profile = audit.get("resource_profile", "HOSTED_FIXED_PUBLIC")
+    _choice(resource_profile, ("HOSTED_FIXED_PUBLIC", "LOCAL_CHERRY_CPU_QUALIFICATION",
+                               "LOCAL_CHERRY_CPU_DEVELOPMENT"))
+    development = resource_profile == "LOCAL_CHERRY_CPU_DEVELOPMENT"
+    expected = common | ({"resource_profile"} if resource_profile != "HOSTED_FIXED_PUBLIC" else set())
+    if development:
+        expected |= {"heart_pressure_qualified"}
+    flags = ("terminal_verified", "device_isolation_verified", "measurement_coverage_complete",
+             "resource_requirements_established", "resource_reserved", "safe_to_start_inference",
+             "permission_granted", "production_authority")
+    if (set(audit) != expected
+            or audit["status"] != "RESOURCE_ENVELOPE_OBSERVED"
+            or audit["accounting_scope"] != "RETAINED_OUTER"
+            or audit["outer_baseline_observed"] is not True
+            or any(audit[k] is not False for k in flags)
+            or type(audit["safe_actions"]) is not list or audit["safe_actions"]
+            or (development and audit["heart_pressure_qualified"] is not False)):
+        raise CalibrationRefusal("INVALID_RETAINED_AUDIT")
+    _quantity(audit["samples"], 121, 2)
+    for k in ("outer_baseline_current_bytes", "outer_baseline_peak_bytes",
+              "host_available_mib_sampled_min", "charged_memory_sampled_max_bytes",
+              "kernel_peak_reported_bytes", "cpu_usage_usec_observed_delta"):
+        _quantity(audit[k])
+    result = retained_observation_reference(binding_result, profile, audit["calibration_observation"])
+    o = audit["calibration_observation"]
+    if (audit["outer_baseline_current_bytes"] != o["baseline_charge_bytes"]
+            or audit["charged_memory_sampled_max_bytes"] != o["sampled_peak_charge_bytes"]
+            or audit["kernel_peak_reported_bytes"] != o["kernel_lifetime_peak_bytes"]
+            or audit["cpu_usage_usec_observed_delta"] != o["cpu_usage_usec_delta"]
+            or not o["baseline_charge_bytes"] <= audit["outer_baseline_peak_bytes"]
+                   <= o["kernel_lifetime_peak_bytes"]
+            or o["kernel_peak_advanced"] != (
+                o["kernel_lifetime_peak_bytes"] > audit["outer_baseline_peak_bytes"])):
+        raise CalibrationRefusal("INCONSISTENT_RETAINED_AUDIT")
+    result.update(resource_profile=resource_profile,
+                  pressure_disposition_reference=("OBSERVATIONAL_DEVELOPMENT" if development
+                                                  else "STRICT_PROFILE_REFERENCE_ONLY"),
+                  heart_pressure_qualified=False,
+                  original_audit_authenticated=False,
+                  observed_samples=audit["samples"],
+                  host_available_mib_sampled_min=audit["host_available_mib_sampled_min"],
+                  kernel_lifetime_peak_bytes=o["kernel_lifetime_peak_bytes"],
+                  kernel_baseline_peak_bytes=audit["outer_baseline_peak_bytes"],
+                  cpu_usage_usec_delta=o["cpu_usage_usec_delta"],
+                  cpu_counter_interval_min_ns=o["cpu_counter_interval_min_ns"],
+                  cpu_counter_interval_max_ns=o["cpu_counter_interval_max_ns"],
+                  first_active_start_after_baseline_ns=o["first_active_start_after_baseline_ns"])
+    return result

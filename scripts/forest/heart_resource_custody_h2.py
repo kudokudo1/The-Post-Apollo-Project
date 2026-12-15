@@ -14,7 +14,7 @@ from shared_context_b6r1 import TaskContext
 from model_binding_i2 import ModelBinding
 from resource_governor_p1 import (
     DIMENSIONS, MAX_MEASUREMENT, ResourceAvailability, plan_shared_capacity,
-    ResourcePolicyRefusal,
+    ResourcePolicyRefusal, plan_capacity_recovery,
 )
 
 MAX_OPERATIONS = 256
@@ -413,13 +413,7 @@ class SharedResourceCustody:
                 self._last_ns = now_ns
             return result
 
-    def review_shared_capacity(self, availability, *, clock_domain, observed_ns, now_ns):
-        """Owner-side fresh pool review without claiming or releasing resources.
-
-        A shortfall is conservative reference-accounting pressure, not
-        physical exhaustion. Unknown capacity stays unknown. This reads
-        the same held obligations and uses the existing P1 subtraction.
-        """
+    def _check_capacity_review(self, availability, clock_domain, observed_ns, now_ns):
         if type(availability) is not ResourceAvailability:
             raise CustodyRefusal("INVALID_CAPACITY_REFERENCE")
         try:
@@ -428,18 +422,60 @@ class SharedResourceCustody:
             _time(now_ns)
         except DispatchRefusal:
             raise CustodyRefusal("INVALID_CLOCK_REFERENCE") from None
+        if (self._clock_domain is None or clock_domain != self._clock_domain
+                or availability.source != self._source
+                or not self._last_ns < observed_ns <= now_ns
+                or now_ns - observed_ns > MAX_AGE_NS):
+            raise CustodyRefusal("CUSTODY_CLOCK_HOLD")
+        if self._selected_device is not None:
+            device = self._selected_device
+            gpu = availability.accelerator_memory_mib
+            if (gpu is None or gpu * 1048576 > device.total_bytes
+                    or device.ended_ns > observed_ns):
+                raise CustodyRefusal("SELECTED_DEVICE_CAPACITY_HOLD")
+
+    def plan_recovery_reference(self, availability, desired_headroom, eligible_attempts,
+                                *, clock_domain, observed_ns, now_ns):
+        """Owner-only hypothetical recovery of exact original held attempts.
+
+        Never infer retirement eligibility from priority or count a
+        selected attempt as released. Unknown terminal remains held.
+        """
+        if (type(eligible_attempts) is not tuple
+                or len(eligible_attempts) > MAX_OPERATIONS):
+            raise CustodyRefusal("INVALID_RECOVERY_ATTEMPTS")
         with self._lock:
-            if (self._clock_domain is None or clock_domain != self._clock_domain
-                    or availability.source != self._source
-                    or not self._last_ns < observed_ns <= now_ns
-                    or now_ns - observed_ns > MAX_AGE_NS):
-                raise CustodyRefusal("CUSTODY_CLOCK_HOLD")
-            if self._selected_device is not None:
-                device = self._selected_device
-                gpu = availability.accelerator_memory_mib
-                if (gpu is None or gpu * 1048576 > device.total_bytes
-                        or device.ended_ns > observed_ns):
-                    raise CustodyRefusal("SELECTED_DEVICE_CAPACITY_HOLD")
+            self._check_capacity_review(availability, clock_domain, observed_ns, now_ns)
+            needs = []
+            seen = set()
+            for attempt in eligible_attempts:
+                slot = self._slot(attempt)
+                if attempt.operation_id in seen:
+                    raise CustodyRefusal("DUPLICATE_RECOVERY_ATTEMPT")
+                seen.add(attempt.operation_id)
+                if slot.status()["status"] not in ("REFERENCE_HELD", "TERMINAL_REFERENCE_HELD"):
+                    raise CustodyRefusal("RECOVERY_ATTEMPT_STATE_HOLD")
+                needs.append(self._active[attempt.operation_id][2])
+            try:
+                result = plan_capacity_recovery(availability, self._committed(),
+                                                desired_headroom, tuple(needs))
+            except ResourcePolicyRefusal:
+                raise CustodyRefusal("CAPACITY_RECOVERY_HOLD") from None
+            selected = result.pop("selected_obligations")
+            result["selected_attempts"] = eligible_attempts[:len(selected)]
+            result["original_retirement_verified"] = False
+            result["source_authenticated"] = False
+            return result
+
+    def review_shared_capacity(self, availability, *, clock_domain, observed_ns, now_ns):
+        """Owner-side fresh pool review without claiming or releasing resources.
+
+        A shortfall is conservative reference-accounting pressure, not
+        physical exhaustion. Unknown capacity stays unknown. This reads
+        the same held obligations and uses the existing P1 subtraction.
+        """
+        with self._lock:
+            self._check_capacity_review(availability, clock_domain, observed_ns, now_ns)
             held = self._committed()
             _, remaining = plan_shared_capacity((), availability, held)
             dimensions = {}

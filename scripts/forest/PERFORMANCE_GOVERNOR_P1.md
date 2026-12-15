@@ -145,3 +145,20 @@ No model/reasoning change, preemption, queue, scheduler, process or I/O.
 This is a policy function, not an actuator, lease, real reservation or
 authorization. Actual control/settlement and CPU++ owner integration
 remain separate; first local Cherry fixed resource profile unchanged.
+
+## Explicit ordered recovery scenario
+
+`plan_capacity_recovery(available, committed, desired_headroom, eligible)`
+models the smallest prefix of owner-selected, ordered original obligations
+that would cover the existing deficit plus desired additional headroom
+across all three resource dimensions. It preserves caller order rather
+than introducing a preemption policy. Duplicate, unknown or excessive
+candidate obligations refuse; unknown pool or desired capacity stays
+unknown. If no prefix fits, no partial selection is returned.
+The result is counterfactual accounting on one fixed snapshot, not
+physically recovered capacity, an admission decision or a retirement
+instruction. H2 must independently bind eligible requirements to the
+exact held attempts and their lifecycle; Runtime must independently
+authorize and settle any actual retirement. All original commitments
+remain held; fresh subsequent capacity is required for admission.
+No automatic cancellation, threshold writes, new collector or scheduler.

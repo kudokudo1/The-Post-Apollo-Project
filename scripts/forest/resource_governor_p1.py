@@ -310,3 +310,75 @@ def plan_shared_capacity(candidates, available, committed):
                     remaining[dimension] -= getattr(requirement, dimension)
     return tuple(decisions), ResourceAvailability(
         source="shared-capacity-reference", **remaining)
+
+
+def plan_capacity_recovery(available, committed, desired_headroom, eligible):
+    """Model the smallest prefix of explicitly ordered eligible obligations.
+
+    The owner supplies exact original obligations and order. This does
+    not select victims from arbitrary tasks, establish eligibility, or
+    change the priority policy. Removal is counterfactual bookkeeping
+    against a fixed snapshot, not a physical capacity credit.
+    """
+    if (any(type(v) is not ResourceAvailability
+            for v in (available, committed, desired_headroom))
+            or type(eligible) is not tuple
+            or len(eligible) > MAX_CAPACITY_CANDIDATES
+            or any(type(need) is not ResourceRequirement for need in eligible)):
+        raise ResourcePolicyRefusal("INVALID_CAPACITY_RECOVERY")
+    seen = set()
+    totals = dict.fromkeys(DIMENSIONS, 0)
+    for need in eligible:
+        key = (need.request.task_id, need.request.execution_context_id)
+        if key in seen:
+            raise ResourcePolicyRefusal("DUPLICATE_CAPACITY_REQUEST")
+        seen.add(key)
+        for d in DIMENSIONS:
+            value = getattr(need, d)
+            if value is None:
+                raise ResourcePolicyRefusal("UNKNOWN_RECOVERY_OBLIGATION")
+            totals[d] += value
+            if totals[d] > MAX_MEASUREMENT:
+                raise ResourcePolicyRefusal("CAPACITY_RECOVERY_SUM_HOLD")
+    for d in DIMENSIONS:
+        held = getattr(committed, d)
+        if held is not None and totals[d] > held:
+            raise ResourcePolicyRefusal("RECOVERY_EXCEEDS_COMMITMENTS")
+    deficit = {}
+    for d in DIMENSIONS:
+        capacity, held, desired = (getattr(v, d) for v in
+                                   (available, committed, desired_headroom))
+        if None in (capacity, held, desired):
+            deficit[d] = None
+        else:
+            if held + desired > MAX_MEASUREMENT:
+                raise ResourcePolicyRefusal("CAPACITY_RECOVERY_SUM_HOLD")
+            deficit[d] = max(0, held + desired - capacity)
+    def result(status, selected, remainder):
+        return {
+            "status": status,
+            "initial_reference_shortfall": dict(deficit),
+            "hypothetical_remaining_shortfall": dict(remainder),
+            "selected_obligations": tuple(selected),
+            "physical_capacity_credit": dict.fromkeys(DIMENSIONS, 0),
+            "commitments_changed": False,
+            "physical_resources_released": False,
+            "permission_granted": False,
+            "safe_to_start_inference": False,
+            "production_authority": False,
+            "safe_actions": [],
+        }
+    if any(v is None for v in deficit.values()):
+        return result("UNKNOWN_CAPACITY_HOLD", (), deficit)
+    if not any(deficit.values()):
+        return result("NO_RECOVERY_NEEDED", (), deficit)
+    remainder = dict(deficit)
+    selected = []
+    for need in eligible:
+        selected.append(need)
+        for d in DIMENSIONS:
+            remainder[d] = max(0, remainder[d] - getattr(need, d))
+        if not any(remainder.values()):
+            return result("HYPOTHETICAL_RECOVERY_FITS", selected, remainder)
+    # No partial plan is actionable; preserve the entire original deficit.
+    return result("INSUFFICIENT_ELIGIBLE_COMMITMENTS", (), deficit)

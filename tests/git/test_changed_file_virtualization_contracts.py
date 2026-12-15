@@ -13,7 +13,7 @@ assert "required property var modelData" in view
 assert "root.selectedPath" in view and "modelData.path" in view
 assert "root.selectFile(" in view and "fileRow.modelData" in view
 assert 'text: "WORKTREE CLEAN"' in view
-assert "height: visible ? implicitHeight : 0" in view
+assert "height: visible ? 42 : 0" in view
 assert "flickable: changesScroll1" in s[b:b+500]
 assert 'geometryMode: "viewport"' in s[b:b+500]
 print("Changed-file virtualization and exact selection contract: PASS")

@@ -292,6 +292,17 @@ def acquire_catalog(manifest, snapshot, selection):
         rows.append({"id": key, "revision": revision, "blob": blob})
     return rows
 
+def read_exact(manifest, snapshot, scope, key, revision, blob):
+    if scope not in ("rules", "soul"):
+        raise ValueError("Invalid read scope")
+    identity = (key, revision, blob)
+    records = [(k, v, r["blob"]) for k, v, r in entries(manifest)
+               if r["kind"] == "document"
+               and (r["classification"] == "shared-rules-source") == (scope == "rules")]
+    if identity not in records:
+        raise ValueError("Unknown, stale or out-of-scope document")
+    return acquire_document(manifest, snapshot, [identity], key, ["body"])["body"]
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -302,6 +313,12 @@ def main():
     read = sub.add_parser("read")
     read.add_argument("--snapshot", required=True, type=Path)
     read.add_argument("document")
+    exact = sub.add_parser("read-exact")
+    exact.add_argument("--snapshot", required=True, type=Path)
+    exact.add_argument("--scope", required=True, choices=("rules", "soul"))
+    exact.add_argument("id")
+    exact.add_argument("revision")
+    exact.add_argument("blob")
     search = sub.add_parser("search")
     search.add_argument("--snapshot", required=True, type=Path)
     search.add_argument("--scope", required=True, choices=("rules", "soul"))
@@ -320,6 +337,9 @@ def main():
         print(json.dumps({"files": build(manifest, args.source_root, args.destination)}))
     elif args.operation == "list":
         print(json.dumps([{"id": k, "revision": v, **r} for k, v, r in entries(manifest) if r["kind"] == "document"], ensure_ascii=False))
+    elif args.operation == "read-exact":
+        import sys
+        sys.stdout.buffer.write(read_exact(manifest, args.snapshot, args.scope, args.id, args.revision, args.blob).encode("utf-8"))
     elif args.operation == "assets":
         print(json.dumps(asset_catalog(manifest, args.scope)))
     elif args.operation == "asset":

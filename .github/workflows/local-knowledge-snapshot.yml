@@ -4,12 +4,14 @@ on:
     paths:
       - 'services/knowledge/**'
       - 'tests/components/test_local_knowledge.py'
+      - 'tests/components/test_knowledge_execution.cjs'
       - '.github/workflows/local-knowledge-snapshot.yml'
   push:
     branches: [main]
     paths:
       - 'services/knowledge/**'
       - 'tests/components/test_local_knowledge.py'
+      - 'tests/components/test_knowledge_execution.cjs'
       - '.github/workflows/local-knowledge-snapshot.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -22,3 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/components/test_local_knowledge.py -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_knowledge_execution.cjs

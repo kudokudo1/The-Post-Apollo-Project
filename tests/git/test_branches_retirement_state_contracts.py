@@ -9,6 +9,8 @@ start = source.index("    function retirementServicesIdle()")
 end = source.index("    function focusContext(", start)
 assert "onSelectedBranchChanged: {\n        if (root.retirementRestoring)" in source
 assert 'onManagementModeChanged: if (managementMode !== "") retirementManagerVisited = true' in source
+map = (ROOT / "widgets/git/GitMapControlHost.qml").read_text()
+assert "retirementWorkerIdle: !busy && !worker.running && !candidate.readerBusy" in map
 script = r"""
 const assert=require("node:assert/strict");
 const vm=require("node:vm");
@@ -22,7 +24,7 @@ const root={gitService:{repoRoot:repo,repoRemoteSlug:key},branchWorkspaceService
     branchStackStore:{repositoryKey:key},stackPlanner:planner,stackExecutor:executor,
     stackSubmitService:submit,keyboardHost:{activeTextEditor:null},
     selectedBranch:"main",selectedSha:"abc",retirementRestoring:false};
-const branchMap={viewport:{scrollPosition:0,laneOffset:0}};
+const branchMap={retirementWorkerIdle:true,viewport:{scrollPosition:0,laneOffset:0}};
 const branchStripFlick={contentX:0,moving:false};
 const context={root,branchMap,branchStripFlick};
 vm.createContext(context);
@@ -46,7 +48,7 @@ for(const [object,key,value] of [
     ...["previewBusy","submitBusy","armed","startBranch","pendingJournalId","pendingSnapshotRequest","snapshotPhase"].map(k=>[submit,k,true]),
     [submit,"plan",[{}]],[submit,"armedPlan",[{}]],
     ...["busy","faulted","activeLease","pendingLease","pendingResult","searchQuery","searchRequest","lastMatch"].map(k=>[branchMap,k,true]),
-    [branchMap.viewport,"readerBusy",true],[branchMap.viewport,"bridgeFaulted",true],
+    [branchMap,"retirementWorkerIdle",false],[branchMap.viewport,"readerBusy",true],[branchMap.viewport,"bridgeFaulted",true],
     [branchMap.viewport,"scrollPosition",24],[branchMap.viewport,"laneOffset",1],
     [branchStripFlick,"contentX",10],[branchStripFlick,"moving",true],
     [root,"selectedSha","different"],[root,"selectedBranch","missing"]]){

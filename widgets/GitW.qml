@@ -24,6 +24,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
     readonly property bool gitChangesRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"
+    readonly property bool gitBranchesRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6597,28 +6599,61 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        readonly property var gitBackend: gitService
+                        readonly property var workspaceBackend: branchWorkspaceService
+                        readonly property var stackStoreBackend: branchStackStore
+                        readonly property var plannerBackend: stackPlanner
+                        readonly property var executorBackend: stackExecutor
+                        readonly property var submitBackend: stackSubmitService
+                        readonly property bool retirementPending:
+                            root.gitBranchesRetirementCandidate && !root.menuOpen
+                            && active && item && item.retirementReady && !root.activeTextEditor
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "branches"
+                            && (!root.gitBranchesRetirementCandidate || root.menuOpen)
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitBranchesRetirementCandidate || !retainedState)
+                                return;
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitBranchesViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitBranchesViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitBranchesView {
                             mapCustodyController: root.gitMapCustodyEnabled ? sharedMapCustody : null
     
     
     
                             visible: root.gitView === "branches"
+                                && (!root.gitBranchesRetirementCandidate || root.menuOpen)
                             mapOperatorActive: root.menuOpen && root.activePage === "git" && root.gitView === "branches"
     
-                            gitService: gitService
-                            branchWorkspaceService: branchWorkspaceService
-                            branchStackStore: branchStackStore
-                            stackPlanner: stackPlanner
-                            stackExecutor: stackExecutor
-                            stackSubmitService: stackSubmitService
+                            gitService: gitBranchesViewLoader.gitBackend
+                            branchWorkspaceService: gitBranchesViewLoader.workspaceBackend
+                            branchStackStore: gitBranchesViewLoader.stackStoreBackend
+                            stackPlanner: gitBranchesViewLoader.plannerBackend
+                            stackExecutor: gitBranchesViewLoader.executorBackend
+                            stackSubmitService: gitBranchesViewLoader.submitBackend
                             keyboardHost: root
     
                             onHistoryRequested: function(branch) {

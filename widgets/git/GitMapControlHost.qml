@@ -52,6 +52,8 @@ Item {
     property string output: ""
     property bool faulted: false
     readonly property bool busy: job !== ""
+    // Logical completion is not sufficient for safe visual teardown.
+    readonly property bool retirementWorkerIdle: !busy && !worker.running && !candidate.readerBusy
     readonly property bool canRequest: operatorActive && !busy && !faulted && !worker.running
         && repoRoot.startsWith("/") && repoRoot.length > 1
         && (!custodyEnabled || (!custodyLost && (!activeLease || activeLease.held)))

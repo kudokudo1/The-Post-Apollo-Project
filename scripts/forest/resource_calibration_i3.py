@@ -483,3 +483,74 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
         if not fits and decision.outcome == "approve":
             result["modeled_outcome"] = "defer"
     return result
+
+
+def retained_observation_reference(binding_result, profile, observation):
+    """Import H14-D's bounded projection as diagnostic evidence only.
+
+    Caller labels do not establish original custody, terminal success or
+    coverage. Never construct a completed TrialReference from this input.
+    """
+    if not match_turn(binding_result, profile):
+        raise CalibrationRefusal("CURRENT_BINDING_MISMATCH")
+    quantities = (
+        "baseline_charge_bytes", "sampled_peak_charge_bytes",
+        "sampled_incremental_charge_bytes", "kernel_lifetime_peak_bytes",
+        "cpu_usage_usec_delta", "cpu_counter_interval_min_ns",
+        "cpu_counter_interval_max_ns", "average_cpu_millicores_lower",
+        "max_active_sample_gap_ns", "max_sample_duration_ns",
+        "first_active_start_after_baseline_ns",
+    )
+    optional = ("kernel_peak_minus_baseline_charge_bytes",
+                "average_cpu_millicores_upper")
+    flags = ("model_only_measurement", "measurement_coverage_complete",
+             "requirements_established", "source_authenticated",
+             "permission_granted")
+    expected = set(quantities + optional + flags +
+                   ("measurement_scope", "kernel_peak_advanced"))
+    if (type(observation) is not dict or set(observation) != expected
+            or observation["measurement_scope"] != "RETAINED_OUTER_CGROUP_CHARGES"
+            or any(observation[k] is not False for k in flags)
+            or type(observation["kernel_peak_advanced"]) is not bool):
+        raise CalibrationRefusal("INVALID_RETAINED_OBSERVATION")
+    for key in quantities:
+        _quantity(observation[key])
+    for key in optional:
+        _optional_quantity(observation[key])
+    o = observation
+    memory = MemoryObservation(o["baseline_charge_bytes"],
+                               o["sampled_peak_charge_bytes"])
+    if (memory.incremental_bytes != o["sampled_incremental_charge_bytes"]
+            or o["kernel_lifetime_peak_bytes"] < memory.peak_bytes
+            or o["kernel_peak_minus_baseline_charge_bytes"] != (
+                o["kernel_lifetime_peak_bytes"] - memory.baseline_bytes
+                if o["kernel_peak_advanced"] else None)):
+        raise CalibrationRefusal("INCONSISTENT_RETAINED_MEMORY")
+    lo, hi = o["cpu_counter_interval_min_ns"], o["cpu_counter_interval_max_ns"]
+    numerator = o["cpu_usage_usec_delta"] * 1000000
+    if (not 0 <= lo <= hi or hi == 0
+            or o["average_cpu_millicores_lower"] != numerator // hi
+            or o["average_cpu_millicores_upper"] != (
+                (numerator + lo - 1) // lo if lo else None)
+            or any(o[k] > hi for k in ("max_active_sample_gap_ns",
+                "max_sample_duration_ns", "first_active_start_after_baseline_ns"))):
+        raise CalibrationRefusal("INCONSISTENT_RETAINED_TIMING")
+    return {
+        "status": "UNKNOWN_HOLD",
+        "reason": "RETAINED_OBSERVATION_ONLY",
+        "host_observation": memory,
+        "cpu_millicores_lower": o["average_cpu_millicores_lower"],
+        "cpu_millicores_upper": o["average_cpu_millicores_upper"],
+        "kernel_peak_advanced": o["kernel_peak_advanced"],
+        "kernel_peak_increment_bytes": o["kernel_peak_minus_baseline_charge_bytes"],
+        "max_active_sample_gap_ns": o["max_active_sample_gap_ns"],
+        "max_sample_duration_ns": o["max_sample_duration_ns"],
+        "accelerator_observation": None,
+        "terminal_verified": False,
+        "profile_provenance_verified": False,
+        "measurement_coverage_complete": False,
+        "requirements_established": False,
+        "permission_granted": False,
+        "production_authority": False,
+        "safe_actions": [],
+    }

@@ -52,6 +52,7 @@ PanelWindow {
         managed: true
         widgetName: "SHELF"
         managedHeadingColor: Colors.blue
+        managedHeaderPlasticMaterial: shelfMaterial
         managedDividerColor: Colors.blue
         // Use the canonical managed header: Soul, Prism, Reload, Cube, Close.
         // Reload is visible but unavailable until the actual file service exists.

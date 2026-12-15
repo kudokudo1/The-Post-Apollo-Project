@@ -49,6 +49,83 @@ Item {
     property string configFilterText: ""
     property string selectedConfigKey: ""
 
+    // A conservative first retirement contract. Never discard editable fields
+    // or target-dependent selections. The caller owns the snapshot in memory;
+    // no disk writes, commands, or destructive authorization are retained.
+    function captureRetirementState() {
+        const service = root.repositoryService;
+        const workspace = root.branchWorkspaceService;
+        if (!service || !workspace || !root.gitService
+                || !service.repositoryPath
+                || service.repositoryPath !== root.gitService.repoRoot
+                || workspace.repositoryPath !== service.repositoryPath
+                || service.refreshing || service.actionBusy
+                || workspace.refreshing || workspace.actionBusy
+                || service.tagRemoteCheckState === "CHECKING"
+                || root.armedAction
+                || (root.keyboardHost && root.keyboardHost.activeTextEditor))
+            return null;
+
+        // These values may represent an unfinished edit even if not focused.
+        // Until draft custody is implemented, keep the page alive.
+        if (root.selectedRemoteIndex !== -1 || root.selectedRemoteName
+                || root.selectedTag || root.selectedWorktreePath
+                || root.selectedWorktreeLocked || root.selectedProjectLine !== -1
+                || root.selectedProjectText || root.selectedConfigKey
+                || remoteNameInput.text || remoteUrlInput.text
+                || pushUrlInput.text || fetchSpecInput.text || pushSpecInput.text
+                || tagNameInput.text || tagTargetInput.text !== "HEAD"
+                || tagMessageInput.text || tagRemoteInput.text !== "origin"
+                || configKeyInput.text || configValueInput.text || projectLineInput.text)
+            return null;
+
+        return {
+            version: 1,
+            repositoryPath: String(service.repositoryPath),
+            subMode: root.subMode,
+            selectedRemoteBranch: root.selectedRemoteBranch,
+            tagMode: root.tagMode,
+            projectFileKind: root.projectFileKind,
+            projectFilter: projectFilterInput.text,
+            configCategory: root.configCategory,
+            configFilter: configFilterInput.text
+        };
+    }
+
+    function restoreRetirementState(state) {
+        const service = root.repositoryService;
+        const workspace = root.branchWorkspaceService;
+        if (!state || state.version !== 1 || !service || !workspace
+                || !root.gitService || !state.repositoryPath
+                || state.repositoryPath !== service.repositoryPath
+                || state.repositoryPath !== root.gitService.repoRoot
+                || state.repositoryPath !== workspace.repositoryPath
+                || root.subModeOrder.indexOf(state.subMode) < 0
+                || ["lightweight", "annotated", "signed"].indexOf(state.tagMode) < 0
+                || ["ignore", "attributes"].indexOf(state.projectFileKind) < 0
+                || ["all", "identity", "sync", "branch", "history", "repo", "other"]
+                    .indexOf(state.configCategory) < 0
+                || typeof state.selectedRemoteBranch !== "string"
+                || typeof state.projectFilter !== "string"
+                || typeof state.configFilter !== "string")
+            return false;
+
+        root.armedAction = "";
+        root.subMode = state.subMode;
+        root.tagMode = state.tagMode;
+        root.projectFileKind = state.projectFileKind;
+        root.configCategory = state.configCategory;
+        projectFilterInput.text = state.projectFilter;
+        configFilterInput.text = state.configFilter;
+        // A branch highlight is presentation only; resolve it against current
+        // facts rather than carrying a stale model object across retirement.
+        const rows = service.remoteBranches || [];
+        root.selectedRemoteBranch = rows.some(row =>
+            String((row || {}).name || "") === state.selectedRemoteBranch)
+            ? state.selectedRemoteBranch : "";
+        return true;
+    }
+
     function selectRemote(index, row) {
         const data = row || {};
         root.selectedRemoteIndex = index;

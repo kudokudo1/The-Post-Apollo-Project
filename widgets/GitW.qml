@@ -18,6 +18,8 @@ PanelWindow {
     // Development-only candidate; default behavior remains unchanged.
     readonly property bool gitOperationsRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
+    readonly property bool gitRepositoryRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6217,23 +6219,59 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        // Explicit outer service references; the child also
+                        // declares properties named repositoryService etc.
+                        readonly property var repositoryBackend: repositoryService
+                        readonly property var workspaceBackend: branchWorkspaceService
+                        readonly property var gitBackend: gitService
+                        property bool requested:
+                            root.activePage === "git" && root.gitView === "repository"
+                            && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                        readonly property bool retirementPending:
+                            root.gitRepositoryRetirementCandidate && !root.menuOpen
+                            && active && !repositoryBackend.refreshing
+                            && !repositoryBackend.actionBusy
+                            && repositoryBackend.tagRemoteCheckState !== "CHECKING"
+                            && !workspaceBackend.refreshing && !workspaceBackend.actionBusy
+                            && !root.activeTextEditor
+
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
-                        property bool requested: root.activePage === "git" && root.gitView === "repository"
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitRepositoryRetirementCandidate || !retainedState)
+                                return;
+                            // The snapshot contains browsing state only. Never
+                            // apply one repository's state to a different target.
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitRepositoryViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitRepositoryViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitRepositoryView {
-    
-    
-    
                             visible: root.gitView === "repository"
-    
-                            repositoryService: repositoryService
-                            gitService: gitService
-                            branchWorkspaceService: branchWorkspaceService
+                                && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                            repositoryService: gitRepositoryViewLoader.repositoryBackend
+                            gitService: gitRepositoryViewLoader.gitBackend
+                            branchWorkspaceService: gitRepositoryViewLoader.workspaceBackend
                             keyboardHost: root
                         }
                     }

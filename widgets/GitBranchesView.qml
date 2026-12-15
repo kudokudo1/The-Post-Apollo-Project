@@ -468,6 +468,9 @@ Item {
             && !submit.pendingJournalId && !submit.pendingSnapshotRequest && !submit.snapshotPhase;
     }
 
+    readonly property bool retirementReady: retirementServicesIdle()
+        && branchMap.retirementWorkerIdle && !mapOperatorActive
+
     function captureRetirementState() {
         if (!root.retirementServicesIdle() || root.mapOperatorActive
                 || root.retirementManagerVisited || root.managementMode
@@ -477,7 +480,7 @@ Item {
                 || root.pendingCreateName || root.pendingCreateAnchor || root.pendingCreateMode
                 || root.pendingWorkspaceBranch || root.pendingWorkspaceAnchor || root.pendingWorkspacePath
                 || (root.keyboardHost && root.keyboardHost.activeTextEditor)
-                || root.mapCustodyController || branchMap.busy || branchMap.faulted
+                || root.mapCustodyController || !branchMap.retirementWorkerIdle || branchMap.busy || branchMap.faulted
                 || branchMap.activeLease || branchMap.pendingLease || branchMap.pendingResult
                 || branchMap.searchQuery || branchMap.searchRequest || branchMap.lastMatch
                 || !branchMap.viewport || branchMap.viewport.readerBusy

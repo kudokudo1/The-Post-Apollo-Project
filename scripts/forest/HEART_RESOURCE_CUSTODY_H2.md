@@ -140,3 +140,22 @@ UI directly to caller-supplied context references or create a second
 custody instance as a reader. No live producer/transport is introduced
 here; the UI must report unavailable until an existing owner supplies
 an authorized reader. Do not display held demand as measured consumption.
+
+## Shared capacity and shortfall review
+
+The owner can explicitly call `review_shared_capacity(availability,
+clock_domain=..., observed_ns=..., now_ns=...)` on the existing shared
+custody instance after a batch establishes its pool. The supplied net
+capacity must carry the original source and clock labels and be newer
+than the last custody transition, not future-dated or expired. Selected
+device capacity keeps the existing device-total and chronology checks.
+The review takes the same batch lock and uses P1's empty-candidate
+capacity subtraction; each dimension reports supplied capacity, held
+demand, clamped remaining reference capacity and the corresponding
+shortfall. Unknown capacity remains unknown. Terminal and UNKNOWN
+commitments remain held until the existing independent release path.
+No clock advancement, claim, release, polling, physical usage estimate,
+preemption or allocation change. Shortfalls are conservative accounting
+references, not proof of physical exhaustion; caller must independently
+establish capacity scope, freshness and source. Owner-only aggregate
+diagnostic, not an authenticated UI endpoint.

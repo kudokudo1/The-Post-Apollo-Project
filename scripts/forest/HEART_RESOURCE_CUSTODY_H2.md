@@ -159,3 +159,21 @@ preemption or allocation change. Shortfalls are conservative accounting
 references, not proof of physical exhaustion; caller must independently
 establish capacity scope, freshness and source. Owner-only aggregate
 diagnostic, not an authenticated UI endpoint.
+
+## H2/P1 recovery scenario integration
+
+The existing shared custody instance accepts an explicit owner-ordered
+tuple of exact original AttemptRef values in plan_recovery_reference.
+Under the same batch lock it reuses shared capacity review freshness
+checks, rejects missing, changed, duplicate and UNKNOWN attempts, and
+passes only the actually held requirements to the existing P1 recovery
+planner. Selected results refer to original attempts; no automatic
+eligibility or release is inferred. Terminal awaiting release may be
+modeled, but remains fully committed. No clock advancement, cancellation,
+controller writes, admission, physical capacity credit or authorization.
+The owner must independently qualify eligibility, authenticate the
+inputs, and settle original retirement through Runtime and Spirit.
+Do not expose the private original references directly to Tomograph.
+This integration candidate depends on exact #4012 and #4015 sources;
+do not merge ahead of those prerequisites or independently qualified
+integration CI and review.

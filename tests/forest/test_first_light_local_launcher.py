@@ -43,6 +43,57 @@ class LocalLauncherTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 s.main(args)
 
+    def test_development_unit_explicit_selection_preserves_all_properties(self):
+        from h14d_resource_witness import DEVELOPMENT_PROFILE
+        with patch.object(h.os,"fstat"):
+            strict=h.local_unit_argv(self.inputs(),reviewed_sha="b"*40)
+            dev=h.local_unit_argv(self.inputs(),reviewed_sha="b"*40,
+                                  resource_profile=DEVELOPMENT_PROFILE)
+            self.assertEqual(dev,strict+(DEVELOPMENT_PROFILE,))
+            with self.assertRaises(ValueError):
+                h.local_unit_argv(self.inputs(),reviewed_sha="b"*40,resource_profile="auto")
+        args=["a"*32,"31001","31001","1234",*map(str,range(10,18)),
+              "b"*40,"c"*64,"6146493931"]
+        with patch.object(s,"retain_local_original_handles") as retain, patch.object(
+                s,"prepare_local_original") as prepare:
+            s.main(args+[DEVELOPMENT_PROFILE])
+            retain.assert_called_once_with(args[:12],reviewed_sha="b"*40,
+                local_pin=l.LocalProviderPin("c"*64,6146493931),
+                resource_profile=DEVELOPMENT_PROFILE)
+            prepare.assert_called_once()
+            with self.assertRaises(ValueError):
+                s.main(args+["auto"])
+
+    def test_development_sealed_disposition_cannot_be_read_as_strict(self):
+        import first_light_local_authority as a
+        from h14d_resource_witness import DEVELOPMENT_PROFILE, LOCAL_PROFILE
+        pin=l.LocalProviderPin("c"*64,6146493931)
+        kwargs=dict(token="a"*32,reviewed_sha="b"*40,local_pin=pin,
+                    uid=31001,gid=31001,coordinator_pidfd=21)
+        recipient={"fd":20,"device":1,"inode":2}
+        actual_fstat=os.fstat
+        def root_stat(fd):
+            info=actual_fstat(fd)
+            return SimpleNamespace(st_uid=0,st_mode=info.st_mode,
+                st_nlink=info.st_nlink,st_size=info.st_size)
+        # Real memfd and seals; root identity and tty/coordinator are fixtures.
+        with patch.object(a,"_root"),patch.object(a,"_coordinator"),patch.object(
+                a,"_boot",return_value="a"*36),patch.object(a,"_direct_recipient",
+                return_value=recipient),patch.object(a,"_recipient",return_value=recipient),patch.object(
+                a.os,"fstat",side_effect=root_stat):
+            fd=a.new_local_disposition(**kwargs,recipient_fd=20,
+                                       resource_profile=DEVELOPMENT_PROFILE)
+            try:
+                dev=a.read_local_disposition(fd,**kwargs,coordinator_pid=os.getpid(),
+                    resource_profile=DEVELOPMENT_PROFILE)
+                self.assertEqual(dev["disposition"],a.DEVELOPMENT_DISPOSITION)
+                self.assertEqual(dev["resource_profile"],DEVELOPMENT_PROFILE)
+                with self.assertRaisesRegex(ValueError,"SPIRIT_LOCAL_BINDING"):
+                    a.read_local_disposition(fd,**kwargs,coordinator_pid=os.getpid(),
+                                             resource_profile=LOCAL_PROFILE)
+            finally:
+                os.close(fd)
+
     def test_coordinator_refuses_missing_explicit_disposition(self):
         with patch.object(l.os,"getresuid",return_value=(0,0,0)),patch.object(
                 l,"_verify_snapshot") as verify:
@@ -76,7 +127,13 @@ class LocalLauncherTests(unittest.TestCase):
             hosted.assert_not_called()
 
     def test_coordinator_sequence_retains_recipient_and_inputs(self):
-        args=[l.DISPOSITION,"b"*40,"/checkout","1000","1000","c"*64,"6146493931"]
+        self._check_coordinator_sequence(l.DISPOSITION)
+
+    def test_development_coordinator_result_is_explicitly_not_heart_qualified(self):
+        self._check_coordinator_sequence(l.DEVELOPMENT_DISPOSITION)
+
+    def _check_coordinator_sequence(self, disposition):
+        args=[disposition,"b"*40,"/checkout","1000","1000","c"*64,"6146493931"]
         inp=self.inputs()
         base=Mock()
         events=Mock()
@@ -104,7 +161,14 @@ class LocalLauncherTests(unittest.TestCase):
             self.assertEqual(deliver.call_count,2)
             self.assertEqual(deliver.call_args_list[0].args,(20,b"LOCAL_FIRST_LIGHT_ORIGINAL "+inp.token.encode()+b"\n"))
             self.assertEqual(deliver.call_args.args[0],20)
-            self.assertIn(b"LOCAL_FIRST_LIGHT_PUBLIC_RESULT",deliver.call_args.args[1])
+            if disposition == l.DEVELOPMENT_DISPOSITION:
+                self.assertEqual(invoke.call_args.kwargs["resource_profile"], l.DEVELOPMENT_PROFILE)
+                self.assertEqual(approval.call_args.kwargs["resource_profile"], l.DEVELOPMENT_PROFILE)
+                self.assertIn(b"LOCAL_FIRST_LIGHT_DEVELOPMENT_RESULT",deliver.call_args.args[1])
+                self.assertIn(b\'"heart_pressure_qualified": false\',deliver.call_args.args[1])
+            else:
+                self.assertNotIn("resource_profile", invoke.call_args.kwargs)
+                self.assertIn(b"LOCAL_FIRST_LIGHT_PUBLIC_RESULT",deliver.call_args.args[1])
             events.export.assert_called_once()
             self.assertEqual(events.mock_calls[-1][0],"closed")
 

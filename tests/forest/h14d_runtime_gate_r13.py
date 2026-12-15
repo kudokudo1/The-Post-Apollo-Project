@@ -17,7 +17,7 @@ import threading
 import time
 
 from h14d_resource_witness import (Reader, I5, Hold, require, _read,
-    HOSTED_PROFILE, LOCAL_PROFILE, LOCAL_PARENT)
+    HOSTED_PROFILE, LOCAL_PROFILE, DEVELOPMENT_PROFILE, LOCAL_PROFILES, LOCAL_PARENT)
 
 _UNIT = re.compile(r"forest-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
 _CONTROLLERS = {b"cpu", b"cpuset", b"memory", b"pids"}
@@ -43,7 +43,7 @@ def _membership(pid, parts):
 
 
 def _unit_pattern(profile):
-    require(type(profile) is str and profile in (HOSTED_PROFILE, LOCAL_PROFILE),
+    require(type(profile) is str and profile in (HOSTED_PROFILE, *LOCAL_PROFILES),
             "RESOURCE_PROFILE_INVALID")
     return _UNIT if profile == HOSTED_PROFILE else LOCAL_PARENT
 
@@ -57,9 +57,10 @@ def _trial_profile(child, trial):
     profile = getattr(child, "_resource_profile", HOSTED_PROFILE)
     pattern = _unit_pattern(profile)
     outer, inner = trial.outer, trial.inner
-    if isinstance(outer, Reader) or isinstance(inner, Reader) or profile == LOCAL_PROFILE:
+    if isinstance(outer, Reader) or isinstance(inner, Reader) or profile in LOCAL_PROFILES:
         require(type(outer) is Reader and type(inner) is Reader
                 and outer.leaf and inner.leaf
+                and outer.profile == inner.profile == profile
                 and len(outer.parts) == 3 and outer.parts[0] == "system.slice"
                 and pattern.fullmatch(outer.parts[1])
                 and outer.parts[2] == "trial"
@@ -370,6 +371,7 @@ class GatedOriginal:
         inner = self.inner
         require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
                 and inner.parts[0] == "system.slice"
+                and inner.profile == self._resource_profile
                 and _unit_pattern(self._resource_profile).fullmatch(inner.parts[1])
                 and inner.parts[2:] == ("trial", "payload"),
                 "R13_INNER_SCOPE")
@@ -385,6 +387,7 @@ class GatedOriginal:
         self.phase = "PLACEMENT_HOLD"
         require(type(inner) is Reader and inner.leaf and len(inner.parts) == 4
                 and inner.parts[0] == "system.slice"
+                and inner.profile == self._resource_profile
                 and _unit_pattern(self._resource_profile).fullmatch(inner.parts[1])
                 and inner.parts[2:] == ("trial", "payload"), "R13_INNER_SCOPE")
         inner._check()
@@ -453,6 +456,7 @@ def observe_prefix(child, parent, trial, parent_sample, baseline, *, selected):
     child._owner()
     profile = _trial_profile(child, trial)
     require(child.phase == "SETUP_COMPLETE" and child.inner is trial.inner
+            and (not isinstance(parent, Reader) or parent.profile == profile)
             and trial.outer.expected[:-1] == parent.expected
             and trial.inner.expected[:-1] == trial.outer.expected,
             "R13_SCOPE_JOIN")

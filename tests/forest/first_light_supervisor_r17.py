@@ -467,11 +467,12 @@ class LocalAdmissionMonitor(HostedAdmissionMonitor):
 
     def __init__(self, exchange, trial, *, runtime_fd, grant_policy):
         from first_light_supervisor_r20 import LocalGrantPolicy
-        from h14d_resource_witness import LOCAL_PROFILE
+        from h14d_resource_witness import LOCAL_PROFILES
         require(type(grant_policy) is LocalGrantPolicy
                 and grant_policy._arm_checked
                 and type(exchange) is LocalOriginalAdmissionExchange
-                and exchange.original._resource_profile == LOCAL_PROFILE,
+                and exchange.original._resource_profile in LOCAL_PROFILES
+                and exchange.original._resource_profile == grant_policy.inp.resource_profile,
                 "R40_LOCAL_GRANT_POLICY")
         super().__init__(exchange, trial, runtime_fd=runtime_fd,
                          grant_policy=grant_policy)

@@ -20,6 +20,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
     readonly property bool gitRepositoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
+    readonly property bool gitHistoryRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6288,30 +6290,87 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        readonly property var gitServiceBackend: gitService
+                        readonly property var historyServiceBackend: historyService
+                        readonly property var interactiveRebaseServiceBackend: interactiveRebaseService
+                        readonly property var interactiveRebaseSessionServiceBackend: interactiveRebaseSessionService
+                        readonly property var historyFoldServiceBackend: historyFoldService
+                        readonly property var historySplitServiceBackend: historySplitService
+                        readonly property var historySplitPatchServiceBackend: historySplitPatchService
+                        readonly property var historySplitLineServiceBackend: historySplitLineService
+                        readonly property var historyAbsorbServiceBackend: historyAbsorbService
+                        readonly property var editingBackends: [
+                            interactiveRebaseServiceBackend, historyFoldServiceBackend,
+                            historySplitServiceBackend, historySplitPatchServiceBackend,
+                            historySplitLineServiceBackend, historyAbsorbServiceBackend
+                        ]
+                        readonly property bool servicesIdle:
+                            !historyServiceBackend.refreshing && !historyServiceBackend.detailBusy
+                            && !historyServiceBackend.diffBusy && !historyServiceBackend.actionBusy
+                            && !historyServiceBackend.queryBusy && !historyServiceBackend.reflogBusy
+                            && !interactiveRebaseSessionServiceBackend.busy
+                            && !interactiveRebaseSessionServiceBackend.refreshing
+                            && !interactiveRebaseSessionServiceBackend.active
+                            && editingBackends.every(service => service
+                                && !service.previewBusy && !service.executionBusy)
+                        property bool requested:
+                            root.activePage === "git" && root.gitView === "history"
+                            && (!root.gitHistoryRetirementCandidate || root.menuOpen)
+                        readonly property bool retirementPending:
+                            root.gitHistoryRetirementCandidate && !root.menuOpen
+                            && active && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
-                        property bool requested: root.activePage === "git" && root.gitView === "history"
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitHistoryRetirementCandidate || !retainedState)
+                                return;
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitHistoryViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitHistoryViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitHistoryView {
     
     
     
                             visible: root.gitView === "history"
+                                && (!root.gitHistoryRetirementCandidate || root.menuOpen)
+                            retirementReconstruction: gitHistoryViewLoader.retainedState !== null
+                                && gitHistoryViewLoader.retainedState.repositoryPath
+                                    === gitHistoryViewLoader.historyServiceBackend.repositoryPath
+                                && gitHistoryViewLoader.retainedState.scopeRef
+                                    === gitHistoryViewLoader.historyServiceBackend.selectedRef
+                                && gitHistoryViewLoader.retainedState.historyMode
+                                    === gitHistoryViewLoader.historyServiceBackend.selectedMode
     
-                            gitService: gitService
-                            historyService: historyService
-                            interactiveRebaseService: interactiveRebaseService
-                            interactiveRebaseSessionService:
-                                interactiveRebaseSessionService
-                            historyFoldService: historyFoldService
-                            historySplitService: historySplitService
-                            historySplitPatchService: historySplitPatchService
-                            historySplitLineService: historySplitLineService
-                            historyAbsorbService: historyAbsorbService
+                            gitService: gitHistoryViewLoader.gitServiceBackend
+                            historyService: gitHistoryViewLoader.historyServiceBackend
+                            interactiveRebaseService: gitHistoryViewLoader.interactiveRebaseServiceBackend
+                            interactiveRebaseSessionService: gitHistoryViewLoader.interactiveRebaseSessionServiceBackend
+                            historyFoldService: gitHistoryViewLoader.historyFoldServiceBackend
+                            historySplitService: gitHistoryViewLoader.historySplitServiceBackend
+                            historySplitPatchService: gitHistoryViewLoader.historySplitPatchServiceBackend
+                            historySplitLineService: gitHistoryViewLoader.historySplitLineServiceBackend
+                            historyAbsorbService: gitHistoryViewLoader.historyAbsorbServiceBackend
                             keyboardHost: root
     
                             onChangesRequested: function(path) {

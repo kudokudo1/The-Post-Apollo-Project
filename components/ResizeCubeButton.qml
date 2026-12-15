@@ -84,7 +84,7 @@ ActionButton {
 
     // Fill the button allocation; the common SVG viewBox provides clearance.
     property real iconScale: 1.0
-    readonly property real artworkSize: Math.max(0, Math.min(width,height) * Math.max(0,Math.min(1,iconScale)))
+    readonly property real artworkSize: Math.max(0, Math.min(artworkFaceWidth,artworkFaceHeight) * Math.max(0,Math.min(1,iconScale)))
     readonly property int rasterSize: Math.max(1,Math.min(256,Math.ceil(artworkSize*2)))
 
     Item {

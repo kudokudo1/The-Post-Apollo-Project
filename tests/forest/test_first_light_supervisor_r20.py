@@ -78,20 +78,27 @@ class LocalStartupTests(unittest.TestCase):
             local_pin=r.LocalProviderPin("c"*64,6146493931))
 
     def test_local_startup_joins_resource_and_spirit_before_release(self):
+        self._check_local_startup(r.LOCAL_PROFILE)
+
+    def test_development_startup_keeps_same_spirit_and_release_order(self):
+        self._check_local_startup(r.DEVELOPMENT_PROFILE)
+
+    def _check_local_startup(self, expected_profile):
+        from dataclasses import replace
         from first_light_supervisor_r17 import LocalOriginalAdmissionExchange, LocalAdmissionMonitor
-        inp = self.inp()
+        inp = replace(self.inp(), resource_profile=expected_profile)
         parent, trial, child = Mock(), Mock(), Mock()
         trial.outer.expected = ((1,2),)
         events = Mock()
         @contextmanager
         def retained_parent(unit, *, profile):
             self.assertEqual(unit,"forest-local-first-light-"+"a"*32+".service")
-            self.assertEqual(profile,r.LOCAL_PROFILE)
+            self.assertEqual(profile,expected_profile)
             yield parent
         @contextmanager
         def retained_trial(original, *, selected, profile):
             self.assertIs(original,parent)
-            self.assertEqual(profile,r.LOCAL_PROFILE)
+            self.assertEqual(profile,expected_profile)
             yield trial
         @contextmanager
         def scratch(*args):
@@ -118,9 +125,9 @@ class LocalStartupTests(unittest.TestCase):
                 r,"finish_local_original",events.finish),patch.object(
                 r,"retire_original",events.retire):
             r.prepare_local_original(inp)
-            self.assertEqual(fork.call_args.kwargs["resource_profile"],r.LOCAL_PROFILE)
+            self.assertEqual(fork.call_args.kwargs["resource_profile"],expected_profile)
             events.preflight.assert_called_once()
-            self.assertEqual(events.preflight.call_args.kwargs["profile"],r.LOCAL_PROFILE)
+            self.assertEqual(events.preflight.call_args.kwargs["profile"],expected_profile)
             events.policy.verify_before_arm.assert_called_once()
             events.exchange.queue_arm.assert_called_once()
             child.release.assert_called_once()

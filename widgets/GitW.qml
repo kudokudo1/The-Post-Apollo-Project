@@ -7765,6 +7765,7 @@ PanelWindow {
                             Loader {
                                 id: githubLibraryLoader
                                 anchors.fill: parent
+                                readonly property var githubBackend: githubService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7780,7 +7781,7 @@ PanelWindow {
                                 sourceComponent: WorkflowLibraryView {
                                     visible: root.githubView === "library"
 
-                                    githubService: githubService
+                                    githubService: githubLibraryLoader.githubBackend
                                     libraryStore: workflowLibraryStore
                                     keyboardHost: root
 
@@ -7794,6 +7795,7 @@ PanelWindow {
                             Loader {
                                 id: repositoryProfileViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7809,7 +7811,7 @@ PanelWindow {
                                 sourceComponent: RepositoryProfileView {
                                     visible: root.githubView === "profile"
 
-                                    gitService: gitService
+                                    gitService: repositoryProfileViewLoader.gitBackend
                                     profileService: repositoryProfileService
                                     profileStore: repositoryProfileStore
                                     accountService: githubAccountProfileService
@@ -7820,6 +7822,7 @@ PanelWindow {
                             Loader {
                                 id: githubProjectsLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7835,7 +7838,7 @@ PanelWindow {
                                 sourceComponent: GitHubProjectsView {
                                     visible: root.githubView === "projects"
 
-                                    gitService: gitService
+                                    gitService: githubProjectsLoader.gitBackend
                                     projectService: githubProjectsService
                                     keyboardHost: root
                                     projectExpanded: root.projectsExpanded
@@ -7849,6 +7852,7 @@ PanelWindow {
                             Loader {
                                 id: githubIssuesListViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7869,7 +7873,7 @@ PanelWindow {
                                     kind: "issues"
                                     workService: githubWorkItemsService
                                     projectService: githubProjectsService
-                                    gitService: gitService
+                                    gitService: githubIssuesListViewLoader.gitBackend
                                     keyboardHost: root
 
                                     onIssueControlRequested: function(row) {
@@ -7941,6 +7945,7 @@ PanelWindow {
                             Loader {
                                 id: githubPullsListViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7961,7 +7966,7 @@ PanelWindow {
                                     kind: "pulls"
                                     workService: githubWorkItemsService
                                     projectService: githubProjectsService
-                                    gitService: gitService
+                                    gitService: githubPullsListViewLoader.gitBackend
                                     keyboardHost: root
 
                                     onPullRequestControlRequested: function(row) {

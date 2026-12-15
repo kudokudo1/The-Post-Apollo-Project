@@ -35,3 +35,18 @@ with tempfile.TemporaryDirectory(prefix="git-inner-retirement-") as tmp:
     assert "GIT_INNER_RETIREMENT_PASS // cycles=30 created=30 destroyed=30" in result.stdout
     assert not any(marker in result.stdout for marker in
         ("GIT_INNER_RETIREMENT_FAIL","TypeError:","ReferenceError:","Binding loop detected","Unable to assign"))
+    menu = (ROOT / "widgets/GitW.qml").read_text()
+    assert 'Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"' in menu
+    start = menu.index("                    Loader {\n                        id: gitOperationsViewLoader")
+    end = menu.index("                    Loader {\n                        id: gitBranchesViewLoader", start)
+    integration = (ROOT / "tests/git/fixtures/GitOperationsRetirementIntegration.qml").read_text()
+    assert integration.count("// EXACT_PRODUCTION_LOADER") == 1
+    (scene / "smoke.qml").write_text(integration.replace("// EXACT_PRODUCTION_LOADER", menu[start:end]))
+    result = subprocess.run(["qs","-p",str(scene/"smoke.qml"),"--no-color"],
+                            cwd=scene, env=env, text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, timeout=25)
+    print(result.stdout)
+    assert result.returncode == 0 and "GIT_RETIREMENT_INTEGRATION_PASS" in result.stdout
+    assert not any(marker in result.stdout for marker in
+        ("GIT_RETIREMENT_INTEGRATION_FAIL","TypeError:","ReferenceError:","Binding loop detected","Unable to assign"))
+

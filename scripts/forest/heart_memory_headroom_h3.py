@@ -323,6 +323,49 @@ def observe(path, *, pressure=False, high_change=None):
     return {**_base(), "status": "OBSERVED", "elapsed_ns": elapsed, **result}
 
 
+
+def review_high_demand(path, *, mount, identities, expected_hard,
+                       expected_high, required_total_charge_bytes,
+                       reserve_mib, charge_margin_mib):
+    """Derive one explicit soft threshold and run the existing live review.
+
+    The independently supplied demand must include all charges in this
+    cgroup domain, including baseline/resident charges. It is not an
+    incremental model observation. The positive margin is applied once
+    to that demand and the existing review separately checks the sampled
+    charge, pressure and capacity. No smaller fallback or automatic write.
+    Return the exact HighChange for the owner's eventual inverse review.
+    """
+    if (type(required_total_charge_bytes) is not int
+            or not 0 < required_total_charge_bytes <= I5.MAX_NUMBER
+            or type(charge_margin_mib) is not int
+            or not 1 <= charge_margin_mib <= I5.MAX_NUMBER // _MIB
+            or type(expected_hard) is not int
+            or not _MIB <= expected_hard <= I5.MAX_NUMBER
+            or expected_hard % _MIB):
+        raise I5.CgroupRefusal("INVALID_TOTAL_CHARGE_DEMAND")
+    target = ((required_total_charge_bytes + charge_margin_mib * _MIB
+               + _MIB - 1) // _MIB) * _MIB
+    if target > expected_hard:
+        raise I5.CgroupRefusal("HIGH_DEMAND_ABOVE_FIXED_HARD_CAP")
+    if ((type(expected_high) is int and target == expected_high)
+            or (type(expected_high) is str and expected_high == "unlimited"
+                and target == expected_hard)):
+        # No mutation or live verification is implied by this no-op.
+        raise I5.CgroupRefusal("HIGH_DEMAND_NO_CHANGE")
+    change = HighChange(mount, identities, expected_hard, expected_high,
+                        target, reserve_mib, charge_margin_mib)
+    result = observe(path, pressure=True, high_change=change)
+    result["demand_threshold_reference"] = {
+        "required_total_charge_bytes": required_total_charge_bytes,
+        "derived_target_high_bytes": target,
+        "independent_demand_verified": False,
+        "controller_written": False,
+        "physical_resources_released": False,
+    }
+    return change, result
+
+
 def review_restore_high(path, original_change):
     """Review exact inverse threshold against fresh observations.
 

@@ -80,3 +80,19 @@ console.log("Repository retirement state: draft, action, repository identity and
 result = subprocess.run(["node","-e",script,functions],capture_output=True,text=True,timeout=20)
 assert result.returncode == 0, result.stdout + result.stderr
 print(result.stdout.strip())
+
+menu = (ROOT / "widgets/GitW.qml").read_text()
+assert 'Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"' in menu
+start = menu.index("                    Loader {\n                        id: gitRepositoryViewLoader")
+end = menu.index("                    Loader {\n                        id: gitHistoryViewLoader", start)
+loader = menu[start:end]
+assert "root.gitRepositoryRetirementCandidate && !root.menuOpen" in loader
+assert "running: gitRepositoryViewLoader.retirementPending" in loader
+assert "const state = loader.item.captureRetirementState();" in loader
+assert "if (!state)\n                                    return;" in loader
+assert loader.index("loader.retainedState = state;") < loader.index("loader.active = false;")
+assert "item.restoreRetirementState(retainedState)" in loader
+assert "repositoryService: gitRepositoryViewLoader.repositoryBackend" in loader
+assert "gitService: gitRepositoryViewLoader.gitBackend" in loader
+assert "branchWorkspaceService: gitRepositoryViewLoader.workspaceBackend" in loader
+print("Repository production loader retirement gate and state custody: PASS")

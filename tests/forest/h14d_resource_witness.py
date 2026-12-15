@@ -33,13 +33,15 @@ MAX_SAMPLES = 121
 MAX_GAP_NS = 1_000_000_000
 HOSTED_PROFILE = "HOSTED_FIXED_PUBLIC"
 LOCAL_PROFILE = "LOCAL_CHERRY_CPU_QUALIFICATION"
+DEVELOPMENT_PROFILE = "LOCAL_CHERRY_CPU_DEVELOPMENT"
+LOCAL_PROFILES = (LOCAL_PROFILE, DEVELOPMENT_PROFILE)
 # Hundredths of a percent, bounded residual history from operator evidence.
 LOCAL_PSI_LIMITS = (0, 4, 10)
 LOCAL_PARENT = re.compile(r"forest-local-first-light-[0-9a-f]{32}\.service\Z", re.ASCII)
 
 
 def _profile(profile):
-    require(type(profile) is str and profile in (HOSTED_PROFILE, LOCAL_PROFILE),
+    require(type(profile) is str and profile in (HOSTED_PROFILE, *LOCAL_PROFILES),
             "RESOURCE_PROFILE_INVALID")
     return profile
 
@@ -138,7 +140,7 @@ class Reader:
         require(type(leaf) is bool, "INVALID_SCOPE")
         self.parts = I5._parts(path)
         self.profile = _profile(profile)
-        if self.profile == LOCAL_PROFILE:
+        if self.profile in LOCAL_PROFILES:
             require(len(self.parts) >= 2 and self.parts[0] == "system.slice"
                     and LOCAL_PARENT.fullmatch(self.parts[1]) is not None,
                     "DEDICATED_PARENT_REQUIRED")
@@ -276,7 +278,7 @@ class Reader:
         end = time.monotonic_ns()
         require(type(host_a) is int and type(host_b) is int, "HOST_MEMORY_UNKNOWN")
         _require_pressure_match(psi_a, psi_b, self.profile, comparison="WITHIN_READ")
-        if self.profile == LOCAL_PROFILE:
+        if self.profile in LOCAL_PROFILES:
             if self._last_pressure is not None:
                 _require_pressure_match(self._last_pressure, psi_a, self.profile,
                                         comparison="BETWEEN_READS")
@@ -454,6 +456,10 @@ def _validate_pressure(pressure, profile):
             and all(type(p) is tuple and len(p) == 4 and all(_number(v) for v in p)
                     and all(v <= 10000 for v in p[:3]) for p in pressure),
             "PRESSURE_UNKNOWN")
+    # Development observes host pressure; all other preventive limits stay
+    # enforced. This is not full Heart qualification.
+    if profile == DEVELOPMENT_PROFILE:
+        return
     limits = LOCAL_PSI_LIMITS if profile == LOCAL_PROFILE else (0, 0, 0)
     require(all(all(v <= limit for v, limit in zip(p[:3], limits))
                 for p in pressure), "HOST_PRESSURE")
@@ -463,9 +469,12 @@ def _pressure_matches(first, second, profile):
     _profile(profile)
     if profile == HOSTED_PROFILE:
         return first == second
-    # Both endpoints must fit; historical decay never excuses a new stall.
+    # Strict local endpoints must fit; development validates shape and continuity.
     _validate_pressure(first, profile)
     _validate_pressure(second, profile)
+    if profile == DEVELOPMENT_PROFILE:
+        # Counter rollback still invalidates the original observation.
+        return all(a[3] <= b[3] for a, b in zip(first, second))
     return tuple(p[3] for p in first) == tuple(p[3] for p in second)
 
 
@@ -493,7 +502,7 @@ def _require_pressure_match(first, second, profile, *, comparison):
     reason = ("HOST_PRESSURE_CHANGED_DURING_READ" if comparison == "WITHIN_READ"
               else "HOST_PRESSURE_CHANGED")
     error = Hold(reason)
-    if profile == LOCAL_PROFILE:
+    if profile in LOCAL_PROFILES:
         error.pressure_change = PressureChange(
             comparison, _pressure_delta_category(first[0][3], second[0][3]),
             _pressure_delta_category(first[1][3], second[1][3]))
@@ -636,7 +645,7 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
     require(type(scope) is str and scope in ("DIRECT", "RETAINED_OUTER"),
             "ACCOUNTING_SCOPE_INVALID")
     _profile(profile)
-    require(profile != LOCAL_PROFILE or scope == "RETAINED_OUTER", "LOCAL_RETAINED_SCOPE_REQUIRED")
+    require(profile not in LOCAL_PROFILES or scope == "RETAINED_OUTER", "LOCAL_RETAINED_SCOPE_REQUIRED")
     if scope == "DIRECT":
         require(baseline is None, "UNEXPECTED_OUTER_BASELINE")
         preflight(parent, selected=selected, now_ns=launch_ns, profile=profile)
@@ -685,6 +694,9 @@ def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
             "WITNESS_WINDOW")
     require(sample.start_ns - previous.end_ns <= MAX_GAP_NS, "SAMPLE_GAP")
     _continuity(previous, sample)
+    if profile == DEVELOPMENT_PROFILE:
+        _require_pressure_match(previous.host_pressure, sample.host_pressure, profile,
+                                comparison="BETWEEN_READS")
     require((sample.populated == 1 and child.tasks > 0)
             or (sample.populated == 0 and child.tasks == 0),
             "QUIESCENCE_NOT_OBSERVED")
@@ -723,7 +735,8 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
     return {
         "status": "RESOURCE_ENVELOPE_OBSERVED",
         "accounting_scope": scope,
-        **({"resource_profile": LOCAL_PROFILE} if profile == LOCAL_PROFILE else {}),
+        **({"resource_profile": profile} if profile in LOCAL_PROFILES else {}),
+        **({"heart_pressure_qualified": False} if profile == DEVELOPMENT_PROFILE else {}),
         "samples": len(samples),
         "outer_baseline_observed": baseline is not None,
         "outer_baseline_current_bytes": baseline.levels[-1].current if baseline is not None else None,

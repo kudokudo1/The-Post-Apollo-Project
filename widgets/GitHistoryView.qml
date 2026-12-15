@@ -17,6 +17,15 @@ Item {
     property var keyboardHost: null
 
     property string subMode: "log"
+    // Retirement callers must explicitly select reconstruction. Normal first
+    // construction preserves the established initial refresh.
+    property bool retirementReconstruction: false
+    property bool editingSurfaceVisited: false
+    onSubModeChanged: {
+        if (subMode === "rebase" || subMode === "surgery")
+            editingSurfaceVisited = true;
+    }
+
 
     // Preserve LOG/QUERY/REFLOG/COMPARE/OPERATE/REBASE/SURGERY order
     // and the same side effects for pointer and keyboard selection.
@@ -577,6 +586,95 @@ Item {
         } else if (preset === "me") {
             queryAuthorInput.text = "@me";
         }
+    }
+
+    // Browsing-only retirement. Hidden rebase/surgery editors may contain
+    // unsubmitted text; once visited, retain this instance until those editors
+    // have their own verified draft custody.
+    function captureRetirementState() {
+        const history = root.historyService;
+        const session = root.interactiveRebaseSessionService;
+        if (!history || !root.gitService || !history.repositoryPath
+                || history.repositoryPath !== root.gitService.repoRoot
+                || root.subMode !== "log" || root.editingSurfaceVisited
+                || root.armedAction || root.pendingScopeRef
+                || (root.keyboardHost && root.keyboardHost.activeTextEditor)
+                || history.refreshing || history.detailBusy || history.diffBusy
+                || history.actionBusy || history.queryBusy || history.reflogBusy
+                || !session || session.repositoryPath !== history.repositoryPath
+                || session.active || session.busy || session.refreshing
+                || session.state !== "NONE")
+            return null;
+
+        const editors = [
+            root.interactiveRebaseService, root.historyFoldService,
+            root.historySplitService, root.historySplitPatchService,
+            root.historySplitLineService, root.historyAbsorbService
+        ];
+        if (editors.some(service => !service
+                || service.repositoryPath !== history.repositoryPath
+                || service.previewBusy || service.executionBusy
+                || service.state !== "READY"))
+            return null;
+        if (root.interactiveRebaseService.plan.length
+                || queryPathInput.text || queryAuthorInput.text
+                || queryMessageInput.text || querySinceInput.text
+                || queryUntilInput.text || queryRangeInput.text
+                || recoveryBranchInput.text || branchNameInput.text || tagNameInput.text
+                || root.selectedQuerySha || root.selectedReflogSha
+                || root.selectedReflogSelector || root.selectedReflogSubject
+                || root.selectedReflogReachable || root.selectedReflogIsHead
+                || root.resetMode !== "mixed")
+            return null;
+
+        return {
+            version: 1,
+            repositoryPath: String(history.repositoryPath),
+            searchQuery: root.searchQuery,
+            scopeRef: String(history.selectedRef || "ALL"),
+            historyMode: String(history.selectedMode || "all"),
+            selectedSha: String(history.selectedSha || ""),
+            selectedFile: String(history.selectedFile || ""),
+            selectedCommitRefs: root.selectedCommitRefs,
+            inspectorMode: root.inspectorMode,
+            ancestryParentIndex: root.ancestryParentIndex,
+            ancestryChildIndex: root.ancestryChildIndex
+        };
+    }
+
+    function restoreRetirementState(state) {
+        const history = root.historyService;
+        if (!state || state.version !== 1 || !history || !root.gitService
+                || !state.repositoryPath
+                || state.repositoryPath !== history.repositoryPath
+                || state.repositoryPath !== root.gitService.repoRoot
+                || state.scopeRef !== String(history.selectedRef || "ALL")
+                || state.historyMode !== String(history.selectedMode || "all")
+                || typeof state.searchQuery !== "string"
+                || typeof state.selectedCommitRefs !== "string"
+                || ["detail", "file"].indexOf(state.inspectorMode) < 0)
+            return false;
+
+        // No service refresh or mutation during state hydration. The service
+        // remains the source of truth for the current commit and file.
+        root.subMode = "log";
+        root.armedAction = "";
+        root.syncScopeIndex(state.scopeRef);
+        searchInput.text = state.searchQuery;
+        root.searchQuery = state.searchQuery;
+        const sameCommit = !!state.selectedSha
+            && state.selectedSha === history.selectedSha;
+        const sameFile = sameCommit && !!state.selectedFile
+            && state.selectedFile === history.selectedFile;
+        root.selectedCommitRefs = sameCommit ? state.selectedCommitRefs : "";
+        root.inspectorMode = sameFile ? state.inspectorMode : "detail";
+        root.ancestryParentIndex = sameCommit
+            ? Math.max(0, Math.min(Number(state.ancestryParentIndex) || 0,
+                (history.selectedParents || []).length - 1)) : 0;
+        root.ancestryChildIndex = sameCommit
+            ? Math.max(0, Math.min(Number(state.ancestryChildIndex) || 0,
+                (history.selectedChildren || []).length - 1)) : 0;
+        return true;
     }
 
     function navigationContext() {
@@ -3291,7 +3389,9 @@ Item {
     }
 
     Component.onCompleted: {
-        if (root.historyService)
+        if (root.subMode === "rebase" || root.subMode === "surgery")
+            root.editingSurfaceVisited = true;
+        if (root.historyService && !root.retirementReconstruction)
             root.historyService.refresh(
                 "ALL",
                 root.historyService.selectedMode

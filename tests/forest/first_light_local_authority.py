@@ -16,9 +16,10 @@ import stat
 from first_light_hosted_r15 import require, _token, _id
 from first_light_provider_r14 import LocalProviderPin
 from first_light_result_r23 import _local_fields
-from h14d_resource_witness import LOCAL_PROFILE
+from h14d_resource_witness import LOCAL_PROFILE, DEVELOPMENT_PROFILE, LOCAL_PROFILES
 
 DISPOSITION = "ONE_FIXED_PUBLIC_LOCAL_CHERRY"
+DEVELOPMENT_DISPOSITION = "ONE_FIXED_PUBLIC_LOCAL_CHERRY_DEVELOPMENT"
 _NAME = "forest-cherry-local-disposition"
 _SEALS = (fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW |
           fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
@@ -101,15 +102,19 @@ def _coordinator(pid, pidfd):
             "SPIRIT_LOCAL_COORDINATOR")
 
 
-def _binding(token, reviewed_sha, local_pin, uid, gid, coordinator_pid):
+def _binding(token, reviewed_sha, local_pin, uid, gid, coordinator_pid, *,
+             resource_profile=LOCAL_PROFILE):
     require(type(reviewed_sha) is str and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha)
             and type(local_pin) is LocalProviderPin
             and type(coordinator_pid) is int and coordinator_pid > 1,
             "SPIRIT_LOCAL_BINDING")
+    require(type(resource_profile) is str and resource_profile in LOCAL_PROFILES,
+            "SPIRIT_LOCAL_BINDING")
     return dict(_local_fields(local_pin), token=_token(token),
                 reviewed_sha=reviewed_sha, uid=_id(uid), gid=_id(gid),
                 coordinator_pid=coordinator_pid, boot_id=_boot(),
-                disposition=DISPOSITION, resource_profile=LOCAL_PROFILE)
+                disposition=(DEVELOPMENT_DISPOSITION if resource_profile == DEVELOPMENT_PROFILE
+                             else DISPOSITION), resource_profile=resource_profile)
 
 
 def _encode(value):
@@ -131,7 +136,7 @@ def _decode(raw):
 
 
 def new_local_disposition(token, *, reviewed_sha, local_pin, uid, gid,
-                          recipient_fd, coordinator_pidfd):
+                          recipient_fd, coordinator_pidfd, resource_profile=LOCAL_PROFILE):
     """Called only after trusted local operator/source verification.
 
     recipient_fd is a retained CLOEXEC duplicate of the actual controlling
@@ -143,7 +148,8 @@ def new_local_disposition(token, *, reviewed_sha, local_pin, uid, gid,
     _root()
     pid = os.getpid()
     _coordinator(pid, coordinator_pidfd)
-    value = _binding(token, reviewed_sha, local_pin, uid, gid, pid)
+    value = _binding(token, reviewed_sha, local_pin, uid, gid, pid,
+                     resource_profile=resource_profile)
     value["recipient"] = _direct_recipient(recipient_fd)
     raw = _encode(value)
     require(len(raw) <= _MAX, "SPIRIT_LOCAL_DISPOSITION_SIZE")
@@ -154,7 +160,7 @@ def new_local_disposition(token, *, reviewed_sha, local_pin, uid, gid,
         fcntl.fcntl(fd, fcntl.F_ADD_SEALS, _SEALS)
         read_local_disposition(fd, token=token, reviewed_sha=reviewed_sha,
             local_pin=local_pin, uid=uid, gid=gid, coordinator_pid=pid,
-            coordinator_pidfd=coordinator_pidfd)
+            coordinator_pidfd=coordinator_pidfd, resource_profile=resource_profile)
         return fd
     except BaseException:
         os.close(fd)
@@ -162,7 +168,7 @@ def new_local_disposition(token, *, reviewed_sha, local_pin, uid, gid,
 
 
 def read_local_disposition(fd, *, token, reviewed_sha, local_pin, uid, gid,
-                           coordinator_pid, coordinator_pidfd):
+                           coordinator_pid, coordinator_pidfd, resource_profile=LOCAL_PROFILE):
     """Supervisor readback before ARM/POST; no recipient FD opened here.
 
     The supervisor independently pins coordinator pidfd and inputs. The
@@ -182,7 +188,8 @@ def read_local_disposition(fd, *, token, reviewed_sha, local_pin, uid, gid,
     require(len(raw) == info.st_size, "SPIRIT_LOCAL_DISPOSITION_SIZE")
     value = _decode(raw)
     _coordinator(coordinator_pid, coordinator_pidfd)
-    expected = _binding(token, reviewed_sha, local_pin, uid, gid, coordinator_pid)
+    expected = _binding(token, reviewed_sha, local_pin, uid, gid, coordinator_pid,
+                        resource_profile=resource_profile)
     require(set(value) == set(expected) | {"recipient"} and
             all(type(value[k]) is type(v) and value[k] == v for k, v in expected.items()),
             "SPIRIT_LOCAL_BINDING")
@@ -196,7 +203,7 @@ def read_local_disposition(fd, *, token, reviewed_sha, local_pin, uid, gid,
 
 
 def verify_local_recipient(fd, *, token, reviewed_sha, local_pin, uid, gid,
-                            recipient_fd, coordinator_pidfd):
+                            recipient_fd, coordinator_pidfd, resource_profile=LOCAL_PROFILE):
     """Final coordinator-only recheck before delivering a sealed result.
 
     Runtime separately verifies original grant, result, terminal empty,
@@ -205,6 +212,6 @@ def verify_local_recipient(fd, *, token, reviewed_sha, local_pin, uid, gid,
     """
     value = read_local_disposition(fd, token=token, reviewed_sha=reviewed_sha,
         local_pin=local_pin, uid=uid, gid=gid, coordinator_pid=os.getpid(),
-        coordinator_pidfd=coordinator_pidfd)
+        coordinator_pidfd=coordinator_pidfd, resource_profile=resource_profile)
     require(_encode(value["recipient"]) == _encode(_direct_recipient(recipient_fd)),
             "SPIRIT_LOCAL_CALLER_CHANGED")

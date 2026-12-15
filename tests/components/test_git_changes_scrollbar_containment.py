@@ -34,8 +34,10 @@ for index in range(1, 8):
     assert 'geometryMode: "viewport"' in block, (
         f"{target}: align to scroll viewport, not full pane/header"
     )
+    # CHANGES file inventory now uses a virtualized Flickable subclass.
+    viewport_type = "ListView" if index == 1 else "Flickable"
     assert re.search(
-        rf"Flickable\s*\{{\s*id:\s*{target}\b", SOURCE
+        rf"{viewport_type}\s*\{{\s*id:\s*{target}\b", SOURCE
     ), f"{target}: viewport disappeared"
 
 # The fifth rail lives directly in a Rectangle, unlike its six Column peers.

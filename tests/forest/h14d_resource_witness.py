@@ -659,6 +659,9 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
     require(0 <= first.start_ns - launch_ns <= MAX_GAP_NS, "SAMPLE_GAP")
     require(first.end_ns - launch_ns <= MAX_SAMPLE_NS, "FIRST_OBSERVATION_LATE")
     _continuity(baseline, first)
+    if profile == DEVELOPMENT_PROFILE:
+        _require_pressure_match(baseline.host_pressure, first.host_pressure, profile,
+                                comparison="BETWEEN_READS")
     require(first.populated == 1 and child.tasks > 0, "FIRST_NOT_ACTIVE")
     return {
         "status": "RESOURCE_PREFIX_REFERENCE",

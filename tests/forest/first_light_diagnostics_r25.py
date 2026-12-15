@@ -449,6 +449,20 @@ _CHILD = tuple((
     "CHILD_PAYLOAD_FAILED",
 )) + _RESPONSE_CODES + ("R14_RUNNER_UNAVAILABLE",)
 _PREFIX = "FIRST_LIGHT_DIAG "
+_PRESSURE_COMPARISONS = ("WITHIN_READ", "BETWEEN_READS", "PARENT_TO_SAMPLE")
+_PRESSURE_DELTAS = ("UNCHANGED", "ROLLBACK", "INCREASE_LT_1MS",
+                    "INCREASE_1_TO_LT_100MS", "INCREASE_GE_100MS")
+# Transport only: do not accept these labels as exception reasons or child
+# exit codes. All combinations are fixed; never forward raw counters.
+_CONTEXT_CODES = frozenset(
+    prefix + code for prefix in ("PRIMARY_", "CLEANUP_") for code in _CODES
+) | frozenset(
+    "PRESSURE_" + comparison + "_" + some + "_" + full
+    for comparison in _PRESSURE_COMPARISONS
+    for some in _PRESSURE_DELTAS for full in _PRESSURE_DELTAS
+    if (some, full) != ("UNCHANGED", "UNCHANGED")
+)
+_PUBLIC_FAILURE_CODES = _CODES | _CONTEXT_CODES
 
 
 def reason(exc):
@@ -464,13 +478,41 @@ def reason(exc):
 
 
 def emit(code, *, failure=False):
-    if code not in (_CODES if failure else _STAGES):
+    if code not in (_PUBLIC_FAILURE_CODES if failure else _STAGES):
         code, failure = "UNEXPECTED_REFUSAL", True
     try:
         print(_PREFIX + ("FAIL " if failure else "STAGE ") + code,
               file=sys.stderr, flush=True)
     except (OSError, ValueError):
         pass
+
+
+def report_pressure(exc):
+    from h14d_resource_witness import Hold, PressureChange
+    if type(exc) is not Hold:
+        return
+    evidence = getattr(exc, "pressure_change", None)
+    if type(evidence) is not PressureChange:
+        return
+    comparison, some, full = evidence.comparison, evidence.some, evidence.full
+    if (type(comparison) is not str or type(some) is not str or type(full) is not str
+            or comparison not in _PRESSURE_COMPARISONS
+            or some not in _PRESSURE_DELTAS or full not in _PRESSURE_DELTAS
+            or (some, full) == ("UNCHANGED", "UNCHANGED")):
+        return
+    expected = ("HOST_PRESSURE_CHANGED_DURING_READ" if comparison == "WITHIN_READ"
+                else "HOST_PRESSURE_CHANGED")
+    if reason(exc) == expected:
+        emit("PRESSURE_" + comparison + "_" + some + "_" + full, failure=True)
+
+
+def report_primary(exc):
+    emit("PRIMARY_" + reason(exc), failure=True)
+    report_pressure(exc)
+
+
+def report_cleanup(exc):
+    emit("CLEANUP_" + reason(exc), failure=True)
 
 
 def report_bytes(raw):
@@ -481,7 +523,7 @@ def report_bytes(raw):
             value = line.decode("ascii")
         except UnicodeError:
             continue
-        for kind, allowed in (("STAGE ", _STAGES), ("FAIL ", _CODES)):
+        for kind, allowed in (("STAGE ", _STAGES), ("FAIL ", _PUBLIC_FAILURE_CODES)):
             prefix = _PREFIX + kind
             if value.startswith(prefix) and value[len(prefix):] in allowed:
                 emit(value[len(prefix):], failure=kind == "FAIL ")

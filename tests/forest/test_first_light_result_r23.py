@@ -194,8 +194,8 @@ class LocalResultTests(unittest.TestCase):
             record.chmod(0o600)
             scratch=os.open(root,os.O_RDONLY|os.O_DIRECTORY)
             try:
-                inner=object()
-                outer=Mock()
+                inner=SimpleNamespace(profile=r.DEVELOPMENT_PROFILE)
+                outer=Mock(profile=r.DEVELOPMENT_PROFILE)
                 outer.retirement_empty.return_value=True
                 trial=r.PreparedTrial(outer,inner,-1)
                 exchange=object.__new__(LocalOriginalAdmissionExchange)
@@ -211,6 +211,16 @@ class LocalResultTests(unittest.TestCase):
                 with patch.object(r.os,"geteuid",return_value=0):
                     self.assertEqual(r.read_local_retired_payload(exchange,trial,
                         scratch,audit,local_pin=self.pin),self.value)
+                    dev=dict(audit,resource_profile=r.DEVELOPMENT_PROFILE,heart_pressure_qualified=False)
+                    exchange.original._resource_profile=r.DEVELOPMENT_PROFILE
+                    self.assertEqual(r.read_local_retired_payload(exchange,trial,scratch,dev,
+                        local_pin=self.pin,resource_profile=r.DEVELOPMENT_PROFILE),self.value)
+                    with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):
+                        r.read_local_retired_payload(exchange,trial,scratch,dev,local_pin=self.pin)
+                    with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):
+                        r.read_local_retired_payload(exchange,trial,scratch,audit,local_pin=self.pin,
+                            resource_profile=r.DEVELOPMENT_PROFILE)
+                    exchange.original._resource_profile=r.LOCAL_PROFILE
                     for wrong_audit in (dict(audit,resource_profile="HOSTED_FIXED_PUBLIC"),
                                         {k:v for k,v in audit.items() if k!="resource_profile"}):
                         with self.assertRaisesRegex(ValueError,"R23_RETIREMENT_HOLD"):

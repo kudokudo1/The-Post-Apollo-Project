@@ -44,7 +44,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 10
         visible: root.menuOpen
-        fillColor: Colors.black
+        fillColor: Colors.dark
         borderColor: Colors.white
         glowColor: Colors.blue
         borderWidth: 1
@@ -62,22 +62,45 @@ PanelWindow {
         soulExplanation: "Shelf is the independent file manager. The explorer is a visual preview with sample records. File browsing is not connected yet."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
-        // Same passive molded header housing used by Tomograph.
+        // Two continuous physical housings, behind the shared chrome.
+        // Only artwork reaches the perimeter; control hitboxes remain inset.
+        readonly property var shelfMaterial: Colors.forestPlastic("post-apollo-black")
         PlasticTopDeck {
+            objectName: "shelfTopHousing"
             parent: panel.contentItem
-            x: 1
-            y: 1
-            width: Math.max(0, parent.width - 2)
-            height: Math.max(0, panel.managedBodyTop - y)
-            plastic: Colors.forestPlastic("post-apollo-black").base
-            plasticEdge: Colors.forestPlastic("post-apollo-black").edge
-            plasticHighlight: Colors.forestPlastic("post-apollo-black").highlight
-            recessShadow: Colors.forestPlastic("post-apollo-black").recess
-            visible: root.menuOpen && panel.managedBodyTop > 0
+            x: 0
+            y: 0
+            width: parent.width
+            height: Math.max(0, Math.min(parent.height,
+                panel.managedBodyTop + shelfBody.topDeckHeight))
+            plastic: panel.shelfMaterial.base
+            plasticEdge: panel.shelfMaterial.edge
+            plasticHighlight: panel.shelfMaterial.highlight
+            recessShadow: panel.shelfMaterial.recess
+            visible: root.menuOpen && !!panel.managedBodyHost
             z: -1
         }
-        managedBody: Component {
-            ShelfExplorerLayout {}
+        PlasticTopDeck {
+            objectName: "shelfBottomHousing"
+            parent: panel.contentItem
+            x: 0
+            y: Math.max(0, Math.min(parent.height,
+                panel.managedBodyTop + shelfBody.bottomDeckTop))
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            plastic: panel.shelfMaterial.base
+            plasticEdge: panel.shelfMaterial.edge
+            plasticHighlight: panel.shelfMaterial.highlight
+            recessShadow: panel.shelfMaterial.recess
+            visible: root.menuOpen && !!panel.managedBodyHost
+            z: -1
+        }
+        managedBodyItem: shelfBody
+        ShelfExplorerLayout {
+            id: shelfBody
+            parent: panel.managedBodyHost
+            anchors.fill: parent
+            visible: root.menuOpen && !!panel.managedBodyHost
         }
     }
 }

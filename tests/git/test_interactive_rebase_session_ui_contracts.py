@@ -107,7 +107,7 @@ require_regex(
     r"function openChangesForPath\(path\).*"
     r"root\.pushGitNavigationContext\(\).*"
     r'root\.gitView = "changes";.*'
-    r"if \(target\).*gitChangesView\.focusPath\(target\);",
+    r"if \(target\).*gitChangesViewLoader\.ensureLoaded\(\)\.focusPath\(target\);",
     "generic rebase edit handoff must preserve navigation even without a specific path",
 )
 

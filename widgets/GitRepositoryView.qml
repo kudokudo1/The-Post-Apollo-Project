@@ -1570,134 +1570,127 @@ Item {
                             color: Colors.cyan
                         }
 
-                        Flickable {
+                        ListView {
                             id: repositoryScroll2
                             width: parent.width
-                            height: parent.height - 277
+                            height: Math.max(0, parent.height - 277)
                             clip: true
-                            contentWidth: width
-                            contentHeight: remoteBranchColumn.implicitHeight
                             boundsBehavior: Flickable.StopAtBounds
+                            orientation: ListView.Vertical
+                            spacing: 3
+                            cacheBuffer: 136
+                            reuseItems: false
+                            model: root.remoteBranchRows()
 
-                            Column {
-                                id: remoteBranchColumn
-                                width: parent.width
-                                spacing: 3
+                            delegate: Rectangle {
+                                id: remoteBranchRow
+                                required property var modelData
 
-                                Repeater {
-                                    model: root.remoteBranchRows()
+                                width: repositoryScroll2.width
+                                height: 34
+                                color:
+                                    remoteBranchMouse.containsMouse
+                                    || root.selectedRemoteBranch
+                                       === String(modelData.name || "")
+                                    ? Colors.dark
+                                    : "transparent"
+                                border.width:
+                                    root.selectedRemoteBranch
+                                    === String(modelData.name || "")
+                                    ? 1 : 0
+                                border.color: Colors.orange
 
-                                    Rectangle {
-                                        id: remoteBranchRow
-                                        required property var modelData
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    width: parent.width - 98
+                                    text:
+                                        String(
+                                            remoteBranchRow.modelData.name
+                                            || ""
+                                        )
+                                        + " // "
+                                        + String(
+                                            remoteBranchRow.modelData.shortSha
+                                            || ""
+                                        )
+                                        + " // "
+                                        + root.ageLabel(
+                                            remoteBranchRow.modelData.epoch
+                                        )
+                                    font.pixelSize: 10
+                                    color: Colors.white
+                                    elide: Text.ElideMiddle
+                                }
 
-                                        width: remoteBranchColumn.width
-                                        height: 34
-                                        color:
-                                            remoteBranchMouse.containsMouse
-                                            || root.selectedRemoteBranch
-                                               === String(modelData.name || "")
-                                            ? Colors.dark
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedRemoteBranch
-                                            === String(modelData.name || "")
-                                            ? 1 : 0
-                                        border.color: Colors.orange
-
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            width: parent.width - 98
-                                            text:
-                                                String(
-                                                    remoteBranchRow.modelData.name
-                                                    || ""
-                                                )
-                                                + " // "
-                                                + String(
-                                                    remoteBranchRow.modelData.shortSha
-                                                    || ""
-                                                )
-                                                + " // "
-                                                + root.ageLabel(
-                                                    remoteBranchRow.modelData.epoch
-                                                )
-                                            font.pixelSize: 10
-                                            color: Colors.white
-                                            elide: Text.ElideMiddle
-                                        }
-
-                                        MiniButton {
-                                            width: 92
-                                            height: 26
-                                            anchors {
-                                                right: parent.right
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            label:
-                                                root.armedAction
-                                                === "delete-rbranch:"
-                                                   + String(
-                                                       remoteBranchRow.modelData.name
-                                                       || ""
-                                                     )
-                                                ? "CONFIRM"
-                                                : "DELETE"
-                                            accent: Colors.red
-                                            enabledAction:
+                                MiniButton {
+                                    width: 92
+                                    height: 26
+                                    anchors {
+                                        right: parent.right
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    label:
+                                        root.armedAction
+                                        === "delete-rbranch:"
+                                           + String(
+                                               remoteBranchRow.modelData.name
+                                               || ""
+                                             )
+                                        ? "CONFIRM"
+                                        : "DELETE"
+                                    accent: Colors.red
+                                    enabledAction:
+                                        root.repositoryService
+                                        && !root.repositoryService.actionBusy
+                                    onTriggered: {
+                                        const full = String(
+                                            remoteBranchRow.modelData.name
+                                            || ""
+                                        );
+                                        const slash = full.indexOf("/");
+                                        if (slash <= 0)
+                                            return;
+                                        const remote = full.slice(0, slash);
+                                        const branchName = full.slice(slash + 1);
+                                        root.armOrRun(
+                                            "delete-rbranch:" + full,
+                                            function() {
                                                 root.repositoryService
-                                                && !root.repositoryService.actionBusy
-                                            onTriggered: {
-                                                const full = String(
-                                                    remoteBranchRow.modelData.name
-                                                    || ""
-                                                );
-                                                const slash = full.indexOf("/");
-                                                if (slash <= 0)
-                                                    return;
-                                                const remote = full.slice(0, slash);
-                                                const branchName = full.slice(slash + 1);
-                                                root.armOrRun(
-                                                    "delete-rbranch:" + full,
-                                                    function() {
-                                                        root.repositoryService
-                                                            .deleteRemoteBranch(
-                                                                remote,
-                                                                branchName,
-                                                                true
-                                                            );
-                                                    }
-                                                );
+                                                    .deleteRemoteBranch(
+                                                        remote,
+                                                        branchName,
+                                                        true
+                                                    );
                                             }
-                                        }
-
-                                        MouseArea {
-                                            id: remoteBranchMouse
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                rightMargin: 98
-                                                top: parent.top
-                                                bottom: parent.bottom
-                                            }
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectedRemoteBranch =
-                                                    String(
-                                                        remoteBranchRow.modelData.name
-                                                        || ""
-                                                    )
-                                        }
+                                        );
                                     }
                                 }
+
+                                MouseArea {
+                                    id: remoteBranchMouse
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        rightMargin: 98
+                                        top: parent.top
+                                        bottom: parent.bottom
+                                    }
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectedRemoteBranch =
+                                            String(
+                                                remoteBranchRow.modelData.name
+                                                || ""
+                                            )
+                                }
                             }
-                        
+
                             NeonScrollBar {
                                 handleStyle: "star"
                                 flickable: repositoryScroll2

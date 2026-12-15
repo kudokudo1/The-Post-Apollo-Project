@@ -582,3 +582,61 @@ class SharedCapacityReviewTests(unittest.TestCase):
         self.assertEqual(self.c.account_release_reference(release(self.a), now_ns=600),
                          "REFERENCE_RELEASED")
         self.assertEqual(self.c.status()["active_reference_count"], 1)
+
+
+class RecoveryIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.c = H.SharedResourceCustody()
+        self.a, self.b = fixture(suffix="-a"), fixture(suffix="-b")
+        self.c.claim_batch(tuple((s, replace(s, captured_ns=200))
+                                 for s in (self.a, self.b)), now_ns=300)
+        self.attempts = (reference(self.a), reference(self.b))
+
+    def plan(self, attempts=None, **changes):
+        args = dict(clock_domain="clock", observed_ns=350, now_ns=360)
+        args.update(changes)
+        return self.c.plan_recovery_reference(
+            self.a.availability, ResourceAvailability("desired", 500, 0, 0),
+            self.attempts if attempts is None else attempts, **args)
+
+    def test_owner_order_binds_exact_held_originals_without_release(self):
+        before = self.c.status()
+        for ordered in (self.attempts, self.attempts[::-1]):
+            result = self.plan(ordered)
+            self.assertEqual(result["status"], "HYPOTHETICAL_RECOVERY_FITS")
+            self.assertEqual(result["selected_attempts"], ordered[:1])
+            self.assertEqual(result["initial_reference_shortfall"]["memory_mib"], 500)
+            self.assertFalse(result["original_retirement_verified"])
+            self.assertFalse(result["permission_granted"])
+            self.assertEqual(result["physical_capacity_credit"], dict.fromkeys(H.DIMENSIONS, 0))
+        self.assertEqual(self.c.status(), before)
+
+    def test_duplicate_foreign_and_changed_attempts_refuse(self):
+        a,b = self.attempts
+        for attempts, reason in (((a,a), "DUPLICATE_RECOVERY_ATTEMPT"),
+                ((reference(fixture(suffix="-c")),), "ATTEMPT_MISMATCH"),
+                ((replace(a, attempt_id="other"),), "ATTEMPT_MISMATCH")):
+            with self.subTest(reason=reason), self.assertRaisesRegex(H.CustodyRefusal, reason):
+                self.plan(attempts)
+        self.assertEqual(self.c.status()["active_reference_count"], 2)
+
+    def test_unknown_is_excluded_but_still_held_and_terminal_is_not_release(self):
+        a,b = self.attempts
+        self.c.observe_terminal_reference(a, outcome="UNKNOWN",
+            clock_domain="clock", observed_ns=400)
+        self.c.observe_terminal_reference(b, outcome="COMMITTED",
+            clock_domain="clock", observed_ns=410)
+        with self.assertRaisesRegex(H.CustodyRefusal, "RECOVERY_ATTEMPT_STATE_HOLD"):
+            self.plan(observed_ns=450, now_ns=460)
+        result = self.plan((b,), observed_ns=450, now_ns=460)
+        self.assertEqual(result["selected_attempts"], (b,))
+        self.assertFalse(result["physical_resources_released"])
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 1024)
+        with self.assertRaisesRegex(H.CustodyRefusal, "CUSTODY_CLOCK_HOLD"):
+            self.plan((b,))
+
+    def test_no_eligible_prefix_does_not_change_custody(self):
+        result = self.plan(())
+        self.assertEqual(result["status"], "INSUFFICIENT_ELIGIBLE_COMMITMENTS")
+        self.assertEqual(result["selected_attempts"], ())
+        self.assertEqual(self.c.status()["held_demand"]["memory_mib"], 1024)

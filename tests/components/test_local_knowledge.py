@@ -125,6 +125,35 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot.validate_svg(prefix.replace('width="20"','width="9999"').encode()+b"</svg>")
 
+
+    def test_reviewed_owner_projection(self):
+        snapshot.build(self.manifest, self.root, self.destination)
+        rev = self.manifest["collections"][0]["revision"]
+        identity = (self.key, rev, self.record["blob"])
+        selected = [identity]
+        self.assertEqual(snapshot.acquire_catalog(self.manifest,self.destination,selected),
+                         [{"id":self.key,"revision":rev,"blob":self.record["blob"]}])
+        for bits in range(1,16):
+            fields = [f for i,f in enumerate(("id","revision","blob","body")) if bits & (1<<i)]
+            result = snapshot.acquire_document(self.manifest,self.destination,selected,self.key,fields)
+            self.assertEqual(list(result),fields)
+            if "body" in fields:
+                self.assertEqual(result["body"].encode(),self.raw)
+        for bad in ([], [identity,identity], [(self.key,"0"*40,identity[2])], [(self.key,rev,"0"*40)], [("../secret",rev,identity[2])]):
+            with self.assertRaises(ValueError):
+                snapshot.acquire_catalog(self.manifest,self.destination,bad)
+        for bad in ([], ["body","body"], ["path"], ["credentials"], "body"):
+            with self.assertRaises(ValueError):
+                snapshot.acquire_document(self.manifest,self.destination,selected,self.key,bad)
+        with self.assertRaises(ValueError):
+            snapshot.acquire_document(self.manifest,self.destination,selected,"../secret",["body"])
+        self.assertEqual((self.destination/self.key).read_bytes(),self.raw)
+        (self.destination/self.key).write_text("tampered")
+        with self.assertRaises(ValueError):
+            snapshot.acquire_document(self.manifest,self.destination,selected,self.key,["id"])
+        with self.assertRaises(ValueError):
+            snapshot.acquire_catalog(self.manifest,self.destination,selected)
+
     def test_traversal_refused_before_write(self):
         self.record["path"] = "../AGENTS.md"
         with self.assertRaises(ValueError):

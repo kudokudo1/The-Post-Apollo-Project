@@ -222,3 +222,28 @@ profile=LOCAL_PROFILE to its parent Reader in prepare_supervisor_parent
 (R13); Heart requires matching Reader profile and propagates to outer/
 inner. No Runtime-owned edits. Integrated review and separately approved
 new original required.
+
+
+### R41f post-grant pressure refusal evidence
+
+R41f original e07692519605f85792efd24b2146a874 reached provider POST,
+original witness, isolation and grant; stopped with HOST_PRESSURE_CHANGED,
+no verified response. See Hospital #7731231398. The original pinned
+Heart witness blob 74c459ba7ff27ad23732a35e784d5ce0d6d60fc1 implements
+local endpoint validation followed by exact cumulative some/full total
+equality. The reported code establishes changed totals between retained
+reads or between parent and sample, not a demonstrated host RAM shortage
+or attribution to Cherry. No exact old totals/direction survive the
+fixed-code diagnostic.
+
+For valid local endpoint pairs with changed totals, the existing Hold
+retains a bounded PressureChange reference: comparison WITHIN_READ,
+BETWEEN_READS or PARENT_TO_SAMPLE; each some/full category UNCHANGED,
+ROLLBACK, INCREASE_LT_1MS, INCREASE_1_TO_LT_100MS, INCREASE_GE_100MS.
+Categories are diagnostic only, not policy thresholds. Original reason
+and exception args unchanged; same Reader failure latch, exact total
+continuity, endpoint limits and hosted behavior. No additional polling,
+raw counters, provider identity or new native authority. Runtime owns
+any fixed-code serialization/allowlisting and must preserve this evidence
+before failure cleanup; not yet wired to public diagnostic output. No
+recovery of lost evidence, policy relaxation or repeat of spent original.

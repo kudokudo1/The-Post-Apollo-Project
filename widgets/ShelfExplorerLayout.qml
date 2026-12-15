@@ -24,7 +24,6 @@ Item {
     // Report actual allocated rail heights to the outer, edge-to-edge housing.
     readonly property real topDeckHeight: navigationDeck.y + navigationDeck.height
     readonly property real bottomDeckTop: actionDeck.y
-    readonly property real bottomHousingExtra: outerBottomInset
     readonly property bool showPlaces: !compactLayout || compactPane === "places"
     readonly property bool showExplorer: !compactLayout || compactPane === "explorer"
     readonly property bool showDetails: !compactLayout || compactPane === "details"
@@ -70,7 +69,7 @@ Item {
         property bool selected: false
         property bool wide: false
         signal triggered()
-        readonly property real keyScale: root.compactLayout ? 0.46 : 0.54
+        readonly property real keyScale: root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54
         implicitWidth: Math.ceil(84 * keyScale)
         implicitHeight: Math.ceil(62 * keyScale)
         Layout.preferredWidth: implicitWidth
@@ -96,14 +95,14 @@ Item {
                     anchors.verticalCenterOffset: -1
                     text: key.label
                     color: root.material.recess
-                    font.pixelSize: key.wide ? 15 : 29
+                    font.pixelSize: key.wide ? 11 : 29
                 },
                 GohuText {
                     anchors.centerIn: parent
                     text: key.label
                     color: key.selected ? Colors.yellow : key.accentColor
                     opacity: key.available ? 0.94 : 0.68
-                    font.pixelSize: key.wide ? 15 : 29
+                    font.pixelSize: key.wide ? 11 : 29
                 }
             ]
             onTriggered: key.triggered()
@@ -162,7 +161,7 @@ Item {
                     // Passive single-line address display. Search donor is not yet confirmed.
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.ceil(62 * (root.compactLayout ? 0.46 : 0.54))
+                        Layout.preferredHeight: Math.ceil(62 * (root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54))
                         Layout.minimumWidth: 0
                         color: root.screenColor
                         border.color: root.material.edge
@@ -205,10 +204,6 @@ Item {
                         model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
                         delegate: HardwareKey {
                             required property var modelData
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Layout.maximumWidth: Infinity
-                            Layout.preferredWidth: 1
                             label: modelData.label
                             wide: true
                             accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
@@ -217,6 +212,7 @@ Item {
                             onTriggered: root.compactPane = modelData.key
                         }
                     }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 }
             }
         }
@@ -448,6 +444,7 @@ Item {
                 anchors.rightMargin: root.deckInset
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: root.outerBottomInset / 2
+                height: implicitHeight
                 spacing: 3
                 RowLayout {
                     Layout.fillWidth: true
@@ -462,7 +459,6 @@ Item {
                         Layout.minimumWidth: 0
                         visible: !root.narrowLayout
                         text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
-
                     }
                     HardwareKey { label: "\uf1f8"; accentColor: Colors.red; accessibleLabel: "Trash (not connected)" }
                     Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }

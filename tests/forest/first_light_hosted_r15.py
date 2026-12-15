@@ -378,14 +378,17 @@ def unit_argv(inputs):
     return _unit_argv(inputs)
 
 
-def local_unit_argv(inputs, *, reviewed_sha):
+def local_unit_argv(inputs, *, reviewed_sha, resource_profile=None):
     """Same fixed isolation configuration, distinct local entrypoint."""
     from first_light_provider_r14 import LocalProviderPin
+    from h14d_resource_witness import LOCAL_PROFILE, DEVELOPMENT_PROFILE
+    require(resource_profile in (None, LOCAL_PROFILE, DEVELOPMENT_PROFILE), "R41_LOCAL_INPUT")
     require(type(inputs) is LocalUnitInputs and inputs.disposition_fd is not None
             and type(reviewed_sha) is str and re.fullmatch(r"[0-9a-f]{40}", reviewed_sha),
             "R41_LOCAL_INPUT")
     pin = LocalProviderPin(inputs.manifest_digest, inputs.model_size)
-    return _unit_argv(inputs, local=(reviewed_sha, pin.manifest_digest, str(pin.model_size)))
+    return _unit_argv(inputs, local=(reviewed_sha, pin.manifest_digest, str(pin.model_size),
+        *((DEVELOPMENT_PROFILE,) if resource_profile == DEVELOPMENT_PROFILE else ())))
 
 
 def _unit_argv(inputs, *, local=None):

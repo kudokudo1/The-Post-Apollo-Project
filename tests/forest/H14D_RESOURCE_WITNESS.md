@@ -283,3 +283,28 @@ or causal workload slowdown; not total monitoring overhead. Runtime may
 retain the bounded diagnostic from its original Readers in a separately
 reviewed integration. No automatic export, provider execution or native
 qualification here. Four offline regression methods.
+
+## Explicit native observer-cost probe
+
+After review/merge, from the repository root, select a verified existing
+non-root cgroup in the current Linux cgroup namespace. Run:
+
+    python3 -B tests/forest/heart_observer_cost_probe.py --cgroup /verified/group --samples 3
+
+The path above is a placeholder, not an assumed installed service.
+One short-lived process uses the existing H14-D Reader and performs
+one to eight consecutive samples without sleep, polling, retry,
+provider invocation or writes. Existing Reader mount/identity and
+pressure continuity checks are retained. First refusal stops sampling.
+The report distinguishes cumulative calling-thread sampling CPU from
+whole probe process CPU and elapsed wall time. The process interval
+includes scope setup and descriptor cleanup, but excludes interpreter
+startup/imports and report serialization. It does not measure other
+Runtime threads, regular polling frequency, memory overhead or causal
+inference slowdown. It is not the original Runtime audit, independent
+terminal proof or a model requirement. No sensitive scope or raw
+resource counters are printed. No safe start or production authority.
+The exact existing Runtime trial still needs its own retained
+observer-cost report. Three additional offline regression methods use
+real clocks and temporary directory descriptors with mocked sample
+bodies, not real cgroup qualification.

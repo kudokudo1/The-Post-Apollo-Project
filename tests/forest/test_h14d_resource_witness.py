@@ -580,6 +580,38 @@ class LocalProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(Hold, "HOST_MARGIN"):
             evaluate(self.parent, (active, replace(final, host_available_mib=4095)), **args)
 
+    def test_development_accepts_host_pressure_but_keeps_kernel_and_reserve_guards(self):
+        profile = witness.DEVELOPMENT_PROFILE
+        p = replace(self.parent, host_pressure=((1,50,100,100),(1,20,30,50)))
+        args = self.args()
+        args.update(profile=profile, baseline=replace(args["baseline"],
+            host_pressure=((2,60,110,110),(2,30,40,60))))
+        a = replace(self.active, host_available_mib=4096,
+                    host_pressure=((5,70,120,200),(3,40,50,100)))
+        z = replace(self.final, host_available_mib=4096,
+                    host_pressure=((6,80,130,300),(4,50,60,200)))
+        result = evaluate(p, (a,z), **args)
+        self.assertEqual(result["resource_profile"], profile)
+        self.assertIs(result["heart_pressure_qualified"], False)
+        self.assertIs(result["permission_granted"], False)
+        self.assertIs(result["production_authority"], False)
+        with self.assertRaisesRegex(Hold, "HOST_PRESSURE"):
+            evaluate(p, (a,z), **dict(args, profile=witness.LOCAL_PROFILE))
+        with self.assertRaisesRegex(Hold, "HOST_HEADROOM"):
+            validate_prefix(replace(p, host_available_mib=10239), a, **args)
+        for bad in (replace(a, host_available_mib=4095), replace(a, swap=1),
+                    replace(a, peak=CAP+1), replace(a, swap_max=1),
+                    replace(a, levels=(*a.levels[:-1], replace(a.levels[-1],
+                        events=(0,0,0,1,0,0))))):
+            with self.assertRaises(Hold):
+                validate_prefix(p, bad, **args)
+        with self.assertRaisesRegex(Hold, "HOST_PRESSURE_CHANGED"):
+            evaluate(p, (a,replace(z, host_pressure=((6,80,130,199),(4,50,60,200)))), **args)
+        with self.assertRaisesRegex(Hold, "PRESSURE_UNKNOWN"):
+            validate_prefix(p, replace(a, host_pressure=((False,70,120,200),(3,40,50,100))), **args)
+        with self.assertRaisesRegex(Hold, "LOCAL_RETAINED_SCOPE_REQUIRED"):
+            validate_prefix(p, a, **dict(args, scope="DIRECT", baseline=None))
+
     def test_local_preflight_does_not_use_live_floor(self):
         args = self.args()
         with self.assertRaisesRegex(Hold, "HOST_HEADROOM"):
@@ -791,6 +823,55 @@ class ReaderCostTests(unittest.TestCase):
             reader.sample()
         self.assertIsNone(reader.observer_cost_reference()["thread_cpu_ns_sum"])
         self.assertFalse(reader.failed)
+
+
+
+class ObserverCostProbeTests(unittest.TestCase):
+    def run_probe(self, *, count=3, failure=None):
+        import os
+        import tempfile
+        import heart_observer_cost_probe as probe
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(witness.I5, "_mount", return_value=(b"1", b"0:1")), \
+                 patch.object(witness.I5, "_open_group",
+                              side_effect=lambda _: os.open(root, os.O_RDONLY | os.O_DIRECTORY)), \
+                 patch.object(Reader, "_sample", return_value=object(),
+                              side_effect=failure) as read:
+                result = probe.measure("/fixture", samples=count)
+                return result, read.call_count
+
+    def test_real_clock_and_descriptor_lifetime(self):
+        report, calls = self.run_probe()
+        self.assertEqual(calls, 3)
+        self.assertEqual(report["completed_samples"], 3)
+        self.assertEqual(report["status"], "OBSERVED")
+        cost = report["reader_cost"]
+        self.assertEqual(cost["sample_attempts"], 3)
+        self.assertGreaterEqual(cost["thread_cpu_ns_sum"], cost["thread_cpu_ns_max"])
+        self.assertGreaterEqual(report["probe_process_cpu_ns"], cost["thread_cpu_ns_sum"])
+        self.assertGreater(report["probe_elapsed_ns"], 0)
+        self.assertFalse(report["original_runtime_audit"])
+        self.assertFalse(report["total_monitor_overhead_established"])
+        self.assertFalse(report["permission_granted"])
+        self.assertNotIn("/fixture", str(report))
+
+    def test_failure_is_retained_without_retry(self):
+        report, calls = self.run_probe(count=3, failure=Hold("ORIGINAL_FAILURE"))
+        self.assertEqual(calls, 1)
+        self.assertEqual(report["completed_samples"], 0)
+        self.assertEqual(report["status"], "OBSERVATION_HOLD")
+        self.assertEqual(report["reader_cost"]["sample_attempts"], 1)
+        self.assertTrue(report["reader_cost"]["original_audit_failed"])
+
+    def test_count_and_root_refused_before_open(self):
+        import heart_observer_cost_probe as probe
+        with patch.object(witness.I5, "_open_group") as opened:
+            for count in (0, 9, True, None):
+                with self.assertRaisesRegex(ValueError, "INVALID_PROBE_COUNT"):
+                    probe.measure("/fixture", samples=count)
+            with self.assertRaises(witness.I5.CgroupRefusal):
+                probe.measure("/")
+            opened.assert_not_called()
 
 
 if __name__ == "__main__":

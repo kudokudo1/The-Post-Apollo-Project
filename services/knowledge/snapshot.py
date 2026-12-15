@@ -223,6 +223,50 @@ def search_documents(manifest, snapshot, scope, query):
     return {"kind": "knowledge-search-v1", "scope": scope, "query": query,
             "results": results, "truncated": truncated, "verifiedDocuments": len(records)}
 
+
+def reviewed_documents(manifest, selection):
+    """Trusted owner input only: exact nonempty set of (id, revision, blob).
+    No caller authentication, consent, or external release is performed here.
+    """
+    if type(selection) not in (tuple, list) or not 1 <= len(selection) <= 64:
+        raise ValueError("Invalid reviewed selection")
+    available = {(k, v, r["blob"]): r for k, v, r in entries(manifest)
+                 if r["kind"] == "document"}
+    seen = set()
+    result = []
+    for identity in selection:
+        if type(identity) not in (tuple, list) or len(identity) != 3 or any(type(x) is not str for x in identity):
+            raise ValueError("Invalid reviewed identity")
+        key = tuple(identity)
+        if key in seen or key not in available:
+            raise ValueError("Unknown, duplicate or stale reviewed identity")
+        seen.add(key)
+        result.append(key)
+    return tuple(result)
+
+def acquire_document(manifest, snapshot, selection, document, fields):
+    """Internal detached owner projection; no CLI or external dispatch."""
+    selected = reviewed_documents(manifest, selection)
+    matches = [identity for identity in selected if identity[0] == document]
+    allowed = ("id", "revision", "blob", "body")
+    if type(fields) not in (tuple, list) or not fields or any(type(f) is not str or f not in allowed for f in fields) or len(set(fields)) != len(fields):
+        raise ValueError("Invalid document field scope")
+    if len(matches) != 1:
+        raise ValueError("Document outside reviewed selection")
+    key, revision, blob = matches[0]
+    body = read_document(manifest, snapshot, key)
+    projection = {"id": key, "revision": revision, "blob": blob, "body": body}
+    return {field: projection[field] for field in allowed if field in fields}
+
+def acquire_catalog(manifest, snapshot, selection):
+    """Only reviewed identities, verified on disk before enumeration."""
+    selected = reviewed_documents(manifest, selection)
+    rows = []
+    for key, revision, blob in selected:
+        read_document(manifest, snapshot, key)
+        rows.append({"id": key, "revision": revision, "blob": blob})
+    return rows
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)

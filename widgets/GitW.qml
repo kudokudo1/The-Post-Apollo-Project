@@ -18,6 +18,8 @@ PanelWindow {
     // Development-only candidate; default behavior remains unchanged.
     readonly property bool gitOperationsRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
+    readonly property bool gitRepositoryRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
     readonly property bool gitHistoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
@@ -6219,23 +6221,59 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        // Explicit outer service references; the child also
+                        // declares properties named repositoryService etc.
+                        readonly property var repositoryBackend: repositoryService
+                        readonly property var workspaceBackend: branchWorkspaceService
+                        readonly property var gitBackend: gitService
+                        property bool requested:
+                            root.activePage === "git" && root.gitView === "repository"
+                            && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                        readonly property bool retirementPending:
+                            root.gitRepositoryRetirementCandidate && !root.menuOpen
+                            && active && !repositoryBackend.refreshing
+                            && !repositoryBackend.actionBusy
+                            && repositoryBackend.tagRemoteCheckState !== "CHECKING"
+                            && !workspaceBackend.refreshing && !workspaceBackend.actionBusy
+                            && !root.activeTextEditor
+
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
-                        property bool requested: root.activePage === "git" && root.gitView === "repository"
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitRepositoryRetirementCandidate || !retainedState)
+                                return;
+                            // The snapshot contains browsing state only. Never
+                            // apply one repository's state to a different target.
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitRepositoryViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitRepositoryViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitRepositoryView {
-    
-    
-    
                             visible: root.gitView === "repository"
-    
-                            repositoryService: repositoryService
-                            gitService: gitService
-                            branchWorkspaceService: branchWorkspaceService
+                                && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                            repositoryService: gitRepositoryViewLoader.repositoryBackend
+                            gitService: gitRepositoryViewLoader.gitBackend
+                            branchWorkspaceService: gitRepositoryViewLoader.workspaceBackend
                             keyboardHost: root
                         }
                     }
@@ -7824,6 +7862,7 @@ PanelWindow {
                             Loader {
                                 id: githubLibraryLoader
                                 anchors.fill: parent
+                                readonly property var githubBackend: githubService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7839,7 +7878,7 @@ PanelWindow {
                                 sourceComponent: WorkflowLibraryView {
                                     visible: root.githubView === "library"
 
-                                    githubService: githubService
+                                    githubService: githubLibraryLoader.githubBackend
                                     libraryStore: workflowLibraryStore
                                     keyboardHost: root
 
@@ -7853,6 +7892,7 @@ PanelWindow {
                             Loader {
                                 id: repositoryProfileViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7868,7 +7908,7 @@ PanelWindow {
                                 sourceComponent: RepositoryProfileView {
                                     visible: root.githubView === "profile"
 
-                                    gitService: gitService
+                                    gitService: repositoryProfileViewLoader.gitBackend
                                     profileService: repositoryProfileService
                                     profileStore: repositoryProfileStore
                                     accountService: githubAccountProfileService
@@ -7879,6 +7919,7 @@ PanelWindow {
                             Loader {
                                 id: githubProjectsLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7894,7 +7935,7 @@ PanelWindow {
                                 sourceComponent: GitHubProjectsView {
                                     visible: root.githubView === "projects"
 
-                                    gitService: gitService
+                                    gitService: githubProjectsLoader.gitBackend
                                     projectService: githubProjectsService
                                     keyboardHost: root
                                     projectExpanded: root.projectsExpanded
@@ -7908,6 +7949,7 @@ PanelWindow {
                             Loader {
                                 id: githubIssuesListViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -7928,7 +7970,7 @@ PanelWindow {
                                     kind: "issues"
                                     workService: githubWorkItemsService
                                     projectService: githubProjectsService
-                                    gitService: gitService
+                                    gitService: githubIssuesListViewLoader.gitBackend
                                     keyboardHost: root
 
                                     onIssueControlRequested: function(row) {
@@ -8000,6 +8042,7 @@ PanelWindow {
                             Loader {
                                 id: githubPullsListViewLoader
                                 anchors.fill: parent
+                                readonly property var gitBackend: gitService
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
@@ -8020,7 +8063,7 @@ PanelWindow {
                                     kind: "pulls"
                                     workService: githubWorkItemsService
                                     projectService: githubProjectsService
-                                    gitService: gitService
+                                    gitService: githubPullsListViewLoader.gitBackend
                                     keyboardHost: root
 
                                     onPullRequestControlRequested: function(row) {

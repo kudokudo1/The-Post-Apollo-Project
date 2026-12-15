@@ -129,9 +129,9 @@ class GateTests(unittest.TestCase):
         # Real validators use benign sample data; retained Reader handles,
         # kernel placement and clock are synthetic, no cgroup writes.
         outer=gate.Reader("/system.slice/"+local+"/trial",
-            ((1,9),(1,10),(1,11)),leaf=True)
+            ((1,9),(1,10),(1,11)),leaf=True,profile=gate.LOCAL_PROFILE)
         inner=gate.Reader("/system.slice/"+local+"/trial/payload",
-            (*outer.expected,(1,12)),leaf=True)
+            (*outer.expected,(1,12)),leaf=True,profile=gate.LOCAL_PROFILE)
         # Match actual retained hierarchy: slice, service, trial.
         slice_level=replace(fixture.ancestor,identity=(1,9))
         parent=replace(fixture.parent,levels=(slice_level,*fixture.parent.levels))
@@ -166,9 +166,10 @@ class GateTests(unittest.TestCase):
         self.assertFalse(result["permission_granted"])
         child.watchdog.finish.assert_called_once()
         retire.assert_not_called()
-        child._resource_profile=gate.HOSTED_PROFILE
-        with self.assertRaisesRegex(gate.Hold,"R13_SCOPE_JOIN"):
-            gate._trial_profile(child,trial)
+        for wrong in (gate.HOSTED_PROFILE, gate.DEVELOPMENT_PROFILE):
+            child._resource_profile=wrong
+            with self.assertRaisesRegex(gate.Hold,"R13_SCOPE_JOIN"):
+                gate._trial_profile(child,trial)
 
     def test_monitor_pressure_report_precedes_cleanup_even_when_cleanup_fails(self):
         import contextlib

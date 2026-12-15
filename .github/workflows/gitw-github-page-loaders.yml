@@ -1,0 +1,23 @@
+name: GitW GitHub page loader qualification
+on:
+  pull_request:
+    paths:
+      - "widgets/GitW.qml"
+      - "tests/git/test_github_page_loaders_native.py"
+      - ".github/workflows/gitw-github-page-loaders.yml"
+permissions:
+  contents: read
+jobs:
+  native-loaders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: debian:unstable-slim
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 coreutils quickshell=0.3.2-1 qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml
+      - uses: actions/checkout@v4
+      - env:
+          POST_APOLLO_GITHUB_LOADER_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/git/test_github_page_loaders_native.py

@@ -352,5 +352,66 @@ class SharedCapacityTests(unittest.TestCase):
                 p1.plan_shared_capacity(candidates, self.pool(1000), self.pool(0))
 
 
+
+class CapacityRecoveryTests(unittest.TestCase):
+    def pool(self, ram, gpu, cpu):
+        return p1.ResourceAvailability("fixture", ram, gpu, cpu)
+
+    def need(self, name, ram, gpu, cpu):
+        return p1.ResourceRequirement(request(task_id=name), "fixture", ram, gpu, cpu)
+
+    def test_smallest_ordered_prefix_covers_deficit_and_requested_headroom(self):
+        a = self.need("a", 200, 100, 1)
+        b = self.need("b", 300, 50, 1)
+        c = self.need("c", 100, 100, 1)
+        r = p1.plan_capacity_recovery(self.pool(800, 250, 4),
+            self.pool(900, 300, 3), self.pool(350, 80, 2), (a,b,c))
+        self.assertEqual(r["status"], "HYPOTHETICAL_RECOVERY_FITS")
+        self.assertEqual(r["selected_obligations"], (a,b))
+        self.assertEqual(r["initial_reference_shortfall"],
+                         dict(memory_mib=450, accelerator_memory_mib=130, cpu_threads=1))
+        self.assertEqual(r["hypothetical_remaining_shortfall"],
+                         dict.fromkeys(p1.DIMENSIONS, 0))
+        self.assertEqual(r["physical_capacity_credit"], dict.fromkeys(p1.DIMENSIONS, 0))
+        for key in ("commitments_changed", "physical_resources_released",
+                    "permission_granted", "safe_to_start_inference", "production_authority"):
+            self.assertFalse(r[key])
+        self.assertEqual(r["safe_actions"], [])
+
+    def test_no_reordering_or_partial_recovery(self):
+        a, b = self.need("a", 100, 0, 0), self.need("b", 500, 0, 0)
+        args = (self.pool(400,0,0), self.pool(600,0,0), self.pool(0,0,0))
+        for order, expected in (((a,b),(a,b)), ((b,a),(b,))):
+            r = p1.plan_capacity_recovery(*args, order)
+            self.assertEqual(r["selected_obligations"], expected)
+        r = p1.plan_capacity_recovery(*args, (a,))
+        self.assertEqual(r["status"], "INSUFFICIENT_ELIGIBLE_COMMITMENTS")
+        self.assertEqual(r["selected_obligations"], ())
+        self.assertEqual(r["hypothetical_remaining_shortfall"], r["initial_reference_shortfall"])
+
+    def test_unknown_is_not_zero_and_no_recovery_when_fit(self):
+        a = self.need("a", 100, 0, 0)
+        for pools in ((self.pool(None,0,0), self.pool(100,0,0), self.pool(0,0,0)),
+                      (self.pool(100,0,0), self.pool(None,0,0), self.pool(0,0,0)),
+                      (self.pool(100,0,0), self.pool(100,0,0), self.pool(None,0,0))):
+            r = p1.plan_capacity_recovery(*pools, (a,))
+            self.assertEqual(r["status"], "UNKNOWN_CAPACITY_HOLD")
+            self.assertIsNone(r["initial_reference_shortfall"]["memory_mib"])
+            self.assertEqual(r["selected_obligations"], ())
+        r = p1.plan_capacity_recovery(self.pool(200,0,0), self.pool(100,0,0),
+                                     self.pool(100,0,0), (a,))
+        self.assertEqual(r["status"], "NO_RECOVERY_NEEDED")
+        self.assertEqual(r["selected_obligations"], ())
+
+    def test_invalid_duplicate_unknown_and_overcommitted_candidates_refused(self):
+        a = self.need("a", 100, 0, 0)
+        args = (self.pool(100,0,0), self.pool(100,0,0), self.pool(0,0,0))
+        for candidates in ((a,a), (self.need("b",None,0,0),),
+                           (self.need("b",101,0,0),), [a]):
+            with self.subTest(candidates=candidates):
+                with self.assertRaises(p1.ResourcePolicyRefusal):
+                    p1.plan_capacity_recovery(*args, candidates)
+
+
 if __name__ == "__main__":
     unittest.main()

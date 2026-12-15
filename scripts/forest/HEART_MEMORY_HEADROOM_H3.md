@@ -136,3 +136,18 @@ owns the group. The actuator owner must independently verify custody,
 serialize writes and journal/read back the outcome. The review itself
 never writes or claims physical memory release. No automatic restoration,
 reclaim, hard-cap contraction or execution authority.
+
+## H3 // Demand-derived threshold review
+
+`review_high_demand` accepts a caller-supplied, independently established
+total charge-domain requirement (including baseline/resident charges).
+It derives one MiB-aligned finite target from that total plus the explicit
+charge margin, rounds upward, and refuses an unknown demand, an excessive
+target, or an unchanged effective threshold before observation. It never
+clips to a smaller target or substitutes a different scope. The existing
+pressure-aware exact-target review checks the result against current
+identity, hard cap, charge, capacity and pressure. Its refusal propagates
+without retry. The returned HighChange is the exact reference for a
+subsequent fresh restoration review. This is not a demand estimator,
+proof of independently established demand, allocation or controller write.
+CPU++ must independently qualify and authorize any actual application.

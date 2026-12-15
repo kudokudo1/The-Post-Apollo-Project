@@ -825,5 +825,54 @@ class ReaderCostTests(unittest.TestCase):
         self.assertFalse(reader.failed)
 
 
+
+class ObserverCostProbeTests(unittest.TestCase):
+    def run_probe(self, *, count=3, failure=None):
+        import os
+        import tempfile
+        import heart_observer_cost_probe as probe
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(witness.I5, "_mount", return_value=(b"1", b"0:1")), \
+                 patch.object(witness.I5, "_open_group",
+                              side_effect=lambda _: os.open(root, os.O_RDONLY | os.O_DIRECTORY)), \
+                 patch.object(Reader, "_sample", return_value=object(),
+                              side_effect=failure) as read:
+                result = probe.measure("/fixture", samples=count)
+                return result, read.call_count
+
+    def test_real_clock_and_descriptor_lifetime(self):
+        report, calls = self.run_probe()
+        self.assertEqual(calls, 3)
+        self.assertEqual(report["completed_samples"], 3)
+        self.assertEqual(report["status"], "OBSERVED")
+        cost = report["reader_cost"]
+        self.assertEqual(cost["sample_attempts"], 3)
+        self.assertGreaterEqual(cost["thread_cpu_ns_sum"], cost["thread_cpu_ns_max"])
+        self.assertGreaterEqual(report["probe_process_cpu_ns"], cost["thread_cpu_ns_sum"])
+        self.assertGreater(report["probe_elapsed_ns"], 0)
+        self.assertFalse(report["original_runtime_audit"])
+        self.assertFalse(report["total_monitor_overhead_established"])
+        self.assertFalse(report["permission_granted"])
+        self.assertNotIn("/fixture", str(report))
+
+    def test_failure_is_retained_without_retry(self):
+        report, calls = self.run_probe(count=3, failure=Hold("ORIGINAL_FAILURE"))
+        self.assertEqual(calls, 1)
+        self.assertEqual(report["completed_samples"], 0)
+        self.assertEqual(report["status"], "OBSERVATION_HOLD")
+        self.assertEqual(report["reader_cost"]["sample_attempts"], 1)
+        self.assertTrue(report["reader_cost"]["original_audit_failed"])
+
+    def test_count_and_root_refused_before_open(self):
+        import heart_observer_cost_probe as probe
+        with patch.object(witness.I5, "_open_group") as opened:
+            for count in (0, 9, True, None):
+                with self.assertRaisesRegex(ValueError, "INVALID_PROBE_COUNT"):
+                    probe.measure("/fixture", samples=count)
+            with self.assertRaises(witness.I5.CgroupRefusal):
+                probe.measure("/")
+            opened.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

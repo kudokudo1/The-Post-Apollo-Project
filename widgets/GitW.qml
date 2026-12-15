@@ -6317,6 +6317,12 @@ PanelWindow {
                             visible: root.gitView === "history"
                                 && (!root.gitHistoryRetirementCandidate || root.menuOpen)
                             retirementReconstruction: gitHistoryViewLoader.retainedState !== null
+                                && gitHistoryViewLoader.retainedState.repositoryPath
+                                    === gitHistoryViewLoader.historyServiceBackend.repositoryPath
+                                && gitHistoryViewLoader.retainedState.scopeRef
+                                    === gitHistoryViewLoader.historyServiceBackend.selectedRef
+                                && gitHistoryViewLoader.retainedState.historyMode
+                                    === gitHistoryViewLoader.historyServiceBackend.selectedMode
     
                             gitService: gitHistoryViewLoader.gitServiceBackend
                             historyService: gitHistoryViewLoader.historyServiceBackend

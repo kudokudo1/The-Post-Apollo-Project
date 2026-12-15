@@ -22,6 +22,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
     readonly property bool gitHistoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
+    readonly property bool gitChangesRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6442,25 +6444,63 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        readonly property var changesBackend: changesService
+                        readonly property var gitBackend: gitService
+                        readonly property var transferBackend: changeTransferService
+                        readonly property var workspaceBackend: branchWorkspaceService
+                        readonly property var conflictBackend: conflictEditorService
+                        readonly property bool servicesIdle:
+                            !changesBackend.refreshing && !changesBackend.actionBusy
+                            && !changesBackend.previewBusy && !changesBackend.hunkBusy
+                            && !transferBackend.previewBusy && !transferBackend.transferBusy
+                            && !workspaceBackend.refreshing && !workspaceBackend.actionBusy
+                            && !conflictBackend.loading && !conflictBackend.busy
+                        readonly property bool retirementPending:
+                            root.gitChangesRetirementCandidate && !root.menuOpen
+                            && active && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "changes"
+                            && (!root.gitChangesRetirementCandidate || root.menuOpen)
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitChangesRetirementCandidate || !retainedState)
+                                return;
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitChangesViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitChangesViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitChangesView {
     
     
     
                             visible: root.gitView === "changes"
+                                && (!root.gitChangesRetirementCandidate || root.menuOpen)
     
-                            changesService: changesService
-                            gitService: gitService
-                            transferService: changeTransferService
-                            branchWorkspaceService: branchWorkspaceService
-                            conflictEditorService: conflictEditorService
+                            changesService: gitChangesViewLoader.changesBackend
+                            gitService: gitChangesViewLoader.gitBackend
+                            transferService: gitChangesViewLoader.transferBackend
+                            branchWorkspaceService: gitChangesViewLoader.workspaceBackend
+                            conflictEditorService: gitChangesViewLoader.conflictBackend
                             keyboardHost: root
     
                             onHistoryRequested: function(path) {

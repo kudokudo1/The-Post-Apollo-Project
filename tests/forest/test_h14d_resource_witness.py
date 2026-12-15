@@ -735,5 +735,63 @@ class LocalHistoricalPressureTests(unittest.TestCase):
                          witness.PressureChange("PARENT_TO_SAMPLE","INCREASE_LT_1MS","UNCHANGED"))
 
 
+
+class ReaderCostTests(unittest.TestCase):
+    def reader(self):
+        reader = Reader("/scope", ((1, 10),), leaf=False)
+        reader.fds = (123,)
+        return reader
+
+    def test_sample_cost_aggregate_without_sample_schema_change(self):
+        reader = self.reader()
+        first, second = object(), object()
+        self.assertIsNone(reader.observer_cost_reference()["thread_cpu_ns_sum"])
+        with patch.object(reader, "_observer_clock", side_effect=[100, 140, 200, 260]), \
+                patch.object(reader, "_sample", side_effect=[first, second]):
+            self.assertIs(reader.sample(), first)
+            self.assertIs(reader.sample(), second)
+        result = reader.observer_cost_reference()
+        self.assertEqual(result["sample_attempts"], 2)
+        self.assertEqual(result["thread_cpu_ns_sum"], 100)
+        self.assertEqual(result["thread_cpu_ns_max"], 60)
+        self.assertFalse(result["total_monitor_overhead_established"])
+        self.assertFalse(result["model_cpu_requirement_established"])
+        self.assertFalse(result["permission_granted"])
+
+    def test_failed_sample_cost_and_original_latch(self):
+        reader = self.reader()
+        with patch.object(reader, "_observer_clock", side_effect=[100, 140]), \
+                patch.object(reader, "_sample", side_effect=Hold("ORIGINAL_FAILURE")):
+            with self.assertRaisesRegex(Hold, "ORIGINAL_FAILURE"):
+                reader.sample()
+            with self.assertRaisesRegex(Hold, "OBSERVATION_LOST"):
+                reader.sample()
+        result = reader.observer_cost_reference()
+        self.assertTrue(result["original_audit_failed"])
+        self.assertEqual(result["sample_attempts"], 1)
+        self.assertEqual(result["thread_cpu_ns_sum"], 40)
+
+    def test_unknown_cost_is_sticky_without_invalidating_valid_sample(self):
+        for clocks in ([None, 140, 200, 260], [140, 100, 200, 260]):
+            reader = self.reader()
+            with patch.object(reader, "_observer_clock", side_effect=clocks), \
+                    patch.object(reader, "_sample", return_value=object()):
+                reader.sample()
+                reader.sample()
+            result = reader.observer_cost_reference()
+            self.assertEqual(result["sample_attempts"], 2)
+            self.assertIsNone(result["thread_cpu_ns_sum"])
+            self.assertIsNone(result["thread_cpu_ns_max"])
+            self.assertFalse(reader.failed)
+
+    def test_missing_thread_clock_is_diagnostic_unknown(self):
+        reader = self.reader()
+        with patch("h14d_resource_witness.time.thread_time_ns", side_effect=OSError), \
+                patch.object(reader, "_sample", return_value=object()):
+            reader.sample()
+        self.assertIsNone(reader.observer_cost_reference()["thread_cpu_ns_sum"])
+        self.assertFalse(reader.failed)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -155,3 +155,19 @@ Existing H6 metadata semantics and I3 calibration limitations still apply.
 Independent review: four focused regression methods (hybrid exact-context
 comparison, one-way deferral, strict input refusal, calibration/demand
 preservation). No Runtime, Spirit, CPU++ or fixed First Light changes.
+
+## Retained H14-D observation intake
+
+Following merged #4001, `retained_observation_reference(binding_result,
+profile, observation)` accepts its exact calibration_observation projection
+from an existing completed resource audit. It reuses I2 matching and I3
+MemoryObservation, verifies field types, incremental arithmetic, conditional
+kernel peak increment and outward CPU interval rounding. The profile match
+is a caller reference only, not evidence that the original audit belongs
+to that profile. Inherited kernel peaks and unknown CPU upper bounds remain
+unknown. The returned host observation describes the entire retained outer
+cgroup, not model-only RAM, and cannot enter summarize as a TrialReference.
+No accelerator measurement, terminal result, coverage, requirement or
+permission is inferred. Runtime must preserve original audit custody and
+independently bind exact profile and terminal evidence before any complete
+campaign; no new sampling or monitoring. Four offline regression methods.

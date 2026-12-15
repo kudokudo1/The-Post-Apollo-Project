@@ -74,7 +74,8 @@ class LocalUnitOriginal(UnitOriginal):
     def read_authority(self):
         from first_light_local_authority import read_local_disposition
         require(self.disposition_fd is not None
-                and type(self.local_pin) is LocalProviderPin,
+                and type(self.local_pin) is LocalProviderPin
+                and type(self.resource_profile) is str and self.resource_profile in LOCAL_PROFILES,
                 "R40_LOCAL_AUTHORITY_HOLD")
         return read_local_disposition(self.disposition_fd, token=self.token,
             reviewed_sha=self.reviewed_sha, local_pin=self.local_pin,

@@ -516,5 +516,65 @@ class RetainedObservationTests(unittest.TestCase):
             retained_observation_reference(self.result, self.profile, observation)
 
 
+
+    def audit(self, resource_profile=None):
+        audit = dict(status="RESOURCE_ENVELOPE_OBSERVED",
+            accounting_scope="RETAINED_OUTER", samples=2,
+            outer_baseline_observed=True, outer_baseline_current_bytes=100,
+            outer_baseline_peak_bytes=200, host_available_mib_sampled_min=4096,
+            charged_memory_sampled_max_bytes=301, kernel_peak_reported_bytes=400,
+            cpu_usage_usec_observed_delta=190, calibration_observation=dict(self.observation),
+            terminal_verified=False, device_isolation_verified=False,
+            measurement_coverage_complete=False, resource_requirements_established=False,
+            resource_reserved=False, safe_to_start_inference=False, permission_granted=False,
+            production_authority=False, safe_actions=[])
+        if resource_profile is not None:
+            audit["resource_profile"] = resource_profile
+        if resource_profile == "LOCAL_CHERRY_CPU_DEVELOPMENT":
+            audit["heart_pressure_qualified"] = False
+        return audit
+
+    def import_audit(self, audit):
+        from resource_calibration_i3 import retained_audit_reference
+        return retained_audit_reference(self.result, self.profile, audit)
+
+    def test_development_disposition_preserved_without_qualification(self):
+        r = self.import_audit(self.audit("LOCAL_CHERRY_CPU_DEVELOPMENT"))
+        self.assertEqual(r["pressure_disposition_reference"], "OBSERVATIONAL_DEVELOPMENT")
+        self.assertEqual(r["resource_profile"], "LOCAL_CHERRY_CPU_DEVELOPMENT")
+        self.assertEqual(r["host_observation"].incremental_bytes, 201)
+        self.assertEqual(r["kernel_baseline_peak_bytes"], 200)
+        self.assertEqual(r["kernel_lifetime_peak_bytes"], 400)
+        self.assertEqual(r["cpu_usage_usec_delta"], 190)
+        self.assertEqual(r["observed_samples"], 2)
+        self.assertEqual(r["status"], "UNKNOWN_HOLD")
+        for k in ("heart_pressure_qualified", "original_audit_authenticated",
+                  "terminal_verified", "requirements_established", "permission_granted"):
+            self.assertIs(r[k], False)
+
+    def test_strict_profile_labels_are_only_references(self):
+        for label, expected in ((None, "HOSTED_FIXED_PUBLIC"),
+                                ("LOCAL_CHERRY_CPU_QUALIFICATION", "LOCAL_CHERRY_CPU_QUALIFICATION")):
+            r = self.import_audit(self.audit(label))
+            self.assertEqual(r["resource_profile"], expected)
+            self.assertEqual(r["pressure_disposition_reference"], "STRICT_PROFILE_REFERENCE_ONLY")
+            self.assertFalse(r["heart_pressure_qualified"])
+
+    def test_outer_crosschecks_and_profile_flags_refuse(self):
+        for changes in (
+            dict(heart_pressure_qualified=True), dict(resource_profile="LOCAL_CHERRY_CPU_QUALIFICATION"),
+            dict(terminal_verified=True), dict(samples=1), dict(accounting_scope="DIRECT"),
+            dict(outer_baseline_peak_bytes=99), dict(outer_baseline_peak_bytes=400),
+            dict(charged_memory_sampled_max_bytes=302), dict(kernel_peak_reported_bytes=401),
+            dict(cpu_usage_usec_observed_delta=191), dict(safe_actions=["SEND"]),
+        ):
+            with self.subTest(changes=changes), self.assertRaises(CalibrationRefusal):
+                self.import_audit(dict(self.audit("LOCAL_CHERRY_CPU_DEVELOPMENT"), **changes))
+        audit = self.audit("LOCAL_CHERRY_CPU_DEVELOPMENT")
+        del audit["heart_pressure_qualified"]
+        with self.assertRaises(CalibrationRefusal):
+            self.import_audit(audit)
+
+
 if __name__ == "__main__":
     unittest.main()

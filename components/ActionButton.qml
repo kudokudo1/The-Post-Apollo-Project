@@ -66,6 +66,9 @@ Rectangle {
     // Compatibility flag for contextual selectors: use the wash-safe
     // outline, without suppressing intentional interaction fills.
     property bool normalFace: false
+    // Optional molded face. Existing consumers retain their exact flat recipe.
+    property var plasticMaterial: null
+    readonly property bool plasticFace: plasticMaterial !== null
 
     // Red actions have their own filled-state recipe. Close × and specialized
     // controls may explicitly opt out; normal-face selectors stay separate.
@@ -348,15 +351,15 @@ Rectangle {
     opacity:
         available
         ? availableOpacity
-        : unavailableOpacity
+        : plasticFace ? Math.max(0.78, unavailableOpacity) : unavailableOpacity
 
     color:
         actionButton.withOpacity(
-            fillColor,
+            plasticFace ? plasticMaterial.recess : fillColor,
             available ? 1.0 : unavailableFillOpacity
         )
 
-    border.width: activeBorderWidth
+    border.width: plasticFace ? 0 : activeBorderWidth
     border.color:
         actionButton.withOpacity(
             activeBorderColor,
@@ -390,9 +393,45 @@ Rectangle {
         anchors.fill: parent
         z: 1
 
+        Loader {
+            anchors.fill: parent
+            active: actionButton.plasticFace
+            visible: active
+            sourceComponent: Rectangle {
+                objectName: "moldedActionKeySocket"
+                color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
+                border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
+                border.width: 1
+                Rectangle {
+                    x: 3
+                    y: actionButton.pressed ? 5 : 2
+                    width: Math.max(0, parent.width - 6)
+                    height: Math.max(0, parent.height - 7)
+                    color: actionButton.selected || actionButton.hovered || actionButton.pressed
+                        ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
+                    border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
+                    border.width: 1
+                    clip: true
+                    PlasticGrain { anchors.fill: parent; anchors.margins: 1; strength: 0.11; density: 0.075; mottleStrength: 0.040 }
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 2; height: 1
+                        color: actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
+                        opacity: actionButton.pressed ? 0.45 : 0.9
+                    }
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                        anchors.margins: 1; height: 2
+                        color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
+                    }
+                }
+            }
+        }
         Item {
             id: contentHost
             anchors.fill: parent
+            anchors.topMargin: actionButton.plasticFace ? (actionButton.pressed ? 1.5 : -1.5) : 0
+            anchors.bottomMargin: -anchors.topMargin
 
             opacity:
                 actionButton.available
@@ -566,7 +605,7 @@ Rectangle {
         objectName: "actionButtonNormalPerimeter"
         anchors.fill: parent
         z: -1
-        active: actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled
+        active: !actionButton.plasticFace && actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled
             && actionButton.perimeterGlowOpacity > 0 && actionButton.available && actionButton.visible
         visible: active
         sourceComponent: Rectangle {
@@ -594,7 +633,7 @@ Rectangle {
         z: -1
 
         visible:
-            !actionButton.washSafePerimeter && actionButton.softGlowEnabled
+            !actionButton.plasticFace && !actionButton.washSafePerimeter && actionButton.softGlowEnabled
             && actionButton.effectiveSoftGlowOpacity > 0.0
 
         opacity: actionButton.effectiveSoftGlowOpacity
@@ -609,7 +648,7 @@ Rectangle {
         z: -2
 
         visible:
-            !actionButton.washSafePerimeter && actionButton.wideGlowEnabled
+            !actionButton.plasticFace && !actionButton.washSafePerimeter && actionButton.wideGlowEnabled
             && actionButton.effectiveWideGlowOpacity > 0.0
 
         opacity: actionButton.effectiveWideGlowOpacity

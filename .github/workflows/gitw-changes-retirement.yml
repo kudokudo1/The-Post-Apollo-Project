@@ -1,0 +1,30 @@
+name: GitW Changes retirement
+on:
+  pull_request:
+    paths:
+      - "widgets/GitW.qml"
+      - "widgets/GitChangesView.qml"
+      - "tests/git/test_changes_retirement*"
+      - "tests/git/fixtures/GitChangesRetirementLoaderNative.qml"
+      - ".github/workflows/gitw-changes-retirement.yml"
+permissions:
+  contents: read
+jobs:
+  state:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_changes_retirement_state_contracts.py
+  native-loader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: debian:unstable-slim
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 coreutils quickshell=0.3.2-1 qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml
+      - uses: actions/checkout@v4
+      - env:
+          POST_APOLLO_CHANGES_RETIREMENT_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/git/test_changes_retirement_loader_native.py

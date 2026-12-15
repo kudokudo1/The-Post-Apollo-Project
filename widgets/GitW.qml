@@ -1058,16 +1058,20 @@ PanelWindow {
                 else if (githubView === "projects")
                     githubProjectsService.refreshProjects();
                 else if (githubView === "issues") {
-                    if (root.issueControlOpen)
-                        issueControlView.refreshFacts();
+                    if (root.issueControlOpen) {
+                        const view = issueControlViewLoader.ensureLoaded();
+                        if (view) view.refreshFacts();
+                    }
                     else
                         githubWorkItemsService.refreshIssues(
                             gitService.repoRemoteSlug
                         );
                 }
                 else if (githubView === "pulls") {
-                    if (root.pullRequestControlOpen)
-                        pullRequestControlView.refreshFacts();
+                    if (root.pullRequestControlOpen) {
+                        const view = pullRequestControlViewLoader.ensureLoaded();
+                        if (view) view.refreshFacts();
+                    }
                     else
                         githubWorkItemsService.refreshPulls(
                             gitService.repoRemoteSlug
@@ -2204,7 +2208,7 @@ PanelWindow {
             return githubProjectsService.stateText;
 
         if (root.githubView === "profile") {
-            if (repositoryProfileView.profileMode === "account")
+            if (repositoryProfileViewLoader.item && repositoryProfileViewLoader.item.profileMode === "account")
                 return githubAccountProfileService.stateText;
 
             if (repositoryProfileService.busy)
@@ -2296,7 +2300,7 @@ PanelWindow {
         }
 
         if (root.githubView === "profile") {
-            if (repositoryProfileView.profileMode === "account") {
+            if (repositoryProfileViewLoader.item && repositoryProfileViewLoader.item.profileMode === "account") {
                 if (githubAccountProfileService.lastError)
                     return Colors.red;
 
@@ -7758,207 +7762,302 @@ PanelWindow {
                                     root.runInspectorOpen = false
                             }
 
-                            WorkflowLibraryView {
+                            Loader {
+                                id: githubLibraryLoader
                                 anchors.fill: parent
-                                visible: root.githubView === "library"
-
-                                githubService: githubService
-                                libraryStore: workflowLibraryStore
-                                keyboardHost: root
-
-                                onWorkflowSelected: function(index) {
-                                    root.selectedWorkflowIndex = index;
-                                    root.showGithubControl();
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "library")
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
                                 }
-                            }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: WorkflowLibraryView {
+                                    visible: root.githubView === "library"
 
-                            RepositoryProfileView {
-                                id: repositoryProfileView
+                                    githubService: githubService
+                                    libraryStore: workflowLibraryStore
+                                    keyboardHost: root
 
-                                anchors.fill: parent
-                                visible: root.githubView === "profile"
-
-                                gitService: gitService
-                                profileService: repositoryProfileService
-                                profileStore: repositoryProfileStore
-                                accountService: githubAccountProfileService
-                                keyboardHost: root
-                            }
-
-                            GitHubProjectsView {
-                                anchors.fill: parent
-                                visible: root.githubView === "projects"
-
-                                gitService: gitService
-                                projectService: githubProjectsService
-                                keyboardHost: root
-                                projectExpanded: root.projectsExpanded
-
-                                onProjectExpandedRequested: function(expanded) {
-                                    root.projectsExpanded = expanded;
-                                }
-                            }
-
-                            GitHubWorkItemsView {
-                                id: githubIssuesListView
-
-                                anchors.fill: parent
-                                visible:
-                                    root.githubView === "issues"
-                                    && !root.issueControlOpen
-
-                                kind: "issues"
-                                workService: githubWorkItemsService
-                                projectService: githubProjectsService
-                                gitService: gitService
-                                keyboardHost: root
-
-                                onIssueControlRequested: function(row) {
-                                    root.openIssueControl(row);
-                                }
-
-                                onIssueCreateRequested:
-                                    root.openIssueCreate()
-                            }
-
-                            GitHubIssueControlView {
-                                id: issueControlView
-
-                                anchors.fill: parent
-                                visible:
-                                    root.githubView === "issues"
-                                    && root.issueControlOpen
-
-                                lifecycleService:
-                                    githubIssueLifecycleService
-                                externallyManagedTarget: true
-                                repositorySlug: gitService.repoRemoteSlug
-                                createMode: root.issueCreateMode
-                                issueNumber:
-                                    root.issueCreateMode
-                                    ? 0
-                                    : githubWorkItemsService.rowNumber(
-                                        root.selectedIssue
-                                      )
-                                issueTitle:
-                                    root.issueCreateMode
-                                    ? ""
-                                    : githubWorkItemsService.rowTitle(
-                                        root.selectedIssue
-                                      )
-                                issueState:
-                                    root.issueCreateMode
-                                    ? "OPEN"
-                                    : githubWorkItemsService.rowState(
-                                        root.selectedIssue
-                                      )
-
-                                onCloseRequested:
-                                    root.closeIssueControl()
-
-                                onTargetRefreshRequested: {
-                                    if (!githubWorkItemsService.issuesBusy) {
-                                        githubWorkItemsService.refreshIssues(
-                                            gitService.repoRemoteSlug
-                                        );
+                                    onWorkflowSelected: function(index) {
+                                        root.selectedWorkflowIndex = index;
+                                        root.showGithubControl();
                                     }
                                 }
                             }
 
-                            GitHubWorkItemsView {
-                                id: githubPullsListView
-
+                            Loader {
+                                id: repositoryProfileViewLoader
                                 anchors.fill: parent
-                                visible:
-                                    root.githubView === "pulls"
-                                    && !root.pullRequestControlOpen
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "profile")
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: RepositoryProfileView {
+                                    visible: root.githubView === "profile"
 
-                                kind: "pulls"
-                                workService: githubWorkItemsService
-                                projectService: githubProjectsService
-                                gitService: gitService
-                                keyboardHost: root
-
-                                onPullRequestControlRequested: function(row) {
-                                    root.openPullRequestControl(row);
+                                    gitService: gitService
+                                    profileService: repositoryProfileService
+                                    profileStore: repositoryProfileStore
+                                    accountService: githubAccountProfileService
+                                    keyboardHost: root
                                 }
                             }
 
-                            GitHubPullRequestControlView {
-                                id: pullRequestControlView
-
+                            Loader {
+                                id: githubProjectsLoader
                                 anchors.fill: parent
-                                visible:
-                                    root.githubView === "pulls"
-                                    && root.pullRequestControlOpen
-                                    && !!root.selectedPullRequest
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "projects")
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: GitHubProjectsView {
+                                    visible: root.githubView === "projects"
 
-                                lifecycleService:
-                                    githubPullRequestLifecycleService
-                                queueProvider:
-                                    githubMergeQueueProvider
-                                queueLifecycleService:
-                                    githubMergeQueueLifecycleService
-                                threadProvider:
-                                    githubPullRequestReviewThreadProvider
-                                threadLifecycleService:
-                                    githubPullRequestReviewThreadLifecycleService
-                                externallyManagedTarget: true
+                                    gitService: gitService
+                                    projectService: githubProjectsService
+                                    keyboardHost: root
+                                    projectExpanded: root.projectsExpanded
 
-                                repositorySlug: gitService.repoRemoteSlug
-                                pullRequestNumber:
-                                    githubWorkItemsService.rowNumber(
-                                        root.selectedPullRequest
-                                    )
-                                pullRequestTitle:
-                                    githubWorkItemsService.rowTitle(
-                                        root.selectedPullRequest
-                                    )
-                                pullRequestState:
-                                    githubWorkItemsService.rowState(
-                                        root.selectedPullRequest
-                                    )
-                                pullRequestDraft:
-                                    githubWorkItemsService.pullIsDraft(
-                                        root.selectedPullRequest
-                                    )
-                                pullRequestHeadSha:
-                                    String(
-                                        (root.selectedPullRequest || {}).headRefOid
-                                        || ""
-                                    )
-                                pullRequestBaseRef:
-                                    String(
-                                        (root.selectedPullRequest || {}).baseRefName
-                                        || ""
-                                    )
-                                pullRequestHeadRef:
-                                    String(
-                                        (root.selectedPullRequest || {}).headRefName
-                                        || ""
-                                    )
+                                    onProjectExpandedRequested: function(expanded) {
+                                        root.projectsExpanded = expanded;
+                                    }
+                                }
+                            }
 
-                                pullRequestBody:
-                                    String((root.selectedPullRequest || {}).body || "")
-                                pullRequestBodyAvailable:
-                                    typeof (root.selectedPullRequest || {}).body === "string"
-                                pullRequestCheckSummary:
-                                    githubWorkItemsService.pullCheckSummary(root.selectedPullRequest)
-                                pullRequestReviewSummary:
-                                    githubWorkItemsService.pullReviewSummary(root.selectedPullRequest)
-                                pullRequestMergeSummary:
-                                    githubWorkItemsService.pullMergeSummary(root.selectedPullRequest)
-                                factsBusy: githubWorkItemsService.pullsBusy
-                                factsError: githubWorkItemsService.pullsError
+                            Loader {
+                                id: githubIssuesListViewLoader
+                                anchors.fill: parent
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "issues" && !root.issueControlOpen)
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: GitHubWorkItemsView {
+                                    visible:
+                                        root.githubView === "issues"
+                                        && !root.issueControlOpen
 
-                                onCloseRequested:
-                                    root.closePullRequestControl()
+                                    kind: "issues"
+                                    workService: githubWorkItemsService
+                                    projectService: githubProjectsService
+                                    gitService: gitService
+                                    keyboardHost: root
 
-                                onTargetRefreshRequested: {
-                                    githubWorkItemsService.refreshPulls(
-                                        gitService.repoRemoteSlug,
-                                        githubWorkItemsService.rowNumber(root.selectedPullRequest)
-                                    );
+                                    onIssueControlRequested: function(row) {
+                                        root.openIssueControl(row);
+                                    }
+
+                                    onIssueCreateRequested:
+                                        root.openIssueCreate()
+                                }
+                            }
+
+                            Loader {
+                                id: issueControlViewLoader
+                                anchors.fill: parent
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "issues" && root.issueControlOpen)
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: GitHubIssueControlView {
+                                    visible:
+                                        root.githubView === "issues"
+                                        && root.issueControlOpen
+
+                                    lifecycleService:
+                                        githubIssueLifecycleService
+                                    externallyManagedTarget: true
+                                    repositorySlug: gitService.repoRemoteSlug
+                                    createMode: root.issueCreateMode
+                                    issueNumber:
+                                        root.issueCreateMode
+                                        ? 0
+                                        : githubWorkItemsService.rowNumber(
+                                            root.selectedIssue
+                                          )
+                                    issueTitle:
+                                        root.issueCreateMode
+                                        ? ""
+                                        : githubWorkItemsService.rowTitle(
+                                            root.selectedIssue
+                                          )
+                                    issueState:
+                                        root.issueCreateMode
+                                        ? "OPEN"
+                                        : githubWorkItemsService.rowState(
+                                            root.selectedIssue
+                                          )
+
+                                    onCloseRequested:
+                                        root.closeIssueControl()
+
+                                    onTargetRefreshRequested: {
+                                        if (!githubWorkItemsService.issuesBusy) {
+                                            githubWorkItemsService.refreshIssues(
+                                                gitService.repoRemoteSlug
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+
+                            Loader {
+                                id: githubPullsListViewLoader
+                                anchors.fill: parent
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "pulls" && !root.pullRequestControlOpen)
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: GitHubWorkItemsView {
+                                    visible:
+                                        root.githubView === "pulls"
+                                        && !root.pullRequestControlOpen
+
+                                    kind: "pulls"
+                                    workService: githubWorkItemsService
+                                    projectService: githubProjectsService
+                                    gitService: gitService
+                                    keyboardHost: root
+
+                                    onPullRequestControlRequested: function(row) {
+                                        root.openPullRequestControl(row);
+                                    }
+                                }
+                            }
+
+                            Loader {
+                                id: pullRequestControlViewLoader
+                                anchors.fill: parent
+                                active: false
+                                asynchronous: false
+                                readonly property bool requested:
+                                    root.menuOpen && root.activePage === "github"
+                                    && (root.githubView === "pulls" && root.pullRequestControlOpen && !!root.selectedPullRequest)
+                                function ensureLoaded() {
+                                    if (!active)
+                                        active = true;
+                                    return item;
+                                }
+                                onRequestedChanged: if (requested) ensureLoaded()
+                                Component.onCompleted: if (requested) ensureLoaded()
+                                sourceComponent: GitHubPullRequestControlView {
+                                    visible:
+                                        root.githubView === "pulls"
+                                        && root.pullRequestControlOpen
+                                        && !!root.selectedPullRequest
+
+                                    lifecycleService:
+                                        githubPullRequestLifecycleService
+                                    queueProvider:
+                                        githubMergeQueueProvider
+                                    queueLifecycleService:
+                                        githubMergeQueueLifecycleService
+                                    threadProvider:
+                                        githubPullRequestReviewThreadProvider
+                                    threadLifecycleService:
+                                        githubPullRequestReviewThreadLifecycleService
+                                    externallyManagedTarget: true
+
+                                    repositorySlug: gitService.repoRemoteSlug
+                                    pullRequestNumber:
+                                        githubWorkItemsService.rowNumber(
+                                            root.selectedPullRequest
+                                        )
+                                    pullRequestTitle:
+                                        githubWorkItemsService.rowTitle(
+                                            root.selectedPullRequest
+                                        )
+                                    pullRequestState:
+                                        githubWorkItemsService.rowState(
+                                            root.selectedPullRequest
+                                        )
+                                    pullRequestDraft:
+                                        githubWorkItemsService.pullIsDraft(
+                                            root.selectedPullRequest
+                                        )
+                                    pullRequestHeadSha:
+                                        String(
+                                            (root.selectedPullRequest || {}).headRefOid
+                                            || ""
+                                        )
+                                    pullRequestBaseRef:
+                                        String(
+                                            (root.selectedPullRequest || {}).baseRefName
+                                            || ""
+                                        )
+                                    pullRequestHeadRef:
+                                        String(
+                                            (root.selectedPullRequest || {}).headRefName
+                                            || ""
+                                        )
+
+                                    pullRequestBody:
+                                        String((root.selectedPullRequest || {}).body || "")
+                                    pullRequestBodyAvailable:
+                                        typeof (root.selectedPullRequest || {}).body === "string"
+                                    pullRequestCheckSummary:
+                                        githubWorkItemsService.pullCheckSummary(root.selectedPullRequest)
+                                    pullRequestReviewSummary:
+                                        githubWorkItemsService.pullReviewSummary(root.selectedPullRequest)
+                                    pullRequestMergeSummary:
+                                        githubWorkItemsService.pullMergeSummary(root.selectedPullRequest)
+                                    factsBusy: githubWorkItemsService.pullsBusy
+                                    factsError: githubWorkItemsService.pullsError
+
+                                    onCloseRequested:
+                                        root.closePullRequestControl()
+
+                                    onTargetRefreshRequested: {
+                                        githubWorkItemsService.refreshPulls(
+                                            gitService.repoRemoteSlug,
+                                            githubWorkItemsService.rowNumber(root.selectedPullRequest)
+                                        );
+                                    }
                                 }
                             }
                         }

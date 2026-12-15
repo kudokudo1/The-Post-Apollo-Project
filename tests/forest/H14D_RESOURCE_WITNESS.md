@@ -265,3 +265,21 @@ measurement or physical requirement is inferred. Runtime must retain the
 original completed audit and independently bind the exact I3 profile and
 terminal result before using these observations for calibration. Failed
 witnesses still refuse; no change to policy or original deadlines.
+
+### Reader calling-thread CPU cost
+
+Each existing active Reader.sample invocation brackets the existing sample
+body with thread_time_ns. Constant-size per-Reader counters retain attempt
+count, sum and maximum calling-thread CPU duration, including a failed
+sample body. observer_cost_reference() reports those values without any new
+counter read or timer scheduling. Missing/invalid/rolled-back clock or
+overflow makes durations permanently unknown for this Reader; no fabricated
+zero. Failed original audit still latches and cannot be restored by this
+diagnostic. Sample schema, pressure checks, original deadline, failure
+reason and resource policy remain unchanged. This assumes the existing
+serialized Reader custody, not concurrent calls. Does not measure setup,
+retirement, caller validation, scheduling, other threads, process memory,
+or causal workload slowdown; not total monitoring overhead. Runtime may
+retain the bounded diagnostic from its original Readers in a separately
+reviewed integration. No automatic export, provider execution or native
+qualification here. Four offline regression methods.

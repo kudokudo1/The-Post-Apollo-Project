@@ -1,0 +1,2 @@
+module qs.services.knowledge
+singleton KnowledgeExecution 1.0 KnowledgeExecution.qml

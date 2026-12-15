@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "widgets/GitOperationsView.qml"
+      - "widgets/GitW.qml"
+      - "tests/git/fixtures/GitOperationsRetirementIntegration.qml"
       - "tests/git/test_inner_page_retirement_native.py"
       - "tests/git/fixtures/GitInnerRetirementNative.qml"
       - ".github/workflows/gitw-inner-page-retirement.yml"

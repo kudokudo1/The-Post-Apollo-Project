@@ -696,6 +696,8 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
         "charged_memory_sampled_max_bytes": max_charge,
         "kernel_peak_reported_bytes": samples[-1].peak,
         "cpu_usage_usec_observed_delta": samples[-1].cpu_usec - (baseline.cpu_usec if baseline is not None else samples[0].cpu_usec),
+        **({"calibration_observation": _retained_calibration_observation(baseline, samples)}
+           if baseline is not None else {}),
         "terminal_verified": False,
         "device_isolation_verified": False,
         "measurement_coverage_complete": False,
@@ -705,4 +707,48 @@ def evaluate(parent, samples, *, selected, launch_ns, expected_leaf,
         "permission_granted": False,
         "production_authority": False,
         "safe_actions": [],
+    }
+
+
+def _retained_calibration_observation(baseline, samples):
+    """Project already validated same-scope observations; no additional reads.
+
+    Kernel peak is a lifetime high-water mark, possibly inherited from
+    the baseline. Sampled increment is a lower bound on the observed
+    positive change, not a model-only requirement. Counter read times
+    within each sample are unknown, so CPU rates use interval bounds.
+    """
+    first, last = samples[0], samples[-1]
+    base_charge = baseline.levels[-1].current
+    sampled_peak = max(s.levels[-1].current for s in (baseline, *samples))
+    cpu_delta = last.cpu_usec - baseline.cpu_usec
+    elapsed_min = last.start_ns - baseline.end_ns
+    elapsed_max = last.end_ns - baseline.start_ns
+    # Integer thousandths of one CPU core, rounded outwards. This is
+    # aggregate charged CPU time, not a per-thread requirement.
+    numerator = cpu_delta * 1_000_000
+    return {
+        "measurement_scope": "RETAINED_OUTER_CGROUP_CHARGES",
+        "baseline_charge_bytes": base_charge,
+        "sampled_peak_charge_bytes": sampled_peak,
+        "sampled_incremental_charge_bytes": sampled_peak - base_charge,
+        "kernel_lifetime_peak_bytes": last.peak,
+        "kernel_peak_advanced": last.peak > baseline.peak,
+        "kernel_peak_minus_baseline_charge_bytes": (
+            last.peak - base_charge if last.peak > baseline.peak else None),
+        "cpu_usage_usec_delta": cpu_delta,
+        "cpu_counter_interval_min_ns": elapsed_min,
+        "cpu_counter_interval_max_ns": elapsed_max,
+        "average_cpu_millicores_lower": numerator // elapsed_max,
+        "average_cpu_millicores_upper": (
+            (numerator + elapsed_min - 1) // elapsed_min if elapsed_min > 0 else None),
+        "max_active_sample_gap_ns": max(
+            b.start_ns - a.end_ns for a, b in zip(samples, samples[1:])),
+        "max_sample_duration_ns": max(s.end_ns - s.start_ns for s in (baseline, *samples)),
+        "first_active_start_after_baseline_ns": first.start_ns - baseline.end_ns,
+        "model_only_measurement": False,
+        "measurement_coverage_complete": False,
+        "requirements_established": False,
+        "source_authenticated": False,
+        "permission_granted": False,
     }

@@ -43,7 +43,7 @@ ActionButton {
     label: "i"
     showLabel: false
     contentPadding: Math.max(2, Math.round(Math.min(width, height) / 7))
-    readonly property real artworkExtent: Math.max(0, Math.min(width, height) - contentPadding)
+    readonly property real artworkExtent: Math.max(0, Math.min(artworkFaceWidth, artworkFaceHeight) - contentPadding)
     readonly property bool artworkGlowActive: soulArtwork.layer.enabled
     accentColor: Colors.yellow
     idleForegroundColor: Colors.white

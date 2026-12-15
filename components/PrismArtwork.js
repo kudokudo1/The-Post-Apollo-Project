@@ -9,7 +9,7 @@ function prismGeometry() {
         spectrumIndices:[0,0,1,2,3,3,4,5,6,6] };
 }
 
-function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, borderWidth, palette, strength, glowOnly=false) {
+function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, borderWidth, palette, strength, glowOnly=false, hardwareFace=false) {
     // Render one bounded, antialiased texture; no sampled scene items or animation.
     const g=prismGeometry(), w=pixelWidth, h=pixelHeight;
     const W=faceWidth+2*padding, H=faceHeight+2*padding;
@@ -80,7 +80,7 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
             const t=clamp(.5+Math.max(-.5,Math.min(.5,fx/faceWidth))/2
                              -Math.max(-.5,Math.min(.5,fy/faceHeight))/2);
             const d=Math.hypot(ox,oy)/unit;
-            over(spectrum(t),glow*(.48*gaussian(d,1.6)+.22*gaussian(d,4.8))*(1-smooth(7,9,d)));
+            if (!hardwareFace) over(spectrum(t),glow*(.48*gaussian(d,1.6)+.22*gaussian(d,4.8))*(1-smooth(7,9,d)));
         } else if(glowOnly && (Math.abs(fx)>=faceWidth/2-borderWidth
                    || Math.abs(fy)>=faceHeight/2-borderWidth)) {
             // Spectral light sits over the ONE native white border, never
@@ -89,7 +89,7 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
                              -Math.max(-.5,Math.min(.5,fy/faceHeight))/2);
             const d=Math.min(faceWidth/2-Math.abs(fx),
                              faceHeight/2-Math.abs(fy))/unit;
-            over(spectrum(t),glow*.35*gaussian(d,1.6));
+            if (!hardwareFace) over(spectrum(t),glow*.35*gaussian(d,1.6));
         } else if(Math.abs(fx)<faceWidth/2-borderWidth && Math.abs(fy)<faceHeight/2-borderWidth) {
             const x=fx/unit+103/2.4,y=fy/unit+40;
             const lx=(51*(x-43)+25*(y-14))/sideLength;

@@ -81,8 +81,8 @@ ActionButton {
         id: raster
         objectName: "prismArtwork"
         opacity: root.selected ? 0 : 1
-        readonly property real logicalWidth: Math.max(0,root.width+2*root.glowPadding)
-        readonly property real logicalHeight: Math.max(0,root.height+2*root.glowPadding)
+        readonly property real logicalWidth: Math.max(0,root.artworkFaceWidth+2*root.glowPadding)
+        readonly property real logicalHeight: Math.max(0,root.artworkFaceHeight+2*root.glowPadding)
         readonly property real sampleScale: Math.min(2,root.rasterLimit/Math.max(1,logicalWidth,logicalHeight))
         anchors.centerIn: parent
         width: Math.max(1,Math.min(root.rasterLimit,Math.ceil(logicalWidth*sampleScale)))
@@ -117,8 +117,8 @@ ActionButton {
                 c.clearRect(0,0,width,height)
                 return
             }
-            Artwork.paint(c,width,height,root.width,root.height,root.glowPadding,
-                          1,root.prismPalette,root.spectralGlowStrength)
+            Artwork.paint(c,width,height,root.artworkFaceWidth,root.artworkFaceHeight,root.glowPadding,
+                          1,root.prismPalette,root.spectralGlowStrength,false,root.plasticFace)
             lastPaintDurationMs=Date.now()-started
         }
     }
@@ -166,8 +166,8 @@ ActionButton {
                 c.clearRect(0,0,width,height)
                 return
             }
-            Artwork.paint(c,width,height,root.width,root.height,root.glowPadding,
-                          1,root.prismPalette,root.spectralGlowStrength,true)
+            Artwork.paint(c,width,height,root.artworkFaceWidth,root.artworkFaceHeight,root.glowPadding,
+                          1,root.prismPalette,root.spectralGlowStrength,true,root.plasticFace)
             lastPaintDurationMs=Date.now()-started
         }
     }
@@ -191,8 +191,8 @@ ActionButton {
             Canvas {
                 id: openRaster
                 objectName: "prismOpenArtwork"
-                readonly property real logicalWidth: Math.max(0,root.width+2*root.glowPadding)
-                readonly property real logicalHeight: Math.max(0,root.height+2*root.glowPadding)
+                readonly property real logicalWidth: Math.max(0,root.artworkFaceWidth+2*root.glowPadding)
+                readonly property real logicalHeight: Math.max(0,root.artworkFaceHeight+2*root.glowPadding)
                 readonly property real sampleScale: Math.min(2,root.rasterLimit/Math.max(1,logicalWidth,logicalHeight))
                 width: Math.max(1,Math.min(root.rasterLimit,Math.ceil(logicalWidth*sampleScale)))
                 height: Math.max(1,Math.min(root.rasterLimit,Math.ceil(logicalHeight*sampleScale)))
@@ -226,8 +226,8 @@ ActionButton {
                         c.clearRect(0,0,width,height)
                         return
                     }
-                    Artwork.paint(c,width,height,root.width,root.height,root.glowPadding,
-                                  1,root.openPalette,root.spectralGlowStrength)
+                    Artwork.paint(c,width,height,root.artworkFaceWidth,root.artworkFaceHeight,root.glowPadding,
+                                  1,root.openPalette,root.spectralGlowStrength,false,root.plasticFace)
                     lastPaintDurationMs=Date.now()-started
                     paintCount++
                 }

@@ -50,6 +50,12 @@ for needle, label in (
 ):
     require(GITW, needle, label)
 
+# The loader must construct synchronously before navigation writes state.
+require(GITW, "id: gitHistoryViewLoader", "History loader identity")
+require(GITW, "sourceComponent: GitHistoryView {", "History loader component")
+require(GITW, "asynchronous: false", "Synchronous navigation construction")
+require(GITW, "function ensureLoaded()", "Explicit lazy navigation access")
+
 # Source provenance navigates back through the canonical History inspector and
 # existing file-diff service rather than inventing another commit viewer.
 require(
@@ -59,17 +65,17 @@ require(
 )
 require(
     GITW,
-    'gitHistoryView.inspectorMode = "detail"',
+    'gitHistoryViewLoader.ensureLoaded().inspectorMode = "detail"',
     "COMMIT opens commit detail",
 )
 require(
     GITW,
-    'gitHistoryView.inspectorMode = "file"',
+    'gitHistoryViewLoader.ensureLoaded().inspectorMode = "file"',
     "HIST opens file inspector",
 )
 require(
     GITW,
-    'gitHistoryView.selectCommit(commit, "")',
+    'gitHistoryViewLoader.ensureLoaded().selectCommit(commit, "")',
     "History uses canonical commit selection",
 )
 require(

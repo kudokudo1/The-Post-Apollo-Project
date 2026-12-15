@@ -153,6 +153,31 @@ class Reader:
         self.fds = ()
         self.used = False
         self.failed = False
+        self._observer_samples = 0
+        self._observer_cpu_ns = 0
+        self._observer_max_cpu_ns = 0
+        self._observer_cost_unknown = False
+
+    def observer_cost_reference(self):
+        """Calling-thread CPU spent in sample bodies, not total monitor cost."""
+        known = self._observer_samples > 0 and not self._observer_cost_unknown
+        return {
+            "scope": "READER_SAMPLE_CALLING_THREAD_CPU",
+            "sample_attempts": self._observer_samples,
+            "thread_cpu_ns_sum": self._observer_cpu_ns if known else None,
+            "thread_cpu_ns_max": self._observer_max_cpu_ns if known else None,
+            "original_audit_failed": self.failed,
+            "total_monitor_overhead_established": False,
+            "model_cpu_requirement_established": False,
+            "permission_granted": False,
+        }
+
+    def _observer_clock(self):
+        try:
+            value = time.thread_time_ns()
+            return value if _number(value) else None
+        except (OSError, RuntimeError, AttributeError):
+            return None
 
     def __enter__(self):
         require(not self.used, "SCOPE_ALREADY_USED")
@@ -189,11 +214,22 @@ class Reader:
         # the missing interval or justify a retry of the original witness.
         require(not self.failed, "OBSERVATION_LOST")
         require(bool(self.fds), "SCOPE_NOT_ACTIVE")
+        start_cpu = self._observer_clock()
         try:
             return self._sample()
         except BaseException:
             self.failed = True
             raise
+        finally:
+            end_cpu = self._observer_clock()
+            self._observer_samples += 1
+            if (start_cpu is None or end_cpu is None or end_cpu < start_cpu
+                    or not _number(self._observer_cpu_ns + end_cpu - start_cpu)):
+                self._observer_cost_unknown = True
+            elif not self._observer_cost_unknown:
+                delta = end_cpu - start_cpu
+                self._observer_cpu_ns += delta
+                self._observer_max_cpu_ns = max(self._observer_max_cpu_ns, delta)
 
     def retirement_empty(self):
         """Read original occupancy only; never repair a failed resource audit.

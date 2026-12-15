@@ -171,3 +171,15 @@ No accelerator measurement, terminal result, coverage, requirement or
 permission is inferred. Runtime must preserve original audit custody and
 independently bind exact profile and terminal evidence before any complete
 campaign; no new sampling or monitoring. Four offline regression methods.
+
+## Context-retention uncertainty gate
+
+With explicit H6 budget inputs, the existing calibrated candidate
+review now requires both the logical and full-retention FP16 payload
+scenarios to fit before retaining a P1 modeled approval. Logical fit
+alone is insufficient without verified sliding retention. The report
+preserves both outcomes and both maximum-token scenarios; a
+`retention_assumption_hold` flag identifies logical-only fit.
+Existing P1 denials and deferrals are never promoted; callers without
+H6 inputs are unchanged. No context resize, actual demand estimate,
+memory release, native authorization or additional monitoring.

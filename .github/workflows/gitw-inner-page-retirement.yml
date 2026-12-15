@@ -1,0 +1,26 @@
+name: GitW inner page retirement probe
+on:
+  pull_request:
+    paths:
+      - "widgets/GitOperationsView.qml"
+      - "widgets/GitW.qml"
+      - "tests/git/fixtures/GitOperationsRetirementIntegration.qml"
+      - "tests/git/test_inner_page_retirement_native.py"
+      - "tests/git/fixtures/GitInnerRetirementNative.qml"
+      - ".github/workflows/gitw-inner-page-retirement.yml"
+permissions:
+  contents: read
+jobs:
+  native-retirement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: debian:unstable-slim
+    steps:
+      - run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 coreutils quickshell=0.3.2-1 qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-effects qml6-module-qtquick-shapes qml6-module-qt5compat-graphicaleffects qml6-module-qtqml
+      - uses: actions/checkout@v4
+      - env:
+          POST_APOLLO_GIT_RETIREMENT_SMOKE: CI_DISPOSABLE_ONLY
+        run: python3 -B tests/git/test_inner_page_retirement_native.py

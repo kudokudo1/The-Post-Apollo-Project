@@ -15,6 +15,9 @@ PanelWindow {
 
     property bool menuOpen: false
     property bool gitDiagnosticsOpen: false
+    // Development-only candidate; default behavior remains unchanged.
+    readonly property bool gitOperationsRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6377,23 +6380,64 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        property string retainedStatus: ""
+                        property bool requested:
+                            root.activePage === "git" && root.gitView === "operations"
+                            && (!root.gitOperationsRetirementCandidate || root.menuOpen)
+                        readonly property bool retirementPending:
+                            root.gitOperationsRetirementCandidate && !root.menuOpen
+                            && active && !operationRecoveryService.busy
+
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
-                        property bool requested: root.activePage === "git" && root.gitView === "operations"
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (root.gitOperationsRetirementCandidate)
+                                item.statusText = retainedStatus;
+                        }
+
+                        // Defer destruction until close handlers have released
+                        // keyboard ownership. Reopening cancels this timer.
+                        // Do not destroy the surface during recovery execution.
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitOperationsViewLoader.retirementPending
+                            onTriggered: {
+                                if (!gitOperationsViewLoader.retirementPending
+                                        || !gitOperationsViewLoader.item)
+                                    return;
+                                gitOperationsViewLoader.retainedStatus =
+                                    gitOperationsViewLoader.item.statusText;
+                                gitOperationsViewLoader.active = false;
+                            }
+                        }
+
+                        // A recovery initiated outside this page must remain
+                        // observable even if the page has already retired.
+                        Connections {
+                            target: operationRecoveryService
+                            enabled: root.gitOperationsRetirementCandidate
+                                && !gitOperationsViewLoader.item
+                            function onRecoveryStarted(operationId) {
+                                gitOperationsViewLoader.retainedStatus = "UNDO // RUNNING";
+                            }
+                            function onRecoveryFinished(operationId, success, detail) {
+                                gitOperationsViewLoader.retainedStatus =
+                                    (success ? "UNDO // COMPLETE // " : "UNDO // REFUSED // ")
+                                    + String(detail || "");
+                            }
+                        }
+
                         sourceComponent: GitOperationsView {
-    
-    
-    
-                            // An inactive Git tab should not keep the heavy
-                            // operation-history model active behind other pages.
+                            // Inactive views must not materialize journal rows.
                             visible: root.activePage === "git"
                                 && root.gitView === "operations"
-    
+                                && (!root.gitOperationsRetirementCandidate || root.menuOpen)
                             operationJournal: operationJournalService
                             recoveryService: operationRecoveryService
                             keyboardHost: root

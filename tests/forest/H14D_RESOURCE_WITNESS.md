@@ -308,3 +308,16 @@ The exact existing Runtime trial still needs its own retained
 observer-cost report. Three additional offline regression methods use
 real clocks and temporary directory descriptors with mocked sample
 bodies, not real cgroup qualification.
+
+### Native observer probe refusal diagnostics
+
+Operator's first native probe attempted one sample, completed zero,
+and reported 1882681 ns sample-thread CPU, 2948521 ns process CPU,
+4487952 ns elapsed. This is a failed attempt cost, not successful
+sampling or total monitoring overhead. The probe now returns a
+bounded refusal reference (phase, allowlisted reason, optional fixed
+counter filename) while preserving the original failed-audit latch.
+Unknown error details are suppressed. No pressure relaxation,
+additional read, sampling retry or controller write. Repeat only
+the explicitly requested standalone read-only diagnostic after the
+fix is reviewed and installed; this is not a Runtime original retry.

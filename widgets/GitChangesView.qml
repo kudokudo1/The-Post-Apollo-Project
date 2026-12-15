@@ -20,6 +20,18 @@ Item {
     property int transferLineIndex: -1
 
     property string subMode: "files"
+    // Transfer and conflict editors own additional local state. Retain the
+    // entire page once visited until their draft custody is qualified.
+    property bool retirementEditingSurfaceVisited: false
+    onSubModeChanged: {
+        if (subMode === "conflicts")
+            retirementEditingSurfaceVisited = true;
+    }
+    onTransferOpenChanged: {
+        if (transferOpen)
+            retirementEditingSurfaceVisited = true;
+    }
+
 
     // Source/secondary selector family. Mouse and keyboard use one opener.
     readonly property var subModeOrder: ["files", "hunks", "stashes", "conflicts"]
@@ -73,6 +85,90 @@ Item {
             root.gitService
             ? String(root.gitService.repoRoot || "")
             : ""
+    }
+
+    // Only ordinary file browsing is eligible. The line-transfer service
+    // is instantiated inside this view, so pending work must block teardown.
+    function captureRetirementState() {
+        const changes = root.changesService;
+        const transfer = root.transferService;
+        const workspace = root.branchWorkspaceService;
+        const conflict = root.conflictEditorService;
+        if (!changes || !root.gitService || !changes.repositoryPath
+                || changes.repositoryPath !== root.gitService.repoRoot
+                || !transfer || !workspace || !conflict
+                || transfer.repositoryPath !== changes.repositoryPath
+                || workspace.repositoryPath !== changes.repositoryPath
+                || conflict.repositoryPath !== changes.repositoryPath
+                || lineTransferService.repositoryPath !== changes.repositoryPath
+                || root.subMode !== "files" || root.retirementEditingSurfaceVisited
+                || root.transferOpen || root.armedAction || root.pendingFocusPath
+                || (root.keyboardHost && root.keyboardHost.activeTextEditor)
+                || changes.refreshing || changes.actionBusy || changes.previewBusy
+                || changes.hunkBusy || changes.operationState !== "NONE"
+                || changes.conflictCount !== 0
+                || transfer.previewBusy || transfer.transferBusy || transfer.hasPreview
+                || lineTransferService.previewBusy || lineTransferService.transferBusy
+                || lineTransferService.hasPreview || lineTransferService.processPhase
+                || lineTransferService.pendingJournalId
+                || workspace.refreshing || workspace.actionBusy
+                || conflict.loading || conflict.busy || conflict.loaded
+                || conflict.state !== "READY"
+                || commitInput.text || root.commitAmend || root.commitSign
+                || root.commitAllowEmpty || root.commitNoVerify
+                || root.selectedStashRef || root.stashMode !== "all"
+                || root.stashRestoreIndex || root.selectedHunkIndex !== -1
+                || root.selectedLineIndex !== -1)
+            return null;
+
+        // Do not retire a file selection whose preview is not yet coherent.
+        if (root.selectedPath && (changes.previewPath !== root.selectedPath
+                || changes.previewMode !== root.diffMode
+                || !(changes.files || []).some(row =>
+                    String((row || {}).path || "") === root.selectedPath)))
+            return null;
+
+        return {
+            version: 1,
+            repositoryPath: String(changes.repositoryPath),
+            selectedPath: root.selectedPath,
+            diffMode: root.diffMode,
+            hunkMode: root.hunkMode
+        };
+    }
+
+    function restoreRetirementState(state) {
+        const changes = root.changesService;
+        if (!state || state.version !== 1 || !changes || !root.gitService
+                || !state.repositoryPath
+                || state.repositoryPath !== changes.repositoryPath
+                || state.repositoryPath !== root.gitService.repoRoot
+                || typeof state.selectedPath !== "string"
+                || ["combined", "worktree", "staged", "word"].indexOf(state.diffMode) < 0
+                || ["worktree", "staged"].indexOf(state.hunkMode) < 0)
+            return false;
+
+        root.subMode = "files";
+        root.armedAction = "";
+        root.diffMode = state.diffMode;
+        root.hunkMode = state.hunkMode;
+        root.selectedHunkIndex = -1;
+        root.selectedLineIndex = -1;
+        // Rehydrate a presentation reference from the current service model.
+        // Never retain a stale row or launch preview/mutation during restore.
+        const row = state.selectedPath
+            && changes.previewPath === state.selectedPath
+            && changes.previewMode === state.diffMode
+            ? (changes.files || []).find(entry =>
+                String((entry || {}).path || "") === state.selectedPath)
+            : null;
+        root.selectedFile = row || null;
+        root.selectedPath = row ? state.selectedPath : "";
+        if (row && root.hunkMode === "worktree" && !row.unstaged && row.staged)
+            root.hunkMode = "staged";
+        else if (row && root.hunkMode === "staged" && !row.staged && row.unstaged)
+            root.hunkMode = "worktree";
+        return true;
     }
 
     function baseWholeFileTransferEligible() {

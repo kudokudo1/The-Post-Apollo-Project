@@ -67,7 +67,8 @@ from first_light_coordinator_r21 import (
     _read_git, _source_entries, export_source, _uid_in_use, invoke_local_unit, PAYLOAD_UID)
 from first_light_root_r19 import require_fedora_runtime
 from first_light_local_authority import (
-    DISPOSITION, new_local_disposition, verify_local_recipient)
+    DISPOSITION, DEVELOPMENT_DISPOSITION, new_local_disposition, verify_local_recipient)
+from h14d_resource_witness import LOCAL_PROFILE, DEVELOPMENT_PROFILE
 from first_light_diagnostics_r25 import emit, reason
 
 _INSTALL = Path("/usr/local")
@@ -150,9 +151,11 @@ def run(argv, *, snapshot):
     require(os.getresuid()==(0,0,0) and threading.active_count()==1
             and len(argv)==7, "R41_LOCAL_INVOCATION")
     disposition, sha, checkout, reader_uid, reader_gid, digest, size = argv
-    require(disposition==DISPOSITION and re.fullmatch(r"[0-9a-f]{40}",sha)
+    require(disposition in (DISPOSITION, DEVELOPMENT_DISPOSITION) and re.fullmatch(r"[0-9a-f]{40}",sha)
             and all(re.fullmatch(r"[1-9][0-9]{0,9}",v)
                     for v in (reader_uid,reader_gid,size)), "R41_LOCAL_INVOCATION")
+    development = disposition == DEVELOPMENT_DISPOSITION
+    profile_options = {"resource_profile": DEVELOPMENT_PROFILE} if development else {}
     reader_uid,reader_gid=_id(int(reader_uid)),_id(int(reader_gid))
     pin=LocalProviderPin(digest,int(size))
     checkout=Path(checkout)
@@ -172,11 +175,11 @@ def run(argv, *, snapshot):
         token=secrets.token_hex(16)
         approval=keep(new_local_disposition(token,reviewed_sha=sha,
             local_pin=pin,uid=PAYLOAD_UID,gid=PAYLOAD_UID,
-            recipient_fd=recipient,coordinator_pidfd=pidfd))
+            recipient_fd=recipient,coordinator_pidfd=pidfd, **profile_options))
         def current():
             verify_local_recipient(approval,token=token,reviewed_sha=sha,
                 local_pin=pin,uid=PAYLOAD_UID,gid=PAYLOAD_UID,
-                recipient_fd=recipient,coordinator_pidfd=pidfd)
+                recipient_fd=recipient,coordinator_pidfd=pidfd, **profile_options)
         current()
         base=_base(token)
         base.mkdir(mode=0o700)
@@ -197,12 +200,15 @@ def run(argv, *, snapshot):
             emit("INPUT_SEAL_DONE")
             current()
             terminal=invoke_local_unit(replace(inputs,disposition_fd=approval),
-                reviewed_sha=sha,recipient_fd=recipient,coordinator_pidfd=pidfd)
+                reviewed_sha=sha,recipient_fd=recipient,coordinator_pidfd=pidfd, **profile_options)
             require(terminal.exit_status==0 and terminal.empty_observed
                     and terminal.inference_verified and terminal.result is not None,
                     "R41_LOCAL_RESULT_HOLD")
             current()
-            data=(json.dumps({"status":"LOCAL_FIRST_LIGHT_PUBLIC_RESULT",
+            data=(json.dumps({"status":("LOCAL_FIRST_LIGHT_DEVELOPMENT_RESULT" if development
+                                      else "LOCAL_FIRST_LIGHT_PUBLIC_RESULT"),
+                **({"resource_profile": DEVELOPMENT_PROFILE, "heart_pressure_qualified": False}
+                   if development else {}),
                 "reviewed_sha":sha,"original_empty":True,"production_authority":False,
                 "result":terminal.result},ensure_ascii=True,sort_keys=True)+"\n").encode("ascii")
             # One exact retained tty only, no stdout redirection or UI.

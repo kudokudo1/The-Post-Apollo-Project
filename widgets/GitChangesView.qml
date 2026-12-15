@@ -1021,140 +1021,130 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: changesScroll1
                             width: parent.width
-                            height: parent.height - 34
+                            height: Math.max(0, parent.height - 34)
                             clip: true
-                            contentWidth: width
-                            contentHeight: fileColumn.implicitHeight
                             boundsBehavior: Flickable.StopAtBounds
+                            spacing: 3
+                            cacheBuffer: 176
+                            reuseItems: false
+                            model: root.changesService ? root.changesService.files : []
 
-                            Column {
-                                id: fileColumn
-                                width: parent.width
-                                spacing: 3
+                            header: GohuText {
+                                visible:
+                                    root.changesService
+                                    && root.changesService.changedCount === 0
+                                width: changesScroll1.width
+                                height: visible ? implicitHeight : 0
+                                topPadding: 24
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "WORKTREE CLEAN"
+                                font.pixelSize: 13
+                                color: Colors.green
+                            }
 
-                                GohuText {
-                                    visible:
-                                        root.changesService
-                                        && root.changesService.changedCount === 0
-                                    width: parent.width
-                                    topPadding: 24
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: "WORKTREE CLEAN"
-                                    font.pixelSize: 13
-                                    color: Colors.green
+                            delegate: Rectangle {
+                                id: fileRow
+                                required property var modelData
+
+                                width: changesScroll1.width
+                                height: 44
+                                color:
+                                    fileMouse.containsMouse
+                                    || root.selectedPath
+                                       === String(modelData.path || "")
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedPath
+                                    === String(modelData.path || "")
+                                    ? 1 : 0
+                                border.color:
+                                    modelData.conflict
+                                    ? Colors.red
+                                    : modelData.staged
+                                    ? Colors.green
+                                    : modelData.untracked
+                                    ? Colors.magenta
+                                    : Colors.orange
+
+                                Rectangle {
+                                    width: 4
+                                    anchors {
+                                        top: parent.top
+                                        bottom: parent.bottom
+                                        left: parent.left
+                                    }
+                                    color:
+                                        modelData.conflict
+                                        ? Colors.red
+                                        : modelData.staged
+                                        ? Colors.green
+                                        : modelData.untracked
+                                        ? Colors.magenta
+                                        : Colors.orange
                                 }
 
-                                Repeater {
-                                    model:
-                                        root.changesService
-                                        ? root.changesService.files
-                                        : []
+                                Column {
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                        rightMargin: 8
+                                    }
+                                    spacing: 2
 
-                                    Rectangle {
-                                        id: fileRow
-                                        required property var modelData
+                                    GohuText {
+                                        width: parent.width
+                                        text: String(fileRow.modelData.path || "")
+                                        font.pixelSize: 11
+                                        color: Colors.white
+                                        elide: Text.ElideMiddle
+                                    }
 
-                                        width: fileColumn.width
-                                        height: 44
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(fileRow.modelData.label || "")
+                                            + "  //  "
+                                            + String(fileRow.modelData.indexStatus || " ")
+                                            + String(fileRow.modelData.worktreeStatus || " ")
+                                            + (
+                                                fileRow.modelData.originalPath
+                                                ? "  //  FROM "
+                                                  + String(
+                                                      fileRow.modelData.originalPath
+                                                    )
+                                                : ""
+                                              )
+                                        font.pixelSize: 9
                                         color:
-                                            fileMouse.containsMouse
-                                            || root.selectedPath
-                                               === String(modelData.path || "")
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedPath
-                                            === String(modelData.path || "")
-                                            ? 1 : 0
-                                        border.color:
-                                            modelData.conflict
+                                            fileRow.modelData.conflict
                                             ? Colors.red
-                                            : modelData.staged
+                                            : fileRow.modelData.staged
                                             ? Colors.green
-                                            : modelData.untracked
+                                            : fileRow.modelData.untracked
                                             ? Colors.magenta
                                             : Colors.orange
-
-                                        Rectangle {
-                                            width: 4
-                                            anchors {
-                                                top: parent.top
-                                                bottom: parent.bottom
-                                                left: parent.left
-                                            }
-                                            color:
-                                                modelData.conflict
-                                                ? Colors.red
-                                                : modelData.staged
-                                                ? Colors.green
-                                                : modelData.untracked
-                                                ? Colors.magenta
-                                                : Colors.orange
-                                        }
-
-                                        Column {
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                verticalCenter: parent.verticalCenter
-                                                leftMargin: 10
-                                                rightMargin: 8
-                                            }
-                                            spacing: 2
-
-                                            GohuText {
-                                                width: parent.width
-                                                text: String(fileRow.modelData.path || "")
-                                                font.pixelSize: 11
-                                                color: Colors.white
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(fileRow.modelData.label || "")
-                                                    + "  //  "
-                                                    + String(fileRow.modelData.indexStatus || " ")
-                                                    + String(fileRow.modelData.worktreeStatus || " ")
-                                                    + (
-                                                        fileRow.modelData.originalPath
-                                                        ? "  //  FROM "
-                                                          + String(
-                                                              fileRow.modelData.originalPath
-                                                            )
-                                                        : ""
-                                                      )
-                                                font.pixelSize: 9
-                                                color:
-                                                    fileRow.modelData.conflict
-                                                    ? Colors.red
-                                                    : fileRow.modelData.staged
-                                                    ? Colors.green
-                                                    : fileRow.modelData.untracked
-                                                    ? Colors.magenta
-                                                    : Colors.orange
-                                                elide: Text.ElideMiddle
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: fileMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectFile(
-                                                    fileRow.modelData
-                                                )
-                                        }
+                                        elide: Text.ElideMiddle
                                     }
                                 }
+
+                                MouseArea {
+                                    id: fileMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectFile(
+                                            fileRow.modelData
+                                        )
+                                }
                             }
-                        
+
                             NeonScrollBar {
                                 handleStyle: "star"
                                 flickable: changesScroll1

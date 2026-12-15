@@ -154,10 +154,10 @@ def read_local_retired_payload(exchange, trial, scratch_fd, audit, *, local_pin,
             and exchange.digest.hex() == fields["request_sha256"]
             and resource_profile in LOCAL_PROFILES
             and type(audit) is dict and audit.get("resource_profile") == resource_profile
-            and (resource_profile != DEVELOPMENT_PROFILE or (
-                audit.get("heart_pressure_qualified") is False
-                and exchange.original._resource_profile == resource_profile
-                and trial.outer.profile == trial.inner.profile == resource_profile)),
+            and exchange.original._resource_profile == resource_profile
+            and trial.outer.profile == trial.inner.profile == resource_profile
+            and (resource_profile != DEVELOPMENT_PROFILE or
+                 audit.get("heart_pressure_qualified") is False),
             "R23_RETIREMENT_HOLD")
     return _read_retired(exchange, trial, scratch_fd, audit, local_pin=local_pin)
 

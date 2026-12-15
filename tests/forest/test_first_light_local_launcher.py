@@ -165,7 +165,7 @@ class LocalLauncherTests(unittest.TestCase):
                 self.assertEqual(invoke.call_args.kwargs["resource_profile"], l.DEVELOPMENT_PROFILE)
                 self.assertEqual(approval.call_args.kwargs["resource_profile"], l.DEVELOPMENT_PROFILE)
                 self.assertIn(b"LOCAL_FIRST_LIGHT_DEVELOPMENT_RESULT",deliver.call_args.args[1])
-                self.assertIn(b\'"heart_pressure_qualified": false\',deliver.call_args.args[1])
+                self.assertIn(b'"heart_pressure_qualified": false',deliver.call_args.args[1])
             else:
                 self.assertNotIn("resource_profile", invoke.call_args.kwargs)
                 self.assertIn(b"LOCAL_FIRST_LIGHT_PUBLIC_RESULT",deliver.call_args.args[1])

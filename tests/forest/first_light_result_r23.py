@@ -20,7 +20,7 @@ from first_light_provider_r14 import (SCRATCH, run_public_turn,
     run_local_public_turn, LocalProviderPin)
 from first_light_trial_host import (LocalCommitReference, MODEL, PROMPT,
     NATIVE_MAX_REPLY_BYTES, CHERRY_DESKTOP_PROFILE, ENDPOINT, prepare_chat_request)
-from h14d_resource_witness import PreparedTrial, LOCAL_PROFILE
+from h14d_resource_witness import PreparedTrial, LOCAL_PROFILE, DEVELOPMENT_PROFILE, LOCAL_PROFILES
 
 NAME = "original-local-commit.json"
 MAX_RESULT = 4096
@@ -140,7 +140,8 @@ def read_retired_payload(exchange, trial, scratch_fd, audit):
     return _read_retired(exchange, trial, scratch_fd, audit)
 
 
-def read_local_retired_payload(exchange, trial, scratch_fd, audit, *, local_pin):
+def read_local_retired_payload(exchange, trial, scratch_fd, audit, *, local_pin,
+                               resource_profile=LOCAL_PROFILE):
     """Local response evidence; requires the original local grant and retirement.
 
     Uses the same retained scope evidence contract. A future independent
@@ -151,7 +152,12 @@ def read_local_retired_payload(exchange, trial, scratch_fd, audit, *, local_pin)
     fields = _local_fields(local_pin)
     require(type(exchange) is LocalOriginalAdmissionExchange
             and exchange.digest.hex() == fields["request_sha256"]
-            and type(audit) is dict and audit.get("resource_profile") == LOCAL_PROFILE,
+            and resource_profile in LOCAL_PROFILES
+            and type(audit) is dict and audit.get("resource_profile") == resource_profile
+            and (resource_profile != DEVELOPMENT_PROFILE or (
+                audit.get("heart_pressure_qualified") is False
+                and exchange.original._resource_profile == resource_profile
+                and trial.outer.profile == trial.inner.profile == resource_profile)),
             "R23_RETIREMENT_HOLD")
     return _read_retired(exchange, trial, scratch_fd, audit, local_pin=local_pin)
 

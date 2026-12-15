@@ -1037,7 +1037,7 @@ Item {
                                     root.changesService
                                     && root.changesService.changedCount === 0
                                 width: changesScroll1.width
-                                height: visible ? implicitHeight : 0
+                                height: visible ? 42 : 0
                                 topPadding: 24
                                 horizontalAlignment: Text.AlignHCenter
                                 text: "WORKTREE CLEAN"

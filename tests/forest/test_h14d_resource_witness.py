@@ -863,6 +863,34 @@ class ObserverCostProbeTests(unittest.TestCase):
         self.assertEqual(report["reader_cost"]["sample_attempts"], 1)
         self.assertTrue(report["reader_cost"]["original_audit_failed"])
 
+    def test_refusal_reference_preserves_fixed_reason_without_retry(self):
+        report, calls = self.run_probe(failure=Hold("HOST_PRESSURE_CHANGED_DURING_READ"))
+        self.assertEqual(calls, 1)
+        self.assertEqual(report["completed_samples"], 0)
+        self.assertEqual(report["refusal"], {
+            "phase": "SAMPLE", "reason": "HOST_PRESSURE_CHANGED_DURING_READ",
+            "counter_reference": None})
+        self.assertTrue(report["reader_cost"]["original_audit_failed"])
+
+    def test_io_refusal_only_exports_allowlisted_counter(self):
+        import errno
+        for filename, expected in (("memory.peak", "memory.peak"),
+                                   ("/private/scope/token", None)):
+            report, calls = self.run_probe(failure=OSError(
+                errno.ENOENT, "PRIVATE_MESSAGE", filename))
+            self.assertEqual(calls, 1)
+            self.assertEqual(report["refusal"], {
+                "phase": "SAMPLE", "reason": "COUNTER_OR_SCOPE_MISSING",
+                "counter_reference": expected})
+            self.assertNotIn("PRIVATE_MESSAGE", str(report))
+            self.assertNotIn("/private/scope/token", str(report))
+
+    def test_unknown_exception_text_not_exported(self):
+        report, calls = self.run_probe(failure=Hold("PRIVATE_EXCEPTION"))
+        self.assertEqual(calls, 1)
+        self.assertEqual(report["refusal"]["reason"], "OBSERVATION_REASON_UNAVAILABLE")
+        self.assertNotIn("PRIVATE_EXCEPTION", str(report))
+
     def test_count_and_root_refused_before_open(self):
         import heart_observer_cost_probe as probe
         with patch.object(witness.I5, "_open_group") as opened:

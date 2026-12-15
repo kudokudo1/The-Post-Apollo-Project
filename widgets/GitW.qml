@@ -241,7 +241,7 @@ PanelWindow {
     readonly property bool topSubModeKeysAvailable:
         root.standardModeKeysAvailable && root.activePage === "git"
         && ["changes", "history", "repository"].indexOf(root.gitView) >= 0
-        && !(root.gitView === "changes" && gitChangesView.transferOpen)
+        && !(root.gitView === "changes" && gitChangesViewLoader.item && gitChangesViewLoader.item.transferOpen)
 
     readonly property bool gitCanGoBack:
         gitNavigationStack.length > 0
@@ -959,11 +959,11 @@ PanelWindow {
         if (!topSubModeKeysAvailable)
             return;
         if (root.gitView === "changes")
-            gitChangesView.cycleSubMode(direction);
+            gitChangesViewLoader.ensureLoaded().cycleSubMode(direction);
         else if (root.gitView === "history")
-            gitHistoryView.cycleSubMode(direction);
+            gitHistoryViewLoader.ensureLoaded().cycleSubMode(direction);
         else if (root.gitView === "repository")
-            gitRepositoryView.cycleSubMode(direction);
+            gitRepositoryViewLoader.ensureLoaded().cycleSubMode(direction);
 
         Qt.callLater(ensureGitKeyboardControl);
     }
@@ -1312,30 +1312,30 @@ PanelWindow {
         if (root.gitView === "branches") {
             return {
                 view: "branches",
-                branch: String(gitBranchesView.selectedBranch || ""),
-                sha: String(gitBranchesView.selectedSha || "")
+                branch: String(gitBranchesViewLoader.ensureLoaded().selectedBranch || ""),
+                sha: String(gitBranchesViewLoader.ensureLoaded().selectedSha || "")
             };
         }
 
         if (root.gitView === "changes") {
             return {
                 view: "changes",
-                path: String(gitChangesView.selectedPath || ""),
-                subMode: String(gitChangesView.subMode || "files")
+                path: String(gitChangesViewLoader.ensureLoaded().selectedPath || ""),
+                subMode: String(gitChangesViewLoader.ensureLoaded().subMode || "files")
             };
         }
 
         if (root.gitView === "history") {
             return {
                 view: "history",
-                history: gitHistoryView.navigationContext()
+                history: gitHistoryViewLoader.ensureLoaded().navigationContext()
             };
         }
 
         if (root.gitView === "repository") {
             return {
                 view: "repository",
-                subMode: String(gitRepositoryView.subMode || "remotes")
+                subMode: String(gitRepositoryViewLoader.ensureLoaded().subMode || "remotes")
             };
         }
 
@@ -1371,7 +1371,7 @@ PanelWindow {
         root.gitView = view;
 
         if (view === "branches") {
-            gitBranchesView.focusContext(
+            gitBranchesViewLoader.ensureLoaded().focusContext(
                 String(ctx.branch || ""),
                 String(ctx.sha || "")
             );
@@ -1381,10 +1381,10 @@ PanelWindow {
 
         if (view === "changes") {
             const path = String(ctx.path || "");
-            gitChangesView.subMode = String(ctx.subMode || "files");
+            gitChangesViewLoader.ensureLoaded().subMode = String(ctx.subMode || "files");
 
             if (path)
-                gitChangesView.focusPath(path);
+                gitChangesViewLoader.ensureLoaded().focusPath(path);
 
             changesService.refresh();
             return;
@@ -1392,14 +1392,14 @@ PanelWindow {
 
         if (view === "history") {
             gitService.refresh();
-            gitHistoryView.restoreNavigationContext(
+            gitHistoryViewLoader.ensureLoaded().restoreNavigationContext(
                 ctx.history || {}
             );
             return;
         }
 
         if (view === "repository") {
-            gitRepositoryView.subMode =
+            gitRepositoryViewLoader.ensureLoaded().subMode =
                 String(ctx.subMode || "remotes");
             repositoryService.refresh();
             branchWorkspaceService.refresh();
@@ -1538,7 +1538,7 @@ PanelWindow {
         root.activePage = "git";
         root.gitView = "history";
         gitService.refresh();
-        gitHistoryView.openBranchScope(branch);
+        gitHistoryViewLoader.ensureLoaded().openBranchScope(branch);
     }
 
     function openHistoryForPath(path) {
@@ -1552,7 +1552,7 @@ PanelWindow {
         root.remoteTargetMenuOpen = false;
         root.activePage = "git";
         root.gitView = "history";
-        gitHistoryView.openPathQuery(target);
+        gitHistoryViewLoader.ensureLoaded().openPathQuery(target);
     }
 
     function openBlameForPath(path, revision, line) {
@@ -1566,14 +1566,14 @@ PanelWindow {
         root.activePage = "git";
         root.gitView = "history";
         root.blameOpen = true;
-        gitBlameView.pathText = target;
-        gitBlameView.revisionText = rev;
-        gitBlameView.startLineText =
+        gitBlameViewLoader.ensureLoaded().pathText = target;
+        gitBlameViewLoader.ensureLoaded().revisionText = rev;
+        gitBlameViewLoader.ensureLoaded().startLineText =
             targetLine > 0 ? String(targetLine) : "";
-        gitBlameView.endLineText =
+        gitBlameViewLoader.ensureLoaded().endLineText =
             targetLine > 0 ? String(targetLine) : "";
 
-        return gitBlameView.requestLoad();
+        return gitBlameViewLoader.ensureLoaded().requestLoad();
     }
 
     function closeBlame() {
@@ -1589,8 +1589,8 @@ PanelWindow {
         root.blameOpen = false;
         root.activePage = "git";
         root.gitView = "history";
-        gitHistoryView.inspectorMode = "detail";
-        gitHistoryView.selectCommit(commit, "");
+        gitHistoryViewLoader.ensureLoaded().inspectorMode = "detail";
+        gitHistoryViewLoader.ensureLoaded().selectCommit(commit, "");
         return true;
     }
 
@@ -1604,10 +1604,10 @@ PanelWindow {
         root.blameOpen = false;
         root.activePage = "git";
         root.gitView = "history";
-        gitHistoryView.selectCommit(commit, "");
+        gitHistoryViewLoader.ensureLoaded().selectCommit(commit, "");
 
         if (target) {
-            gitHistoryView.inspectorMode = "file";
+            gitHistoryViewLoader.ensureLoaded().inspectorMode = "file";
             historyService.showFileDiff(commit, target);
         }
 
@@ -1624,7 +1624,7 @@ PanelWindow {
         root.gitView = "changes";
 
         if (target)
-            gitChangesView.focusPath(target);
+            gitChangesViewLoader.ensureLoaded().focusPath(target);
 
         changesService.refresh();
     }
@@ -1641,7 +1641,7 @@ PanelWindow {
         root.remoteTargetMenuOpen = false;
         root.activePage = "git";
         root.gitView = "branches";
-        gitBranchesView.focusContext(branch, commit);
+        gitBranchesViewLoader.ensureLoaded().focusContext(branch, commit);
         branchWorkspaceService.refresh();
     }
 
@@ -6198,9 +6198,8 @@ PanelWindow {
                         }
                     }
 
-                    GitRepositoryView {
-                        id: gitRepositoryView
-
+                    Loader {
+                        id: gitRepositoryViewLoader
                         anchors {
                             top: parent.top
                             left: parent.left
@@ -6209,18 +6208,31 @@ PanelWindow {
                             topMargin: root.gitCanGoBack ? 34 : 0
                             bottomMargin: 8
                         }
-
-                        visible: root.gitView === "repository"
-
-                        repositoryService: repositoryService
-                        gitService: gitService
-                        branchWorkspaceService: branchWorkspaceService
-                        keyboardHost: root
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
+                        }
+                        property bool requested: root.activePage === "git" && root.gitView === "repository"
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitRepositoryView {
+    
+    
+    
+                            visible: root.gitView === "repository"
+    
+                            repositoryService: repositoryService
+                            gitService: gitService
+                            branchWorkspaceService: branchWorkspaceService
+                            keyboardHost: root
+                        }
                     }
 
-                    GitHistoryView {
-                        id: gitHistoryView
-
+                    Loader {
+                        id: gitHistoryViewLoader
                         anchors {
                             top: parent.top
                             left: parent.left
@@ -6229,93 +6241,93 @@ PanelWindow {
                             topMargin: root.gitCanGoBack ? 34 : 0
                             bottomMargin: 8
                         }
-
-                        visible: root.gitView === "history"
-
-                        gitService: gitService
-                        historyService: historyService
-                        interactiveRebaseService: interactiveRebaseService
-                        interactiveRebaseSessionService:
-                            interactiveRebaseSessionService
-                        historyFoldService: historyFoldService
-                        historySplitService: historySplitService
-                        historySplitPatchService: historySplitPatchService
-                        historySplitLineService: historySplitLineService
-                        historyAbsorbService: historyAbsorbService
-                        keyboardHost: root
-
-                        onChangesRequested: function(path) {
-                            root.openChangesForPath(path);
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
                         }
-
-                        onBranchesRequested: function(branch, sha) {
-                            root.openBranchesForContext(
-                                branch,
-                                sha
-                            );
-                        }
-
-                        onBlameRequested: function(path, revision) {
-                            root.openBlameForPath(
-                                path,
-                                revision,
-                                0
-                            );
+                        property bool requested: root.activePage === "git" && root.gitView === "history"
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitHistoryView {
+    
+    
+    
+                            visible: root.gitView === "history"
+    
+                            gitService: gitService
+                            historyService: historyService
+                            interactiveRebaseService: interactiveRebaseService
+                            interactiveRebaseSessionService:
+                                interactiveRebaseSessionService
+                            historyFoldService: historyFoldService
+                            historySplitService: historySplitService
+                            historySplitPatchService: historySplitPatchService
+                            historySplitLineService: historySplitLineService
+                            historyAbsorbService: historyAbsorbService
+                            keyboardHost: root
+    
+                            onChangesRequested: function(path) {
+                                root.openChangesForPath(path);
+                            }
+    
+                            onBranchesRequested: function(branch, sha) {
+                                root.openBranchesForContext(
+                                    branch,
+                                    sha
+                                );
+                            }
+    
+                            onBlameRequested: function(path, revision) {
+                                root.openBlameForPath(
+                                    path,
+                                    revision,
+                                    0
+                                );
+                            }
                         }
                     }
 
-                    GitBlameView {
-                        id: gitBlameView
-
+                    Loader {
+                        id: gitBlameViewLoader
+                        anchors {
+                            top: parent.top
+                            left: parent.left
+                            right: parent.right
+                            bottom: gitModeButtonRow.top
+                            topMargin: root.gitCanGoBack ? 34 : 0
+                            bottomMargin: 8
+                        }
                         z: 80
-                        anchors {
-                            top: parent.top
-                            left: parent.left
-                            right: parent.right
-                            bottom: gitModeButtonRow.top
-                            topMargin: root.gitCanGoBack ? 34 : 0
-                            bottomMargin: 8
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
                         }
-
-                        visible:
-                            root.gitView === "history"
-                            && root.blameOpen
-
-                        blameService: blameService
-
-                        onCloseRequested:
-                            root.closeBlame()
-                    }
-
-                    GitChangesView {
-                        id: gitChangesView
-
-                        anchors {
-                            top: parent.top
-                            left: parent.left
-                            right: parent.right
-                            bottom: gitModeButtonRow.top
-                            topMargin: root.gitCanGoBack ? 34 : 0
-                            bottomMargin: 8
-                        }
-
-                        visible: root.gitView === "changes"
-
-                        changesService: changesService
-                        gitService: gitService
-                        transferService: changeTransferService
-                        branchWorkspaceService: branchWorkspaceService
-                        conflictEditorService: conflictEditorService
-                        keyboardHost: root
-
-                        onHistoryRequested: function(path) {
-                            root.openHistoryForPath(path);
+                        property bool requested: root.activePage === "git" && root.gitView === "history" && root.blameOpen
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitBlameView {
+    
+    
+    
+                            visible:
+                                root.gitView === "history"
+                                && root.blameOpen
+    
+                            blameService: blameService
+    
+                            onCloseRequested:
+                                root.closeBlame()
                         }
                     }
 
-                    GitOperationsView {
-                        id: gitOperationsView
-
+                    Loader {
+                        id: gitChangesViewLoader
                         anchors {
                             top: parent.top
                             left: parent.left
@@ -6324,21 +6336,37 @@ PanelWindow {
                             topMargin: root.gitCanGoBack ? 34 : 0
                             bottomMargin: 8
                         }
-
-                        // An inactive Git tab should not keep the heavy
-                        // operation-history model active behind other pages.
-                        visible: root.activePage === "git"
-                            && root.gitView === "operations"
-
-                        operationJournal: operationJournalService
-                        recoveryService: operationRecoveryService
-                        keyboardHost: root
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
+                        }
+                        property bool requested: root.activePage === "git" && root.gitView === "changes"
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitChangesView {
+    
+    
+    
+                            visible: root.gitView === "changes"
+    
+                            changesService: changesService
+                            gitService: gitService
+                            transferService: changeTransferService
+                            branchWorkspaceService: branchWorkspaceService
+                            conflictEditorService: conflictEditorService
+                            keyboardHost: root
+    
+                            onHistoryRequested: function(path) {
+                                root.openHistoryForPath(path);
+                            }
+                        }
                     }
 
-                    GitBranchesView {
-                        id: gitBranchesView
-                        mapCustodyController: root.gitMapCustodyEnabled ? sharedMapCustody : null
-
+                    Loader {
+                        id: gitOperationsViewLoader
                         anchors {
                             top: parent.top
                             left: parent.left
@@ -6347,20 +6375,70 @@ PanelWindow {
                             topMargin: root.gitCanGoBack ? 34 : 0
                             bottomMargin: 8
                         }
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
+                        }
+                        property bool requested: root.activePage === "git" && root.gitView === "operations"
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitOperationsView {
+    
+    
+    
+                            // An inactive Git tab should not keep the heavy
+                            // operation-history model active behind other pages.
+                            visible: root.activePage === "git"
+                                && root.gitView === "operations"
+    
+                            operationJournal: operationJournalService
+                            recoveryService: operationRecoveryService
+                            keyboardHost: root
+                        }
+                    }
 
-                        visible: root.gitView === "branches"
-                        mapOperatorActive: root.menuOpen && root.activePage === "git" && root.gitView === "branches"
-
-                        gitService: gitService
-                        branchWorkspaceService: branchWorkspaceService
-                        branchStackStore: branchStackStore
-                        stackPlanner: stackPlanner
-                        stackExecutor: stackExecutor
-                        stackSubmitService: stackSubmitService
-                        keyboardHost: root
-
-                        onHistoryRequested: function(branch) {
-                            root.openHistoryForBranch(branch);
+                    Loader {
+                        id: gitBranchesViewLoader
+                        anchors {
+                            top: parent.top
+                            left: parent.left
+                            right: parent.right
+                            bottom: gitModeButtonRow.top
+                            topMargin: root.gitCanGoBack ? 34 : 0
+                            bottomMargin: 8
+                        }
+                        active: false
+                        asynchronous: false
+                        function ensureLoaded() {
+                            if (!active)
+                                active = true;
+                            return item;
+                        }
+                        property bool requested: root.activePage === "git" && root.gitView === "branches"
+                        onRequestedChanged: if (requested) ensureLoaded()
+                        Component.onCompleted: if (requested) ensureLoaded()
+                        sourceComponent: GitBranchesView {
+                            mapCustodyController: root.gitMapCustodyEnabled ? sharedMapCustody : null
+    
+    
+    
+                            visible: root.gitView === "branches"
+                            mapOperatorActive: root.menuOpen && root.activePage === "git" && root.gitView === "branches"
+    
+                            gitService: gitService
+                            branchWorkspaceService: branchWorkspaceService
+                            branchStackStore: branchStackStore
+                            stackPlanner: stackPlanner
+                            stackExecutor: stackExecutor
+                            stackSubmitService: stackSubmitService
+                            keyboardHost: root
+    
+                            onHistoryRequested: function(branch) {
+                                root.openHistoryForBranch(branch);
+                            }
                         }
                     }
 

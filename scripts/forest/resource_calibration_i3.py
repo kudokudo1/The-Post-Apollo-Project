@@ -379,6 +379,10 @@ def context_budget_reference(binding_result, current_profile, *,
         "max_tokens_within_hypothetical_kv_budget":
             review["max_tokens_within_hypothetical_kv_budget"],
         "fits_hypothetical_kv_payload_budget": row["fits_hypothetical_kv_payload_budget"],
+        "fits_full_retention_fp16_payload_budget": row["fits_full_retention_fp16_payload_budget"],
+        "max_tokens_within_full_retention_fp16_budget":
+            review["max_tokens_within_full_retention_fp16_budget"],
+        "actual_sliding_retention_verified": False,
         "measurement_scope": review["measurement_scope"],
         "model_identity_verified": False,
         "actual_cache_allocation_verified": False,
@@ -403,7 +407,8 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
     selection, CPU-only assumption, fallback or budget reduction.
     Optional H6 review is all-or-none; an explicitly requested KV-only
     budget may defer an otherwise approved modeled candidate, never
-    promote it. Existing callers without H6 inputs are unchanged.
+    promote it. Do not depend on unverified sliding-window savings:
+    both logical and full-retention FP16 scenarios must fit. Existing callers without H6 inputs are unchanged.
     """
     from resource_governor_p1 import (
         ResourceRequest, ResourceRequirement, ResourceBudget,
@@ -480,7 +485,10 @@ def evaluate_calibrated_candidate(binding_result, current_profile, *, campaign,
         result["context_budget_reference"] = context_review
         fits = context_review["fits_hypothetical_kv_payload_budget"]
         result["context_budget_outcome"] = "FITS_SCENARIO" if fits else "EXCEEDS_SCENARIO"
-        if not fits and decision.outcome == "approve":
+        full_fits = context_review["fits_full_retention_fp16_payload_budget"]
+        result["full_retention_budget_outcome"] = "FITS_SCENARIO" if full_fits else "EXCEEDS_SCENARIO"
+        result["retention_assumption_hold"] = fits and not full_fits
+        if (not fits or not full_fits) and decision.outcome == "approve":
             result["modeled_outcome"] = "defer"
     return result
 

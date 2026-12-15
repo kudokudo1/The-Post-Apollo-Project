@@ -354,7 +354,7 @@ class CalibratedCandidateTests(unittest.TestCase):
                     kv_payload_budget_mib=budget)
 
     def test_context_review_uses_frozen_context_without_double_counting(self):
-        r = self.evaluate(**self.context_inputs())
+        r = self.evaluate(**self.context_inputs(224))
         c = r["context_budget_reference"]
         self.assertEqual(r["modeled_outcome"], "approve")
         self.assertEqual(r["p1_modeled_outcome"], "approve")
@@ -363,7 +363,10 @@ class CalibratedCandidateTests(unittest.TestCase):
                          (4096, 256, 1024))
         self.assertEqual(c["kv_payload_bytes"], 84*1048576)
         self.assertEqual(c["full_context_retention_fp16_payload_bytes"], 224*1048576)
-        self.assertEqual(c["max_tokens_within_hypothetical_kv_budget"], 4096)
+        self.assertEqual(c["max_tokens_within_hypothetical_kv_budget"], 13056)
+        self.assertEqual(c["max_tokens_within_full_retention_fp16_budget"], 4096)
+        self.assertTrue(c["fits_full_retention_fp16_payload_budget"])
+        self.assertFalse(r["retention_assumption_hold"])
         self.assertEqual(r["host_observed_margin_floor_mib"], 1281)
         self.assertEqual(r["accelerator_observed_margin_floor_mib"], 641)
         self.assertEqual(c["physical_memory_credit_bytes"], 0)
@@ -373,6 +376,19 @@ class CalibratedCandidateTests(unittest.TestCase):
                     "runtime_context_changed", "safe_to_start_inference", "permission_granted"):
             self.assertIs(c[key], False)
         self.assertFalse(r["resource_reserved"])
+
+    def test_logical_fit_alone_cannot_promote_unverified_retention(self):
+        for budget in (84, 223):
+            r = self.evaluate(**self.context_inputs(budget))
+            self.assertEqual(r["p1_modeled_outcome"], "approve")
+            self.assertEqual(r["modeled_outcome"], "defer")
+            self.assertEqual(r["context_budget_outcome"], "FITS_SCENARIO")
+            self.assertEqual(r["full_retention_budget_outcome"], "EXCEEDS_SCENARIO")
+            self.assertTrue(r["retention_assumption_hold"])
+            self.assertFalse(r["context_budget_reference"]["actual_sliding_retention_verified"])
+        r = self.evaluate(**self.context_inputs(224))
+        self.assertEqual(r["modeled_outcome"], "approve")
+        self.assertFalse(r["retention_assumption_hold"])
 
     def test_context_budget_can_only_defer_never_promote_p1(self):
         r = self.evaluate(**self.context_inputs(83))

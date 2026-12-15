@@ -97,3 +97,16 @@ https://huggingface.co/ggml-org/gemma-4-E4B-GGUF/blob/main/convert.log
 After merge, the same existing metadata-only workflow may be used with
 an explicit installed Gemma4 model name; no generation request is needed.
 The local artifact's exact metadata and measured allocation remain pending.
+
+## Separate full-retention budget
+
+The existing logical KV scenario and token ceiling remain available.
+An explicit KV payload budget now also returns
+`fits_full_retention_fp16_payload_budget` per scenario and
+`max_tokens_within_full_retention_fp16_budget` for the model.
+Dense layouts produce identical limits. Hybrid layouts may produce
+different limits; neither is actual installed-model memory demand.
+The full-retention scenario still assumes the explicitly described
+shared-layer layout, one sequence, FP16 payload only and no allocator
+overhead. Neither scenario establishes actual cache placement or
+physical memory recovery.

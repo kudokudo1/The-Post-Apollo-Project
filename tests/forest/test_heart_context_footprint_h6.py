@@ -93,6 +93,9 @@ class ContextFootprintTests(unittest.TestCase):
         self.assertEqual([r["fits_hypothetical_kv_payload_budget"] for r in rows],
                          [True, True, False])
         self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 65536)
+        self.assertEqual(out["max_tokens_within_full_retention_fp16_budget"], 65536)
+        self.assertEqual([r["fits_full_retention_fp16_payload_budget"] for r in rows],
+                         [True, True, False])
         self.assertFalse(out["runtime_context_changed"])
         self.assertFalse(out["safe_to_start_inference"])
 
@@ -159,6 +162,9 @@ class ContextFootprintTests(unittest.TestCase):
         self.assertEqual([r["fits_hypothetical_kv_payload_budget"] for r in rows],
                          [True, True, False])
         self.assertEqual(out["max_tokens_within_hypothetical_kv_budget"], 4096)
+        self.assertEqual(out["max_tokens_within_full_retention_fp16_budget"], 1536)
+        self.assertEqual([r["fits_full_retention_fp16_payload_budget"] for r in rows],
+                         [True, False, False])
         self.assertNotIn("bytes_per_token_fp16_scenario", out)
         self.assertFalse(out["actual_sliding_retention_verified"])
         self.assertFalse(out["safe_to_start_inference"])

@@ -20,6 +20,48 @@ Item {
         expandedBuckets = next;
     }
 
+    readonly property bool filtersAvailable: !SwayScrollSettings.busy
+        && !ScrollModeSettings.busy && !KittyScrollSettings.busy
+        && !ZellijScrollSettings.active
+
+    function selectFilter(filter) {
+        if (area !== "devices" || !panelVisible || !filtersAvailable
+                || ["cursor", "middle", "kitty"].indexOf(filter) < 0) return;
+        if (filter !== "middle" && ScrollModeSettings.modePage
+                && !ScrollModeSettings.closeModePage()) return;
+        if (filter !== "kitty" && KittyScrollSettings.terminalMode
+                && !KittyScrollSettings.chooseMode(false)) return;
+        if (filter === "cursor") {
+            cursorControlsOpen = !cursorControlsOpen;
+        } else {
+            cursorControlsOpen = false;
+            if (filter === "middle") {
+                if (ScrollModeSettings.modePage) ScrollModeSettings.closeModePage();
+                else ScrollModeSettings.openModePage();
+            } else if (filter === "kitty") {
+                if (KittyScrollSettings.terminalMode) KittyScrollSettings.chooseMode(false);
+                else KittyScrollSettings.chooseMode(true);
+            }
+        }
+    }
+
+    component MouseFilterButton: ActionButton {
+        width: Math.max(0, (filterRow.width - 2 * filterRow.spacing) / 3)
+        height: filterRow.height
+        labelPixelSize: 10
+        labelMinimumPixelSize: 7
+        available: mousePane.filtersAvailable
+        activeFocusOnTab: mousePane.panelVisible && available
+        Accessible.role: Accessible.Button
+        Accessible.onPressAction: if (available) leftClicked(null)
+        Keys.onReturnPressed: event => {
+            if (available && !event.isAutoRepeat) leftClicked(null);
+        }
+        Keys.onSpacePressed: event => {
+            if (available && !event.isAutoRepeat) leftClicked(null);
+        }
+    }
+
     onPanelVisibleChanged: {
         if (!panelVisible && area === "devices") cursorControlsOpen = false;
         if (panelVisible && area === "devices"
@@ -33,7 +75,11 @@ Item {
         id: scroll
         visible: !KittyScrollSettings.terminalMode
                  && !ScrollModeSettings.modePage
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: mousePane.area === "devices" ? filterRow.top : parent.bottom
+        anchors.bottomMargin: mousePane.area === "devices" ? 5 : 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
@@ -52,38 +98,10 @@ Item {
 
                 GohuText {
                     width: parent.width
-                    text: "DESKTOP APPEARANCE"
-                    color: Colors.cyan
-                    font.pixelSize: 12
-                }
-                ActionButton {
-                    objectName: "cpuPlusCursorSettingsButton"
-                    width: parent.width
-                    height: 34
-                    label: "CURSOR // APPEARANCE"
-                    selected: mousePane.cursorControlsOpen
-                    accentColor: Colors.orange
-                    onLeftClicked: mousePane.cursorControlsOpen = !mousePane.cursorControlsOpen
-                }
-
-
-                GohuText {
-                    width: parent.width
                     text: "HARDWARE"
                     font.pixelSize: 12
                     color: Colors.cyan
                     wrapMode: Text.WordWrap
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 34
-                    label: "MIDDLE-CLICK // SCROLL MODES"
-                    labelPixelSize: 10
-                    available: !SwayScrollSettings.busy
-                    onLeftClicked: {
-                        mousePane.cursorControlsOpen = false;
-                        ScrollModeSettings.openModePage();
-                    }
                 }
                 GohuText {
                     width: parent.width
@@ -182,23 +200,6 @@ Item {
                     color: Colors.orange
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "APPLICATIONS"
-                    color: Colors.cyan
-                    font.pixelSize: 12
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 34
-                    label: "KITTY // TERMINAL SCROLL"
-                    labelPixelSize: 10
-                    available: !SwayScrollSettings.busy
-                    onLeftClicked: {
-                        mousePane.cursorControlsOpen = false;
-                        KittyScrollSettings.chooseMode(true);
-                    }
                 }
 
             }
@@ -461,15 +462,56 @@ Item {
         }
     }
     CpuPlusSettingsKittyScrollPane {
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: scroll.bottom
         area: mousePane.area
         visible: KittyScrollSettings.terminalMode
                  && !ScrollModeSettings.modePage
     }
     CpuPlusSettingsScrollModePane {
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: scroll.bottom
         area: mousePane.area
         visible: ScrollModeSettings.modePage
+    }
+    Row {
+        id: filterRow
+        objectName: "cpuPlusMouseFilterFooter"
+        visible: mousePane.area === "devices"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 5
+        anchors.rightMargin: 5
+        anchors.bottom: parent.bottom
+        spacing: 4
+        height: mousePane.height >= 80 ? 32 : Math.min(26, mousePane.height)
+
+        MouseFilterButton {
+            objectName: "cpuPlusCursorSettingsButton"
+            label: "CURSOR"
+            Accessible.name: "CURSOR // APPEARANCE"
+            accentColor: Colors.orange
+            selected: mousePane.cursorControlsOpen
+            onLeftClicked: mousePane.selectFilter("cursor")
+        }
+        MouseFilterButton {
+            objectName: "cpuPlusMiddleClickFilter"
+            label: "MIDDLE-CLICK"
+            Accessible.name: "MIDDLE-CLICK // SCROLL MODES"
+            selected: ScrollModeSettings.modePage
+            onLeftClicked: mousePane.selectFilter("middle")
+        }
+        MouseFilterButton {
+            objectName: "cpuPlusKittyScrollFilter"
+            label: "KITTY SCROLL"
+            Accessible.name: "KITTY // TERMINAL SCROLL"
+            selected: KittyScrollSettings.terminalMode
+            onLeftClicked: mousePane.selectFilter("kitty")
+        }
     }
     NeonScrollBar {
         flickable: scroll

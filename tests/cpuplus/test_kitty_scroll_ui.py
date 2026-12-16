@@ -16,7 +16,7 @@ class KittyScrollUiContract(unittest.TestCase):
         self.assertIn("CpuPlusSettingsKittyScrollPane {",MOUSE)
         self.assertIn("area: mousePane.area",MOUSE)
         self.assertIn("visible: KittyScrollSettings.terminalMode",MOUSE)
-        self.assertIn('label: "KITTY // TERMINAL SCROLL"',MOUSE)
+        self.assertIn('Accessible.name: "KITTY // TERMINAL SCROLL"',MOUSE)
         self.assertIn("KittyScrollSettings.chooseMode(true)",MOUSE)
         self.assertIn("KittyScrollSettings.chooseMode(false)",KITTY)
         self.assertIn("singleton KittyScrollSettings 1.0 KittyScrollSettings.qml",QMLDIR)

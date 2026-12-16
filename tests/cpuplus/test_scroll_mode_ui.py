@@ -15,7 +15,7 @@ class ScrollModeUi(unittest.TestCase):
         self.assertIn("CpuPlusSettingsScrollModePane {",MOUSE)
         self.assertIn("area: mousePane.area",MOUSE)
         self.assertIn("visible: ScrollModeSettings.modePage",MOUSE)
-        self.assertIn('label: "MIDDLE-CLICK // SCROLL MODES"',MOUSE)
+        self.assertIn('Accessible.name: "MIDDLE-CLICK // SCROLL MODES"',MOUSE)
         self.assertIn("ScrollModeSettings.openModePage()",MOUSE)
         self.assertIn("ScrollModeSettings.closeModePage()",PANE)
         self.assertIn("CpuPlusSettingsKittyScrollPane {",MOUSE)

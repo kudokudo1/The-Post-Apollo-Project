@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "KnowledgeRequestPolicy.js" as Policy
+import "KnowledgeAccounting.js" as Accounting
 import "../tomograph" as TomographReports
 
 // Local shell owner only. No remote dispatch, grants, cache or startup work.
@@ -21,6 +22,9 @@ Scope {
     readonly property bool workerPresent: workerLoader.item !== null
     property string lastOutcome: "NOT REQUESTED"
     onLastOutcomeChanged: TomographReports.OwnerReports.publishKnowledge(lastOutcome)
+    property var accounting: Accounting.create()
+    property double admittedAt: 0
+    function accountingReport() { return Accounting.report(accounting); }
     property double launches: 0
     property double settlements: 0
     property int lastBytes: 0
@@ -34,6 +38,8 @@ Scope {
         const token = String(++sequence);
         parameters = Object.assign({},p);
         launchArgs = args;
+        admittedAt = Date.now();
+        accounting.admitted++;
         requestState = Policy.begin(token,client,op);
         lastOutcome = "RUNNING"; lastBytes = 0;
         // Return the correlation ID before any completion can be published.
@@ -90,6 +96,8 @@ Scope {
         // No worker or collector survives the completed request.
         workerLoader.active = false;
         launchArgs = []; parameters = null;
+        Accounting.settle(accounting,receipt.status,receipt.bytes,admittedAt,Date.now());
+        admittedAt = 0;
         lastOutcome = receipt.status; lastBytes = receipt.bytes; settlements++;
         requestState = null;
         completed(client,token,receipt);
@@ -127,6 +135,7 @@ Scope {
                 return;
             }
             owner.launches++;
+            owner.accounting.launchAttempts++;
             item.launch(["/usr/bin/python3","-I","-B",
                 Quickshell.shellPath("services/knowledge/snapshot.py")].concat(owner.launchArgs));
         }

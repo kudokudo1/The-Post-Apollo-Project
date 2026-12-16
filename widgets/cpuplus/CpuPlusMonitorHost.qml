@@ -97,9 +97,14 @@ QtObject {
             ? MemoryLabel.windowCandidates(entry, memoryProcessGraph, inventory.windows, Date.now())
             : [];
     }
-    function focusMemoryWindow(entry, id) {
+    function memoryAppRootFor(entry, contributorRows) {
+        return MemoryLabel.helperAppOwner(entry, contributorRows, memoryProcessGraph, Date.now());
+    }
+    function focusMemoryWindow(entry, id, contributorRows, appOwner) {
         if (!Number.isSafeInteger(id) || id <= 0) return false;
-        const target = memoryWindowsFor(entry).find(window => window.id === id);
+        const currentOwner = appOwner ? memoryAppRootFor(entry, contributorRows) : entry;
+        if (appOwner && !MemoryLabel.sameProcess(currentOwner, appOwner)) return false;
+        const target = memoryWindowsFor(currentOwner).find(window => window.id === id);
         if (!target) return false;
         appControlWindow.focusSwayWindow(target);
         return true;

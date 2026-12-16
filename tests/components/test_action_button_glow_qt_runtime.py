@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, QUrl, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 app = QGuiApplication([])
 with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
@@ -282,7 +283,8 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         mode_strength(.45)
 
         cpu_frame = window.findChild(QObject, "cpuPlusBlackCloseFixture")
-        managed_x = cpu_frame.findChild(QObject, "managedHeaderClose")
+        assert isinstance(window, QQuickWindow), "test scene must expose the Qt Quick render target"
+        managed_x = cpu_frame.findChild(QQuickItem, "managedHeaderClose")
         assert managed_x and managed_x.property("available")
         label = managed_x.property("label")
 

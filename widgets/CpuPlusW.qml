@@ -2766,9 +2766,8 @@ PanelWindow {
                 Repeater {
                     model: cpuPlusWindow.selectedMonitorRows()
 
-                    onModelChanged: {
-                        monitorSelectorScroll.contentY = 0;
-                    }
+                    // Live readings replace this model without changing pages.
+                    // Explicit mode/submode navigation alone resets to the top.
 
                     Rectangle {
                         id: monitorRowButton

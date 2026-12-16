@@ -49,9 +49,8 @@ Item {
         requestedVisible: engraving.visible
         foregroundColor: engraving.ink
         preferredGlowColor: engraving.glowInk
-        radius: 3
-        samples: 7
-        opacity: 0.18
+        // Keep the shared Post Apollo hash radius and taps; only dim the ink.
+        opacity: 0.24
     }
     GohuText {
         id: face

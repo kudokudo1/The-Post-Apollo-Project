@@ -55,3 +55,95 @@ function presentation(row, allowExistingArgs) {
     const name = appName(source);
     return {label:name + " // " + (role || pid), secondary:role ? pid : ""};
 }
+
+function observedBrowser(row) {
+    if (!row || !Number.isSafeInteger(row.pid) || row.pid <= 1
+        || !Number.isSafeInteger(row.startTicks) || row.startTicks <= 0
+        || typeof row.comm !== "string" || typeof row.args !== "string") return "";
+    const family = lookup(browserNames,row.comm.toLowerCase());
+    const binary = /^\s*([^\s"'<>]+)(?= |$)/.exec(row.args.slice(0,768));
+    if (!family || !binary) return "";
+    const exe = binary[1].slice(binary[1].lastIndexOf("/") + 1).toLowerCase();
+    return lookup(browserNames,exe) === family ? family : "";
+}
+
+// Scope family recognizers to evidence they know. No arbitrary process-name
+// grouping, shell ancestry, sort by aggregated RSS, or control inheritance.
+function appFolders(rows, graph, nowMs) {
+    const source = Array.isArray(rows) ? rows : [];
+    const topology = Array.isArray(graph) ? graph : [];
+    const byPid = new Map(), recognized = new Map(), listed = new Map();
+    for (const row of topology) {
+        if (!row || !Number.isSafeInteger(row.pid)) continue;
+        if (byPid.has(row.pid)) byPid.set(row.pid,null);
+        else byPid.set(row.pid,row);
+        // The existing KILL census supplies lineage and its sample time.
+        // Keep lean, incomplete and stale snapshots out of grouping.
+        if (!Number.isFinite(nowMs) || !Number.isFinite(row.cpuParsedAtMs)
+                || row.cpuParsedAtMs <= 0 || row.cpuParsedAtMs > nowMs
+                || nowMs-row.cpuParsedAtMs>12000 || row.censusLean) continue;
+        const browser = observedBrowser(row);
+        if (browser) recognized.set(row,{browser,role:knownRole(row)});
+    }
+    const current = new Map();
+    for (const row of source) {
+        if (!row || !Number.isSafeInteger(row.pid)) continue;
+        if (current.has(row.pid)) current.set(row.pid,null);
+        else current.set(row.pid,row);
+    }
+    for (const row of current.values()) {
+        if (!row) continue;
+        const proof = byPid.get(row.pid);
+        if (recognized.has(proof) && proof.startTicks===row.startTicks
+                && proof.comm===row.comm && observedBrowser(row)===recognized.get(proof).browser)
+            listed.set(proof,row);
+    }
+    const rootFor = new Map(), folders = new Map();
+    for (const [node,row] of listed) {
+        const evidence = recognized.get(node);
+        if (!evidence.role || knownRole(row)!==evidence.role) continue;
+        let step = node, root = null;
+        const seen = new Set([node.pid]);
+        for (let depth=0; depth<24; ++depth) {
+            const parent = byPid.get(step.ppid), proof = recognized.get(parent);
+            if (!proof || proof.browser!==evidence.browser || seen.has(parent.pid)
+                    || parent.cpuParsedAtMs!==node.cpuParsedAtMs
+                    || parent.startTicks > step.startTicks) break;
+            seen.add(parent.pid);
+            if (!proof.role) {
+                const candidate = listed.get(parent);
+                if (candidate && !/(?:^|\s)--type(?:=|\s|$)/.test(parent.args)
+                        && !/(?:^|\s)--type(?:=|\s|$)/.test(candidate.args)) root=candidate;
+                break;
+            }
+            step=parent;
+        }
+        if (!root) continue;
+        if (!folders.has(root)) folders.set(root,{_memoryGroupHeader:true,
+            key:root.pid + ":" + root.startTicks, app:evidence.browser, pid:root.pid,
+            listed:[root]});
+        folders.get(root).listed.push(row);
+        rootFor.set(row,root);
+    }
+    const emitted = new Set(), output = [];
+    for (const row of source) {
+        const root = rootFor.get(row) || row;
+        const folder = folders.get(root);
+        if (!folder) output.push(row);
+        else if (!emitted.has(folder)) {
+            emitted.add(folder);
+            output.push(folder);
+        }
+    }
+    return output;
+}
+function visibleProcesses(folders, expandedKey) {
+    const output=[];
+    for (const item of folders) {
+        output.push(item);
+        if (item && item._memoryGroupHeader && item.key===expandedKey) {
+            for (const row of item.listed) output.push(row);
+        }
+    }
+    return output;
+}

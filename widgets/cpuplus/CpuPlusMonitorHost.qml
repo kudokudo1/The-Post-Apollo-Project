@@ -86,6 +86,9 @@ QtObject {
                : "";
     }
 
+    // CPU++ Memory uses the already-live AppControl topology, never a new scan.
+    readonly property var memoryProcessGraph: appControlWindow ? appControlWindow.taskRows : []
+
     function contributorRows(entry) {
         if (appControlWindow)
             return appControlWindow.contributorRows(entry);

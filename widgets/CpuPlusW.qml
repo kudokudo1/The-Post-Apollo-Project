@@ -1714,6 +1714,7 @@ PanelWindow {
 
                 anchors.left: parent.left
                 anchors.right: parent.right
+                anchors.rightMargin: systemSoulCrevice.visible ? systemSoulCrevice.width + 4 : 0
                 anchors.top: selectedMonitorIdentityTop.bottom
                 anchors.topMargin: 5
 
@@ -1974,9 +1975,12 @@ PanelWindow {
             objectName: "cpuPlusSystemSoulCrevice"
             visible: selectedMonitorIdentity.visible && selectedMonitorIdentity.showingSystem
             anchors.right: selectedMonitorIdentity.right
-            anchors.top: selectedMonitorIdentity.top
             width: 26
-            height: selectedMonitorIdentityTop.height
+            height: width
+            // Match the last visible System caption, not the taller title row.
+            y: Math.max(selectedMonitorIdentity.y, Math.min(systemMonitorBody.y - height,
+                selectedMonitorIdentity.y + selectedMonitorIdentityRole.y
+                + (selectedMonitorIdentityRole.height - height) / 2))
             z: 2
         }
 

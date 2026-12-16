@@ -121,7 +121,6 @@ assert.match(read("components/SystemSlashText.qml"),/color === Colors.white \? C
 const frame = read("components/WindowPanelFrame.qml");
 const chrome = read("components/WidgetChrome.qml");
 assert.match(cpu,/soulButtonMount: systemSoulCrevice\s+soulOverlayHost: sharedInstrumentPane/);
-assert.match(cpu,/id: systemSoulCrevice[\s\S]*?height: selectedMonitorIdentityTop.height/);
 assert.match(view,/visible: systemMonitorBody.soulAvailable && !systemMonitorBody.floatingSoul/);
 assert.match(view,/parent: systemMonitorBody.floatingSoul\s*\? systemMonitorBody.soulOverlayHost : systemSoulStrip/);
 assert.match(view,/parent.height - y - inset/);
@@ -130,3 +129,10 @@ assert.match(frame,/property bool managedCloseBlackBacking: false/);
 assert.match(frame,/closeBlackBacking: panelFrame.managedCloseBlackBacking/);
 assert.match(chrome,/washSafePerimeter: root.washSafePerimeter \|\| root.closeBlackBacking/);
 assert.match(chrome,/pressedFillColor: root.closeBlackBacking \? "#000000" : Colors.red/);
+
+const fixture = read("tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml");
+const soulY = /y: Math.max\(selectedMonitorIdentity\.y, Math.min\(systemMonitorBody\.y - height,[^}]+?selectedMonitorIdentityRole\.height - height\) \/ 2\)\)/;
+assert.match(cpu,soulY);
+assert.match(fixture,soulY);
+assert.equal(cpu.match(soulY)[0].replace(/\s/g,""),fixture.match(soulY)[0].replace(/\s/g,""));
+assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: systemSoulCrevice.visible \? systemSoulCrevice.width \+ 4 : 0/);

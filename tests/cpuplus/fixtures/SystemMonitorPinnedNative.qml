@@ -70,19 +70,33 @@ ShellRoot {
         visible: smoke.armed
         width: 390
         height: 450
+        readonly property Item systemMonitorBody: scene.item || win.contentItem
+        Item {
+            id: selectedMonitorIdentity
+            y: 12
+            height: 74
+            Text {
+                id: selectedMonitorIdentityRole
+                y: 59
+                font.pixelSize: 9
+                text: "ACTIVE RAM ALLOCATION + CACHE"
+            }
+        }
         Item {
             id: crevice
             anchors.right: parent.right
             anchors.rightMargin: 12
-            y: 12
             width: 26
-            height: 54
+            height: width
+            y: Math.max(selectedMonitorIdentity.y, Math.min(systemMonitorBody.y - height,
+                selectedMonitorIdentity.y + selectedMonitorIdentityRole.y
+                + (selectedMonitorIdentityRole.height - height) / 2))
             visible: smoke.phase >= 7
         }
         Loader {
             id: scene
             anchors.fill: parent
-            anchors.topMargin: crevice.visible ? 74 : 0
+            anchors.topMargin: crevice.visible ? selectedMonitorIdentity.y + selectedMonitorIdentity.height + 5 : 0
             active: smoke.armed
             sourceComponent: SystemMonitorView {
                 pinnedInstrument: true
@@ -216,8 +230,9 @@ ShellRoot {
                     && String(divider.haloColor) !== String(divider.color),
                     "white slash must have a different halo")) return;
                 if (!smoke.check(soul.parent === crevice
-                    && Math.abs(soul.y + soul.height / 2 - crevice.height / 2) < 1,
-                    "compact Soul stays on the existing identity row")) return;
+                    && Math.abs(soul.mapToItem(win.contentItem,0,soul.height/2).y
+                        - selectedMonitorIdentityRole.mapToItem(win.contentItem,0,selectedMonitorIdentityRole.height/2).y) < 1,
+                    "compact Soul centers on the last System caption")) return;
                 smoke.compactMetricY=metric.mapToItem(win.contentItem,0,0).y;
                 smoke.compactScrollY=scroll.mapToItem(win.contentItem,0,0).y;
                 smoke.compactScrollHeight=scroll.height;

@@ -123,3 +123,31 @@ test("folder boundaries require birth-attested matching ownership and keep raw a
     assert.equal(expanded[4],output[1],"other browser session stays collapsed");
     assert.equal(label.visibleProcesses(output,"").length,output.length);
 });
+
+test("ChatGPT desktop needs the observed package path and distinct lineage",()=>{
+    const bin="/usr/lib/chatgpt/ChatGPT";
+    const app=(pid,ppid,startTicks,tail="",exe=bin)=>({
+        pid,ppid,startTicks,name:"ChatGPT",comm:"ChatGPT",args:exe+tail
+    });
+    const a=app(50,2,200), b=app(60,2,300);
+    const ar=app(51,50,201," --type=renderer --hidden=unused");
+    const bg=app(61,60,301," --type=gpu-process");
+    const sameName=app(52,50,202," --type=renderer","/tmp/ChatGPT");
+    const unknown=app(53,50,203," --type=unrecognized");
+    const missing=app(54,49,204," --type=utility");
+    const brave={pid:55,ppid:50,startTicks:205,name:"brave",comm:"brave",args:"brave --type=renderer"};
+    const source=[ar,a,b,bg,sameName,unknown,missing,brave];
+    const graph=source.map(row=>({...row,cpuParsedAtMs:1000}));
+    const output=label.appFolders(source,graph,1000);
+    assert.equal(output.length,6);
+    assert.equal(output[0].app,"ChatGPT");
+    assert.equal(output[1].app,"ChatGPT");
+    assert.equal(output[0].listed[1],ar);
+    assert.equal(output[1].listed[1],bg);
+    assert.equal(label.presentation(ar,true).label,"ChatGPT // RENDERER");
+    assert.equal(label.presentation(sameName,true).label,"ChatGPT // PID 52");
+    assert.equal(output[2],sameName);
+    assert.equal(output[3],unknown);
+    assert.equal(output[4],missing);
+    assert.equal(output[5],brave);
+});

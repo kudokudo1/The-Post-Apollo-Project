@@ -1231,20 +1231,12 @@ PanelWindow {
     function systemIconFor(entry) {
         const category =
             String(entry && entry.category || "").toUpperCase();
-        const name = String(
-            entry && (entry.name || entry.label) || ""
-        ).toUpperCase();
-        // DRM connector rows are named CARDN-<connector>-N.  Keep the
-        // bare CARDN device on the GPU glyph, but treat every CARDN-* row
-        // as a display/connector entry.  This catches DP-5 / HDMI-A-* too.
-        const connectorNamed = /^CARD[0-9]+-/.test(name);
-
         if (category === "CPU")
             return "";
         if (category === "MEMORY")
             return "";
         if (category === "GPU")
-            return (entry && entry.displayRelated) || connectorNamed
+            return entry && entry.drmKind === "connector"
                    ? "󰍹" : "󰢮";
         if (category === "STORAGE")
             return "";

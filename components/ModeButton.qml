@@ -12,6 +12,7 @@ Rectangle {
     // customPrimaryGlowSource / customLabelGlowSource if it needs sampled glow.
     default property alias contentData: customContentHost.data
 
+    property bool interiorGlowEnabled: false
     property bool selected: false
     property bool keyboardActive: false
     property bool keyboardSelected: false
@@ -175,6 +176,14 @@ Rectangle {
         anchors.fill: parent
         z: 0
 
+        Loader {
+            anchors.fill: parent
+            active: modeButton.interiorGlowEnabled && modeButton.visible
+            sourceComponent: InteriorStrokeGlow {
+                tint: modeButton.primaryColor
+                corner: modeButton.radius
+            }
+        }
         Item {
             id: defaultContentHost
             anchors.fill: parent

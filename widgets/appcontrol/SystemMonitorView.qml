@@ -4,6 +4,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
 import "../../components/SystemHelpPolicy.js" as SystemHelp
+import "../../components/MemoryProcessLabel.js" as MemoryLabel
                     Column {
             id: systemMonitorBody
 
@@ -1098,6 +1099,8 @@ required property var controller
                             objectName: "systemMonitorContributorRow"
                             required property var modelData
                             required property int index
+                            readonly property var memoryLabel: systemMonitorBody.compactMemoryReading
+                                ? MemoryLabel.presentation(modelData, true) : null
                             width: contributorScroll.rowAreaWidth
                             height: 38 + (index < contributorScroll.count - 1 ? systemMonitorBody.spacing : 0)
 
@@ -1131,17 +1134,33 @@ required property var controller
                                         }
                                     }
 
-                                    GohuText {
+                                    Column {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width * 0.40
-                                        text:
-                                            String(contributorRow.modelData.name || "PROCESS")
-                                            + "  ["
-                                            + String(contributorRow.modelData.pid || "?")
-                                            + "]"
-                                        font.pixelSize: 10
-                                        color: Colors.white
-                                        elide: Text.ElideRight
+                                        GohuText {
+                                            objectName: "systemMonitorContributorLabel"
+                                            width: parent.width
+                                            textFormat: contributorRow.memoryLabel ? Text.StyledText : Text.PlainText
+                                            text: contributorRow.memoryLabel
+                                                ? SystemHelp.slashInk(contributorRow.memoryLabel.label)
+                                                : String(contributorRow.modelData.name || "PROCESS")
+                                                  + "  [" + String(contributorRow.modelData.pid || "?") + "]"
+                                            color: contributorRow.memoryLabel ? systemMonitorBody.accent : Colors.white
+                                            font.pixelSize: 10
+                                            fontSizeMode: contributorRow.memoryLabel ? Text.HorizontalFit : Text.FixedSize
+                                            minimumPixelSize: 8
+                                            elide: Text.ElideRight
+                                        }
+                                        GohuText {
+                                            objectName: "systemMonitorContributorRolePid"
+                                            visible: contributorRow.memoryLabel !== null && text.length > 0
+                                            width: parent.width
+                                            text: contributorRow.memoryLabel ? contributorRow.memoryLabel.secondary : ""
+                                            color: Colors.white
+                                            opacity: 0.68
+                                            font.pixelSize: 9
+                                            elide: Text.ElideRight
+                                        }
                                     }
 
                                     GohuText {

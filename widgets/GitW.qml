@@ -6208,20 +6208,10 @@ PanelWindow {
                                     color: Colors.white
                                     wrapMode: Text.WrapAnywhere
 
-                                    layer.enabled: Window.window !== null
-                                    layer.effect: DropShadow {
-                                        radius: 5
-                                        samples: 7
-                                        opacity:
-                                            gitService.actionExitCode === 0
-                                            ? 0.24
-                                            : 0.40
-                                        color:
-                                            gitService.actionExitCode === 0
-                                            ? Colors.cyan
-                                            : Colors.red
-                                        transparentBorder: true
-                                    }
+                                    // The text can span the entire Git output, not just
+                                    // the clipped viewport. Never render it into a
+                                    // content-sized offscreen shadow texture.
+                                    layer.enabled: false
                                 }
                             }
                             NeonScrollBar {

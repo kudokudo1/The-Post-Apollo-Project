@@ -25,13 +25,13 @@ class TomographCatalog(unittest.TestCase):
         self.assertNotIn("Process {", source)
         self.assertNotIn("Timer {", source)
 
-    def test_knowledge_inventory_only(self):
+    def test_knowledge_activity_only(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
         row = next(r for r in rows if r["id"] == "knowledge-execution")
         self.assertEqual(row["source"], "services/knowledge/KnowledgeExecution.qml")
-        self.assertIn("Inventory only", row["detail"])
-        self.assertNotIn("knowledge-execution", source.split("function evidenceLinks", 1)[1])
+        self.assertIn("Owner-reported activity", row["detail"])
+        self.assertIn('"knowledge-execution":"KNOWLEDGE"', source.split("function evidenceLinks", 1)[1])
 
     def test_view_is_read_only(self):
         source = (ROOT / "widgets/TomographW.qml").read_text()

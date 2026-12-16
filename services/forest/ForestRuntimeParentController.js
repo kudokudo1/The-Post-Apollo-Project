@@ -29,6 +29,7 @@ function createController(io, events, protocol=1, development=false) {
     function emit(name,...args){if(typeof events[name]==="function")events[name](...args);}
     function fail(){
         if(failed)return false;
+        if(development)console.warn("CHERRY_DEV_RUNTIME_FAULT phase="+phase+" operation="+(pending?pending.op:"NONE"));
         failed=true;phase="HOLD";pending=null;partial="";attached=false;receipt=null;
         try{io.retire();}finally{emit("fault",epoch,corr);}
         return false;
@@ -78,13 +79,18 @@ function createController(io, events, protocol=1, development=false) {
         if(!exact(r,["epoch","correlation","snapshot"])||r.epoch!==epoch
             ||!exact(r.correlation,["token"])||!corr||r.correlation.token!==corr.token)return false;
         const s=r.snapshot;
-        return exact(s,["sequence","status","text","local_outcome","provisional","native_admitted"])
+        const failure=development && s && s.status==="DEVELOPMENT_FAILED";
+        const fields=["sequence","status","text","local_outcome","provisional","native_admitted"];
+        if(failure)fields.push("reason");
+        return exact(s,fields)
             &&positive(s.sequence)&&s.sequence>lastSnapshot
             &&bounded(s.text,16000,true)&&typeof s.provisional==="boolean"&&typeof s.native_admitted==="boolean"
             &&(development ? (!s.native_admitted && (
                 (s.status==="DEVELOPMENT_GENERATING" && s.local_outcome==="UNKNOWN_HOLD" && s.provisional===!!s.text)
                 ||(s.status==="DEVELOPMENT_COMPLETE" && s.local_outcome==="DEVELOPMENT_EPHEMERAL" && !s.provisional && !!s.text)
-                ||(s.status==="UNKNOWN_HOLD" && s.local_outcome==="UNKNOWN_HOLD" && !s.provisional && !s.text)))
+                ||(s.status==="UNKNOWN_HOLD" && s.local_outcome==="UNKNOWN_HOLD" && !s.provisional && !s.text)
+                ||(failure && s.local_outcome==="UNKNOWN_HOLD" && !s.provisional && !s.text
+                    && ["OLLAMA_TIMEOUT","OLLAMA_UNAVAILABLE","OLLAMA_HTTP_ERROR","OLLAMA_CANCELLED","OLLAMA_STREAM_DEADLINE","OLLAMA_EMPTY_RESPONSE","OLLAMA_STREAM_CONTENT_TYPE","OLLAMA_STREAM_SCHEMA","OLLAMA_STREAM_ERROR","OLLAMA_RESPONSE_MODEL_MISMATCH","OLLAMA_RESPONSE_OUTPUT_LIMIT","OLLAMA_RESPONSE_CONTEXT_LIMIT","OLLAMA_TOOLS_UNAUTHORIZED","OLLAMA_STREAM_TOO_LARGE","OLLAMA_STREAM_LINE_LIMIT","OLLAMA_OUTPUT_TOO_LARGE","OLLAMA_STREAM_AFTER_DONE","OLLAMA_STREAM_TRUNCATED","INVALID_STREAM_JSON","OLLAMA_CONNECTION_LOST","OLLAMA_CONNECTION_CHANGED","REQUEST_BINDING_MISMATCH","DEVELOPMENT_RESPONSE_LIMIT","DEVELOPMENT_INCOMPLETE","DEVELOPMENT_TRANSPORT_FAILURE"].includes(s.reason))))
                 : (["PREPARED","LOCAL_RESERVED","GENERATING","STOP_REQUESTED","LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(s.status)
                     &&["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(s.local_outcome)
                     &&(!s.text||s.native_admitted)));
@@ -144,7 +150,7 @@ function createController(io, events, protocol=1, development=false) {
             if(r!==null){
                 if(!validSnapshot(r))return fail();
                 lastSnapshot=r.snapshot.sequence;
-                const terminal=["LOCAL_COMMITTED","DEVELOPMENT_COMPLETE","UNKNOWN_HOLD"].includes(r.snapshot.status);
+                const terminal=["LOCAL_COMMITTED","DEVELOPMENT_COMPLETE","DEVELOPMENT_FAILED","UNKNOWN_HOLD"].includes(r.snapshot.status);
                 if(!withdrawing&&(!stopWanted||terminal||r.snapshot.status==="STOP_REQUESTED"))
                     emit("snapshotReceived",epoch,corr,r.snapshot);
                 if(terminal){terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;phase="CLOSE";attached=false;break;}

@@ -12,6 +12,19 @@ from ollama_chat_transport import prepare_chat_request, stream_chat, ChatRefusal
 MODEL = "Cherry:Tree"
 ENDPOINT = "http://127.0.0.1:11434"
 OUTCOME = "DEVELOPMENT_EPHEMERAL"
+# Fixed transport reason codes only. Never relay prompts, provider bodies or exceptions.
+REASONS = frozenset({
+    "OLLAMA_TIMEOUT", "OLLAMA_UNAVAILABLE", "OLLAMA_HTTP_ERROR",
+    "OLLAMA_CANCELLED", "OLLAMA_STREAM_DEADLINE", "OLLAMA_EMPTY_RESPONSE",
+    "OLLAMA_STREAM_CONTENT_TYPE", "OLLAMA_STREAM_SCHEMA", "OLLAMA_STREAM_ERROR",
+    "OLLAMA_RESPONSE_MODEL_MISMATCH", "OLLAMA_RESPONSE_OUTPUT_LIMIT",
+    "OLLAMA_RESPONSE_CONTEXT_LIMIT", "OLLAMA_TOOLS_UNAUTHORIZED",
+    "OLLAMA_STREAM_TOO_LARGE", "OLLAMA_STREAM_LINE_LIMIT", "OLLAMA_OUTPUT_TOO_LARGE",
+    "OLLAMA_STREAM_AFTER_DONE", "OLLAMA_STREAM_TRUNCATED", "INVALID_STREAM_JSON",
+    "OLLAMA_CONNECTION_LOST", "OLLAMA_CONNECTION_CHANGED",
+    "REQUEST_BINDING_MISMATCH", "DEVELOPMENT_RESPONSE_LIMIT",
+    "DEVELOPMENT_INCOMPLETE", "DEVELOPMENT_TRANSPORT_FAILURE",
+})
 
 
 class DevelopmentLocalRequestBridge:
@@ -78,13 +91,15 @@ class DevelopmentLocalRequestBridge:
             self.attached = True
             return True
 
-    def _publish(self, status, text, outcome, provisional):
+    def _publish(self, status, text, outcome, provisional, reason=None):
         self.sequence += 1
         self.mail = {"sequence": self.sequence, "status": status, "text": text,
                      "local_outcome": outcome, "provisional": provisional,
                      "native_admitted": False}
+        if reason is not None:
+            self.mail["reason"] = reason
 
-    def _finish(self, completed):
+    def _finish(self, completed, reason="DEVELOPMENT_INCOMPLETE"):
         # Owner thread only; close B2 generator before declaring completion.
         if self.generator is not None:
             self.generator.close()
@@ -96,7 +111,10 @@ class DevelopmentLocalRequestBridge:
                 self._publish("DEVELOPMENT_COMPLETE", self.text, OUTCOME, False)
             else:
                 self.text = ""
-                self._publish("UNKNOWN_HOLD", "", "UNKNOWN_HOLD", False)
+                if self.cancel.is_set():
+                    reason = "OLLAMA_CANCELLED"
+                self._publish("DEVELOPMENT_FAILED", "", "UNKNOWN_HOLD", False,
+                              reason if reason in REASONS else "DEVELOPMENT_TRANSPORT_FAILURE")
             self.messages = self.prepared = None
 
     def advance(self):
@@ -121,7 +139,7 @@ class DevelopmentLocalRequestBridge:
                 if kind == "DELTA":
                     self.text += event["text"]
                 if len(self.text.encode("utf-8")) > 16000 or "\x00" in self.text:
-                    self._finish(False)
+                    self._finish(False, "DEVELOPMENT_RESPONSE_LIMIT")
                     return
                 with self.lock:
                     if self.attached and not self.cancel.is_set():
@@ -129,15 +147,17 @@ class DevelopmentLocalRequestBridge:
                                       "UNKNOWN_HOLD", bool(self.text))
             else:
                 self._finish(False)
-        except (ChatRefusal, StopIteration, ValueError, OSError):
-            self._finish(False)
+        except ChatRefusal as exc:
+            self._finish(False, exc.code)
+        except (StopIteration, ValueError, OSError):
+            self._finish(False, "DEVELOPMENT_TRANSPORT_FAILURE")
 
     def take(self, correlation):
         with self.lock:
             if not self.attached or not self._matches(correlation) or self.mail is None:
                 return None
             snapshot, self.mail = self.mail, None
-            if self.cancel.is_set() and snapshot["status"] != "UNKNOWN_HOLD":
+            if self.cancel.is_set() and snapshot["status"] not in ("UNKNOWN_HOLD", "DEVELOPMENT_FAILED"):
                 return None
             return {"epoch": self.epoch, "correlation": {"token": self.token},
                     "snapshot": snapshot}

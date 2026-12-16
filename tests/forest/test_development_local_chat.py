@@ -75,8 +75,20 @@ class DevelopmentChatTests(unittest.TestCase):
     def test_stop_before_dispatch_does_not_call_ollama(self):
         c=self.begin()
         self.assertTrue(self.command("STOP",correlation=c))
-        self.assertEqual(self.step(c)["status"],"UNKNOWN_HOLD")
+        snapshot=self.step(c)
+        self.assertEqual(snapshot["status"],"DEVELOPMENT_FAILED")
+        self.assertEqual(snapshot["reason"],"OLLAMA_CANCELLED")
         self.assertEqual(FakeOllama.observed,[])
+        self.assertEqual(self.command("CLOSE"),"UNKNOWN_HOLD")
+
+    def test_provider_failure_is_reported_without_raw_body(self):
+        FakeOllama.lines = [packet("", done=True)]
+        c=self.begin()
+        self.assertEqual(self.step(c)["status"],"DEVELOPMENT_GENERATING")
+        snapshot=self.step(c)
+        self.assertEqual(snapshot["status"],"DEVELOPMENT_FAILED")
+        self.assertEqual(snapshot["reason"],"OLLAMA_EMPTY_RESPONSE")
+        self.assertEqual(snapshot["text"],"")
         self.assertEqual(self.command("CLOSE"),"UNKNOWN_HOLD")
 
     def test_unsupported_model_refused_without_post(self):

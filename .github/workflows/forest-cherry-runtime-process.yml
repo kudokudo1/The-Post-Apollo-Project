@@ -74,3 +74,9 @@ jobs:
           test "$(rg -c 'CHERRY_SHARED_OWNER_END_PASS' "$work/log")" -eq 1
           test "$(rg -c 'CHERRY_RUNTIME_V2_HELD_PASS' "$work/log")" -eq 1
           test -z "$(find "$work/scene/private" -mindepth 1 -print -quit)"
+          cp tests/forest/real_runtime_parent/development.qml "$work/scene/shell.qml"
+          cp tests/forest/real_runtime_parent/run_development.py "$work/scene/run_development.py"
+          chown forest-cherry-ci:forest-cherry-ci "$work/scene/shell.qml" "$work/scene/run_development.py"
+          runuser -u forest-cherry-ci -- setpriv --no-new-privs env -i PATH=/usr/bin:/bin HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LANG=C.UTF-8 FOREST_DEV_CI=1 python3 "$work/scene/run_development.py"
+          test -z "$(find "$work/scene/private" -mindepth 1 -print -quit)"
+

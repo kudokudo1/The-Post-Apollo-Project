@@ -70,9 +70,12 @@ assert "contentGlowEnabled: false" in clock
 assert clock.count("color: clockButton.foregroundColor") == 3
 icon_start = clock.index("id: clockIcon\n")
 icon_end = clock.index("SafeDropShadow", icon_start)
-icon_region = clock[icon_start:icon_end]
+dock_mount = clock[icon_start:icon_end]
+icon_region = (ROOT / "components/DockAnalogClockFace.qml").read_text()
+assert "angles: clockArea.analogAngles" in dock_mount
+assert "open: clockButton.open" in dock_mount
 for part in ("face", "hour", "minute", "second", "hub"):
-    assert f'source: clockButton.open ? "../assets/time/clock-s14-{part}-open.svg"' in icon_region
+    assert f'source: face.open ? "../assets/time/clock-s14-{part}-open.svg"' in icon_region
     assert f': "../assets/time/clock-s14-{part}.svg"' in icon_region
     normal = (ROOT / f"assets/time/clock-s14-{part}.svg").read_text()
     opened = (ROOT / f"assets/time/clock-s14-{part}-open.svg").read_text()
@@ -90,7 +93,7 @@ for hand in ("hour", "minute", "second"):
     hand_id = "clock" + hand.title() + "Hand"
     assert f"origin.x: {hand_id}.width * 0.5" in icon_region
     assert f"origin.y: {hand_id}.height * 0.405" in icon_region
-    assert f"angle: clockArea.analogAngles.{hand}" in icon_region
+    assert f"angle: face.angles.{hand}" in icon_region
 assert icon_region.index("id: clockHub") > icon_region.index("id: clockSecondHand")
 face = (ROOT / "assets/time/clock-s14-face.svg").read_text()
 assert all(f'id="{part}-hand"' not in face for part in ("hour", "minute", "second"))
@@ -102,7 +105,7 @@ expected_open_svg = closed_svg
 for original_color in ("#ffffff", "#22d3ee", "#ef53c8", "#ff9e25"):
     expected_open_svg = expected_open_svg.replace(original_color, "#C74EC7")
 assert open_svg == expected_open_svg
-assert "width: 46" in icon_region and "height: 46" in icon_region
+assert "width: 46" in dock_mount and "height: 46" in dock_mount
 assert "fillMode: Image.PreserveAspectFit" in icon_region
 assert "safeSource: clockIcon" in clock
 assert (ROOT / "assets/time/clock-s14.svg").is_file()

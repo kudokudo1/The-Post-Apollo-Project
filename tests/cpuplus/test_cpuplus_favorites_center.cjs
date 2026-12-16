@@ -1536,7 +1536,7 @@ test("U8a main category icons reflect source module glyphs",()=>{
   // Clock's dock button draws S.14 vector artwork instead of a text glyph,
   // so the text-only Favorites index keeps 🕰 as its stand-in.
   assert.equal(Dossier.mainIcon("CLOCK"),"🕰");
-  assert.ok(read("modules/Clock.qml").includes("clock-s14-face"),"CLOCK");
+  assert.ok((read("modules/Clock.qml").includes("DockAnalogClockFace") && read("components/DockAnalogClockFace.qml").includes("clock-s14-face")),"CLOCK");
   for(const category of ["ALL","GROUP","WEATHER","RADIO","PLACES","NEW"])
     assert.notEqual(Dossier.mainIcon(category),"",category);
   assert.equal(Dossier.mainIcon("PRIVATE_MODE"),"");

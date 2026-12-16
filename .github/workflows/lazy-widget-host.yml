@@ -68,14 +68,38 @@ jobs:
           import QtQuick
           import Quickshell
           import "widgets"
+          import qs.components as Components
           ShellRoot {
+              function named(item, name) {
+                  if (!item) return null;
+                  if (item.objectName === name) return item;
+                  for (const child of item.children || []) {
+                      const result = named(child, name);
+                      if (result) return result;
+                  }
+                  return null;
+              }
               GitW { id: tested; menuOpen: false }
               Timer {
                   interval: 250
                   running: true
                   onTriggered: {
-                      if (!tested.menuOpen && !tested.controlMapShown)
+                      const arrows = ["gitRepositoryArrowPrevious", "gitRepositoryArrowNext"].map(
+                          name => named(tested.contentItem, name));
+                      if (!tested.menuOpen && !tested.controlMapShown && arrows.every(button =>
+                          button && button.width === 28 && button.height === 28 &&
+                          !button.keyboardNavigable && !button.activeFocusOnTab &&
+                          button.hoverFillColor === Components.Colors.black &&
+                          button.hoverForegroundColor === Components.Colors.cyan &&
+                          button.hoverBorderColor === Components.Colors.orange &&
+                          button.pressedFillColor === Components.Colors.magenta &&
+                          button.pressedForegroundColor === Components.Colors.black &&
+                          !button.enabledAction)) {
+                          arrows.forEach(button => button.leftClicked(null));
                           console.info("GITW_FULL_LOAD_PASS");
+                      } else {
+                          console.error("GITW_COMPACT_REPO_ARROW_FAIL", arrows);
+                      }
                       Qt.quit();
                   }
               }

@@ -2546,7 +2546,7 @@ Item {
                                     root.repositoryService
                                     && root.repositoryService.submodules.length === 0
                                 width: repositoryScroll5.width
-                                height: visible ? implicitHeight : 0
+                                height: visible ? 42 : 0
                                 topPadding: 24
                                 text: "NO SUBMODULES"
                                 horizontalAlignment: Text.AlignHCenter
@@ -2750,7 +2750,7 @@ Item {
                                     root.configViewRows.length
                                     === 0
                                 width: repositoryScroll6.width
-                                height: visible ? implicitHeight : 0
+                                height: visible ? 42 : 0
                                 topPadding: 24
                                 text:
                                     root.configFilterText
@@ -3152,7 +3152,7 @@ Item {
                                         root.projectLineRows.length
                                         === 0
                                     width: repositoryScroll7.width
-                                    height: visible ? implicitHeight : 0
+                                    height: visible ? 42 : 0
                                     topPadding: 24
                                     text:
                                         root.projectLineFilterText
@@ -3594,7 +3594,7 @@ Item {
                                 root.repositoryService
                                 && root.repositoryService.hooks.length === 0
                             width: repositoryScroll8.width
-                            height: visible ? implicitHeight : 0
+                            height: visible ? 42 : 0
                             topPadding: 24
                             text: "NO ACTIVE HOOK FILES"
                             horizontalAlignment: Text.AlignHCenter

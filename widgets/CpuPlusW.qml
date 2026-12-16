@@ -1001,7 +1001,8 @@ PanelWindow {
     Rectangle {
         id: modeRail
 
-        height: 110
+        // Extra vertical room restores the header inset and separates the divider.
+        height: 110 + 12
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1104,6 +1105,9 @@ PanelWindow {
             widgetHeading: "CPU++"
             managedHeadingColor: Colors.magenta
             managedWashSafePerimeter: true
+            // Keep the frame origin for menus. Apply the standard 12 px
+            // header inset relative to the orange rail, not this offset frame.
+            managedHeaderTop: 12 - y
             managedDividerColor: Colors.cyan
             managedCloseAccessibleName: "Close CPU++ window"
             managedCloseBlackBacking: true

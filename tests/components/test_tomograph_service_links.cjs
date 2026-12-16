@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,18);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,19);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,5);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -54,7 +54,7 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
     assert.equal(C.evidenceLinks("apollo-hub-store").activity,"HUB");
-    assert.equal(H.filters().length,19);
+    assert.equal(H.filters().length,20);
 });
 
 test("place storage is observed without location or sound activation",()=>{
@@ -142,4 +142,21 @@ test("stable navigation keeps the subject and mode independent",()=>{
     assert.match(w,/id: instrumentPane/);
     assert.doesNotMatch(w,/Flickable.HorizontalFlick|openServiceActivity|openServiceResources/);
     assert.match(w,/subjectLocked: true/);
+});
+
+test("knowledge activity is bounded owner evidence, not content or resources",()=>{
+    const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeline};")();
+    const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {knowledgeObservation};")();
+    const b=H.create();
+    for(const v of [null,{},true,0,"private query","/private/path","NOT REQUESTED"]) {
+        assert.equal(H.append(b,"knowledgeOutcome",v,1),false);
+        assert.equal(O.knowledgeObservation("knowledge-execution",v),null);
+    }
+    for(const v of ["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"])assert.equal(H.append(b,"knowledgeOutcome",v,2),true);
+    assert.equal(H.timeline(b,"KNOWLEDGE").marks.length,7);
+    assert.equal(O.knowledgeObservation("knowledge-execution","READY").health,"UNKNOWN");
+    assert.equal(O.knowledgeObservation("knowledge-execution","TIMED_OUT").health,"LAST REQUEST FAILED");
+    assert.deepEqual(C.evidenceLinks("knowledge-execution"),{activity:"KNOWLEDGE",resource:""});
+    assert.match(read("shell.qml"),/knowledgeOutcome: TomographReports.OwnerReports.knowledgeOutcome/);
+    assert.match(read("services/knowledge/KnowledgeExecution.qml"),/onLastOutcomeChanged: TomographReports.OwnerReports.publishKnowledge\(lastOutcome\)/);
 });

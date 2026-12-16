@@ -1971,6 +1971,7 @@ PanelWindow {
         connectionsPublicSources: TomographReports.OwnerReports.connectionsPublicSources
         connectionsKeyRequired: TomographReports.OwnerReports.connectionsKeyRequired
         connectionsUnverifiedAccounts: TomographReports.OwnerReports.connectionsUnverifiedAccounts
+        knowledgeOutcome: TomographReports.OwnerReports.knowledgeOutcome
         soundBusy: TomographReports.OwnerReports.soundBusy
         soundLoaded: TomographReports.OwnerReports.soundLoaded
         voiceState: hyperVoiceReader.tomographVoiceState

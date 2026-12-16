@@ -35,14 +35,15 @@ function sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archi
         return row(waiting ? "WAITING FOR AUTH AGENT" : memory ? "OPERATION BUSY" : "IDLE");
     return null;
 }
-function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships, hubLayoutIssue, connectionsPublicSources, connectionsKeyRequired, connectionsUnverifiedAccounts, soundBusy, soundLoaded) {
+function describe(id, state, busy, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage, todoStorage, notesStorage, notesAttachmentBusy, placeStorage, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships, hubLayoutIssue, connectionsPublicSources, connectionsKeyRequired, connectionsUnverifiedAccounts, soundBusy, soundLoaded, knowledgeOutcome) {
     const row = id === "hyper-voice" ? voiceObservation(state, busy)
         : sharedObservation(id, enabled, snapshot, mini, diagnostic, fault, archive, workflow, memory, waiting)
           || extraObservation(id, notificationActive, notificationHistoryEnabled, notificationStorage, alarmEnabled, alarmRinging, alarmStorage)
           || storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, placeStorage)
           || registryObservation(id, spatialRegistrations, favoriteMemberships, favoriteDetailMemberships, favoriteMonitorMemberships, favoriteTaskMemberships)
           || hubLayoutObservation(id, hubLayoutIssue)
-          || passiveOwnerObservation(id, connectionsPublicSources, connectionsKeyRequired, connectionsUnverifiedAccounts, soundBusy, soundLoaded);
+          || passiveOwnerObservation(id, connectionsPublicSources, connectionsKeyRequired, connectionsUnverifiedAccounts, soundBusy, soundLoaded)
+          || knowledgeObservation(id, knowledgeOutcome);
     return row ? "INSTANCE // " + row.instance + "\nACTIVITY // " + row.activity + "\nHEALTH // " + row.health
         : "INSTANCE / ACTIVITY / HEALTH // UNKNOWN";
 }
@@ -92,4 +93,10 @@ function passiveOwnerObservation(id, publicSources, keyRequired, unverifiedAccou
     if (id==="sound-library-service" && typeof busy==="boolean" && typeof loaded==="boolean")
         return {instance:"OWNER REPORTED",activity:(busy?"BUSY":"NO BUSY FLAG REPORTED")+" / "+(loaded?"CATALOG LOADED":"CATALOG NOT LOADED"),health:"UNKNOWN"};
     return null;
+}
+
+// A bounded owner report, not a liveness or resource measurement.
+function knowledgeObservation(id, outcome) {
+    if (id !== "knowledge-execution" || !["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(outcome)) return null;
+    return {instance:"OWNER REPORTED",activity:outcome,health:["FAILED","INVALID_RESPONSE","TIMED_OUT"].includes(outcome)?"LAST REQUEST FAILED":"UNKNOWN"};
 }

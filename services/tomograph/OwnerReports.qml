@@ -6,6 +6,12 @@ QtObject {
     id: reports
     property var _connections: null
     property var _sound: null
+    property var _knowledge: null
+    readonly property var knowledgeOutcome: _knowledge
+    function publishKnowledge(outcome) {
+        if (!["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(outcome) || _knowledge === outcome) return;
+        _knowledge = outcome;
+    }
     readonly property var connectionsPublicSources: _connections === null ? null : _connections.publicSources
     readonly property var connectionsKeyRequired: _connections === null ? null : _connections.keyRequired
     readonly property var connectionsUnverifiedAccounts: _connections === null ? null : _connections.unverifiedAccounts

@@ -161,6 +161,7 @@ PanelWindow {
     property var connectionsPublicSources: null
     property var connectionsKeyRequired: null
     property var connectionsUnverifiedAccounts: null
+    property var knowledgeOutcome: null
     property var soundBusy: null
     property var soundLoaded: null
     // The mapped window survives menu close; history is independent of delegates.
@@ -292,6 +293,7 @@ PanelWindow {
         recordActivity("connectionsPublicSources", root.connectionsPublicSources);
         recordActivity("connectionsKeyRequired", root.connectionsKeyRequired);
         recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts);
+        recordActivity("knowledgeOutcome", root.knowledgeOutcome);
         recordActivity("soundBusy", root.soundBusy);
         recordActivity("soundLoaded", root.soundLoaded);
         recordActivity("systemLoading", root.systemLoading);
@@ -329,6 +331,7 @@ PanelWindow {
     onConnectionsPublicSourcesChanged: recordActivity("connectionsPublicSources", root.connectionsPublicSources)
     onConnectionsKeyRequiredChanged: recordActivity("connectionsKeyRequired", root.connectionsKeyRequired)
     onConnectionsUnverifiedAccountsChanged: recordActivity("connectionsUnverifiedAccounts", root.connectionsUnverifiedAccounts)
+    onKnowledgeOutcomeChanged: recordActivity("knowledgeOutcome", root.knowledgeOutcome)
     onSoundBusyChanged: recordActivity("soundBusy", root.soundBusy)
     onSoundLoadedChanged: recordActivity("soundLoaded", root.soundLoaded)
     onSystemLoadingChanged: recordActivity("systemLoading",root.systemLoading)
@@ -343,7 +346,7 @@ PanelWindow {
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
-        return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded);
+        return Observation.describe(modelData.id, root.voiceState, root.voiceBusy, root.killEnabled, root.snapshotLoading, root.miniLoading, root.diagnosticBusy, root.diagnosticFaulted, root.archiveBusy, root.workflowBusy, root.memoryBusy, root.memoryWaiting, root.notificationActive, root.notificationHistoryEnabled, root.notificationStorage, root.alarmEnabled, root.alarmRinging, root.alarmStorage, root.todoStorage, root.notesStorage, root.notesAttachmentBusy, root.placeStorage, root.spatialRegistrations, root.favoriteMemberships, root.favoriteDetailMemberships, root.favoriteMonitorMemberships, root.favoriteTaskMemberships, root.hubLayoutIssue, root.connectionsPublicSources, root.connectionsKeyRequired, root.connectionsUnverifiedAccounts, root.soundBusy, root.soundLoaded, root.knowledgeOutcome);
     }
     property color frameColor: Colors.cyan
     anchors { bottom: true; left: true }

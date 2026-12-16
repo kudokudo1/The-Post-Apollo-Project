@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "KnowledgeRequestPolicy.js" as Policy
+import "../tomograph" as TomographReports
 
 // Local shell owner only. No remote dispatch, grants, cache or startup work.
 Scope {
@@ -19,6 +20,7 @@ Scope {
     readonly property bool busy: requestState !== null
     readonly property bool workerPresent: workerLoader.item !== null
     property string lastOutcome: "NOT REQUESTED"
+    onLastOutcomeChanged: TomographReports.OwnerReports.publishKnowledge(lastOutcome)
     property double launches: 0
     property double settlements: 0
     property int lastBytes: 0

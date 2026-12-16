@@ -103,7 +103,7 @@ Window {
     function choose(label) {
         const button = matchingLabel(view().headerItem, label);
         if (!button) throw Error("Missing button: " + label);
-        button.leftClicked();
+        button.leftClicked(null);
     }
     function itemCount() { return view().count; }
     function liveMonthCount() {

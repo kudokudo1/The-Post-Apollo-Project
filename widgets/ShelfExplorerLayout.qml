@@ -123,13 +123,29 @@ Item {
             onTriggered: key.triggered()
         }
     }
-    component EngravedStatus: ShelfEngravedText {
-        ink: root.material.highlight
-        recess: root.material.recess
-        highlight: root.material.highlight
+    component EngravedStatus: Item {
+        property string text: ""
+        property int alignment: Text.AlignRight
         implicitHeight: 15
-        alignment: Text.AlignRight
         Layout.minimumWidth: 0
+        GohuText {
+            anchors.fill: parent
+            anchors.topMargin: 1
+            text: parent.text
+            color: root.material.highlight
+            opacity: 0.70
+            font.pixelSize: 10
+            horizontalAlignment: parent.alignment
+            elide: Text.ElideRight
+        }
+        GohuText {
+            anchors.fill: parent
+            text: parent.text
+            color: root.material.recess
+            font.pixelSize: 10
+            horizontalAlignment: parent.alignment
+            elide: Text.ElideRight
+        }
     }
     component Heading: GohuText {
         color: Colors.magenta

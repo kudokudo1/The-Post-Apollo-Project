@@ -45,6 +45,7 @@ Rectangle {
     // Convenience label. Rich actions can leave label empty and provide
     // arbitrary content through the default content slot instead.
     property string label: ""
+    property var labelTextFormatter: null
     property bool showLabel: label.length > 0
     property int labelPixelSize: 10
     property int labelMinimumPixelSize: 8
@@ -504,7 +505,9 @@ Rectangle {
                 width: Math.max(0, parent.width - actionButton.contentPadding)
 
                 visible: actionButton.showLabel
-                text: actionButton.label
+                textFormat: actionButton.labelTextFormatter ? Text.StyledText : Text.AutoText
+                text: actionButton.labelTextFormatter
+                    ? actionButton.labelTextFormatter(actionButton.label) : actionButton.label
 
                 font.pixelSize: actionButton.labelPixelSize
                 fontSizeMode: actionButton.labelFontSizeMode

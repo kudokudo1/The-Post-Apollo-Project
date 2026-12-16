@@ -21,6 +21,7 @@ Item {
     readonly property Item managedBodyHost: managedChrome.item ? managedChrome.item.bodyItem : null
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
+    property var managedHeadingTextFormatter: null
     // Optional owner-supplied visual fragments; no additional action authority.
     property bool managedSpecialistHeaderOrder: false
     property bool managedStatusHeaderOrder: false
@@ -164,6 +165,7 @@ Item {
             WidgetChrome {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
+                headingTextFormatter: panelFrame.managedHeadingTextFormatter
                 specialistHeaderOrder: panelFrame.managedSpecialistHeaderOrder
                 statusHeaderOrder: panelFrame.managedStatusHeaderOrder
                 headerStatusComponent: panelFrame.managedHeaderStatus

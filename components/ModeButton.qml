@@ -97,6 +97,7 @@ Rectangle {
     property bool textOnly: false
     property string iconText: "✦"
     property string labelText: "MODE"
+    property var labelTextFormatter: null
     property int iconFontSize: 17
     property int labelFontSize: 11
     property real contentSpacing: 2
@@ -206,7 +207,9 @@ Rectangle {
                 QuietText {
                     id: defaultLabel
                     visible: modeButton.labelText.length > 0
-                    text: modeButton.labelText
+                    textFormat: modeButton.labelTextFormatter ? Text.StyledText : Text.AutoText
+                    text: modeButton.labelTextFormatter
+                        ? modeButton.labelTextFormatter(modeButton.labelText) : modeButton.labelText
                     font.pixelSize: modeButton.labelFontSize
                     color: modeButton.textOnly
                            ? modeButton.primaryColor : modeButton.labelColor

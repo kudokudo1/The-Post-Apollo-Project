@@ -7,6 +7,7 @@ import qs.services.time
 import qs.services.favorites
 import qs.services.location
 import "../components"
+import "../components/TimePunctuation.js" as TimePunctuation
 import "../services/hub/ApolloHubTimePolicy.js" as LocalTimePolicy
 import "../services/time/WorldClockPolicy.js" as WorldClockPolicy
 import "../services/time/WorldZoneSearch.js" as WorldZoneSearch
@@ -3119,6 +3120,7 @@ PanelWindow {
         managedInteriorGlowEnabled: timew.menuOpen
         widgetName: "Time"
         widgetHeading: "TIME // " + timew.headerModeName
+        managedHeadingTextFormatter: TimePunctuation.plain
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.cyan
         managedDividerDecoration: Component {
@@ -3285,6 +3287,7 @@ PanelWindow {
                 selected: timew.resyncPopupOpen
                 onReloadRequested: timew.toggleResyncPopup()
                 interiorGlowEnabled: timew.menuOpen
+                labelTextFormatter: TimePunctuation.plain
             }
         }
 
@@ -3324,6 +3327,7 @@ PanelWindow {
                         labelText: timew.modes[index].name
                         onTriggered: timew.chooseMode(index)
                         interiorGlowEnabled: timew.menuOpen
+                        labelTextFormatter: TimePunctuation.plain
                     }
                 }
             }
@@ -3502,6 +3506,7 @@ PanelWindow {
                                         accentColor: timew.clockReadoutColor
                                         onLeftClicked: timew.use24Hour = !timew.use24Hour
                                         interiorGlowEnabled: timew.menuOpen
+                                        labelTextFormatter: TimePunctuation.plain
                                     }
                                 }
 
@@ -3577,6 +3582,7 @@ PanelWindow {
                                     selected: timew.worldSearchPopupOpen
                                     onLeftClicked: timew.toggleWorldDropdown()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
 
                                 TextField {
@@ -3700,6 +3706,7 @@ PanelWindow {
                                         onLeftClicked:
                                             timew.selectWorldSearchResult(modelData.id)
                                         interiorGlowEnabled: timew.menuOpen
+                                        labelTextFormatter: TimePunctuation.plain
                                     }
                                 }
 
@@ -3765,6 +3772,7 @@ PanelWindow {
                                 selectedForegroundColor: Colors.black
                                 onLeftClicked: timew.toggleWorldMode()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             Repeater {
@@ -3784,6 +3792,7 @@ PanelWindow {
                                     onLeftClicked:
                                         timew.chooseWorldZone(modelData.id)
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
                         }
@@ -3835,6 +3844,7 @@ PanelWindow {
                                                    timew.selectedWorldZone,
                                                    timew.worldZoneCatalog)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             ActionButton {
@@ -3852,6 +3862,7 @@ PanelWindow {
                                         !timew.universalFavoritesOpen;
                                 }
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             Flickable {
@@ -3896,6 +3907,7 @@ PanelWindow {
                                             onLeftClicked:
                                                 timew.selectWorldSearchResult(modelData)
                                             interiorGlowEnabled: timew.menuOpen
+                                            labelTextFormatter: TimePunctuation.plain
                                         }
                                     }
                                 }
@@ -4005,6 +4017,7 @@ PanelWindow {
                             selected: timew.calcView === "convert"
                             onTriggered: timew.setCalcView("convert")
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
 
                         ModeButton {
@@ -4020,6 +4033,7 @@ PanelWindow {
                             selected: timew.calcView === "math"
                             onTriggered: timew.setCalcView("math")
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                     }
 
@@ -4065,6 +4079,7 @@ PanelWindow {
                                 accentColor: Colors.white
                                 onLeftClicked: timew.cycleConverterZone("source")
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             TimeZonePicker {
@@ -4113,6 +4128,7 @@ PanelWindow {
                                 accentColor: Colors.white
                                 onLeftClicked: timew.cycleConverterZone("target")
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             TimeZonePicker {
@@ -4220,6 +4236,7 @@ PanelWindow {
                                 trackLabelGlowLocally: true
                                 onLeftClicked: timew.toggleConverterInputFormat()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -4232,6 +4249,7 @@ PanelWindow {
                             available: !timew.converterBusy
                             onLeftClicked: timew.runTimeConverter()
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
 
                         TimeGlowRule {
@@ -4287,6 +4305,7 @@ PanelWindow {
                                 trackLabelGlowLocally: true
                                 onLeftClicked: timew.toggleConverterOutputFormat()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -4383,6 +4402,7 @@ PanelWindow {
                                 accentColor: Colors.white
                                 onLeftClicked: timew.cycleConverterZone("source")
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeZonePicker {
                                 textHashGlowActive: timew.menuOpen
@@ -4477,6 +4497,7 @@ PanelWindow {
                                 accentColor: timew.converterInputFormatColor
                                 onLeftClicked: timew.toggleConverterInputFormat()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -4498,6 +4519,7 @@ PanelWindow {
                                 selected: timew.mathView === "elapsed"
                                 onTriggered: timew.setMathView("elapsed")
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ModeButton {
                                 width: (mathTypeStrip.width - mathTypeStrip.spacing) / 2
@@ -4512,6 +4534,7 @@ PanelWindow {
                                 selected: timew.mathView === "between"
                                 onTriggered: timew.setMathView("between")
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -4553,6 +4576,7 @@ PanelWindow {
                                     accentColor: Colors.white
                                     onLeftClicked: timew.cycleDifferenceEndZone()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                                 TimeZonePicker {
                                     textHashGlowActive: timew.menuOpen
@@ -4650,6 +4674,7 @@ PanelWindow {
                                                  ? Colors.orange : Colors.cyan
                                     onLeftClicked: timew.toggleDifferenceEndFormat()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
 
@@ -4664,6 +4689,7 @@ PanelWindow {
                                 available: !timew.differenceBusy
                                 onLeftClicked: timew.runTimeDifference()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             TimeGlowRule {
@@ -4711,6 +4737,7 @@ PanelWindow {
                                     accentColor: timew.converterOutputFormatColor
                                     onLeftClicked: timew.toggleConverterOutputFormat()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
 
@@ -4912,6 +4939,7 @@ PanelWindow {
                                              ? Colors.orange : Colors.cyan
                                 onLeftClicked: timew.toggleMathOperation()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: parent.width - 96
@@ -4922,6 +4950,7 @@ PanelWindow {
                                 accentColor: Colors.white
                                 onLeftClicked: timew.runTimeArithmetic()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -4970,6 +4999,7 @@ PanelWindow {
                                 accentColor: timew.converterOutputFormatColor
                                 onLeftClicked: timew.toggleConverterOutputFormat()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -5047,6 +5077,7 @@ PanelWindow {
                                 timew.refreshStopwatch();
                             }
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
 
                         ModeButton {
@@ -5066,6 +5097,7 @@ PanelWindow {
                                 timew.refreshCountdowns();
                             }
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
 
                         ModeButton {
@@ -5082,6 +5114,7 @@ PanelWindow {
                             selected: timew.toolsView === "alarm"
                             onTriggered: timew.toolsView = "alarm"
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                     }
 
@@ -5163,6 +5196,7 @@ PanelWindow {
                                         timew.startStopwatch();
                                 }
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
 
                             ActionButton {
@@ -5182,6 +5216,7 @@ PanelWindow {
                                         timew.resetStopwatch();
                                 }
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -5362,6 +5397,7 @@ PanelWindow {
                                            < CountdownPolicy.MAX_TIMERS
                                 onLeftClicked: timew.createCountdown()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -5405,6 +5441,7 @@ PanelWindow {
                                                  : Colors.white
                                     onLeftClicked: timew.selectCountdown(modelData.id)
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
 
@@ -5629,6 +5666,7 @@ PanelWindow {
                                         timew.startCountdown();
                                 }
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 id: countdownResetButton
@@ -5642,6 +5680,7 @@ PanelWindow {
                                            || timew.selectedCountdown.error !== ""
                                 onLeftClicked: timew.resetCountdown()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 id: countdownRemoveButton
@@ -5653,6 +5692,7 @@ PanelWindow {
                                 available: timew.countdownTimers.length > 1
                                 onLeftClicked: timew.removeCountdown()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -5763,6 +5803,7 @@ PanelWindow {
                                            && !timew.machineAutoRestoreBusy
                                 onLeftClicked: timew.machineRequestFullSave()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - 7) / 2
@@ -5774,6 +5815,7 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machineShowSavedCheckpoints()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -5830,6 +5872,7 @@ PanelWindow {
                                            && !timew.machineAutoRestoreBusy
                                 onLeftClicked: timew.machineRequestPersistentMark()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -5952,6 +5995,7 @@ PanelWindow {
                                 available: !timew.machineSaveBridgeBusy
                                 onLeftClicked: timew.machineToggleCustomize()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - 7) / 2
@@ -5965,6 +6009,7 @@ PanelWindow {
                                 onLeftClicked: timew.machineSaveAdvancedOpen =
                                                !timew.machineSaveAdvancedOpen
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -6002,6 +6047,7 @@ PanelWindow {
                                     available: !timew.machineSaveBridgeBusy
                                     onLeftClicked: timew.machineRequestCustomInspect()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                                 TimeHashText {
                                     glowActive: timew.menuOpen
@@ -6036,6 +6082,7 @@ PanelWindow {
                                                      ? Colors.magenta : Colors.white
                                         onLeftClicked: timew.machineChooseCustomKind(modelData.kind)
                                         interiorGlowEnabled: timew.menuOpen
+                                        labelTextFormatter: TimePunctuation.plain
                                     }
                                 }
                             }
@@ -6052,6 +6099,7 @@ PanelWindow {
                                     available: timew.machineCustomItems.length > 1
                                     onLeftClicked: timew.machineStepCustomInspect(-1)
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                                 TimeHashText {
                                     glowActive: timew.menuOpen
@@ -6073,6 +6121,7 @@ PanelWindow {
                                     available: timew.machineCustomItems.length > 1
                                     onLeftClicked: timew.machineStepCustomInspect(1)
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
                             TimeHashText {
@@ -6117,6 +6166,7 @@ PanelWindow {
                                     available: !!timew.machineCustomItem
                                     onLeftClicked: timew.machineToggleCustomItem()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                                 TimeHashText {
                                     glowActive: timew.menuOpen
@@ -6158,6 +6208,7 @@ PanelWindow {
                                     available: timew.machineCustomValidation.issues.length > 0
                                     onLeftClicked: timew.machineCustomLocateIssue()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
                             ActionButton {
@@ -6171,6 +6222,7 @@ PanelWindow {
                                            && timew.machineCustomValidation.status === "ready"
                                 onLeftClicked: timew.machineRequestCustomSave()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -6283,6 +6335,7 @@ PanelWindow {
                                 available: !timew.machineCaptureBusy
                                 onLeftClicked: timew.requestMachineCapturePreview()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -6328,6 +6381,7 @@ PanelWindow {
                                                  ? Colors.magenta : timew.semanticColor
                                     onLeftClicked: timew.selectMachineInspectKind(modelData.kind)
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
                         }
@@ -6345,6 +6399,7 @@ PanelWindow {
                                 available: timew.machineInspectItems.length > 1
                                 onLeftClicked: timew.stepMachineInspect(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -6367,6 +6422,7 @@ PanelWindow {
                                 available: timew.machineInspectItems.length > 1
                                 onLeftClicked: timew.stepMachineInspect(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -6407,6 +6463,7 @@ PanelWindow {
                                 available: timew.machineInspectItem !== null
                                 onLeftClicked: timew.toggleMachineItemSelection()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -6449,6 +6506,7 @@ PanelWindow {
                                 available: timew.machineSelectionValidation.issues.length > 0
                                 onLeftClicked: timew.machineLocateSelectionIssue()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         Row {
@@ -6465,6 +6523,7 @@ PanelWindow {
                                            && timew.machineSelectionValidation.status === "ready"
                                 onLeftClicked: timew.machineSaveCheckpoint()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - 12) / 2
@@ -6475,6 +6534,7 @@ PanelWindow {
                                 available: !timew.machineStoreBusy
                                 onLeftClicked: timew.machineShowSavedCheckpoints()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -6542,6 +6602,7 @@ PanelWindow {
                                            < MachineTimelinePolicy.MAX_MARKERS
                                 onLeftClicked: timew.addMachineMarker()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
 
@@ -6622,6 +6683,7 @@ PanelWindow {
                                             onLeftClicked:
                                                 timew.removeMachineMarker(modelData.id)
                                             interiorGlowEnabled: timew.menuOpen
+                                            labelTextFormatter: TimePunctuation.plain
                                         }
                                     }
                                 }
@@ -6747,6 +6809,7 @@ PanelWindow {
                                     timew.machineStoredViewOpen = false;
                                 }
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - 8) / 2
@@ -6760,6 +6823,7 @@ PanelWindow {
                                            && !timew.machineNotesDirty
                                 onLeftClicked: timew.machineListCheckpoints()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         Row {
@@ -6778,6 +6842,7 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machineStepSavedCheckpoint(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -6803,6 +6868,7 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machineStepSavedCheckpoint(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -6853,6 +6919,7 @@ PanelWindow {
                                            && !timew.machineAutoRestoreBusy
                                 onLeftClicked: timew.machineRequestNotesRead()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         Column {
@@ -6968,6 +7035,7 @@ PanelWindow {
                                                && !timew.machineStoreBusy
                                     onLeftClicked: timew.machineSaveNotes()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                                 ActionButton {
                                     width: (parent.width - 6) / 2
@@ -6978,6 +7046,7 @@ PanelWindow {
                                     available: !timew.machineSaveBridgeBusy
                                     onLeftClicked: timew.machineNotesDiscard()
                                     interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
                                 }
                             }
                             TimeHashText {
@@ -7009,6 +7078,7 @@ PanelWindow {
                                            && !timew.machineAutoRestoreBusy
                                 onLeftClicked: timew.machineVerifySelectedGeometry()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7048,6 +7118,7 @@ PanelWindow {
                                            && !timew.machineNotesDirty
                                 onLeftClicked: timew.machineRequestV2Review()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7084,6 +7155,7 @@ PanelWindow {
                                 available: !timew.machineV2ReviewBusy
                                 onLeftClicked: timew.machineStepV2ReviewItem(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7105,6 +7177,7 @@ PanelWindow {
                                 available: !timew.machineV2ReviewBusy
                                 onLeftClicked: timew.machineStepV2ReviewItem(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7146,6 +7219,7 @@ PanelWindow {
                                            && !timew.machineNotesDirty
                                 onLeftClicked: timew.machineRequestM5Preview()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7182,6 +7256,7 @@ PanelWindow {
                                 available: !timew.machineM5PreviewBusy
                                 onLeftClicked: timew.machineStepM5PreviewItem(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7203,6 +7278,7 @@ PanelWindow {
                                 available: !timew.machineM5PreviewBusy
                                 onLeftClicked: timew.machineStepM5PreviewItem(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7242,6 +7318,7 @@ PanelWindow {
                                            && !timew.machineApplyBusy
                                 onLeftClicked: timew.machineRestoreSelectedCheckpoint()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7284,6 +7361,7 @@ PanelWindow {
                                 onLeftClicked: timew.machineAdvancedOpen =
                                     !timew.machineAdvancedOpen
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         Column {
@@ -7327,6 +7405,7 @@ PanelWindow {
                                            && !timew.machineResolverBusy
                                 onLeftClicked: timew.machineOpenSavedCheckpoint()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - parent.spacing) / 2
@@ -7343,6 +7422,7 @@ PanelWindow {
                                            && !timew.machineCaptureBusy
                                 onLeftClicked: timew.machineResolveLiveWindows()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7398,6 +7478,7 @@ PanelWindow {
                                            && timew.machineWindowResolution.candidates.length > 1
                                 onLeftClicked: timew.machineStepResolverItem(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7421,6 +7502,7 @@ PanelWindow {
                                            && timew.machineWindowResolution.candidates.length > 1
                                 onLeftClicked: timew.machineStepResolverItem(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         Row {
@@ -7443,6 +7525,7 @@ PanelWindow {
                                               === timew.machineSavedItem.id
                                 onLeftClicked: timew.machineReviewActionCandidate()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - parent.spacing) / 2
@@ -7453,6 +7536,7 @@ PanelWindow {
                                 available: !timew.machineMoveReviewBusy
                                 onLeftClicked: timew.machineCheckInterruptedMoves()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7546,6 +7630,7 @@ PanelWindow {
                                               === timew.machineConfirmationPhrase
                                 onLeftClicked: timew.machineConfirmPreviewOnly()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7581,6 +7666,7 @@ PanelWindow {
                                               === timew.machineConfirmationPhrase
                                 onLeftClicked: timew.machineRestoreOneWindow()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7612,6 +7698,7 @@ PanelWindow {
                                            && timew.machineMoveReviewResult.items.length > 1
                                 onLeftClicked: timew.machineStepPendingMove(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7638,6 +7725,7 @@ PanelWindow {
                                            && timew.machineMoveReviewResult.items.length > 1
                                 onLeftClicked: timew.machineStepPendingMove(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7668,6 +7756,7 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machineCompareSavedToCapture()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - parent.spacing) / 2
@@ -7684,6 +7773,7 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machinePreviewRestorePlan()
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7725,6 +7815,7 @@ PanelWindow {
                                            && timew.machineLayoutComparison.differences.length > 1
                                 onLeftClicked: timew.machineStepLayoutDifference(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7748,6 +7839,7 @@ PanelWindow {
                                            && timew.machineLayoutComparison.differences.length > 1
                                 onLeftClicked: timew.machineStepLayoutDifference(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7791,6 +7883,7 @@ PanelWindow {
                                            && timew.machineRestorePlan.items.length > 1
                                 onLeftClicked: timew.machineStepRestorePlanItem(-1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
@@ -7814,6 +7907,7 @@ PanelWindow {
                                            && timew.machineRestorePlan.items.length > 1
                                 onLeftClicked: timew.machineStepRestorePlanItem(1)
                                 interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
                             }
                         }
                         TimeHashText {
@@ -7891,6 +7985,7 @@ PanelWindow {
                             selected: timew.settingsView === "visual"
                             onTriggered: timew.settingsView = "visual"
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                         ModeButton {
                             width: (settingsSubModeStrip.width - settingsSubModeStrip.spacing) / 2
@@ -7905,6 +8000,7 @@ PanelWindow {
                             selected: timew.settingsView === "sync"
                             onTriggered: timew.settingsView = "sync"
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                     }
 
@@ -7951,6 +8047,7 @@ PanelWindow {
                             available: alarmPlaceholderPane.canStepSelection
                             onLeftClicked: alarmPlaceholderPane.stepSelection(-1)
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                         TimeHashText {
                             glowActive: timew.menuOpen
@@ -7972,6 +8069,7 @@ PanelWindow {
                             available: alarmPlaceholderPane.canStepSelection
                             onLeftClicked: alarmPlaceholderPane.stepSelection(1)
                             interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
                         }
                     }
 

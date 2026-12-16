@@ -1,12 +1,13 @@
 import QtQuick
+import "TimePunctuation.js" as TimePunctuation
 
 // TimeW opts in; the effect is a sibling of the glyph inside the same
 // layout item, so it never adds a positioner child or samples itself.
 Item {
     id: root
     property bool glowActive: false
-    property alias text: glyph.text
-    property alias textFormat: glyph.textFormat
+    property string text: ""
+    property int textFormat: Text.AutoText
     property alias color: glyph.color
     property alias font: glyph.font
     property alias fontSizeMode: glyph.fontSizeMode
@@ -24,6 +25,11 @@ Item {
     GohuText {
         id: glyph
         anchors.fill: parent
+        textFormat: root.textFormat === Text.RichText || root.textFormat === Text.MarkdownText
+            ? root.textFormat : Text.StyledText
+        text: root.textFormat === Text.MarkdownText ? root.text
+            : root.textFormat === Text.StyledText || root.textFormat === Text.RichText
+              ? TimePunctuation.styled(root.text) : TimePunctuation.plain(root.text)
     }
 
     Loader {

@@ -5,6 +5,7 @@ import "../../components"
 // and both calibration anchors. Neither view writes hardware or starts a timer.
 Column {
     id: root
+    objectName: "psuMonitorPane"
     required property var telemetry
     property bool advanced: false
     required property string demandToken
@@ -12,6 +13,8 @@ Column {
     property bool calibrating: false
     property bool heldDemand: false
     property string notice: ""
+    readonly property bool editingText: !!(anchorsEditor.item && anchorsEditor.item.editingText)
+        || !!(identityEditor.item && identityEditor.item.editingText)
     readonly property var reading: telemetry ? telemetry.psuReading || ({}) : ({})
     readonly property int captures: telemetry ? telemetry.psuCalibrationCount || 0 : 0
     spacing: 6
@@ -134,11 +137,14 @@ Column {
         color: Colors.white
     }
     Loader {
+        id: anchorsEditor
         width: root.width
         active: root.advanced || root.calibrating
         visible: active
         sourceComponent: Column {
+            readonly property bool editingText: meter.editor.activeFocus
             spacing: 6
+            GohuText { text: "WALL METER // WATTS"; font.pixelSize: 9; color: Colors.yellow }
             Rectangle {
                 width: parent.width
                 height: 27
@@ -159,7 +165,7 @@ Column {
                 label: "CAPTURE WALL WATTS"
                 labelPixelSize: 9
                 accentColor: Colors.yellow
-                available: !!root.telemetry && root.captures < 2
+                available: !!root.telemetry && root.reading.basis === "gpu_only" && root.captures < 2
                     && /^\d{1,4}(\.\d{1,2})?$/.test(meter.text.trim())
                 onLeftClicked: {
                     const ok = root.telemetry.capturePsuCalibration(Number(meter.text.trim()));
@@ -182,10 +188,12 @@ Column {
         }
     }
     Loader {
+        id: identityEditor
         width: root.width
         active: root.advanced
         visible: active
         sourceComponent: Column {
+            readonly property bool editingText: modelInput.editor.activeFocus || ratedInput.editor.activeFocus
             spacing: 6
             GohuText {
                 width: parent.width
@@ -240,7 +248,7 @@ Column {
                 available: !!root.telemetry && /^\d{0,4}$/.test(ratedInput.text.trim())
                 onLeftClicked: {
                     const ok = root.telemetry.setPsuIdentity(modelInput.text.trim(), Number(ratedInput.text.trim()));
-                    root.notice = ok ? "SESSION NAMEPLATE UPDATED" : "INVALID NAMEPLATE";
+                    root.notice = ok ? "NAMEPLATE SAVED" : "INVALID NAMEPLATE";
                 }
             }
         }

@@ -9,6 +9,7 @@ import "../../components"
 required property var controller
             required property var psuTelemetry
             property bool psuActive: false
+            readonly property bool psuEditingText: !!(psuDetailLoader.item && psuDetailLoader.item.editingText)
             readonly property string psuDemandToken: pinnedInstrument ? "cpuplus-system-psu" : "appcontrol-system-psu"
 
             width: parent.width
@@ -42,6 +43,7 @@ required property var controller
                 && String(safeComponent.secondary || "").length > 0
 
             Loader {
+                id: psuDetailLoader
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.height
                     : (item ? item.implicitHeight : 0)
@@ -63,6 +65,7 @@ required property var controller
                 NeonScrollPaneV2 {
                     availableExtent: height
                     contentExtent: psuCompact.implicitHeight + 4
+                    readonly property bool editingText: psuCompact.editingText
                     PsuMonitorPane {
                         id: psuCompact
                         width: Math.max(0, parent.width - 22)

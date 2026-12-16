@@ -449,6 +449,8 @@ PanelWindow {
     // window-local and cannot take over another visible widget's controls.
     readonly property bool standardKeysAvailable:
         menuOpen && (!relationshipFocusModeActive || relationshipFocused)
+        && !systemMonitorBody.psuEditingText
+        && !(psuActuatorLoader.item && psuActuatorLoader.item.editingText)
         && !(selectedModeIndex === 6 && settingsSubMode === "LOCATION"
              && (settingsLocationPane.editingText
                  || settingsLocationOverviewPane.editingText
@@ -3224,6 +3226,7 @@ PanelWindow {
             sourceComponent: NeonScrollPaneV2 {
                 availableExtent: height
                 contentExtent: psuAdvanced.implicitHeight + 4
+                readonly property bool editingText: psuAdvanced.editingText
                 PsuMonitorPane {
                     id: psuAdvanced
                     width: Math.max(0, parent.width - 22)

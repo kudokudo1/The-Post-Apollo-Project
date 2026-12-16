@@ -1014,6 +1014,7 @@ PanelWindow {
 
         Mediaplayer {
             id: sharedMediaDock
+            deckOutput: shellRoot.preferredShellOutput
             diagnosticTimingActive: universalLifecycle.measures("media")
             onDiagnosticFrameTiming: function(elapsedMs,timestampMs) {
                 universalLifecycle.timing("media","frame","cava-apply","",elapsedMs,timestampMs);

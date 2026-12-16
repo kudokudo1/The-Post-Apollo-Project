@@ -1,4 +1,5 @@
 import QtQuick
+import "../../components"
 import "StationCosmosSubjectPanelPolicy.js" as CosmosPanelPolicy
 import "StationCosmosModePolicy.js" as Modes
 

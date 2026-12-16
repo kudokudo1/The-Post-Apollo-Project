@@ -226,13 +226,13 @@ DockButton {
         property string ethernetSpeed: "0"
         property bool ethernetConnected: false
 
-        readonly property bool signalWeak: root.wifiEnabled && root.active && root.signal < 0.25
+        readonly property bool signalWeak: root.wifiEnabled && !!root.active && root.signal < 0.25
 
-        readonly property bool signalLow: root.wifiEnabled && root.active && root.signal >= 0.25 && root.signal < 0.50
+        readonly property bool signalLow: root.wifiEnabled && !!root.active && root.signal >= 0.25 && root.signal < 0.50
 
-        readonly property bool signalMedium: root.wifiEnabled && root.active && root.signal >= 0.50 && root.signal < 0.75
+        readonly property bool signalMedium: root.wifiEnabled && !!root.active && root.signal >= 0.50 && root.signal < 0.75
 
-        readonly property bool signalStrong: root.wifiEnabled && root.active && root.signal >= 0.75
+        readonly property bool signalStrong: root.wifiEnabled && !!root.active && root.signal >= 0.75
 
         property color networkColor: {
             if (!root.wifiEnabled)
@@ -718,8 +718,7 @@ DockButton {
             // Historical, layout-local effect; no detached copies to ghost.
             layer.enabled: true
             layer.effect: DropShadow {
-                anchors.fill: networkIconRow
-                source: networkIconRow
+                // Qt provides this layer effect's source and geometry.
                 horizontalOffset: 0
                 verticalOffset: 0
                 radius: networkDock.contentGlowRadius

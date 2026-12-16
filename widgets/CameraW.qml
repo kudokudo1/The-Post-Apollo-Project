@@ -2374,7 +2374,8 @@ PanelWindow {
                             selectByMouse: true
                             font.pixelSize: 10
                             color: Colors.white
-                            text: camera.zoomClientStatus.installation === "system"
+                            text: !camera.zoomClientStatus ? ""
+                                  : camera.zoomClientStatus.installation === "system"
                                   ? "flatpak run --system us.zoom.Zoom"
                                   : "flatpak run --user us.zoom.Zoom"
                             background: Rectangle {

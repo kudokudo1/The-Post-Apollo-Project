@@ -843,13 +843,18 @@ Column {
     onAssignmentListVerifiedChanged: activationArmKey = ""
 
     Connections {
+        // The shared live service does not have the legacy completion signal.
         target: root.speechInputService
+                && typeof root.speechInputService.transcriptionReady === "function"
+                ? root.speechInputService : null
         function onTranscriptionReady(text, submitRequested) {
             // Legacy post-STOP recorder fallback, never a form submission.
-            if (!root.speechInputService
-                    || root.speechInputService.liveStreaming !== true)
+            if (root.speechInputService.liveStreaming !== true)
                 root.acceptDictation(text);
         }
+    }
+    Connections {
+        target: root.speechInputService
         function onLiveTextReady(text) {
             root.acceptLivePhrase(text);
         }

@@ -26,6 +26,8 @@ PanelWindow {
     }
     property bool gitDiagnosticsOpen: false
     // Development-only candidate; default behavior remains unchanged.
+    readonly property bool githubProgressiveCandidate:
+        Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") === "1"
     readonly property bool gitOperationsProgressiveCandidate:
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") === "1"
     readonly property bool gitOperationsRetirementCandidate:
@@ -8139,12 +8141,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "library")
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: WorkflowLibraryView {
                                     visible: root.githubView === "library"
 
@@ -8169,12 +8178,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "profile")
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: RepositoryProfileView {
                                     visible: root.githubView === "profile"
 
@@ -8196,12 +8212,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "projects")
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: GitHubProjectsView {
                                     visible: root.githubView === "projects"
 
@@ -8226,12 +8249,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "issues" && !root.issueControlOpen)
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: GitHubWorkItemsView {
                                     visible:
                                         root.githubView === "issues"
@@ -8261,12 +8291,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "issues" && root.issueControlOpen)
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: GitHubIssueControlView {
                                     visible:
                                         root.githubView === "issues"
@@ -8319,12 +8356,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "pulls" && !root.pullRequestControlOpen)
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: GitHubWorkItemsView {
                                     visible:
                                         root.githubView === "pulls"
@@ -8351,12 +8395,19 @@ PanelWindow {
                                     root.menuOpen && root.activePage === "github"
                                     && (root.githubView === "pulls" && root.pullRequestControlOpen && !!root.selectedPullRequest)
                                 function ensureLoaded() {
+                                    asynchronous = false;
                                     if (!active)
                                         active = true;
                                     return item;
                                 }
-                                onRequestedChanged: if (requested) ensureLoaded()
-                                Component.onCompleted: if (requested) ensureLoaded()
+                                function requestConstruction() {
+                                    if (!requested || active)
+                                        return;
+                                    asynchronous = root.githubProgressiveCandidate === true;
+                                    active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
                                 sourceComponent: GitHubPullRequestControlView {
                                     visible:
                                         root.githubView === "pulls"

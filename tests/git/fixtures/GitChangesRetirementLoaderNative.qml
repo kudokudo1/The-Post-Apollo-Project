@@ -146,14 +146,18 @@ ShellRoot {
                 } else if (root.phase===9) {
                     if (!view) return;
                     if (!root.require(view.selectedPath==="","different repo refused")) return;
+                    // Reset demand before disposing the synthetic instance.
+                    root.menuOpen=false;
+                    root.gitView="control";
                     loader.active=false;
                     root.gitChangesProgressiveCandidate=false;
-                    root.gitChangesRetirementCandidate=false; root.phase=10;
-                } else {
+                    root.gitChangesRetirementCandidate=false;
+                    root.gitView="changes";
+                    root.menuOpen=true; root.phase=10;
+                } else if (root.phase===10) {
                     if (!root.require(view && !loader.asynchronous && root.visible,"default synchronous construction")) return;
                     root.menuOpen=false; root.phase=11;
-                }
-                if (root.phase===11 && !root.menuOpen) {
+                } else {
                     if (!root.require(loader.item && root.visible,"legacy retention")) return;
                     console.log("CHANGES_RETIREMENT_PASS"); Qt.exit(0);
                 }

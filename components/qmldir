@@ -30,6 +30,7 @@ SelectorSlider 1.0 SelectorSlider.qml
 SelectorRangeSurface 1.0 SelectorRangeSurface.qml
 ModeActuator 1.0 ModeActuator.qml
 ModeButton 1.0 ModeButton.qml
+ShellDisplaySettings 1.0 ShellDisplaySettings.qml
 
 NeonScrollBar 1.0 NeonScrollBar.qml
 NeonScrollPaneV2 1.0 NeonScrollPaneV2.qml

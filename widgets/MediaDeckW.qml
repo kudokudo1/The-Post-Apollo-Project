@@ -426,7 +426,8 @@ PanelWindow {
     property real displayHeightShare: 0.27
     property real cassetteHeightShare: 0.21
 
-    screen: Quickshell.screens.find(s => s.name === "DP-5")
+    property var selectedOutput: null
+    screen: selectedOutput
 
     visible: menuOpen
     implicitWidth: panelWidth

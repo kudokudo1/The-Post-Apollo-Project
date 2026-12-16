@@ -193,7 +193,9 @@ assert network.count("layer.enabled: true") == 7
 assert "opacity: networkDock.contentGlowOpacity" not in network
 assert "readonly property color sampledGlowColor: Qt.rgba(" in network
 assert "root.networkGlowColor.a * networkDock.contentGlowOpacity" in network
-assert 'source: networkIconRow' in network  # original compound icon layer
+assert 'layer.effect: DropShadow' in network  # Qt supplies the source texture
+assert 'source: networkIconRow' not in network
+assert 'anchors.fill: networkIconRow' not in network
 assert "color: Colors.cyan" in network  # fixed Ethernet pulse, unchanged
 for item, expected in (
     ("networkOpen", '"("'),

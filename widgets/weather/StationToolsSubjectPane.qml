@@ -549,7 +549,7 @@ Rectangle {
                         QuietText {
                             width: parent.width
                             font.pixelSize: 9
-                            text: modelData.note
+                            text: String(modelData.note ?? "")
                             wrapMode: Text.WordWrap
                         }
                     }

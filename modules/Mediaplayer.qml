@@ -16,6 +16,7 @@ Item {
     implicitWidth: mediaDock.implicitWidth
     implicitHeight: mediaDock.implicitHeight
 
+    property var deckOutput: null
     property bool deckOpen: false
     property bool diagnosticTimingActive: false
     signal diagnosticFrameTiming(real elapsedMs, real timestampMs)
@@ -750,6 +751,7 @@ Item {
 
     MediaDeckW {
         id: deckPanel
+        selectedOutput: mediaRoot.deckOutput
         // Keep the dock button and panel synchronized through this single
         // owner. Escape must not write into the bound child menuOpen property.
         menuOpen: mediaRoot.deckOpen

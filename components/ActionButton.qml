@@ -1,4 +1,5 @@
 import QtQuick
+import "TimePunctuation.js" as WidgetTypography
 import Quickshell
 import QtQuick.Effects
 
@@ -45,7 +46,9 @@ Rectangle {
     // Convenience label. Rich actions can leave label empty and provide
     // arbitrary content through the default content slot instead.
     property string label: ""
-    property var labelTextFormatter: null
+    // Format only the rendered label, leaving actions and accessible values
+    // bound to the original text. Existing label glow owns the same ink.
+    property var labelTextFormatter: WidgetTypography.plain
     property bool showLabel: label.length > 0
     property int labelPixelSize: 10
     property int labelMinimumPixelSize: 8

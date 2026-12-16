@@ -1,0 +1,19 @@
+name: Managed close header QML syntax
+on:
+  pull_request:
+    paths:
+      - "widgets/AppControlW.qml"
+      - "widgets/notifications/NotificationsHubW.qml"
+      - ".github/workflows/managed-close-qml-syntax.yml"
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+      - name: Parse both complete QML widgets with Qt
+        run: |
+          /usr/lib/qt6/bin/qmlformat widgets/AppControlW.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/notifications/NotificationsHubW.qml >/dev/null

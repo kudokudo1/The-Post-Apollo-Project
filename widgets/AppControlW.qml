@@ -27402,7 +27402,8 @@ PanelWindow {
         widgetHeading: "APPLICATION CONTROL"
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.orange
-        managedCloseBlackBacking: true        managedCloseAccessibleName: "Close Application Control"
+        managedCloseBlackBacking: true
+        managedCloseAccessibleName: "Close Application Control"
         soulExplanation: "Application Control keeps its existing selector, search and detail actions. Destructive actions require the existing confirmation."
         prismExplanation: "Orange identifies the outer chassis; mode and action colors remain owned by the workspace."
         currentSize: "fixed"

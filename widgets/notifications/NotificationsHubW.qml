@@ -1546,7 +1546,8 @@ PanelWindow {
                 currentSize: root.managedWidthIds[root.resizeLevel]
                 sizeOptions: root.managedWidthIds.map(level => ({ id: level, label: level.toUpperCase() }))
                 onManagedSizeRequested: level => root.requestWindowWidth(level)
-                managedCloseBlackBacking: true                managedCloseAccessibleName: "Close Notifications Hub"
+                managedCloseBlackBacking: true
+                managedCloseAccessibleName: "Close Notifications Hub"
                 onManagedCloseRequested: root.close()
                 managedHeaderExtras: Component {
                     Item {

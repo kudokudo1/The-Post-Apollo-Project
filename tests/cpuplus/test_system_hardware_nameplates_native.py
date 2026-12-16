@@ -22,9 +22,17 @@ with tempfile.TemporaryDirectory(prefix="pa-hardware-identity-") as tmp:
 import json,sys,time
 action,key=sys.argv[1:3]
 if action=="catalog":
-    print(json.dumps({k:{"handle":k.rsplit(":",1)[-1],"model":"Fixture",
+    records = {k:{"handle":k.rsplit(":",1)[-1],"model":"Fixture",
         "fingerprint":("a" if k.endswith("sda") else "b")*64,"serialCapable":True}
-        for k in json.loads(key)}))
+        for k in json.loads(key)}
+    if "system:memory" in records:
+        records["system:memory"] = {"handle":"RAM","serialCapable":False,
+            "memoryModules":[{"handle":"mc0/dimm0","capacityMiB":32768,
+                              "location":"channel 0 slot 0","memoryType":"DDR5"},
+                             {"handle":"mc0/dimm1","capacityMiB":1536},
+                             {"handle":"mc0/rank0","capacityMiB":32768},
+                             {"handle":"mc0/dimm3","capacityMiB":-1}]}
+    print(json.dumps(records))
 elif action=="serial":
     time.sleep(0.25)
     print(json.dumps({"status":"reported","value":

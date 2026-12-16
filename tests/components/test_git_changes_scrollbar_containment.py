@@ -34,8 +34,8 @@ for index in range(1, 8):
     assert 'geometryMode: "viewport"' in block, (
         f"{target}: align to scroll viewport, not full pane/header"
     )
-    # CHANGES file inventory now uses a virtualized Flickable subclass.
-    viewport_type = "ListView" if index == 1 else "Flickable"
+    # Inventories, hunks and lines use the virtualized Flickable subclass.
+    viewport_type = "ListView" if index in (1, 3, 4, 5, 7) else "Flickable"
     assert re.search(
         rf"{viewport_type}\s*\{{\s*id:\s*{target}\b", SOURCE
     ), f"{target}: viewport disappeared"

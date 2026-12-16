@@ -2017,105 +2017,96 @@ Item {
                     border.width: 1
                     border.color: Colors.magenta
 
-                    Flickable {
+                    ListView {
                         id: changesScroll5
                         anchors {
                             fill: parent
                             margins: 7
                         }
                         clip: true
-                        contentWidth: width
-                        contentHeight: stashColumn.implicitHeight
+                        orientation: ListView.Vertical
+                        cacheBuffer: 0
+                        reuseItems: true
+                        spacing: 4
+                        model: root.changesService ? root.changesService.stashes : []
                         boundsBehavior: Flickable.StopAtBounds
 
-                        Column {
-                            id: stashColumn
-                            width: parent.width
-                            spacing: 4
+                        header: GohuText {
+                            visible:
+                                root.changesService
+                                && root.changesService.stashes.length === 0
+                            width: changesScroll5.width
+                            height: visible ? implicitHeight : 0
+                            topPadding: 24
+                            text: "NO STASHES"
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 12
+                            color: Colors.cyan
+                        }
 
-                            GohuText {
-                                visible:
-                                    root.changesService
-                                    && root.changesService.stashes.length === 0
-                                width: parent.width
-                                topPadding: 24
-                                text: "NO STASHES"
-                                horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: 12
-                                color: Colors.cyan
+                        delegate: Rectangle {
+                            id: stashRow
+                            required property var modelData
+
+                            width: changesScroll5.width
+                            height: 54
+                            color:
+                                stashMouse.containsMouse
+                                || root.selectedStashRef
+                                   === String(modelData.ref || "")
+                                ? Colors.black
+                                : "transparent"
+                            border.width:
+                                root.selectedStashRef
+                                === String(modelData.ref || "")
+                                ? 1 : 0
+                            border.color: Colors.magenta
+
+                            Column {
+                                anchors {
+                                    fill: parent
+                                    margins: 7
+                                }
+                                spacing: 3
+
+                                GohuText {
+                                    width: parent.width
+                                    text:
+                                        String(stashRow.modelData.ref || "")
+                                        + "  //  "
+                                        + String(
+                                            stashRow.modelData.sha || ""
+                                          ).slice(0, 8)
+                                    font.pixelSize: 10
+                                    color: Colors.magenta
+                                }
+
+                                GohuText {
+                                    width: parent.width
+                                    text:
+                                        String(
+                                            stashRow.modelData.message || ""
+                                        )
+                                    font.pixelSize: 11
+                                    color: Colors.white
+                                    elide: Text.ElideRight
+                                }
                             }
 
-                            Repeater {
-                                model:
-                                    root.changesService
-                                    ? root.changesService.stashes
-                                    : []
-
-                                Rectangle {
-                                    id: stashRow
-                                    required property var modelData
-
-                                    width: stashColumn.width
-                                    height: 54
-                                    color:
-                                        stashMouse.containsMouse
-                                        || root.selectedStashRef
-                                           === String(modelData.ref || "")
-                                        ? Colors.black
-                                        : "transparent"
-                                    border.width:
+                            MouseArea {
+                                id: stashMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.selectedStashRef =
+                                        String(
+                                            stashRow.modelData.ref || ""
+                                        );
+                                    root.changesService.previewStash(
                                         root.selectedStashRef
-                                        === String(modelData.ref || "")
-                                        ? 1 : 0
-                                    border.color: Colors.magenta
-
-                                    Column {
-                                        anchors {
-                                            fill: parent
-                                            margins: 7
-                                        }
-                                        spacing: 3
-
-                                        GohuText {
-                                            width: parent.width
-                                            text:
-                                                String(stashRow.modelData.ref || "")
-                                                + "  //  "
-                                                + String(
-                                                    stashRow.modelData.sha || ""
-                                                  ).slice(0, 8)
-                                            font.pixelSize: 10
-                                            color: Colors.magenta
-                                        }
-
-                                        GohuText {
-                                            width: parent.width
-                                            text:
-                                                String(
-                                                    stashRow.modelData.message || ""
-                                                )
-                                            font.pixelSize: 11
-                                            color: Colors.white
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: stashMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.selectedStashRef =
-                                                String(
-                                                    stashRow.modelData.ref || ""
-                                                );
-                                            root.changesService.previewStash(
-                                                root.selectedStashRef
-                                            );
-                                            root.clearArm();
-                                        }
-                                    }
+                                    );
+                                    root.clearArm();
                                 }
                             }
                         }
@@ -2314,102 +2305,93 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: changesScroll7
                             width: parent.width
                             height: parent.height - 34
                             clip: true
-                            contentWidth: width
-                            contentHeight: conflictColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 4
+                            model: root.changesService ? root.changesService.conflicts : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: conflictColumn
-                                width: parent.width
-                                spacing: 4
+                            header: GohuText {
+                                visible:
+                                    root.changesService
+                                    && root.changesService.conflictCount === 0
+                                width: changesScroll7.width
+                                height: visible ? implicitHeight : 0
+                                topPadding: 24
+                                text: "NO UNRESOLVED CONFLICTS"
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: 12
+                                color: Colors.green
+                            }
 
-                                GohuText {
-                                    visible:
-                                        root.changesService
-                                        && root.changesService.conflictCount === 0
-                                    width: parent.width
-                                    topPadding: 24
-                                    text: "NO UNRESOLVED CONFLICTS"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: 12
-                                    color: Colors.green
+                            delegate: Rectangle {
+                                id: conflictRow
+                                required property var modelData
+
+                                width: changesScroll7.width
+                                height: 44
+                                color:
+                                    conflictMouse.containsMouse
+                                    || root.selectedPath
+                                       === String(modelData.path || "")
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedPath
+                                    === String(modelData.path || "")
+                                    ? 1 : 0
+                                border.color: Colors.red
+
+                                Column {
+                                    anchors {
+                                        fill: parent
+                                        margins: 7
+                                    }
+                                    spacing: 2
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                conflictRow.modelData.path || ""
+                                            )
+                                        font.pixelSize: 11
+                                        color: Colors.white
+                                        elide: Text.ElideMiddle
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            "CONFLICT // "
+                                            + String(
+                                                conflictRow.modelData.indexStatus
+                                                || " "
+                                            )
+                                            + String(
+                                                conflictRow.modelData.worktreeStatus
+                                                || " "
+                                            )
+                                        font.pixelSize: 9
+                                        color: Colors.red
+                                    }
                                 }
 
-                                Repeater {
-                                    model:
-                                        root.changesService
-                                        ? root.changesService.conflicts
-                                        : []
-
-                                    Rectangle {
-                                        id: conflictRow
-                                        required property var modelData
-
-                                        width: conflictColumn.width
-                                        height: 44
-                                        color:
-                                            conflictMouse.containsMouse
-                                            || root.selectedPath
-                                               === String(modelData.path || "")
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedPath
-                                            === String(modelData.path || "")
-                                            ? 1 : 0
-                                        border.color: Colors.red
-
-                                        Column {
-                                            anchors {
-                                                fill: parent
-                                                margins: 7
-                                            }
-                                            spacing: 2
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        conflictRow.modelData.path || ""
-                                                    )
-                                                font.pixelSize: 11
-                                                color: Colors.white
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    "CONFLICT // "
-                                                    + String(
-                                                        conflictRow.modelData.indexStatus
-                                                        || " "
-                                                    )
-                                                    + String(
-                                                        conflictRow.modelData.worktreeStatus
-                                                        || " "
-                                                    )
-                                                font.pixelSize: 9
-                                                color: Colors.red
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: conflictMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectFile(
-                                                    conflictRow.modelData
-                                                )
-                                        }
-                                    }
+                                MouseArea {
+                                    id: conflictMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectFile(
+                                            conflictRow.modelData
+                                        )
                                 }
                             }
                         

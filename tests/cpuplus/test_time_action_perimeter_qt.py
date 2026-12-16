@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+from tempfile import TemporaryDirectory
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
@@ -16,6 +17,12 @@ assert "id: settingsTimeBasicsPane\n            compactActionPerimeter: true" in
 assert "property bool compactActionPerimeter: false" in pane
 app = QGuiApplication([])
 engine = QQmlEngine()
+imports = TemporaryDirectory()
+stub = Path(imports.name) / 'Quickshell'
+stub.mkdir()
+(stub / 'qmldir').write_text('module Quickshell\nStub 1.0 Stub.qml\n')
+(stub / 'Stub.qml').write_text('import QtQuick\nItem {}\n')
+engine.addImportPath(imports.name)
 component = QQmlComponent(engine)
 component.setData(b"""
 import QtQuick

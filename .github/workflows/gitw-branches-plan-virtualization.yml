@@ -1,0 +1,15 @@
+name: GitW Branches plan virtualization
+on:
+  pull_request:
+    paths:
+      - "widgets/GitBranchesView.qml"
+      - "tests/git/test_branches_plan_virtualization.py"
+      - ".github/workflows/gitw-branches-plan-virtualization.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_branches_plan_virtualization.py

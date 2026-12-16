@@ -2410,7 +2410,11 @@ PanelWindow {
                                     : cpuPlusWindow.selectedModeIndex === 6
                                       && (String(subModeButton.modelData.key) === "LOCATION"
                                           || String(subModeButton.modelData.key) === "KEYBOARD")
-                                    ? 36 : 28
+                                    ? 36
+                                    : cpuPlusWindow.selectedModeIndex === 6
+                                      && String(subModeButton.modelData.key) === "TIME"
+                                    ? Math.max(0, Math.min(36, subModeButton.width - 4))
+                                    : 28
 
                                 height: subModeButton.height
 
@@ -2448,7 +2452,7 @@ PanelWindow {
                                         && !!cpuPlusWindow.dockClockAngles
                                     visible: active
                                     anchors.centerIn: parent
-                                    width: Math.max(0, Math.min(32, parent.width, subModeButton.width - 4))
+                                    width: Math.max(0, Math.min(36, parent.width, subModeButton.width - 4, subModeButton.height - 2))
                                     height: width
                                     sourceComponent: DockAnalogClockFace {
                                         angles: cpuPlusWindow.dockClockAngles

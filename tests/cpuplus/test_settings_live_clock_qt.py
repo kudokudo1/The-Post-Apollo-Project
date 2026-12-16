@@ -36,6 +36,7 @@ import "../../components"
 Window {
     width: 200; height: 100; visible: true
     property int offsetMs: 0
+    property int tileWidth: 55
     property bool widgetOpen: true
     property string category: "TIME"
     QtObject {
@@ -52,14 +53,14 @@ Window {
     }
     Item {
         id: subModeButton
-        width: 55; height: 38
+        width: tileWidth; height: 38
         readonly property var modelData: ({key: category})
         Item {
-            width: 28; height: 38
+            width: Math.max(0, Math.min(36, subModeButton.width - 4)); height: 38
             TIME_TILE
         }
     }
-    function validSize() { return timeClockIcon.item && timeClockIcon.item.width === 28 }
+    function validSize(expected) { return timeClockIcon.item && timeClockIcon.item.width === expected && timeClockIcon.item.height === expected }
     function unloaded() { return timeClockIcon.item === null }
     function handAt(index, expected) {
         const artwork = timeClockIcon.item && timeClockIcon.item.children[index];
@@ -83,12 +84,15 @@ window = comp.create()
 assert window is not None, [str(e) for e in comp.errors()]
 try:
     QTest.qWait(200)
-    assert window.validSize() and window.officialArtwork()
+    assert window.validSize(36) and window.officialArtwork()
     assert window.handAt(1, 61.5) and window.handAt(2, 18.0) and window.handAt(3, 0.0)
     window.setProperty("offsetMs", 17000)
     QTest.qWait(150)
     assert window.handAt(1, 61.6416666667)
     assert window.handAt(2, 19.7) and window.handAt(3, 102.0)
+    window.setProperty("tileWidth", 29)
+    QTest.qWait(100)
+    assert window.validSize(25) and window.handAt(3, 102.0)
     window.setProperty("category", "MOUSE")
     QTest.qWait(100)
     assert window.unloaded()

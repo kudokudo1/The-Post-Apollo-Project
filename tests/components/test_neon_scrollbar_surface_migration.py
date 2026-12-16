@@ -140,6 +140,32 @@ SPECIALIZED_SCROLL_TRACKS = {
     # alarm list and tone library list (0f3cdea88); both stay covered.
     "widgets/AlarmManagerPane.qml": 1,
 }
+def reviewed_fixed_clips(rel, content):
+    # CPU++ KILL uses one Flickable as a fixed glow gutter, not a track:
+    # no interaction and no extra extent in either axis. Only this named
+    # viewport qualifies. A future edit that makes it scroll fails this proof
+    # and must make an explicit decision about its own scrollbar.
+    if rel != "widgets/cpuplus/CpuPlusKillWorkspace.qml":
+        return 0
+    instrument = re.findall(
+        r"\bFlickable\s*\{\s*id: actuatorScroll\s+([^{}]*?)(?=\bColumn\s*\{)",
+        content,
+    )
+    assert len(instrument) == 1
+    for expression in (
+        'objectName: "cpuPlusKillInstrumentViewport"',
+        "clip: true",
+        "contentWidth: width",
+        "contentHeight: height",
+        "interactive: false",
+    ):
+        assert re.search(r"(?m)^\s*" + re.escape(expression) + r"\s*$", instrument[0]), (
+            "CPU++ Kill instrument is no longer provably fixed; review its scrollbar",
+            expression,
+        )
+    return 1
+
+
 all_scroll_targets = 0
 all_neon_bars = 0
 deficits = []
@@ -150,6 +176,7 @@ for path in sorted((ROOT / "widgets").rglob("*.qml")):
     # Count BOTH, so a composite pane cannot silently disappear from census.
     wrappers = len(re.findall(r"\bNeonScrollPaneV2\s*\{", content))
     targets = len(re.findall(r"\b(?:Flickable|ListView|GridView)\s*\{", content)) + wrappers
+    targets -= reviewed_fixed_clips(rel, content)
     bars = len(re.findall(r"\bNeonScrollBar\s*\{", content)) + wrappers
     exceptions = SPECIALIZED_SCROLL_TRACKS.get(rel, 0)
     if targets > bars + exceptions:

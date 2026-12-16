@@ -1311,6 +1311,7 @@ PanelWindow {
 
             TasksW {
                 id: tasksWindow
+                knowledgeReferenceOpener: function(value) { return projectorWindow.openKnowledgeReference(value); }
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: tasksWindow
@@ -1421,6 +1422,7 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
+            knowledgeReferenceOpener: function(value) { return projectorWindow.openKnowledgeReference(value); }
             TesseractBackend.SpatialWidgetRegistration {
                 registry: sharedWidgetRegistry
                 owner: apolloHubWindow

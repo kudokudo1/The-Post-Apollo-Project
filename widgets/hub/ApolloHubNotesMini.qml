@@ -91,6 +91,7 @@ Item {
             return index%2 ? '<font color="'+Colors.white+'">'+safe+'</font>' : safe;
         }).join("");
     }
+    property var knowledgeReferenceOpener: null
     property var notesStore: null
     property var notesSnapshot: null
     property bool editorOpen: false
@@ -1520,6 +1521,7 @@ Item {
                         width: parent.width
                         height: implicitHeight
                         sourceBody: bodyInput.text
+                        openSource: notesMini.knowledgeReferenceOpener
                     }
                     Loader {
                         anchors.top: referencePanel.bottom

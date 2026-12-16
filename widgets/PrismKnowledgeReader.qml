@@ -58,6 +58,22 @@ Item {
     property bool rawSource: false
     property bool outlineOpen: false
     property bool referenceOpen: false
+    property string pendingRouteReference: ""
+    function acceptReference(value) {
+        const ref=Reference.decode(value);
+        if(!visible || busy || !ref || ref.id.startsWith("Meta-Apollo-Logos-Syntagma/")!==rules) return false;
+        rememberPosition(); ++readingEpoch;
+        assetsOpen=false; assets=[]; clearAsset();
+        outlineOpen=false; searchOpen=false; referenceOpen=true;
+        body=""; selectedId=""; revision=""; referenceLine=0; rawSource=false;
+        integrity="NOT CHECKED"; pendingSearchLine=0;
+        referenceField.text=value;
+        referenceStatus="VERIFYING INDEX";
+        pendingRouteReference=value;
+        start("list",{});
+        if(!requestId) { pendingRouteReference=""; referenceStatus="INDEX REQUEST REFUSED // RETRY"; return false; }
+        return true;
+    }
     property int referenceLine: 0
     property string referenceStatus: "PASTE REFERENCE // OPEN"
     readonly property string currentReference: selectedId && integrity === "VERIFIED BY SNAPSHOT READER" && !busy
@@ -275,6 +291,7 @@ Item {
         errorOutput = String(receipt.error || "").slice(0, 4096);
         if (!visible) { lastResult = "DISCARDED"; return; }
         if (receipt.status !== "READY") {
+            if(op==="list" && pendingRouteReference) { pendingRouteReference=""; referenceStatus="INDEX FAILED // RETRY"; }
             if (op === "asset" || op === "assets") clearAsset();
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
             if (referenceOpen && op === "read") referenceStatus = "REFERENCE READ FAILED // VERIFY SNAPSHOT";
@@ -308,6 +325,12 @@ Item {
                 status = "SELECT A DOCUMENT";
                 lastResult = "INDEX READY";
             } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; }
+            if(pendingRouteReference) {
+                const value=pendingRouteReference;
+                pendingRouteReference="";
+                if(lastResult==="INDEX READY" && visible && referenceOpen && referenceField.text===value) openReference();
+                else referenceStatus="INDEX INVALID // RETRY";
+            }
         } else if (op === "search") {
             try {
                 const reply = receipt.data.search;
@@ -351,6 +374,7 @@ Item {
             body = "";
             rawSource = false;
             outlineOpen = false;
+            pendingRouteReference="";
             referenceOpen = false; referenceLine = 0; referenceField.text = "";
             searchOpen = false; searchResults = []; requestedQuery = ""; pendingSearchLine = 0;
             searchField.text = ""; searchStatus = "ENTER QUERY // SEARCH";

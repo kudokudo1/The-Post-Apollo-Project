@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/prism/PrismIndex.js" as PrismIndex
+import "../services/knowledge/SourceReference.js" as Reference
 import "../components"
 import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 
@@ -39,6 +40,18 @@ PanelWindow {
         { id: "prism", label: "PRISM" },
         { id: "soul", label: "SOUL" }
     ]
+    function openKnowledgeReference(value) {
+        const ref=Reference.decode(value);
+        if(!ref || prismHelpContent.knowledgeBusy) return false;
+        startupVisibilityTouched=true;
+        const rules=ref.id.startsWith("Meta-Apollo-Logos-Syntagma/");
+        indexOpen=false;
+        helpPage=rules?"prism":"soul";
+        if(rules) prismHelpPage="syntagma";
+        else soulSubPage="creator";
+        menuOpen=true;
+        return prismHelpContent.openKnowledgeReference(value,rules);
+    }
     function selectHelpPage(page) {
         if (page !== "overview" && page !== "hologram" && page !== "light" && page !== "prism" && page !== "soul") return;
         helpPage = page;

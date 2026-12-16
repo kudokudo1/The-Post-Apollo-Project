@@ -31,6 +31,7 @@ SectionFrame {
     signal socialPlatformRequested(int index)
     property var todoStore: null
     property var todoSnapshot: null
+    property var knowledgeReferenceOpener: null
     property var notesStore: null
     property var notesSnapshot: null
     property var calendarSnapshot: null
@@ -623,6 +624,7 @@ SectionFrame {
         id: notesMini
         loadNotebookWhenVisible: true
         visible: tile.moduleId === "notes"
+        knowledgeReferenceOpener: tile.knowledgeReferenceOpener
         notesStore: tile.notesStore
         notesSnapshot: tile.notesSnapshot
         onTextFocusChanged: function(focused) {

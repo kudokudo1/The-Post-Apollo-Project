@@ -8,6 +8,12 @@ Item {
     id: help
     property string page: "syntagma"
     property bool soulLibraryOpen: false
+    readonly property bool knowledgeBusy: rulesLibrary.busy || soulLibrary.busy
+    function openKnowledgeReference(value,rules) {
+        if(knowledgeBusy || page!==(rules?"syntagma":"soul")) return false;
+        if(!rules) soulLibraryOpen=true;
+        return (rules?rulesLibrary:soulLibrary).acceptReference(value);
+    }
     onPageChanged: soulLibraryOpen = false
     function closeDescendant() {
         if (page === "soul" && soulLibraryOpen) {
@@ -60,6 +66,7 @@ Item {
     }
 
     PrismKnowledgeReader {
+        id: rulesLibrary
         anchors.fill: parent
         anchors.margins: 14
         rules: true
@@ -75,6 +82,7 @@ Item {
     }
 
     PrismKnowledgeReader {
+        id: soulLibrary
         anchors.fill: parent
         anchors.margins: 14
         visible: help.page === "soul" && help.soulLibraryOpen

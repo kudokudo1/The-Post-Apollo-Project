@@ -559,18 +559,15 @@ PanelWindow {
         }
     }
 
-    // Reuse the top bar's preferred output directly. PanelWindow.screen is
-    // also the currently assigned screen, which can reflect a compositor
-    // default before the named output has finished appearing.
-    readonly property var preferredShellOutput:
-        Quickshell.screens.find(s => s.name === "DP-5") ?? null
+    ShellDisplaySettings { id: shellDisplayPreferences }
+    readonly property var preferredShellOutput: shellDisplayPreferences.effectiveOutput
     screen: preferredShellOutput
 
-    // Trust the mapped top bar, not a proposed output alone. The compositor
-    // can briefly report a default before the top bar reaches its target.
+    // A secondary output seen during enumeration is not a decision. Wait
+    // for the top bar to actually map on the same resolved primary output.
     readonly property var bottomDockOutput:
-        backingWindowVisible && screen && (!preferredShellOutput || screen === preferredShellOutput)
-        ? screen : null
+        backingWindowVisible && preferredShellOutput && screen === preferredShellOutput
+        ? preferredShellOutput : null
 
     // Target assignment and first mapping are separate steps. Showing the
     // lower surface in the same binding turn as screen selection can map
@@ -1536,6 +1533,7 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                shellDisplaySettings: shellDisplayPreferences
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: cpuPlusWindow
@@ -1543,7 +1541,7 @@ PanelWindow {
                     displayName: "CPU++"
                 }
 
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.screen
                 notificationsReference: notificationsHubWindow
 
                 // CPU++ borrows AppControl's display/action helpers; the

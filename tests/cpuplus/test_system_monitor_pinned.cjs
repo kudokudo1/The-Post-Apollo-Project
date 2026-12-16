@@ -36,7 +36,7 @@ assert.match(term, /gate.pending === receipt && gate.cancel\(\)/);
 assert.doesNotMatch(term, /execDetached|sendSignal|identitySignalCommand/);
 assert.match(adapter, /appControlWindow.beginSystemContributorTermReview\(entry\)/);
 assert.match(adapter, /appControlWindow.confirmSystemContributorTerm\(receipt\)/);
-assert.match(view, /onPsuActiveChanged: if \(!psuActive\) closeContributorReview\(\)/);
+assert.match(view, /onPsuActiveChanged: if \(!psuActive\) \{\s*closeContributorReview\(\);\s*memoryWindowPicker\.close\(\);\s*\}/);
 assert.match(view, /objectName: "systemContributorTermConfirm"[\s\S]*?onTriggered:[\s\S]*?controller.confirmSystemContributorTerm/);
 
 // Execute the production AppControl entrypoints twice against one test gate;

@@ -7,6 +7,10 @@ import Quickshell.Wayland
 import Qt5Compat.GraphicalEffects
 
 PanelWindow {
+    id: powerWindow
+    property Item dockHost: null
+    readonly property alias dockButtonItem: powerButton
+    visible: !dockHost || menuOpen || confirmShutdown || confirmReboot
     property bool menuOpen: false
     property bool confirmShutdown: false
     property bool confirmReboot: false
@@ -73,7 +77,7 @@ PanelWindow {
 
     mask: Region {
         Region {
-            item: powerButton
+            item: powerWindow.dockHost ? null : powerButton
         }
 
         Region {
@@ -86,6 +90,8 @@ PanelWindow {
 
     Item {
         id: powerArea
+        parent: powerWindow.dockHost ?? powerWindow.contentItem
+        anchors.rightMargin: powerWindow.dockHost ? 10 : 0
 
         width: 220
         height: 290

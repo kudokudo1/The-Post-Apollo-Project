@@ -31,15 +31,15 @@ def section(source, before, after):
 class TrashBottomLeftLauncherTests(unittest.TestCase):
     def test_shell_mounts_one_bottom_left_trash_and_preserves_power(self):
         self.assertEqual(SHELL.count("    Trash {"), 1)
-        self.assertEqual(SHELL.count("    Power {}"), 1)
-        self.assertLess(SHELL.index("    Trash {"), SHELL.index("    Power {}"))
+        self.assertEqual(SHELL.count("    Power {"), 1)
+        self.assertLess(SHELL.index("    Trash {"), SHELL.index("    Power {"))
         self.assertIn("id: trashWindow", SHELL)
         self.assertIn("cameraCleanupQueueCount: cameraWindow.batchPaths.length", SHELL)
         self.assertIn("cameraCleanupBusy: cameraWindow.busy", SHELL)
         self.assertIn("cameraCleanupController: cameraWindow", SHELL)
         self.assertNotIn("onCleanupRequested: function(technique)", SHELL)
-        # The unique tray lives in a separate bottom-center PanelWindow,
-        # not inside the pre-2133 left dock row.
+        # The tray and the existing Trash/Power launchers share one panel.
+        self.assertEqual(SHELL.count("dockHost: bottomCenterTrayWindow.contentItem"), 3)
         self.assertIn("id: bottomCenteredTray", SHELL)
         self.assertEqual(SHELL.count("        Tray {"), 1)
         self.assertIn("id: leftModules", SHELL)
@@ -521,7 +521,7 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn("focusable: menuOpen", TRASH)
         self.assertNotIn("trashMenu.forceActiveFocus()", TRASH)
         self.assertIn("mask: Region {", TRASH)
-        self.assertIn("item: trashButton", TRASH)
+        self.assertIn("item: trashLauncher.dockHost ? null : trashButton", TRASH)
         self.assertIn("width: trashMenu.visible ? trashMenu.width : 0", TRASH)
         self.assertIn("height: trashMenu.visible ? trashMenu.height : 0", TRASH)
         self.assertIn("event.key === Qt.Key_Escape", TRASH)

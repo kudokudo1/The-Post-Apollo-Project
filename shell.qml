@@ -1785,16 +1785,18 @@ PanelWindow {
         }
     }
 
-    // ===== BOTTOM-CENTER SYSTEM TRAY =============================
+    // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================
     // Center on the entire DP-5 output (the screenshot also includes a
     // DIFFERENT right-hand output). Never center relative to the top bar's
     // side margins or to the count of currently registered tray icons.
     // Use TOP, not OVERLAY: Sway draws the top layer above ordinary windows
     // but below true fullscreen windows; Post-Apollo full-window overlays
     // also stack above it. The empty state is a visible 92px Gohu plaque.
-    // Only that plaque and its items capture pointer input.
+    // One output and one surface for both dock areas. Only the tray plaque
+    // and the Shelf button capture pointer input; the gap remains click-through.
     PanelWindow {
         id: bottomCenterTrayWindow
+        objectName: "postApolloBottomDockPanel"
         screen: shellRoot.bottomDockOutput
 
         anchors {
@@ -1856,6 +1858,31 @@ PanelWindow {
             visible: !bottomCenterTrayWindow.fullscreenWidgetActive
         }
 
+        TomographDock {
+            id: tomographDock
+            x: 73
+            menuOpen: tomographWindow.menuOpen
+            onToggleRequested: tomographWindow.toggle()
+        }
+
+        ProjectorDock {
+            id: projectorDock
+            x: 131
+            menuOpen: projectorWindow.menuOpen
+            onToggleRequested: projectorWindow.toggle()
+        }
+
+        // Preserve the previous 73 px panel inset plus the 10 px face inset.
+        ShelfDock {
+            id: shelfDock
+            anchors.right: parent.right
+            anchors.rightMargin: 83
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 10
+            menuOpen: shelfWindow.menuOpen
+            onToggleRequested: shelfWindow.toggle()
+        }
+
         mask: Region {
             x: bottomCenteredTray.x
             y: bottomCenteredTray.y
@@ -1863,6 +1890,19 @@ PanelWindow {
                    ? 0 : bottomCenteredTray.width
             height: bottomCenterTrayWindow.fullscreenWidgetActive
                     ? 0 : bottomCenteredTray.height
+            // Combine just the button bounds, never the transparent row.
+            Region { item: trashWindow.dockButtonItem }
+            Region { item: tomographDock.buttonItem }
+            Region { item: projectorDock.buttonItem }
+            Region { item: hyperVoiceReader.dockButtonItem }
+            Region { item: shelfDock }
+            Region {
+                // Power's area, rather than its child button, moves on resize.
+                x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x
+                y: powerDockOwner.dockButtonItem.parent.y + powerDockOwner.dockButtonItem.y
+                width: powerDockOwner.dockButtonItem.width
+                height: powerDockOwner.dockButtonItem.height
+            }
         }
     }
 
@@ -1871,6 +1911,8 @@ PanelWindow {
     // the bottom-right. Both are independent masked PanelWindows.
     Trash {
         id: trashWindow
+        dockHost: bottomCenterTrayWindow.contentItem
+        screen: shellRoot.bottomDockOutput
         // Trash owns the visible Cleanup page. Camera remains sole owner of
         // the gallery, shared queue and validated file operations, with no
         // redirect, duplicate panel or duplicate deletion engine.
@@ -1879,11 +1921,6 @@ PanelWindow {
         cameraCleanupBusy: cameraWindow.busy
     }
 
-    TomographDock {
-        id: tomographDock
-        menuOpen: tomographWindow.menuOpen
-        onToggleRequested: tomographWindow.toggle()
-    }
     TomographW {
         id: tomographWindow
         geometryStore: widgetGeometryStore
@@ -1939,14 +1976,6 @@ PanelWindow {
         memoryWaiting: MemoryOperation.waiting
     }
 
-    // Projector remains a normal 50px bottom-left dock. Its open state is owned
-    // by one always-mapped, pointer-masked widget, like TASKS.
-    ProjectorDock {
-        id: projectorDock
-        menuOpen: projectorWindow.menuOpen
-        onToggleRequested: projectorWindow.toggle()
-    }
-
     // One writer for the geometry preferences of all opted-in widgets.
     TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
     TesseractBackend.SwayOutputObserver { id: swayOutputObserver }
@@ -1979,6 +2008,8 @@ PanelWindow {
     // Independent masked reader; preserve Power at the far-right corner.
     HyperVoice {
         id: hyperVoiceReader
+        dockHost: bottomCenterTrayWindow.contentItem
+        screen: shellRoot.bottomDockOutput
         dockRightMargin: 131 // Shift left one 50px face + 8px utility gap.
         // Operator-selected primary Cherry interface; EXIT PREVIEW retains legacy.
         heldCompactPreview: true
@@ -1989,14 +2020,7 @@ PanelWindow {
         microphoneHost: hospitalWindow.cherryMicrophoneBroker
     }
 
-    // Shelf uses Cherry's former slot; Power retains its independent anchor.
-    ShelfDock {
-        id: shelfDock
-        screen: shellRoot.bottomDockOutput
-        visible: shellRoot.bottomDockOutput !== null
-        menuOpen: shelfWindow.menuOpen
-        onToggleRequested: shelfWindow.toggle()
-    }
+    // The file window is independent of the shared tray/Shelf launch panel.
     ShelfW {
         id: shelfWindow
         screen: shellRoot.bottomDockOutput
@@ -2005,5 +2029,9 @@ PanelWindow {
 
     // ===== POWER ================================================
 
-    Power {}
+    Power {
+        id: powerDockOwner
+        dockHost: bottomCenterTrayWindow.contentItem
+        screen: shellRoot.bottomDockOutput
+    }
 }

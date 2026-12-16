@@ -18,7 +18,8 @@ const policy=vm.createContext({});
 vm.runInContext(sizing.replace(/^\s*\.pragma library\s*/,""),policy);
 
 test("Projector dock binds its open state to one real widget, not a cosmetic preview",()=>{
-    assert.match(dock,/PanelWindow\s*\{/);
+    assert.match(dock,/^Item\s*\{/m);
+    assert.doesNotMatch(dock,/PanelWindow\s*\{/);
     assert.match(dock,/ProjectorButton\s*\{/);
     assert.match(dock,/objectName: "postApolloProjectorButton"/);
     assert.match(dock,/selected: projectorDock\.menuOpen/);
@@ -41,17 +42,17 @@ test("Trash, Tomograph and Projector retain eight-pixel gaps and masked dock inp
     for(const expected of [/^\s*x: 15\s*$/m,/^\s*y: trashArea\.height - 60\s*$/m,/^\s*width: 50\s*$/m,/^\s*height: 50\s*$/m])
         assert.match(trashFace,expected);
     assert.match(trash,/DockButton\s*\{\s*id: trashButton/);
-    assert.match(trash,/item: trashButton/);
-    assert.match(tomograph,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 73/);
+    assert.match(trash,/item: trashLauncher\.dockHost \? null : trashButton/);
+    assert.match(shell,/TomographDock\s*\{\s*id: tomographDock\s*x: 73/);
     assert.match(tomograph,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
-    assert.match(tomograph,/mask: Region\s*\{\s*item: tomographButton/);
-    assert.match(dock,/margins\s*\{\s*top: 0\s*bottom: 10\s*left: 131/);
-    assert.match(dock,/implicitWidth: 70\s+implicitHeight: 70/);
+    assert.match(shell,/Region \{ item: tomographDock\.buttonItem \}/);
+    assert.match(shell,/ProjectorDock\s*\{\s*id: projectorDock\s*x: 131/);
+    assert.match(dock,/width: 70\s+height: 70/);
     assert.match(dock,/x: 10\s+y: 10\s+width: 50\s+height: 50/);
     assert.equal((73+10)-(10+15+50),8);
     assert.equal((131+10)-(73+10+50),8);
     assert.equal(10+(70-(10+50)),20);
-    assert.match(dock,/mask: Region\s*\{\s*item: projectorButton/);
+    assert.match(shell,/Region \{ item: projectorDock\.buttonItem \}/);
     assert.match(panel,/visible: true/);
     assert.match(panel,/mask: Region\s*\{/);
     assert.match(panel,/width: root\.menuOpen \? root\.frameWidth : 0/);

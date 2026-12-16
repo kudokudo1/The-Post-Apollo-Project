@@ -13,6 +13,8 @@ Scope {
     id: root
     readonly property alias legacyDraftEditor: scroll.editor
     property alias screen: dockWindow.screen
+    property Item dockHost: null
+    readonly property alias dockButtonItem: cherryButton
     // Host-controlled spacing keeps the standalone Cherry default intact.
     property int dockRightMargin: 73
     property bool menuOpen: false
@@ -727,6 +729,7 @@ Scope {
     PanelWindow {
         id: dockWindow
         objectName: "hyperVoiceWindow"
+        visible: !root.dockHost
         anchors { bottom: true; right: true }
         margins { bottom: 10; right: root.dockRightMargin }
         implicitWidth: 70
@@ -738,6 +741,7 @@ Scope {
 
         DockButton {
             id: cherryButton
+            parent: root.dockHost ?? dockWindow.contentItem
             // Semantic border // Cherry // Hyper Voice: pink (magenta token; no pink token exists)
             borderEnabled: true
             normalBorderColor: Colors.white
@@ -745,7 +749,7 @@ Scope {
             width: 50
             height: 50
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: root.dockHost ? root.dockRightMargin + 10 : 10
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
             radius: 0

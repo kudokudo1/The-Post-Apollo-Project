@@ -405,3 +405,13 @@ test("Notes recognizes bounded standalone knowledge locators without resolving o
  assert.doesNotMatch(panel,/Process\s*\{|Timer\s*\{|KnowledgeExecution|openUrlExternally|saveNote/);
  assert.match(read("widgets/hub/ApolloHubNotesMini.qml"),/NoteKnowledgeReferences \{/);
 });
+
+test("Notes navigation is explicit, scope-bound and owner-routed",()=>{
+ const panel=read("widgets/hub/NoteKnowledgeReferences.qml"), shell=read("shell.qml"),reader=read("widgets/PrismKnowledgeReader.qml");
+ assert.match(panel,/label: "OPEN SOURCE"/);assert.match(panel,/root.openSource\(root.selected.value\)/);
+ assert.equal((shell.match(/return projectorWindow.openKnowledgeReference\(value\)/g)||[]).length,2);
+ assert.match(reader,/function acceptReference\(value\)/);assert.match(reader,/pendingRouteReference=value;\s*start\("list",\{\}\)/);
+ assert.match(reader,/referenceField.text===value\) openReference\(\)/);
+ assert.match(reader,/Reference.resolve\(referenceField.text.trim\(\), documents\)/);
+ assert.doesNotMatch(panel,/openUrlExternally|KnowledgeExecution|Process\s*\{/);
+});

@@ -25,10 +25,20 @@ Window {
         onReloadRequested: harness.reloadRequests += 1
     }
 
+    function sampledGlow(button) {
+        // Find the actual glow plane, not the position of a sibling. Molded
+        // key and interior glow children can change the component's order.
+        for (const child of button.contentItem.parent.children) {
+            if (child.objectName === "buttonSampledArtworkGlow")
+                return child;
+        }
+        return null;
+    }
+
     readonly property var glyph: button.contentItem.children[0]
-    readonly property var glow: button.contentItem.parent.children[1]
+    readonly property var glow: sampledGlow(button)
     readonly property bool sourceAligned:
-        glow.labelIsLocalSource && glow.sourceAttached
+        !!glow && glow.labelIsLocalSource && glow.sourceAttached
         && Math.abs(glow.x - (button.contentItem.x + glyph.x)) < 0.1
         && Math.abs(glow.y - (button.contentItem.y + glyph.y)) < 0.1
         && Math.abs(glow.width - glyph.width) < 0.1

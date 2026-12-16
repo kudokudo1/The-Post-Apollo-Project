@@ -57,7 +57,7 @@ PanelWindow {
             ink: panel.managedHeadingColor
             recess: panel.shelfMaterial.recess
             highlight: panel.shelfMaterial.highlight
-            pixelSize: 17
+            pixelSize: 16
             luminousCut: true
         }
         managedHeaderPlasticMaterial: shelfMaterial

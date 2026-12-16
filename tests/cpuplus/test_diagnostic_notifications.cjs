@@ -64,7 +64,9 @@ assert.match(shell,/function onCaptureFinished\(job, reportId\)[\s\S]*?Notificat
 assert.match(shell,/if \(!CpuPlusDiagnostics\.selectExactReport\(route.reportKind, route.reportId, false\)\) return false;/);
 assert.match(popup,/function exactActiveDiagnostic\(\)[\s\S]*?NotificationsService\.activeNotifications[\s\S]*?CpuPlusDiagnostics\.reportFor\(ref.kind, ref.id\)/);
 assert.match(popup,/diagnosticClipboard\.text = exact.report.text;[\s\S]*?diagnosticClipboard\.copy\(\);[\s\S]*?diagnosticClipboard\.text = "";/);
-assert.match(popup,/identifier === "open-diag"[\s\S]*?confirmOpenIntent\("destination"\)/);
+// OPEN DIAG is an explicit single-click popup action, still gated by the
+// exact-report check above and the popup's event/action duplicate guard.
+assert.match(popup,/identifier === "open-diag"\s*&& notificationCard\.allowPopupButtonOpen\(\s*"destination", nativeActionButton\.explicitOpen\)\)\s*\{\s*NotificationsService\.requestApolloDestination\(notificationCard\.notificationId\);/);
 assert.match(owner,/captureFinished\(kind, captureId\)/);
 assert.match(owner,/owner.publishResult\("NOT VERIFIED", "RUNNER UNAVAILABLE/);
 assert.equal((owner.match(/captureFinished\(kind, captureId\)/g)||[]).length,1);

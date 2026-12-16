@@ -38,6 +38,7 @@ Window {
     property int offsetMs: 0
     property int tileWidth: 55
     property bool widgetOpen: true
+    property bool timeSelected: false
     property string category: "TIME"
     QtObject {
         id: clockDock
@@ -55,6 +56,7 @@ Window {
         id: subModeButton
         width: tileWidth; height: 38
         readonly property var modelData: ({key: category})
+        readonly property bool isSelected: timeSelected
         Item {
             width: Math.max(0, Math.min(36, subModeButton.width - 4)); height: 38
             TIME_TILE
@@ -67,13 +69,13 @@ Window {
         return !!artwork && artwork.status === Image.Ready
             && Math.abs(artwork.transform[0].angle - expected) < 0.0001;
     }
-    function officialArtwork() {
+    function officialArtwork(selected) {
         const expected = ["face","hour","minute","second","hub"];
         const children = timeClockIcon.item.children;
         if (children.length !== expected.length) return false;
         return expected.every(function(name, idx) {
             return children[idx].status === Image.Ready
-                && String(children[idx].source).endsWith("/clock-s14-" + name + ".svg");
+                && String(children[idx].source).endsWith("/clock-s14-" + name + (selected ? "-open.svg" : ".svg"));
         });
     }
 }
@@ -84,15 +86,21 @@ window = comp.create()
 assert window is not None, [str(e) for e in comp.errors()]
 try:
     QTest.qWait(200)
-    assert window.validSize(36) and window.officialArtwork()
+    assert window.validSize(36) and window.officialArtwork(False)
     assert window.handAt(1, 61.5) and window.handAt(2, 18.0) and window.handAt(3, 0.0)
+    window.setProperty("timeSelected", True)
+    QTest.qWait(150)
+    assert window.validSize(36) and window.officialArtwork(True)
     window.setProperty("offsetMs", 17000)
     QTest.qWait(150)
     assert window.handAt(1, 61.6416666667)
     assert window.handAt(2, 19.7) and window.handAt(3, 102.0)
     window.setProperty("tileWidth", 29)
     QTest.qWait(100)
-    assert window.validSize(25) and window.handAt(3, 102.0)
+    assert window.validSize(25) and window.officialArtwork(True) and window.handAt(3, 102.0)
+    window.setProperty("timeSelected", False)
+    QTest.qWait(150)
+    assert window.validSize(25) and window.officialArtwork(False) and window.handAt(3, 102.0)
     window.setProperty("category", "MOUSE")
     QTest.qWait(100)
     assert window.unloaded()

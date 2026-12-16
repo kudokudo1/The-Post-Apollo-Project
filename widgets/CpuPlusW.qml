@@ -2456,6 +2456,7 @@ PanelWindow {
                                     height: width
                                     sourceComponent: DockAnalogClockFace {
                                         angles: cpuPlusWindow.dockClockAngles
+                                        open: subModeButton.isSelected
                                     }
                                 }
 

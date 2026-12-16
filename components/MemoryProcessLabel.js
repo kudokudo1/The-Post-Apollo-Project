@@ -174,3 +174,26 @@ function windowCandidates(entry, graph, windows, now) {
     }
     return candidates.filter(win => !dupe.has(win.id));
 }
+
+function escapedInk(value) {
+    return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function inkSpan(value, ink) {
+    return '<font color="' + ink + '">' + escapedInk(value) + '</font>';
+}
+function measurementInk(value, magenta) {
+    const tokens = /(\d+|[.,](?=\d)|\/+|%|\b(?:[KMGTPE]i?B|B|RSS)\b)/g;
+    return String(value ?? "").split(tokens).map((part, i) => {
+        if (i % 2 === 0) return escapedInk(part);
+        return inkSpan(part, /^\d+$|^RSS$/.test(part) ? magenta : "#ffffff");
+    }).join("");
+}
+function processInk(value, magenta) {
+    const raw = String(value ?? "");
+    const ending = /(?:^| \/\/ )(PID) (\d+|\?)$/.exec(raw);
+    const slashes = s => escapedInk(s).replace(/\/+/g, run => inkSpan(run, "#ffffff"));
+    if (!ending) return slashes(raw);
+    const pidStart = ending.index + ending[0].indexOf("PID");
+    return slashes(raw.slice(0,pidStart)) + inkSpan("PID",magenta)
+        + " " + inkSpan(ending[2],"#ffffff");
+}

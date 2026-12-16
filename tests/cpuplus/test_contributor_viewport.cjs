@@ -30,7 +30,7 @@ test("row geometry, source order, note and action remain intact",()=>{
     assert.match(list,/!!contributorRow.modelData.killable\s*&& Number\.isSafeInteger\(contributorRow.modelData.pid\)\s*&& contributorRow.modelData.pid > 1/);
     assert.match(list,/systemMonitorBody.beginContributorReview\(\s*contributorRow.modelData\s*\)/);
     assert.match(list,/text: contributorRow.modelData.startTicks > 0 \? "TERM" : "NO ID"/);
-    assert.match(list,/text: "⚙"/);
+    assert.match(list,/text: systemMonitorBody\.pinnedMemoryInk \? "✦" : "⚙"/);
     assert.match(list,/NO PER-PROCESS ATTRIBUTION AVAILABLE/);
     assert.match(list,/visible: contributorScroll.count === 0/);
     assert.doesNotMatch(list,/\.slice\(|\.sort\(|\.filter\(/);
@@ -165,4 +165,14 @@ test("Go To requires exact current PID/birth/comm and unique numeric window IDs"
     assert.deepEqual(ids([{...row,comm:"ChatGPT"}],[owned]),[]);
     assert.deepEqual(ids([row,row],[owned]),[]);
     assert.deepEqual(ids([row],[owned],12101),[]);
+});
+test("Memory typography keeps numeric ink, white suffixes and safe PID markup",()=>{
+    const m="#abcabc", w='#ffffff';
+    const tag=(s,c)=>'<font color="'+c+'">'+s+'</font>';
+    assert.equal(label.measurementInk("12.5 MiB RSS / 1.2%",m),
+        tag("12",m)+tag(".",w)+tag("5",m)+" "+tag("MiB",w)+" "+tag("RSS",m)+" "+tag("/",w)+" "+
+        tag("1",m)+tag(".",w)+tag("2",m)+tag("%",w));
+    assert.equal(label.processInk("<name> // PID 938",m),
+        "&lt;name&gt; "+tag("//",w)+" "+tag("PID",m)+" "+tag("938",w));
+    assert.equal(label.processInk("ChatGPT // GPU",m), "ChatGPT "+tag("//",w)+" GPU");
 });

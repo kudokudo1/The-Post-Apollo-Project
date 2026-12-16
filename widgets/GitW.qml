@@ -2461,6 +2461,8 @@ PanelWindow {
 
     // Give the opening chassis a render opportunity before passive page work.
     property bool openContentReady: false
+    property bool controlMapShown: false
+    readonly property bool controlMapDemand: controlPageDemand && controlMapShown
     FrameAnimation {
         id: gitOpeningFrames
         property bool sawFirstTick: false
@@ -2486,6 +2488,7 @@ PanelWindow {
         if (!root.menuOpen) {
             gitOpeningFrames.sawFirstTick = false;
             root.openContentReady = false;
+            root.controlMapShown = false;
             pullsPrewarmTimer.stop();
             root.dialVariantsPreviewOpen = false;
             if (root.dialFxDemoRunning)
@@ -5690,15 +5693,26 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
+                        ActionButton {
+                            width: parent.width
+                            height: 32
+                            label: root.controlMapShown ? "HIDE BRANCH MAP" : "SHOW BRANCH MAP"
+                            selected: root.controlMapShown
+                            accentColor: Colors.orange
+                            acceptedButtons: Qt.LeftButton
+                            keyboardActivationSignal: "leftClicked"
+                            onLeftClicked: if (root.controlPageDemand) root.controlMapShown = !root.controlMapShown
+                        }
+
                         Loader {
                             id: controlMapLoader
                             width: parent.width
-                            height: gitControlCamera.branchMapHeight
+                            height: visible ? gitControlCamera.branchMapHeight : 0
                             active: false
                             asynchronous: true
-                            visible: status === Loader.Ready
+                            visible: requested && status === Loader.Ready
 
-                            readonly property bool requested: root.controlPageDemand
+                            readonly property bool requested: root.controlMapDemand
                             readonly property var topologyBackend: gitService
                             readonly property var custodyBackend:
                                 root.gitMapCustodyEnabled ? sharedMapCustody : null
@@ -5716,7 +5730,7 @@ PanelWindow {
                                 custodyController: controlMapLoader.custodyBackend
                                 repoRoot: controlMapLoader.topologyBackend.repoIsLocal
                                     ? controlMapLoader.topologyBackend.repoPath : ""
-                                operatorActive: root.controlPageDemand
+                                operatorActive: controlMapLoader.requested
 
                                 topologyService: controlMapLoader.topologyBackend
                                 titleText: "REPOSITORY BRANCH MAP"

@@ -6,14 +6,14 @@ a=s.index("id: controlMapLoader")
 b=s.index("// ===== SYNC CONTROLS",a)
 v=s[a:b]
 for needle in (
-    "active: false", "asynchronous: true", "visible: status === Loader.Ready",
-    "readonly property bool requested: root.controlPageDemand",
+    "active: false", "asynchronous: true", "visible: requested && status === Loader.Ready",
+    "readonly property bool requested: root.controlMapDemand",
     "if (requested && !active)", "active = true;",
     "onRequestedChanged: requestConstruction()",
     "Component.onCompleted: requestConstruction()",
     "sourceComponent: FullHistoryMap.GitMapControlHost {",
-    "height: gitControlCamera.branchMapHeight",
-    "operatorActive: root.controlPageDemand",
+    "height: visible ? gitControlCamera.branchMapHeight : 0",
+    "operatorActive: controlMapLoader.requested",
     "topologyService: controlMapLoader.topologyBackend",
     "custodyController: controlMapLoader.custodyBackend",
     "selectedSha: root.selectedGitCommitSha",

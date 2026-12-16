@@ -5,7 +5,7 @@ source=(Path(__file__).resolve().parents[2]/"widgets/GitW.qml").read_text()
 a=source.index("id: localOutputText")
 b=source.index("\n                                }",a)
 text=source[a:b]
-assert "layer.enabled: false" in text
+assert "layer.enabled:" not in text
 assert "layer.effect:" not in text
 assert "gitService.actionOutput" in text
 assert "gitOutputPanel.normalGitOutput(" in text

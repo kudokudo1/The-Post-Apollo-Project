@@ -6211,7 +6211,6 @@ PanelWindow {
                                     // The text can span the entire Git output, not just
                                     // the clipped viewport. Never render it into a
                                     // content-sized offscreen shadow texture.
-                                    layer.enabled: false
                                 }
                             }
                             NeonScrollBar {

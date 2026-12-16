@@ -216,7 +216,8 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/onManagedCloseRequested: root.requestClose\(true\)/);
     assert.match(c,/if \(!panel.dismissMenus\(\)\) root.requestClose\(false\)/);
     assert.match(c,/anchors \{ bottom: true; right: true \}/);
-    assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
+    assert.match(c,/property int dockRightMargin: 73/);
+    assert.match(c,/margins \{ bottom: 10; right: root\.dockRightMargin \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
     // Reader controls now use the shared transport deck with exact captured
     // mount/run/text checks; preserve both legacy READ and actual STOP paths.
@@ -449,5 +450,25 @@ test("T3 horizontal allocation follows the trigger and stays within each immedia
         assert.equal(full.x+full.width,owner.x+owner.width);
         assert.ok(compact.width>=300);
         owner=compact;
+    }
+});
+
+test("managed Tesseracts expose every section, without granting unsupported actions", () => {
+    const m = file("components/TesseractMenu.qml"), c = file("components/WidgetChrome.qml");
+    assert.match(m, /property bool showUnsupportedOwnerControls: false/);
+    assert.match(c, /id: tesseract\s+showUnsupportedOwnerControls: true/);
+    assert.doesNotMatch(m, /child\.showUnsupportedOwnerControls/);
+    const actions = [
+        ["observationRequested", "observation"], ["positionRequested", "position"],
+        ["positionResetRequested", "position"], ["locksRequested", "lock"],
+        ["lifecycleRequested", "lifecycle"], ["geometrySaveRequested", "persistence"]
+    ];
+    for (const [signal, capability] of actions) {
+        for (const call of m.matchAll(new RegExp("root\\." + signal + "\\(", "g"))) {
+            const prefix = m.slice(0, call.index);
+            const availability = prefix.match(/available: ([^\n]+)(?:(?!available:)[\s\S])*$/);
+            assert.ok(availability?.[1].includes("root." + capability + "Supported"), signal);
+        }
+        assert.ok(m.includes("visible: root." + capability + "Supported || root.showUnsupportedOwnerControls"), capability);
     }
 });

@@ -396,6 +396,7 @@ Item {
         },
         TesseractMenu {
             id: tesseract
+            showUnsupportedOwnerControls: true
             open: root.tesseractOpen
             contextActive: root.contextActive
             widgetName: root.widgetName

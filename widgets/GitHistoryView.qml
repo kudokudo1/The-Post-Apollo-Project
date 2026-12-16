@@ -1401,16 +1401,26 @@ Item {
                             }
 
                             Repeater {
-                                model: root.displayedRows
+                                // Reuse a viewport-sized row pool. The logical
+                                // content extent and graph coordinates stay absolute.
+                                readonly property int firstRow: Math.max(0,
+                                    Math.min(root.displayedRows.length,
+                                        Math.floor(historyScroll1.contentY / 50)))
+                                model: Math.max(0, Math.min(
+                                    root.displayedRows.length - firstRow,
+                                    Math.ceil(Math.max(0, historyScroll1.height) / 50) + 1))
+                                id: historyRowPool
 
                                 Rectangle {
                                     id: commitRow
 
                                     required property int index
-                                    required property var modelData
+                                    readonly property int rowOrdinal: historyRowPool.firstRow + index
+                                    readonly property var modelData: root.displayedRows[rowOrdinal] || ({})
+                                    visible: rowOrdinal < root.displayedRows.length
 
                                     x: 0
-                                    y: index * 50
+                                    y: rowOrdinal * 50
                                     z: 1
                                     width: historyColumn.width
                                     height: 50
@@ -1560,7 +1570,9 @@ Item {
                                         cursorShape:
                                             Qt.PointingHandCursor
 
-                                        onClicked:
+                                        onClicked: {
+                                            if (!commitRow.modelData.sha)
+                                                return;
                                             root.selectCommit(
                                                 commitRow
                                                     .modelData
@@ -1568,7 +1580,8 @@ Item {
                                                 commitRow
                                                     .modelData
                                                     .refsText
-                                            )
+                                            );
+                                        }
                                     }
                                 }
                             }

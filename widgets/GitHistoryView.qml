@@ -1766,84 +1766,74 @@ Item {
                             color: Colors.cyan
                         }
 
-                        Flickable {
+                        ListView {
                             id: historyScroll3
                             width: parent.width
                             height: 92
                             clip: true
-                            contentWidth: width
-                            contentHeight: fileColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 2
+                            model: root.historyService ? root.historyService.changedFiles : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: fileColumn
-                                width: parent.width
-                                spacing: 2
+                            delegate: Rectangle {
+                                id: changedFileRow
+                                required property var modelData
 
-                                Repeater {
-                                    model:
-                                        root.historyService
-                                        ? root.historyService.changedFiles
-                                        : []
+                                width: historyScroll3.width
+                                height: 27
+                                color:
+                                    changedFileMouse.containsMouse
+                                    ? Colors.dark
+                                    : "transparent"
 
-                                    Rectangle {
-                                        id: changedFileRow
-                                        required property var modelData
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    width: 36
+                                    text:
+                                        String(
+                                            changedFileRow.modelData.status
+                                            || ""
+                                        )
+                                    font.pixelSize: 10
+                                    color: Colors.orange
+                                }
 
-                                        width: fileColumn.width
-                                        height: 27
-                                        color:
-                                            changedFileMouse.containsMouse
-                                            ? Colors.dark
-                                            : "transparent"
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 40
+                                    }
+                                    text:
+                                        String(
+                                            changedFileRow.modelData.path
+                                            || ""
+                                        )
+                                    font.pixelSize: 10
+                                    color: Colors.white
+                                    elide: Text.ElideMiddle
+                                }
 
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            width: 36
-                                            text:
-                                                String(
-                                                    changedFileRow.modelData.status
-                                                    || ""
-                                                )
-                                            font.pixelSize: 10
-                                            color: Colors.orange
-                                        }
-
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 40
-                                            }
-                                            text:
-                                                String(
-                                                    changedFileRow.modelData.path
-                                                    || ""
-                                                )
-                                            font.pixelSize: 10
-                                            color: Colors.white
-                                            elide: Text.ElideMiddle
-                                        }
-
-                                        MouseArea {
-                                            id: changedFileMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                root.inspectorMode = "file";
-                                                root.historyService.showFileDiff(
-                                                    root.historyService.selectedSha,
-                                                    changedFileRow.modelData.path
-                                                );
-                                            }
-                                        }
+                                MouseArea {
+                                    id: changedFileMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.inspectorMode = "file";
+                                        root.historyService.showFileDiff(
+                                            root.historyService.selectedSha,
+                                            changedFileRow.modelData.path
+                                        );
                                     }
                                 }
                             }
@@ -2167,145 +2157,135 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: historyScroll6
 
                             width: parent.width
                             height: parent.height - 34
                             clip: true
-                            contentWidth: width
-                            contentHeight: queryResultColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 3
+                            model: root.historyService ? root.historyService.queryRows : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: queryResultColumn
+                            header: GohuText {
+                                visible:
+                                    root.historyService
+                                    && !root.historyService.queryBusy
+                                    && root.historyService.queryRows.length === 0
+                                width: historyScroll6.width
+                                height: visible ? implicitHeight : 0
+                                topPadding: 24
+                                text: "NO QUERY RESULTS"
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: 11
+                                color: Colors.cyan
+                            }
 
-                                width: parent.width
-                                spacing: 3
+                            delegate: Rectangle {
+                                id: queryRow
 
-                                GohuText {
-                                    visible:
-                                        root.historyService
-                                        && !root.historyService.queryBusy
-                                        && root.historyService.queryRows.length === 0
-                                    width: parent.width
-                                    topPadding: 24
-                                    text: "NO QUERY RESULTS"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: 11
-                                    color: Colors.cyan
+                                required property var modelData
+
+                                width: historyScroll6.width
+                                height: 58
+                                color:
+                                    queryMouse.containsMouse
+                                    || root.selectedQuerySha
+                                       === String(modelData.sha || "")
+                                    ? Colors.dark
+                                    : "transparent"
+                                border.width:
+                                    root.selectedQuerySha
+                                    === String(modelData.sha || "")
+                                    ? 1 : 0
+                                border.color: Colors.green
+
+                                Column {
+                                    anchors {
+                                        fill: parent
+                                        margins: 6
+                                    }
+                                    spacing: 2
+
+                                    Row {
+                                        width: parent.width
+                                        height: 15
+                                        spacing: 7
+
+                                        GohuText {
+                                            width: 68
+                                            text:
+                                                String(
+                                                    queryRow.modelData.shortSha
+                                                    || ""
+                                                )
+                                            font.pixelSize: 10
+                                            color: Colors.orange
+                                        }
+
+                                        GohuText {
+                                            width: parent.width - 75
+                                            text:
+                                                String(
+                                                    queryRow.modelData.refsText
+                                                    || ""
+                                                )
+                                            font.pixelSize: 9
+                                            color: Colors.cyan
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                queryRow.modelData.subject
+                                                || ""
+                                            )
+                                        font.pixelSize: 11
+                                        color: Colors.white
+                                        elide: Text.ElideRight
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                queryRow.modelData.author
+                                                || ""
+                                            )
+                                            + " // "
+                                            + root.dateLabel(
+                                                queryRow.modelData.epoch
+                                              )
+                                        font.pixelSize: 9
+                                        color: Colors.white
+                                        opacity: 0.50
+                                        elide: Text.ElideRight
+                                    }
                                 }
 
-                                Repeater {
-                                    model:
-                                        root.historyService
-                                        ? root.historyService.queryRows
-                                        : []
+                                MouseArea {
+                                    id: queryMouse
 
-                                    Rectangle {
-                                        id: queryRow
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
 
-                                        required property var modelData
-
-                                        width: queryResultColumn.width
-                                        height: 58
-                                        color:
-                                            queryMouse.containsMouse
-                                            || root.selectedQuerySha
-                                               === String(modelData.sha || "")
-                                            ? Colors.dark
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedQuerySha
-                                            === String(modelData.sha || "")
-                                            ? 1 : 0
-                                        border.color: Colors.green
-
-                                        Column {
-                                            anchors {
-                                                fill: parent
-                                                margins: 6
-                                            }
-                                            spacing: 2
-
-                                            Row {
-                                                width: parent.width
-                                                height: 15
-                                                spacing: 7
-
-                                                GohuText {
-                                                    width: 68
-                                                    text:
-                                                        String(
-                                                            queryRow.modelData.shortSha
-                                                            || ""
-                                                        )
-                                                    font.pixelSize: 10
-                                                    color: Colors.orange
-                                                }
-
-                                                GohuText {
-                                                    width: parent.width - 75
-                                                    text:
-                                                        String(
-                                                            queryRow.modelData.refsText
-                                                            || ""
-                                                        )
-                                                    font.pixelSize: 9
-                                                    color: Colors.cyan
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        queryRow.modelData.subject
-                                                        || ""
-                                                    )
-                                                font.pixelSize: 11
-                                                color: Colors.white
-                                                elide: Text.ElideRight
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        queryRow.modelData.author
-                                                        || ""
-                                                    )
-                                                    + " // "
-                                                    + root.dateLabel(
-                                                        queryRow.modelData.epoch
-                                                      )
-                                                font.pixelSize: 9
-                                                color: Colors.white
-                                                opacity: 0.50
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: queryMouse
-
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-
-                                            onClicked: {
-                                                root.selectedQuerySha =
-                                                    String(
-                                                        queryRow.modelData.sha
-                                                        || ""
-                                                    );
-                                                root.selectCommit(
-                                                    root.selectedQuerySha,
-                                                    queryRow.modelData.refsText
-                                                );
-                                            }
-                                        }
+                                    onClicked: {
+                                        root.selectedQuerySha =
+                                            String(
+                                                queryRow.modelData.sha
+                                                || ""
+                                            );
+                                        root.selectCommit(
+                                            root.selectedQuerySha,
+                                            queryRow.modelData.refsText
+                                        );
                                     }
                                 }
                             }
@@ -2379,117 +2359,106 @@ Item {
                             height: Math.max(0, parent.height - 33)
                             clip: false
 
-                            Flickable {
+                            ListView {
                                 id: historyScroll7
 
                                 anchors.fill: parent
                                 clip: true
-                                contentWidth: width
-                                contentHeight: reflogColumn.implicitHeight
+                                orientation: ListView.Vertical
+                                cacheBuffer: 0
+                                reuseItems: true
+                                spacing: 3
+                                model: root.historyService ? root.historyService.reflogRows : []
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                Column {
-                                    id: reflogColumn
+                                delegate: Rectangle {
+                                    id: reflogRow
 
-                                    width: parent.width
-                                    spacing: 3
+                                    required property var modelData
 
-                                    Repeater {
-                                        model:
-                                            root.historyService
-                                            ? root.historyService.reflogRows
-                                            : []
+                                    width: historyScroll7.width
+                                    height: 62
+                                    color:
+                                        reflogMouse.containsMouse
+                                        || root.selectedReflogSha
+                                           === String(modelData.sha || "")
+                                        ? Colors.black
+                                        : "transparent"
+                                    border.width:
+                                        root.selectedReflogSha
+                                        === String(modelData.sha || "")
+                                        ? 1 : 0
+                                    border.color: Colors.magenta
 
-                                        Rectangle {
-                                            id: reflogRow
-
-                                            required property var modelData
-
-                                            width: reflogColumn.width
-                                            height: 62
-                                            color:
-                                                reflogMouse.containsMouse
-                                                || root.selectedReflogSha
-                                                   === String(modelData.sha || "")
-                                                ? Colors.black
-                                                : "transparent"
-                                            border.width:
-                                                root.selectedReflogSha
-                                                === String(modelData.sha || "")
-                                                ? 1 : 0
-                                            border.color: Colors.magenta
-
-                                            Column {
-                                                anchors {
-                                                    fill: parent
-                                                    margins: 6
-                                                }
-                                                spacing: 2
-
-                                                GohuText {
-                                                    width: parent.width
-                                                    text:
-                                                        root.reflogStateLabel(
-                                                            reflogRow.modelData
-                                                        )
-                                                        + " // "
-                                                        + String(
-                                                            reflogRow.modelData.shortSha
-                                                            || ""
-                                                        )
-                                                    font.pixelSize: 10
-                                                    color:
-                                                        Boolean(
-                                                            reflogRow.modelData.isHead
-                                                        )
-                                                        ? Colors.green
-                                                        : Boolean(
-                                                            reflogRow.modelData.reachable
-                                                          )
-                                                        ? Colors.cyan
-                                                        : Colors.magenta
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                GohuText {
-                                                    width: parent.width
-                                                    text:
-                                                        String(
-                                                            reflogRow.modelData.selector
-                                                            || ""
-                                                        )
-                                                    font.pixelSize: 9
-                                                    color: Colors.orange
-                                                    opacity: 0.78
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                GohuText {
-                                                    width: parent.width
-                                                    text:
-                                                        String(
-                                                            reflogRow.modelData.subject
-                                                            || ""
-                                                        )
-                                                    font.pixelSize: 10
-                                                    color: Colors.white
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-
-                                            MouseArea {
-                                                id: reflogMouse
-
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-
-                                                onClicked:
-                                                    root.selectReflogEntry(
-                                                        reflogRow.modelData
-                                                    )
-                                            }
+                                    Column {
+                                        anchors {
+                                            fill: parent
+                                            margins: 6
                                         }
+                                        spacing: 2
+
+                                        GohuText {
+                                            width: parent.width
+                                            text:
+                                                root.reflogStateLabel(
+                                                    reflogRow.modelData
+                                                )
+                                                + " // "
+                                                + String(
+                                                    reflogRow.modelData.shortSha
+                                                    || ""
+                                                )
+                                            font.pixelSize: 10
+                                            color:
+                                                Boolean(
+                                                    reflogRow.modelData.isHead
+                                                )
+                                                ? Colors.green
+                                                : Boolean(
+                                                    reflogRow.modelData.reachable
+                                                  )
+                                                ? Colors.cyan
+                                                : Colors.magenta
+                                            elide: Text.ElideRight
+                                        }
+
+                                        GohuText {
+                                            width: parent.width
+                                            text:
+                                                String(
+                                                    reflogRow.modelData.selector
+                                                    || ""
+                                                )
+                                            font.pixelSize: 9
+                                            color: Colors.orange
+                                            opacity: 0.78
+                                            elide: Text.ElideRight
+                                        }
+
+                                        GohuText {
+                                            width: parent.width
+                                            text:
+                                                String(
+                                                    reflogRow.modelData.subject
+                                                    || ""
+                                                )
+                                            font.pixelSize: 10
+                                            color: Colors.white
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: reflogMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+
+                                        onClicked:
+                                            root.selectReflogEntry(
+                                                reflogRow.modelData
+                                            )
                                     }
                                 }
 

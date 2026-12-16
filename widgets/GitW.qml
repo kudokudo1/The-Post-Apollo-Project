@@ -3394,6 +3394,7 @@ PanelWindow {
     component GitPrimaryAction: SharedComponents.ActionButton {
         id: gitAction
 
+        property bool compactRepositoryArrow: false
         property bool enabledAction: false
         property bool selectedAction: false
         property bool keyboardNavigable: true
@@ -3488,12 +3489,12 @@ PanelWindow {
         selected: selectedAction
         acceptedButtons: Qt.LeftButton
         unavailableOpacity: 1.0
-        unavailableContentOpacity: 0.34
+        unavailableContentOpacity: compactRepositoryArrow ? 1 : 0.34
         unavailableContentGlowOpacity: 0.10
         unavailableSoftGlowOpacity: 0.06
         unavailableWideGlowOpacity: 0.015
         showLabel: false
-        contentItem.clip: true
+        contentItem.clip: !compactRepositoryArrow
 
         Accessible.role: Accessible.Button
         Accessible.name: label
@@ -3509,13 +3510,13 @@ PanelWindow {
         }
 
         idleFillColor: Colors.black
-        hoverFillColor: Colors.yellow
+        hoverFillColor: compactRepositoryArrow ? Colors.black : Colors.yellow
         selectedFillColor: Colors.yellow
         keyboardSelectedFillColor: Colors.yellow
         pressedFillColor: redAccent ? Colors.red : Colors.magenta
 
         idleForegroundColor: semanticAccent
-        hoverForegroundColor: Colors.orange
+        hoverForegroundColor: compactRepositoryArrow ? Colors.cyan : Colors.orange
         selectedForegroundColor: Colors.magenta
         keyboardSelectedForegroundColor: Colors.magenta
         pressedForegroundColor: Colors.black
@@ -3532,7 +3533,7 @@ PanelWindow {
         pressedBorderWidth: 1
 
         contentGlowSource: gitArtwork
-        contentGlowEnabled: true
+        contentGlowEnabled: !compactRepositoryArrow
         idleContentGlowColor: semanticAccent
         hoverContentGlowColor: Colors.orange
         selectedContentGlowColor: Colors.magenta
@@ -3544,7 +3545,7 @@ PanelWindow {
         contentGlowKeyboardSelectedOpacity: 0.75
         contentGlowPressedOpacity: 1.0
 
-        softGlowEnabled: true
+        softGlowEnabled: !compactRepositoryArrow
         softGlowSpread: 3
         idleSoftGlowColor: semanticAccent
         hoverSoftGlowColor: Colors.orange
@@ -3561,7 +3562,7 @@ PanelWindow {
         // appropriate for a bordered Git action. Keep the legacy values
         // as configuration, but never activate its full-rectangle layers.
         washSafePerimeter: true
-        wideGlowEnabled: true
+        wideGlowEnabled: !compactRepositoryArrow
         wideGlowSpread: 10
         idleWideGlowColor: semanticAccent
         hoverWideGlowColor: Colors.orange
@@ -3574,6 +3575,17 @@ PanelWindow {
         wideGlowKeyboardSelectedOpacity: 0.075
         wideGlowPressedOpacity: 0.10
 
+        RectangularShadow {
+            anchors.fill: parent
+            spread: 3
+            z: -1
+            visible: gitAction.compactRepositoryArrow
+            opacity: gitAction.pressed ? 0.42 : gitAction.hovered ? 0.34
+                : gitAction.enabledAction ? 0.30 : 0.06
+            color: gitAction.pressed ? Colors.magenta
+                : gitAction.hovered ? Colors.orange : Colors.cyan
+        }
+
         GohuText {
             id: minimumLabelMeasure
             visible: false
@@ -3584,7 +3596,7 @@ PanelWindow {
         Item {
             id: gitArtwork
             anchors.fill: parent
-            clip: true
+            clip: !gitAction.compactRepositoryArrow
 
             EnergyProgressFace {
                 anchors.fill: parent
@@ -3609,12 +3621,30 @@ PanelWindow {
                 z: 3
             }
 
+            // Compact navigation retains the old fixed glyph and glow.
+            GohuText {
+                anchors.centerIn: parent
+                visible: gitAction.compactRepositoryArrow
+                text: gitAction.label
+                font.pixelSize: 11
+                color: gitAction.pressed ? Colors.black : Colors.cyan
+                opacity: gitAction.enabledAction ? 1.0 : 0.34
+                layer.enabled: visible && !gitAction.pressed && Window.window !== null
+                layer.effect: DropShadow {
+                    radius: 10
+                    samples: 11
+                    opacity: gitAction.hovered ? 0.64 : gitAction.enabledAction ? 0.68 : 0.10
+                    color: gitAction.hovered ? Colors.orange : Colors.cyan
+                    transparentBorder: true
+                }
+            }
+
             // Label-only actions shrink before falling back to a compact glyph.
             GohuText {
                 anchors.centerIn: parent
                 width: gitAction.contentBudget
                 height: Math.max(0, parent.height - 8)
-                visible: gitAction.leftIcon.length === 0
+                visible: !gitAction.compactRepositoryArrow && gitAction.leftIcon.length === 0
                     && gitAction.rightIcon.length === 0 && width > 0
                 text: gitAction.label
                 font.pixelSize: 11
@@ -4739,12 +4769,16 @@ PanelWindow {
                                         height: 28
                                         spacing: 4
 
-                                        GitActionButton {
+                                        GitPrimaryAction {
+                                            objectName: "gitRepositoryArrowPrevious"
                                             width: 28
                                             height: 28
                                             label: "<"
+                                            compactRepositoryArrow: true
+                                            keyboardNavigable: false
+                                            activeFocusOnTab: false
                                             enabledAction: gitService.repoCount > 1
-                                            onTriggered: gitService.cycleRepo(-1)
+                                            onLeftClicked: if (enabledAction) gitService.cycleRepo(-1)
                                         }
 
                                         SelectorInput {
@@ -4758,12 +4792,16 @@ PanelWindow {
                                             }
                                         }
 
-                                        GitActionButton {
+                                        GitPrimaryAction {
+                                            objectName: "gitRepositoryArrowNext"
                                             width: 28
                                             height: 28
                                             label: ">"
+                                            compactRepositoryArrow: true
+                                            keyboardNavigable: false
+                                            activeFocusOnTab: false
                                             enabledAction: gitService.repoCount > 1
-                                            onTriggered: gitService.cycleRepo(1)
+                                            onLeftClicked: if (enabledAction) gitService.cycleRepo(1)
                                         }
                                     }
 

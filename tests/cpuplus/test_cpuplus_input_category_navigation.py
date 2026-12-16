@@ -98,7 +98,7 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn("modes.find(mode => keyFor(mode) === modeKey)", editor)
         self.assertIn("editor.controller.previewMode(editor.outputName, editor.selectedMode)", editor)
         self.assertIn("controller.previewAvailable === true", editor)
-        self.assertIn("editor.controller.previewRemainingSeconds", editor)
+        self.assertIn("controller.previewRemainingSeconds", editor)
         self.assertNotIn("TextField", editor)
         self.assertIn("!controller.busy && controller.previewActive", editor)
         self.assertIn("editor.controller.keep()", editor)

@@ -245,6 +245,9 @@ ShellRoot {
             }
             if (smoke.phase <= 6) {
                 if (!smoke.check(!smoke.find(view, "systemMonitorCombinedMemory").visible, "legacy memory layout changed")) return;
+                // Materialize the last row before checking native ListView extent.
+                scroll.positionViewAtEnd();
+                scroll.forceLayout();
                 if (!smoke.check(!scroll.interactive && Math.abs(scroll.height-scroll.contentHeight)<1,
                     "legacy full-height flow")) return;
             }

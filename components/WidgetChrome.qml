@@ -180,8 +180,9 @@ Item {
                 width: item ? Math.max(0, item.implicitWidth) : 0
                 height: header.height
             }
-            GohuText {
+            WidgetHashText {
                 id: defaultHeading
+                ownerGlowActive: root.contextActive
                 objectName: "managedDefaultHeading"
                 visible: !titleSlot.visible
                 width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)

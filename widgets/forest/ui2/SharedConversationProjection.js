@@ -4,7 +4,7 @@
 // feed lifetime. Reuse original snapshot validation and STOP fence.
 // Owner must separately authenticate recipients before reading this projection.
 // No session history, transport, admission or successor authority.
-function createProjection(priorRows) {
+function createProjection(priorRows, development=false) {
     let tail = "";
     const storage = {
         visible:true, conversation:{}, effectiveScope:"owner-projection",
@@ -18,7 +18,7 @@ function createProjection(priorRows) {
             tail=body;return true;
         }
     };
-    const core=Presentation.createPresentation(storage,priorRows);
+    const core=Presentation.createPresentation(storage,priorRows,development);
     function snapshot() {
         const rows=storage.messages.map(r=>({direction:r.direction,body:r.body}));
         if(tail && rows.length && rows[rows.length-1].direction==="incoming")

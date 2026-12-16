@@ -149,8 +149,28 @@ ShellRoot {
                 return;
             }
             if (root.phase===7) {
-                map.visible=true;
+                if (!root.check(!map.presentationActive && map.renderedRows===0,"hidden graph retained row delegates")) return;
                 if (!root.check(map.scrollPosition===root.expectedY,"hidden candidate lost position")) return;
+                map.visible=true;
+                root.phase=16;
+                return;
+            }
+            if (root.phase===16) {
+                if (!root.check(map.presentationActive && map.renderedRows>0 && map.renderedRows<=24,"reopen must restore bounded delegates")) return;
+                if (!root.check(map.scrollPosition===root.expectedY,"reopen moved viewport")) return;
+                map.presentationEnabled=false;
+                root.phase=17;
+                return;
+            }
+            if (root.phase===17) {
+                if (!root.check(!map.presentationActive && map.renderedRows===0 && map.scrollPosition===root.expectedY,"inactive host retained delegates or moved viewport")) return;
+                map.presentationEnabled=true;
+                root.phase=18;
+                return;
+            }
+            if (root.phase===18) {
+                if (!root.check(map.presentationActive && map.renderedRows>0 && map.renderedRows<=24 && map.scrollPosition===root.expectedY,"host reactivation lost position or delegates")) return;
+                console.log("GIT_MAP_PRESENTATION_DEMAND_PASS");
                 if (!root.inputTest) {root.dense();return;}
                 root.dragRail(true);
                 root.phase=8;

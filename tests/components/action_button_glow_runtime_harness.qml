@@ -8,7 +8,7 @@ import "../../components" as Shared
 Window {
     id: harness
     width: 480
-    height: 240
+    height: 350
     visible: true
     color: "#1B0623"
 
@@ -90,6 +90,20 @@ Window {
         x: 165
         y: 170
     }
+    property int managedCloseRequests: 0
+    Shared.WindowPanelFrame {
+        objectName: "cpuPlusBlackCloseFixture"
+        x: 15
+        y: 239
+        width: 445
+        height: 96
+        managed: true
+        widgetName: "CPU++"
+        managedWashSafePerimeter: true
+        managedCloseBlackBacking: true
+        onManagedCloseRequested: harness.managedCloseRequests++
+    }
+
     readonly property var sourceGlyph:
         labelButton.contentItem.children[0]
     readonly property var glyphEffect:

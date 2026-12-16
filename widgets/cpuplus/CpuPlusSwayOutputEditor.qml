@@ -141,6 +141,7 @@ Item {
             GohuText {
                 width: parent.width
                 visible: editor.controller !== null
+                objectName: "swayModePreviewStatus"
                 text: editor.controller && editor.controller.previewActive
                     ? (editor.remainingSeconds > 0 ? "PREVIEW // " + (editor.controller.previewOutputName || editor.outputName)
                             + " // " + editor.remainingSeconds + "s LEFT"
@@ -251,6 +252,7 @@ Item {
                 width: parent.width
                 height: 33
                 visible: editor.controller !== null
+                objectName: "swayModePreviewButton"
                 label: "PREVIEW"
                 accentColor: Colors.cyan
                 available: editor.canPreview
@@ -268,6 +270,7 @@ Item {
                 ActionButton {
                     width: (parent.width - 6) / 2
                     height: 33
+                    objectName: "swayModeKeepButton"
                     label: "KEEP"
                     accentColor: Colors.green
                     available: editor.canKeep
@@ -278,6 +281,7 @@ Item {
                 ActionButton {
                     width: (parent.width - 6) / 2
                     height: 33
+                    objectName: "swayModeRevertButton"
                     label: "REVERT"
                     accentColor: Colors.orange
                     available: editor.canFinish

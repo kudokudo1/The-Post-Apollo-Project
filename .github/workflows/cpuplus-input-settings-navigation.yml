@@ -7,6 +7,7 @@ on:
       - "widgets/cpuplus/CpuPlusSettingsKeyboardPane.qml"
       - "widgets/cpuplus/CpuPlusSwayOutputEditor.qml"
       - "tests/cpuplus/test_sway_mode_preview_ui.cjs"
+      - "tests/cpuplus/fixtures/SwayModePreviewUiNative.qml"
       - "services/input/**"
       - "scripts/cpuplus/verify_keyboard_lock_native.sh"
       - "tests/cpuplus/fixtures/KeyboardLockNative.qml"
@@ -69,3 +70,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Real QML startup, independent lock saves, no Sway write
         run: bash scripts/cpuplus/verify_keyboard_lock_native.sh
+      - name: Mount CPU++ Screens with disposable mode owner
+        if: always()
+        run: |
+          set -eo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cp -a components "$work/components"
+          mkdir -p "$work/widgets" "$work/run" "$work/home"
+          chmod 700 "$work/run"
+          cp -a widgets/cpuplus "$work/widgets/cpuplus"
+          cp tests/cpuplus/fixtures/SwayModePreviewUiNative.qml "$work/shell.qml"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            timeout 20s quickshell --no-color -p "$work/shell.qml" |& tee "$work/native.log"
+          grep -q SCREENS_MODE_NATIVE_PASS "$work/native.log"
+          ! grep -q SCREENS_MODE_NATIVE_FAIL "$work/native.log"

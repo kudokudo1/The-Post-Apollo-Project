@@ -119,6 +119,25 @@ ShellRoot {
                 fixture.check(!selection.selected && !selection.setPercent(playback, 12)
                     && replacement.audio.volume === 0.77 && !replacement.audio.muted,
                     "disconnect/reused node ID must not write");
+                const soundFilter = fixture.find(middle, item => item.objectName === "soundFilterSound");
+                const hardwareFilter = fixture.find(middle, item => item.objectName === "soundFilterHardware");
+                const footer = fixture.find(middle, item => item.objectName === "soundFilterFooter");
+                fixture.check(footer && soundFilter && hardwareFilter && soundFilter.visible
+                    && hardwareFilter.visible && soundFilter.selected && !hardwareFilter.selected
+                    && footer.y + footer.height === middle.height && footer.columns === 1,
+                    "both filters are visible in the fixed narrow footer");
+                const beforeY = footer.y;
+                const before = [playback.audio.volume, microphone.audio.volume, playback.audio.muted,
+                    microphone.audio.muted, fakeBackend.preferredDefaultAudioSink, fakeBackend.preferredDefaultAudioSource];
+                hardwareFilter.leftClicked(null);
+                fixture.check(selection.hardwareDetails && hardwareFilter.selected && !soundFilter.selected
+                    && soundFilter.visible && hardwareFilter.visible && footer.y === beforeY, "hardware filter keeps footer fixed");
+                soundFilter.leftClicked(null);
+                fixture.check(!selection.hardwareDetails && soundFilter.selected && !hardwareFilter.selected
+                    && soundFilter.visible && hardwareFilter.visible && footer.y === beforeY, "sound filter keeps footer fixed");
+                const after = [playback.audio.volume, microphone.audio.volume, playback.audio.muted,
+                    microphone.audio.muted, fakeBackend.preferredDefaultAudioSink, fakeBackend.preferredDefaultAudioSource];
+                fixture.check(before.every((value,index) => value === after[index]), "filter navigation must not write audio");
                 console.info("SOUND_ENDPOINTS_NATIVE_PASS");
             } catch (err) {
                 console.error("SOUND_ENDPOINTS_NATIVE_FAIL", err);

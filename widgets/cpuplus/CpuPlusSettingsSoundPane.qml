@@ -19,7 +19,7 @@ Item {
     Flickable {
         id: scroll
         anchors.fill: parent
-        anchors.topMargin: pane.hardware && pane.area !== "overview" ? 42 : 0
+        anchors.bottomMargin: footer.visible ? footer.height + 6 : 0
         clip: true
         visible: !pane.hardware || pane.area === "overview"
         contentWidth: width
@@ -50,17 +50,6 @@ Item {
                 color: Colors.white
                 font.pixelSize: 10
                 wrapMode: Text.Wrap
-            }
-            ActionButton {
-                width: parent.width
-                height: 32
-                visible: pane.area === "subjects"
-                label: "HARDWARE INVENTORY"
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-                available: !!pane.owner
-                accentColor: Colors.cyan
-                onLeftClicked: if (pane.panelVisible && available) pane.owner.hardwareDetails = true
             }
             Repeater {
                 model: pane.area === "subjects" && pane.owner && pane.panelVisible
@@ -204,19 +193,36 @@ Item {
         visible: scroll.visible && scrollable
     }
 
-    ActionButton {
-        visible: pane.hardware && pane.area !== "overview"
-        width: parent.width
-        height: 32
-        label: "BACK TO SOUND"
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-        accentColor: Colors.cyan
-        onLeftClicked: if (pane.panelVisible && visible) pane.owner.hardwareDetails = false
+    // This footer belongs to the middle bay, outside both scroll bodies.
+    Grid {
+        id: footer
+        objectName: "soundFilterFooter"
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: pane.area === "subjects"
+        columns: width >= 215 ? 2 : 1
+        spacing: 5
+
+        Repeater {
+            model: footer.visible ? ["SOUND", "HARDWARE INVENTORY"] : []
+            ActionButton {
+                required property string modelData
+                readonly property bool hardwareFilter: modelData === "HARDWARE INVENTORY"
+                objectName: hardwareFilter ? "soundFilterHardware" : "soundFilterSound"
+                width: (footer.width - (footer.columns - 1) * footer.spacing) / footer.columns
+                height: 30
+                label: modelData
+                accentColor: Colors.cyan
+                selected: pane.hardware === hardwareFilter
+                available: !!pane.owner && pane.panelVisible
+                acceptedButtons: Qt.LeftButton
+                keyboardActivationSignal: "leftClicked"
+                onLeftClicked: if (available && pane.visible) pane.owner.hardwareDetails = hardwareFilter
+            }
+        }
     }
     Loader {
         anchors.fill: parent
-        anchors.topMargin: 42
+        anchors.bottomMargin: footer.visible ? footer.height + 6 : 0
         active: pane.panelVisible && pane.hardware && pane.area !== "overview"
         sourceComponent: CpuPlusHardwareInventoryPane {
             area: pane.area

@@ -4,6 +4,7 @@ singleton Colors 1.0 Colors.qml
 singleton GohuFont 1.0 GohuFont.qml
 GohuText 1.0 GohuText.qml
 TimeHashText 1.0 TimeHashText.qml
+SystemSlashText 1.0 SystemSlashText.qml
 WidgetHashText 1.0 WidgetHashText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
 PromptTextEditor 1.0 PromptTextEditor.qml

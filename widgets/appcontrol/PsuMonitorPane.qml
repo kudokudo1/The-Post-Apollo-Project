@@ -48,9 +48,9 @@ Column {
                 y: 6
                 width: Math.max(0, parent.width - 12)
                 spacing: 4
-                GohuText {
+                SystemSlashText {
                     width: parent.width
-                    text: modelData[0]
+                    plainValue: modelData[0]
                     wrapMode: Text.Wrap
                     font.pixelSize: 10
                     color: Colors.yellow
@@ -65,20 +65,19 @@ Column {
             }
         }
     }
-    GohuText {
+    SystemSlashText {
         visible: !root.advanced
         width: parent.width
-        text: typeof root.reading.measuredAcWatts === "number" || typeof root.reading.measuredDcWatts === "number"
+        plainValue: typeof root.reading.measuredAcWatts === "number" || typeof root.reading.measuredDcWatts === "number"
             ? "METER SOURCE // " + root.reading.source : "NO COMPATIBLE AC/DC METER FOUND"
-        textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Colors.white
         font.pixelSize: 9
     }
-    GohuText {
+    SystemSlashText {
         visible: !root.advanced && typeof root.reading.basisWatts === "number"
         width: parent.width
-        text: (root.reading.basis === "gpu_only" ? "GPU-ONLY BASIS // " : "COMPONENT BASIS // ")
+        plainValue: (root.reading.basis === "gpu_only" ? "GPU-ONLY BASIS // " : "COMPONENT BASIS // ")
               + root.watts(root.reading.basisWatts)
               + " // NOT TOTAL PSU POWER"
         wrapMode: Text.Wrap
@@ -101,10 +100,10 @@ Column {
         selected: root.calibrating
         onLeftClicked: root.calibrating = !root.calibrating
     }
-    GohuText {
+    SystemSlashText {
         visible: root.advanced || root.calibrating
         width: parent.width
-        text: "MANUAL // METER ANCHORS " + root.captures + "/2"
+        plainValue: "MANUAL // METER ANCHORS " + root.captures + "/2"
         font.pixelSize: 10
         color: Colors.yellow
         wrapMode: Text.Wrap
@@ -126,7 +125,7 @@ Column {
         sourceComponent: Column {
             readonly property bool editingText: meter.editor.activeFocus
             spacing: 6
-            GohuText { text: "WALL METER // WATTS"; font.pixelSize: 9; color: Colors.yellow }
+            SystemSlashText { plainValue: "WALL METER // WATTS"; font.pixelSize: 9; color: Colors.yellow }
             Rectangle {
                 width: parent.width
                 height: 27
@@ -177,9 +176,9 @@ Column {
         sourceComponent: Column {
             readonly property bool editingText: modelInput.editor.activeFocus || ratedInput.editor.activeFocus
             spacing: 6
-            GohuText {
+            SystemSlashText {
                 width: parent.width
-                text: "MANUAL // PSU NAMEPLATE"
+                plainValue: "MANUAL // PSU NAMEPLATE"
                 font.pixelSize: 10
                 color: Colors.yellow
             }

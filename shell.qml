@@ -1548,6 +1548,7 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                dockClockAngles: clockDock.analogAngles
                 shellDisplaySettings: shellDisplayPreferences
                 swayDisplayControl: swayDisplaySettings
                 TesseractBackend.SpatialWidgetRegistration {

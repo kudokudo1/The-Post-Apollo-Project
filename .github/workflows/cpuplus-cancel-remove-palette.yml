@@ -1,0 +1,20 @@
+name: CPU++ cancel and remove palette
+on:
+  pull_request:
+    paths:
+      - "widgets/cpuplus/CpuPlusIdManagementPane.qml"
+      - "widgets/cpuplus/CpuPlusSavedPlacesPanel.qml"
+      - "tests/cpuplus/test_cancel_remove_palette.py"
+      - ".github/workflows/cpuplus-cancel-remove-palette.yml"
+permissions:
+  contents: read
+jobs:
+  parse-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+      - run: |
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusIdManagementPane.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSavedPlacesPanel.qml >/dev/null
+          python3 -B tests/cpuplus/test_cancel_remove_palette.py

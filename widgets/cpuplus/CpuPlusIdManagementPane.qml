@@ -334,7 +334,8 @@ Item {
                         height: 29
                         label: "CANCEL REMOVAL"
                         labelPixelSize: 9
-                        accentColor: Colors.white
+                        destructive: true
+                        accentColor: Colors.red
                         interactive: pane.pendingRemoveId === ""
                         onClicked: pane.cancelRemove()
                     }
@@ -352,7 +353,8 @@ Item {
                     height: 36
                     label: pane.creatingId ? "CANCEL NEW ID" : "+ NEW ID"
                     labelPixelSize: 10
-                    accentColor: Colors.magenta
+                    destructive: pane.creatingId
+                    accentColor: pane.creatingId ? Colors.red : Colors.magenta
                     selected: pane.creatingId
                     interactive: pane.snapshot && pane.snapshot.writable
                                  && !pane.creationPending

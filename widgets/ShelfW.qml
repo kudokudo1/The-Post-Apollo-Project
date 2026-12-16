@@ -60,7 +60,64 @@ PanelWindow {
             pixelSize: 16
         }
         managedHeaderPlasticMaterial: shelfMaterial
-        managedDividerColor: Colors.blue
+        managedDividerColor: "transparent"
+        managedDividerDecoration: Item {
+            id: shelfDivider
+            objectName: "shelfEngravedHeaderDivider"
+            // The managed divider still occupies one pixel. Paint the
+            // engraved depth around that line without changing body spacing.
+            Item {
+                x: 0
+                y: -3
+                width: shelfDivider.width
+                height: 11
+                clip: true
+
+                Rectangle {
+                    id: dividerEdge
+                    x: 1; y: 4
+                    width: Math.max(0, parent.width - 2)
+                    height: 1
+                    color: Qt.tint(panel.shelfMaterial.recess, Qt.alpha(Colors.blue, 0.76))
+                    z: 2
+                }
+                TextHashGlow {
+                    requestedVisible: root.menuOpen
+                    safeSource: requestedVisible ? dividerEdge : null
+                    foregroundColor: Colors.blue
+                    opacity: 0.30
+                    verticalOffset: 1
+                    z: 0
+                }
+                Rectangle {
+                    width: parent.width
+                    y: 1
+                    height: 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.tint(panel.shelfMaterial.base, Qt.alpha(panel.shelfMaterial.recess, 0.62)) }
+                        GradientStop { position: 1; color: panel.shelfMaterial.recess }
+                    }
+                    z: 1
+                }
+                Rectangle {
+                    width: parent.width
+                    y: 3
+                    height: 1
+                    color: Qt.darker(panel.shelfMaterial.recess, 1.45)
+                    z: 1
+                }
+                Rectangle {
+                    width: parent.width
+                    y: 5
+                    height: 3
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.alpha(Colors.blue, 0.23) }
+                        GradientStop { position: 1; color: Qt.alpha(Colors.blue, 0) }
+                    }
+                    z: 1
+                }
+            }
+        }
         // Use the canonical managed header: Soul, Prism, Reload, Cube, Close.
         // Reload is visible but unavailable until the actual file service exists.
         reloadSupported: true

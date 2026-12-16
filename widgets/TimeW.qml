@@ -3317,56 +3317,112 @@ PanelWindow {
                         spacing: 10
 
                         Row {
+                            id: localClockHeader
                             width: parent.width
-                            height: 34
-                            spacing: 8
+                            height: Math.max(clockHeaderFace.height, clockHeaderData.implicitHeight)
+                            spacing: Math.min(14, Math.floor(width * 0.05))
 
-                            GohuText {
-                                width: Math.max(0, parent.width
-                                                - hourFormatButton.width
-                                                - parent.spacing)
-                                height: parent.height
-                                verticalAlignment: Text.AlignVCenter
-                                text: timew.clockReadoutText
-                                color: timew.clockReadoutColor
-                                font.pixelSize: 22
-                                elide: Text.ElideRight
+                            Loader {
+                                id: clockHeaderFace
+                                width: Math.min(104, Math.floor(localClockHeader.width * 0.30))
+                                height: width
+                                anchors.verticalCenter: parent.verticalCenter
+                                active: timew.menuOpen && timew.selectedMode === "clock"
+                                sourceComponent: Item {
+                                    id: face
+                                    // Reuse the dock's five co-registered layers and hand pivot.
+                                    // The existing TimeW clock drives both analog and digital displays.
+                                    readonly property date displayDate: new Date(
+                                        TimeSettings.adjustedEpochMs(localClock.date.getTime()))
+                                    readonly property real seconds: displayDate.getSeconds()
+                                    readonly property real minutes: displayDate.getMinutes() + seconds / 60
+                                    readonly property real hours: displayDate.getHours() % 12 + minutes / 60
+
+                                    Repeater {
+                                        model: ["face", "hour", "minute", "second", "hub"]
+                                        delegate: Image {
+                                            id: clockLayer
+                                            required property string modelData
+                                            anchors.fill: parent
+                                            source: "../assets/time/clock-s14-" + modelData + "-open.svg"
+                                            sourceSize.width: 208
+                                            sourceSize.height: 208
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                            transform: Rotation {
+                                                origin.x: clockLayer.width * 0.5
+                                                origin.y: clockLayer.height * 0.405
+                                                angle: clockLayer.modelData === "hour" ? face.hours * 30
+                                                     : clockLayer.modelData === "minute" ? face.minutes * 6
+                                                     : clockLayer.modelData === "second" ? face.seconds * 6
+                                                     : 0
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
-                            ActionButton {
-                                id: hourFormatButton
-                                width: 60
-                                height: 30
-                                label: timew.use24Hour ? "24H" : "12H"
-                                labelPixelSize: 11
-                                trackLabelGlowLocally: true
-                                accentColor: timew.clockReadoutColor
-                                onLeftClicked: timew.use24Hour = !timew.use24Hour
+                            Column {
+                                id: clockHeaderData
+                                width: Math.max(0, localClockHeader.width
+                                                  - clockHeaderFace.width - localClockHeader.spacing)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 10
+
+                                Row {
+                                    width: parent.width
+                                    height: 34
+                                    spacing: 8
+
+                                    GohuText {
+                                        width: Math.max(0, parent.width
+                                                        - hourFormatButton.width
+                                                        - parent.spacing)
+                                        height: parent.height
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: timew.clockReadoutText
+                                        color: timew.clockReadoutColor
+                                        font.pixelSize: 22
+                                        elide: Text.ElideRight
+                                    }
+
+                                    ActionButton {
+                                        id: hourFormatButton
+                                        width: 60
+                                        height: 30
+                                        label: timew.use24Hour ? "24H" : "12H"
+                                        labelPixelSize: 11
+                                        trackLabelGlowLocally: true
+                                        accentColor: timew.clockReadoutColor
+                                        onLeftClicked: timew.use24Hour = !timew.use24Hour
+                                    }
+                                }
+
+                                GohuText {
+                                    width: parent.width
+                                    text: timew.displayLocalTimeSnapshot.dateLabel
+                                    elide: Text.ElideRight
+                                    color: Colors.white
+                                    font.pixelSize: 18
+                                }
+
+                                GohuText {
+                                    width: parent.width
+                                    text: timew.displayLocalTimeSnapshot.utcOffsetLabel
+                                    color: Colors.orange
+                                    font.pixelSize: 11
+                                }
+
+                                GohuText {
+                                    text: timew.displayLocalTimeSnapshot.state === "ready"
+                                          ? TimeSettings.displayOffsetMs === 0
+                                            ? "LOCAL CLOCK // SYSTEM TIME"
+                                            : "LOCAL CLOCK // CALIBRATED DISPLAY"
+                                          : "LOCAL CLOCK // UNAVAILABLE"
+                                    color: Colors.orange
+                                    font.pixelSize: 11
+                                }
                             }
-                        }
-
-                        GohuText {
-                            width: parent.width
-                            text: timew.displayLocalTimeSnapshot.dateLabel
-                            color: Colors.white
-                            font.pixelSize: 18
-                        }
-
-                        GohuText {
-                            width: parent.width
-                            text: timew.displayLocalTimeSnapshot.utcOffsetLabel
-                            color: Colors.orange
-                            font.pixelSize: 11
-                        }
-
-                        GohuText {
-                            text: timew.displayLocalTimeSnapshot.state === "ready"
-                                  ? TimeSettings.displayOffsetMs === 0
-                                    ? "LOCAL CLOCK // SYSTEM TIME"
-                                    : "LOCAL CLOCK // CALIBRATED DISPLAY"
-                                  : "LOCAL CLOCK // UNAVAILABLE"
-                            color: Colors.orange
-                            font.pixelSize: 11
                         }
 
                         Rectangle {

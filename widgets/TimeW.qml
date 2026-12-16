@@ -5734,6 +5734,12 @@ PanelWindow {
                         Flickable {
                             id: machineCaptureScroll
                             anchors.fill: parent
+                            // The ink starts at the same x; only its halo
+                            // gets room inside the page's unused left padding.
+                            readonly property real textGlowGutter:
+                                Math.max(0, Math.min(VisualLanguage.textHashRadius,
+                                                     timePageContent.anchors.margins - 1))
+                            anchors.leftMargin: -textGlowGutter
                             anchors.rightMargin: 13
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
@@ -5742,7 +5748,8 @@ PanelWindow {
 
                             Column {
                                 id: machinePane
-                                width: machineCaptureScroll.width
+                                x: machineCaptureScroll.textGlowGutter
+                                width: Math.max(0, machineCaptureScroll.width - x)
                                 spacing: 9
 
                         TimeHashText {
@@ -6773,6 +6780,12 @@ PanelWindow {
                         Flickable {
                             id: machineStoredScroll
                             anchors.fill: parent
+                            // The ink starts at the same x; only its halo
+                            // gets room inside the page's unused left padding.
+                            readonly property real textGlowGutter:
+                                Math.max(0, Math.min(VisualLanguage.textHashRadius,
+                                                     timePageContent.anchors.margins - 1))
+                            anchors.leftMargin: -textGlowGutter
                             anchors.rightMargin: 13
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
@@ -6781,7 +6794,8 @@ PanelWindow {
 
                             Column {
                                 id: machineStoredPane
-                                width: machineStoredScroll.width
+                                x: machineStoredScroll.textGlowGutter
+                                width: Math.max(0, machineStoredScroll.width - x)
                                 spacing: 14
 
                         TimeHashText {

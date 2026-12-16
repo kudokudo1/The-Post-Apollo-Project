@@ -70,7 +70,8 @@ ShellRoot {
         visible: smoke.armed
         width: 390
         height: 450
-        readonly property Item systemMonitorBody: scene.item || win.contentItem
+        // The Loader is the direct sibling in this fixture. In production
+        // SystemMonitorView itself is the direct sibling of the crevice.
         Item {
             id: selectedMonitorIdentity
             y: 12
@@ -94,7 +95,7 @@ ShellRoot {
             visible: smoke.phase >= 7
         }
         Loader {
-            id: scene
+            id: systemMonitorBody
             anchors.fill: parent
             anchors.topMargin: crevice.visible ? selectedMonitorIdentity.y + selectedMonitorIdentity.height + 5 : 0
             active: smoke.armed
@@ -137,7 +138,7 @@ ShellRoot {
         running: smoke.armed && !smoke.done
         onTriggered: {
             if (++smoke.ticks > 60) { smoke.check(false,"timeout"); return; }
-            const view = scene.item;
+            const view = systemMonitorBody.item;
             if (!view || view.height <= 0) return;
             const fixed = smoke.find(view,"systemMonitorFixedInstrument");
             const actions = smoke.find(view,"systemMonitorFixedActions");

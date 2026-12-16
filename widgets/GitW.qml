@@ -2461,8 +2461,31 @@ PanelWindow {
 
     // Give the opening chassis a render opportunity before passive page work.
     property bool openContentReady: false
-    property bool controlMapShown: false
-    readonly property bool controlMapDemand: controlPageDemand && controlMapShown
+    property bool controlMapFrameReady: false
+    readonly property bool controlMapDemand: controlPageDemand && controlMapFrameReady
+        && controlMapLoader.viewportExposed
+
+    function controlMapIntersectsViewport(top, height, viewportHeight) {
+        return height > 0 && viewportHeight > 0 && top < viewportHeight && top + height > 0;
+    }
+    onControlPageDemandChanged: {
+        if (!controlPageDemand) {
+            controlMapFrames.sawControlFrame = false;
+            controlMapFrameReady = false;
+        }
+    }
+    FrameAnimation {
+        id: controlMapFrames
+        property bool sawControlFrame: false
+        running: root.controlPageDemand && !root.controlMapFrameReady
+        onTriggered: {
+            if (!sawControlFrame) {
+                sawControlFrame = true;
+                return;
+            }
+            root.controlMapFrameReady = true;
+        }
+    }
     FrameAnimation {
         id: gitOpeningFrames
         property bool sawFirstTick: false
@@ -2488,7 +2511,6 @@ PanelWindow {
         if (!root.menuOpen) {
             gitOpeningFrames.sawFirstTick = false;
             root.openContentReady = false;
-            root.controlMapShown = false;
             pullsPrewarmTimer.stop();
             root.dialVariantsPreviewOpen = false;
             if (root.dialFxDemoRunning)
@@ -5742,21 +5764,13 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
-                        SharedComponents.ActionButton {
-                            width: parent.width
-                            height: 32
-                            label: root.controlMapShown ? "HIDE BRANCH MAP" : "SHOW BRANCH MAP"
-                            selected: root.controlMapShown
-                            accentColor: Colors.orange
-                            acceptedButtons: Qt.LeftButton
-                            keyboardActivationSignal: "leftClicked"
-                            onLeftClicked: if (root.controlPageDemand) root.controlMapShown = !root.controlMapShown
-                        }
-
                         Loader {
                             id: controlMapLoader
+                            objectName: "gitControlMapViewportLoader"
                             width: parent.width
-                            height: visible ? gitControlCamera.branchMapHeight : 0
+                            height: gitControlCamera.branchMapHeight
+                            readonly property bool viewportExposed: gitControlCamera.visible
+                                && width > 0 && root.controlMapIntersectsViewport(y, height, gitControlCamera.height)
                             active: false
                             asynchronous: true
                             visible: requested && status === Loader.Ready

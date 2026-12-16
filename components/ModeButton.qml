@@ -1,4 +1,5 @@
 import QtQuick
+import "TimePunctuation.js" as WidgetTypography
 
 // Reusable MAIN MODE button: owning menu controls geometry, selection, keyboard
 // navigation and activation effects. This component owns the shared visual
@@ -97,7 +98,9 @@ Rectangle {
     property bool textOnly: false
     property string iconText: "✦"
     property string labelText: "MODE"
-    property var labelTextFormatter: null
+    // Format only the rendered label, leaving actions and accessible values
+    // bound to the original text. Existing label glow owns the same ink.
+    property var labelTextFormatter: WidgetTypography.plain
     property int iconFontSize: 17
     property int labelFontSize: 11
     property real contentSpacing: 2

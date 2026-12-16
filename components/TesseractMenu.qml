@@ -6,6 +6,9 @@ SoulPopup {
     id: root
     objectName: "tesseractMenu"
     property string widgetName: ""
+    // First-level widget menus share the full control layout. Child menus
+    // keep only their own controls and never inherit a widget capability.
+    property bool showUnsupportedOwnerControls: false
     property var sizeOptions: []
     property string currentSize: ""
     property real hostWidth: 0
@@ -286,26 +289,27 @@ SoulPopup {
                     color: Colors.magenta
                 }
                 SoulPopupText {
-                    visible: root.observationSupported
+                    visible: root.observationSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     text: "SWAYPX // OUTPUT SAMPLE"
                     color: Colors.cyan
                     font.pixelSize: 12
                 }
                 SoulPopupText {
-                    visible: root.observationSupported
+                    visible: root.observationSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: root.observationReadout
+                    text: root.observationSupported ? (root.observationReadout || "No sample yet.")
+                                                    : "Output sampling is not connected for this widget."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }
                 ActionButton {
-                    visible: root.observationSupported
+                    visible: root.observationSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: root.observationBusy ? "READING" : "REFRESH OUTPUT SAMPLE"
                     accentColor: Colors.cyan
-                    available: root.ownerControlsActive && !root.observationBusy
+                    available: root.observationSupported && root.ownerControlsActive && !root.observationBusy
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.observationRequested()
@@ -318,20 +322,21 @@ SoulPopup {
                 }
                 SoulPopupText {
                     width: parent.width
-                    visible: !root.positionSupported
+                    visible: !root.positionSupported && !root.showUnsupportedOwnerControls
                     text: "Movement controls are not connected for this widget yet."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }
                 SoulPopupText {
-                    visible: root.positionSupported
+                    visible: root.positionSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: root.positionReadout
+                    text: root.positionSupported ? root.positionReadout
+                                                 : "Movement controls are not connected for this widget."
                     color: Colors.cyan
                     wrapMode: Text.Wrap
                 }
                 Grid {
-                    visible: root.positionSupported
+                    visible: root.positionSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     columns: 3
                     spacing: 4
@@ -353,7 +358,7 @@ SoulPopup {
                             height: 28
                             label: modelData.label
                             accentColor: Colors.magenta
-                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady
+                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady && root.positionSupported
                             acceptedButtons: Qt.LeftButton
                             keyboardActivationSignal: "leftClicked"
                             Accessible.name: "Move owner to " + modelData.label
@@ -362,55 +367,55 @@ SoulPopup {
                     }
                 }
                 ActionButton {
-                    visible: root.positionSupported
+                    visible: root.positionSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: "RESET TO DOCK"
                     accentColor: Colors.yellow
-                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady
+                    available: root.positionCustom && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady && root.positionSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.positionResetRequested()
                 }
                 SoulPopupText {
-                    visible: root.lockSupported
+                    visible: root.lockSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     text: "LOCKS"
                     color: Colors.magenta
                     font.pixelSize: 12
                 }
                 ActionButton {
-                    visible: root.lockSupported
+                    visible: root.lockSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
-                    label: root.positionLocked ? "POSITION // LOCKED" : "POSITION // UNLOCKED"
+                    label: !root.lockSupported ? "POSITION LOCK" : root.positionLocked ? "POSITION // LOCKED" : "POSITION // UNLOCKED"
                     accentColor: Colors.magenta
                     selected: root.positionLocked
-                    available: root.ownerControlsActive
+                    available: root.ownerControlsActive && root.lockSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.locksRequested(!root.positionLocked, root.dimensionLocked)
                 }
                 ActionButton {
-                    visible: root.lockSupported
+                    visible: root.lockSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
-                    label: root.dimensionLocked ? "DIMENSIONS // LOCKED" : "DIMENSIONS // UNLOCKED"
+                    label: !root.lockSupported ? "DIMENSION LOCK" : root.dimensionLocked ? "DIMENSIONS // LOCKED" : "DIMENSIONS // UNLOCKED"
                     accentColor: Colors.yellow
                     selected: root.dimensionLocked
-                    available: root.ownerControlsActive
+                    available: root.ownerControlsActive && root.lockSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.locksRequested(root.positionLocked, !root.dimensionLocked)
                 }
                 ActionButton {
-                    visible: root.lockSupported
+                    visible: root.lockSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: root.positionLocked && root.dimensionLocked ? "UNLOCK BOTH" : "LOCK BOTH"
                     accentColor: Colors.cyan
                     selected: root.positionLocked && root.dimensionLocked
-                    available: root.ownerControlsActive
+                    available: root.ownerControlsActive && root.lockSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: {
@@ -419,78 +424,83 @@ SoulPopup {
                     }
                 }
                 SoulPopupText {
-                    visible: root.lockSupported
+                    visible: root.lockSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: "Locks block manual changes. Screen bounds may still adjust the effective geometry."
+                    text: root.lockSupported
+                        ? "Locks block manual changes. Screen bounds may still adjust the effective geometry."
+                        : "Locks are not connected for this widget."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }
                 SoulPopupText {
-                    visible: root.lifecycleSupported
+                    visible: root.lifecycleSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     text: "LIFECYCLE"
                     color: Colors.magenta
                     font.pixelSize: 12
                 }
                 ActionButton {
-                    visible: root.lifecycleSupported
+                    visible: root.lifecycleSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
-                    label: root.keepOpen ? "KEEP OPEN // ON" : "KEEP OPEN // OFF"
+                    label: !root.lifecycleSupported ? "KEEP OPEN" : root.keepOpen ? "KEEP OPEN // ON" : "KEEP OPEN // OFF"
                     accentColor: Colors.magenta
                     selected: root.keepOpen
-                    available: root.ownerControlsActive
+                    available: root.ownerControlsActive && root.lifecycleSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.lifecycleRequested(!root.keepOpen, root.startupReopen)
                 }
                 ActionButton {
-                    visible: root.lifecycleSupported
+                    visible: root.lifecycleSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
-                    label: root.startupReopen ? "STARTUP RESPAWN // ON" : "STARTUP RESPAWN // OFF"
+                    label: !root.lifecycleSupported ? "STARTUP RESPAWN" : root.startupReopen ? "STARTUP RESPAWN // ON" : "STARTUP RESPAWN // OFF"
                     accentColor: Colors.cyan
                     selected: root.startupReopen
-                    available: root.ownerControlsActive
+                    available: root.ownerControlsActive && root.lifecycleSupported
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.lifecycleRequested(root.keepOpen, !root.startupReopen)
                 }
                 SoulPopupText {
-                    visible: root.lifecycleSupported
+                    visible: root.lifecycleSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: "Keep open blocks dock-toggle and Escape closure; Close still works. Save geometry to retain preferences. Startup respawn opens once after recovery on a matching output."
+                    text: root.lifecycleSupported
+                        ? "Keep open blocks dock-toggle and Escape closure; Close still works. Save geometry to retain preferences. Startup respawn opens once after recovery on a matching output."
+                        : "Keep open and startup respawn are not connected for this widget."
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }
                 SoulPopupText {
-                    visible: root.persistenceSupported
+                    visible: root.persistenceSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     text: "PERSISTENCE"
                     color: Colors.magenta
                     font.pixelSize: 12
                 }
                 SoulPopupText {
-                    visible: root.persistenceSupported
+                    visible: root.persistenceSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: root.persistenceReadout
+                    text: root.persistenceSupported ? root.persistenceReadout
+                                                    : "Saving geometry is not connected for this widget."
                     color: Colors.cyan
                     wrapMode: Text.Wrap
                 }
                 ActionButton {
-                    visible: root.persistenceSupported
+                    visible: root.persistenceSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: root.persistenceDeferred ? "REPLACE SAVED OUTPUT" : "SAVE GEOMETRY"
                     accentColor: root.persistenceDeferred ? Colors.yellow : Colors.green
-                    available: root.persistenceAvailable && root.ownerControlsActive
+                    available: root.persistenceSupported && root.persistenceAvailable && root.ownerControlsActive
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.geometrySaveRequested(root.persistenceDeferred)
                 }
                 SoulPopupText {
                     width: parent.width
-                    visible: !root.lifecycleSupported
+                    visible: !root.lifecycleSupported && !root.showUnsupportedOwnerControls
                     text: root.lockSupported ? "Respawn controls are not connected for this widget yet."
                         : "Lock and respawn controls are not connected for this widget yet."
                     color: Colors.white

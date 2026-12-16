@@ -9,6 +9,7 @@ ShellRoot {
         width: 1200; height: 800; visible: true
         property bool menuOpen: false
         property bool gitRepositoryRetirementCandidate: true
+        property bool gitRepositoryProgressiveCandidate: true
         property bool gitCanGoBack: false
         property var activeTextEditor: null
         property string activePage: "git"
@@ -102,6 +103,11 @@ ShellRoot {
                 if (root.phase===0) {
                     if (!root.require(!view,"initially dormant")) return;
                     root.menuOpen=true;
+                    if (!root.require(loader.active && loader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false;
+                    root.menuOpen=true;
+                    const immediate=loader.ensureLoaded();
+                    if (!root.require(immediate && immediate===loader.item && !loader.asynchronous,"synchronous fallback")) return;
                     root.phase=1;
                 } else if (root.phase===1) {
                     if (!view) return;
@@ -165,6 +171,7 @@ ShellRoot {
                 } else if (root.phase===9) {
                     if (view) return;
                     root.completedCycles++;
+                    root.gitRepositoryProgressiveCandidate=false;
                     root.gitRepositoryRetirementCandidate=false;
                     root.menuOpen=true;
                     root.phase=10;
@@ -173,7 +180,7 @@ ShellRoot {
                     root.menuOpen=false;
                     root.phase=11;
                 } else {
-                    if (!root.require(!!view && root.visible && root.completedCycles===3,
+                    if (!root.require(!!view && !loader.asynchronous && root.visible && root.completedCycles===3,
                             "legacy default retains page and chassis")) return;
                     console.log("GIT_REPOSITORY_RETIREMENT_PASS // cycles="+root.completedCycles);
                     Qt.exit(0);

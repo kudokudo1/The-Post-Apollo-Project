@@ -9,6 +9,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 assert os.environ.get("POST_APOLLO_REPOSITORY_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
 menu = (ROOT / "widgets/GitW.qml").read_text()
+assert 'Quickshell.env("POST_APOLLO_GIT_REPOSITORY_PROGRESSIVE") === "1"' in menu
 start = menu.index("                    Loader {\n                        id: gitRepositoryViewLoader")
 end = menu.index("                    Loader {\n                        id: gitHistoryViewLoader", start)
 fixture = (ROOT / "tests/git/fixtures/GitRepositoryRetirementNative.qml").read_text()

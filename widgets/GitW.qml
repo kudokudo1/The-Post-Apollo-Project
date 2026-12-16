@@ -30,6 +30,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") === "1"
     readonly property bool gitOperationsRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
+    readonly property bool gitRepositoryProgressiveCandidate:
+        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_PROGRESSIVE") === "1"
     readonly property bool gitRepositoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
     readonly property bool gitHistoryRetirementCandidate:
@@ -6249,6 +6251,7 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        readonly property bool progressive: root.gitRepositoryProgressiveCandidate === true
                         property var retainedState: null
                         // Explicit outer service references; the child also
                         // declares properties named repositoryService etc.
@@ -6257,16 +6260,26 @@ PanelWindow {
                         readonly property var gitBackend: gitService
                         property bool requested:
                             root.activePage === "git" && root.gitView === "repository"
-                            && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                            && (!(root.gitRepositoryRetirementCandidate || progressive) || root.menuOpen)
                         readonly property bool retirementPending:
                             root.gitRepositoryRetirementCandidate && !root.menuOpen
-                            && active && !repositoryBackend.refreshing
+                            && active && status === Loader.Ready && !repositoryBackend.refreshing
                             && !repositoryBackend.actionBusy
                             && repositoryBackend.tagRemoteCheckState !== "CHECKING"
                             && !workspaceBackend.refreshing && !workspaceBackend.actionBusy
                             && !root.activeTextEditor
 
                         function ensureLoaded() {
+                            asynchronous = false;
+                            return startConstruction();
+                        }
+                        function requestConstruction() {
+                            if (!requested || active)
+                                return;
+                            asynchronous = progressive;
+                            startConstruction();
+                        }
+                        function startConstruction() {
                             if (!active) {
                                 if (root.gitLifecycleTraceEnabled === true)
                                     root.traceGitLifecycle("repository", "construct-enter", "");
@@ -6276,8 +6289,8 @@ PanelWindow {
                             }
                             return item;
                         }
-                        onRequestedChanged: if (requested) ensureLoaded()
-                        Component.onCompleted: if (requested) ensureLoaded()
+                        onRequestedChanged: requestConstruction()
+                        Component.onCompleted: requestConstruction()
                         onLoaded: {
                             if (root.gitLifecycleTraceEnabled === true)
                                 root.traceGitLifecycle("repository", "loader-loaded", "");
@@ -6311,7 +6324,7 @@ PanelWindow {
                         }
                         sourceComponent: GitRepositoryView {
                             visible: root.gitView === "repository"
-                                && (!root.gitRepositoryRetirementCandidate || root.menuOpen)
+                                && (!(root.gitRepositoryRetirementCandidate || gitRepositoryViewLoader.progressive) || root.menuOpen)
                             repositoryService: gitRepositoryViewLoader.repositoryBackend
                             gitService: gitRepositoryViewLoader.gitBackend
                             branchWorkspaceService: gitRepositoryViewLoader.workspaceBackend

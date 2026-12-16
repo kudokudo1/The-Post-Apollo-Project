@@ -1545,7 +1545,9 @@ PanelWindow {
         root.localTargetMenuOpen = false;
         root.remoteTargetMenuOpen = false;
         root.gitView = "history";
-        gitService.refresh();
+        // Ordinary mode navigation shares the existing passive snapshot policy.
+        // Explicit refresh and contextual navigation retain their own requests.
+        root.ensureGitSnapshot();
         historyService.refresh(historyService.selectedRef || "ALL");
     }
 

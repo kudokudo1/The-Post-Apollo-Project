@@ -2035,6 +2035,12 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     ShelfW {
         id: shelfWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: shelfWindow
+            widgetId: "shelf"
+            displayName: "SHELF"
+        }
         screen: shellRoot.bottomDockOutput
         visible: shellRoot.bottomDockMayMap
     }

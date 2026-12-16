@@ -400,7 +400,7 @@ assert.doesNotMatch(executionFace,/model: root.preparationFace/);
 
 const stopwatchDialSource=read("components/SelectorDial.qml");
 assert.match(stopwatchDialSource,/property bool stopwatchFace: false/);
-assert.match(stopwatchDialSource,/model: dialRoot.stopwatchFace \? 0 : dialRoot.optionCount\(\)/);
+assert.match(stopwatchDialSource,/model: dialRoot.stopwatchFace \|\| dialRoot.compactFace \? 0 : dialRoot.optionCount\(\)/);
 assert.match(stopwatchDialSource,/sourceComponent: AutomotiveDial/);
 const automotive=read("components/AutomotiveDial.qml"), chassis=read("components/InstrumentChassis.qml");
 assert.match(automotive,/objectName: "selectorStopwatchCenter"/);
@@ -427,7 +427,7 @@ assert.match(automotive,/width: root.actualFaceDiameter; height: width/);
 assert.match(automotive,/readonly property string detailTier:/);
 assert.match(automotive,/readonly property int unitPixelSize: Math.max\(9,/);
 assert.match(automotive,/function cut\(m,k,fill,stroke\)/);
-assert.match(chassis,/readonly property real screwSlotWidth: Math.max\(1.5,/);
+assert.match(chassis,/readonly property real screwSlotWidth: compactScrewDiameter>0 \? Math\.max\(0\.8,screwDiameter\*0\.20\) : Math\.max\(1\.5, Math\.round\(screwDiameter\*0\.20\)\)/);
 assert.match(chassis,/function cross\(half,arm,fill\)/);
 assert.match(chassis,/cross\(half,arm,metal\(arm,/);
 assert.match(stopwatchDialSource,/objectName: "selectorDialReadableValue"/);

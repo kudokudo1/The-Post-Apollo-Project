@@ -612,6 +612,59 @@ class LocalProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(Hold, "LOCAL_RETAINED_SCOPE_REQUIRED"):
             validate_prefix(p, a, **dict(args, scope="DIRECT", baseline=None))
 
+    def test_development_shared_slice_activity_is_observational_only(self):
+        shared = replace(self.ancestor, identity=(1,9))
+        def prepend(sample, slice_level=shared):
+            return replace(sample, levels=(slice_level,*sample.levels))
+        p = prepend(self.parent)
+        b = prepend(self.outer_baseline())
+        busy = replace(shared, events=(1,2,0,0,0,0))
+        a = prepend(self.active, busy)
+        z = prepend(self.final, replace(busy, events=(2,3,0,0,0,0)))
+        args = dict(self.args(), profile=witness.DEVELOPMENT_PROFILE, baseline=b)
+        self.assertEqual(evaluate(p,(a,z),**args)["resource_profile"],
+                         witness.DEVELOPMENT_PROFILE)
+        for profile in (witness.HOSTED_PROFILE,witness.LOCAL_PROFILE):
+            with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED"):
+                evaluate(p,(a,z),**dict(args,profile=profile))
+        for event_index, field in ((2,"EVENT_MAX"),(3,"EVENT_OOM"),
+                                   (4,"EVENT_OOM_KILL"),(5,"EVENT_OOM_GROUP_KILL")):
+            events = list(busy.events)
+            events[event_index] = 1
+            bad = prepend(self.final,replace(busy,events=tuple(events)))
+            with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+                evaluate(p,(a,bad),**args)
+            self.assertEqual(raised.exception.ancestor_change,
+                witness.AncestorChange("SHARED_SLICE",field))
+        with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+            evaluate(p,(a,prepend(self.final)),**args)
+        self.assertEqual(raised.exception.ancestor_change,
+            witness.AncestorChange("SHARED_SLICE","EVENT_ROLLBACK"))
+        for field, label, value in (("identity","IDENTITY",(1,99)),
+                ("hard","MEMORY_MAX",30*GIB),("high","MEMORY_HIGH",30*GIB),
+                ("quota","CPU_QUOTA",(400000,100000)),("cpus","CPUSET",((0,4),)),
+                ("pids_max","PIDS_MAX",1024)):
+            with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+                evaluate(p,(a,prepend(self.final,replace(busy,**{field:value}))),**args)
+            self.assertEqual(raised.exception.ancestor_change,
+                witness.AncestorChange("SHARED_SLICE",label))
+        dedicated = replace(self.ancestor,events=(1,0,0,0,0,0))
+        bad = replace(z,levels=(z.levels[0],dedicated,z.levels[-1]))
+        with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+            evaluate(p,(a,bad),**args)
+        self.assertEqual(raised.exception.ancestor_change,
+            witness.AncestorChange("DEDICATED_UNIT","EVENT_LOW"))
+        with self.assertRaisesRegex(Hold,"LEAF_RESOURCE_EVENT"):
+            evaluate(p,(a,replace(z,levels=(*z.levels[:-1],
+                replace(z.levels[-1],events=(1,0,0,0,0,0))))),**args)
+        # A one-level or otherwise unidentified ancestor never gets the exception.
+        with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+            evaluate(self.parent,(self.active,replace(self.final,
+                levels=(dedicated,self.final.levels[-1]))),
+                **dict(self.args(),profile=witness.DEVELOPMENT_PROFILE))
+        self.assertEqual(raised.exception.ancestor_change,
+            witness.AncestorChange("OTHER","EVENT_LOW"))
+
     def test_local_preflight_does_not_use_live_floor(self):
         args = self.args()
         with self.assertRaisesRegex(Hold, "HOST_HEADROOM"):

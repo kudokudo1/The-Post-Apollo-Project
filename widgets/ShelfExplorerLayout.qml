@@ -124,27 +124,34 @@ Item {
         }
     }
     component EngravedStatus: Item {
-        property string text: ""
-        property int alignment: Text.AlignRight
+        property alias text: legend.text
+        property alias alignment: legend.alignment
         implicitHeight: 15
         Layout.minimumWidth: 0
-        GohuText {
-            anchors.fill: parent
-            anchors.topMargin: 1
-            text: parent.text
-            color: root.material.highlight
-            opacity: 0.70
-            font.pixelSize: 10
-            horizontalAlignment: parent.alignment
-            elide: Text.ElideRight
+        TextMetrics {
+            id: largerLegend
+            text: legend.text
+            font.family: "GohuFont 11 Nerd Font Mono"
+            font.pixelSize: 11
+            font.bold: true
         }
-        GohuText {
-            anchors.fill: parent
-            text: parent.text
-            color: root.material.recess
+        TextMetrics {
+            id: compactLegend
+            text: legend.text
+            font.family: largerLegend.font.family
             font.pixelSize: 10
-            horizontalAlignment: parent.alignment
-            elide: Text.ElideRight
+            font.bold: true
+        }
+        ShelfEngravedText {
+            id: legend
+            anchors.fill: parent
+            alignment: Text.AlignRight
+            luminousCut: true
+            pixelSize: largerLegend.advanceWidth <= width ? 11 : 10
+            strongStroke: compactLegend.advanceWidth <= width
+            ink: Colors.blue
+            recess: root.material.recess
+            highlight: root.material.highlight
         }
     }
     component Heading: GohuText {

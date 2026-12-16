@@ -329,7 +329,8 @@ PanelWindow {
         { name: "GPU", key: "GPU", symbol: "󰢮" },
         { name: "DISK", key: "STORAGE", symbol: "" },
         { name: "NET", key: "NETWORK", symbol: "🛰" },
-        { name: "SWAP", key: "SWAP", symbol: "⇄" }
+        { name: "SWAP", key: "SWAP", symbol: "⇄" },
+        { name: "PSU", key: "PSU", symbol: "⚡" }
     ]
 
     // SETTINGS categories do not own SYSTEM monitor filters.
@@ -448,6 +449,8 @@ PanelWindow {
     // window-local and cannot take over another visible widget's controls.
     readonly property bool standardKeysAvailable:
         menuOpen && (!relationshipFocusModeActive || relationshipFocused)
+        && !systemMonitorBody.psuEditingText
+        && !(psuActuatorLoader.item && psuActuatorLoader.item.editingText)
         && !(selectedModeIndex === 6 && settingsSubMode === "LOCATION"
              && (settingsLocationPane.editingText
                  || settingsLocationOverviewPane.editingText
@@ -706,6 +709,7 @@ PanelWindow {
             if (category === "STORAGE") return "";
             if (category === "NETWORK") return "🛰";
             if (category === "SWAP") return "⇄";
+            if (category === "PSU") return "⚡";
             return "🖳";
         }
 
@@ -1962,6 +1966,8 @@ PanelWindow {
         // scrolling contributor viewport. Other modes retain their old host.
         SystemMonitorView {
             id: systemMonitorBody
+            psuTelemetry: cpuPlusWindow.systemTelemetry
+            psuActive: cpuPlusWindow.menuOpen
             pinnedInstrument: true
             controller: monitorHost
             anchors.left: parent.left
@@ -3164,6 +3170,7 @@ PanelWindow {
                   : cpuPlusWindow.selectedModeIndex === 5
                   ? (cpuPlusWindow.idManagementSection === "IDS"
                      ? "ID MANAGEMENT // DETAILS" : "LOCAL // EDIT")
+                  : psuActuatorLoader.active ? "PSU // CALIBRATION"
                   : cpuResourceDiagnosticsLoader.active ? cpuResourceDiagnosticsLoader.resourceSubject + " // DIAGNOSTICS"
                   : "CPU++ ACTUATORS"
 
@@ -3211,12 +3218,32 @@ PanelWindow {
         }
 
         Loader {
+            id: psuActuatorLoader
+            anchors.fill: memoryActuatorLoader
+            active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3
+                && String((cpuPlusWindow.selectedMonitorEntry() || {}).category || "") === "PSU"
+            visible: active
+            sourceComponent: NeonScrollPaneV2 {
+                availableExtent: height
+                contentExtent: psuAdvanced.implicitHeight + 4
+                readonly property bool editingText: psuAdvanced.editingText
+                PsuMonitorPane {
+                    id: psuAdvanced
+                    width: Math.max(0, parent.width - 22)
+                    telemetry: cpuPlusWindow.systemTelemetry
+                    demandToken: "cpuplus-system-psu-advanced"
+                    advanced: true
+                }
+            }
+        }
+
+        Loader {
             id: cpuResourceDiagnosticsLoader
             objectName: "cpuplusResourceDiagnosticsLoader"
             anchors.fill: memoryActuatorLoader
             readonly property string resourceSubject: cpuPlusWindow.systemSubMode === "ALL"
                 ? "SYSTEM" : cpuPlusWindow.systemSubMode
-            active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3
+            active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3 && !psuActuatorLoader.active
                     && ["SYSTEM","CPU","GPU","STORAGE","NETWORK"].includes(resourceSubject)
             visible: active
             sourceComponent: CpuPlusResourceDiagnosticsPane { subject: cpuResourceDiagnosticsLoader.resourceSubject }

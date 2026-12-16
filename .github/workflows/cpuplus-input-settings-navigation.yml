@@ -6,6 +6,9 @@ on:
       - "widgets/CpuPlusW.qml"
       - "widgets/cpuplus/CpuPlusSettingsKeyboardPane.qml"
       - "widgets/cpuplus/CpuPlusSwayOutputEditor.qml"
+      - "widgets/cpuplus/CpuPlusSettingsSoundPane.qml"
+      - "widgets/cpuplus/CpuPlusAudioEndpoint*.qml"
+      - "tests/cpuplus/fixtures/SoundEndpointsNative.qml"
       - "tests/cpuplus/test_sway_mode_preview_ui.cjs"
       - "tests/cpuplus/fixtures/SwayModePreviewUiNative.qml"
       - "services/input/**"
@@ -85,3 +88,19 @@ jobs:
             timeout 20s quickshell --no-color -p "$work/shell.qml" |& tee "$work/native.log"
           grep -q SCREENS_MODE_NATIVE_PASS "$work/native.log"
           ! grep -q SCREENS_MODE_NATIVE_FAIL "$work/native.log"
+      - name: Mount CPU++ Sound with disposable audio endpoints
+        if: always()
+        run: |
+          set -eo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cp -a components "$work/components"
+          mkdir -p "$work/widgets/cpuplus" "$work/services" "$work/run" "$work/home"
+          chmod 700 "$work/run"
+          cp widgets/cpuplus/{CpuPlusAudioEndpointState,CpuPlusSettingsSoundPane,CpuPlusHardwareInventoryPane}.qml "$work/widgets/cpuplus/"
+          cp -a services/input "$work/services/input"
+          cp tests/cpuplus/fixtures/SoundEndpointsNative.qml "$work/shell.qml"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            timeout 20s quickshell --no-color -p "$work/shell.qml" |& tee "$work/native.log"
+          grep -q 'INFO qml: SOUND_ENDPOINTS_NATIVE_PASS' "$work/native.log"
+          ! grep -q 'ERROR qml: SOUND_ENDPOINTS_NATIVE_FAIL' "$work/native.log"

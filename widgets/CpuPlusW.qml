@@ -88,6 +88,15 @@ PanelWindow {
     property int thermalSubMode: 0 // 0 = temperature, 1 = fans
     property string systemSubMode: "ALL"
     property string settingsSubMode: "LOCATION"
+
+    Loader {
+        id: soundEndpointLoader
+        active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
+            && cpuPlusWindow.settingsSubMode === "AUDIO"
+        sourceComponent: CpuPlusAudioEndpointOwner {}
+    }
+    readonly property var soundEndpointState: soundEndpointLoader.item
+        ? soundEndpointLoader.item.endpointState : null
     // UI-only selection, not a provider login or permission grant.
     property string selectedConnectionId: "social"
     // UI-only inspection selection; never changes the active Social layout.
@@ -346,7 +355,7 @@ PanelWindow {
         { name: "MOUSE", key: "MOUSE", symbol: "🖱" },
         { name: "ACCESSIBILITY", key: "ACCESSIBILITY", symbol: "♿" },
         { name: "LIGHTING", key: "LIGHTING", symbol: "✦" },
-        { name: "AUDIO", key: "AUDIO", symbol: "♫" },
+        { name: "SOUND", key: "AUDIO", symbol: "♫" },
         { name: "SCREENS", key: "SCREENS", symbol: "▣" }
     ]
     readonly property bool settingsInputPreviewSelected:
@@ -358,7 +367,7 @@ PanelWindow {
         || settingsSubMode === "SCREENS"
     readonly property string settingsInputPreviewTitle:
         settingsSubMode === "MOUSE" ? "MOUSE & TOUCHPAD"
-        : settingsSubMode === "AUDIO" ? "AUDIO"
+        : settingsSubMode === "AUDIO" ? "SOUND"
         : settingsSubMode === "SCREENS" ? "SCREENS"
         : settingsSubMode === "LIGHTING" ? "LIGHTING / RGB"
         : settingsSubMode === "ACCESSIBILITY" ? "ACCESSIBILITY"
@@ -2021,9 +2030,9 @@ PanelWindow {
 
         // Mouse scroll factor lives in the left/overview bay. No scrollbar
         // host or unrelated Settings mode changes are introduced here.
-        CpuPlusHardwareInventoryPane {
+        CpuPlusSettingsSoundPane {
             area: "overview"
-            category: "audio-candidate"
+            owner: cpuPlusWindow.soundEndpointState
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "AUDIO"
             panelVisible: cpuPlusWindow.menuOpen && visible
@@ -2602,9 +2611,9 @@ PanelWindow {
         }
 
         // Device list and live observed scroll factor use middle/select bay.
-        CpuPlusHardwareInventoryPane {
+        CpuPlusSettingsSoundPane {
             area: "subjects"
-            category: "audio-candidate"
+            owner: cpuPlusWindow.soundEndpointState
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "AUDIO"
             panelVisible: cpuPlusWindow.menuOpen && visible
@@ -3362,9 +3371,9 @@ PanelWindow {
 
         // All live Sway input mutations remain behind this exact-device
         // two-click confirmation in the right/control bay.
-        CpuPlusHardwareInventoryPane {
+        CpuPlusSettingsSoundPane {
             area: "details"
-            category: "audio-candidate"
+            owner: cpuPlusWindow.soundEndpointState
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "AUDIO"
             panelVisible: cpuPlusWindow.menuOpen && visible

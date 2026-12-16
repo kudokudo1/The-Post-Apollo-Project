@@ -60,11 +60,16 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertEqual(header.count("horizontalAlignment: Text.AlignHCenter"), 2)
         self.assertNotIn("SafeDropShadow", header)
 
-    def test_audio_inventory_mounts(self):
-        self.assertEqual(SOURCE.count('category: "audio-candidate"'), 3)
+    def test_sound_mounts_one_demand_scoped_owner_and_three_panes(self):
+        self.assertEqual(SOURCE.count("sourceComponent: CpuPlusAudioEndpointOwner {}"), 1)
+        self.assertIn('cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6\n'
+                      '            && cpuPlusWindow.settingsSubMode === "AUDIO"', SOURCE)
         for area in ("overview", "subjects", "details"):
-            self.assertIn('CpuPlusHardwareInventoryPane {\n            area: "' + area + '"', SOURCE)
-        self.assertEqual(SOURCE.count('settingsSubMode !== "AUDIO"'), 2)
+            self.assertIn('CpuPlusSettingsSoundPane {\n            area: "' + area + '"\n'
+                          '            owner: cpuPlusWindow.soundEndpointState', SOURCE)
+        pane = (ROOT / "widgets/cpuplus/CpuPlusSettingsSoundPane.qml").read_text(encoding="utf-8")
+        self.assertIn('category: "audio-candidate"', pane)
+        self.assertIn('active: pane.panelVisible && pane.hardware', pane)
 
     def test_screens_only_uses_shell_display_owner(self):
         pane = (ROOT / "widgets/cpuplus/CpuPlusSettingsScreensPane.qml").read_text(encoding="utf-8")

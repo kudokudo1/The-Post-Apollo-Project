@@ -224,49 +224,33 @@ Item {
                             }
                         }
 
-                        Rectangle {
+                        ActionButton {
                             id: removeButton
                             width: (parent.width - 6) / 2
                             height: 30
-                            color: removeMouse.pressed ? Colors.magenta
-                                   : removeMouse.containsMouse
-                                   ? Colors.yellow : Colors.dark
-                            border.width: 1
-                            border.color: savedPanel.confirmRemoveId
-                                          === bookmarkRow.modelData.id
-                                          ? Colors.magenta : Colors.orange
+                            labelPixelSize: 9
+                            destructive: true
+                            accentColor: Colors.red
+                            acceptedButtons: Qt.LeftButton
+                            available: savedPanel.canRemove
                             opacity: savedPanel.canRemove ? 1.0 : 0.50
-
-                            GohuText {
-                                anchors.centerIn: parent
-                                font.pixelSize: 9
-                                color: removeMouse.pressed
-                                       ? Colors.black : Colors.orange
-                                text: savedPanel.confirmRemoveId
-                                      === bookmarkRow.modelData.id
-                                      ? "CONFIRM REMOVE" : "REMOVE"
-                            }
-                            MouseArea {
-                                id: removeMouse
-                                anchors.fill: parent
-                                enabled: savedPanel.canRemove
-                                hoverEnabled: enabled
-                                onClicked: {
-                                    const id = bookmarkRow.modelData.id;
-                                    if (savedPanel.confirmRemoveId !== id) {
-                                        savedPanel.confirmRemoveId = id;
-                                        savedPanel.feedback = "CLICK CONFIRM REMOVE AGAIN";
-                                        return;
-                                    }
-                                    savedPanel.pendingAction = "REMOVE";
-                                    savedPanel.feedback = "REMOVE // SAVING";
-                                    const ok = savedPanel.registry.removeSavedPlace(id);
-                                    if (!ok) {
-                                        savedPanel.pendingAction = "";
-                                        savedPanel.feedback = savedPanel.describeError(
-                                            savedPanel.registry.errorCode
-                                        );
-                                    }
+                            selected: savedPanel.confirmRemoveId === bookmarkRow.modelData.id
+                            label: selected ? "CONFIRM REMOVE" : "REMOVE"
+                            onLeftClicked: {
+                                const id = bookmarkRow.modelData.id;
+                                if (savedPanel.confirmRemoveId !== id) {
+                                    savedPanel.confirmRemoveId = id;
+                                    savedPanel.feedback = "CLICK CONFIRM REMOVE AGAIN";
+                                    return;
+                                }
+                                savedPanel.pendingAction = "REMOVE";
+                                savedPanel.feedback = "REMOVE // SAVING";
+                                const ok = savedPanel.registry.removeSavedPlace(id);
+                                if (!ok) {
+                                    savedPanel.pendingAction = "";
+                                    savedPanel.feedback = savedPanel.describeError(
+                                        savedPanel.registry.errorCode
+                                    );
                                 }
                             }
                         }

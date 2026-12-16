@@ -1844,7 +1844,9 @@ PanelWindow {
                 && trashWindow.chassisSize === "full")
         // Retain the permanently mapped surface once its output is set.
         // Widget resizing still only hides the painted child and input mask.
-        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
+        // Do not read this window's screen here: Quickshell consults visible
+        // while changing screen, which can loop back into this binding.
+        visible: shellRoot.bottomDockOutput !== null
 
         // Match the existing bottom utility button clearance: a 50px tray
         // centered in 70px ends 20px above the physical output bottom.
@@ -1991,14 +1993,14 @@ PanelWindow {
     ShelfDock {
         id: shelfDock
         screen: shellRoot.bottomDockOutput
-        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
+        visible: shellRoot.bottomDockOutput !== null
         menuOpen: shelfWindow.menuOpen
         onToggleRequested: shelfWindow.toggle()
     }
     ShelfW {
         id: shelfWindow
         screen: shellRoot.bottomDockOutput
-        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
+        visible: shellRoot.bottomDockOutput !== null
     }
 
     // ===== POWER ================================================

@@ -7,6 +7,7 @@ import "../components"
 ActionButton {
     id: timeAction
 
+    property bool compactPerimeter: false
     property string actionRole: "time" // time | sync | cancel
     readonly property color roleColor:
         actionRole === "sync" ? Colors.yellow
@@ -45,7 +46,8 @@ ActionButton {
     selectedSoftGlowColor: Colors.magenta
     keyboardSelectedSoftGlowColor: Colors.magenta
 
-    wideGlowEnabled: true
+    washSafePerimeter: compactPerimeter || normalFace || (!redActionFace && !wideGlowEnabled)
+    wideGlowEnabled: !compactPerimeter
     idleWideGlowColor: roleColor
     hoverWideGlowColor: roleColor
     pressedWideGlowColor: roleColor

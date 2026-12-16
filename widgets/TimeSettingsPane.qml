@@ -8,6 +8,7 @@ import "../components"
 Item {
     id: pane
     property bool textHashGlowActive: false
+    property bool compactActionPerimeter: false
     property bool panelVisible: visible
     property string calibratedPreview: "--:--:--//--"
     // CPU++ shares the same pane/controller, but shows a narrower TIME scope.
@@ -109,6 +110,7 @@ Item {
                     font.pixelSize: 11
                 }
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "time"
                     width: 66
                     height: 32
@@ -117,6 +119,7 @@ Item {
                     onLeftClicked: pane.dockFormatRequested(false)
                 }
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "time"
                     width: 66
                     height: 32
@@ -152,6 +155,7 @@ Item {
                         { label: "+1H", delta: 3600000 }
                     ]
                     TimeActionButton {
+                        compactPerimeter: pane.compactActionPerimeter
                         required property var modelData
                         actionRole: modelData.reset ? "cancel" : "time"
                         width: (fullOffsetControls.width - 6 * fullOffsetControls.spacing) / 7
@@ -237,6 +241,7 @@ Item {
                         { label: "TOK", zone: "Asia/Tokyo" }
                     ]
                     TimeActionButton {
+                        compactPerimeter: pane.compactActionPerimeter
                         required property var modelData
                         actionRole: "time"
                         // The pending selection is visibly open during APPLY;
@@ -332,6 +337,7 @@ Item {
                 height: visible ? 34 : 0
                 spacing: 5
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "time"
                     width: (parent.width - parent.spacing) / 2
                     height: 32
@@ -340,6 +346,7 @@ Item {
                     onLeftClicked: TimeSettings.requestTimezone()
                 }
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "cancel"
                     width: (parent.width - parent.spacing) / 2
                     height: 32
@@ -514,6 +521,7 @@ Item {
                             height: 34
                             spacing: 6
                             TimeActionButton {
+                                compactPerimeter: pane.compactActionPerimeter
                                 width: pane.settingsSection === "all"
                                        ? parent.width : (parent.width - parent.spacing) / 2
                                 height: 34
@@ -529,6 +537,7 @@ Item {
                                 }
                             }
                             TimeActionButton {
+                                compactPerimeter: pane.compactActionPerimeter
                                 id: resyncDialButton
                                 width: (parent.width - parent.spacing) / 2
                                 height: 34
@@ -628,6 +637,7 @@ Item {
                     elide: Text.ElideRight
                 }
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     id: resyncLaunch
                     actionRole: "sync"
                     visible: pane.showResyncTrigger
@@ -665,6 +675,7 @@ Item {
                 visible: TimeSettings.resyncConfirmRequired
                 spacing: 6
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "sync"
                     width: (parent.width - parent.spacing) / 2
                     height: 33
@@ -673,6 +684,7 @@ Item {
                     onLeftClicked: TimeSettings.requestResync()
                 }
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     actionRole: "cancel"
                     width: (parent.width - parent.spacing) / 2
                     height: 33
@@ -720,6 +732,7 @@ Item {
                 height: visible ? 32 : 0
 
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     id: resyncDiagnoseButton
                     actionRole: "sync"
                     width: 96
@@ -766,6 +779,7 @@ Item {
                 height: 32
                 spacing: 8
                 TimeActionButton {
+                    compactPerimeter: pane.compactActionPerimeter
                     width: 112
                     height: 30
                     actionRole: "sync"

@@ -2116,6 +2116,7 @@ PanelWindow {
         // Keep it entirely inside the existing left instrument bay.
         TimeSettingsPane {
             id: settingsTimeBasicsPane
+            compactActionPerimeter: true
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "TIME"
             panelVisible: visible && cpuPlusWindow.menuOpen

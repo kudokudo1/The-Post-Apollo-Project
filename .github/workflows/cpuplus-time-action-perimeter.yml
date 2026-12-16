@@ -1,0 +1,26 @@
+name: CPU++ Time action perimeter
+on:
+  pull_request:
+    paths:
+      - "widgets/CpuPlusW.qml"
+      - "widgets/TimeActionButton.qml"
+      - "widgets/TimeSettingsPane.qml"
+      - "tests/cpuplus/test_time_action_perimeter_qt.py"
+      - ".github/workflows/cpuplus-time-action-perimeter.yml"
+permissions:
+  contents: read
+jobs:
+  offscreen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: |
+          for path in widgets/CpuPlusW.qml widgets/TimeActionButton.qml widgets/TimeSettingsPane.qml; do
+            /usr/lib/qt6/bin/qmlformat "$path" >/dev/null || exit
+          done
+      - run: python -m pip install "PySide6>=6.10,<6.12"
+      - run: python -B tests/cpuplus/test_time_action_perimeter_qt.py

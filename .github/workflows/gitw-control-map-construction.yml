@@ -1,0 +1,15 @@
+name: GitW Control map construction
+on:
+  pull_request:
+    paths:
+      - "widgets/GitW.qml"
+      - "tests/git/test_control_map_construction.py"
+      - ".github/workflows/gitw-control-map-construction.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_control_map_construction.py

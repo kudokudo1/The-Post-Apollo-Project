@@ -105,6 +105,25 @@ required property var controller
                 String(safeComponent.category || "").toUpperCase()
             readonly property bool categoryTextAccent:
                 categoryName === "NETWORK" || categoryName === "STORAGE"
+            readonly property bool pinnedPsuInstrument: pinnedInstrument && categoryName === "PSU"
+            readonly property var psuCardReading: pinnedPsuInstrument && psuTelemetry
+                ? psuTelemetry.psuReading || ({}) : ({})
+            readonly property bool psuHasAc: validPsuWatts(psuCardReading.measuredAcWatts)
+            readonly property bool psuHasDc: validPsuWatts(psuCardReading.measuredDcWatts)
+            function validPsuWatts(value) {
+                return typeof value === "number" && Number.isFinite(value) && value >= 0;
+            }
+            function psuWatts(value) { return value.toFixed(1) + " W"; }
+            readonly property string psuMeasuredLabel: psuHasAc ? "MEASURED AC"
+                : psuHasDc ? "MEASURED DC" : "MEASURED AC / DC"
+            readonly property string psuMeasuredValue: psuHasAc ? psuWatts(psuCardReading.measuredAcWatts)
+                : psuHasDc ? psuWatts(psuCardReading.measuredDcWatts) : "NOT REPORTED"
+            readonly property string psuEstimatedValue:
+                psuCardReading.estimateState === "estimated" && validPsuWatts(psuCardReading.estimatedAcWatts)
+                ? psuWatts(psuCardReading.estimatedAcWatts)
+                : psuCardReading.estimateState === "out_of_range" ? "OUTSIDE RANGE"
+                : psuCardReading.estimateState === "missing_basis" ? "BASIS UNAVAILABLE"
+                : "NOT CALIBRATED"
             readonly property bool compactMemoryReading: pinnedInstrument && categoryName === "MEMORY"
                 && String(safeComponent.detail || "").startsWith("AVAILABLE ")
                 && String(safeComponent.secondary || "").length > 0
@@ -208,40 +227,13 @@ required property var controller
                 }
             }
 
-            Loader {
-                id: psuDetailLoader
-                width: systemMonitorBody.width
-                height: systemMonitorBody.pinnedInstrument
-                    ? Math.max(0, systemMonitorBody.height
-                        - (systemSoulStrip.visible ? systemSoulStrip.height + systemMonitorBody.spacing : 0))
-                    : (item ? item.implicitHeight : 0)
-                active: systemMonitorBody.psuDemandActive
-                visible: active
-                sourceComponent: systemMonitorBody.pinnedInstrument ? pinnedPsu : compactPsu
-            }
-            Component {
-                id: compactPsu
-                PsuMonitorPane {
-                    telemetry: systemMonitorBody.psuTelemetry
-                }
-            }
-            Component {
-                id: pinnedPsu
-                NeonScrollPaneV2 {
-                    availableExtent: height
-                    contentExtent: psuCompact.implicitHeight + 4
-                    readonly property bool editingText: psuCompact.editingText
-                    PsuMonitorPane {
-                        id: psuCompact
-                        width: Math.max(0, parent.width - 22)
-                        telemetry: systemMonitorBody.psuTelemetry
-                    }
-                }
-            }
+            readonly property real pinnedDetailsHeight:
+                Math.max(0, height - fixedInstrument.height - spacing
+                    - (systemSoulStrip.visible ? systemSoulStrip.height + spacing : 0))
 
             Column {
                 id: fixedInstrument
-                visible: systemMonitorBody.categoryName !== "PSU"
+                visible: systemMonitorBody.categoryName !== "PSU" || systemMonitorBody.pinnedPsuInstrument
                 objectName: "systemMonitorFixedInstrument"
                 width: systemMonitorBody.width
                 spacing: systemMonitorBody.spacing
@@ -283,8 +275,10 @@ required property var controller
                                 anchors.margins: systemMonitorBody.pinnedInstrument ? 5 : 8
                                 spacing: 4
 
-                                GohuText {
-                                    text: "UTILIZATION"
+                                SystemSlashText {
+                                    objectName: "systemMonitorUtilizationLabel"
+                                    plainValue: systemMonitorBody.pinnedPsuInstrument
+                                        ? systemMonitorBody.psuMeasuredLabel : "UTILIZATION"
                                     font.pixelSize: 10
                                     color: systemMonitorBody.accent
 
@@ -299,8 +293,14 @@ required property var controller
                                 }
 
                                 SystemSlashText {
+                                    objectName: "systemMonitorUtilizationValue"
+                                    width: systemMonitorBody.pinnedPsuInstrument ? parent.width : implicitWidth
+                                    fontSizeMode: systemMonitorBody.pinnedPsuInstrument ? Text.HorizontalFit : Text.FixedSize
+                                    minimumPixelSize: 8
+                                    elide: systemMonitorBody.pinnedPsuInstrument ? Text.ElideRight : Text.ElideNone
                                     plainValue:
-                                        systemMonitorBody.currentComponent
+                                        systemMonitorBody.pinnedPsuInstrument ? systemMonitorBody.psuMeasuredValue
+                                        : systemMonitorBody.currentComponent
                                         && Number(
                                                systemMonitorBody.safeComponent.usage
                                            ) >= 0
@@ -403,7 +403,8 @@ required property var controller
 
                                 GohuText {
                                     text:
-                                        systemMonitorBody.currentComponent
+                                        systemMonitorBody.pinnedPsuInstrument ? "ESTIMATED AC"
+                                        : systemMonitorBody.currentComponent
                                         ? String(
                                               systemMonitorBody.safeComponent.category
                                               || "SYSTEM"
@@ -427,11 +428,13 @@ required property var controller
                                     height: 20
 
                                     SystemSlashText {
+                                        objectName: "systemMonitorMetricValue"
                                         anchors.fill: parent
                                         visible:
                                             systemMonitorBody.categoryName !== "NETWORK"
                                         plainValue:
-                                            systemMonitorBody.currentComponent
+                                            systemMonitorBody.pinnedPsuInstrument ? systemMonitorBody.psuEstimatedValue
+                                            : systemMonitorBody.currentComponent
                                             ? String(
                                                   systemMonitorBody.safeComponent.metric
                                                   || ""
@@ -997,7 +1000,8 @@ required property var controller
                         anchors.left: parent.left
                         anchors.leftMargin: systemMonitorBody.pinnedInstrument ? 0 : 16
                         anchors.verticalCenter: parent.verticalCenter
-                        plainValue: "PROCESS / APP CONTRIBUTORS"
+                        plainValue: systemMonitorBody.pinnedPsuInstrument
+                            ? "POWER DETAILS // QUICK CAL" : "PROCESS / APP CONTRIBUTORS"
                         font.pixelSize: 13
                         color: systemMonitorBody.accent
                     }
@@ -1014,12 +1018,42 @@ required property var controller
                 }
 
             }
+            Loader {
+                id: psuDetailLoader
+                objectName: "systemMonitorPsuDetails"
+                width: systemMonitorBody.width
+                height: systemMonitorBody.pinnedInstrument
+                    ? systemMonitorBody.pinnedDetailsHeight
+                    : (item ? item.implicitHeight : 0)
+                active: systemMonitorBody.psuDemandActive
+                visible: active
+                sourceComponent: systemMonitorBody.pinnedInstrument ? pinnedPsu : compactPsu
+            }
+            Component {
+                id: compactPsu
+                PsuMonitorPane {
+                    telemetry: systemMonitorBody.psuTelemetry
+                }
+            }
+            Component {
+                id: pinnedPsu
+                NeonScrollPaneV2 {
+                    availableExtent: height
+                    contentExtent: psuCompact.implicitHeight + 4
+                    readonly property bool editingText: psuCompact.editingText
+                    PsuMonitorPane {
+                        id: psuCompact
+                        width: Math.max(0, parent.width - 22)
+                        telemetry: systemMonitorBody.psuTelemetry
+                        measuredCardsInHost: true
+                    }
+                }
+            }
+
             Item {
                 visible: systemMonitorBody.categoryName !== "PSU"
                 width: systemMonitorBody.width
-                height: systemMonitorBody.pinnedInstrument
-                    ? Math.max(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing
-                        - (systemSoulStrip.visible ? systemSoulStrip.height + systemMonitorBody.spacing : 0))
+                height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.pinnedDetailsHeight
                     : contributorScroll.fullFlowHeight
                 ListView {
                     id: contributorScroll

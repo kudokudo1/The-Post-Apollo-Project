@@ -26,3 +26,7 @@ for action in ("root.selectRemote(",".unlockWorktree(",".lockWorktree(",".setHoo
 for label in ("NO SUBMODULES","NO ACTIVE HOOK FILES","NO CONFIG MATCHES"):
     assert label in s
 print("Repository secondary inventory contracts PASS")
+
+# Fixed-height empty headers avoid ListView implicit geometry feedback.
+assert "height: visible ? implicitHeight : 0" not in s
+assert s.count("height: visible ? 42 : 0") >= 4

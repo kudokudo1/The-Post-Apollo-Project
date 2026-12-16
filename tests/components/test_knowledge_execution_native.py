@@ -25,7 +25,7 @@ ShellRoot {
     property var asset: null
     function check(ok, name) {
         if (!ok) { console.error("KNOWLEDGE_NATIVE_FAIL "+name); Qt.exit(1); return false }
-        checks++; console.log("KNOWLEDGE_NATIVE_STEP "+name); return true
+        checks++; console.warn("KNOWLEDGE_NATIVE_STEP "+name); return true
     }
     function next(client, op, args) {
         token = service.request(client,op,args)
@@ -99,7 +99,7 @@ ShellRoot {
                 return
             case 11:
                 if (!host.check(receipt.status==="READY" && host.service.launches===10 && host.service.settlements===11,"reuse after drain")) return
-                console.log("KNOWLEDGE_NATIVE_PASS checks="+host.checks)
+                console.warn("KNOWLEDGE_NATIVE_PASS checks="+host.checks)
                 Qt.quit()
                 return
             }
@@ -156,6 +156,17 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
     qml.write_text(SCENE)
     result = subprocess.run(["qs","-p",str(qml),"--no-color"],cwd=base,env=env,
                             text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=30)
+    print("Quickshell return code:", result.returncode, flush=True)
     print(result.stdout,flush=True)
-    if result.returncode or "KNOWLEDGE_NATIVE_PASS" not in result.stdout or "KNOWLEDGE_NATIVE_FAIL" in result.stdout:
+    expected = ("idle", "single flight", "wrong client refused", "rules index", "exact body",
+                "search", "asset index", "asset", "cancel before launch", "prelaunch no data",
+                "wrong blob refused", "soul isolated", "cancel live worker", "active cancellation drained",
+                "deadline drained", "reuse after drain")
+    markers = result.stdout.splitlines()
+    missing = [step for step in expected if not any(line.rstrip().endswith("KNOWLEDGE_NATIVE_STEP "+step) for line in markers)]
+    missing += [f"settled and unloaded {i}" for i in range(1,12)
+                if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP settled and unloaded {i}") for line in markers)]
+    if missing:
+        print("Missing witness steps:", missing, flush=True)
+    if result.returncode or missing or "KNOWLEDGE_NATIVE_PASS" not in result.stdout or "KNOWLEDGE_NATIVE_FAIL" in result.stdout:
         raise SystemExit("Native knowledge execution witness failed")

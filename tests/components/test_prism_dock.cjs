@@ -80,7 +80,9 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|ResizeButton)\s*\{/);
     const cube=chrome.slice(chrome.indexOf("ResizeCubeButton {"),chrome.indexOf("CrossCloseButton {"));
-    assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\b(?:width|height|iconScale)\s*:/);
+    assert.match(cube,/width: root\.headerPlasticMaterial \? 42 : implicitWidth/);
+    assert.match(cube,/height: root\.headerPlasticMaterial \? 40 : width \* 16 \/ 17/);
+    assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\biconScale\s*:/);
     assert.match(cube,/managementEnabled: true/);
     assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
     assert.match(cube,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);

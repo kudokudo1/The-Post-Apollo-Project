@@ -75,3 +75,27 @@ const next = cpuOwner.beginSystemContributorTermReview(selected).receipt;
 assert.equal(cpuOwner.confirmSystemContributorTerm(next), true);
 assert.equal(cpuOwner.confirmSystemContributorTerm(next), false);
 assert.equal(gate.calls, 1);
+
+// QML may emit pendingChanged before the derived contributorTermPending
+// binding invalidates. The actual handler must still settle this receipt.
+const resultSignal = view.split("function onPendingChanged()")[1].split("\n            }")[0];
+let queued = [];
+const shown = {id:1};
+const statusBody = {
+    contributorTermReceipt: shown, contributorTermPending: true, contributorTermFeedback: "REVIEW",
+    contributorTermGate:{pending:null, feedback:"NOT READY"}
+};
+const pendingChanged = new Function("systemMonitorBody", "Qt", resultSignal);
+const later = {callLater(fn){queued.push(fn)}};
+pendingChanged(statusBody,later);
+assert.equal(queued.length,1);
+statusBody.contributorTermGate.feedback = "SIGNAL DISPATCH VERIFIED";
+queued.shift()();
+assert.equal(statusBody.contributorTermFeedback,"SIGNAL DISPATCH VERIFIED");
+assert.equal(statusBody.contributorTermReceipt,null);
+statusBody.contributorTermReceipt=shown;
+pendingChanged(statusBody,later);
+statusBody.contributorTermGate.pending = {id:2};
+queued.shift()();
+assert.match(statusBody.contributorTermFeedback,/RESULT UNAVAILABLE/);
+assert.equal(statusBody.contributorTermGate.pending.id,2);

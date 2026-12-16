@@ -63,14 +63,16 @@ required property var controller
             Connections {
                 target: systemMonitorBody.contributorTermGate
                 function onPendingChanged() {
-                    if (!systemMonitorBody.contributorTermReceipt || systemMonitorBody.contributorTermPending)
-                        return;
-                    // The gate writes its final status after clearing pending.
                     const receipt = systemMonitorBody.contributorTermReceipt;
+                    if (!receipt) return;
+                    // The gate publishes its result after clearing pending. Do not
+                    // read the derived QML pending binding inside this signal.
                     Qt.callLater(function() {
-                        if (systemMonitorBody.contributorTermReceipt !== receipt
-                                || systemMonitorBody.contributorTermPending) return;
-                        systemMonitorBody.contributorTermFeedback = systemMonitorBody.contributorTermGate.feedback;
+                        const gate = systemMonitorBody.contributorTermGate;
+                        if (!gate || systemMonitorBody.contributorTermReceipt !== receipt
+                                || gate.pending === receipt) return;
+                        systemMonitorBody.contributorTermFeedback = gate.pending
+                            ? "TERM REVIEW CLOSED // RESULT UNAVAILABLE" : gate.feedback;
                         systemMonitorBody.contributorTermReceipt = null;
                     });
                 }

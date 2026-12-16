@@ -69,3 +69,15 @@ test("demand worker source contract, no runtime enrollment yet",()=>{
     assert.match(q,/repeat: false/);
     assert.doesNotMatch(q,/Component\.onCompleted|XMLHttpRequest|FileView/);
 });
+
+test("knowledge accounting counts actual boundaries without content",()=>{
+    const A=Function(read("services/knowledge/KnowledgeAccounting.js").replace(/^\.pragma library\s*/,"")+";return {create,settle,report};")();
+    const b=A.create();
+    for(const [status,bytes,start,end] of [["READY",17,100,120],["FAILED",30,120,130],["CANCELLED",0,130,131],["TIMED_OUT",0,131,10131],["INVALID_RESPONSE",44,10131,10130]]){
+        b.admitted++;
+        assert.equal(A.settle(b,status,bytes,start,end),true);
+    }
+    assert.deepEqual(A.report(b),{admitted:5,settled:5,ready:1,failed:2,cancelled:1,timedOut:1,launchAttempts:0,acceptedStdoutBytes:17,timed:4,totalMs:10031,maxMs:10000,lastMs:null,clockRejects:1});
+    assert.equal(A.settle(b,"READY",1,0,1),false);
+    const copy=A.report(b);copy.ready=99;assert.equal(b.ready,1);
+});

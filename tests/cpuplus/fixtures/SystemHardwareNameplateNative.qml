@@ -29,10 +29,17 @@ ShellRoot {
         }
         return null;
     }
+    function hasVisibleText(item, text) {
+        if (!item || !item.visible) return false;
+        if (typeof item.text === "string" && item.text.includes(text)) return true;
+        for (const child of item.children || [])
+            if (hasVisibleText(child, text)) return true;
+        return false;
+    }
     SystemHardwareNameplates {
         id: inventory
         demanded: smoke.phase > 0
-        systemRows: [{id:"system:disk:sda"},{id:"system:disk:sdb"}]
+        systemRows: [{id:"system:disk:sda"},{id:"system:disk:sdb"},{id:"system:memory"}]
     }
     Window {
         visible: smoke.armed
@@ -41,7 +48,7 @@ ShellRoot {
         SystemHardwareNameplate {
             id: pane
             subjectKey: smoke.subject
-            identity: inventory.recordFor(subjectKey)
+            identity: smoke.phase === 7 ? null : inventory.recordFor(subjectKey)
             exposed: smoke.open
         }
     }
@@ -74,10 +81,21 @@ ShellRoot {
                 if (!smoke.check(!serial.text.includes("FIXTURE-SDA"), "previous serial escaped")) return;
                 smoke.open = false;
                 smoke.phase++;
-            } else {
+            } else if (smoke.phase === 5) {
                 if (!smoke.check(serial.text.includes("••••••••") && !pane.revealing, "close must conceal")) return;
                 smoke.open = true;
                 if (!smoke.check(serial.text.includes("••••••••"), "reopen must not reveal")) return;
+                smoke.subject = "system:memory";
+                smoke.phase++;
+            } else if (smoke.phase === 6) {
+                if (!smoke.check(pane.memoryModules.length === 2, "reject malformed EDAC rows")) return;
+                if (!smoke.check(smoke.hasVisibleText(pane, "mc0/dimm0 // 32 GiB // DDR5 // channel 0 slot 0"), "reported DIMM label")) return;
+                if (!smoke.check(smoke.hasVisibleText(pane, "mc0/dimm1 // 1536 MiB"), "exact nonintegral capacity")) return;
+                if (!smoke.check(!reveal.visible && !serial.visible, "no RAM serial action or value")) return;
+                smoke.phase++;
+            } else {
+                if (!smoke.check(smoke.hasVisibleText(pane, "Not reported by Linux EDAC"), "empty EDAC fallback")) return;
+                if (!smoke.check(!smoke.hasVisibleText(pane, "32768") && pane.memoryModules.length === 0, "no stale module capacity")) return;
                 smoke.done = true;
                 console.log("HARDWARE_NAMEPLATES_NATIVE_PASS");
                 Qt.quit();

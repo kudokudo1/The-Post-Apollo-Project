@@ -1,5 +1,6 @@
 """Read hardware identities locally. The catalog never reads a serial field."""
 import hashlib
+from itertools import islice
 import json
 import re
 import sys
@@ -8,7 +9,7 @@ from pathlib import Path
 SYS = Path("/sys")
 PROC = Path("/proc")
 PCI_IDS = (Path("/usr/share/hwdata/pci.ids"), Path("/usr/share/misc/pci.ids"))
-KEY = re.compile(r"system:(cpu|gpu:CARD[0-9]+|disk:[a-zA-Z0-9_.:+-]{1,40}|net:[a-zA-Z0-9_.:+-]{1,40})\Z")
+KEY = re.compile(r"system:(cpu|memory|gpu:CARD[0-9]+|disk:[a-zA-Z0-9_.:+-]{1,40}|net:[a-zA-Z0-9_.:+-]{1,40})\Z")
 
 def read(path):
     try:
@@ -83,11 +84,43 @@ def cpu_record():
             "firmware":values.get("microcode",""), "source":"procfs cpuinfo + sysfs CPU driver",
             "fingerprint":"", "serialCapable":False}
 
+def memory_record():
+    # Do not read rank rows, dimm_label, serials, raw SMBIOS or SPD.
+    base = SYS / "devices/system/edac/mc"
+    entries = []
+    def children(path):
+        try:
+            return sorted(islice(path.iterdir(), 128))
+        except OSError:
+            return []
+    for ctl in children(base):
+        if not re.fullmatch(r"mc[0-9]{1,4}", ctl.name):
+            continue
+        for dimm in children(ctl):
+            if not re.fullmatch(r"dimm[0-9]{1,4}", dimm.name):
+                continue
+            size = read(dimm / "size")
+            if not re.fullmatch(r"[0-9]{1,8}", size) or not 0 < int(size) <= 1048576:
+                continue
+            entries.append({"handle": ctl.name + "/" + dimm.name,
+                            "capacityMiB": int(size),
+                            "location": read(dimm / "dimm_location"),
+                            "memoryType": read(dimm / "dimm_mem_type")})
+            if len(entries) == 32:
+                break
+        if len(entries) == 32:
+            break
+    return {"handle": "RAM", "serialCapable": False, "memoryModules": entries,
+            "source": "Linux EDAC module inventory" if entries else ""}
+
+
 def device_record(key, names):
     if not isinstance(key, str) or not KEY.fullmatch(key):
         return None, None
     if key == "system:cpu":
         return cpu_record(), None
+    if key == "system:memory":
+        return memory_record(), None
     _, kind, handle = key.split(":", 2)
     base = {"gpu":SYS/"class/drm", "disk":SYS/"block", "net":SYS/"class/net"}[kind]
     node = base / (handle.lower() if kind == "gpu" else handle)

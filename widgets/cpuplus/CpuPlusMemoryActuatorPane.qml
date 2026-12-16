@@ -3,6 +3,7 @@ import Quickshell.Io
 import qs.services.memory
 import qs.services.diagnostics
 import "../../components"
+import "../appcontrol" as AppControl
 import "CpuPlusMemorySnapshot.js" as Snapshot
 import "CpuPlusMemoryReadout.js" as Readout
 import "CpuPlusProfilePreview.js" as Profiles
@@ -13,6 +14,7 @@ Item {
     id: root
     // Borrowed session: this view does not own its lifecycle or launch paths.
     property var recoverySession: null
+    property var hardwareNameplates: null
     // Only the DIAG instrument scope changes; capacity and policy stay shared.
     property string diagnosticSubject: "MEMORY"
     readonly property bool diagnosticInfoOpen: memoryDiagnosticInfo.informationOpen
@@ -1436,6 +1438,16 @@ Item {
                     color: Colors.orange
                     font.pixelSize: 10
                     wrapMode: Text.Wrap
+                }
+                Loader {
+                    width: parent.width
+                    active: root.visible && root.detailsInfoOpen && root.capDetailSubject === "RAM"
+                    sourceComponent: AppControl.SystemHardwareNameplate {
+                        subjectKey: "system:memory"
+                        identity: root.hardwareNameplates
+                            ? root.hardwareNameplates.recordFor(subjectKey) : null
+                        exposed: true
+                    }
                 }
                 Repeater {
                     model: root.capDetailSubject==="RAM" ? [

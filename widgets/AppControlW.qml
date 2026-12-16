@@ -20651,7 +20651,7 @@ PanelWindow {
                 readonly property string subjectKey: String(selectedEntry && selectedEntry.id || "")
                 readonly property bool exposed: appControlWindow.menuOpen
                     && appControlWindow.selectedResultIsSystemComponent()
-                    && /^system:(cpu$|gpu:|disk:|net:)/.test(subjectKey)
+                    && /^system:(cpu$|memory$|gpu:|disk:|net:)/.test(subjectKey)
                 property bool identityOpen: false
                 visible: exposed
                 onSubjectKeyChanged: identityOpen = false

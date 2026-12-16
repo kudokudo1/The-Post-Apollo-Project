@@ -124,8 +124,11 @@ Item {
         }
     }
     component EngravedStatus: Item {
-        property alias text: legend.text
-        property alias alignment: legend.alignment
+        id: legend
+        property string text: ""
+        property int alignment: Text.AlignRight
+        readonly property int fittedPixelSize: largerLegend.advanceWidth <= width ? 12 : 10
+        readonly property bool fittedBold: compactLegend.advanceWidth <= width
         implicitHeight: 15
         Layout.minimumWidth: 0
         TextMetrics {
@@ -142,16 +145,30 @@ Item {
             font.pixelSize: 10
             font.bold: true
         }
-        ShelfEngravedText {
-            id: legend
+        // No illuminated ink: the offset material lip shapes the recess.
+        GohuText {
             anchors.fill: parent
-            alignment: Text.AlignRight
-            luminousCut: true
-            pixelSize: largerLegend.advanceWidth <= width ? 12 : 10
-            strongStroke: compactLegend.advanceWidth <= width
-            ink: Colors.blue
-            recess: root.material.recess
-            highlight: root.material.highlight
+            anchors.topMargin: 1
+            text: legend.text
+            textFormat: Text.PlainText
+            color: root.material.highlight
+            opacity: 0.70
+            font.pixelSize: legend.fittedPixelSize
+            font.bold: legend.fittedBold
+            horizontalAlignment: legend.alignment
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        GohuText {
+            anchors.fill: parent
+            text: legend.text
+            textFormat: Text.PlainText
+            color: root.material.recess
+            font.pixelSize: legend.fittedPixelSize
+            font.bold: legend.fittedBold
+            horizontalAlignment: legend.alignment
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
     }
     component Heading: GohuText {

@@ -471,7 +471,7 @@ assert.match(stopwatchDialSource,/externalUnitReadout: true/);
     const resource=read("widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml");
     assert.match(resource,/CpuPlusDiagnosticsPane\s*\{/);
     assert.doesNotMatch(resource,/\b(?:Timer|Process)\s*\{|requestWorkshopCapture\(/);
-    assert.match(read("widgets/CpuPlusW.qml"),/sourceComponent: CpuPlusResourceDiagnosticsPane \{ subject: cpuResourceDiagnosticsLoader\.resourceSubject \}/);
+    assert.match(read("widgets/CpuPlusW.qml"),/id: cpuResourceDiagnosticsLoader[\s\S]*?CpuPlusResourceDiagnosticsPane\s*\{\s*subject: cpuResourceDiagnosticsLoader\.resourceSubject[\s\S]*?visible: !resourceBay\.identityOpen/);
 }
 
 // D6b host CPU evidence and calibration, distinct from process CPU.

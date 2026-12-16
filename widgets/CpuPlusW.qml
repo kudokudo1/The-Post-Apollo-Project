@@ -3247,7 +3247,6 @@ PanelWindow {
                 ? "SYSTEM" : cpuPlusWindow.systemSubMode
             active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3 && !psuActuatorLoader.active
                     && ["SYSTEM","CPU","GPU","STORAGE","NETWORK"].includes(resourceSubject)
-                    && !memoryActuatorLoader.active
             visible: active
             sourceComponent: Item {
                 id: resourceBay

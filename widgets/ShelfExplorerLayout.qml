@@ -91,46 +91,45 @@ Item {
             plasticHighlight: root.material.highlight
             artwork: [
                 GohuText {
+                    visible: !key.wide
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: -1
                     text: key.label
                     color: root.material.recess
-                    font.pixelSize: key.wide ? 11 : 29
+                    font.pixelSize: 29
                 },
                 GohuText {
+                    visible: !key.wide
                     anchors.centerIn: parent
                     text: key.label
                     color: key.selected ? Colors.yellow : key.accentColor
                     opacity: key.available ? 0.94 : 0.68
-                    font.pixelSize: key.wide ? 11 : 29
+                    font.pixelSize: 29
+                },
+                ShelfEngravedText {
+                    visible: key.wide
+                    anchors.fill: parent
+                    anchors.leftMargin: 2
+                    anchors.rightMargin: 2
+                    text: key.label
+                    ink: key.selected ? Colors.yellow : key.accentColor
+                    recess: root.material.recess
+                    highlight: root.material.highlight
+                    opacity: key.available ? 0.94 : 0.68
+                    alignment: Text.AlignHCenter
+                    pixelSize: 11
                 }
             ]
             onTriggered: key.triggered()
         }
     }
-    component EngravedStatus: Item {
-        property string text: ""
-        property int alignment: Text.AlignRight
+    component EngravedStatus: ShelfEngravedText {
+        ink: root.material.highlight
+        recess: root.material.recess
+        highlight: root.material.highlight
         implicitHeight: 15
+        alignment: Text.AlignRight
         Layout.minimumWidth: 0
-        GohuText {
-            anchors.fill: parent
-            anchors.topMargin: 1
-            text: parent.text
-            color: root.material.highlight
-            opacity: 0.70
-            font.pixelSize: 10
-            horizontalAlignment: parent.alignment
-            elide: Text.ElideRight
-        }
-        GohuText {
-            anchors.fill: parent
-            text: parent.text
-            color: root.material.recess
-            font.pixelSize: 10
-            horizontalAlignment: parent.alignment
-            elide: Text.ElideRight
-        }
     }
     component Heading: GohuText {
         color: Colors.magenta

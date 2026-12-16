@@ -206,6 +206,7 @@ required property var controller
                 : psuCardReading.estimateState === "out_of_range" ? "OUTSIDE RANGE"
                 : psuCardReading.estimateState === "missing_basis" ? "BASIS UNAVAILABLE"
                 : "NOT CALIBRATED"
+            readonly property bool pinnedMemoryInk: pinnedInstrument && categoryName === "MEMORY"
             readonly property bool compactMemoryReading: pinnedInstrument && categoryName === "MEMORY"
                 && String(safeComponent.detail || "").startsWith("AVAILABLE ")
                 && String(safeComponent.secondary || "").length > 0
@@ -511,6 +512,10 @@ required property var controller
 
                                     SystemSlashText {
                                         objectName: "systemMonitorMetricValue"
+                                        textFormat: systemMonitorBody.pinnedMemoryInk || hasSlash ? Text.StyledText : Text.PlainText
+                                        text: systemMonitorBody.pinnedMemoryInk
+                                            ? MemoryLabel.measurementInk(plainValue, String(Colors.magenta))
+                                            : hasSlash ? SystemHelp.slashInk(plainValue) : plainValue
                                         anchors.fill: parent
                                         visible:
                                             systemMonitorBody.categoryName !== "NETWORK"
@@ -778,8 +783,8 @@ required property var controller
                     GohuText {
                         id: availableMemory
                         objectName: "systemMonitorAvailableMemory"
-                        text: String(systemMonitorBody.safeComponent.detail || "")
-                        textFormat: Text.PlainText
+                        text: MemoryLabel.measurementInk(systemMonitorBody.safeComponent.detail, String(Colors.magenta))
+                        textFormat: Text.StyledText
                         width: Math.min(implicitWidth, combinedMemory.remaining * implicitWidth / combinedMemory.naturalSum)
                         color: Colors.cyan
                         font.pixelSize: 12
@@ -797,6 +802,8 @@ required property var controller
                     SystemSlashText {
                         id: usedMemory
                         objectName: "systemMonitorUsedMemory"
+                        textFormat: Text.StyledText
+                        text: MemoryLabel.measurementInk(plainValue, String(Colors.magenta))
                         plainValue: String(systemMonitorBody.safeComponent.secondary || "")
                         width: Math.min(implicitWidth, combinedMemory.remaining * implicitWidth / combinedMemory.naturalSum)
                         color: Colors.magenta
@@ -1214,6 +1221,7 @@ required property var controller
                                             + " // PID " + contributorRow.modelData.pid : ""
                                     accentColor: systemMonitorBody.accent
                                     labelElide: Text.ElideRight
+                                    labelTextFormatter: value => MemoryLabel.processInk(value, String(Colors.magenta))
                                     labelFontSizeMode: Text.HorizontalFit
                                     labelMinimumPixelSize: 7
                                     acceptedButtons: Qt.LeftButton
@@ -1247,7 +1255,7 @@ required property var controller
                                     GohuText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         id: processIcon
-                                        text: "⚙"
+                                        text: systemMonitorBody.pinnedMemoryInk ? "✦" : "⚙"
                                         font.pixelSize: 12
                                         color: systemMonitorBody.accent
 
@@ -1269,7 +1277,7 @@ required property var controller
                                             width: parent.width
                                             textFormat: contributorRow.memoryLabel ? Text.StyledText : Text.PlainText
                                             text: contributorRow.memoryLabel
-                                                ? SystemHelp.slashInk(contributorRow.memoryLabel.label)
+                                                ? MemoryLabel.processInk(contributorRow.memoryLabel.label, String(Colors.magenta))
                                                 : String(contributorRow.modelData.name || "PROCESS")
                                                   + "  [" + String(contributorRow.modelData.pid || "?") + "]"
                                             color: contributorRow.memoryLabel ? systemMonitorBody.accent : Colors.white
@@ -1277,6 +1285,15 @@ required property var controller
                                             fontSizeMode: contributorRow.memoryLabel ? Text.HorizontalFit : Text.FixedSize
                                             minimumPixelSize: 8
                                             elide: Text.ElideRight
+                                            layer.enabled: visible && width > 0 && height > 0 && contributorRow.memoryLabel !== null
+                                                && contributorRow.memoryLabel.secondary === ""
+                                            layer.effect: DropShadow {
+                                                radius: VisualLanguage.textHashRadius
+                                                samples: VisualLanguage.textHashSamples
+                                                opacity: 0.32
+                                                color: Colors.magenta
+                                                transparentBorder: true
+                                            }
                                             MouseArea {
                                                 anchors.fill: parent
                                                 enabled: goButton.visible
@@ -1288,9 +1305,18 @@ required property var controller
                                             objectName: "systemMonitorContributorRolePid"
                                             visible: contributorRow.memoryLabel !== null && text.length > 0
                                             width: parent.width
-                                            text: contributorRow.memoryLabel ? contributorRow.memoryLabel.secondary : ""
+                                            textFormat: Text.StyledText
+                                            text: contributorRow.memoryLabel
+                                                ? MemoryLabel.processInk(contributorRow.memoryLabel.secondary, String(Colors.magenta)) : ""
                                             color: Colors.white
-                                            opacity: 0.68
+                                            layer.enabled: visible && width > 0 && height > 0
+                                            layer.effect: DropShadow {
+                                                radius: VisualLanguage.textHashRadius
+                                                samples: VisualLanguage.textHashSamples
+                                                opacity: 0.32
+                                                color: Colors.magenta
+                                                transparentBorder: true
+                                            }
                                             font.pixelSize: 9
                                             elide: Text.ElideRight
                                         }
@@ -1299,7 +1325,11 @@ required property var controller
                                     GohuText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: goButton.visible ? processControls.labelSpace * 0.40 : parent.width * 0.28
-                                        text: String(contributorRow.modelData.valueText || "")
+                                        objectName: "systemMonitorContributorMemoryAmount"
+                                        textFormat: systemMonitorBody.pinnedMemoryInk ? Text.StyledText : Text.PlainText
+                                        text: systemMonitorBody.pinnedMemoryInk
+                                            ? MemoryLabel.measurementInk(contributorRow.modelData.valueText, String(Colors.magenta))
+                                            : String(contributorRow.modelData.valueText || "")
                                         font.pixelSize: 10
                                         color: systemMonitorBody.accent
                                         horizontalAlignment: Text.AlignRight

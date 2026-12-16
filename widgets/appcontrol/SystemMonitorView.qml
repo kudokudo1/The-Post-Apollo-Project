@@ -11,6 +11,20 @@ required property var controller
             property bool psuActive: false
             readonly property bool psuEditingText: !!(psuDetailLoader.item && psuDetailLoader.item.editingText)
             readonly property string psuDemandToken: pinnedInstrument ? "cpuplus-system-psu" : "appcontrol-system-psu"
+            readonly property bool psuDemandActive: psuActive && visible && categoryName === "PSU"
+            property string heldPsuToken: ""
+            function settlePsuDemand() {
+                if (!psuTelemetry) return;
+                const next = psuDemandActive ? psuDemandToken : "";
+                if (next === heldPsuToken) return;
+                if (heldPsuToken) psuTelemetry.releasePsuDemand(heldPsuToken);
+                heldPsuToken = next;
+                if (next) psuTelemetry.acquirePsuDemand(next);
+            }
+            onPsuDemandActiveChanged: settlePsuDemand()
+            onPsuDemandTokenChanged: settlePsuDemand()
+            Component.onCompleted: settlePsuDemand()
+            Component.onDestruction: if (heldPsuToken && psuTelemetry) psuTelemetry.releasePsuDemand(heldPsuToken)
 
             width: parent.width
             spacing: pinnedInstrument ? 5 : 12
@@ -47,8 +61,7 @@ required property var controller
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.height
                     : (item ? item.implicitHeight : 0)
-                active: systemMonitorBody.psuActive && systemMonitorBody.visible
-                        && systemMonitorBody.categoryName === "PSU"
+                active: systemMonitorBody.psuDemandActive
                 visible: active
                 sourceComponent: systemMonitorBody.pinnedInstrument ? pinnedPsu : compactPsu
             }
@@ -56,8 +69,6 @@ required property var controller
                 id: compactPsu
                 PsuMonitorPane {
                     telemetry: systemMonitorBody.psuTelemetry
-                    demandToken: systemMonitorBody.psuDemandToken
-                    observe: true
                 }
             }
             Component {
@@ -70,8 +81,6 @@ required property var controller
                         id: psuCompact
                         width: Math.max(0, parent.width - 22)
                         telemetry: systemMonitorBody.psuTelemetry
-                        demandToken: systemMonitorBody.psuDemandToken
-                        observe: true
                     }
                 }
             }

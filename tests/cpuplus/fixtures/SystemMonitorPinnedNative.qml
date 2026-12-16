@@ -46,6 +46,7 @@ ShellRoot {
             active: smoke.armed
             sourceComponent: SystemMonitorView {
                 pinnedInstrument: true
+                psuTelemetry: null
                 controller: fakeController
             }
         }

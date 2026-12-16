@@ -14,7 +14,7 @@ if os.environ.get("POST_APOLLO_MEMORY_UI_SMOKE")!="CI_DISPOSABLE_ONLY":
 source=(ROOT/"widgets/CpuPlusW.qml").read_text()
 block=source.split("readonly property var systemSubModes: [",1)[1].split("]",1)[0]
 choices=[dict(name=n,key=k,symbol=s) for n,k,s in re.findall(r'\{ name: "([^"]+)", key: "([^"]+)", symbol: "([^"]+)" \}',block)]
-assert [x["key"] for x in choices]==["ALL","CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP"]
+assert [x["key"] for x in choices]==["ALL","CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP","PSU"]
 scene=r'''import QtQuick
 import QtQuick.Window
 import Quickshell

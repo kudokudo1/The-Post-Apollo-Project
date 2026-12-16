@@ -380,7 +380,7 @@ PanelWindow {
 
     readonly property var systemRows:
         systemTelemetry && Array.isArray(systemTelemetry.systemRows)
-        ? systemTelemetry.systemRows
+        ? systemTelemetry.systemRows.concat(systemTelemetry.psuSystemRow ? [systemTelemetry.psuSystemRow] : [])
         : []
 
     // Legacy THERMAL / SYSTEM indices 2/3 retain existing IPC compatibility.
@@ -722,6 +722,9 @@ PanelWindow {
 
         if (entry._thermalRecord)
             return thermalController.thermalAccent(entry);
+
+        if (entry._systemRecord && String(entry.category || "").toUpperCase() === "PSU")
+            return Colors.yellow;
 
         if (entry._systemRecord && appControlWindow
                 && appControlWindow.systemIconAccent)
@@ -1966,9 +1969,9 @@ PanelWindow {
         // scrolling contributor viewport. Other modes retain their old host.
         SystemMonitorView {
             id: systemMonitorBody
+            pinnedInstrument: true
             psuTelemetry: cpuPlusWindow.systemTelemetry
             psuActive: cpuPlusWindow.menuOpen
-            pinnedInstrument: true
             controller: monitorHost
             anchors.left: parent.left
             anchors.right: parent.right
@@ -3175,7 +3178,7 @@ PanelWindow {
                   : "CPU++ ACTUATORS"
 
             font.pixelSize: 12
-            color: Colors.magenta
+            color: psuActuatorLoader.active ? Colors.yellow : Colors.magenta
         }
 
         Rectangle {
@@ -3187,14 +3190,14 @@ PanelWindow {
             anchors.topMargin: 6
 
             height: 2
-            color: Colors.cyan
+            color: psuActuatorLoader.active ? Colors.yellow : Colors.cyan
 
             RectangularShadow {
                 anchors.fill: parent
                 spread: 3
                 z: -1
                 opacity: 0.38
-                color: Colors.cyan
+                color: parent.color
             }
         }
         Loader {
@@ -3231,7 +3234,6 @@ PanelWindow {
                     id: psuAdvanced
                     width: Math.max(0, parent.width - 22)
                     telemetry: cpuPlusWindow.systemTelemetry
-                    demandToken: "cpuplus-system-psu-advanced"
                     advanced: true
                 }
             }

@@ -20,6 +20,7 @@ Item {
     // Retirement callers must explicitly select reconstruction. Normal first
     // construction preserves the established initial refresh.
     property bool retirementReconstruction: false
+    property bool initialRefreshExternallyOwned: false
     property bool editingSurfaceVisited: false
     onSubModeChanged: {
         if (subMode === "rebase" || subMode === "surgery")
@@ -3383,10 +3384,12 @@ Item {
     Component.onCompleted: {
         if (root.subMode === "rebase" || root.subMode === "surgery")
             root.editingSurfaceVisited = true;
-        if (root.historyService && !root.retirementReconstruction)
-            root.historyService.refresh(
-                "ALL",
-                root.historyService.selectedMode
-            );
+        if (root.historyService && !root.retirementReconstruction) {
+            if (!root.initialRefreshExternallyOwned)
+                root.historyService.refresh(
+                    "ALL",
+                    root.historyService.selectedMode
+                );
+        }
     }
 }

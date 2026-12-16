@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "KnowledgeAccountingView.js" as KnowledgeAccounting
 
 // Passive, session-local scalar mailbox. No imports of monitored owners.
 QtObject {
@@ -7,6 +8,12 @@ QtObject {
     property var _connections: null
     property var _sound: null
     property var _knowledge: null
+    property var _knowledgeAccounting: null
+    function publishKnowledgeAccounting(value) {
+        const copy=KnowledgeAccounting.normalize(value);
+        if(copy) _knowledgeAccounting=copy;
+    }
+    function readKnowledgeAccounting() { return KnowledgeAccounting.normalize(_knowledgeAccounting); }
     readonly property var knowledgeOutcome: _knowledge
     function publishKnowledge(outcome) {
         if (!["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(outcome) || _knowledge === outcome) return;

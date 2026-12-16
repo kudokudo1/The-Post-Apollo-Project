@@ -695,7 +695,7 @@ Item {
                                                 displayOptions: options
                                                 numericReferenceValues: [-20,-10,0,10,19]
                                                 numericLabelPixelSize: 9
-                                                showInstrumentChassis: false
+                                                preserveUnplatedDialScale: true
                                                 accentColor: Colors.orange
                                                 markerColor: Colors.orange
                                                 activeDetentColor: Colors.orange
@@ -1332,7 +1332,7 @@ Item {
                                         displayOptions: options
                                         numericReferenceValues: [0,1,2,3,4,5,6,7]
                                         numericLabelPixelSize: 9
-                                        showInstrumentChassis: false
+                                        preserveUnplatedDialScale: true
                                         accentColor: Colors.blue
                                         markerColor: Colors.blue
                                         activeDetentColor: Colors.blue

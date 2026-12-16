@@ -12,12 +12,14 @@ Item {
     // Opt-in interval stopwatch face. The owner supplies observed timing;
     // the existing rotary input/keyboard machinery remains authoritative.
     property bool showInstrumentChassis: true
+    // Tight console slots can add a passive plate without rescaling inputs.
+    property bool preserveUnplatedDialScale: false
     property string chassisStyle: "square"
     property real chassisClearance: forestSpeechFace ? 4.5 : 10
     property bool showChassisScrews: true
     property color screwColor: "#40899b"
     property real screwColorStrength: 0.75
-    readonly property real mountingClearance: showInstrumentChassis ? Math.max(0,Math.min(40,chassisClearance)) : 0
+    readonly property real mountingClearance: showInstrumentChassis && !preserveUnplatedDialScale ? Math.max(0,Math.min(40,chassisClearance)) : 0
     // Legacy knob artwork keeps its original coordinate/input mapping; the
     // mount and labels are sized in the actual allocated logical pixels.
     readonly property real legacyStageScale: compactFace ? Math.max(0.01,Math.min(width/116,height/116,(width-2*mountingClearance)/106,(height-2*mountingClearance)/106)) : Math.max(0.01,Math.min(width/136,height/160,(width-2*mountingClearance)/106,(height-34-2*mountingClearance)/106))
@@ -671,7 +673,10 @@ Item {
         active: dialRoot.showInstrumentChassis && !dialRoot.stopwatchFace
         sourceComponent: InstrumentChassis {
             faceDiameter: 106*dialRoot.legacyStageScale
-            clearance: dialRoot.mountingClearance
+            clearance: dialRoot.preserveUnplatedDialScale
+                ? Math.max(0, Math.min(dialRoot.chassisClearance,
+                    (Math.min(dialRoot.width, dialRoot.height - 34) - faceDiameter) / 2))
+                : dialRoot.mountingClearance
             chassisStyle: dialRoot.chassisStyle
             showScrews: dialRoot.showChassisScrews
             screwColor: dialRoot.screwColor

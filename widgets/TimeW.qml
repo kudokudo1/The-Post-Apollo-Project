@@ -3460,9 +3460,6 @@ PanelWindow {
                                                         : clockLayer.modelData === "minute" ? Colors.orange
                                                         : clockLayer.modelData === "hub" ? Colors.white
                                                         : Colors.cyan
-                                                    radius: 3
-                                                    samples: 7
-                                                    opacity: 0.70
                                                 }
                                             }
                                         }

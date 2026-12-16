@@ -45,7 +45,7 @@ required property var controller
             onPsuActiveChanged: if (!psuActive) closeContributorReview()
             property var contributorTermReceipt: null
             property string contributorTermFeedback: ""
-            readonly property var contributorTermGate: controller.systemContributorTermGate
+            readonly property var contributorTermGate: controller.systemContributorTermGate || null
             readonly property bool contributorTermPending: !!contributorTermReceipt
                 && !!contributorTermGate && contributorTermGate.pending === contributorTermReceipt
             function closeContributorReview() {

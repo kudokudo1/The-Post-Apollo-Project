@@ -16,7 +16,7 @@ SCRIPT = json.loads(LINE[len("return "):-1])
 TREE = ast.parse(SCRIPT)
 FUNCTIONS = ast.Module(body=[node for node in TREE.body
                             if isinstance(node, ast.FunctionDef)
-                            and node.name in ("read_text", "ps_rows", "human_bytes", "contributor")],
+                            and node.name in ("read_text", "proc_identity", "contributor_identity_baseline", "ps_rows", "human_bytes", "contributor")],
                        type_ignores=[])
 NS = {"os": os, "subprocess": subprocess, "math": math}
 exec(compile(FUNCTIONS, "<SystemTelemetry census>", "exec"), NS)
@@ -86,9 +86,12 @@ class CensusTests(unittest.TestCase):
                 "-o", "pid=,comm=,pcpu=,pmem=,rss=,args="], text=True)
             with self.assertRaises(ValueError):
                 float(old.strip().split(None, 5)[2])
-            row = next(row for row in CENSUS() if row["pid"] == child.pid)
+            row = next(row for row in CENSUS(attest=True) if row["pid"] == child.pid)
             self.assertEqual(row["name"], "space name")
             self.assertGreater(row["rss"], 0)
+            self.assertTrue(row["killable"])
+            self.assertEqual(row["comm"], "space name")
+            self.assertGreater(row["startTicks"], 0)
         finally:
             child.terminate()
             child.wait(timeout=5)
@@ -117,8 +120,10 @@ class DemandTests(unittest.TestCase):
             def count(kind, result):
                 calls[kind] += 1
                 return result
-            def census():
-                return count("ps", [dict(pid=i, cpu=2, rss=1024, name="test") for i in (10, 11)])
+            def census(attest=False):
+                return count("ps", [dict(pid=i, cpu=2, rss=1024, name="test",
+                    observedIdentity=(42+i, "test"), startTicks=42+i if attest else 0)
+                    for i in (10, 11)])
             ns = dict(NS, ps_rows=census,
                       proc_swap_bytes=lambda pid: count("swap", 1024),
                       proc_io=lambda pid: count("io", {"read": 2, "write": 3}),

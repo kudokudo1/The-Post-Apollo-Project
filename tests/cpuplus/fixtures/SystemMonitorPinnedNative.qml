@@ -165,8 +165,8 @@ ShellRoot {
                 view.beginContributorReview({pid:2000, startTicks:42, comm:"fixture process"});
                 const confirm = smoke.find(view, "systemContributorTermConfirm");
                 if (!smoke.check(confirm && confirm.visible, "confirm button missing")) return;
-                confirm.triggered();
-                confirm.triggered();
+                confirm.triggered(null);
+                confirm.triggered(null);
                 if (!smoke.check(!fakeGate.pending && fakeController.calls === 1, "confirm not exactly once")) return;
                 smoke.phase++;
                 return;

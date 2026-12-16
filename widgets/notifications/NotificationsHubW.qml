@@ -3303,7 +3303,7 @@ PanelWindow {
 
                                 z: 0
 
-                                onClicked: {
+                                onDoubleClicked: {
                                     root.openNotificationDestination(
                                         notificationEntry.notificationId,
                                         notificationEntry.sourceId,

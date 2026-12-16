@@ -7,8 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 POPUP = (ROOT / "modules/Notifications.qml").read_text()
 SERVICE = (ROOT / "services/notifications/NotificationsService.qml").read_text()
 POLICY = ROOT / "services/notifications/NotificationPopupInteraction.js"
+HUB = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text()
 
-# These are popup-only changes. Hub history and its navigation remain intact.
+# Popup remains non-focusable. History activation is independently checked below.
 assert "focusable: false" in POPUP
 assert "import Quickshell.Wayland" in POPUP
 assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in POPUP
@@ -45,6 +46,15 @@ assert popup_default.index("NotificationsService.invokeExternalDefaultAction(") 
 native_buttons = POPUP.split("id: nativeActionMouse", 1)[1].split("// Always-on right-click", 1)[0]
 assert native_buttons.index("PopupInteraction.opensDestination(identifier, label)") < native_buttons.index(
     "NotificationsService.invokeExternalAction(")
+assert "PopupInteraction.isExplicitOpenLabel(modelData.label)" in POPUP
+assert "mouse.accepted = nativeActionButton.explicitOpen" in native_buttons
+history_row = HUB.split("id: cardClickArea", 1)[1].split("// Small internal accent rail.", 1)[0]
+assert "onDoubleClicked:" in history_row
+assert "onClicked:" not in history_row
+assert "root.openNotificationDestination(" in history_row
+assert "function activateCurrentHistoryItem()" in HUB
+assert "allowPopupButtonOpen(intent, nativeActionButton.explicitOpen)" in native_buttons
+assert "allowPopupButtonOpen(" not in popup_default
 
 NODE = r"""
 "use strict";
@@ -52,6 +62,7 @@ const assert=require("assert"),fs=require("fs"),vm=require("vm");
 const source=fs.readFileSync(process.argv[1],"utf8")
   .replace(/^\s*\.pragma library\s*/,"");
 const service=fs.readFileSync(process.argv[2],"utf8");
+const popup=fs.readFileSync(process.argv[3],"utf8");
 const P={};
 vm.runInNewContext(source,P);
 const copy=o=>JSON.parse(JSON.stringify(o));
@@ -96,6 +107,39 @@ function method(text,name) {
   }
   throw Error("unclosed "+name);
 }
+assert.strictEqual(P.isExplicitOpenLabel("Open"),true);
+assert.strictEqual(P.isExplicitOpenLabel(" OPEN DIAG "),true);
+assert.strictEqual(P.isExplicitOpenLabel("Open in browser"),true);
+assert.strictEqual(P.isExplicitOpenLabel("View details"),false);
+assert.strictEqual(P.isExplicitOpenLabel("Reply"),false);
+const card={
+  PopupInteraction:P, notificationId:"popup-A",
+  lastExplicitOpenKey:"",lastExplicitOpenAtMs:0,
+  clearOpenIntent(){card.cleared++},
+  confirmOpenIntent(){card.armed++;return card.armed === 2},
+  Date:{now:()=>card.time},time:1000,cleared:0,armed:0
+};
+vm.runInNewContext(method(popup,"allowPopupButtonOpen"),card);
+let opened=0;
+function route(intent, explicitOpen, time) {
+  card.time=time;
+  if(card.allowPopupButtonOpen(intent,explicitOpen)) opened++;
+}
+route("destination",true,1000);
+assert.strictEqual(opened,1,"explicit popup button must open on first click");
+assert.strictEqual(card.cleared,1,"first click clears any old arm");
+route("destination",true,1250);
+assert.strictEqual(opened,1,"a duplicate click must not dispatch");
+card.notificationId="popup-B";
+route("destination",true,1251);
+assert.strictEqual(opened,2,"a different event has independent custody");
+route("native:view",false,1300);
+assert.strictEqual(opened,2,"non-OPEN destinations still arm first");
+route("native:view",false,1450);
+assert.strictEqual(opened,3,"non-OPEN destinations retain second-click routing");
+route("destination",true,2000);
+assert.strictEqual(opened,4,"a later independent click is allowed");
+
 const history=[{id:"native-1"},{id:"apollo-1"},{id:"hidden-1"}];
 const active=[{id:"native-1"},{id:"apollo-1"}];
 let nativeDismissed=0, nativeExpired=0, nativeActionInvoked=0;
@@ -128,7 +172,7 @@ assert.strictEqual(S.dismissPopup("apollo-1"),true,"internal popup dismissed");
 assert.strictEqual(active.length,0);
 assert.strictEqual(history.length,3,"history must stay retained");
 assert.strictEqual(S.dismissPopup("hidden-1"),false,"history-only item is not popup");
-console.log("Popup two-click, native dismiss and history preservation: PASS");
+console.log("Explicit Open single-click and dedup, other two-click paths, and history preservation: PASS");
 """
-subprocess.run(["node","-e",NODE,str(POLICY),str(ROOT/"services/notifications/NotificationsService.qml")],check=True)
+subprocess.run(["node","-e",NODE,str(POLICY),str(ROOT/"services/notifications/NotificationsService.qml"),str(ROOT/"modules/Notifications.qml")],check=True)
 print("Popup input/focus contract assertions: PASS")

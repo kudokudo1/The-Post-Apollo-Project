@@ -1,0 +1,15 @@
+name: GitW History secondary lists
+on:
+  pull_request:
+    paths:
+      - "widgets/GitHistoryView.qml"
+      - "tests/git/test_history_secondary_lists.py"
+      - ".github/workflows/gitw-history-secondary-lists.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_history_secondary_lists.py

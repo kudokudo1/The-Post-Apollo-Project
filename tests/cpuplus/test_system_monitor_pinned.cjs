@@ -139,3 +139,29 @@ assert.match(cpu,soulY);
 assert.match(fixture,soulY);
 assert.equal(cpu.match(soulY)[0].replace(/\s/g,""),fixture.match(soulY)[0].replace(/\s/g,""));
 assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: systemSoulCrevice.visible \? systemSoulCrevice.width \+ 4 : 0/);
+
+{
+    const chrome = cpu.slice(cpu.indexOf("id: cpuChrome"), cpu.indexOf("id: cpuHeaderExtras"));
+    const rail = cpu.slice(cpu.indexOf("id: modeRail"), cpu.indexOf("id: sampledGlowTestControls"));
+    const modes = cpu.slice(cpu.indexOf("id: modeButtonRow"), cpu.indexOf("model: cpuPlusWindow.modes",cpu.indexOf("id: modeButtonRow")));
+    const widget = read("components/WidgetChrome.qml");
+    const frame = read("components/WindowPanelFrame.qml");
+    assert.match(chrome,/managedHeaderTop: 12 - y/);
+    assert.match(frame,/headerTop: panelFrame\.managedHeaderTop/);
+    assert.match(widget,/id: header[\s\S]*?y: root\.headerTop/);
+    assert.match(widget,/y: header\.y \+ header\.height \+ root\.dividerTopGap/);
+    assert.match(modes,/anchors\.bottom: parent\.bottom/);
+    const frameY = Number(chrome.match(/\by: (-?\d+)/)[1]);
+    const headerTop = frameY + (12 - frameY);
+    assert.equal(headerTop,12);
+    const headerHeight = Number(widget.match(/height: root\.headerPlasticMaterial \? 42 : (\d+)/)[1]);
+    const dividerTopGap = Number(frame.match(/property int managedDividerTopGap: (\d+)/)[1]);
+    const dividerHeight = Number(widget.match(/id: divider[\s\S]*?height: (\d+)/)[1]);
+    const railHeight = rail.match(/height: (\d+) \+ (\d+)/);
+    const modeTop = Number(railHeight[1]) + Number(railHeight[2])
+        - Number(modes.match(/anchors\.bottomMargin: (\d+)/)[1])
+        - Number(modes.match(/height: (\d+)/)[1]);
+    assert.ok(modeTop - (headerTop + headerHeight + dividerTopGap + dividerHeight) >= 3,
+        "managed divider must clear the CPU++ mode buttons");
+    assert.match(modes,/anchors\.leftMargin: 8\s*anchors\.rightMargin: 8/);
+}

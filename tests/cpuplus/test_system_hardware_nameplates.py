@@ -91,6 +91,30 @@ class HardwareIdentityTests(unittest.TestCase):
         self.assertFalse(record["serialCapable"])
         self.assertNotIn("PRIVATE_BOARD_SERIAL",repr(record))
 
+    def test_memory_uses_only_reported_edac_dimms(self):
+        base = H.SYS / "devices/system/edac/mc"
+        ctl = base / "mc0"
+        dimm, empty, rank = (ctl / key for key in ("dimm0", "dimm1", "rank0"))
+        dirs = {base: [ctl], ctl: [rank, empty, dimm]}
+        data = {dimm / "size": "32768", dimm / "dimm_mem_type": "DDR5",
+                dimm / "dimm_location": "channel 0 slot 0", empty / "size": "0"}
+        def safe_read(path):
+            self.assertIn(path.name, ("size", "dimm_location", "dimm_mem_type"))
+            self.assertNotEqual(path.parent, rank)
+            return data.get(path, "")
+        with (patch.object(Path, "iterdir", lambda path: iter(dirs[path])),
+              patch.object(H, "read", side_effect=safe_read),
+              patch.object(H, "pci_names", return_value={})):
+            record = H.catalog(["system:memory"])["system:memory"]
+            self.assertEqual(record["memoryModules"], [{"handle": "mc0/dimm0",
+                "capacityMiB": 32768, "location": "channel 0 slot 0", "memoryType": "DDR5"}])
+            self.assertFalse(record["serialCapable"])
+            self.assertEqual(H.serial("system:memory", "0" * 64), {"status": "changed"})
+
+    def test_edac_unavailable_is_empty_not_guessed(self):
+        with patch.object(Path, "iterdir", side_effect=PermissionError):
+            self.assertEqual(H.memory_record()["memoryModules"], [])
+
     def test_mounts_use_shared_owner_and_serial_has_no_report_sink(self):
         files = {name:(ROOT/name).read_text() for name in (
             "shell.qml","widgets/AppControlW.qml","widgets/CpuPlusW.qml",
@@ -109,6 +133,10 @@ class HardwareIdentityTests(unittest.TestCase):
         self.assertIn("active: root.exposed && root.revealing",pane)
         self.assertIn("serialLoader.item.requestKey === root.subjectKey",pane)
         self.assertIn("serialLoader.item.requestFingerprint === root.fingerprint",pane)
+        self.assertIn("memory$|gpu:", app)
+        self.assertIn("hardwareNameplates: cpuPlusWindow.hardwareNameplates", cpu)
+        self.assertIn('subjectKey: "system:memory"', (ROOT / "widgets/cpuplus/CpuPlusMemoryActuatorPane.qml").read_text())
+        self.assertIn("RAM MODULES // Not reported by Linux EDAC", pane)
         self.assertNotIn("row.serial,",cache)
         self.assertNotIn("console.",serial)
         self.assertNotIn("publishObservationRows",serial)

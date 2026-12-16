@@ -3215,6 +3215,7 @@ PanelWindow {
             visible: active
             sourceComponent: CpuPlusMemoryActuatorPane {
                 recoverySession: cpuPlusWindow.memoryRecoverySession
+                hardwareNameplates: cpuPlusWindow.hardwareNameplates
                 diagnosticSubject: cpuPlusWindow.systemSubMode === "SWAP" ? "SWAP" : "MEMORY"
                 headerRefreshAvailable: true
             }

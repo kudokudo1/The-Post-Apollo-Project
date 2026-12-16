@@ -3363,9 +3363,7 @@ PanelWindow {
                                                 id: clockLayer
                                                 required property string modelData
                                                 anchors.fill: parent
-                                                source: modelData === "hour"
-                                                    ? "../assets/time/clock-s14-hour-page.svg"
-                                                    : "../assets/time/clock-s14-" + modelData + ".svg"
+                                                source: "../assets/time/clock-s14-" + modelData + ".svg"
                                                 sourceSize.width: 208
                                                 sourceSize.height: 208
                                                 fillMode: Image.PreserveAspectFit

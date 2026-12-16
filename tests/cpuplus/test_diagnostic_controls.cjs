@@ -400,7 +400,7 @@ assert.doesNotMatch(executionFace,/model: root.preparationFace/);
 
 const stopwatchDialSource=read("components/SelectorDial.qml");
 assert.match(stopwatchDialSource,/property bool stopwatchFace: false/);
-assert.match(stopwatchDialSource,/model: dialRoot.stopwatchFace \? 0 : dialRoot.optionCount\(\)/);
+assert.match(stopwatchDialSource,/model: dialRoot.stopwatchFace \|\| dialRoot.compactFace \? 0 : dialRoot.optionCount\(\)/);
 assert.match(stopwatchDialSource,/sourceComponent: AutomotiveDial/);
 const automotive=read("components/AutomotiveDial.qml"), chassis=read("components/InstrumentChassis.qml");
 assert.match(automotive,/objectName: "selectorStopwatchCenter"/);

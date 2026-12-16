@@ -1,4 +1,5 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import "TimePunctuation.js" as TimePunctuation
 
 // TimeW opts in; the effect is a sibling of the glyph inside the same
@@ -32,13 +33,60 @@ Item {
               ? TimePunctuation.styled(root.text) : TimePunctuation.plain(root.text)
     }
 
+    // The foreground remains the only visible glyph. Build a matching
+    // color mask only while the owner and this label are visible.
+    readonly property bool glowReady: glowActive && visible && glyph.text.length > 0
+        && glyph.width > 0 && glyph.height > 0
+    readonly property var glowLayout: glowReady && root.textFormat !== Text.MarkdownText
+        && TimePunctuation.hasColorRuns(root.text)
+        ? TimePunctuation.glowInk(glyph.text, glyph.color, {
+              [String(Colors.white)]: String(Colors.cyan),
+              [String(Colors.yellow)]: String(Colors.orange),
+              [String(Colors.green)]: String(Colors.omnitrix)
+          }) : null
+
     Loader {
-        active: root.glowActive && root.visible && glyph.text.length > 0
-                && glyph.width > 0 && glyph.height > 0
+        active: root.glowReady && (!root.glowLayout || !root.glowLayout.mixed)
         sourceComponent: TextHashGlow {
             parent: root
             safeSource: glyph
-            foregroundColor: glyph.color
+            foregroundColor: root.glowLayout ? root.glowLayout.solid : glyph.color
+            preferredGlowColor: root.glowLayout ? root.glowLayout.solid
+                : foregroundColor === Colors.white ? Colors.cyan
+                : foregroundColor === Colors.yellow ? Colors.orange
+                : foregroundColor === Colors.green ? Colors.omnitrix : foregroundColor
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: -1
+        active: root.glowReady && !!root.glowLayout && root.glowLayout.mixed
+        sourceComponent: Item {
+            GohuText {
+                id: glowInkSource
+                anchors.fill: parent
+                visible: false
+                text: root.glowLayout ? root.glowLayout.markup : ""
+                textFormat: glyph.textFormat
+                font: glyph.font
+                fontSizeMode: glyph.fontSizeMode
+                minimumPixelSize: glyph.minimumPixelSize
+                elide: glyph.elide
+                wrapMode: glyph.wrapMode
+                horizontalAlignment: glyph.horizontalAlignment
+                verticalAlignment: glyph.verticalAlignment
+            }
+            // Like SafeDropShadow, detach during window teardown. The
+            // precolored mask keeps each hue; only the blurred copy shows.
+            GaussianBlur {
+                anchors.fill: glowInkSource
+                source: glowInkSource.Window.window !== null ? glowInkSource : null
+                radius: VisualLanguage.textHashRadius
+                samples: VisualLanguage.textHashSamples
+                opacity: VisualLanguage.textHashOpacity
+                transparentBorder: true
+            }
         }
     }
 }

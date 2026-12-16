@@ -1,0 +1,17 @@
+name: GitW Changes secondary lists
+on:
+  pull_request:
+    paths:
+      - "widgets/GitChangesView.qml"
+      - "tests/git/test_changes_secondary_lists.py"
+      - "tests/components/test_git_changes_scrollbar_containment.py"
+      - ".github/workflows/gitw-changes-secondary-lists.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_changes_secondary_lists.py
+      - run: python3 -B tests/components/test_git_changes_scrollbar_containment.py

@@ -50,7 +50,7 @@ EVENT_KEYS = (b"low", b"high", b"max", b"oom", b"oom_kill", b"oom_group_kill")
 
 
 class Hold(ValueError):
-    """Fixed reason; optional bounded local-pressure evidence on refusal."""
+    """Fixed reason; optional bounded resource evidence on refusal."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +64,13 @@ class PressureChange:
 def require(condition, reason):
     if not condition:
         raise Hold(reason)
+
+
+@dataclass(frozen=True, slots=True)
+class AncestorChange:
+    """Fixed scope/field category, never raw identities or counters."""
+    scope: str
+    field: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -574,15 +581,46 @@ def _expected_identity(parent, expected_leaf):
             "LEAF_IDENTITY_INVALID")
 
 
+def _ancestor_refusal(scope, field):
+    error = Hold("ANCESTOR_CHANGED")
+    error.ancestor_change = AncestorChange(scope, field)
+    raise error
+
+
+def _ancestor_scope(index, count, profile):
+    # Local retained Readers are bound to /system.slice/<original>.service.
+    # Only that exact two-level parent shape can use the development exception.
+    if profile in LOCAL_PROFILES and count == 2:
+        return "SHARED_SLICE" if index == 0 else "DEDICATED_UNIT"
+    return "OTHER"
+
+
+def _compare_ancestors(parent_levels, current_levels, profile):
+    require(len(parent_levels) == len(current_levels), "ANCESTRY_MISMATCH")
+    for index, (original, current) in enumerate(zip(parent_levels, current_levels)):
+        scope = _ancestor_scope(index, len(parent_levels), profile)
+        for attr, label in (("identity", "IDENTITY"), ("hard", "MEMORY_MAX"),
+                            ("high", "MEMORY_HIGH"), ("quota", "CPU_QUOTA"),
+                            ("cpus", "CPUSET"), ("pids_max", "PIDS_MAX")):
+            if getattr(original, attr) != getattr(current, attr):
+                _ancestor_refusal(scope, label)
+        for event, before, after in zip(EVENT_KEYS, original.events, current.events):
+            if before == after:
+                continue
+            if after < before:
+                _ancestor_refusal(scope, "EVENT_ROLLBACK")
+            # Hierarchical low/high counters of the shared slice may include
+            # other services. No relaxation of max/OOM or any original event.
+            if (profile == DEVELOPMENT_PROFILE and scope == "SHARED_SLICE"
+                    and event in (b"low", b"high")):
+                continue
+            _ancestor_refusal(scope, "EVENT_" + event.decode("ascii").upper())
+
+
 def _scope_sample(parent, sample, selected, expected_leaf, *, profile=HOSTED_PROFILE, baseline_phase=False):
     _validate(sample, leaf=True, profile=profile)
     require(len(sample.levels) == len(parent.levels) + 1, "ANCESTRY_MISMATCH")
-    for original, current in zip(parent.levels, sample.levels[:-1]):
-        require((current.identity, current.hard, current.high, current.quota,
-                 current.cpus, current.pids_max, current.events) ==
-                (original.identity, original.hard, original.high, original.quota,
-                 original.cpus, original.pids_max, original.events),
-                "ANCESTOR_CHANGED")
+    _compare_ancestors(parent.levels, sample.levels[:-1], profile)
     child = sample.levels[-1]
     require(child.identity == expected_leaf, "LEAF_CHANGED")
     expected_cpus = tuple((c, c) for c in selected)
@@ -660,6 +698,7 @@ def validate_prefix(parent, first, *, selected, launch_ns, expected_leaf,
     require(first.end_ns - launch_ns <= MAX_SAMPLE_NS, "FIRST_OBSERVATION_LATE")
     _continuity(baseline, first)
     if profile == DEVELOPMENT_PROFILE:
+        _compare_ancestors(baseline.levels[:-1], first.levels[:-1], profile)
         _require_pressure_match(baseline.host_pressure, first.host_pressure, profile,
                                 comparison="BETWEEN_READS")
     require(first.populated == 1 and child.tasks > 0, "FIRST_NOT_ACTIVE")
@@ -698,6 +737,7 @@ def validate_next_sample(parent, previous, sample, *, selected, launch_ns,
     require(sample.start_ns - previous.end_ns <= MAX_GAP_NS, "SAMPLE_GAP")
     _continuity(previous, sample)
     if profile == DEVELOPMENT_PROFILE:
+        _compare_ancestors(previous.levels[:-1], sample.levels[:-1], profile)
         _require_pressure_match(previous.host_pressure, sample.host_pressure, profile,
                                 comparison="BETWEEN_READS")
     require((sample.populated == 1 and child.tasks > 0)

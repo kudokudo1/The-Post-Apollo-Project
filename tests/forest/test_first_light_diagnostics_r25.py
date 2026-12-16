@@ -106,3 +106,26 @@ class DiagnosticTests(unittest.TestCase):
                 exc.pressure_change = evidence
                 d.report_pressure(exc)
         self.assertEqual(buf.getvalue(), "")
+
+    def test_ancestor_context_is_bounded_and_relayed(self):
+        from h14d_resource_witness import Hold, AncestorChange
+        from types import SimpleNamespace
+        source, forwarded = io.StringIO(), io.StringIO()
+        error = Hold("ANCESTOR_CHANGED")
+        error.ancestor_change = AncestorChange("DEDICATED_UNIT","EVENT_MAX")
+        with contextlib.redirect_stderr(source):
+            d.report_primary(error)
+            for evidence in (AncestorChange("SHARED_SLICE","/private"),
+                             AncestorChange("private","EVENT_LOW"),
+                             SimpleNamespace(scope="SHARED_SLICE",field="EVENT_LOW")):
+                error.ancestor_change = evidence
+                d.report_ancestor(error)
+        expected = ["FIRST_LIGHT_DIAG FAIL PRIMARY_ANCESTOR_CHANGED",
+                    "FIRST_LIGHT_DIAG FAIL ANCESTOR_DEDICATED_UNIT_EVENT_MAX"]
+        self.assertEqual(source.getvalue().splitlines(),expected)
+        with contextlib.redirect_stderr(forwarded):
+            d.report_bytes((source.getvalue() +
+                "FIRST_LIGHT_DIAG FAIL ANCESTOR_SHARED_SLICE_private\n").encode("ascii"))
+        self.assertEqual(forwarded.getvalue().splitlines(),expected)
+        self.assertEqual(d.reason(ValueError("ANCESTOR_DEDICATED_UNIT_EVENT_MAX")),
+                         "UNEXPECTED_REFUSAL")

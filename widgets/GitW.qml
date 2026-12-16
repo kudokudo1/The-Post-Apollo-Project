@@ -26,6 +26,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"
     readonly property bool gitBranchesRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") === "1"
+    readonly property bool gitBlameRetirementCandidate:
+        Quickshell.env("POST_APOLLO_GIT_BLAME_RETIREMENT") === "1"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -6411,14 +6413,42 @@ PanelWindow {
                         z: 80
                         active: false
                         asynchronous: false
+                        property var retainedState: null
+                        readonly property var blameBackend: blameService
+                        readonly property bool retirementPending:
+                            root.gitBlameRetirementCandidate && active
+                            && (!root.menuOpen || !root.blameOpen)
+                            && !blameBackend.busy && !root.activeTextEditor
                         function ensureLoaded() {
                             if (!active)
                                 active = true;
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "history" && root.blameOpen
+                            && (!root.gitBlameRetirementCandidate || root.menuOpen)
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
+                        onLoaded: {
+                            if (!root.gitBlameRetirementCandidate || !retainedState)
+                                return;
+                            item.restoreRetirementState(retainedState);
+                            retainedState = null;
+                        }
+                        Timer {
+                            interval: 0
+                            repeat: false
+                            running: gitBlameViewLoader.retirementPending
+                            onTriggered: {
+                                const loader = gitBlameViewLoader;
+                                if (!loader.retirementPending || !loader.item)
+                                    return;
+                                const state = loader.item.captureRetirementState();
+                                if (!state)
+                                    return;
+                                loader.retainedState = state;
+                                loader.active = false;
+                            }
+                        }
                         sourceComponent: GitBlameView {
     
     
@@ -6426,8 +6456,9 @@ PanelWindow {
                             visible:
                                 root.gitView === "history"
                                 && root.blameOpen
+                                && (!root.gitBlameRetirementCandidate || root.menuOpen)
     
-                            blameService: blameService
+                            blameService: gitBlameViewLoader.blameBackend
     
                             onCloseRequested:
                                 root.closeBlame()

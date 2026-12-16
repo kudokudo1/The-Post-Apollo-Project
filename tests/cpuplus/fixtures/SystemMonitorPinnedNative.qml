@@ -27,7 +27,7 @@ ShellRoot {
             role:"ACTIVE RAM ALLOCATION", secondary:"22 GiB / 32 GiB", detail:"AVAILABLE 10 GiB",
             contributorNote:"Synthetic contributors", canDisconnect:false, canReconnect:false, canReboot:true})
         property var rows: Array.from({length:24}, (_,i)=>i===0
-            ? {name:"ChatGPT",comm:"ChatGPT",args:"/usr/lib/chatgpt/ChatGPT --type=renderer --private-value=discarded",pid:1000,ppid:1001,startTicks:12,valueText:"12 MiB",killable:false}
+            ? {name:"ChatGPT",comm:"ChatGPT",args:"/usr/lib/chatgpt/ChatGPT --type=renderer --private-value=discarded",pid:1000,ppid:1001,startTicks:12,valueText:"12.5 MiB RSS",killable:false}
             : i===1 ? {name:"ChatGPT",comm:"ChatGPT",args:"/usr/lib/chatgpt/ChatGPT",pid:1001,ppid:999,startTicks:10,valueText:"12 MiB",killable:false}
             : {name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false})
         property double testGraphClock: Date.now()
@@ -134,7 +134,7 @@ ShellRoot {
     }
     function findVisibleText(item, name, text) {
         if (!item) return null;
-        if (item.objectName === name && item.visible && item.text === text) return item;
+        if (item.objectName === name && item.visible && String(item.text).includes(text)) return item;
         for (const child of item.children || []) {
             const found = findVisibleText(child,name,text);
             if (found) return found;
@@ -172,7 +172,7 @@ ShellRoot {
                 const available = smoke.find(view, "systemMonitorAvailableMemory");
                 const used = smoke.find(view, "systemMonitorUsedMemory");
                 if (!smoke.check(combined && combined.visible && available && used
-                    && available.text === "AVAILABLE 10 GiB" && used.plainValue === "22 GiB / 32 GiB" && used.text.includes('<font color="#ffffff">/</font>')
+                    && available.text.includes("AVAILABLE ") && available.text.includes('<font color="#ffffff">GiB</font>') && used.plainValue === "22 GiB / 32 GiB" && used.text.includes('<font color="#ffffff">/</font>')
                     && available.x < used.x && used.x + used.width <= combined.width + 1,
                     "combined available-first memory row")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
@@ -190,8 +190,10 @@ ShellRoot {
                 if (smoke.folderStage === 1) {
                     const roleLabel = smoke.findVisibleText(scroll,"systemMonitorContributorLabel",
                         'ChatGPT <font color="#ffffff">//</font> RENDERER');
-                    const rolePid = smoke.findVisibleText(scroll,"systemMonitorContributorRolePid","PID 1000");
-                    if (!smoke.check(roleLabel && rolePid && folder.selected
+                    const rolePid = smoke.findVisibleText(scroll,"systemMonitorContributorRolePid", 'PID</font> <font color="#ffffff">1000</font>');
+                    const amount = smoke.findVisibleText(scroll, "systemMonitorContributorMemoryAmount", '<font color="#ffffff">.</font>');
+                    if (!smoke.check(amount && amount.text.includes('<font color="#ffffff">MiB</font>')
+                        && amount.text.includes("RSS</font>") && roleLabel && rolePid && folder.selected
                         && scroll.count === fakeController.rows.length + 1,
                         "expanded role label and collision-safe PID")) return;
                     const entry = {pid:1000,startTicks:12,comm:fakeController.rows[0].comm};

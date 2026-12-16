@@ -2,7 +2,7 @@
 // Catalog IDs are Tomograph identifiers, not claims of existing runtime object IDs.
 function entries() {
     return [
-    {"id":"knowledge-execution","label":"Knowledge Execution","domain":"Knowledge","source":"services/knowledge/KnowledgeExecution.qml","kind":"Shared singleton","owner":"Scribes / Local Knowledge Integration","detail":"On-demand verified local document and SVG retrieval for Syntagma and Soul. Owner-reported activity; resource observations not enrolled. No external authorization.","relationships":[{"label":"Projector reader","source":"widgets/PrismKnowledgeReader.qml","marker":"Knowledge.KnowledgeExecution.request(clientId, op, params)"}]},
+    {"id":"knowledge-execution","label":"Knowledge Execution","domain":"Knowledge","source":"services/knowledge/KnowledgeExecution.qml","kind":"Shared singleton","owner":"Scribes / Local Knowledge Integration","detail":"On-demand verified local document and SVG retrieval for Syntagma and Soul. Owner-reported activity; manual request accounting; CPU/RAM not measured. No external authorization.","relationships":[{"label":"Projector reader","source":"widgets/PrismKnowledgeReader.qml","marker":"Knowledge.KnowledgeExecution.request(clientId, op, params)"}]},
     {"id":"space-service","label":"Space Weather","domain":"Weather","source":"services/weather/SpaceService.qml","kind":"Shell-owned collector","owner":"shell.qml / spaceService","detail":"Shared four NOAA acquisition streams; shared cache and history stores excluded.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"SpaceService {"}]},
     {"id":"weather-service","label":"Weather Service","domain":"Weather","source":"services/weather/WeatherService.qml","kind":"Shell-owned collector","owner":"shell.qml / weatherService","detail":"Shared weather, fallback and air-quality acquisition; shared cache and history stores are separate.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"WeatherService {"}]},
     {"id":"system-telemetry","label":"System Telemetry","domain":"System","source":"services/system/SystemTelemetry.qml","kind":"Shell-owned collector","owner":"shell.qml / sharedSystemTelemetry","detail":"Shared system and thermal acquisition. Resource accounting measures collector work, not total system utilization.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"SystemTelemetry {"}]},
@@ -247,7 +247,7 @@ function evidenceLinks(id) {
     };
     return {
         activity: Object.prototype.hasOwnProperty.call(activity,id) ? activity[id] : "",
-        resource: id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : id==="weather-service" ? "weather-service" : id==="space-service" ? "space-service" : ""
+        resource: id==="knowledge-execution" ? "knowledge-execution" : id==="kill-store" ? "mini-history-bank" : id==="process-telemetry" ? "process-telemetry" : id==="system-telemetry" ? "system-telemetry" : id==="weather-service" ? "weather-service" : id==="space-service" ? "space-service" : ""
     };
 }
 

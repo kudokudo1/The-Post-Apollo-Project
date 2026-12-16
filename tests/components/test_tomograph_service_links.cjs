@@ -5,7 +5,7 @@ const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {fil
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,19);
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,5);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,6);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
         if(e.activity)assert.ok(H.filters().includes(e.activity));
@@ -156,7 +156,16 @@ test("knowledge activity is bounded owner evidence, not content or resources",()
     assert.equal(H.timeline(b,"KNOWLEDGE").marks.length,7);
     assert.equal(O.knowledgeObservation("knowledge-execution","READY").health,"UNKNOWN");
     assert.equal(O.knowledgeObservation("knowledge-execution","TIMED_OUT").health,"LAST REQUEST FAILED");
-    assert.deepEqual(C.evidenceLinks("knowledge-execution"),{activity:"KNOWLEDGE",resource:""});
+    assert.deepEqual(C.evidenceLinks("knowledge-execution"),{activity:"KNOWLEDGE",resource:"knowledge-execution"});
     assert.match(read("shell.qml"),/knowledgeOutcome: TomographReports.OwnerReports.knowledgeOutcome/);
     assert.match(read("services/knowledge/KnowledgeExecution.qml"),/onLastOutcomeChanged: TomographReports.OwnerReports.publishKnowledge\(lastOutcome\)/);
+});
+
+test("knowledge resource reports are detached, bounded and manually read",()=>{
+ const A=Function(read("services/tomograph/KnowledgeAccountingView.js")+";return {normalize};")();
+ const row={admitted:1,settled:1,ready:1,failed:0,cancelled:0,timedOut:0,launchAttempts:1,acceptedStdoutBytes:17,timed:1,totalMs:20,maxMs:20,lastMs:20,clockRejects:0};
+ assert.deepEqual(A.normalize(row),row);
+ for(const bad of [null,{...row,query:"private"},{...row,ready:2},{...row,launchAttempts:2},{...row,totalMs:-1}])assert.equal(A.normalize(bad),null);
+ assert.match(read("shell.qml"),/knowledgeResourceReader: function\(\) \{ return TomographReports.OwnerReports.readKnowledgeAccounting\(\); \}/);
+ assert.doesNotMatch(read("widgets/TomographKnowledgeResourcePane.qml"),/Timer\s*\{|Process\s*\{|Component.onCompleted/);
 });

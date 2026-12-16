@@ -7,6 +7,7 @@ ShellRoot {
     id: smoke
     readonly property bool armed: Quickshell.env("POST_APOLLO_SYSTEM_PIN_SMOKE") === "CI_DISPOSABLE_ONLY"
     property int phase: 0
+    property int folderStage: 0
     property int ticks: 0
     property real fixedY: 0
     property real actionY: 0
@@ -26,8 +27,11 @@ ShellRoot {
             role:"ACTIVE RAM ALLOCATION", secondary:"22 GiB / 32 GiB", detail:"AVAILABLE 10 GiB",
             contributorNote:"Synthetic contributors", canDisconnect:false, canReconnect:false, canReboot:true})
         property var rows: Array.from({length:24}, (_,i)=>i===0
-            ? {name:"brave",comm:"brave",args:"brave --type=renderer --private-value=discarded",pid:1000,valueText:"12 MiB",killable:false}
+            ? {name:"brave",comm:"brave",args:"brave --type=renderer --private-value=discarded",pid:1000,ppid:1001,startTicks:12,valueText:"12 MiB",killable:false}
+            : i===1 ? {name:"brave",comm:"brave",args:"brave",pid:1001,ppid:999,startTicks:10,valueText:"12 MiB",killable:false}
             : {name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false})
+        property double testGraphClock: Date.now()
+        readonly property var memoryProcessGraph: rows.map(row => Object.assign({cpuParsedAtMs:testGraphClock}, row))
         function selectedResultIsSystemComponent() { return true; }
         function selectedResult() { return record; }
         function favoriteSourceItem(entry) { return entry; }
@@ -120,6 +124,15 @@ ShellRoot {
         }
         return null;
     }
+    function findVisibleText(item, name, text) {
+        if (!item) return null;
+        if (item.objectName === name && item.visible && item.text === text) return item;
+        for (const child of item.children || []) {
+            const found = findVisibleText(child,name,text);
+            if (found) return found;
+        }
+        return null;
+    }
     function countNamed(item, name) {
         if (!item) return 0;
         let count = item.objectName === name ? 1 : 0;
@@ -156,11 +169,29 @@ ShellRoot {
                     "combined available-first memory row")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
                     "contributor viewport " + scroll.height + "/" + scroll.contentHeight)) return;
-                const roleLabel = smoke.find(scroll, "systemMonitorContributorLabel");
-                const rolePid = smoke.find(scroll, "systemMonitorContributorRolePid");
-                if (!smoke.check(roleLabel && rolePid && rolePid.visible && rolePid.text === "PID 1000"
-                    && roleLabel.text === 'Brave <font color="#ffffff">//</font> RENDERER',
-                    "role label and collision-safe PID")) return;
+                const folder = smoke.find(scroll,"systemMonitorMemoryFolder");
+                if (!smoke.check(folder && folder.visible && folder.label.includes("2 LISTED"),
+                    "collapsed Brave folder")) return;
+                if (smoke.folderStage === 0) {
+                    if (!smoke.check(scroll.count === fakeController.rows.length - 1
+                        && view.expandedMemoryFolder === "", "collapsed contributor count")) return;
+                    folder.leftClicked(null);
+                    smoke.folderStage++;
+                    return;
+                }
+                if (smoke.folderStage === 1) {
+                    const roleLabel = smoke.findVisibleText(scroll,"systemMonitorContributorLabel",
+                        'Brave <font color="#ffffff">//</font> RENDERER');
+                    const rolePid = smoke.findVisibleText(scroll,"systemMonitorContributorRolePid","PID 1000");
+                    if (!smoke.check(roleLabel && rolePid && folder.selected
+                        && scroll.count === fakeController.rows.length + 1,
+                        "expanded role label and collision-safe PID")) return;
+                    folder.leftClicked(null);
+                    smoke.folderStage++;
+                    return;
+                }
+                if (!smoke.check(!folder.selected && scroll.count === fakeController.rows.length - 1,
+                    "second click collapses folder")) return;
                 const delegates = smoke.countNamed(scroll, "systemMonitorContributorRow");
                 if (!smoke.check(delegates > 0 && delegates < fakeController.rows.length,
                     "bounded delegates " + delegates + "/" + fakeController.rows.length)) return;

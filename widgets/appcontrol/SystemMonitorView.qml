@@ -44,13 +44,16 @@ required property var controller
             readonly property bool soulAvailable: psuActive && visible && !!currentComponent
                 && (!floatingSoul || soulButtonMount.visible)
             readonly property string contributorSourceId: String(safeComponent.id || "")
+            property string expandedMemoryFolder: ""
             onContributorSourceIdChanged: {
                 resetContributorScroll();
                 closeContributorReview();
+                expandedMemoryFolder = "";
             }
             onVisibleChanged: if (!visible) {
                 resetContributorScroll();
                 closeContributorReview();
+                expandedMemoryFolder = "";
             }
             onPsuActiveChanged: if (!psuActive) closeContributorReview()
             property var contributorTermReceipt: null
@@ -1073,7 +1076,12 @@ required property var controller
                         (headerItem ? headerItem.height : 0)
                         + count * 38 + Math.max(0, count - 1) * systemMonitorBody.spacing
                         + (footerItem ? footerItem.height : 0)
-                    model: controller.contributorRows(systemMonitorBody.currentComponent)
+                    readonly property var rawRows: controller.contributorRows(systemMonitorBody.currentComponent)
+                    readonly property var memoryFolders: systemMonitorBody.compactMemoryReading
+                        ? MemoryLabel.appFolders(rawRows, controller.memoryProcessGraph, Date.now()) : []
+                    model: systemMonitorBody.compactMemoryReading
+                        ? MemoryLabel.visibleProcesses(memoryFolders, systemMonitorBody.expandedMemoryFolder)
+                        : rawRows
                     cacheBuffer: 80
                     reuseItems: false
                     currentIndex: -1
@@ -1099,7 +1107,9 @@ required property var controller
                             objectName: "systemMonitorContributorRow"
                             required property var modelData
                             required property int index
-                            readonly property var memoryLabel: systemMonitorBody.compactMemoryReading
+                            readonly property bool groupHeader: systemMonitorBody.compactMemoryReading
+                                && !!modelData._memoryGroupHeader
+                            readonly property var memoryLabel: systemMonitorBody.compactMemoryReading && !groupHeader
                                 ? MemoryLabel.presentation(modelData, true) : null
                             width: contributorScroll.rowAreaWidth
                             height: 38 + (index < contributorScroll.count - 1 ? systemMonitorBody.spacing : 0)
@@ -1112,7 +1122,40 @@ required property var controller
                                 border.width: 1
                                 border.color: systemMonitorBody.accent
 
+                                ActionButton {
+                                    objectName: "systemMonitorMemoryFolder"
+                                    visible: contributorRow.groupHeader
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    readonly property string folderKey: contributorRow.groupHeader
+                                        ? contributorRow.modelData.key : ""
+                                    selected: folderKey !== "" && systemMonitorBody.expandedMemoryFolder === folderKey
+                                    label: contributorRow.groupHeader
+                                        ? (selected ? "▾ " : "▸ ") + contributorRow.modelData.app
+                                            + " // " + contributorRow.modelData.listed.length + " LISTED"
+                                            + " // PID " + contributorRow.modelData.pid : ""
+                                    accentColor: systemMonitorBody.accent
+                                    labelElide: Text.ElideRight
+                                    labelFontSizeMode: Text.HorizontalFit
+                                    labelMinimumPixelSize: 7
+                                    acceptedButtons: Qt.LeftButton
+                                    activeFocusOnTab: visible
+                                    keyboardActivationSignal: "leftClicked"
+                                    keyboardSelected: activeFocus
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: label
+                                    Accessible.onPressAction: leftClicked(null)
+                                    Keys.onReturnPressed: if (visible) leftClicked(null)
+                                    Keys.onSpacePressed: if (visible) leftClicked(null)
+                                    onLeftClicked: {
+                                        if (!contributorRow.groupHeader || folderKey === "") return;
+                                        systemMonitorBody.expandedMemoryFolder = selected ? "" : folderKey;
+                                        systemMonitorBody.closeContributorReview();
+                                    }
+                                }
+
                                 Row {
+                                    visible: !contributorRow.groupHeader
                                     anchors.fill: parent
                                     anchors.leftMargin: 7
                                     anchors.rightMargin: 7

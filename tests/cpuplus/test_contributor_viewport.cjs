@@ -9,7 +9,8 @@ const z=qml.indexOf("                NeonScrollBar {",a);
 const list=qml.slice(a,z);
 test("one contributor model uses a native finite viewport in the pinned host",()=>{
     assert.ok(a>=0&&z>a);
-    assert.match(list,/model: controller\.contributorRows\(systemMonitorBody.currentComponent\)/);
+    assert.match(list,/rawRows: controller\.contributorRows\(systemMonitorBody.currentComponent\)/);
+    assert.match(list,/model: systemMonitorBody\.compactMemoryReading[\s\S]*?visibleProcesses\([\s\S]*?: rawRows/);
     assert.doesNotMatch(list,/\bRepeater\s*\{/);
     assert.match(list,/cacheBuffer: 80/);
     assert.match(list,/reuseItems: false/);
@@ -81,4 +82,44 @@ test("unknown, malformed, truncated, or census-only metadata safely falls back",
     assert.equal(label.presentation({name:"/private/path/task",pid:"3"},true).label,"task // PID ?");
     assert.equal(palette.slashInk(label.presentation({name:"<b>&",pid:7},false).label),
         '&lt;b&gt;&amp; <font color="#ffffff">//</font> PID 7');
+});
+
+test("folder boundaries require birth-attested matching ownership and keep raw action rows",()=>{
+    function brave(pid,startTicks,ppid,args="brave") {
+        return {pid,startTicks,ppid,args,name:"brave",comm:"brave"};
+    }
+    const a=brave(10,100,2), zg=brave(11,101,10,"brave --type=zygote");
+    const renderer=brave(12,102,11,"brave --type=renderer");
+    const b=brave(20,150,2), gpu=brave(21,151,20,"brave --type=gpu-process");
+    const sameName=brave(30,100,2);
+    const missing=brave(31,101,333,"brave --type=renderer");
+    const youngerParent=brave(32,99,10,"brave --type=renderer");
+    const cyclic=brave(33,103,33,"brave --type=renderer");
+    const mismatched=brave(34,103,10,"chrome --type=renderer");
+    const noBirth=brave(35,0,10,"brave --type=renderer");
+    const duplicate=brave(31,101,10,"brave --type=renderer");
+    const shell={pid:41,startTicks:10,ppid:2,name:"bash",comm:"bash",args:"bash"};
+    const shellChild=brave(42,20,41,"brave --type=renderer");
+    const loose=[sameName,missing,youngerParent,cyclic,mismatched,noBirth,duplicate,shell,shellChild];
+    const source=[renderer,a,b,gpu,zg,...loose];
+    const graph=source.map(row=>({...row,cpuParsedAtMs:1000}));
+    assert.equal(label.appFolders(source,graph,13001).length,source.length,"old graph cannot group");
+    assert.equal(label.appFolders(source,[],1000).length,source.length,"no graph cannot group");
+    const recycled=graph.map(row=>row.pid===a.pid?{...row,startTicks:1}:row);
+    assert.equal(label.appFolders(source,recycled,1000).filter(row=>row._memoryGroupHeader).length,
+        1,"same PID with different birth does not become a root");
+    const output=label.appFolders(source,graph,1000);
+    assert.equal(output.length,2+loose.length);
+    assert.equal(output[0].key,"10:100");
+    assert.equal(output[1].key,"20:150");
+    assert.equal(output[0].listed.length,3);
+    assert.equal(output[1].listed.length,2);
+    assert.equal(output[0].killable,undefined,"folder has no action identity");
+    for(let i=0;i<loose.length;i++) assert.equal(output[i+2],loose[i]);
+    const expanded=label.visibleProcesses(output,"10:100");
+    assert.equal(expanded[1],a,"root action row stays exactly the original object");
+    assert.equal(expanded[2],renderer);
+    assert.equal(expanded[3],zg);
+    assert.equal(expanded[4],output[1],"other browser session stays collapsed");
+    assert.equal(label.visibleProcesses(output,"").length,output.length);
 });

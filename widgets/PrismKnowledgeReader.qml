@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import "../services/knowledge" as Knowledge
 import "../components"
 import "../services/hub/ApolloHubNotesPolicy.js" as NotesPolicy
 import "../services/knowledge/DocumentOutline.js" as Outline
@@ -11,13 +11,9 @@ Item {
     id: library
     signal backRequested()
     property bool rules: false
-    property bool discarded: false
-    // Shared pinned projection, independent of the current shell configuration ID.
-    readonly property string xdgDataHome: String(Quickshell.env("XDG_DATA_HOME") || "")
-    readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
-    readonly property string dataHome: xdgDataHome.startsWith("/") ? xdgDataHome
-        : homeDirectory.startsWith("/") ? homeDirectory + "/.local/share" : ""
-    readonly property string snapshotPath: dataHome ? dataHome + "/quickshell/knowledge-snapshot" : ""
+    readonly property string clientId: rules ? "rules-reader" : "soul-reader"
+    readonly property string snapshotPath: Knowledge.KnowledgeExecution.snapshotPath
+    property string requestId: ""
     property var catalog: []
     property bool assetsOpen: false
     property var assets: []
@@ -28,7 +24,7 @@ Item {
         ? "data:image/svg+xml;base64," + assetReceipt.base64 : ""
     function clearAsset() { selectedAsset = null; assetReceipt = null; }
     function toggleAssets() {
-        if (!visible || busy || worker.running) return;
+        if (!visible || busy) return;
         rememberPosition();
         ++readingEpoch;
         clearAsset();
@@ -38,14 +34,14 @@ Item {
         body = ""; selectedId = ""; revision = ""; rawSource = false; referenceLine = 0;
         integrity = "NOT CHECKED";
         navigation.flickable.cancelFlick(); navigation.flickable.contentY = 0;
-        if (assetsOpen) start("assets", ["--scope", assetScope]);
+        if (assetsOpen) start("assets", {});
         else status = "SELECT A DOCUMENT";
     }
     function openAsset(row) {
-        if (!assetsOpen || busy || worker.running || !assets.some(a => a.id === row.id && a.revision === row.revision && a.blob === row.blob)) return;
+        if (!assetsOpen || busy || !assets.some(a => a.id === row.id && a.revision === row.revision && a.blob === row.blob)) return;
         clearAsset();
         selectedAsset = row; selectedId = row.id; revision = row.revision;
-        start("asset", ["--snapshot", snapshotPath, "--scope", assetScope, row.id, row.revision, row.blob]);
+        start("asset", {id: row.id, revision: row.revision, blob: row.blob});
     }
     function validAssetReceipt(reply) {
         return selectedAsset && reply && reply.kind === "knowledge-svg-v1" && reply.id === selectedAsset.id && reply.revision === selectedAsset.revision && reply.blob === selectedAsset.blob
@@ -71,7 +67,7 @@ Item {
         return doc ? Reference.encode(doc.id, doc.revision, doc.blob, referenceLine) : "";
     }
     function toggleReference() {
-        if (busy || worker.running) return;
+        if (busy) return;
         referenceOpen = !referenceOpen;
         outlineOpen = false; searchOpen = false;
         referenceStatus = "PASTE REFERENCE // OPEN";
@@ -80,7 +76,7 @@ Item {
         navigation.flickable.contentY = 0;
     }
     function openReference() {
-        if (!visible || !referenceOpen || busy || worker.running) return;
+        if (!visible || !referenceOpen || busy) return;
         const target = Reference.resolve(referenceField.text.trim(), documents);
         if (!target) { referenceStatus = "REFUSED // INVALID, STALE OR OUTSIDE LIBRARY"; return; }
         referenceStatus = "VERIFYING REFERENCED SOURCE";
@@ -99,7 +95,7 @@ Item {
     property string requestedQuery: ""
     property int pendingSearchLine: 0
     function toggleSearch() {
-        if (busy || worker.running) return;
+        if (busy) return;
         searchOpen = !searchOpen;
         referenceOpen = false;
         outlineOpen = false;
@@ -110,16 +106,16 @@ Item {
     }
     function submitSearch() {
         const query = searchField.text.trim();
-        if (!searchOpen || busy || worker.running || !visible || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query)) return;
+        if (!searchOpen || busy || !visible || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query)) return;
         rememberPosition();
         ++readingEpoch;
         body = ""; selectedId = ""; revision = ""; rawSource = false; referenceLine = 0;
         searchResults = []; pendingSearchLine = 0; requestedQuery = query;
         searchStatus = "VERIFYING LOCAL SOURCES";
-        start("search", ["--snapshot", snapshotPath, "--scope", rules ? "rules" : "soul", "--query=" + query]);
+        start("search", {query: query});
     }
     function openSearchResult(row) {
-        if (!searchOpen || busy || worker.running || !searchResults.some(r => r.id === row.id && r.revision === row.revision && r.line === row.line)) return;
+        if (!searchOpen || busy || !searchResults.some(r => r.id === row.id && r.revision === row.revision && r.line === row.line)) return;
         // Catalog is the current manifest projection; load it explicitly first.
         const doc = documents.find(d => d.id === row.id && d.revision === row.revision);
         if (!doc) { searchStatus = "INDEX REQUIRED // SEARCH AGAIN"; return; }
@@ -196,7 +192,6 @@ Item {
     property bool streamDone: false
     property bool exitDone: false
     property int exitCode: -1
-    property string output: ""
     property string errorOutput: ""
     property string lastOperation: "NONE"
     property string integrity: "NOT CHECKED"
@@ -205,17 +200,6 @@ Item {
     property string resolvedPath: snapshotPath
     property string lastResult: "NOT REQUESTED"
     readonly property bool diagnosticsOpen: diagnosticSoul.informationOpen
-    function byteCount(value) {
-        let count = 0;
-        for (let i = 0; i < value.length; ++i) {
-            const c = value.charCodeAt(i);
-            if (c < 128) count++;
-            else if (c < 2048) count += 2;
-            else if (c >= 0xd800 && c <= 0xdbff && i + 1 < value.length && value.charCodeAt(i+1) >= 0xdc00 && value.charCodeAt(i+1) <= 0xdfff) { count += 4; ++i; }
-            else count += 3;
-        }
-        return count;
-    }
     function diagnosticText() {
         return "DOCUMENT RETRIEVAL // READ ONLY\n\nLOCAL SNAPSHOT\n" + resolvedPath
             + "\n\nDOCUMENT\n" + (selectedId || "NONE") + "\n\nSOURCE REVISION\n" + (revision || "NONE")
@@ -226,13 +210,13 @@ Item {
             + "\nRECEIVED UTF-8 BYTES // " + receivedBytes + "\nINTEGRITY // " + integrity
             + "\n\nERROR DETAILS\n" + (errorOutput || "NONE REPORTED");
     }
-    readonly property bool busy: operation !== ""
+    readonly property bool busy: requestId !== "" || Knowledge.KnowledgeExecution.busy
     readonly property var documents: catalog.filter(function(doc) {
         return rules ? doc.classification === "shared-rules-source"
                      : doc.classification !== "shared-rules-source";
     })
-    function start(op, args) {
-        if (!visible || busy || worker.running) return;
+    function start(op, params) {
+        if (!visible || busy) return;
         if ((op === "read" || op === "search" || op === "asset") && !snapshotPath) {
             lastOperation = op.toUpperCase(); lastResult = "FAILED";
             if (op === "search") searchStatus = "LOCAL STORAGE PATH UNAVAILABLE";
@@ -242,12 +226,10 @@ Item {
             status = "LOCAL STORAGE PATH UNAVAILABLE";
             return;
         }
-        discarded = false;
         operation = op;
         streamDone = false;
         exitDone = false;
         exitCode = -1;
-        output = "";
         errorOutput = "";
         errorDone = false;
         receivedBytes = 0;
@@ -256,12 +238,17 @@ Item {
         resolvedPath = snapshotPath;
         integrity = "NOT CHECKED";
         status = op === "assets" ? "LOADING SVG INDEX" : op === "asset" ? "VERIFYING LOCAL SVG" : op === "search" ? "SEARCHING LOCAL SNAPSHOT" : "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
-        deadline.restart();
-        worker.exec({command: ["/usr/bin/python3", "-I", "-B",
-            Quickshell.shellPath("services/knowledge/snapshot.py"), op].concat(args)});
+        requestId = Knowledge.KnowledgeExecution.request(clientId, op, params);
+        if (!requestId) {
+            operation = "";
+            lastResult = "REFUSED";
+            status = "REQUEST UNAVAILABLE // RETRY";
+            if (op === "search") searchStatus = status;
+            pendingSearchLine = 0;
+        }
     }
     function openDocument(doc, sourceLine) {
-        if (busy || worker.running || !doc || !documents.some(function(d) { return d.id === doc.id && d.revision === doc.revision; })) return;
+        if (busy || !doc || !documents.some(function(d) { return d.id === doc.id && d.revision === doc.revision && d.blob === doc.blob; })) return;
         rememberPosition();
         ++readingEpoch;
         outlineOpen = false;
@@ -273,42 +260,46 @@ Item {
         body = "";
         rawSource = false;
         reading.flickable.contentY = 0;
-        start("read", ["--snapshot", snapshotPath, doc.id]);
+        start("read", {id: doc.id, revision: doc.revision, blob: doc.blob});
     }
-    function settle() {
-        if (!busy || !streamDone || !exitDone || !errorDone) return;
-        deadline.stop();
+    function settle(client, token, receipt) {
+        if (client !== clientId || token !== requestId || !requestId) return;
         const op = operation;
+        requestId = "";
         operation = "";
-        receivedBytes = byteCount(output);
-        if (!visible || discarded) { output = ""; lastResult = "DISCARDED"; return; }
-        if (exitCode !== 0) {
+        receivedBytes = receipt.bytes;
+        exitCode = receipt.exitCode;
+        exitDone = receipt.stdoutComplete && receipt.stderrComplete;
+        streamDone = receipt.stdoutComplete;
+        errorDone = receipt.stderrComplete;
+        errorOutput = String(receipt.error || "").slice(0, 4096);
+        if (!visible) { lastResult = "DISCARDED"; return; }
+        if (receipt.status !== "READY") {
             if (op === "asset" || op === "assets") clearAsset();
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
             if (referenceOpen && op === "read") referenceStatus = "REFERENCE READ FAILED // VERIFY SNAPSHOT";
             pendingSearchLine = 0;
-            lastResult = "FAILED";
-            status = op === "asset" || op === "assets" ? "SVG UNAVAILABLE // VERIFY SNAPSHOT" : op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
+            lastResult = receipt.status;
+            status = receipt.status === "TIMED_OUT" ? "LOCAL READ TIMED OUT // RETRY" : op === "asset" || op === "assets" ? "SVG UNAVAILABLE // VERIFY SNAPSHOT" : op === "search" ? searchStatus : op === "list" ? "INDEX UNAVAILABLE // RETRY"
                 : "DOCUMENT UNAVAILABLE // PREPARE OR VERIFY LOCAL SNAPSHOT";
-            output = "";
             return;
         }
         if (op === "assets") {
             try {
-                const parsed = JSON.parse(output);
+                const parsed = receipt.data.rows;
                 if (!Array.isArray(parsed) || parsed.length > 64 || !parsed.every(a => a && a.kind === "asset" && a.classification === "presentation" && typeof a.id === "string" && typeof a.path === "string" && a.id.endsWith(".svg") && /^[0-9a-f]{40}$/.test(a.revision) && /^[0-9a-f]{40}$/.test(a.blob) && a.id.startsWith("Meta-Apollo-Logos-Syntagma/") === rules)) throw Error("asset catalog");
                 assets = parsed; status = "SELECT A VERIFIED SVG SOURCE"; lastResult = "ASSET INDEX READY";
             } catch (e) { assets = []; status = "INVALID SVG INDEX"; lastResult = "INVALID INDEX"; }
         } else if (op === "asset") {
             try {
-                const reply = JSON.parse(output);
+                const reply = receipt.data.asset;
                 if (!validAssetReceipt(reply)) throw Error("asset receipt");
                 assetReceipt = reply; integrity = "VERIFIED SVG BY SNAPSHOT READER";
                 status = "PINNED SVG // READ ONLY"; lastResult = "ASSET READY";
             } catch (e) { clearAsset(); status = "INVALID SVG RECEIPT"; lastResult = "INVALID ASSET"; }
         } else if (op === "list") {
             try {
-                const parsed = JSON.parse(output);
+                const parsed = receipt.data.rows;
                 if (!Array.isArray(parsed) || parsed.length > 1000) throw Error("catalog");
                 catalog = parsed.filter(function(d) {
                     return d && typeof d.id === "string" && typeof d.path === "string"
@@ -319,7 +310,7 @@ Item {
             } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; }
         } else if (op === "search") {
             try {
-                const reply = JSON.parse(output);
+                const reply = receipt.data.search;
                 if (!reply || reply.kind !== "knowledge-search-v1" || reply.scope !== (rules ? "rules" : "soul") || reply.query !== requestedQuery || !Array.isArray(reply.results) || reply.results.length > 100 || typeof reply.truncated !== "boolean" || reply.verifiedDocuments !== documents.length) throw Error("search");
                 if (!reply.results.every(r => r && Number.isInteger(r.line) && r.line > 0 && typeof r.excerpt === "string" && r.excerpt.length <= 324 && documents.some(d => d.id === r.id && d.revision === r.revision))) throw Error("result");
                 searchResults = reply.results;
@@ -327,7 +318,7 @@ Item {
                 status = "SEARCH COMPLETE // READ ONLY"; lastResult = "SEARCH READY";
             } catch (e) { searchResults = []; searchStatus = "INVALID SEARCH RESPONSE // REFRESH INDEX"; status = searchStatus; lastResult = "INVALID SEARCH"; }
         } else {
-            body = output;
+            body = receipt.data.body;
             integrity = "VERIFIED BY SNAPSHOT READER";
             lastResult = "DOCUMENT READY";
             status = "PINNED SOURCE // READ ONLY";
@@ -351,7 +342,6 @@ Item {
                 }
             }
         }
-        output = "";
     }
     onVisibleChanged: {
         if (!visible) {
@@ -367,41 +357,16 @@ Item {
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
-            if (busy) { discarded = true; worker.running = false; }
+            if (requestId) Knowledge.KnowledgeExecution.cancel(clientId, requestId);
+            requestId = ""; operation = "";
         }
     }
-    Timer {
-        id: deadline
-        interval: 10000
-        repeat: false
-        onTriggered: if (library.busy) {
-            library.discarded = true;
-            library.status = "LOCAL READ TIMED OUT // RETRY";
-            if (library.operation === "search") library.searchStatus = "SEARCH TIMED OUT // RETRY";
-            worker.running = false;
-        }
+    Connections {
+        target: Knowledge.KnowledgeExecution
+        function onCompleted(client, token, receipt) { library.settle(client, token, receipt); }
     }
-    Process {
-        id: worker
-        stdout: StdioCollector {
-            onStreamFinished: {
-                library.output = String(text || "");
-                library.streamDone = true;
-                library.settle();
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                library.errorOutput = String(text || "").slice(0, 4096);
-                library.errorDone = true;
-                library.settle();
-            }
-        }
-        onExited: function(code, exitStatus) {
-            library.exitCode = Number(code);
-            library.exitDone = true;
-            library.settle();
-        }
+    Component.onDestruction: {
+        if (requestId) Knowledge.KnowledgeExecution.cancel(clientId, requestId);
     }
     Column {
         id: header
@@ -458,7 +423,7 @@ Item {
                 enabled: !library.busy
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: {
-                    if (library.busy || worker.running) return;
+                    if (library.busy) return;
                     library.rememberPosition();
                     ++library.readingEpoch;
                     library.assetsOpen = false; library.assets = []; library.clearAsset();
@@ -470,7 +435,7 @@ Item {
                     library.referenceOpen = false; library.referenceLine = 0; referenceField.text = "";
                     library.searchOpen = false; library.searchResults = []; library.requestedQuery = ""; library.pendingSearchLine = 0;
                     searchField.text = ""; library.searchStatus = "ENTER QUERY // SEARCH";
-                    library.start("list", []);
+                    library.start("list", {});
                 }
             }
         }

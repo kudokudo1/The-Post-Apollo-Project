@@ -10,7 +10,7 @@ SHARED = (ROOT / "components/ActionButton.qml").read_text(encoding="utf-8")
 
 assert "import qs.components as SharedComponents" in GIT
 assert "component GitPrimaryAction: SharedComponents.ActionButton {" in GIT
-assert "component ActionButton: Rectangle {" in GIT, (
+assert "component GitActionButton: Rectangle {" in GIT, (
     "keep legacy selector/workflow controls independent of the pilot"
 )
 assert GIT.count("\n                                GitPrimaryAction {") == 3
@@ -19,7 +19,7 @@ assert len(re.findall(r"(?m)^\s*GitPrimaryAction\s*\{", GIT)) == 7
 assert "default property alias contentData: contentHost.data" in SHARED
 
 start = GIT.index("component GitPrimaryAction:")
-end = GIT.index("component ActionButton: Rectangle {", start)
+end = GIT.index("component GitActionButton: Rectangle {", start)
 pilot = GIT[start:end]
 for needle in (
     "Component.onCompleted: root.registerGitKeyboardControl(gitAction)",

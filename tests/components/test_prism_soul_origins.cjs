@@ -391,3 +391,17 @@ test("both knowledge readers use the single shared worker and discard hidden req
     assert.doesNotMatch(library,/\bProcess\s*\{|StdioCollector|worker\.exec|id: deadline/);
     assert.equal((service.match(/\bProcess \{/g)||[]).length,1);
 });
+
+test("Notes recognizes bounded standalone knowledge locators without resolving or editing",()=>{
+ const P=Function(read("services/knowledge/SourceReference.js").replace(/^\.pragma library\s*/,"")+";return {encode,noteReferences};")();
+ const a=P.encode("Meta-Apollo-Logos-Syntagma/AGENTS.md","a".repeat(40),"b".repeat(40),2);
+ const b=P.encode("Meta-Apollo-Logos/README.md","a".repeat(40),"c".repeat(40),0);
+ const body=["text",a,a,"    "+b,"```",b,"```","prefix "+b,b].join("\n");
+ assert.deepEqual(P.noteReferences(body).map(r=>r.value),[a,b]);
+ assert.equal(P.noteReferences("x".repeat(65537)).length,0);
+ assert.equal(P.noteReferences(Array.from({length:20},(_,i)=>P.encode("Meta-Apollo-Logos/README.md","a".repeat(40),"b".repeat(40),i)).join("\n")).length,16);
+ const panel=read("widgets/hub/NoteKnowledgeReferences.qml");
+ assert.match(panel,/copyField\.copy\(\)/);
+ assert.doesNotMatch(panel,/Process\s*\{|Timer\s*\{|KnowledgeExecution|openUrlExternally|saveNote/);
+ assert.match(read("widgets/hub/ApolloHubNotesMini.qml"),/NoteKnowledgeReferences \{/);
+});

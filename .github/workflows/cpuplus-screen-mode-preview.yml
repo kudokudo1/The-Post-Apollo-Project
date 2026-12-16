@@ -1,0 +1,18 @@
+name: CPU++ screen mode preview policy
+on:
+  pull_request:
+    paths:
+      - 'services/display/**'
+      - 'docs/cpuplus-sway-display-controls.md'
+      - '.github/workflows/cpuplus-screen-mode-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B services/display/test_sway_display_mode_preview.py

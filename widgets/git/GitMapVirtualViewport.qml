@@ -56,6 +56,7 @@ Rectangle {
         else if (lane>=laneOffset+laneWindowCount) setLaneOffset(lane-laneWindowCount+1);
     }
     property alias requestsEnabled: bridge.requestsEnabled
+    property alias retireInactivePages: bridge.retireInactivePages
     property alias custodyBase: bridge.custodyBase
     property alias custodyLease: bridge.custodyLease
     signal custodyFault(var g)

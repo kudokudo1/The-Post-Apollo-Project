@@ -14,6 +14,7 @@ import "widgets/notifications"
 
 import "services/weather"
 import "services/system"
+import "services/display" as DisplayControl
 import "services/tesseract" as TesseractBackend
 import "services/kill" as KillBackend
 import "services/audio" as AudioOwner
@@ -560,6 +561,8 @@ PanelWindow {
     }
 
     ShellDisplaySettings { id: shellDisplayPreferences }
+    DisplayControl.SwayDisplaySettings { id: swayDisplaySettings }
+
     readonly property var preferredShellOutput: shellDisplayPreferences.effectiveOutput
     screen: preferredShellOutput
 
@@ -1534,6 +1537,7 @@ PanelWindow {
             CpuPlusW {
                 id: cpuPlusWindow
                 shellDisplaySettings: shellDisplayPreferences
+                swayDisplayControl: swayDisplaySettings
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: cpuPlusWindow

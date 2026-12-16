@@ -665,6 +665,33 @@ class LocalProfileTests(unittest.TestCase):
         self.assertEqual(raised.exception.ancestor_change,
             witness.AncestorChange("OTHER","EVENT_LOW"))
 
+    def test_development_shared_counter_rollback_above_baseline_and_third_ancestor(self):
+        def slice_level(value):
+            return replace(self.ancestor, identity=(1,9),
+                           events=(value,value,0,0,0,0))
+        def prepend(sample, value):
+            return replace(sample, levels=(slice_level(value),*sample.levels))
+        p = prepend(self.parent,100)
+        b = prepend(self.outer_baseline(),105)
+        a = prepend(self.active,110)
+        z = prepend(self.final,107)
+        args = dict(self.args(), profile=witness.DEVELOPMENT_PROFILE, baseline=b)
+        for baseline, first, final in ((b,a,z),
+                (prepend(self.outer_baseline(),110),prepend(self.active,107),
+                 prepend(self.final,115))):
+            with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+                evaluate(p,(first,final),**dict(args,baseline=baseline))
+            self.assertEqual(raised.exception.ancestor_change,
+                witness.AncestorChange("SHARED_SLICE","EVENT_ROLLBACK"))
+        extra = replace(self.ancestor,identity=(1,8))
+        def add_level(sample):
+            return replace(sample,levels=(extra,*sample.levels))
+        with self.assertRaisesRegex(Hold,"ANCESTOR_CHANGED") as raised:
+            evaluate(add_level(p),(add_level(a),add_level(z)),
+                     **dict(args,baseline=add_level(b)))
+        self.assertEqual(raised.exception.ancestor_change,
+            witness.AncestorChange("OTHER","EVENT_LOW"))
+
     def test_local_preflight_does_not_use_live_floor(self):
         args = self.args()
         with self.assertRaisesRegex(Hold, "HOST_HEADROOM"):

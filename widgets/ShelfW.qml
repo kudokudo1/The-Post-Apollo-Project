@@ -52,6 +52,13 @@ PanelWindow {
         managed: true
         widgetName: "SHELF"
         managedHeadingColor: Colors.blue
+        managedHeaderTitle: ShelfEngravedText {
+            text: panel.widgetHeading
+            ink: panel.managedHeadingColor
+            recess: panel.shelfMaterial.recess
+            highlight: panel.shelfMaterial.highlight
+            pixelSize: 16
+        }
         managedHeaderPlasticMaterial: shelfMaterial
         managedDividerColor: Colors.blue
         // Use the canonical managed header: Soul, Prism, Reload, Cube, Close.

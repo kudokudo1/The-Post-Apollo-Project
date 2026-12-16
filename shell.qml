@@ -566,10 +566,25 @@ PanelWindow {
         Quickshell.screens.find(s => s.name === "DP-5") ?? null
     screen: preferredShellOutput
 
-    // If the preferred output is not advertised, follow the top bar as
-    // soon as its backing surface has a screen. No bottom-only wait.
+    // Trust the mapped top bar, not a proposed output alone. The compositor
+    // can briefly report a default before the top bar reaches its target.
     readonly property var bottomDockOutput:
-        preferredShellOutput ?? (backingWindowVisible ? screen : null)
+        backingWindowVisible && screen && (!preferredShellOutput || screen === preferredShellOutput)
+        ? screen : null
+
+    // Target assignment and first mapping are separate steps. Showing the
+    // lower surface in the same binding turn as screen selection can map
+    // a surface with compositor-default placement before setScreen runs.
+    property bool bottomDockMayMap: false
+    function armBottomDockMapping() {
+        bottomDockMayMap = bottomDockOutput !== null;
+    }
+    onBottomDockOutputChanged: {
+        if (bottomDockOutput === null)
+            bottomDockMayMap = false;
+        else if (!bottomDockMayMap)
+            Qt.callLater(armBottomDockMapping);
+    }
 
     anchors {
         top: true
@@ -1840,7 +1855,7 @@ PanelWindow {
         // Widget resizing still only hides the painted child and input mask.
         // Do not read this window's screen here: Quickshell consults visible
         // while changing screen, which can loop back into this binding.
-        visible: shellRoot.bottomDockOutput !== null
+        visible: shellRoot.bottomDockMayMap
 
         // Match the existing bottom utility button clearance: a 50px tray
         // centered in 70px ends 20px above the physical output bottom.
@@ -2016,7 +2031,7 @@ PanelWindow {
     ShelfW {
         id: shelfWindow
         screen: shellRoot.bottomDockOutput
-        visible: shellRoot.bottomDockOutput !== null
+        visible: shellRoot.bottomDockMayMap
     }
 
     // ===== POWER ================================================

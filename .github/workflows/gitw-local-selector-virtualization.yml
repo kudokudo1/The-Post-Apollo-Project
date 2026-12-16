@@ -1,0 +1,15 @@
+name: GitW local selector virtualization
+on:
+  pull_request:
+    paths:
+      - "widgets/GitW.qml"
+      - "tests/git/test_local_selector_virtualization.py"
+      - ".github/workflows/gitw-local-selector-virtualization.yml"
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_local_selector_virtualization.py

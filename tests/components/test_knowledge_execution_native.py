@@ -15,6 +15,7 @@ SCENE = r'''
 import QtQuick
 import Quickshell
 import "services/knowledge" as Knowledge
+import "services/tomograph" as Reports
 ShellRoot {
     id: host
     property var service: Knowledge.KnowledgeExecution
@@ -33,6 +34,7 @@ ShellRoot {
     }
     function begin() {
         if (!check(!service.busy && !service.workerPresent && service.launches===0,"idle")) return
+        if (!check(Reports.OwnerReports.knowledgeOutcome===null,"no startup report")) return
         stage=1
         if (!next("rules-reader","list",{})) return
         if (!check(service.request("soul-reader","list",{})==="","single flight")) return
@@ -42,6 +44,7 @@ ShellRoot {
         target: host.service
         function onCompleted(client, requestId, receipt) {
             if (!host.check(requestId===host.token && !host.service.busy && !host.service.workerPresent && host.service.parameters===null && host.service.launchArgs.length===0,"settled and unloaded "+host.stage)) return
+            if (!host.check(Reports.OwnerReports.knowledgeOutcome===receipt.status,"scalar report "+host.stage)) return
             const data=receipt.data
             switch(host.stage) {
             case 1:
@@ -123,6 +126,9 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
     base = Path(temp)
     source = base/"services/knowledge"
     shutil.copytree(ROOT/"services/knowledge", source)
+    (base/"services/tomograph").mkdir()
+    shutil.copyfile(ROOT/"services/tomograph/OwnerReports.qml",base/"services/tomograph/OwnerReports.qml")
+    (base/"services/tomograph/qmldir").write_text("module qs.services.tomograph\nsingleton OwnerReports 1.0 OwnerReports.qml\n")
     env = os.environ.copy()
     for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
         directory = base/key
@@ -158,7 +164,7 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
                             text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=30)
     print("Quickshell return code:", result.returncode, flush=True)
     print(result.stdout,flush=True)
-    expected = ("idle", "single flight", "wrong client refused", "rules index", "exact body",
+    expected = ("idle", "no startup report", "single flight", "wrong client refused", "rules index", "exact body",
                 "search", "asset index", "asset", "cancel before launch", "prelaunch no data",
                 "wrong blob refused", "soul isolated", "cancel live worker", "active cancellation drained",
                 "deadline drained", "reuse after drain")
@@ -166,6 +172,8 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
     missing = [step for step in expected if not any(line.rstrip().endswith("KNOWLEDGE_NATIVE_STEP "+step) for line in markers)]
     missing += [f"settled and unloaded {i}" for i in range(1,12)
                 if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP settled and unloaded {i}") for line in markers)]
+    missing += [f"scalar report {i}" for i in range(1,12)
+                if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP scalar report {i}") for line in markers)]
     if missing:
         print("Missing witness steps:", missing, flush=True)
     if result.returncode or missing or "KNOWLEDGE_NATIVE_PASS" not in result.stdout or "KNOWLEDGE_NATIVE_FAIL" in result.stdout:

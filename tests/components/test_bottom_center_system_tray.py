@@ -50,23 +50,25 @@ for owner in ("trashWindow", "hyperVoiceReader", "powerDockOwner"):
 assert bottom.count("Region { item:") == 5
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom
 assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
-output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("Timer {", 1)[0].strip()
-assert "interval: 1800" in shell.split(output_expression, 1)[1].split("\n    }", 1)[0]
+output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("\n\n", 1)[0].strip()
+assert "bottomOutputFallbackReady" not in shell
 output_probe = r"""
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const secondary = {name:"HDMI-1"};
 const preferred = {name:"DP-5"};
-const state = {preferredShellOutput:null, bottomOutputFallbackReady:false,
+const state = {preferredShellOutput:null,
                backingWindowVisible:false, screen:secondary};
 const choice = () => vm.runInNewContext(process.argv[1], state);
 assert.equal(choice(), null, "do not map on an early secondary output");
 state.backingWindowVisible = true;
-assert.equal(choice(), null, "top bar fallback must wait");
+assert.equal(choice(), secondary, "follow the mapped top bar without delay");
+state.screen = null;
+assert.equal(choice(), null, "do not show without a real output");
+state.screen = secondary;
 state.preferredShellOutput = preferred;
 assert.equal(choice(), preferred, "preferred output is used immediately");
 state.preferredShellOutput = null;
-state.bottomOutputFallbackReady = true;
 assert.equal(choice(), secondary, "keep the dock available without DP-5");
 state.preferredShellOutput = preferred;
 assert.equal(choice(), preferred, "the explicit preference wins over fallback");

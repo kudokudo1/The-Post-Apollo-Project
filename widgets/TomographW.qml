@@ -177,6 +177,7 @@ PanelWindow {
     property var telemetryResourceReader: null
     property var knowledgeResourceReader: null
     property var knowledgeLatestReading: null
+    property var knowledgeSavedReference: null
     property var systemResourceReader: null
     property var spaceResourceReader: null
     property var spaceLatestReading: null
@@ -562,7 +563,10 @@ PanelWindow {
                         sourceComponent: TomographKnowledgeResourcePane {
                             reader: root.knowledgeResourceReader
                             latestReading: root.knowledgeLatestReading
+                            savedReference: root.knowledgeSavedReference
                             onCaptured: snapshot => root.knowledgeLatestReading=snapshot
+                            onBaselineRequested: root.knowledgeSavedReference=root.knowledgeLatestReading
+                            onClearRequested: root.knowledgeSavedReference=null
                         }
                     }
                     Loader {

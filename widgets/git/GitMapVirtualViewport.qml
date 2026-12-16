@@ -28,7 +28,7 @@ Rectangle {
     property int laneOffset: 0
     onLaneMinOffsetChanged: setLaneOffset(laneOffset)
     onLaneMaxOffsetChanged: setLaneOffset(laneOffset)
-    onLaneOffsetChanged: if (graph) graph.requestPaint()
+    onLaneOffsetChanged: requestPresentationPaint()
     function setLaneOffset(value) {
         if (!Number.isFinite(value)) return;
         laneOffset=Math.max(laneMinOffset,Math.min(laneMaxOffset,Math.floor(value)));
@@ -59,6 +59,14 @@ Rectangle {
     property alias custodyBase: bridge.custodyBase
     property alias custodyLease: bridge.custodyLease
     signal custodyFault(var g)
+    // Presentation demand is independent of the indexed reader and geometry.
+    // Direct viewport consumers retain their established behavior by default.
+    property bool presentationEnabled: true
+    readonly property bool presentationActive: presentationEnabled && visible
+    onPresentationActiveChanged: if (presentationActive && graph) graph.requestPaint()
+    function requestPresentationPaint() {
+        if (presentationActive && graph) graph.requestPaint();
+    }
     property bool indexedActive: true
     property bool externalSelection: false
     property var recentTopology: null
@@ -121,13 +129,13 @@ Rectangle {
         flick.cancelFlick();
         flick.contentY=mapState ? Policy.clamp(mapState,mapState.y) : 0;
         applyingGeometry=false;
-        graph.requestPaint();
+        requestPresentationPaint();
     }
     onRecentPageChanged: {
         if (!indexedActive && recentState && flick && graph) {
             recentY=Policy.clamp(recentState,recentY);
             flick.contentY=recentY;
-            graph.requestPaint();
+            requestPresentationPaint();
         }
     }
     readonly property real scrollPosition: flick.contentY
@@ -262,18 +270,20 @@ Rectangle {
             y: flick.contentY
             width: Math.min(2*root.laneMargin+root.lanePitch*(root.visibleLaneCount-1), Math.max(0,Math.min(flick.width*0.60,flick.width-144)))
             height: flick.height
-            onYChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
+            visible: root.presentationActive
+            onYChanged: root.requestPresentationPaint()
+            onWidthChanged: root.requestPresentationPaint()
+            onHeightChanged: root.requestPresentationPaint()
             Connections {
                 target: bridge
-                function onStateChanged() { graph.requestPaint(); }
+                function onStateChanged() { root.requestPresentationPaint(); }
             }
             function laneX(lane) { return root.laneMargin + (lane-root.laneOffset)*root.lanePitch; }
             function laneColor(lane) {
                 return [Colors.orange,Colors.cyan,Colors.magenta,Colors.blue,Colors.green,Colors.red][lane%6];
             }
             onPaint: {
+                if (!root.presentationActive) return;
                 const ctx = getContext("2d");
                 ctx.clearRect(0,0,width,height);
                 const s = root.mapState;
@@ -329,7 +339,7 @@ Rectangle {
         // allocate one delegate per commit or use variable row heights.
         Repeater {
             id: rows
-            model: root.mapState ? Math.min(root.mapState.total,Math.ceil(flick.height/root.rowHeight)+1) : 0
+            model: root.presentationActive && root.mapState ? Math.min(root.mapState.total,Math.ceil(flick.height/root.rowHeight)+1) : 0
             delegate: Item {
                 id: rowItem
                 required property int index

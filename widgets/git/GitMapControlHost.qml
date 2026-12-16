@@ -499,6 +499,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        presentationEnabled: root.operatorActive
         indexedActive: root.fullVisible
         externalSelection: true
         selectedSha: root.selectedSha

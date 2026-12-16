@@ -83,9 +83,12 @@ jobs:
           QML
           printf '%s\n' 'xwayland disable' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
+          # Headless pixman uses no realtime scheduling; a private plain copy
+          # avoids inheriting the distro binary's file capability in Docker.
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
           runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
             WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
-            sway --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
           sway_pid="$!"
           for i in {1..40}; do
             socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"

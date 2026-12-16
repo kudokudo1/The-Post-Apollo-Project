@@ -6,7 +6,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QPoint, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlEngine, QQmlComponent
 from PySide6.QtTest import QTest
@@ -29,7 +29,7 @@ Window {
     property bool highlighted: false
     ModeButton {
         id: modeButton
-        width: 120; height: 75
+        x: 50; y: 15; width: 120; height: 75
         customArtwork: true
         selected: chosen
         keyboardActive: true
@@ -50,8 +50,9 @@ assert not component.isError(), [str(error) for error in component.errors()]
 window = component.create()
 assert window is not None, [str(error) for error in component.errors()]
 try:
+    QTest.mouseMove(window, QPoint(10, 7))
     QTest.qWait(100)
-    assert window.ink() == window.whiteInk()
+    assert window.ink() == window.whiteInk(), window.ink()
     window.setProperty("highlighted", True)
     QTest.qWait(50)
     assert window.ink() == window.orangeInk()

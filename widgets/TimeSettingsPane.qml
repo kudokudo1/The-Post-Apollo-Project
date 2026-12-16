@@ -7,6 +7,7 @@ import "../components"
 // No duplicate clock, timezone engine, or privileged host correction path.
 Item {
     id: pane
+    property bool textHashGlowActive: false
     property bool panelVisible: visible
     property string calibratedPreview: "--:--:--//--"
     // CPU++ shares the same pane/controller, but shows a narrower TIME scope.
@@ -70,19 +71,22 @@ Item {
                 spacing: 12
                 visible: pane.settingsSection !== "sync"
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: "DISPLAY // LOCAL CALIBRATION"
                 font.pixelSize: 12
                 color: Colors.cyan
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 text: "VISUAL OFFSET // " + TimeSettings.displayOffsetLabel
                 font.pixelSize: 14
                 color: TimeSettings.displayOffsetMs === 0
                        ? Colors.white : Colors.orange
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 visible: pane.showClockPreview
                 width: parent.width
                 text: "PREVIEW // " + pane.calibratedPreview
@@ -94,7 +98,8 @@ Item {
                 height: visible ? 34 : 0
                 spacing: 6
                 visible: pane.showClockPreview && pane.dockFormatAvailable
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: Math.max(0, parent.width - 132 - 2 * parent.spacing)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -120,7 +125,8 @@ Item {
                 }
             }
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "Only the Clock dock and local readout shift. UTC, world calculations, timers and Linux time do not."
@@ -162,7 +168,8 @@ Item {
                     }
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 font.pixelSize: 10
@@ -182,7 +189,8 @@ Item {
                 width: parent.width
                 height: 32
                 spacing: 7
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width - hostRefresh.width - parent.spacing
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -206,7 +214,8 @@ Item {
             // This uses TimeW's existing country-aware, scrollable star-rail
             // zone selector, but applies the chosen zone to Linux via timedated.
             // CPU++ TIME keeps its intentionally narrower view for now.
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showTimezoneDetails
                 text: "SYSTEM TIMEZONE // CHANGE"
@@ -281,7 +290,8 @@ Item {
                     }
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showTimezoneDetails
                 wrapMode: Text.WordWrap
@@ -294,7 +304,8 @@ Item {
                 font.pixelSize: 9
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showTimezoneDetails
                 wrapMode: Text.WordWrap
@@ -302,7 +313,8 @@ Item {
                 font.pixelSize: 9
                 color: Colors.orange
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showTimezoneDetails
                          && TimeSettings.timezoneConfirmRequired
@@ -334,7 +346,8 @@ Item {
                     onLeftClicked: TimeSettings.cancelTimezone()
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 visible: pane.showTimezoneDetails
                 width: parent.width
                 wrapMode: Text.WordWrap
@@ -344,7 +357,8 @@ Item {
                        ? Colors.cyan : Colors.orange
                 font.pixelSize: 9
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 visible: pane.showTimezoneDetails
                          && TimeSettings.timezoneErrorCode !== ""
                 width: parent.width
@@ -352,7 +366,8 @@ Item {
                 color: Colors.orange
                 font.pixelSize: 9
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 elide: Text.ElideRight
                 visible: pane.showTimezoneDetails
@@ -360,14 +375,16 @@ Item {
                 color: Colors.white
                 font.pixelSize: 11
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showTimezoneDetails
                 text: "OFFSET // " + String(TimeSettings.hostInfo.utcOffset || "UNKNOWN")
                 color: Colors.white
                 font.pixelSize: 11
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showHostDiagnostics
                 text: "DST // AUTO // "
@@ -385,7 +402,8 @@ Item {
                 spacing: 12
                 visible: pane.settingsSection !== "visual"
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showHostDiagnostics
                 text: "NTP // " + String(TimeSettings.hostInfo.ntpEnabled || "unknown").toUpperCase()
@@ -393,7 +411,8 @@ Item {
                 color: Colors.white
                 font.pixelSize: 10
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showHostDiagnostics
                 text: "RTC LOCAL // " + String(TimeSettings.hostInfo.rtcLocal || "unknown").toUpperCase()
@@ -401,7 +420,8 @@ Item {
                        ? Colors.orange : Colors.white
                 font.pixelSize: 10
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 visible: pane.showHostDiagnostics
@@ -409,7 +429,8 @@ Item {
                 font.pixelSize: 10
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 visible: pane.showHostDiagnostics
                          && TimeSettings.hostError !== ""
                 width: parent.width
@@ -430,7 +451,8 @@ Item {
                 width: parent.width
                 spacing: 7
                 visible: pane.showAutoTimeCheck
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "AUTO // REFERENCE CHECK INTERVAL"
                     color: Colors.cyan
@@ -468,14 +490,16 @@ Item {
                     Column {
                         width: Math.max(0, parent.width - autoCheckDial.width - parent.spacing)
                         spacing: 8
-                        GohuText {
+                        TimeHashText {
+                            glowActive: pane.textHashGlowActive
                             width: parent.width
                             text: "EVERY // " + TimeSettings.autoCheckIntervalHours + " HOURS"
                             color: Colors.yellow
                             font.pixelSize: 11
                             wrapMode: Text.WordWrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: pane.textHashGlowActive
                             width: parent.width
                             text: "MAX // 168H // 7 DAYS"
                             color: Colors.white
@@ -515,7 +539,8 @@ Item {
                                 onLeftClicked: TimeSettings.prepareResync()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: pane.textHashGlowActive
                             width: parent.width
                             text: "6H DETENTS // NO WRAP"
                             color: Colors.cyan
@@ -524,7 +549,8 @@ Item {
                         }
                     }
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "LAST CHECK // "
                           + (TimeSettings.autoCheckLastAttemptAtMs > 0
@@ -535,7 +561,8 @@ Item {
                     color: Colors.white
                     font.pixelSize: 10
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "NEXT // "
                           + (!TimeSettings.autoCheckEnabled ? "OFF"
@@ -547,21 +574,24 @@ Item {
                     color: Colors.white
                     font.pixelSize: 10
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "STATUS // " + TimeSettings.autoCheckResult
                     color: Colors.yellow
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     visible: TimeSettings.autoCheckErrorCode !== ""
                     width: parent.width
                     text: "STORAGE // " + TimeSettings.autoCheckErrorCode
                     color: Colors.orange
                     font.pixelSize: 10
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "Automatic checks contact configured Chrony/NTP sources while Quickshell is running. They may see your IP. Checks NEVER set Linux time; host NTP maintains automatic correction. One-shot RESYNC still requires confirmation and Polkit."
                     color: Colors.white
@@ -582,7 +612,8 @@ Item {
                 height: visible ? 32 : 0
                 spacing: 6
 
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                            - (resyncLaunch.visible
                               ? resyncLaunch.width + parent.spacing : 0)
@@ -607,7 +638,8 @@ Item {
                     onLeftClicked: TimeSettings.prepareResync()
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: pane.showResyncTrigger
@@ -616,7 +648,8 @@ Item {
                 font.pixelSize: 10
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "CONFIRMING CONTACTS CONFIGURED TIME SERVERS. THEY CAN SEE YOUR IP; A CORRECTION CAN CHANGE LOG / FILE TIMES."
@@ -645,14 +678,16 @@ Item {
                     onLeftClicked: TimeSettings.cancelResync()
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "RESULT // " + TimeSettings.resyncMessage
                 font.pixelSize: 10
                 color: Colors.yellow
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 visible: pane.showResyncDiagnostics
                          && TimeSettings.resyncAuthPath !== "NOT REQUESTED"
                 width: parent.width
@@ -661,7 +696,8 @@ Item {
                 font.pixelSize: 9
                 color: Colors.yellow
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showResyncDiagnostics
                          && (TimeSettings.authSessionActive
@@ -690,7 +726,8 @@ Item {
                     available: !TimeSettings.diagnosticBusy
                     onLeftClicked: TimeSettings.diagnoseResync()
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: Math.max(0, parent.width - resyncDiagnoseButton.width - parent.spacing)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -702,7 +739,8 @@ Item {
                     elide: Text.ElideRight
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 visible: pane.showResyncDiagnostics
@@ -710,7 +748,8 @@ Item {
                 font.pixelSize: 10
                 color: Colors.yellow
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 visible: pane.showResyncDiagnostics
                          && TimeSettings.diagnosticDetail !== ""
@@ -733,7 +772,8 @@ Item {
                                && !TimeSettings.authSessionActive
                     onLeftClicked: TimeSettings.checkTimeAccuracy()
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: Math.max(0, parent.width - 120)
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -742,14 +782,16 @@ Item {
                     color: Colors.yellow
                 }
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: TimeSettings.referenceMessage
                 font.pixelSize: 10
                 color: Colors.yellow
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 visible: pane.showReferenceExplanation
@@ -757,7 +799,8 @@ Item {
                 font.pixelSize: 9
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 wrapMode: Text.WordWrap
                 visible: pane.showSharedServiceCaption

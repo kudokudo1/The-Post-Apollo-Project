@@ -14,6 +14,7 @@ Rectangle {
     property alias interactionItem: interactionHost
 
     // Semantic state.
+    property bool interiorGlowEnabled: false
     property bool available: true
     property bool interactive: available
     property bool selected: false
@@ -475,6 +476,14 @@ Rectangle {
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                 opacity: 0.95
                 transparentBorder: true
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: actionButton.interiorGlowEnabled && actionButton.visible
+            sourceComponent: InteriorStrokeGlow {
+                tint: actionButton.activeBorderColor
+                corner: actionButton.radius
             }
         }
         Item {

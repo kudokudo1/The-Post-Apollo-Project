@@ -559,7 +559,25 @@ PanelWindow {
         }
     }
 
-    screen: Quickshell.screens.find(s => s.name === "DP-5")
+    // Reuse the top bar's preferred output directly. PanelWindow.screen is
+    // also the currently assigned screen, which can reflect a compositor
+    // default before the named output has finished appearing.
+    readonly property var preferredShellOutput:
+        Quickshell.screens.find(s => s.name === "DP-5") ?? null
+    screen: preferredShellOutput
+
+    // Do not flash Shelf or the tray on a temporary default output. On a
+    // setup without DP-5, fall back to the mapped top bar after a short wait.
+    property bool bottomOutputFallbackReady: false
+    readonly property var bottomDockOutput:
+        preferredShellOutput ?? (bottomOutputFallbackReady && backingWindowVisible ? screen : null)
+    Timer {
+        interval: 1800
+        repeat: false
+        running: !shellRoot.preferredShellOutput && !shellRoot.bottomOutputFallbackReady
+                 && shellRoot.backingWindowVisible && !!shellRoot.screen
+        onTriggered: shellRoot.bottomOutputFallbackReady = true
+    }
 
     anchors {
         top: true
@@ -1777,7 +1795,7 @@ PanelWindow {
     // Only that plaque and its items capture pointer input.
     PanelWindow {
         id: bottomCenterTrayWindow
-        screen: shellRoot.screen
+        screen: shellRoot.bottomDockOutput
 
         anchors {
             top: false
@@ -1824,11 +1842,9 @@ PanelWindow {
                 && forestWindow.chassisLevel === 3)
             || (trashWindow.menuOpen
                 && trashWindow.chassisSize === "full")
-        // Retain the permanently mapped, transparent layer-shell window:
-        // toggling PanelWindow.visible would recreate the surface during
-        // frequent resize transitions. Hide only its painted child and
-        // collapse its input mask while a full-size widget owns the output.
-        visible: true
+        // Retain the permanently mapped surface once its output is set.
+        // Widget resizing still only hides the painted child and input mask.
+        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
 
         // Match the existing bottom utility button clearance: a 50px tray
         // centered in 70px ends 20px above the physical output bottom.
@@ -1974,13 +1990,15 @@ PanelWindow {
     // Shelf uses Cherry's former slot; Power retains its independent anchor.
     ShelfDock {
         id: shelfDock
-        screen: hyperVoiceReader.screen
+        screen: shellRoot.bottomDockOutput
+        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
         menuOpen: shelfWindow.menuOpen
         onToggleRequested: shelfWindow.toggle()
     }
     ShelfW {
         id: shelfWindow
-        screen: shelfDock.screen
+        screen: shellRoot.bottomDockOutput
+        visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput
     }
 
     // ===== POWER ================================================

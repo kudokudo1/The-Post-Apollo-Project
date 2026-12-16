@@ -49,7 +49,14 @@ for owner in ("trashWindow", "hyperVoiceReader", "powerDockOwner"):
     assert screen_binding in mount
 assert bottom.count("Region { item:") == 5
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom
-assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
+assert "ShellDisplaySettings { id: shellDisplayPreferences }" in shell
+assert "shellDisplaySettings: shellDisplayPreferences" in shell
+policy = (ROOT / "components/ShellDisplayPolicy.js").read_text(encoding="utf-8")
+store = (ROOT / "components/ShellDisplaySettings.qml").read_text(encoding="utf-8")
+assert "atomicWrites: true" in store
+assert "state.name = state.pending" in store and "onSaved:" in store
+assert '"/display-preference-v1.json"' in store
+assert "Process {" not in store
 output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("\n\n", 1)[0].strip()
 assert "bottomOutputFallbackReady" not in shell
 mapping_handler = shell.split("onBottomDockOutputChanged:", 1)[1].split("\n    anchors {", 1)[0]
@@ -60,8 +67,20 @@ assert "screen === shellRoot.bottomDockOutput" not in bottom
 output_probe = r"""
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const secondary = {name:"HDMI-1"};
-const preferred = {name:"DP-5"};
+const secondary = {name:"HDMI-A-1", x:2560, y:0, width:1360, height:768};
+const preferred = {name:"DP-3", x:0, y:0, width:2560, height:1440};
+const policy = vm.createContext({});
+vm.runInContext(process.argv[2].replace(/^\.pragma library\s*/, ""), policy);
+assert.equal(policy.resolve([secondary], ""), null, "early secondary is not the origin");
+assert.equal(policy.resolve([secondary, preferred], ""), preferred);
+assert.equal(policy.resolve([secondary, preferred], "HDMI-A-1"), secondary);
+assert.equal(policy.resolve([secondary], "DP-3"), null, "offline choice must not flash the dock on another screen");
+assert.equal(policy.resolve([{...preferred, name:"eDP-1"}], "").name, "eDP-1");
+assert.equal(policy.fromText('{"version":1,"output":"DP-3"}'), "DP-3");
+assert.equal(policy.fromText('{"version":1,"output":""}'), "");
+assert.equal(policy.fromText('{"version":2,"output":"DP-3"}'), null);
+assert.equal(policy.fromText('{"version":1,"output":"../bad"}'), null);
+assert.equal(policy.fromText('{invalid'), null);
 const state = {preferredShellOutput:null,
                backingWindowVisible:false, screen:secondary};
 const choice = () => vm.runInNewContext(process.argv[1], state);
@@ -76,14 +95,14 @@ state.screen = null;
 assert.equal(choice(), null, "do not show without a real output");
 state.screen = secondary;
 state.preferredShellOutput = null;
-assert.equal(choice(), secondary, "other layouts follow the actual mapped top bar");
+assert.equal(choice(), null, "never use the compositor fallback for first placement");
 """
 output_check = subprocess.run(
-    ["node", "-e", output_probe, output_expression],
+    ["node", "-e", output_probe, output_expression, policy],
     check=False, capture_output=True, text=True, timeout=12
 )
 assert output_check.returncode == 0, output_check.stdout + "\n" + output_check.stderr
-# Both edges are bound to the whole DP-5 output, not top-bar leftModules.
+# Both edges are bound to the whole selected output, not top-bar leftModules.
 for token in ("top: false", "bottom: true", "left: true",
               "right: true", "left: 0", "right: 0", "bottom: 10",
               "implicitHeight: 70", "anchors.centerIn: parent"):
@@ -198,7 +217,7 @@ assert p.returncode == 0, p.stdout + "\n" + p.stderr
 # be computed from the whole screen, without a left/right dock size offset.
 for screen_width in (900, 1332, 1360, 1920, 2560, 3440):
     # The 2048px composite screenshot includes another monitor. The tray
-    # centers on its bound DP-5 output, not on stitched-image width.
+    # centers on its bound selected output, not on stitched-image width.
     for tray_width in (92, 108, 163, 333):
         x = (screen_width - tray_width) / 2
         assert x + tray_width / 2 == screen_width / 2

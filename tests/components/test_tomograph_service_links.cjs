@@ -163,9 +163,22 @@ test("knowledge activity is bounded owner evidence, not content or resources",()
 
 test("knowledge resource reports are detached, bounded and manually read",()=>{
  const A=Function(read("services/tomograph/KnowledgeAccountingView.js")+";return {normalize};")();
- const row={admitted:1,settled:1,ready:1,failed:0,cancelled:0,timedOut:0,launchAttempts:1,acceptedStdoutBytes:17,timed:1,totalMs:20,maxMs:20,lastMs:20,clockRejects:0};
+ const row={lifetime:"fixture-1",admitted:1,settled:1,ready:1,failed:0,cancelled:0,timedOut:0,launchAttempts:1,acceptedStdoutBytes:17,timed:1,totalMs:20,maxMs:20,lastMs:20,clockRejects:0};
  assert.deepEqual(A.normalize(row),row);
  for(const bad of [null,{...row,query:"private"},{...row,ready:2},{...row,launchAttempts:2},{...row,totalMs:-1}])assert.equal(A.normalize(bad),null);
  assert.match(read("shell.qml"),/knowledgeResourceReader: function\(\) \{ return TomographReports.OwnerReports.readKnowledgeAccounting\(\); \}/);
  assert.doesNotMatch(read("widgets/TomographKnowledgeResourcePane.qml"),/Timer\s*\{|Process\s*\{|Component.onCompleted/);
+});
+
+test("knowledge interval uses same owner lifetime and monotone counters",()=>{
+ const A=Function(read("services/tomograph/KnowledgeAccountingView.js")+";return {compare};")();
+ const row={lifetime:"fixture-1",admitted:1,settled:1,ready:1,failed:0,cancelled:0,timedOut:0,launchAttempts:1,acceptedStdoutBytes:17,timed:1,totalMs:20,maxMs:20,lastMs:20,clockRejects:0};
+ const a={atMs:100,reading:row}, b={atMs:1100,reading:{...row,admitted:2,settled:2,ready:2,launchAttempts:2,acceptedStdoutBytes:34,timed:2,totalMs:50,maxMs:30,lastMs:30}};
+ const result=A.compare(a,b);assert.equal(result.status,"observed");assert.equal(result.elapsedMs,1000);
+ assert.equal(result.rows[0].rate,1);assert.equal(result.rows[1].metrics[1].difference,17);assert.equal(result.rows[2].metrics[1].difference,30);
+ assert.equal(A.compare(a,{...b,reading:{...b.reading,lifetime:"fixture-2"}}).status,"lifetime-unknown-or-changed");
+ assert.equal(A.compare(b,{...a,atMs:2100}).status,"counter-reset");
+ assert.equal(A.compare(a,{...b,atMs:100}).status,"invalid-clock");
+ const same=A.compare(a,{...a,atMs:1100});assert.equal(same.rows[2].metrics[1].difference,null);
+ assert.equal(A.compare(null,b).status,"no-pair");
 });

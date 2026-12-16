@@ -1512,7 +1512,24 @@ Item {
             anchors.fill: bodyFrame
             anchors.margins: 5
             active: notesMini.visible && notesMini.editorOpen && notesMini.previewMode && !notesMini.moveOpen && !notesMini.metadataOpen && !notesMini.linksOpen
-            sourceComponent: notesMini.fullNotebookMode ? interactiveReadComponent : legacyReadComponent
+            sourceComponent: Component {
+                Item {
+                    NoteKnowledgeReferences {
+                        id: referencePanel
+                        anchors.top: parent.top
+                        width: parent.width
+                        height: implicitHeight
+                        sourceBody: bodyInput.text
+                    }
+                    Loader {
+                        anchors.top: referencePanel.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        sourceComponent: notesMini.fullNotebookMode ? interactiveReadComponent : legacyReadComponent
+                    }
+                }
+            }
         }
         Component {
             id: interactiveReadComponent

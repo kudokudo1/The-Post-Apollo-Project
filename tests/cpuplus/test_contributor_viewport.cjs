@@ -176,3 +176,19 @@ test("Memory typography keeps numeric ink, white suffixes and safe PID markup",(
         "&lt;name&gt; "+tag("//",w)+" "+tag("PID",m)+" "+tag("938",w));
     assert.equal(label.processInk("ChatGPT // GPU",m), "ChatGPT "+tag("//",w)+" GPU");
 });
+
+test("Go To child resolves only to its own verified app instance",()=>{
+    const main={pid:20,comm:"brave",startTicks:40,args:"brave"};
+    const peer={...main,pid:30};
+    const child={...main,pid:21,startTicks:42,ppid:20,args:"brave --type=renderer"};
+    const rows=[main,peer,child];
+    const graph=rows.map(row=>({...row,cpuParsedAtMs:500}));
+    assert.equal(label.helperAppOwner(child,rows,graph,500),main);
+    assert.equal(label.helperAppOwner(main,rows,graph,500),null);
+    assert.equal(label.helperAppOwner({...child,startTicks:43},rows,graph,500),null);
+    assert.equal(label.helperAppOwner(child,rows,graph.map(x=>x.pid===20?{...x,startTicks:39}:x),500),null);
+    assert.equal(label.helperAppOwner(child,rows,graph,13000),null);
+    const moved=graph.map(x=>x.pid===21?{...x,ppid:30}:x);
+    assert.equal(label.helperAppOwner(child,rows,moved,500),peer);
+    assert.equal(label.sameProcess(label.helperAppOwner(child,rows,moved,500),main),false);
+});

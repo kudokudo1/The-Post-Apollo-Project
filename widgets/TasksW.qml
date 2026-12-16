@@ -13,6 +13,7 @@ import qs.services.hub
 PanelWindow {
     id: root
 
+    property var knowledgeReferenceOpener: null
     property bool menuOpen: false
     property real dockCenterX: 0
     property real chassisTopY: 0
@@ -483,6 +484,7 @@ PanelWindow {
             // Keep its draft mounted across mode, size and window changes.
             ApolloHubNotesMini {
                 id: taskNotes
+                knowledgeReferenceOpener: root.knowledgeReferenceOpener
                 loadNotebookWhenVisible: true
                 todoStore: ApolloHubTodoStore.consumerStore
                 onOpenImportedTasks: root.selectMainMode(0)

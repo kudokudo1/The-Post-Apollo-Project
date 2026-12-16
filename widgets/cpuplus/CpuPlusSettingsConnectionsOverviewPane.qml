@@ -75,7 +75,7 @@ Item {
                 height: 30
                 label: "RELOAD SOCIAL STATUS"
                 labelPixelSize: 10
-                accentColor: Colors.cyan
+                accentColor: Colors.yellow
                 onClicked: {
                     overview.feedback = ConnectionsRegistry.refreshSocial()
                         ? "RELOAD REQUESTED // CHECK SOCIAL STATUS"

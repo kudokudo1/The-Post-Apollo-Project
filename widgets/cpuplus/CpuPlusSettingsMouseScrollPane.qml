@@ -118,6 +118,7 @@ Item {
                     height: 32
                     label: SwayScrollSettings.querying ? "READING DEVICES" : "REFRESH SWAY INPUTS"
                     labelPixelSize: 10
+                    accentColor: Colors.yellow
                     available: !SwayScrollSettings.busy
                     onLeftClicked: {
                         HardwareInventory.refresh();
@@ -391,6 +392,7 @@ Item {
                     height: visible ? 32 : 0
                     label: "STAGE SAVED PROFILE"
                     labelPixelSize: 10
+                    accentColor: Colors.green
                     available: !SwayScrollSettings.busy
                     onLeftClicked: SwayScrollSettings.stageSavedFactor()
                 }
@@ -408,6 +410,7 @@ Item {
                     height: 34
                     label: "PREPARE LIVE SCROLL"
                     labelPixelSize: 10
+                    accentColor: Colors.yellow
                     selected: SwayScrollSettings.confirmationRequired
                     available: SwayScrollSettings.canApply
                     onLeftClicked: SwayScrollSettings.prepareApply()

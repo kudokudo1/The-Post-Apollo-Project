@@ -12,6 +12,7 @@ import "../services/time/AlarmManagerPolicy.js" as Policy
 // are owned by TimeW's persistent lower footer, not this list.
 Item {
     id: pane
+    property bool textHashGlowActive: false
     clip: true
 
     property int selectedId: 0
@@ -591,7 +592,8 @@ Item {
             Column {
                 width: Math.max(0, entryFields.width - 102 - 2 * entryFields.spacing)
                 spacing: 3
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     text: "NAME"
                     color: Colors.cyan
                     font.pixelSize: 9
@@ -831,7 +833,8 @@ Item {
                     width: parent.width
                     height: 31
                     spacing: 6
-                    GohuText {
+                    TimeHashText {
+                        glowActive: pane.textHashGlowActive
                         width: 85
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
@@ -877,7 +880,8 @@ Item {
                             pane.selectedId, alarmResumeDate.text.trim())
                     }
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     text: "PAUSE // ENTER FUTURE YYYY-MM-DD. CLEAR DATE + RESUME."
                     color: Colors.white
@@ -929,7 +933,8 @@ Item {
                         onLeftClicked: pane.draftVolume =
                             Math.max(0, pane.draftVolume - 10)
                     }
-                    GohuText {
+                    TimeHashText {
+                        glowActive: pane.textHashGlowActive
                         width: Math.max(0, volumeRow.width - 138
                                           - 2 * volumeRow.spacing)
                         height: parent.height
@@ -1136,7 +1141,8 @@ Item {
                         onLeftClicked: pane.discardNote()
                     }
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     height: 17
                     text: pane.noteFeedback || "NOTES // MAX "
@@ -1156,7 +1162,8 @@ Item {
                 visible: pane.settingsTab === "note"
                     && AlarmNoteRecoveryService.draftState === "ready"
                     && AlarmNoteRecoveryService.phase === ""
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     height: 16
                     text: "NOTE #" + (AlarmNoteRecoveryService.noteDraft
@@ -1222,7 +1229,8 @@ Item {
                             = !pane.reviewingRecoveryNote
                     }
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: pane.textHashGlowActive
                     width: parent.width
                     height: 12
                     text: AlarmNoteRecoveryService.feedback
@@ -1283,7 +1291,8 @@ Item {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             text: "SAVED NEXT // " + AlarmManagerService.nextText(pane.selectedId)
@@ -1292,7 +1301,8 @@ Item {
             font.pixelSize: 10
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             visible: pane.selectedAlarm !== null
@@ -1305,7 +1315,8 @@ Item {
             font.pixelSize: 9
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             // Avoid the verbose "Eastern Standard Time" browser locale:
@@ -1319,7 +1330,8 @@ Item {
             font.pixelSize: 9
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             visible: AlarmManagerService.recoveryNoteworthy
@@ -1329,7 +1341,8 @@ Item {
             font.pixelSize: 9
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             visible: AlarmManagerService.lastFiredAlarmId > 0
@@ -1340,7 +1353,8 @@ Item {
             font.pixelSize: 9
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             height: 17
             text: pane.soundLibraryOpen
@@ -1525,7 +1539,8 @@ Item {
             containGlow: true
             visible: scrollable
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             anchors.centerIn: parent
             visible: !pane.soundLibraryOpen && pane.visibleAlarms.length === 0
             text: AlarmManagerService.count > 0
@@ -1533,7 +1548,8 @@ Item {
             font.pixelSize: 11
             color: Colors.cyan
         }
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             anchors.centerIn: parent
             visible: pane.soundLibraryOpen && pane.libraryTones.length === 0
             text: "NO TONES // IMPORT WAV OR MP3"

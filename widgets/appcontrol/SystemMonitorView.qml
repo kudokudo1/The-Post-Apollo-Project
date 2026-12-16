@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
@@ -55,13 +56,15 @@ required property var controller
                 resetContributorScroll();
                 closeContributorReview();
                 expandedMemoryFolder = "";
+                memoryGotoFeedback = "";
+                if (memoryWindowPicker) memoryWindowPicker.close();
             }
             onVisibleChanged: if (!visible) {
                 resetContributorScroll();
                 closeContributorReview();
                 expandedMemoryFolder = "";
             }
-            onPsuActiveChanged: if (!psuActive) closeContributorReview()
+            onPsuActiveChanged: if (!psuActive) { closeContributorReview(); memoryWindowPicker.close(); }
             property var contributorTermReceipt: null
             property string contributorTermFeedback: ""
             readonly property var contributorTermGate: controller.systemContributorTermGate || null
@@ -72,6 +75,75 @@ required property var controller
                     controller.cancelSystemContributorTerm(contributorTermReceipt);
                 contributorTermReceipt = null;
                 contributorTermFeedback = "";
+            }
+            property string memoryGotoFeedback: ""
+            readonly property bool memoryWindowPickerVisible: memoryWindowPicker.visible
+            function selectMemoryWindow(containerId) {
+                if (!memoryWindowPicker.visible
+                        || !memoryWindowPicker.choices.some(window => window.id === containerId)) return;
+                const entry = memoryWindowPicker.target;
+                memoryWindowPicker.close();
+                focusMemoryDestination(entry, containerId);
+            }
+            function openMemoryDestination(entry) {
+                if (!visible || !psuActive || !compactMemoryReading || !controller.memoryWindowsFor
+                        || !entry || entry._memoryGroupHeader) return;
+                const windows = controller.memoryWindowsFor(entry);
+                memoryGotoFeedback = "";
+                if (windows.length === 0)
+                    memoryGotoFeedback = "GO TO UNAVAILABLE // NO VERIFIED WINDOW FOR THIS PID";
+                else if (windows.length === 1)
+                    focusMemoryDestination(entry, windows[0].id);
+                else {
+                    memoryWindowPicker.target = {pid:entry.pid, comm:entry.comm, startTicks:entry.startTicks};
+                    memoryWindowPicker.choices = windows;
+                    memoryWindowPicker.open();
+                }
+            }
+            function focusMemoryDestination(entry, containerId) {
+                if (!visible || !psuActive || !compactMemoryReading || !controller.focusMemoryWindow) return;
+                if (!controller.focusMemoryWindow(entry, containerId))
+                    memoryGotoFeedback = "GO TO UNAVAILABLE // WINDOW CHANGED";
+            }
+            Controls.Popup {
+                id: memoryWindowPicker
+                objectName: "systemMonitorMemoryWindowPicker"
+                parent: systemMonitorBody
+                anchors.centerIn: parent
+                width: Math.min(360, Math.max(0, systemMonitorBody.width - 16))
+                property var target: null
+                property var choices: []
+                focus: true
+                closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+                onClosed: { target = null; choices = []; }
+                background: Rectangle { color: Colors.black; border.color: systemMonitorBody.accent }
+                contentItem: ColumnLayout {
+                    GohuText { text: "GO TO // CHOOSE WINDOW"; color: Colors.white; font.pixelSize: 11 }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(180, count * 33)
+                        clip: true
+                        model: memoryWindowPicker.choices
+                        delegate: ActionButton {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 32
+                            label: "WINDOW " + modelData.id + (modelData.workspace ? " // " + modelData.workspace : "")
+                                + (modelData.name ? " // " + modelData.name : "")
+                            labelTextFormatter: SystemHelp.slashInk
+                            labelFontSizeMode: Text.HorizontalFit
+                            labelMinimumPixelSize: 8
+                            activeFocusOnTab: visible
+                            keyboardSelected: activeFocus
+                            Accessible.role: Accessible.Button
+                            Accessible.name: label
+                            Accessible.onPressAction: leftClicked(null)
+                            Keys.onReturnPressed: leftClicked(null)
+                            Keys.onSpacePressed: leftClicked(null)
+                            onLeftClicked: systemMonitorBody.selectMemoryWindow(modelData.id)
+                        }
+                    }
+                }
             }
             function beginContributorReview(entry) {
                 if (!psuActive || !visible || contributorTermReceipt) return;
@@ -1099,8 +1171,8 @@ required property var controller
                         GohuText {
                             id: noteText
                             width: parent.width
-                            text: systemMonitorBody.currentComponent
-                                ? String(systemMonitorBody.safeComponent.contributorNote || "") : ""
+                            text: systemMonitorBody.memoryGotoFeedback || (systemMonitorBody.currentComponent
+                                ? String(systemMonitorBody.safeComponent.contributorNote || "") : "")
                             font.pixelSize: 9
                             color: Colors.white
                             opacity: 0.58
@@ -1163,6 +1235,9 @@ required property var controller
                                 }
 
                                 Row {
+                                    id: processControls
+                                    readonly property real labelSpace: Math.max(0, width - goButton.width
+                                        - termButton.width - processIcon.width - 4 * spacing)
                                     visible: !contributorRow.groupHeader
                                     anchors.fill: parent
                                     anchors.leftMargin: 7
@@ -1171,6 +1246,7 @@ required property var controller
 
                                     GohuText {
                                         anchors.verticalCenter: parent.verticalCenter
+                                        id: processIcon
                                         text: "⚙"
                                         font.pixelSize: 12
                                         color: systemMonitorBody.accent
@@ -1187,7 +1263,7 @@ required property var controller
 
                                     Column {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width * 0.40
+                                        width: goButton.visible ? processControls.labelSpace * 0.60 : parent.width * 0.40
                                         GohuText {
                                             objectName: "systemMonitorContributorLabel"
                                             width: parent.width
@@ -1201,6 +1277,12 @@ required property var controller
                                             fontSizeMode: contributorRow.memoryLabel ? Text.HorizontalFit : Text.FixedSize
                                             minimumPixelSize: 8
                                             elide: Text.ElideRight
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: goButton.visible
+                                                cursorShape: Qt.PointingHandCursor
+                                                onDoubleClicked: systemMonitorBody.openMemoryDestination(contributorRow.modelData)
+                                            }
                                         }
                                         GohuText {
                                             objectName: "systemMonitorContributorRolePid"
@@ -1216,7 +1298,7 @@ required property var controller
 
                                     GohuText {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width * 0.28
+                                        width: goButton.visible ? processControls.labelSpace * 0.40 : parent.width * 0.28
                                         text: String(contributorRow.modelData.valueText || "")
                                         font.pixelSize: 10
                                         color: systemMonitorBody.accent
@@ -1233,8 +1315,29 @@ required property var controller
                                         }
                                     }
 
+                                    ActionButton {
+                                        id: goButton
+                                        objectName: "systemMonitorContributorGoTo"
+                                        visible: systemMonitorBody.compactMemoryReading && !contributorRow.groupHeader
+                                        width: visible ? 39 : 0
+                                        height: 26
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        label: "GO TO"
+                                        labelPixelSize: 9
+                                        contentPadding: 2
+                                        accentColor: Colors.cyan
+                                        activeFocusOnTab: visible
+                                        keyboardSelected: activeFocus
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: "Go to window for PID " + contributorRow.modelData.pid
+                                        Accessible.onPressAction: leftClicked(null)
+                                        Keys.onReturnPressed: if (visible) leftClicked(null)
+                                        Keys.onSpacePressed: if (visible) leftClicked(null)
+                                        onLeftClicked: systemMonitorBody.openMemoryDestination(contributorRow.modelData)
+                                    }
                                     Rectangle {
-                                        width: 58
+                                        id: termButton
+                                        width: goButton.visible ? 43 : 58
                                         height: 26
                                         anchors.verticalCenter: parent.verticalCenter
 

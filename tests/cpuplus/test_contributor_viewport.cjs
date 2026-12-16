@@ -151,3 +151,18 @@ test("ChatGPT desktop needs the observed package path and distinct lineage",()=>
     assert.equal(output[4],missing);
     assert.equal(output[5],brave);
 });
+
+test("Go To requires exact current PID/birth/comm and unique numeric window IDs",()=>{
+    const target={pid:27,startTicks:809,comm:"brave"};
+    const row={...target,cpuParsedAtMs:100};
+    const owned={pid:27,id:30}, second={pid:27,id:31};
+    const other={pid:28,id:32};
+    const ids=(rows,wins,now=100)=>Array.from(label.windowCandidates(target,rows,wins,now),x=>x.id);
+    assert.deepEqual(ids([row],[owned,second,other]),[30,31]);
+    assert.deepEqual(ids([row],[owned,{...other,id:30},second]),[31]);
+    assert.deepEqual(ids([row],[{...owned,id:"30"},{...owned,id:-1},other]),[]);
+    assert.deepEqual(ids([{...row,startTicks:810}],[owned]),[]);
+    assert.deepEqual(ids([{...row,comm:"ChatGPT"}],[owned]),[]);
+    assert.deepEqual(ids([row,row],[owned]),[]);
+    assert.deepEqual(ids([row],[owned],12101),[]);
+});

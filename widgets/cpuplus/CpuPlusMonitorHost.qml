@@ -1,4 +1,6 @@
 import QtQuick
+import qs.services.kill as KillBackend
+import "../../components/MemoryProcessLabel.js" as MemoryLabel
 
 QtObject {
     id: host
@@ -88,6 +90,20 @@ QtObject {
 
     // CPU++ Memory uses the already-live AppControl topology, never a new scan.
     readonly property var memoryProcessGraph: appControlWindow ? appControlWindow.taskRows : []
+
+    function memoryWindowsFor(entry) {
+        const inventory = KillBackend.KillStore.windowInventory;
+        return appControlWindow && inventory.settled
+            ? MemoryLabel.windowCandidates(entry, memoryProcessGraph, inventory.windows, Date.now())
+            : [];
+    }
+    function focusMemoryWindow(entry, id) {
+        if (!Number.isSafeInteger(id) || id <= 0) return false;
+        const target = memoryWindowsFor(entry).find(window => window.id === id);
+        if (!target) return false;
+        appControlWindow.focusSwayWindow(target);
+        return true;
+    }
 
     function contributorRows(entry) {
         if (appControlWindow)

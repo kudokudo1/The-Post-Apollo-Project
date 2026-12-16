@@ -151,3 +151,26 @@ function visibleProcesses(folders, expandedKey) {
     }
     return output;
 }
+
+function windowCandidates(entry, graph, windows, now) {
+    if (!entry || !Number.isSafeInteger(entry.pid) || entry.pid <= 1
+        || !Number.isSafeInteger(entry.startTicks) || entry.startTicks <= 0
+        || typeof entry.comm !== "string" || !entry.comm
+        || !Array.isArray(graph) || !Array.isArray(windows) || !Number.isFinite(now))
+        return [];
+    const processes = graph.filter(row => row && row.pid === entry.pid);
+    if (processes.length !== 1) return [];
+    const live = processes[0];
+    if (live.comm !== entry.comm || live.startTicks !== entry.startTicks
+        || !Number.isFinite(live.cpuParsedAtMs) || live.cpuParsedAtMs <= 0
+        || now < live.cpuParsedAtMs || now - live.cpuParsedAtMs > 12000)
+        return [];
+    const seen = new Set(), dupe = new Set(), candidates = [];
+    for (const win of windows) {
+        if (!win || !Number.isSafeInteger(win.id) || win.id <= 0) continue;
+        if (seen.has(win.id)) dupe.add(win.id);
+        seen.add(win.id);
+        if (win.pid === entry.pid) candidates.push(win);
+    }
+    return candidates.filter(win => !dupe.has(win.id));
+}

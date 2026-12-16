@@ -752,18 +752,20 @@ assert.match(resourceInfoPane,/visible:\s*root\.informationOpen && root\.visible
     const shell=read("shell.qml");
     const start=shell.indexOf('property: "appControlMode"');
     const expr=shell.slice(start,shell.indexOf("\n    }",start)).split("value:")[1].trim();
-    const mode=new Function("cpuPlusWindow","appControlWindow","return "+expr);
+    const mode=new Function("cpuPlusWindow","appControlHost","return "+expr);
     const cpu={menuOpen:false,selectedModeIndex:1};
     const app={menuOpen:true,selectedModeIndex:7,killModeIndex:7,appsModeIndex:2};
-    assert.equal(mode(cpu,app),"kill");
+    const host={get menuOpen(){return app.menuOpen;},window:app};
+    assert.equal(mode(cpu,{menuOpen:false,window:null}),"closed");
+    assert.equal(mode(cpu,host),"kill");
     cpu.menuOpen=true;
-    assert.equal(mode(cpu,app),"mixed");
+    assert.equal(mode(cpu,host),"mixed");
     app.menuOpen=false;
-    assert.equal(mode(cpu,app),"cpu-kill");
+    assert.equal(mode(cpu,host),"cpu-kill");
     cpu.selectedModeIndex=4;
-    assert.equal(mode(cpu,app),"other");
+    assert.equal(mode(cpu,host),"other");
     cpu.menuOpen=false;
-    assert.equal(mode(cpu,app),"closed");
+    assert.equal(mode(cpu,host),"closed");
     const modes=[{tsMs:1000,mode:"kill"},{tsMs:2500,mode:"mixed"},
         {tsMs:3500,mode:"cpu-kill"},{tsMs:5500,mode:"closed"}];
     const rows=[{event:"start",pid:123,tsMs:1000,durationSeconds:30},

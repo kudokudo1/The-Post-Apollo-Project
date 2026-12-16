@@ -8,6 +8,7 @@ ShellRoot {
         width: 900; height: 650; visible: true
         property bool menuOpen: false
         property bool gitBranchesRetirementCandidate: true
+        property bool gitBranchesProgressiveCandidate: true
         property bool gitMapCustodyEnabled: false
         property var sharedMapCustody: null
         property bool gitCanGoBack: false
@@ -125,7 +126,12 @@ ShellRoot {
                 const view=loader.item;
                 if (root.phase===0) {
                     if (!root.require(!view,"initially dormant")) return;
-                    root.menuOpen=true; root.phase=1;
+                    root.menuOpen=true;
+                    if (!root.require(loader.active && loader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false; root.menuOpen=true;
+                    const immediate=loader.ensureLoaded();
+                    if (!root.require(immediate && immediate===loader.item && !loader.asynchronous,"synchronous fallback")) return;
+                    root.phase=1;
                 } else if (root.phase===1) {
                     if (!view) return;
                     if (!root.require(view.gitService===gitService && view.branchWorkspaceService===branchWorkspaceService
@@ -147,8 +153,15 @@ ShellRoot {
                 } else if (root.phase===5) {
                     if (!root.require(!!view,"rapid reopen")) return;
                     view.retirementManagerVisited=true; root.menuOpen=false; root.phase=6;
-                } else {
+                } else if (root.phase===6) {
                     if (!root.require(view && root.visible,"manager retained")) return;
+                    // Dispose synthetic instance only to exercise legacy construction.
+                    loader.active=false;
+                    root.gitBranchesProgressiveCandidate=false;
+                    root.gitBranchesRetirementCandidate=false;
+                    root.phase=7;
+                } else {
+                    if (!root.require(view && !loader.asynchronous && root.visible,"default synchronous retention")) return;
                     console.log("BRANCHES_RETIREMENT_PASS"); Qt.exit(0);
                 }
             }

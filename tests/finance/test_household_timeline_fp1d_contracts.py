@@ -18,7 +18,15 @@ assert ('"timeline"].indexOf(next)' in pane or
         '"timeline","schedule"].indexOf(next)' in pane)
 assert 'forecastMonths=12;' in pane
 assert 'timelineMonths=6;' in pane
-assert 'NeonScrollPaneV2 {' in pane
+assert 'ListView {' in pane
+assert 'flickable: plansScroll' in pane
+assert 'model: timelineView ? timelineView.monthRows.length : 0' in pane
+assert 'delegate: timelineView ? timelineView.monthDelegate : null' in pane
+assert 'header: Item {' in pane and 'footer: Column {' in pane
+assert 'property Component monthDelegate: Component' in timeline
+assert 'required property int index' in timeline
+assert 'timeline.monthRows[index]' in timeline
+assert '\n                ? timeline.projection.months : []' not in timeline
 assert 'ActionButton {' in timeline
 assert 'NOT AVAILABLE CASH' in timeline
 assert 'NOT A PURCHASE PAYMENT' in timeline

@@ -70,6 +70,9 @@ ShellRoot {
             CpuPlusMemoryActuatorPane {
                 id: pane
                 anchors.fill: parent
+                hardwareIdentityComponent: Component {
+                    Text { objectName: "fixtureRamIdentity"; text: "SYNTHETIC MODULE ID" }
+                }
             }
             function testStep() {
                 const rail = smoke.find(pane, "cpuplusMemoryMenuRail");
@@ -183,8 +186,9 @@ ShellRoot {
                         "inset gauge and closed info"))return;
                     info.leftClicked(null);
                     if(!smoke.check(popup.visible&&pane.detailsInfoOpen,"info opens"))return;
+                    if(!smoke.check(!!smoke.find(pane,"fixtureRamIdentity"),"RAM info mounts injected identity"))return;
                     info.leftClicked(null);
-                    if(!smoke.check(!popup.visible,"info closes"))return;
+                    if(!smoke.check(!popup.visible&&!smoke.find(pane,"fixtureRamIdentity"),"info closes and releases identity"))return;
                     console.log("CPU_M11D_INSTRUMENT_PASS // inset gauge and info popup");
                     const savedSample=pane.sample;
                     const originalCard=card;

@@ -216,7 +216,8 @@ test("DW5b Cherry inherits managed chrome while preserving the fixed dock and sp
     assert.match(c,/onManagedCloseRequested: root.requestClose\(true\)/);
     assert.match(c,/if \(!panel.dismissMenus\(\)\) root.requestClose\(false\)/);
     assert.match(c,/anchors \{ bottom: true; right: true \}/);
-    assert.match(c,/margins \{ bottom: 10; right: 73 \}/);
+    assert.match(c,/property int dockRightMargin: 73/);
+    assert.match(c,/margins \{ bottom: 10; right: root\.dockRightMargin \}/);
     assert.match(c,/Region \{ item: cherryButton \}/);
     // Reader controls now use the shared transport deck with exact captured
     // mount/run/text checks; preserve both legacy READ and actual STOP paths.

@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore as QtCore
 import Quickshell
 import Quickshell.Io
 import "SystemObservationHistory.js" as ObservationHistory
@@ -25,9 +26,33 @@ Scope {
     readonly property var systemRows: sampledSystemRows.concat([psuSystemRow])
 
     property var psuDemand: []
-    property string psuModel: ""
-    property int psuRatedWatts: 0
-    property var psuAnchors: []
+    // Namespaced local preferences only. No samples, device controls or
+    // writes to the monitor's hardware source are persisted.
+    QtCore.Settings {
+        id: psuPreferences
+        category: "PostApolloPsu"
+        property string model: ""
+        property int ratedWatts: 0
+        property string anchorsJson: "[]"
+    }
+    readonly property string psuModel: psuPreferences.model
+    readonly property int psuRatedWatts: psuPreferences.ratedWatts
+    readonly property var psuAnchors: decodePsuAnchors(psuPreferences.anchorsJson)
+    function decodePsuAnchors(raw) {
+        try {
+            if (typeof raw !== "string" || raw.length > 2048) return [];
+            const anchors = JSON.parse(raw);
+            if (!Array.isArray(anchors) || anchors.length > 2) return [];
+            if (!anchors.every(point => point && validPsuWatts(point.basis) &&
+                    validPsuWatts(point.wall) && point.wall > 0 &&
+                    typeof point.key === "string" && point.key.length > 0 && point.key.length <= 512)) return [];
+            return anchors;
+        } catch (_) { return []; }
+    }
+    function storePsuAnchors(anchors) {
+        psuPreferences.anchorsJson = JSON.stringify(anchors);
+        psuPreferences.sync();
+    }
     readonly property int psuCalibrationCount: psuAnchors.length
     property var psuSample: null
     property double psuSampleAt: 0
@@ -43,9 +68,10 @@ Scope {
     }
     function setPsuIdentity(model, ratedWatts) {
         if (typeof model !== "string" || model.trim().length > 120 || !Number.isInteger(ratedWatts) || ratedWatts < 0 || ratedWatts > 10000) return false;
-        if (psuModel !== model.trim() || psuRatedWatts !== ratedWatts) psuAnchors = [];
-        psuModel = model.trim();
-        psuRatedWatts = ratedWatts;
+        if (psuModel !== model.trim() || psuRatedWatts !== ratedWatts) storePsuAnchors([]);
+        psuPreferences.model = model.trim();
+        psuPreferences.ratedWatts = ratedWatts;
+        psuPreferences.sync();
         return true;
     }
     function validPsuWatts(value) {
@@ -79,13 +105,13 @@ Scope {
         const point = {key:psuSample.gpuBasis, basis:psuSample.gpu, wall:wallWatts};
         const latest = psuAnchors.filter(anchor => anchor.key === point.key);
         const other = latest.length < 2 ? latest[0] : latest[Math.abs(latest[0].basis - point.basis) >= Math.abs(latest[1].basis - point.basis) ? 0 : 1];
-        if (!other) { psuAnchors = [point]; return true; }
+        if (!other) { storePsuAnchors([point]); return true; }
         const sorted = [other, point].sort((a,b) => a.basis - b.basis);
         if (sorted[1].basis - sorted[0].basis < 5 || sorted[1].wall < sorted[0].wall) return false;
-        psuAnchors = sorted;
+        storePsuAnchors(sorted);
         return true;
     }
-    function clearPsuCalibration() { psuAnchors = []; return true; }
+    function clearPsuCalibration() { storePsuAnchors([]); return true; }
     readonly property var psuSystemRow: ({
         _systemRecord:true, id:"psu:system", name:"PSU", label:"PSU", category:"PSU",
         role:"POWER SUPPLY", usage:-1,

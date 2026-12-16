@@ -92,7 +92,11 @@ for path, label in (
     mounted = (ROOT / path).read_text(encoding="utf-8")
     require(mounted, 'managedCloseBlackBacking: true', label + " opts into black backing")
     import re
-    assert re.search(r'managedCloseBlackBacking: true\s+managedCloseAccessibleName: "' + label + '"', mounted), label
+    assert re.search(r'^[ \t]*managedCloseBlackBacking: true\n[ \t]*managedCloseAccessibleName: "' + label + '"[ \t]*), label
+
+print("Window panel frame contracts: PASS")
+
+, mounted, re.MULTILINE), label
 
 print("Window panel frame contracts: PASS")
 

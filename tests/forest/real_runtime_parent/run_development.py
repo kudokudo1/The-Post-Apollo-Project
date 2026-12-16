@@ -20,6 +20,8 @@ class Peer(BaseHTTPRequestHandler):
             return
         observed.append((self.path, json.loads(self.rfile.read(n))))
         body = b'{"model":"Cherry:Tree","message":{"role":"assistant","content":"READY"},"done":false}\n{"model":"Cherry:Tree","message":{"role":"assistant","content":""},"done":true}\n'
+        if len(observed) == 2:
+            body = body.replace(b'"READY"', b'"I said READY."')
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Content-Length", str(len(body)))
@@ -42,11 +44,19 @@ with ThreadingHTTPServer(("127.0.0.1", 11434), Peer) as server:
         assert result.returncode == 0
         assert result.stdout.count("CHERRY_DEV_IPC_PASS") == 1
         assert "CHERRY_DEV_IPC_FAIL" not in result.stdout
-        assert len(observed) == 1
+        assert len(observed) == 2
         path, request = observed[0]
         assert path == "/api/chat"
         assert request["model"] == "Cherry:Tree"
         assert request["messages"] == [{"role": "user", "content": "Reply with READY."}]
+        path, request = observed[1]
+        assert path == "/api/chat"
+        assert request["model"] == "Cherry:Tree"
+        assert request["messages"] == [
+            {"role": "user", "content": "Reply with READY."},
+            {"role": "assistant", "content": "READY"},
+            {"role": "user", "content": "What did you just say?"},
+        ]
     finally:
         server.shutdown()
         thread.join(2)

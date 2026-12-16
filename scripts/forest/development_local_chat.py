@@ -1,13 +1,13 @@
 """C1 explicit ephemeral local chat adapter for the existing Runtime IPC.
 
-Uses B2, not the protected native admission path. One original text-only
+Uses B2, not the protected native admission path. At most two original text-only
 Cherry turn, no database, tools, credentials, process launch or remote endpoint.
 The operator's existing Ollama service owns its own resource limits.
 """
 import secrets
 import threading
 
-from ollama_chat_transport import prepare_chat_request, stream_chat, ChatRefusal
+from ollama_chat_transport import MAX_MESSAGE_BYTES, prepare_chat_request, stream_chat, ChatRefusal
 
 MODEL = "Cherry:Tree"
 ENDPOINT = "http://127.0.0.1:11434"
@@ -38,6 +38,7 @@ class DevelopmentLocalRequestBridge:
         self.used = self.attached = self.terminal = self.closed = False
         self.cancel = threading.Event()
         self.prepared = None
+        self.history = []
         self.messages = None
         self.generator = None
         self.text = ""
@@ -62,8 +63,17 @@ class DevelopmentLocalRequestBridge:
                 self.token = self.epoch = self.mail = None
                 self.attached = False
                 return True
-            if type(epoch) is not int or not self.last_epoch < epoch <= 2**53-1 or self.used:
+            if (type(epoch) is not int or epoch != self.last_epoch + 1 or epoch > 2
+                    or (epoch == 2 and (not self.terminal or not self.attached
+                        or self.cancel.is_set() or self.mail is not None
+                        or len(self.history) != 2 or self.outcome != OUTCOME))):
                 return False
+            self.token = self.mail = None
+            self.attached = self.terminal = self.used = False
+            self.cancel = threading.Event()
+            self.sequence = 0
+            self.text = ""
+            self.outcome = "UNKNOWN_HOLD"
             self.epoch = self.last_epoch = epoch
             return True
 
@@ -76,7 +86,7 @@ class DevelopmentLocalRequestBridge:
             if model != MODEL:
                 return "REFUSED"
             try:
-                self.messages = [{"role": "user", "content": prompt}]
+                self.messages = self.history + [{"role": "user", "content": prompt}]
                 self.prepared = prepare_chat_request(model=MODEL, messages=self.messages,
                                                      endpoint=ENDPOINT)
                 self.token = secrets.token_hex(16)
@@ -107,6 +117,7 @@ class DevelopmentLocalRequestBridge:
         with self.lock:
             self.terminal = True
             if completed and self.attached and not self.cancel.is_set():
+                self.history = self.messages + [{"role": "assistant", "content": self.text}]
                 self.outcome = OUTCOME
                 self._publish("DEVELOPMENT_COMPLETE", self.text, OUTCOME, False)
             else:
@@ -138,7 +149,7 @@ class DevelopmentLocalRequestBridge:
             elif kind in ("STARTED", "DELTA"):
                 if kind == "DELTA":
                     self.text += event["text"]
-                if len(self.text.encode("utf-8")) > 16000 or "\x00" in self.text:
+                if len(self.text.encode("utf-8")) > MAX_MESSAGE_BYTES or "\x00" in self.text:
                     self._finish(False, "DEVELOPMENT_RESPONSE_LIMIT")
                     return
                 with self.lock:
@@ -190,4 +201,5 @@ class DevelopmentLocalRequestBridge:
             self.attached = False
             self.token = self.epoch = self.mail = self.messages = self.prepared = None
             self.text = ""
+            self.history = []
             return self.outcome

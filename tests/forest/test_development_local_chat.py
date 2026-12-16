@@ -81,6 +81,27 @@ class DevelopmentChatTests(unittest.TestCase):
         self.assertEqual(FakeOllama.observed,[])
         self.assertEqual(self.command("CLOSE"),"UNKNOWN_HOLD")
 
+    def test_next_turn_rejects_stale_operations_and_stop_does_not_dispatch(self):
+        c = self.begin()
+        self.assertFalse(self.command("OBSERVE", epoch=2))
+        self.assertEqual([self.step(c)["status"] for _ in range(4)][-1],
+                         "DEVELOPMENT_COMPLETE")
+        self.assertTrue(self.command("OBSERVE", epoch=2))
+        self.assertIsNone(self.command("TAKE", correlation=c))
+        self.assertFalse(self.command("STOP", correlation=c))
+        self.assertFalse(self.command("OBSERVE", epoch=3))
+        self.assertEqual(self.command("SUBMIT_BEGIN", epoch=2, model="Cherry:Tree",
+                                      prompt="Follow up"), "PENDING")
+        self.worker.pending.result(timeout=5)
+        followup = self.command("SUBMIT_POLL")["correlation"]
+        self.assertNotEqual(c, followup)
+        self.assertFalse(self.command("ATTACH", correlation=c))
+        self.assertTrue(self.command("ATTACH", correlation=followup))
+        self.assertTrue(self.command("STOP", correlation=followup))
+        self.assertEqual(self.step(followup)["reason"], "OLLAMA_CANCELLED")
+        self.assertEqual(len(FakeOllama.observed), 1)
+        self.assertFalse(self.command("OBSERVE", epoch=3))
+
     def test_provider_failure_is_reported_without_raw_body(self):
         FakeOllama.lines = [packet("", done=True)]
         c=self.begin()

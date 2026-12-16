@@ -153,7 +153,13 @@ function createController(io, events, protocol=1, development=false) {
                 const terminal=["LOCAL_COMMITTED","DEVELOPMENT_COMPLETE","DEVELOPMENT_FAILED","UNKNOWN_HOLD"].includes(r.snapshot.status);
                 if(!withdrawing&&(!stopWanted||terminal||r.snapshot.status==="STOP_REQUESTED"))
                     emit("snapshotReceived",epoch,corr,r.snapshot);
-                if(terminal){terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;phase="CLOSE";attached=false;break;}
+                if(terminal){
+                    terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;
+                    attached=false;
+                    phase=development&&epoch===1&&terminalStatus==="DEVELOPMENT_COMPLETE"
+                        &&!withdrawing&&!stopWanted&&!ending?"IDLE":"CLOSE";
+                    break;
+                }
             }
             phase="ACTIVE";break;
         case "STOP":
@@ -235,6 +241,11 @@ function createController(io, events, protocol=1, development=false) {
             return "PENDING";
         }
         if(cleanupOnly||ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
+        if(development&&lastEpoch!==0){
+            if(lastEpoch!==1||v!==2||terminalStatus!=="DEVELOPMENT_COMPLETE")return "REFUSED";
+            corr=null;used=false;lastSnapshot=0;submission=null;
+            terminalStatus=terminalOutcome=null;
+        }
         epoch=lastEpoch=v;phase="OBSERVING";return send("OBSERVE",{epoch})?"PENDING":"UNKNOWN_HOLD";
     }
     function submit(model,prompt,v){

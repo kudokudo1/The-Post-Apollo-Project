@@ -197,3 +197,20 @@ function processInk(value, magenta) {
     return slashes(raw.slice(0,pidStart)) + inkSpan("PID",magenta)
         + " " + inkSpan(ending[2],"#ffffff");
 }
+
+function sameProcess(a, b) {
+    return !!a && !!b && Number.isSafeInteger(a.pid) && a.pid > 1
+        && Number.isSafeInteger(a.startTicks) && a.startTicks > 0
+        && typeof a.comm === "string" && !!a.comm
+        && a.pid === b.pid && a.startTicks === b.startTicks && a.comm === b.comm;
+}
+function helperAppOwner(entry, rows, graph, now) {
+    for (const folder of appFolders(rows, graph, now)) {
+        if (!folder || !folder._memoryGroupHeader) continue;
+        const root = folder.listed[0];
+        if (!sameProcess(root, entry)
+                && folder.listed.slice(1).some(child => sameProcess(child, entry)))
+            return root;
+    }
+    return null;
+}

@@ -34,9 +34,18 @@ ShellRoot {
         readonly property var memoryProcessGraph: rows.map(row => Object.assign({cpuParsedAtMs:testGraphClock}, row))
         property var mockGotoWindows: []
         property int mockFocused: 0
-        function memoryWindowsFor(entry) { return entry.pid === 1000 ? mockGotoWindows : []; }
-        function focusMemoryWindow(entry, id) {
-            if (!memoryWindowsFor(entry).some(window => window.id === id)) return false;
+        property bool mockHelper: false
+        property bool mockHelperValid: true
+        function memoryAppRootFor(entry, rows) {
+            return mockHelper && mockHelperValid && entry.pid === 1000 ? rows[1] : null;
+        }
+        function memoryWindowsFor(entry) {
+            return entry.pid === (mockHelper ? 1001 : 1000) ? mockGotoWindows : [];
+        }
+        function focusMemoryWindow(entry, id, rows, appOwner) {
+            const owner = appOwner ? memoryAppRootFor(entry,rows) : entry;
+            if (!owner || (appOwner && owner.pid !== appOwner.pid)
+                || !memoryWindowsFor(owner).some(window => window.id === id)) return false;
             mockFocused=id;
             return true;
         }
@@ -209,6 +218,19 @@ ShellRoot {
                             "several windows show picker without focusing")) return;
                     view.selectMemoryWindow(3002);
                     if (!smoke.check(fakeController.mockFocused === 3002,"explicit picker choice routes exact ID")) return;
+                    fakeController.mockHelper = true;
+                    view.openMemoryDestination(entry);
+                    if (!smoke.check(view.memoryWindowPickerVisible && fakeController.mockFocused === 3002,
+                            "verified helper offers app-window picker without focusing")) return;
+                    fakeController.mockHelperValid = false;
+                    view.selectMemoryWindow(3001);
+                    if (!smoke.check(fakeController.mockFocused === 3002 && view.memoryGotoFeedback.includes("CHANGED"),
+                            "picker refuses a helper after lineage is lost")) return;
+                    fakeController.mockHelperValid = true;
+                    fakeController.mockGotoWindows = [{id:3003}];
+                    view.openMemoryDestination(entry);
+                    if (!smoke.check(fakeController.mockFocused === 3003 && view.memoryGotoFeedback.includes("APP WINDOW"),
+                            "verified single helper app window is explicitly labeled")) return;
                     folder.leftClicked(null);
                     smoke.folderStage++;
                     return;

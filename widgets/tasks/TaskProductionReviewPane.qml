@@ -11,6 +11,23 @@ Rectangle {
     readonly property var identity: review ? review.review.identity : null
     readonly property bool canInspect: !!provider && provider.productionReviewAvailable
     readonly property bool canConfirm: canInspect && !!identity
+
+    // This pane is visible only in the opened widget's storage-review modes.
+    // Wait for startup route and the existing pinned inspector to be ready.
+    property bool autoInspectedThisOpen: false
+    readonly property bool autoInspectReady: visible && startupRoute === "SQLITE" && canInspect
+    function requestOpenInspection() {
+        if (!autoInspectReady || autoInspectedThisOpen) return;
+        autoInspectedThisOpen = true;
+        provider.inspectProduction(); // Read-only; never confirms writer access.
+    }
+    onAutoInspectReadyChanged: {
+        if (autoInspectReady) Qt.callLater(requestOpenInspection);
+    }
+    onVisibleChanged: {
+        if (!visible) autoInspectedThisOpen = false;
+    }
+
     color: Colors.black
     border.color: Colors.cyan
     border.width: 1

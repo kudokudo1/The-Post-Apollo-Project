@@ -11,7 +11,7 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
     let projection=Projection.createProjection(undefined,development === true);
     let request=Request.createLocalRequestOwner();
     const clients=new Map();
-    let epoch=1; // development may arm exactly one follow-up after a known success
+    let epoch=1; // development re-arms only after known success within the session budget
     let closed=false, started=false;
     function verified(view) {
         try { return verifyRecipient(view,fixed)===true; } catch (_) { return false; }
@@ -81,14 +81,19 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
         fault:function(h,e,c){return !closed&&request.fault(h,e,c);},
         receive:function(h,e,c,s){
             if(closed||h!==host||!request.receive(e,c,s))return false;
-            if(development===true && e===1 && s.status==="DEVELOPMENT_COMPLETE"
+            if(development===true && e===epoch && e<4 && s.status==="DEVELOPMENT_COMPLETE"
                     && request.state().status==="DEVELOPMENT_COMPLETE"){
+                const prior=projection.snapshot().rows;
+                // Reserve a full-size next input under the B2 total budget.
+                const bytes=prior.reduce((n,r)=>n+encodeURIComponent(r.body)
+                    .replace(/%[0-9a-fA-F]{2}|[^%]/g,"x").length,0);
+                if(bytes>12288)return true;
                 const original=request;
                 Qt.callLater(function(){
-                    if(closed||request!==original||epoch!==1)return;
-                    projection=Projection.createProjection(projection.snapshot().rows,true);
+                    if(closed||request!==original||epoch!==e)return;
+                    projection=Projection.createProjection(prior,true);
                     request=Request.createLocalRequestOwner();
-                    epoch=2;
+                    epoch=e+1;
                     if(!request.observe(host,epoch,fixed.model,projection))host.end();
                 });
             }

@@ -1,13 +1,13 @@
 """C1 explicit ephemeral local chat adapter for the existing Runtime IPC.
 
-Uses B2, not the protected native admission path. At most two original text-only
+Uses B2, not the protected native admission path. At most four original text-only
 Cherry turn, no database, tools, credentials, process launch or remote endpoint.
 The operator's existing Ollama service owns its own resource limits.
 """
 import secrets
 import threading
 
-from ollama_chat_transport import MAX_MESSAGE_BYTES, prepare_chat_request, stream_chat, ChatRefusal
+from ollama_chat_transport import MAX_MESSAGE_BYTES, MAX_TOTAL_PROMPT_BYTES, prepare_chat_request, stream_chat, ChatRefusal
 
 MODEL = "Cherry:Tree"
 ENDPOINT = "http://127.0.0.1:11434"
@@ -63,10 +63,12 @@ class DevelopmentLocalRequestBridge:
                 self.token = self.epoch = self.mail = None
                 self.attached = False
                 return True
-            if (type(epoch) is not int or epoch != self.last_epoch + 1 or epoch > 2
-                    or (epoch == 2 and (not self.terminal or not self.attached
+            if (type(epoch) is not int or epoch != self.last_epoch + 1 or epoch > 4
+                    or (epoch > 1 and (not self.terminal or not self.attached
                         or self.cancel.is_set() or self.mail is not None
-                        or len(self.history) != 2 or self.outcome != OUTCOME))):
+                        or len(self.history) != 2 * (epoch - 1) or self.outcome != OUTCOME
+                        or sum(len(row["content"].encode("utf-8")) for row in self.history)
+                           > MAX_TOTAL_PROMPT_BYTES - MAX_MESSAGE_BYTES))):
                 return False
             self.token = self.mail = None
             self.attached = self.terminal = self.used = False

@@ -1,4 +1,4 @@
-// Real Runtime stdio parent controller. One child, one original submission.
+// One child; only explicit development mode allows bounded successive originals.
 // Transport owner supplies write/retire and monotonic tick. No admission grant.
 function createController(io, events, protocol=1, development=false) {
     // Only the original mounting host selects a version before start.
@@ -16,6 +16,8 @@ function createController(io, events, protocol=1, development=false) {
     let expectedExit=false, lastSnapshot=0;
     let submission=null, terminalStatus=null, terminalOutcome=null, closeOutcome=null;
     let receipt=null, identity=null, ending=false;
+    let devHistoryBytes=0, devPromptBytes=0;
+    const devBytes=s=>encodeURIComponent(s).replace(/%[0-9a-fA-F]{2}|[^%]/g,"x").length;
     let reservation=null, cleanupOnly=false;
     const exact=(o,k)=>o!==null && typeof o==="object" && !Array.isArray(o)
         && Object.keys(o).length===k.length && k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
@@ -156,7 +158,9 @@ function createController(io, events, protocol=1, development=false) {
                 if(terminal){
                     terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;
                     attached=false;
-                    phase=development&&epoch===1&&terminalStatus==="DEVELOPMENT_COMPLETE"
+                    if(development&&terminalStatus==="DEVELOPMENT_COMPLETE")
+                        devHistoryBytes+=devPromptBytes+devBytes(r.snapshot.text);
+                    phase=development&&epoch<4&&devHistoryBytes<=12288&&terminalStatus==="DEVELOPMENT_COMPLETE"
                         &&!withdrawing&&!stopWanted&&!ending?"IDLE":"CLOSE";
                     break;
                 }
@@ -242,7 +246,7 @@ function createController(io, events, protocol=1, development=false) {
         }
         if(cleanupOnly||ending||phase!=="IDLE"||!positive(v)||v<=lastEpoch)return "REFUSED";
         if(development&&lastEpoch!==0){
-            if(lastEpoch!==1||v!==2||terminalStatus!=="DEVELOPMENT_COMPLETE")return "REFUSED";
+            if(lastEpoch>=4||v!==lastEpoch+1||devHistoryBytes>12288||terminalStatus!=="DEVELOPMENT_COMPLETE")return "REFUSED";
             corr=null;used=false;lastSnapshot=0;submission=null;
             terminalStatus=terminalOutcome=null;
         }
@@ -251,6 +255,7 @@ function createController(io, events, protocol=1, development=false) {
     function submit(model,prompt,v){
         if(cleanupOnly||ending||phase!=="READY"||used||v!==epoch||!bounded(model,256,false)||!bounded(prompt,4096,false))return "REFUSED";
         if(protocol===2&&(model!=="granite3.3:2b"||prompt!=="Reply with READY."))return "REFUSED";
+        if(development)devPromptBytes=devBytes(prompt);
         used=true;phase="BEGIN";
         const data=protocol===2?{epoch,model,prompt,expectedRevision:0,previousSettlementRef:null}:{epoch,model,prompt};
         return send("SUBMIT_BEGIN",data)?"PENDING":"UNKNOWN_HOLD";

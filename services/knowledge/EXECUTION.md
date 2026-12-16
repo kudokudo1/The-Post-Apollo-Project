@@ -11,3 +11,7 @@ Baseline 0edf16c00b399757b02283855bf4eb2b0c274d5f. K5a list/read #4010 and revie
 ## Native witness recovery
 
 #4025 merged at 14175449a9ba9ff8b037a0c37a8d3a4f9d58111b. Three workflows passed; [native run 49652729325](https://github.com/kudokudo1/The-Post-Apollo-Project/actions/runs/49652729325) failed after configuration loaded, without assertion or completion markers. Suspected default log filtering of console.log, not confirmed. Use console.warn as in existing Tomograph witness, print exit code and require every named step plus all 11 settlements. No weakening of checks or production changes. Native qualification remains outstanding until rerun succeeds.
+
+## K5c reader migration candidate
+
+#4035 merged at 5705584841b6f3c10d0f35a0fa7ab29dad101bf6, CI 3/3 including native execution run 49737773708. Both reader instances now request the shared singleton with fixed client IDs, exact identity for read/asset, local request-token correlation, hide/destruction cancellation. No separate Process, collector or deadline per reader. Preserve existing view, search catalog membership checks, line jumps, formatting, diagnostics and reading memory. Native reader interaction and actual memory measurements remain outstanding. No change to Connections authorization.

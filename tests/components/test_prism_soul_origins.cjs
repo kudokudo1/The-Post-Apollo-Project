@@ -200,11 +200,11 @@ test("local knowledge is explicitly opened and separated from creator commentary
     assert.match(help, /onKnowledgeRequested: help\.soulLibraryOpen = true/);
     assert.match(help, /onBackRequested: help\.soulLibraryOpen = false/);
     assert.match(reader, /label: "DOCUMENTS"\s+visible: reader\.subjectId === "artifact"/);
-    assert.match(library, /Quickshell\.shellPath\("services\/knowledge\/snapshot\.py"\)/);
-    assert.match(library, /start\("read", \["--snapshot", snapshotPath, doc\.id\]\)/);
+    assert.match(library, /Knowledge\.KnowledgeExecution\.request\(clientId, op, params\)/);
+    assert.match(library, /start\("read", \{id: doc\.id, revision: doc\.revision, blob: doc\.blob\}\)/);
     assert.match(library, /textFormat: library\.formattedView \? TextEdit\.RichText : TextEdit\.PlainText/);
-    assert.match(library, /if \(!busy \|\| !streamDone \|\| !exitDone \|\| !errorDone\) return/);
-    assert.match(library, /if \(!visible \|\| discarded\)/);
+    assert.match(library, /if \(client !== clientId \|\| token !== requestId \|\| !requestId\) return/);
+    assert.match(library, /if \(!visible\) \{ lastResult = "DISCARDED"/);
     assert.doesNotMatch(library, /Component\.onCompleted|XMLHttpRequest|start\("build"/);
 });
 
@@ -216,12 +216,12 @@ test("knowledge diagnostics reuse Soul and retain bounded error details", () => 
     assert.match(library, /text: library\.formattedView \? library\.formattedBody : library\.body/);
     assert.match(library, /onCloseRequested: diagnosticSoul\.dismissInformation\(\)/);
     assert.doesNotMatch(library, /text: library\.diagnosticsOpen \? library\.diagnosticText\(\) : library\.body/);
-    assert.match(library, /Quickshell\.env\("XDG_DATA_HOME"\)/);
-    assert.match(library, /homeDirectory \+ "\/\.local\/share"/);
-    assert.match(library, /dataHome \+ "\/quickshell\/knowledge-snapshot"/);
+    assert.match(library, /snapshotPath: Knowledge\.KnowledgeExecution\.snapshotPath/);
+    assert.match(library, /target: Knowledge\.KnowledgeExecution/);
+    assert.match(library, /Knowledge\.KnowledgeExecution\.cancel\(clientId, requestId\)/);
     assert.doesNotMatch(library, /Quickshell\.dataDir/);
-    assert.match(library, /library\.errorOutput = String\(text \|\| ""\)\.slice\(0, 4096\)/);
-    assert.match(library, /receivedBytes = byteCount\(output\)/);
+    assert.match(library, /errorOutput = String\(receipt\.error \|\| ""\)\.slice\(0, 4096\)/);
+    assert.match(library, /receivedBytes = receipt\.bytes/);
     assert.match(library, /resolvedPath = snapshotPath/);
 });
 
@@ -312,7 +312,7 @@ test("knowledge outline preserves hierarchy, duplicate identity and exact source
 
 test("knowledge search is explicit, scoped and reopens verified source", () => {
     const library = read("widgets/PrismKnowledgeReader.qml");
-    assert.match(library, /start\("search", \["--snapshot", snapshotPath, "--scope", rules \? "rules" : "soul", "--query=" \+ query\]\)/);
+    assert.match(library, /start\("search", \{query: query\}\)/);
     assert.match(library, /reply\.verifiedDocuments !== documents\.length/);
     assert.match(library, /reply\.results\.length > 100/);
     assert.match(library, /openDocument\(doc, row\.line\)/);
@@ -345,8 +345,8 @@ test("portable knowledge references bind exact identity, revision, blob and opti
 
 test("knowledge visual assets use explicit scoped verified receipts and no file URLs", () => {
     const library = read("widgets/PrismKnowledgeReader.qml");
-    assert.match(library,/start\("assets", \["--scope", assetScope\]\)/);
-    assert.match(library,/start\("asset", \["--snapshot", snapshotPath, "--scope", assetScope, row\.id, row\.revision, row\.blob\]\)/);
+    assert.match(library,/start\("assets", \{\}\)/);
+    assert.match(library,/start\("asset", \{id: row\.id, revision: row\.revision, blob: row\.blob\}\)/);
     assert.match(library,/reply\.blob === selectedAsset\.blob/);
     assert.match(library,/reply\.bytes <= 65536/);
     assert.match(library,/"data:image\/svg\+xml;base64," \+ assetReceipt\.base64/);
@@ -375,4 +375,19 @@ test("knowledge search uses full-width Post Apollo prompt and existing label glo
     assert.ok(buttons.length >= 10);
     assert.equal((library.match(/contentGlowIdleOpacity: 0\.70/g)||[]).length,buttons.length);
     assert.doesNotMatch(library,/onTextChanged:\s*library\.submitSearch/);
+});
+
+
+test("both knowledge readers use the single shared worker and discard hidden requests",()=>{
+    const library=read("widgets/PrismKnowledgeReader.qml");
+    const service=read("services/knowledge/KnowledgeExecution.qml");
+    assert.match(library,/clientId: rules \? "rules-reader" : "soul-reader"/);
+    assert.match(library,/busy: requestId !== "" \|\| Knowledge\.KnowledgeExecution\.busy/);
+    assert.match(library,/receipt\.status !== "READY"/);
+    assert.match(library,/body = receipt\.data\.body/);
+    assert.match(library,/const reply = receipt\.data\.search/);
+    assert.match(library,/const reply = receipt\.data\.asset/);
+    assert.match(library,/if \(requestId\) Knowledge\.KnowledgeExecution\.cancel\(clientId, requestId\);\s+requestId = ""; operation = ""/);
+    assert.doesNotMatch(library,/\bProcess\s*\{|StdioCollector|worker\.exec|id: deadline/);
+    assert.equal((service.match(/\bProcess \{/g)||[]).length,1);
 });

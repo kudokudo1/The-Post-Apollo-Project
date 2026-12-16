@@ -85,17 +85,20 @@ ShellRoot {
                 smoke.stop("PROVIDER_ROUTE");return
             }
             if(smoke.step===0){
-                if(bridge.started || bridge.ready || smoke.store.snapshot.writable || review.canConfirm
+                if(bridge.started || bridge.ready || smoke.store.snapshot.writable
                     || bridge.start() || Hub.ApolloHubTodoStore.addTask("MUST NOT WRITE")){
                     smoke.stop("UNREVIEWED_ADMISSION");return
                 }
                 const button=smoke.find(review,"productionInspect")
-                if(!button || !review.canInspect){smoke.stop("INSPECT_BUTTON");return}
+                if(!button){smoke.stop("INSPECT_BUTTON");return}
+                // The visible production pane must inspect automatically.
                 smoke.step=1
-                button.leftClicked(null)
             }else if(smoke.step===1){
                 if(bridge.productionReviewError!==""){smoke.stop("INSPECTION_REFUSED");return}
                 if(!review.identity)return
+                if(!review.autoInspectedThisOpen || bridge.started || bridge.ready || smoke.store.snapshot.writable){
+                    smoke.stop("AUTO_INSPECTION_ADMISSION");return
+                }
                 const p=review.identity
                 if(bridge.ready || smoke.store.snapshot.writable || !review.canConfirm
                     || bridge.confirmProductionReview(p,false)

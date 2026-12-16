@@ -132,7 +132,7 @@ Item {
             id: largerLegend
             text: legend.text
             font.family: "GohuFont 11 Nerd Font Mono"
-            font.pixelSize: 11
+            font.pixelSize: 12
             font.bold: true
         }
         TextMetrics {
@@ -147,7 +147,7 @@ Item {
             anchors.fill: parent
             alignment: Text.AlignRight
             luminousCut: true
-            pixelSize: largerLegend.advanceWidth <= width ? 11 : 10
+            pixelSize: largerLegend.advanceWidth <= width ? 12 : 10
             strongStroke: compactLegend.advanceWidth <= width
             ink: Colors.blue
             recess: root.material.recess

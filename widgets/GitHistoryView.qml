@@ -1250,7 +1250,14 @@ Item {
                             Canvas {
                                 id: topologyCanvas
 
-                                anchors.fill: parent
+                                // Keep the render surface viewport-sized even when
+                                // the logical commit history spans thousands of rows.
+                                x: 0
+                                y: historyScroll1.contentY
+                                width: parent.width
+                                height: Math.max(1, historyScroll1.height)
+                                readonly property real viewportY: historyScroll1.contentY
+                                onViewportYChanged: requestPaint()
                                 z: 0
                                 antialiasing: true
 
@@ -1317,7 +1324,7 @@ Item {
                                                 )
                                               ) * 7;
                                         const y1 =
-                                            i * 50 + 25;
+                                            i * 50 + 25 - viewportY;
 
                                         for (
                                             let p = 0;
@@ -1351,7 +1358,10 @@ Item {
                                                   ) * 7;
                                             const y2 =
                                                 parentIndex * 50
-                                                + 25;
+                                                + 25 - viewportY;
+                                            // Retain long edges crossing the viewport.
+                                            if (y2 < 0 || y1 > height)
+                                                continue;
 
                                             ctx.beginPath();
                                             ctx.moveTo(x1, y1);

@@ -1,0 +1,87 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Read-only until the compositor can provide safe transaction ownership.
+Scope {
+    id: owner
+    property var outputs: []
+    property string statusText: "Refresh to read Sway displays"
+    property bool busy: false
+    readonly property bool previewAvailable: false
+    readonly property bool previewActive: false
+    readonly property string previewUnavailableReason: "Preview unavailable: Sway does not provide a guarded automatic rollback"
+    property bool exitSeen: false
+    property bool streamSeen: false
+    property int exitCode: -1
+    property string response: ""
+
+    function refresh() {
+        if (busy || reader.running) return false;
+        busy = true;
+        statusText = "Reading Sway displays…";
+        outputs = [];
+        exitSeen = false;
+        streamSeen = false;
+        response = "";
+        reader.running = true;
+        return true;
+    }
+
+    function preview(outputName, mode, x, y, scale) {
+        statusText = previewUnavailableReason;
+        return false;
+    }
+    function keep() { return false; }
+    function revert() { return false; }
+
+    function finish() {
+        if (!busy || !exitSeen || !streamSeen) return;
+        busy = false;
+        try {
+            const sample = JSON.parse(response);
+            if (exitCode !== 0 || sample.version !== 1 || sample.status !== "sampled"
+                    || !Array.isArray(sample.outputs))
+                throw Error("invalid sample");
+            outputs = sample.outputs;
+            statusText = outputs.length > 0 ? "Sway displays updated" : "No active Sway displays";
+        } catch (_) {
+            outputs = [];
+            statusText = "Sway display inventory unavailable";
+        } finally {
+            response = "";
+        }
+    }
+
+    Timer {
+        interval: 4000
+        running: owner.busy
+        onTriggered: {
+            owner.busy = false;
+            owner.response = "";
+            owner.statusText = "Sway display inventory timed out";
+            reader.running = false;
+        }
+    }
+
+    Process {
+        id: reader
+        running: false
+        command: ["python3", "-B", "-I",
+            Quickshell.shellPath("services/display/SwayDisplayInventory.py")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!owner.busy) return;
+                owner.response = this.text;
+                owner.streamSeen = true;
+                owner.finish();
+            }
+        }
+        onExited: function(code, status) {
+            if (!owner.busy) return;
+            owner.exitCode = status === 0 ? code : -1;
+            owner.exitSeen = true;
+            owner.finish();
+        }
+    }
+}

@@ -30,6 +30,7 @@ PanelWindow {
     // Long-lived machine state is owned by shell.qml and shared with CPU++.
     // AppControl keeps only host/view state and a lightweight ThermalController.
     required property var systemTelemetry
+    property var hardwareNameplates: null
     required property var fanControl
 
     FileService {
@@ -5709,8 +5710,10 @@ PanelWindow {
         if (modeIndex === thermalModeIndex && entry._thermalRecord)
             return entry.name || "THERMAL SENSOR";
 
-        if (modeIndex === systemModeIndex && entry._systemRecord)
-            return entry.name || "SYSTEM COMPONENT";
+        if (modeIndex === systemModeIndex && entry._systemRecord) {
+            const fallback = entry.name || "SYSTEM COMPONENT";
+            return hardwareNameplates ? hardwareNameplates.titleFor(entry, fallback) : fallback;
+        }
 
         return entry.label || entry.name || "OPTION";
     }
@@ -20638,6 +20641,38 @@ PanelWindow {
                 id: thermalMonitorBody
                 controller: appControlWindow
                 thermalController: thermalController
+            }
+
+            Column {
+                id: hardwareDisclosure
+                width: parent.width
+                spacing: 4
+                readonly property var selectedEntry: appControlWindow.selectedResult()
+                readonly property string subjectKey: String(selectedEntry && selectedEntry.id || "")
+                readonly property bool exposed: appControlWindow.menuOpen
+                    && appControlWindow.selectedResultIsSystemComponent()
+                    && /^system:(cpu$|gpu:|disk:|net:)/.test(subjectKey)
+                property bool identityOpen: false
+                visible: exposed
+                onSubjectKeyChanged: identityOpen = false
+                onExposedChanged: if (!exposed) identityOpen = false
+                ActionButton {
+                    objectName: "appControlSystemIdentityTab"
+                    width: 135
+                    height: 28
+                    label: hardwareDisclosure.identityOpen ? "CLOSE IDENTITY" : "HARDWARE ID"
+                    onTriggered: hardwareDisclosure.identityOpen = !hardwareDisclosure.identityOpen
+                }
+                Loader {
+                    width: parent.width
+                    active: hardwareDisclosure.exposed && hardwareDisclosure.identityOpen
+                    sourceComponent: SystemHardwareNameplate {
+                        subjectKey: hardwareDisclosure.subjectKey
+                        identity: appControlWindow.hardwareNameplates
+                            ? appControlWindow.hardwareNameplates.recordFor(subjectKey) : null
+                        exposed: true
+                    }
+                }
             }
 
             SystemMonitorView {

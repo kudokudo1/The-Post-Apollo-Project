@@ -230,9 +230,17 @@ require_regex(
 require_regex(
     "widgets/GitW.qml",
     r"GitChangesView \{.*"
-    r"transferService: changeTransferService.*"
-    r"branchWorkspaceService: branchWorkspaceService",
+    r"transferService: gitChangesViewLoader\.transferBackend.*"
+    r"branchWorkspaceService: gitChangesViewLoader\.workspaceBackend",
     "GitW must pass shared transfer/worktree services into Changes",
 )
 
 print("Git change transfer UI contracts: PASS")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var transferBackend: changeTransferService" in gitw_source
+    assert "readonly property var workspaceBackend: branchWorkspaceService" in gitw_source
+
+check_loader_backend_owner()

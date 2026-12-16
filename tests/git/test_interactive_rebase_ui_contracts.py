@@ -192,10 +192,17 @@ require_regex(
 require_regex(
     GITW,
     r"GitHistoryView \{.*"
-    r"interactiveRebaseService: interactiveRebaseService.*"
-    r"interactiveRebaseSessionService:\s*"
-    r"interactiveRebaseSessionService",
+    r"interactiveRebaseService: gitHistoryViewLoader\.interactiveRebaseServiceBackend.*"
+    r"interactiveRebaseSessionService: gitHistoryViewLoader\.interactiveRebaseSessionServiceBackend",
     "GitW must pass both rebase engines into HISTORY",
 )
 
 print("Git interactive rebase UI contracts: PASS")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var interactiveRebaseServiceBackend: interactiveRebaseService" in gitw_source
+    assert "readonly property var interactiveRebaseSessionServiceBackend: interactiveRebaseSessionService" in gitw_source
+
+check_loader_backend_owner()

@@ -39,7 +39,7 @@ for needle, label in (
     ("property bool blameOpen: false", "Blame overlay state"),
     ("GitBlameService {", "Blame service host"),
     ("GitBlameView {", "Blame presentation host"),
-    ("blameService: blameService", "Blame dependency injection"),
+    ("blameService: gitBlameViewLoader.blameBackend", "Blame dependency injection"),
     ("function openBlameForPath(path, revision, line)", "provenance navigator"),
     ("function closeBlame()", "provenance close path"),
     ("function openCommitFromBlame(sha)", "Blame to commit inspector"),
@@ -116,3 +116,10 @@ if errors:
 
 print("POST-APOLLO BLAME INTEGRATION CONTRACTS // PASS")
 print("checked History inspector -> Blame -> commit/file History navigation")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var blameBackend: blameService" in gitw_source
+
+check_loader_backend_owner()

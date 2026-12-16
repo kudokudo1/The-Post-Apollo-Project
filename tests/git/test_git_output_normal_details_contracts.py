@@ -6,6 +6,7 @@ profiles and the independent REFRESHED boundary are unique and must remain
 visible in Normal, while Details retains raw evidence byte-for-byte.
 """
 from pathlib import Path
+import re
 import json
 import subprocess
 
@@ -32,7 +33,7 @@ assert 'height: gitControlCamera.outputPanelHeight' in view
 assert 'readonly property int outputPanelHeight:' in view
 assert 'syncTimingHeader.visible ? 33 : 24' in view
 assert 'NeonScrollBar {' in view
-assert 'text: gitOutputPanel.showDetails' in view
+assert re.search(r'id: localOutputText\s+[^{}]*?text: !root\.controlPageDemand \? ""\s*:\s*gitOutputPanel\.showDetails\s*\? gitService\.actionOutput', view)
 
 # No change to canonical recorded evidence: the UI is the only modified file.
 assert 'JOURNAL PROFILE // ' in service

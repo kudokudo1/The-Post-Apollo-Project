@@ -3599,7 +3599,7 @@ Item {
                                     opacity: 0.62
                                 }
 
-                                Flickable {
+                                ListView {
                                     id: restackPlanFlick
 
                                     anchors {
@@ -3612,30 +3612,79 @@ Item {
                                         stackPlanner
                                         && stackPlanner.plan.length > 0
                                     clip: true
-                                    contentWidth: width
-                                    contentHeight:
-                                        restackPlanRows.implicitHeight
+                                    orientation: ListView.Vertical
+                                    cacheBuffer: 0
+                                    reuseItems: true
+                                    spacing: 3
+                                    model: stackPlanner ? stackPlanner.plan : []
                                     boundsBehavior: Flickable.StopAtBounds
 
-                                    Column {
-                                        id: restackPlanRows
-                                        width: parent.width
-                                        spacing: 3
+                                    delegate: Rectangle {
+                                        required property var modelData
 
-                                        Repeater {
-                                            model:
-                                                stackPlanner
-                                                ? stackPlanner.plan
-                                                : []
+                                        width: restackPlanFlick.width
+                                        height: 42
+                                        color: Colors.dark
+                                        border.width: 1
+                                        border.color:
+                                            String(
+                                                modelData.status
+                                                || ""
+                                            )
+                                            === "RESTACK_REQUIRED"
+                                            ? Colors.orange
+                                            : String(
+                                                modelData.status
+                                                || ""
+                                              )
+                                              === "UP_TO_DATE"
+                                            ? Colors.cyan
+                                            : Colors.red
 
-                                            Rectangle {
-                                                required property var modelData
+                                        Column {
+                                            anchors {
+                                                fill: parent
+                                                margins: 5
+                                            }
+                                            spacing: 2
 
-                                                width: restackPlanRows.width
-                                                height: 42
-                                                color: Colors.dark
-                                                border.width: 1
-                                                border.color:
+                                            GohuText {
+                                                width: parent.width
+                                                text:
+                                                    String(
+                                                        modelData.branch
+                                                        || ""
+                                                    )
+                                                    + " → "
+                                                    + String(
+                                                        modelData.parent
+                                                        || ""
+                                                    )
+                                                font.pixelSize: 10
+                                                color: Colors.white
+                                                elide: Text.ElideMiddle
+                                            }
+
+                                            GohuText {
+                                                width: parent.width
+                                                text:
+                                                    String(
+                                                        modelData.status
+                                                        || ""
+                                                    )
+                                                    + " // "
+                                                    + String(
+                                                        Number(
+                                                            modelData.uniqueCommits
+                                                            || 0
+                                                        )
+                                                      )
+                                                    + " COMMITS // BASE "
+                                                    + root.shortSha(
+                                                        modelData.mergeBase
+                                                      )
+                                                font.pixelSize: 8
+                                                color:
                                                     String(
                                                         modelData.status
                                                         || ""
@@ -3649,67 +3698,7 @@ Item {
                                                       === "UP_TO_DATE"
                                                     ? Colors.cyan
                                                     : Colors.red
-
-                                                Column {
-                                                    anchors {
-                                                        fill: parent
-                                                        margins: 5
-                                                    }
-                                                    spacing: 2
-
-                                                    GohuText {
-                                                        width: parent.width
-                                                        text:
-                                                            String(
-                                                                modelData.branch
-                                                                || ""
-                                                            )
-                                                            + " → "
-                                                            + String(
-                                                                modelData.parent
-                                                                || ""
-                                                            )
-                                                        font.pixelSize: 10
-                                                        color: Colors.white
-                                                        elide: Text.ElideMiddle
-                                                    }
-
-                                                    GohuText {
-                                                        width: parent.width
-                                                        text:
-                                                            String(
-                                                                modelData.status
-                                                                || ""
-                                                            )
-                                                            + " // "
-                                                            + String(
-                                                                Number(
-                                                                    modelData.uniqueCommits
-                                                                    || 0
-                                                                )
-                                                              )
-                                                            + " COMMITS // BASE "
-                                                            + root.shortSha(
-                                                                modelData.mergeBase
-                                                              )
-                                                        font.pixelSize: 8
-                                                        color:
-                                                            String(
-                                                                modelData.status
-                                                                || ""
-                                                            )
-                                                            === "RESTACK_REQUIRED"
-                                                            ? Colors.orange
-                                                            : String(
-                                                                modelData.status
-                                                                || ""
-                                                              )
-                                                              === "UP_TO_DATE"
-                                                            ? Colors.cyan
-                                                            : Colors.red
-                                                        elide: Text.ElideMiddle
-                                                    }
-                                                }
+                                                elide: Text.ElideMiddle
                                             }
                                         }
                                     }
@@ -3933,7 +3922,7 @@ Item {
                                     opacity: 0.62
                                 }
 
-                                Flickable {
+                                ListView {
                                     id: submitPlanFlick
 
                                     anchors {
@@ -3946,30 +3935,101 @@ Item {
                                         stackSubmitService
                                         && stackSubmitService.plan.length > 0
                                     clip: true
-                                    contentWidth: width
-                                    contentHeight:
-                                        submitPlanRows.implicitHeight
+                                    orientation: ListView.Vertical
+                                    cacheBuffer: 0
+                                    reuseItems: true
+                                    spacing: 3
+                                    model: stackSubmitService ? stackSubmitService.plan : []
                                     boundsBehavior: Flickable.StopAtBounds
 
-                                    Column {
-                                        id: submitPlanRows
-                                        width: parent.width
-                                        spacing: 3
+                                    delegate: Rectangle {
+                                        required property var modelData
 
-                                        Repeater {
-                                            model:
-                                                stackSubmitService
-                                                ? stackSubmitService.plan
-                                                : []
+                                        width: submitPlanFlick.width
+                                        height: 46
+                                        color: Colors.dark
+                                        border.width: 1
+                                        border.color:
+                                            [
+                                                "MISSING_BRANCH",
+                                                "MISSING_PARENT",
+                                                "MERGED_PR",
+                                                "ERROR"
+                                            ].indexOf(
+                                                String(
+                                                    modelData.status
+                                                    || ""
+                                                )
+                                            ) >= 0
+                                            ? Colors.red
+                                            : [
+                                                "UPDATE_BASE",
+                                                "REOPEN_EXISTING",
+                                                "REOPEN_UPDATE_BASE"
+                                            ].indexOf(
+                                                String(
+                                                    modelData.status
+                                                    || ""
+                                                )
+                                            ) >= 0
+                                            ? Colors.orange
+                                            : String(
+                                                modelData.status
+                                                || ""
+                                              ) === "CREATE_PR"
+                                            ? Colors.green
+                                            : Colors.cyan
 
-                                            Rectangle {
-                                                required property var modelData
+                                        Column {
+                                            anchors {
+                                                fill: parent
+                                                margins: 5
+                                            }
+                                            spacing: 2
 
-                                                width: submitPlanRows.width
-                                                height: 46
-                                                color: Colors.dark
-                                                border.width: 1
-                                                border.color:
+                                            GohuText {
+                                                width: parent.width
+                                                text:
+                                                    String(
+                                                        modelData.branch
+                                                        || ""
+                                                    )
+                                                    + " → "
+                                                    + String(
+                                                        modelData.parent
+                                                        || ""
+                                                    )
+                                                font.pixelSize: 10
+                                                color: Colors.white
+                                                elide: Text.ElideMiddle
+                                            }
+
+                                            GohuText {
+                                                width: parent.width
+                                                text:
+                                                    String(
+                                                        modelData.status
+                                                        || ""
+                                                    )
+                                                    + (
+                                                        modelData.prNumber
+                                                        ? " // PR #"
+                                                          + String(
+                                                              modelData.prNumber
+                                                            )
+                                                        : ""
+                                                      )
+                                                    + " // "
+                                                    + (
+                                                        modelData.remoteHead
+                                                        ? "REMOTE "
+                                                          + root.shortSha(
+                                                              modelData.remoteHead
+                                                            )
+                                                        : "REMOTE NEW"
+                                                      )
+                                                font.pixelSize: 8
+                                                color:
                                                     [
                                                         "MISSING_BRANCH",
                                                         "MISSING_PARENT",
@@ -3999,89 +4059,7 @@ Item {
                                                       ) === "CREATE_PR"
                                                     ? Colors.green
                                                     : Colors.cyan
-
-                                                Column {
-                                                    anchors {
-                                                        fill: parent
-                                                        margins: 5
-                                                    }
-                                                    spacing: 2
-
-                                                    GohuText {
-                                                        width: parent.width
-                                                        text:
-                                                            String(
-                                                                modelData.branch
-                                                                || ""
-                                                            )
-                                                            + " → "
-                                                            + String(
-                                                                modelData.parent
-                                                                || ""
-                                                            )
-                                                        font.pixelSize: 10
-                                                        color: Colors.white
-                                                        elide: Text.ElideMiddle
-                                                    }
-
-                                                    GohuText {
-                                                        width: parent.width
-                                                        text:
-                                                            String(
-                                                                modelData.status
-                                                                || ""
-                                                            )
-                                                            + (
-                                                                modelData.prNumber
-                                                                ? " // PR #"
-                                                                  + String(
-                                                                      modelData.prNumber
-                                                                    )
-                                                                : ""
-                                                              )
-                                                            + " // "
-                                                            + (
-                                                                modelData.remoteHead
-                                                                ? "REMOTE "
-                                                                  + root.shortSha(
-                                                                      modelData.remoteHead
-                                                                    )
-                                                                : "REMOTE NEW"
-                                                              )
-                                                        font.pixelSize: 8
-                                                        color:
-                                                            [
-                                                                "MISSING_BRANCH",
-                                                                "MISSING_PARENT",
-                                                                "MERGED_PR",
-                                                                "ERROR"
-                                                            ].indexOf(
-                                                                String(
-                                                                    modelData.status
-                                                                    || ""
-                                                                )
-                                                            ) >= 0
-                                                            ? Colors.red
-                                                            : [
-                                                                "UPDATE_BASE",
-                                                                "REOPEN_EXISTING",
-                                                                "REOPEN_UPDATE_BASE"
-                                                            ].indexOf(
-                                                                String(
-                                                                    modelData.status
-                                                                    || ""
-                                                                )
-                                                            ) >= 0
-                                                            ? Colors.orange
-                                                            : String(
-                                                                modelData.status
-                                                                || ""
-                                                              ) === "CREATE_PR"
-                                                            ? Colors.green
-                                                            : Colors.cyan
-                                                        elide: Text.ElideMiddle
-                                                    }
-                                                }
+                                                elide: Text.ElideMiddle
                                             }
                                         }
                                     }

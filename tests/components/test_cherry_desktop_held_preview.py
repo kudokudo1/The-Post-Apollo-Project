@@ -49,7 +49,11 @@ assert "narrowActionRow: !panel.previewActionsInChrome" in src
 shared_footer = (root / "components/ForestWorkspaceFooter.qml").read_text()
 assert "height: VisualLanguage.forestFooterHeight + (narrowActionRow ? 6 : 0)" in shared_footer
 footer = src.split("id: previewFooter",1)[1].split("id: compactPreviewLoader",1)[0]
-assert 'leftText: "HELD // TEMPORARY DRAFTS"' in footer
+assert 'leftText: root.developmentRequested ? "DEV CHAT // NOT SAVED" : "HELD // TEMPORARY DRAFTS"' in footer
+assert "property bool allowDevelopmentChat: false" in src
+assert "property bool developmentRequested: false" in src
+assert 'onDevelopmentStartRequested: root.startDevelopmentChat(heldCompactSurface)' in src
+assert 'allowDevelopmentChat: true' in (root / "shell.qml").read_text()
 assert "anchors.bottom: parent.bottom" in footer
 assert "anchors.bottom: previewFooter.top" in src
 assert "previewHeader" not in src

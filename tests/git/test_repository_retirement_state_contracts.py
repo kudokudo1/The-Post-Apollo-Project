@@ -82,7 +82,7 @@ assert result.returncode == 0, result.stdout + result.stderr
 print(result.stdout.strip())
 
 menu = (ROOT / "widgets/GitW.qml").read_text()
-assert 'Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") !== "0"' in menu
 start = menu.index("                    Loader {\n                        id: gitRepositoryViewLoader")
 end = menu.index("                    Loader {\n                        id: gitHistoryViewLoader", start)
 loader = menu[start:end]

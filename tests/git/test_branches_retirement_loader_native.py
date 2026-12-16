@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 assert os.environ.get("POST_APOLLO_BRANCHES_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
 menu = (ROOT / "widgets/GitW.qml").read_text()
 source = (ROOT / "widgets/GitBranchesView.qml").read_text()
-assert 'Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") === "1"' in menu
-assert 'Quickshell.env("POST_APOLLO_GIT_BRANCHES_PROGRESSIVE") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") !== "0"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_BRANCHES_PROGRESSIVE") !== "0"' in menu
 start = menu.index("                    Loader {\n                        id: gitBranchesViewLoader")
 end = menu.index("                    Row {\n                        id: gitModeButtonRow", start)
 a = source.index("    function retirementServicesIdle()")

@@ -1226,10 +1226,45 @@ PanelWindow {
                 }
             }
 
+            // Cold-open chassis. Closing this surface also cancels opening intent.
+            PanelWindow {
+                visible: gitHost.menuOpen && !gitHost.built
+                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                anchors { top: true; left: true }
+                margins { top: 9; left: 600 }
+                exclusiveZone: 0
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+                implicitWidth: Math.min(1120, Math.max(1, (screen ? screen.width : 2560) - 614))
+                implicitHeight: Math.min(790, Math.max(1, (screen ? screen.height : 1440) - 22))
+                color: Colors.black
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.color: Colors.orange
+                    GohuText {
+                        anchors { top: parent.top; left: parent.left; margins: 12 }
+                        text: "GIT // LOCAL REPOSITORY"
+                        color: Colors.orange
+                    }
+                    Rectangle {
+                        anchors { top: parent.top; right: parent.right; margins: 8 }
+                        width: 54
+                        height: 26
+                        color: Colors.black
+                        border.color: Colors.red
+                        GohuText { anchors.centerIn: parent; text: "CLOSE"; color: Colors.red }
+                        MouseArea { anchors.fill: parent; onClicked: gitHost.close() }
+                    }
+                    Shortcut { sequence: "Esc"; enabled: gitHost.menuOpen && !gitHost.built; onActivated: gitHost.close() }
+                }
+            }
+
             // Built on first open, never torn down (memory: PR 1).
             LazyWidgetHost {
                 id: gitHost
                 widgetId: "git"
+                asynchronousFirstOpen: true
                 component: Component {
                     GitW {
                         id: gitWindow

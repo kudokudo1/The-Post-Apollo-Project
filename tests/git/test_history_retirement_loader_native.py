@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 assert os.environ.get("POST_APOLLO_HISTORY_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
 menu = (ROOT / "widgets/GitW.qml").read_text()
 source = (ROOT / "widgets/GitHistoryView.qml").read_text()
-assert 'Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"' in menu
-assert 'Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") !== "0"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") !== "0"' in menu
 start = menu.index("                    Loader {\n                        id: gitHistoryViewLoader")
 end = menu.index("                    Loader {\n                        id: gitBlameViewLoader", start)
 a = source.index("    function captureRetirementState()")

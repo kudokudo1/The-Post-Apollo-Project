@@ -3223,5 +3223,6 @@ Scope {
         }
     }
 
-    Component.onCompleted: discoverRepos()
+    property bool discoverOnStartup: true
+    Component.onCompleted: if (discoverOnStartup) discoverRepos()
 }

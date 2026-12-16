@@ -13,7 +13,7 @@ menu = (ROOT / "widgets/GitW.qml").read_text()
 start = menu.index("                            Loader {\n                                id: githubLibraryLoader")
 end = menu.index("\n                        }\n\n                        // ===== APPCONTROL-STYLE GITHUB MODE RAIL", start)
 loaders = menu[start:end]
-assert 'Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") !== "0"' in menu
 scene = """
 import QtQuick
 import QtQuick.Window
@@ -23,6 +23,7 @@ ShellRoot {
         id: root
         width: 900; height: 650; visible: true
         property bool menuOpen: false
+        readonly property bool openContentReady: menuOpen
         property bool githubProgressiveCandidate: true
         property string activePage: "git"
         property string githubView: "control"

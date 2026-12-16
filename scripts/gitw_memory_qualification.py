@@ -50,13 +50,13 @@ TRIAL_FLAGS = RETIREMENT_FLAGS + PROGRESSIVE_FLAGS
 
 
 def launch_flags(raw):
-    enabled = set(raw.split(b"\x00"))
-    return {key: key.encode("ascii") + b"=1" in enabled for key in TRIAL_FLAGS}
+    entries = set(raw.split(b"\x00"))
+    return {key: key.encode("ascii") + b"=0" not in entries for key in TRIAL_FLAGS}
 
 
 def validate_launch_policy(mode, flags):
     expected = set() if mode == "legacy" else set(RETIREMENT_FLAGS)
-    if mode == "combined-candidate":
+    if mode in ("production", "combined-candidate"):
         expected.update(PROGRESSIVE_FLAGS)
     if {key for key, enabled in flags.items() if enabled} != expected:
         raise ValueError("launch flags do not match declared trial mode")
@@ -118,7 +118,7 @@ def confirm(message):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pid", type=int, required=True, help="Explicit live Quickshell PID")
-    parser.add_argument("--mode", choices=("legacy", "retirement-candidate", "combined-candidate"), required=True,
+    parser.add_argument("--mode", choices=("legacy", "retirement-candidate", "combined-candidate", "production"), default="production",
                         help="Trial policy checked against fixed process launch flags")
     parser.add_argument("--page", choices=PAGES, default="repository")
     parser.add_argument("--cycles", type=int, default=3, choices=range(1, 6))

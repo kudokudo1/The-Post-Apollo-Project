@@ -1,8 +1,8 @@
 # GitW // G10 desktop memory qualification
 
-Status: read-only measurement candidate. No launch-policy change, restart, deployment, branch cleanup or Git action authorized by this document.
+Ordinary GitW launches enable progressive page construction and eligible retirement. Run the observer with `--mode production` (the default) for this configuration. Explicitly set all twelve overrides to `0` for a legacy comparison. The observer reports effective settings for this revision.
 
-Use after the retirement candidates and this measurement utility are merged and the operator has approved a controlled trial. Save work first. Establish a matched source revision and same repository/page, machine and other widget workload. Baseline and candidate should start with equivalent fresh shell sessions; do not compare an already warmed baseline to a newly restarted candidate. Existing safe restart procedure and explicit operator approval are required for any launch environment change. Do not use the failed native-window unmap flags.
+For a comparison between launch settings, save work first. Establish a matched source revision and same repository/page, machine and other widget workload. Baseline and candidate should start with equivalent fresh shell sessions; do not compare an already warmed baseline to a newly restarted candidate. Existing safe restart procedure and explicit operator approval are required for any launch environment change. Do not use the failed native-window unmap flags.
 
 From the Quickshell repository, identify the running shell using `pgrep -a -x quickshell`. Choose the exact live PID, not a disposable test instance. Run the following with that numeric PID in place of PID:
 
@@ -24,4 +24,11 @@ Append `--sample-opening` to the same command in both trials. After the closed b
 
 Use the same matched source revision for both runs. Baseline: all six retirement and six progressive flags disabled. Combined candidate: all twelve enabled (Blame has retirement only; GitHub has progressive loading only). Use the existing approved safe restart procedure with explicit operator approval, not an in-process reload. The restart script forcibly stops Quickshell; save drafts and other widget work first. No restart is authorized by this document.
 
-After selecting the candidate process, run the same observer with `--mode combined-candidate --sample-opening`. For the legacy run also use `--sample-opening`. Start with Repository on the same large repository, three cycles. Observe usability, navigation, preserved browsing state and close responsiveness. The observer checks launch flags and birth identity but cannot prove Qt behavior. GitHub visited pages retain drafts and are not covered by retirement measurements. Roll back to the legacy launch policy on instability using the approved restart procedure. Do not activate permanently without operator acceptance.
+After selecting the candidate process, run the same observer with `--mode combined-candidate --sample-opening`. For the legacy run also use `--sample-opening`. Start with Repository on the same large repository, three cycles. Observe usability, navigation, preserved browsing state and close responsiveness. The observer checks launch flags and birth identity but cannot prove Qt behavior. GitHub visited pages retain drafts and are not covered by retirement measurements. Roll back to the legacy launch policy on instability using the approved restart procedure. Record desktop behavior before accepting performance gains.
+
+## Regular Git button and reusable widget lifecycle
+
+- A cold dock open records intent, shows a closable frame and starts window construction asynchronously. A close while construction is pending clears intent.
+- GitW defers automatic repository discovery, Control data and map demand through the opening frames. The map uses its existing on-disk history reader and bounded fallback.
+- Verify cold open, close during loading, reopen and navigation with CPU++ visible. Check the rest of the desktop continues responding. Observe both a cache hit and a first visit. Use the lifecycle trace to locate content demand. The trace is not an input-latency measurement.
+- Remaining work includes asynchronous contextual navigation, measuring Pull completion independently of post-command refresh, verifying first-screen map cost on cache misses, and releasing retained pages, service data and graph objects after close.

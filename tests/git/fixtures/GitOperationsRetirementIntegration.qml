@@ -8,6 +8,7 @@ ShellRoot {
         id: root
         width: 1100; height: 720; visible: true
         property bool menuOpen: false
+        readonly property bool openContentReady: menuOpen
         property bool gitOperationsRetirementCandidate: true
         property bool gitOperationsProgressiveCandidate: true
         property bool gitCanGoBack: false

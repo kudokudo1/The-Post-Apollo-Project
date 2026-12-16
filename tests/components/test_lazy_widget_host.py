@@ -20,7 +20,8 @@ appcontrol = (ROOT / "widgets/AppControlW.qml").read_text()
 # No teardown: active only latches on first open or the prewarm env flag.
 assert "active: host.everOpened || host.prewarmed" in host
 assert "everOpened = false" not in host
-assert "onMenuOpenChanged: if (menuOpen) everOpened = true" in host
+assert "loader.active ? loader.item : null" in host
+assert "loader.loading = true" in host
 assert 'Quickshell.env("POST_APOLLO_PREWARM_WIDGETS")' in host
 assert "LazyLoader {" in host and "Loader {" not in host.replace("LazyLoader {", "")
 assert "LazyWidgetHost 1.0 LazyWidgetHost.qml" in (ROOT / "components/qmldir").read_text()
@@ -29,7 +30,7 @@ assert "LazyWidgetHost 1.0 LazyWidgetHost.qml" in (ROOT / "components/qmldir").r
 for host_id, widget, window_id in (("appControlHost", "AppControlW", "appControlWindow"),
                                    ("gitHost", "GitW", "gitWindow")):
     pattern = (r"LazyWidgetHost \{\s*id: " + host_id + r"\s*widgetId: \"\w+\"\s*"
-               r"component: Component \{\s*" + widget + r" \{\s*id: " + window_id)
+               r"(?:asynchronousFirstOpen: true\s*)?component: Component \{\s*" + widget + r" \{\s*id: " + window_id)
     assert re.search(pattern, shell), host_id
     assert shell.count(widget + " {") == 1, widget
 # Outside the components the shell reaches the windows only through hosts.
@@ -59,9 +60,9 @@ if quickshell:
         passed = re.findall(r"PASS ([^\n\x1b]+)", out)
         failed = re.findall(r"FAIL ([^\n\x1b]+)", out)
         assert not failed, failed
-        assert len(passed) == 10, (passed, out[-2000:])
+        assert len(passed) == 13, (passed, out[-2000:])
         assert "TypeError" not in out, out[-2000:]
-    print("LazyWidgetHost native fixture: PASS (10 checks)")
+    print("LazyWidgetHost native fixture: PASS (13 checks)")
 else:
     print("LazyWidgetHost native fixture: SKIP (no quickshell)")
 print("LazyWidgetHost contract: PASS")

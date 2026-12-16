@@ -25,31 +25,32 @@ PanelWindow {
             + " " + detail);
     }
     property bool gitDiagnosticsOpen: false
-    // Development-only candidate; default behavior remains unchanged.
+    // Ordinary launches use progressive construction and eligible page retirement.
+    // Explicit zero overrides support comparison and rollback.
     readonly property bool githubProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") !== "0"
     readonly property bool gitOperationsProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") !== "0"
     readonly property bool gitOperationsRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") !== "0"
     readonly property bool gitRepositoryProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_PROGRESSIVE") !== "0"
     readonly property bool gitRepositoryRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") !== "0"
     readonly property bool gitHistoryProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") !== "0"
     readonly property bool gitHistoryRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") !== "0"
     readonly property bool gitChangesProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GIT_CHANGES_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GIT_CHANGES_PROGRESSIVE") !== "0"
     readonly property bool gitChangesRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") !== "0"
     readonly property bool gitBranchesProgressiveCandidate:
-        Quickshell.env("POST_APOLLO_GIT_BRANCHES_PROGRESSIVE") === "1"
+        Quickshell.env("POST_APOLLO_GIT_BRANCHES_PROGRESSIVE") !== "0"
     readonly property bool gitBranchesRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_BRANCHES_RETIREMENT") !== "0"
     readonly property bool gitBlameRetirementCandidate:
-        Quickshell.env("POST_APOLLO_GIT_BLAME_RETIREMENT") === "1"
+        Quickshell.env("POST_APOLLO_GIT_BLAME_RETIREMENT") !== "0"
     // Candidate gate remains OFF pending combined native qualification.
     readonly property bool gitMapCustodyEnabled: false
     FullHistoryMap.GitMapCustodyController {
@@ -1471,6 +1472,10 @@ PanelWindow {
     }
 
     function ensureGitSnapshot() {
+        if (!gitService.repoPath) {
+            gitService.discoverRepos();
+            return;
+        }
         if (!root.gitSnapshotFresh() && !gitService.refreshing)
             gitService.refresh();
     }
@@ -1697,6 +1702,7 @@ PanelWindow {
     // not query, sort or materialize branch delegates.
     readonly property bool controlPageDemand:
         root.menuOpen && root.activePage === "git" && root.gitView === "control"
+        && root.openContentReady
     readonly property var localTargetRows:
         controlPageDemand && root.localTargetMenuOpen ? root.localTargetResults() : []
     readonly property var remoteTargetRows:
@@ -2453,6 +2459,23 @@ PanelWindow {
         }
     }
 
+    // Give the opening chassis a render opportunity before passive page work.
+    property bool openContentReady: false
+    FrameAnimation {
+        id: gitOpeningFrames
+        property bool sawFirstTick: false
+        running: root.menuOpen && !root.openContentReady
+        onTriggered: {
+            if (!sawFirstTick) {
+                sawFirstTick = true;
+                return;
+            }
+            root.openContentReady = true;
+            root.traceGitLifecycle("menu", "content-requested", "");
+            root.refreshOpenedPage();
+        }
+    }
+
     onMenuOpenChanged: {
         if (root.gitLifecycleTraceEnabled)
             root.traceGitLifecycle("menu", root.menuOpen ? "open-handler-enter" : "close-handler-enter", "");
@@ -2461,6 +2484,8 @@ PanelWindow {
         else if (!root.menuOpen)
             gitOpenFocusRetry.stop();
         if (!root.menuOpen) {
+            gitOpeningFrames.sawFirstTick = false;
+            root.openContentReady = false;
             pullsPrewarmTimer.stop();
             root.dialVariantsPreviewOpen = false;
             if (root.dialFxDemoRunning)
@@ -2471,6 +2496,13 @@ PanelWindow {
             return;
         }
 
+        Qt.callLater(root.ensureGitKeyboardControl);
+        root.restoreGitKeyboardFocus(true);
+        if (root.gitLifecycleTraceEnabled)
+            root.traceGitLifecycle("menu", "open-handler-return", "");
+    }
+
+    function refreshOpenedPage() {
         // Dock open and mode switching share the same bounded local cache.
         root.ensureGitSnapshot();
 
@@ -2493,15 +2525,11 @@ PanelWindow {
             root.ensureGithubSnapshot();
             root.schedulePullsPrewarm();
         }
-
-        Qt.callLater(root.ensureGitKeyboardControl);
-        root.restoreGitKeyboardFocus(true);
-        if (root.gitLifecycleTraceEnabled)
-            root.traceGitLifecycle("menu", "open-handler-return", "");
     }
 
     GitService {
         id: gitService
+        discoverOnStartup: false
         operationJournal: operationJournalService
         snapshotService: repositorySnapshotService
     }
@@ -2894,6 +2922,8 @@ PanelWindow {
                 root.lastGitPublishedAtMs = Date.now();
                 root.lastGitPublishedRepoPath = gitService.repoPath;
             }
+            if (!root.menuOpen || !root.openContentReady)
+                return;
             if (root.activePage === "git"
                     && root.gitView === "branches")
                 branchWorkspaceService.refresh();
@@ -6277,7 +6307,7 @@ PanelWindow {
                         readonly property var gitBackend: gitService
                         property bool requested:
                             root.activePage === "git" && root.gitView === "repository"
-                            && (!(root.gitRepositoryRetirementCandidate || progressive) || root.menuOpen)
+                            && (!(root.gitRepositoryRetirementCandidate || progressive) || (root.menuOpen && root.openContentReady))
                         readonly property bool retirementPending:
                             root.gitRepositoryRetirementCandidate && !root.menuOpen
                             && active && status === Loader.Ready && !repositoryBackend.refreshing
@@ -6341,7 +6371,7 @@ PanelWindow {
                         }
                         sourceComponent: GitRepositoryView {
                             visible: root.gitView === "repository"
-                                && (!(root.gitRepositoryRetirementCandidate || gitRepositoryViewLoader.progressive) || root.menuOpen)
+                                && (!(root.gitRepositoryRetirementCandidate || gitRepositoryViewLoader.progressive) || (root.menuOpen && root.openContentReady))
                             repositoryService: gitRepositoryViewLoader.repositoryBackend
                             gitService: gitRepositoryViewLoader.gitBackend
                             branchWorkspaceService: gitRepositoryViewLoader.workspaceBackend
@@ -6389,7 +6419,7 @@ PanelWindow {
                                 && !service.previewBusy && !service.executionBusy)
                         property bool requested:
                             root.activePage === "git" && root.gitView === "history"
-                            && (!(root.gitHistoryRetirementCandidate || progressive) || root.menuOpen)
+                            && (!(root.gitHistoryRetirementCandidate || progressive) || (root.menuOpen && root.openContentReady))
                         readonly property bool retirementPending:
                             root.gitHistoryRetirementCandidate && !root.menuOpen
                             && active && status === Loader.Ready && servicesIdle && !root.activeTextEditor
@@ -6449,7 +6479,7 @@ PanelWindow {
     
     
                             visible: root.gitView === "history"
-                                && (!(root.gitHistoryRetirementCandidate || gitHistoryViewLoader.progressive) || root.menuOpen)
+                                && (!(root.gitHistoryRetirementCandidate || gitHistoryViewLoader.progressive) || (root.menuOpen && root.openContentReady))
                             initialRefreshExternallyOwned: gitHistoryViewLoader.contextualRefreshOwned
                             retirementReconstruction: gitHistoryViewLoader.retainedState !== null
                                 && gitHistoryViewLoader.retainedState.repositoryPath
@@ -6521,7 +6551,7 @@ PanelWindow {
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "history" && root.blameOpen
-                            && (!root.gitBlameRetirementCandidate || root.menuOpen)
+                            && (!root.gitBlameRetirementCandidate || (root.menuOpen && root.openContentReady))
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
@@ -6560,7 +6590,7 @@ PanelWindow {
                             visible:
                                 root.gitView === "history"
                                 && root.blameOpen
-                                && (!root.gitBlameRetirementCandidate || root.menuOpen)
+                                && (!root.gitBlameRetirementCandidate || (root.menuOpen && root.openContentReady))
     
                             blameService: gitBlameViewLoader.blameBackend
     
@@ -6618,7 +6648,7 @@ PanelWindow {
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "changes"
-                            && (!(root.gitChangesRetirementCandidate || progressive) || root.menuOpen)
+                            && (!(root.gitChangesRetirementCandidate || progressive) || (root.menuOpen && root.openContentReady))
                         onRequestedChanged: requestConstruction()
                         Component.onCompleted: requestConstruction()
                         onLoaded: {
@@ -6655,7 +6685,7 @@ PanelWindow {
     
     
                             visible: root.gitView === "changes"
-                                && (!(root.gitChangesRetirementCandidate || gitChangesViewLoader.progressive) || root.menuOpen)
+                                && (!(root.gitChangesRetirementCandidate || gitChangesViewLoader.progressive) || (root.menuOpen && root.openContentReady))
     
                             changesService: gitChangesViewLoader.changesBackend
                             gitService: gitChangesViewLoader.gitBackend
@@ -6686,7 +6716,7 @@ PanelWindow {
                         property string retainedStatus: ""
                         property bool requested:
                             root.activePage === "git" && root.gitView === "operations"
-                            && (!(root.gitOperationsRetirementCandidate || progressive) || root.menuOpen)
+                            && (!(root.gitOperationsRetirementCandidate || progressive) || (root.menuOpen && root.openContentReady))
                         readonly property bool retirementPending:
                             root.gitOperationsRetirementCandidate && !root.menuOpen
                             && active && status === Loader.Ready && !operationRecoveryService.busy
@@ -6764,7 +6794,7 @@ PanelWindow {
                             // Inactive views must not materialize journal rows.
                             visible: root.activePage === "git"
                                 && root.gitView === "operations"
-                                && (!(root.gitOperationsRetirementCandidate || gitOperationsViewLoader.progressive) || root.menuOpen)
+                                && (!(root.gitOperationsRetirementCandidate || gitOperationsViewLoader.progressive) || (root.menuOpen && root.openContentReady))
                             operationJournal: operationJournalService
                             recoveryService: operationRecoveryService
                             keyboardHost: root
@@ -6815,7 +6845,7 @@ PanelWindow {
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "branches"
-                            && (!(root.gitBranchesRetirementCandidate || progressive) || root.menuOpen)
+                            && (!(root.gitBranchesRetirementCandidate || progressive) || (root.menuOpen && root.openContentReady))
                         onRequestedChanged: requestConstruction()
                         Component.onCompleted: requestConstruction()
                         onLoaded: {
@@ -6853,7 +6883,7 @@ PanelWindow {
     
     
                             visible: root.gitView === "branches"
-                                && (!(root.gitBranchesRetirementCandidate || gitBranchesViewLoader.progressive) || root.menuOpen)
+                                && (!(root.gitBranchesRetirementCandidate || gitBranchesViewLoader.progressive) || (root.menuOpen && root.openContentReady))
                             mapOperatorActive: root.menuOpen && root.activePage === "git" && root.gitView === "branches"
     
                             gitService: gitBranchesViewLoader.gitBackend
@@ -8149,7 +8179,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "library")
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8186,7 +8216,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "profile")
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8220,7 +8250,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "projects")
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8257,7 +8287,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "issues" && !root.issueControlOpen)
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8299,7 +8329,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "issues" && root.issueControlOpen)
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8364,7 +8394,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "pulls" && !root.pullRequestControlOpen)
                                 function ensureLoaded() {
                                     asynchronous = false;
@@ -8403,7 +8433,7 @@ PanelWindow {
                                 active: false
                                 asynchronous: false
                                 readonly property bool requested:
-                                    root.menuOpen && root.activePage === "github"
+                                    root.menuOpen && root.openContentReady && root.activePage === "github"
                                     && (root.githubView === "pulls" && root.pullRequestControlOpen && !!root.selectedPullRequest)
                                 function ensureLoaded() {
                                     asynchronous = false;

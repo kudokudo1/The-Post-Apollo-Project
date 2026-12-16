@@ -190,12 +190,12 @@ assert "displayLocalTimeSnapshot.state === \"ready\"" in window
 assert "use24Hour ? displayLocalTimeSnapshot.time24" in window
 assert "displayLocalTimeSnapshot.time12.slice(0, 8)" in window
 assert '+ "//" + displayLocalTimeSnapshot.meridiem' in window
-assert 'text: timew.clockReadoutText' in window
+assert 'text: timew.clockReadoutMarkup(timew.clockReadoutText)' in window
 assert 'color: timew.clockReadoutColor' in window
 assert 'accentColor: timew.clockReadoutColor' in window
 assert "text: timew.localTimeSnapshot.displayTime" not in window
 assert "text: timew.displayLocalTimeSnapshot.dateLabel" in window
-assert "text: timew.displayLocalTimeSnapshot.utcOffsetLabel" in window
+assert "text: timew.clockReadoutMarkup(timew.displayLocalTimeSnapshot.utcOffsetLabel)" in window
 # Both local display modes now share the exact same font size.
 assert "font.pixelSize: 22" in window
 assert "font.pixelSize: timew.use24Hour ? 22 : 19" not in window
@@ -216,7 +216,7 @@ assert "MachineV3LocalPreviewUiRead.py" in window
 assert "worldLookup.running" in window
 assert 'onLeftClicked:' in window
 assert 'timew.chooseWorldZone(modelData.id)' in window
-assert 'text: timew.worldTimeSnapshot.readout' in window
+assert 'text: timew.clockReadoutMarkup(timew.worldTimeSnapshot.readout)' in window
 assert 'text: timew.worldClockReady' in window
 assert 'text: "WORLD // CURRENT TIME"' in window
 # Keep exactly four presets, plus WORLD as the searchable-mode selector.

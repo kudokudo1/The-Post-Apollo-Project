@@ -39,7 +39,6 @@ Column {
         if (notesDemand) ApolloHubNotesStore.requestConsumerRefresh();
     }
     onNotesDemandChanged: refreshNotesOnEntry()
-    Component.onCompleted: refreshNotesOnEntry()
     readonly property var selection: notesDemand ? ApolloHubNotesStore.aiSelection() : null
     readonly property var candidate: PreviewPolicy.savedReview(draft, selection, selectedId)
 

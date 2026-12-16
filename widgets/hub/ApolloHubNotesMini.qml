@@ -790,13 +790,12 @@ Item {
 
     // Explicit opt-in only for production surfaces that own notebook demand.
     property bool loadNotebookWhenVisible: false
-    readonly property bool notebookDemand: loadNotebookWhenVisible && visible
+    readonly property bool notebookDemand: loadNotebookWhenVisible && visible && notesStore !== null
     function refreshNotebookOnEntry() {
         if (notebookDemand && notesStore && typeof notesStore.requestConsumerRefresh === "function")
             notesStore.requestConsumerRefresh();
     }
     onNotebookDemandChanged: refreshNotebookOnEntry()
-    Component.onCompleted: refreshNotebookOnEntry()
 
     onVisibleChanged: {
         if (!visible) {

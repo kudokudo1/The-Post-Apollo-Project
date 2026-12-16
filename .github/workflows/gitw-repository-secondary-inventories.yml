@@ -1,0 +1,15 @@
+name: GitW Repository secondary inventories
+on:
+  pull_request:
+    paths:
+      - "widgets/GitRepositoryView.qml"
+      - "tests/git/test_repository_secondary_inventories.py"
+      - ".github/workflows/gitw-repository-secondary-inventories.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_repository_secondary_inventories.py

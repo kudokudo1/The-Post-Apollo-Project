@@ -547,6 +547,8 @@ Item {
         return Colors.blue;
     }
 
+    readonly property var configViewRows: root.subMode === "config" ? root.configRowsForView() : []
+
     function configRowsForView() {
         if (!root.repositoryService)
             return [];
@@ -1168,118 +1170,108 @@ Item {
                             color: Colors.magenta
                         }
 
-                        Flickable {
+                        ListView {
                             id: repositoryScroll1
                             width: parent.width
                             height: parent.height - 24
                             clip: true
-                            contentWidth: width
-                            contentHeight: remoteColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 3
+                            model: root.repositoryService ? root.repositoryService.remotes : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: remoteColumn
-                                width: parent.width
-                                spacing: 3
+                            delegate: Rectangle {
+                                id: remoteRow
+                                required property int index
+                                required property var modelData
 
-                                Repeater {
-                                    model:
-                                        root.repositoryService
-                                        ? root.repositoryService.remotes
-                                        : []
+                                width: repositoryScroll1.width
+                                height: 70
+                                color:
+                                    remoteMouse.containsMouse
+                                    || root.selectedRemoteIndex === index
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedRemoteIndex === index
+                                    ? 1 : 0
+                                border.color: Colors.magenta
 
-                                    Rectangle {
-                                        id: remoteRow
-                                        required property int index
-                                        required property var modelData
-
-                                        width: remoteColumn.width
-                                        height: 70
-                                        color:
-                                            remoteMouse.containsMouse
-                                            || root.selectedRemoteIndex === index
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedRemoteIndex === index
-                                            ? 1 : 0
-                                        border.color: Colors.magenta
-
-                                        Column {
-                                            anchors {
-                                                fill: parent
-                                                margins: 7
-                                            }
-                                            spacing: 2
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        remoteRow.modelData.name
-                                                        || ""
-                                                    )
-                                                font.pixelSize: 11
-                                                color: Colors.magenta
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    "FETCH // "
-                                                    + String(
-                                                        remoteRow.modelData.url
-                                                        || ""
-                                                      )
-                                                font.pixelSize: 9
-                                                color: Colors.white
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    "PUSH  // "
-                                                    + String(
-                                                        remoteRow.modelData.pushUrl
-                                                        || ""
-                                                      )
-                                                font.pixelSize: 9
-                                                color: Colors.cyan
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    "HEAD // "
-                                                    + String(
-                                                        remoteRow.modelData.defaultBranch
-                                                        || "UNKNOWN"
-                                                      )
-                                                    + " // PRUNE "
-                                                    + String(
-                                                        remoteRow.modelData.prune
-                                                        || "default"
-                                                      ).toUpperCase()
-                                                font.pixelSize: 8
-                                                color: Colors.orange
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: remoteMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectRemote(
-                                                    remoteRow.index,
-                                                    remoteRow.modelData
-                                                )
-                                        }
+                                Column {
+                                    anchors {
+                                        fill: parent
+                                        margins: 7
                                     }
+                                    spacing: 2
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                remoteRow.modelData.name
+                                                || ""
+                                            )
+                                        font.pixelSize: 11
+                                        color: Colors.magenta
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            "FETCH // "
+                                            + String(
+                                                remoteRow.modelData.url
+                                                || ""
+                                              )
+                                        font.pixelSize: 9
+                                        color: Colors.white
+                                        elide: Text.ElideMiddle
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            "PUSH  // "
+                                            + String(
+                                                remoteRow.modelData.pushUrl
+                                                || ""
+                                              )
+                                        font.pixelSize: 9
+                                        color: Colors.cyan
+                                        elide: Text.ElideMiddle
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            "HEAD // "
+                                            + String(
+                                                remoteRow.modelData.defaultBranch
+                                                || "UNKNOWN"
+                                              )
+                                            + " // PRUNE "
+                                            + String(
+                                                remoteRow.modelData.prune
+                                                || "default"
+                                              ).toUpperCase()
+                                        font.pixelSize: 8
+                                        color: Colors.orange
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: remoteMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectRemote(
+                                            remoteRow.index,
+                                            remoteRow.modelData
+                                        )
                                 }
                             }
                         
@@ -2319,168 +2311,158 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: repositoryScroll4
                             width: parent.width
                             height: parent.height - 34
                             clip: true
-                            contentWidth: width
-                            contentHeight: worktreeColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: false
+                            spacing: 4
+                            model: root.branchWorkspaceService ? root.branchWorkspaceService.worktrees : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: worktreeColumn
-                                width: parent.width
-                                spacing: 4
+                            delegate: Rectangle {
+                                id: worktreeRow
+                                required property var modelData
 
-                                Repeater {
-                                    model:
-                                        root.branchWorkspaceService
-                                        ? root.branchWorkspaceService.worktrees
-                                        : []
+                                width: repositoryScroll4.width
+                                height: 68
+                                color:
+                                    worktreeMouse.containsMouse
+                                    || root.selectedWorktreePath
+                                       === String(modelData.path || "")
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedWorktreePath
+                                    === String(modelData.path || "")
+                                    ? 1 : 0
+                                border.color:
+                                    Number(modelData.dirtyCount || 0) > 0
+                                    ? Colors.orange
+                                    : Colors.green
 
-                                    Rectangle {
-                                        id: worktreeRow
-                                        required property var modelData
+                                Column {
+                                    anchors {
+                                        left: parent.left
+                                        right: lockButton.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 7
+                                        rightMargin: 7
+                                    }
+                                    spacing: 3
 
-                                        width: worktreeColumn.width
-                                        height: 68
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                worktreeRow.modelData.branch
+                                                || "DETACHED"
+                                            )
+                                            + " // "
+                                            + String(
+                                                worktreeRow.modelData.head
+                                                || ""
+                                              ).slice(0, 10)
+                                        font.pixelSize: 11
+                                        color: Colors.white
+                                        elide: Text.ElideRight
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                worktreeRow.modelData.path
+                                                || ""
+                                            )
+                                        font.pixelSize: 9
+                                        color: Colors.cyan
+                                        elide: Text.ElideMiddle
+                                    }
+
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            Number(
+                                                worktreeRow.modelData.dirtyCount
+                                                || 0
+                                            ) > 0
+                                            ? String(
+                                                worktreeRow.modelData.dirtyCount
+                                              ) + " CHANGES"
+                                            : "CLEAN"
+                                        font.pixelSize: 9
                                         color:
-                                            worktreeMouse.containsMouse
-                                            || root.selectedWorktreePath
-                                               === String(modelData.path || "")
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedWorktreePath
-                                            === String(modelData.path || "")
-                                            ? 1 : 0
-                                        border.color:
-                                            Number(modelData.dirtyCount || 0) > 0
+                                            Number(
+                                                worktreeRow.modelData.dirtyCount
+                                                || 0
+                                            ) > 0
                                             ? Colors.orange
                                             : Colors.green
-
-                                        Column {
-                                            anchors {
-                                                left: parent.left
-                                                right: lockButton.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 7
-                                                rightMargin: 7
-                                            }
-                                            spacing: 3
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        worktreeRow.modelData.branch
-                                                        || "DETACHED"
-                                                    )
-                                                    + " // "
-                                                    + String(
-                                                        worktreeRow.modelData.head
-                                                        || ""
-                                                      ).slice(0, 10)
-                                                font.pixelSize: 11
-                                                color: Colors.white
-                                                elide: Text.ElideRight
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        worktreeRow.modelData.path
-                                                        || ""
-                                                    )
-                                                font.pixelSize: 9
-                                                color: Colors.cyan
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    Number(
-                                                        worktreeRow.modelData.dirtyCount
-                                                        || 0
-                                                    ) > 0
-                                                    ? String(
-                                                        worktreeRow.modelData.dirtyCount
-                                                      ) + " CHANGES"
-                                                    : "CLEAN"
-                                                font.pixelSize: 9
-                                                color:
-                                                    Number(
-                                                        worktreeRow.modelData.dirtyCount
-                                                        || 0
-                                                    ) > 0
-                                                    ? Colors.orange
-                                                    : Colors.green
-                                            }
-                                        }
-
-                                        MiniButton {
-                                            id: lockButton
-                                            width: 88
-                                            height: 28
-                                            anchors {
-                                                right: parent.right
-                                                rightMargin: 6
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            label:
-                                                Boolean(
-                                                    worktreeRow.modelData.locked
-                                                )
-                                                ? "UNLOCK"
-                                                : "LOCK"
-                                            accent:
-                                                Boolean(
-                                                    worktreeRow.modelData.locked
-                                                )
-                                                ? Colors.orange
-                                                : Colors.cyan
-                                            enabledAction:
-                                                root.repositoryService
-                                                && !root.repositoryService.actionBusy
-                                            onTriggered: {
-                                                if (Boolean(
-                                                        worktreeRow.modelData.locked
-                                                    ))
-                                                    root.repositoryService
-                                                        .unlockWorktree(
-                                                            worktreeRow.modelData.path
-                                                        );
-                                                else
-                                                    root.repositoryService
-                                                        .lockWorktree(
-                                                            worktreeRow.modelData.path
-                                                        );
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: worktreeMouse
-                                            anchors {
-                                                left: parent.left
-                                                right: lockButton.left
-                                                top: parent.top
-                                                bottom: parent.bottom
-                                            }
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectedWorktreePath =
-                                                    String(
-                                                        worktreeRow.modelData.path
-                                                        || ""
-                                                    )
-                                        }
                                     }
+                                }
+
+                                MiniButton {
+                                    id: lockButton
+                                    width: 88
+                                    height: 28
+                                    anchors {
+                                        right: parent.right
+                                        rightMargin: 6
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    label:
+                                        Boolean(
+                                            worktreeRow.modelData.locked
+                                        )
+                                        ? "UNLOCK"
+                                        : "LOCK"
+                                    accent:
+                                        Boolean(
+                                            worktreeRow.modelData.locked
+                                        )
+                                        ? Colors.orange
+                                        : Colors.cyan
+                                    enabledAction:
+                                        root.repositoryService
+                                        && !root.repositoryService.actionBusy
+                                    onTriggered: {
+                                        if (Boolean(
+                                                worktreeRow.modelData.locked
+                                            ))
+                                            root.repositoryService
+                                                .unlockWorktree(
+                                                    worktreeRow.modelData.path
+                                                );
+                                        else
+                                            root.repositoryService
+                                                .lockWorktree(
+                                                    worktreeRow.modelData.path
+                                                );
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: worktreeMouse
+                                    anchors {
+                                        left: parent.left
+                                        right: lockButton.left
+                                        top: parent.top
+                                        bottom: parent.bottom
+                                    }
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectedWorktreePath =
+                                            String(
+                                                worktreeRow.modelData.path
+                                                || ""
+                                            )
                                 }
                             }
                         
@@ -2547,88 +2529,79 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: repositoryScroll5
                             width: parent.width
                             height: parent.height - 34
                             clip: true
-                            contentWidth: width
-                            contentHeight: submoduleColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 4
+                            model: root.repositoryService ? root.repositoryService.submodules : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: submoduleColumn
-                                width: parent.width
-                                spacing: 4
+                            header: GohuText {
+                                visible:
+                                    root.repositoryService
+                                    && root.repositoryService.submodules.length === 0
+                                width: repositoryScroll5.width
+                                height: visible ? implicitHeight : 0
+                                topPadding: 24
+                                text: "NO SUBMODULES"
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: 12
+                                color: Colors.cyan
+                            }
 
-                                GohuText {
-                                    visible:
-                                        root.repositoryService
-                                        && root.repositoryService.submodules.length === 0
-                                    width: parent.width
-                                    topPadding: 24
-                                    text: "NO SUBMODULES"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: 12
-                                    color: Colors.cyan
-                                }
+                            delegate: Rectangle {
+                                id: submoduleRow
+                                required property var modelData
 
-                                Repeater {
-                                    model:
-                                        root.repositoryService
-                                        ? root.repositoryService.submodules
-                                        : []
+                                width: repositoryScroll5.width
+                                height: 50
+                                color: Colors.dark
+                                border.width: 1
+                                border.color:
+                                    String(modelData.state || "") === "-"
+                                    ? Colors.orange
+                                    : String(modelData.state || "") === "+"
+                                    ? Colors.magenta
+                                    : Colors.green
 
-                                    Rectangle {
-                                        id: submoduleRow
-                                        required property var modelData
+                                Column {
+                                    anchors {
+                                        fill: parent
+                                        margins: 7
+                                    }
+                                    spacing: 3
 
-                                        width: submoduleColumn.width
-                                        height: 50
-                                        color: Colors.dark
-                                        border.width: 1
-                                        border.color:
-                                            String(modelData.state || "") === "-"
-                                            ? Colors.orange
-                                            : String(modelData.state || "") === "+"
-                                            ? Colors.magenta
-                                            : Colors.green
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                submoduleRow.modelData.path
+                                                || ""
+                                            )
+                                        font.pixelSize: 11
+                                        color: Colors.white
+                                        elide: Text.ElideMiddle
+                                    }
 
-                                        Column {
-                                            anchors {
-                                                fill: parent
-                                                margins: 7
-                                            }
-                                            spacing: 3
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        submoduleRow.modelData.path
-                                                        || ""
-                                                    )
-                                                font.pixelSize: 11
-                                                color: Colors.white
-                                                elide: Text.ElideMiddle
-                                            }
-
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    String(
-                                                        submoduleRow.modelData.state
-                                                        || " "
-                                                    )
-                                                    + " // "
-                                                    + String(
-                                                        submoduleRow.modelData.sha
-                                                        || ""
-                                                      ).slice(0, 10)
-                                                font.pixelSize: 9
-                                                color: Colors.cyan
-                                            }
-                                        }
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            String(
+                                                submoduleRow.modelData.state
+                                                || " "
+                                            )
+                                            + " // "
+                                            + String(
+                                                submoduleRow.modelData.sha
+                                                || ""
+                                              ).slice(0, 10)
+                                        font.pixelSize: 9
+                                        color: Colors.cyan
                                     }
                                 }
                             }
@@ -2672,7 +2645,7 @@ Item {
                                 text:
                                     "LOCAL CONFIG // "
                                     + String(
-                                        root.configRowsForView().length
+                                        root.configViewRows.length
                                       )
                                     + " SHOWN / "
                                     + String(
@@ -2755,7 +2728,7 @@ Item {
                                 root.configFilterText = text
                         }
 
-                        Flickable {
+                        ListView {
                             id: repositoryScroll6
                             width: parent.width
                             height:
@@ -2764,133 +2737,125 @@ Item {
                                     parent.height - 97
                                 )
                             clip: true
-                            contentWidth: width
-                            contentHeight:
-                                configColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 2
+                            model: root.configViewRows
                             boundsBehavior:
                                 Flickable.StopAtBounds
 
-                            Column {
-                                id: configColumn
-                                width: parent.width
-                                spacing: 2
+                            header: GohuText {
+                                visible:
+                                    root.configViewRows.length
+                                    === 0
+                                width: repositoryScroll6.width
+                                height: visible ? implicitHeight : 0
+                                topPadding: 24
+                                text:
+                                    root.configFilterText
+                                    ? "NO CONFIG MATCHES"
+                                    : "NO CONFIG IN THIS CATEGORY"
+                                horizontalAlignment:
+                                    Text.AlignHCenter
+                                font.pixelSize: 11
+                                color: Colors.cyan
+                            }
+
+                            delegate: Rectangle {
+                                id: configRow
+                                required property var modelData
+
+                                width: repositoryScroll6.width
+                                height: 34
+                                color:
+                                    configMouse.containsMouse
+                                    || root.selectedConfigKey
+                                       === String(
+                                           modelData.key
+                                           || ""
+                                       )
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedConfigKey
+                                    === String(
+                                        modelData.key
+                                        || ""
+                                    )
+                                    ? 1
+                                    : 0
+                                border.color:
+                                    root.configCategoryColor(
+                                        modelData.category
+                                    )
 
                                 GohuText {
-                                    visible:
-                                        root.configRowsForView().length
-                                        === 0
-                                    width: parent.width
-                                    topPadding: 24
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    width: 74
                                     text:
-                                        root.configFilterText
-                                        ? "NO CONFIG MATCHES"
-                                        : "NO CONFIG IN THIS CATEGORY"
-                                    horizontalAlignment:
-                                        Text.AlignHCenter
-                                    font.pixelSize: 11
-                                    color: Colors.cyan
+                                        root.configCategoryLabel(
+                                            configRow.modelData.category
+                                        )
+                                    font.pixelSize: 8
+                                    color:
+                                        root.configCategoryColor(
+                                            configRow.modelData.category
+                                        )
+                                    elide: Text.ElideRight
                                 }
 
-                                Repeater {
-                                    model:
-                                        root.configRowsForView()
-
-                                    Rectangle {
-                                        id: configRow
-                                        required property var modelData
-
-                                        width: configColumn.width
-                                        height: 34
-                                        color:
-                                            configMouse.containsMouse
-                                            || root.selectedConfigKey
-                                               === String(
-                                                   modelData.key
-                                                   || ""
-                                               )
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedConfigKey
-                                            === String(
-                                                modelData.key
-                                                || ""
-                                            )
-                                            ? 1
-                                            : 0
-                                        border.color:
-                                            root.configCategoryColor(
-                                                modelData.category
-                                            )
-
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            width: 74
-                                            text:
-                                                root.configCategoryLabel(
-                                                    configRow.modelData.category
-                                                )
-                                            font.pixelSize: 8
-                                            color:
-                                                root.configCategoryColor(
-                                                    configRow.modelData.category
-                                                )
-                                            elide: Text.ElideRight
-                                        }
-
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 80
-                                            }
-                                            width: 205
-                                            text:
-                                                String(
-                                                    configRow.modelData.key
-                                                    || ""
-                                                )
-                                            font.pixelSize: 10
-                                            color: Colors.green
-                                            elide: Text.ElideRight
-                                        }
-
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 292
-                                                rightMargin: 8
-                                            }
-                                            text:
-                                                String(
-                                                    configRow.modelData.value
-                                                    || ""
-                                                )
-                                            font.pixelSize: 10
-                                            color: Colors.white
-                                            elide: Text.ElideRight
-                                        }
-
-                                        MouseArea {
-                                            id: configMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape:
-                                                Qt.PointingHandCursor
-                                            onClicked:
-                                                root.selectConfigRow(
-                                                    configRow.modelData
-                                                )
-                                        }
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 80
                                     }
+                                    width: 205
+                                    text:
+                                        String(
+                                            configRow.modelData.key
+                                            || ""
+                                        )
+                                    font.pixelSize: 10
+                                    color: Colors.green
+                                    elide: Text.ElideRight
+                                }
+
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 292
+                                        rightMargin: 8
+                                    }
+                                    text:
+                                        String(
+                                            configRow.modelData.value
+                                            || ""
+                                        )
+                                    font.pixelSize: 10
+                                    color: Colors.white
+                                    elide: Text.ElideRight
+                                }
+
+                                MouseArea {
+                                    id: configMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape:
+                                        Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectConfigRow(
+                                            configRow.modelData
+                                        )
                                 }
                             }
 
@@ -3610,98 +3575,89 @@ Item {
                     border.width: 1
                     border.color: Colors.blue
 
-                    Flickable {
+                    ListView {
                         id: repositoryScroll8
                         anchors {
                             fill: parent
                             margins: 7
                         }
                         clip: true
-                        contentWidth: width
-                        contentHeight: hookColumn.implicitHeight
+                        orientation: ListView.Vertical
+                        cacheBuffer: 0
+                        reuseItems: false
+                        spacing: 4
+                        model: root.repositoryService ? root.repositoryService.hooks : []
                         boundsBehavior: Flickable.StopAtBounds
 
-                        Column {
-                            id: hookColumn
-                            width: parent.width
-                            spacing: 4
+                        header: GohuText {
+                            visible:
+                                root.repositoryService
+                                && root.repositoryService.hooks.length === 0
+                            width: repositoryScroll8.width
+                            height: visible ? implicitHeight : 0
+                            topPadding: 24
+                            text: "NO ACTIVE HOOK FILES"
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 12
+                            color: Colors.cyan
+                        }
+
+                        delegate: Rectangle {
+                            id: hookRow
+                            required property var modelData
+
+                            width: repositoryScroll8.width
+                            height: 42
+                            color: Colors.black
+                            border.width: 1
+                            border.color:
+                                Boolean(modelData.enabled)
+                                ? Colors.green
+                                : Colors.orange
 
                             GohuText {
-                                visible:
-                                    root.repositoryService
-                                    && root.repositoryService.hooks.length === 0
-                                width: parent.width
-                                topPadding: 24
-                                text: "NO ACTIVE HOOK FILES"
-                                horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: 12
-                                color: Colors.cyan
+                                anchors {
+                                    left: parent.left
+                                    verticalCenter:
+                                        parent.verticalCenter
+                                    leftMargin: 7
+                                }
+                                width: parent.width - 112
+                                text:
+                                    String(hookRow.modelData.name || "")
+                                font.pixelSize: 11
+                                color: Colors.white
+                                elide: Text.ElideRight
                             }
 
-                            Repeater {
-                                model:
-                                    root.repositoryService
-                                    ? root.repositoryService.hooks
-                                    : []
-
-                                Rectangle {
-                                    id: hookRow
-                                    required property var modelData
-
-                                    width: hookColumn.width
-                                    height: 42
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color:
-                                        Boolean(modelData.enabled)
-                                        ? Colors.green
-                                        : Colors.orange
-
-                                    GohuText {
-                                        anchors {
-                                            left: parent.left
-                                            verticalCenter:
-                                                parent.verticalCenter
-                                            leftMargin: 7
-                                        }
-                                        width: parent.width - 112
-                                        text:
-                                            String(hookRow.modelData.name || "")
-                                        font.pixelSize: 11
-                                        color: Colors.white
-                                        elide: Text.ElideRight
-                                    }
-
-                                    MiniButton {
-                                        width: 98
-                                        height: 28
-                                        anchors {
-                                            right: parent.right
-                                            rightMargin: 6
-                                            verticalCenter:
-                                                parent.verticalCenter
-                                        }
-                                        label:
-                                            Boolean(hookRow.modelData.enabled)
-                                            ? "DISABLE"
-                                            : "ENABLE"
-                                        accent:
-                                            Boolean(hookRow.modelData.enabled)
-                                            ? Colors.orange
-                                            : Colors.green
-                                        enabledAction:
-                                            root.repositoryService
-                                            && !root.repositoryService.actionBusy
-                                        onTriggered:
-                                            root.repositoryService
-                                                .setHookEnabled(
-                                                    hookRow.modelData.name,
-                                                    !Boolean(
-                                                        hookRow.modelData.enabled
-                                                    )
-                                                )
-                                    }
+                            MiniButton {
+                                width: 98
+                                height: 28
+                                anchors {
+                                    right: parent.right
+                                    rightMargin: 6
+                                    verticalCenter:
+                                        parent.verticalCenter
                                 }
+                                label:
+                                    Boolean(hookRow.modelData.enabled)
+                                    ? "DISABLE"
+                                    : "ENABLE"
+                                accent:
+                                    Boolean(hookRow.modelData.enabled)
+                                    ? Colors.orange
+                                    : Colors.green
+                                enabledAction:
+                                    root.repositoryService
+                                    && !root.repositoryService.actionBusy
+                                onTriggered:
+                                    root.repositoryService
+                                        .setHookEnabled(
+                                            hookRow.modelData.name,
+                                            !Boolean(
+                                                hookRow.modelData.enabled
+                                            )
+                                        )
                             }
                         }
                     

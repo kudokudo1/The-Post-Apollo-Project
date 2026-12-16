@@ -5639,23 +5639,45 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
-                        FullHistoryMap.GitMapControlHost {
-                            custodyController: root.gitMapCustodyEnabled ? sharedMapCustody : null
+                        Loader {
+                            id: controlMapLoader
                             width: parent.width
                             height: gitControlCamera.branchMapHeight
-                            repoRoot: gitService.repoIsLocal ? gitService.repoPath : ""
-                            operatorActive: root.menuOpen && root.activePage === "git" && root.gitView === "control"
+                            active: false
+                            asynchronous: true
+                            visible: status === Loader.Ready
 
-                            topologyService: gitService
-                            titleText: "REPOSITORY BRANCH MAP"
-                            selectedSha: root.selectedGitCommitSha
+                            readonly property bool requested: root.controlPageDemand
+                            readonly property var topologyBackend: gitService
+                            readonly property var custodyBackend:
+                                root.gitMapCustodyEnabled ? sharedMapCustody : null
 
-                            onCommitSelected: function(sha) {
-                                const candidate = String(sha || "");
-                                root.selectedGitCommitSha =
-                                    root.selectedGitCommitSha === candidate
-                                    ? ""
-                                    : candidate;
+                            // First demand starts incubation; retain the host
+                            // afterward so map browsing/custody state survives.
+                            function requestConstruction() {
+                                if (requested && !active)
+                                    active = true;
+                            }
+                            onRequestedChanged: requestConstruction()
+                            Component.onCompleted: requestConstruction()
+
+                            sourceComponent: FullHistoryMap.GitMapControlHost {
+                                custodyController: controlMapLoader.custodyBackend
+                                repoRoot: controlMapLoader.topologyBackend.repoIsLocal
+                                    ? controlMapLoader.topologyBackend.repoPath : ""
+                                operatorActive: root.controlPageDemand
+
+                                topologyService: controlMapLoader.topologyBackend
+                                titleText: "REPOSITORY BRANCH MAP"
+                                selectedSha: root.selectedGitCommitSha
+
+                                onCommitSelected: function(sha) {
+                                    const candidate = String(sha || "");
+                                    root.selectedGitCommitSha =
+                                        root.selectedGitCommitSha === candidate
+                                        ? ""
+                                        : candidate;
+                                }
                             }
                         }
 

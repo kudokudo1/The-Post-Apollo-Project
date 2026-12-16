@@ -11,6 +11,7 @@ import qs.services.hub
 PanelWindow {
     id: hub
 
+    property var knowledgeReferenceOpener: null
     property bool menuOpen: false
     property bool editMode: false
     // Do not let Hub mode shortcuts consume typing in the B7 editor.
@@ -1164,6 +1165,7 @@ PanelWindow {
                             }
                             // B8 Notes is a separate singleton and never
                             // shares B7 To-do or the Hub layout JSON store.
+                            knowledgeReferenceOpener: hub.knowledgeReferenceOpener
                             notesStore: ApolloHubNotesStore
                             notesSnapshot: ApolloHubNotesStore.snapshot
                             onNotesTextFocusChanged: function(focused) {

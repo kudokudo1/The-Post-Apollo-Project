@@ -45,6 +45,12 @@ required property var controller
                 && (!floatingSoul || soulButtonMount.visible)
             readonly property string contributorSourceId: String(safeComponent.id || "")
             property string expandedMemoryFolder: ""
+            function toggleMemoryFolder(key, sourceId) {
+                if (!visible || !compactMemoryReading || contributorSourceId !== sourceId)
+                    return;
+                closeContributorReview();
+                expandedMemoryFolder = expandedMemoryFolder === key ? "" : key;
+            }
             onContributorSourceIdChanged: {
                 resetContributorScroll();
                 closeContributorReview();
@@ -1149,8 +1155,10 @@ required property var controller
                                     Keys.onSpacePressed: if (visible) leftClicked(null)
                                     onLeftClicked: {
                                         if (!contributorRow.groupHeader || folderKey === "") return;
-                                        systemMonitorBody.expandedMemoryFolder = selected ? "" : folderKey;
-                                        systemMonitorBody.closeContributorReview();
+                                        // Rebuilding the ListView destroys this delegate; defer
+                                        // through its stable owner after the click finishes.
+                                        Qt.callLater(systemMonitorBody.toggleMemoryFolder,
+                                            folderKey, systemMonitorBody.contributorSourceId);
                                     }
                                 }
 

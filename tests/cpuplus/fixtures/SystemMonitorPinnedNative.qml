@@ -118,7 +118,7 @@ ShellRoot {
                 const available = smoke.find(view, "systemMonitorAvailableMemory");
                 const used = smoke.find(view, "systemMonitorUsedMemory");
                 if (!smoke.check(combined && combined.visible && available && used
-                    && available.text === "AVAILABLE 10 GiB" && used.text === "22 GiB / 32 GiB"
+                    && available.text === "AVAILABLE 10 GiB" && used.plainValue === "22 GiB / 32 GiB" && used.text.includes('<font color="#ffffff">/</font>')
                     && available.x < used.x && used.x + used.width <= combined.width + 1,
                     "combined available-first memory row")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
@@ -151,9 +151,11 @@ ShellRoot {
                 smoke.phase++;
                 return;
             }
-            if (!smoke.check(!smoke.find(view, "systemMonitorCombinedMemory").visible, "legacy memory layout changed")) return;
-            if (!smoke.check(!scroll.interactive && Math.abs(scroll.height-scroll.contentHeight)<1,
-                "legacy full-height flow")) return;
+            if (smoke.phase <= 6) {
+                if (!smoke.check(!smoke.find(view, "systemMonitorCombinedMemory").visible, "legacy memory layout changed")) return;
+                if (!smoke.check(!scroll.interactive && Math.abs(scroll.height-scroll.contentHeight)<1,
+                    "legacy full-height flow")) return;
+            }
             if (smoke.phase === 4) {
                 view.beginContributorReview({pid:2000, startTicks:41, comm:"fixture process"});
                 if (!smoke.check(!fakeGate.pending && fakeController.calls === 0, "stale identity passed")) return;
@@ -171,7 +173,46 @@ ShellRoot {
                 smoke.phase++;
                 return;
             }
-            if (!smoke.check(view.contributorTermFeedback === "FIXTURE DISPATCH", "result not visible")) return;
+            const soul = smoke.find(view,"systemMonitorSoulButton");
+            const metric = smoke.find(view,"systemMonitorMetricBox");
+            if (smoke.phase === 5) {
+                if (!smoke.check(view.contributorTermFeedback === "FIXTURE DISPATCH", "result not visible")) return;
+                if (!smoke.check(soul && metric && soul.visible && soul.y+soul.height <= metric.mapToItem(view,0,0).y,
+                    "App Control Soul button must stay above the metric box")) return;
+                soul.leftClicked(null);
+                smoke.phase++;
+                return;
+            }
+            if (smoke.phase === 6) {
+                const popup = smoke.find(view,"systemMonitorSoulPopup");
+                if (!smoke.check(popup && popup.visible && popup.title.includes("MEMORY")
+                    && popup.mapToItem(view,0,popup.height).y <= metric.mapToItem(view,0,0).y,
+                    "App Control Soul contents/clearance")) return;
+                soul.dismissInformation();
+                view.pinnedInstrument = true;
+                win.width = 236;
+                smoke.phase++;
+                return;
+            }
+            if (smoke.phase === 7) {
+                const divider = smoke.find(view,"systemMonitorMemoryDivider");
+                if (!smoke.check(divider && divider.visible && divider.text.includes("#ffffff")
+                    && String(divider.haloColor) !== String(divider.color),
+                    "white slash must have a different halo")) return;
+                soul.leftClicked(null);
+                smoke.phase++;
+                return;
+            }
+            if (smoke.phase === 8) {
+                const popup = smoke.find(view,"systemMonitorSoulPopup");
+                if (!smoke.check(popup && popup.visible && popup.width <= view.width
+                    && popup.mapToItem(view,0,popup.height).y <= metric.mapToItem(view,0,0).y,
+                    "compact CPU++ Soul must not overlap readout")) return;
+                fakeController.record = Object.assign({},fakeController.record,{id:"cpu:next",category:"CPU"});
+                smoke.phase++;
+                return;
+            }
+            if (!smoke.check(!soul.pinned && !smoke.find(view,"systemMonitorSoulPopup"), "target changed but pinned Soul remained")) return;
             console.log("SYSTEM_PIN_NATIVE_PASS");
             smoke.done = true;
             Qt.quit();

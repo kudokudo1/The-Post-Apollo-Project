@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
+import "../../components/SystemHelpPolicy.js" as SystemHelp
                     Column {
             id: systemMonitorBody
 
@@ -100,10 +101,95 @@ required property var controller
                 && String(safeComponent.detail || "").startsWith("AVAILABLE ")
                 && String(safeComponent.secondary || "").length > 0
 
+            Item {
+                id: systemSoulStrip
+                objectName: "systemMonitorSoulStrip"
+                width: systemMonitorBody.width
+                visible: systemMonitorBody.psuActive && !!systemMonitorBody.currentComponent
+                height: visible ? systemSoulButton.height
+                    + (systemSoulReader.active ? systemSoulReader.height + 4 : 0) : 0
+                readonly property var page: SystemHelp.page(systemMonitorBody.categoryName)
+
+                SoulButton {
+                    id: systemSoulButton
+                    objectName: "systemMonitorSoulButton"
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.rightMargin: systemMonitorBody.pinnedInstrument ? 4 : 7
+                    width: 26
+                    height: 26
+                    available: systemSoulStrip.visible
+                    contextId: "system:" + systemMonitorBody.contributorSourceId
+                    Accessible.name: "Soul information for " + systemSoulStrip.page[0]
+                }
+                Loader {
+                    id: systemSoulReader
+                    active: systemSoulStrip.visible && systemSoulButton.informationOpen
+                    anchors.top: systemSoulButton.bottom
+                    anchors.topMargin: 4
+                    anchors.right: systemSoulButton.right
+                    width: Math.max(0, Math.min(350, systemSoulStrip.width - 2 * systemSoulButton.anchors.rightMargin))
+                    height: item ? item.height : 0
+                    sourceComponent: SoulPopup {
+                        id: systemSoulPopup
+                        objectName: "systemMonitorSoulPopup"
+                        open: systemSoulReader.active
+                        width: systemSoulReader.width
+                        maximumHeight: systemMonitorBody.pinnedInstrument
+                            ? Math.max(105, Math.min(158, Math.floor(systemMonitorBody.height * 0.36))) : 158
+                        sizeLevel: 2
+                        title: SystemHelp.slashInk(systemSoulStrip.page[0] + " // SOUL")
+                        titleFormat: Text.StyledText
+                        titleColor: systemMonitorBody.accent
+                        prismContextLabel: systemSoulStrip.page[0] + " SYSTEM"
+                        prismContextExplanation: systemSoulStrip.page[2]
+                        onCloseRequested: systemSoulButton.dismissInformation()
+
+                        NeonScrollPaneV2 {
+                            width: parent.width
+                            availableExtent: Math.max(0, systemSoulPopup.height
+                                - systemSoulPopup.minimumReadableHeight)
+                            contentExtent: explanation.implicitHeight
+                            Column {
+                                id: explanation
+                                width: Math.max(0, parent.width - 18)
+                                spacing: 5
+                                Repeater {
+                                    model: [
+                                        ["WHAT IT DOES", systemSoulStrip.page[1]],
+                                        ["WHAT YOU’RE SEEING", systemSoulStrip.page[2]],
+                                        ["WHAT YOU CAN CHANGE", systemSoulStrip.page[3]]
+                                    ]
+                                    delegate: Column {
+                                        required property var modelData
+                                        width: explanation.width
+                                        spacing: 2
+                                        SoulPopupText {
+                                            width: parent.width
+                                            text: modelData[0]
+                                            color: systemMonitorBody.accent
+                                        }
+                                        SoulPopupText {
+                                            width: parent.width
+                                            text: modelData[1]
+                                            font.pixelSize: 10
+                                            color: Colors.white
+                                            glowColor: Colors.cyan
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Loader {
                 id: psuDetailLoader
                 width: systemMonitorBody.width
-                height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.height
+                height: systemMonitorBody.pinnedInstrument
+                    ? Math.max(0, systemMonitorBody.height - systemSoulStrip.height - systemMonitorBody.spacing)
                     : (item ? item.implicitHeight : 0)
                 active: systemMonitorBody.psuDemandActive
                 visible: active
@@ -188,8 +274,8 @@ required property var controller
                                     }
                                 }
 
-                                GohuText {
-                                    text:
+                                SystemSlashText {
+                                    plainValue:
                                         systemMonitorBody.currentComponent
                                         && Number(
                                                systemMonitorBody.safeComponent.usage
@@ -264,6 +350,7 @@ required property var controller
                         clip: false
 
                         Rectangle {
+                            objectName: "systemMonitorMetricBox"
                             anchors.fill: parent
                             anchors.margins: systemMonitorBody.pinnedInstrument ? 4 : 7
                             color: Colors.black
@@ -315,11 +402,11 @@ required property var controller
                                     width: parent.width - 16
                                     height: 20
 
-                                    GohuText {
+                                    SystemSlashText {
                                         anchors.fill: parent
                                         visible:
                                             systemMonitorBody.categoryName !== "NETWORK"
-                                        text:
+                                        plainValue:
                                             systemMonitorBody.currentComponent
                                             ? String(
                                                   systemMonitorBody.safeComponent.metric
@@ -340,7 +427,7 @@ required property var controller
                                             radius: 6
                                             samples: 5
                                             opacity: 0.48
-                                            color: systemMonitorBody.accent
+                                            color: systemMonitorBody.categoryTextAccent ? systemMonitorBody.accent : Colors.cyan
                                             transparentBorder: true
                                         }
                                     }
@@ -403,11 +490,11 @@ required property var controller
                                                     }
                                                 }
 
-                                                GohuText {
+                                                SystemSlashText {
                                                     id: networkMetricUnit
                                                     height: parent.height
                                                     verticalAlignment: Text.AlignVCenter
-                                                    text: String(modelData.unit || "")
+                                                    plainValue: String(modelData.unit || "")
                                                     font.pixelSize: 8
                                                     color: Colors.cyan
                                                     opacity: 0.82
@@ -540,7 +627,7 @@ required property var controller
                         }
                     }
 
-                    GohuText {
+                    SystemSlashText {
                         id: systemRoleText
                         width:
                             Math.max(
@@ -551,7 +638,7 @@ required property var controller
                             )
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
-                        text:
+                        plainValue:
                             systemMonitorBody.currentComponent
                             ? String(systemMonitorBody.safeComponent.role || "")
                             : ""
@@ -591,17 +678,17 @@ required property var controller
                         minimumPixelSize: 8
                         elide: Text.ElideRight
                     }
-                    GohuText {
+                    SystemSlashText {
                         id: memoryDivider
-                        text: " // "
+                        objectName: "systemMonitorMemoryDivider"
+                        plainValue: " // "
                         color: Colors.white
                         font.pixelSize: 12
                     }
-                    GohuText {
+                    SystemSlashText {
                         id: usedMemory
                         objectName: "systemMonitorUsedMemory"
-                        text: String(systemMonitorBody.safeComponent.secondary || "")
-                        textFormat: Text.PlainText
+                        plainValue: String(systemMonitorBody.safeComponent.secondary || "")
                         width: Math.min(implicitWidth, combinedMemory.remaining * implicitWidth / combinedMemory.naturalSum)
                         color: Colors.magenta
                         font.pixelSize: 12
@@ -611,10 +698,10 @@ required property var controller
                     }
                 }
 
-                GohuText {
+                SystemSlashText {
                     visible: !systemMonitorBody.compactMemoryReading
                     width: parent.width
-                    text:
+                    plainValue:
                         systemMonitorBody.currentComponent
                         ? String(
                               systemMonitorBody.safeComponent.secondary
@@ -628,10 +715,11 @@ required property var controller
                     wrapMode: Text.Wrap
                 }
 
-                GohuText {
+                SystemSlashText {
+                    useSlashInk: systemMonitorBody.categoryName === "GPU" && plainValue.startsWith("VRAM ")
                     visible: !systemMonitorBody.compactMemoryReading
                     width: parent.width
-                    text:
+                    plainValue:
                         systemMonitorBody.currentComponent
                         ? String(
                               systemMonitorBody.safeComponent.detail
@@ -880,12 +968,12 @@ required property var controller
                     width: systemMonitorBody.pinnedInstrument ? parent.width : systemContributorHeader.implicitWidth + 32
                     height: systemContributorHeader.implicitHeight + (systemMonitorBody.pinnedInstrument ? 8 : 16)
 
-                    GohuText {
+                    SystemSlashText {
                         id: systemContributorHeader
                         anchors.left: parent.left
                         anchors.leftMargin: systemMonitorBody.pinnedInstrument ? 0 : 16
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "PROCESS / APP CONTRIBUTORS"
+                        plainValue: "PROCESS / APP CONTRIBUTORS"
                         font.pixelSize: 13
                         color: systemMonitorBody.accent
                     }
@@ -906,7 +994,8 @@ required property var controller
                 visible: systemMonitorBody.categoryName !== "PSU"
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument
-                    ? Math.max(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing)
+                    ? Math.max(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing
+                        - (systemSoulStrip.visible ? systemSoulStrip.height + systemMonitorBody.spacing : 0))
                     : contributorScroll.fullFlowHeight
                 ListView {
                     id: contributorScroll

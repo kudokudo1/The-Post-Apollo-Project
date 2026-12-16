@@ -18,6 +18,7 @@ engine = QQmlEngine()
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
     copytree(repo / "components", root / "components")
+    copytree(repo / "assets/prism", root / "assets/prism")
     (root / "widgets/appcontrol").mkdir(parents=True)
     for name in ("SystemMonitorView.qml", "PsuMonitorPane.qml"):
         copy(repo / "widgets/appcontrol" / name, root / "widgets/appcontrol")
@@ -125,8 +126,8 @@ Window {
         press(cpu, "CAPTURE WALL WATTS");
     }
     function bothShareAnchor() {
-        return !!find(cpu, "text", "MANUAL // METER ANCHORS 1/2")
-            && !!find(app, "text", "MANUAL // METER ANCHORS 1/2");
+        return !!find(cpu, "plainValue", "MANUAL // METER ANCHORS 1/2")
+            && !!find(app, "plainValue", "MANUAL // METER ANCHORS 1/2");
     }
     function appMeasured() {
         return !!find(app, "text", "129.2 W") && !!find(app, "text", "UNAVAILABLE");

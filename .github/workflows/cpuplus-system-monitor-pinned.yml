@@ -8,6 +8,8 @@ on:
       - 'services/system/SystemTelemetry.qml'
       - 'tests/cpuplus/test_system_contributor_identity.py'
       - 'widgets/appcontrol/SystemMonitorView.qml'
+      - 'components/SystemSlashText.qml'
+      - 'components/SystemHelpPolicy.js'
       - 'tests/cpuplus/test_system_monitor_pinned.cjs'
       - 'tests/cpuplus/test_system_monitor_pinned_native.py'
       - 'tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml'

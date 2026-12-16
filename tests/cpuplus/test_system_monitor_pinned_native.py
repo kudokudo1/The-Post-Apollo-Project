@@ -12,6 +12,7 @@ with tempfile.TemporaryDirectory(prefix="cpu-system-pin-") as tmp:
     config = base / "scene"
     (config / "widgets/appcontrol").mkdir(parents=True)
     shutil.copytree(ROOT / "components", config / "components")
+    shutil.copytree(ROOT / "assets/prism", config / "assets/prism")
     for name in ("SystemMonitorView.qml", "PsuMonitorPane.qml"):
         shutil.copy2(ROOT / "widgets/appcontrol" / name, config / "widgets/appcontrol")
     shutil.copy2(ROOT / "tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml", config / "smoke.qml")

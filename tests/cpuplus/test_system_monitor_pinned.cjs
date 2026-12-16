@@ -6,7 +6,7 @@ const view = read("widgets/appcontrol/SystemMonitorView.qml");
 const cpu = read("widgets/CpuPlusW.qml");
 assert.match(view, /property bool pinnedInstrument: false/);
 assert.match(view, /id: fixedInstrument[\s\S]*?UTILIZATION[\s\S]*?SYSTEM STATE[\s\S]*?SYSTEM CONTROL[\s\S]*?PROCESS \/ APP CONTRIBUTORS[\s\S]*?id: contributorScroll/);
-assert.match(view, /height: systemMonitorBody.pinnedInstrument\s*\? Math.max\(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing\)/);
+assert.match(view, /height: systemMonitorBody.pinnedInstrument\s*\? Math.max\(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing\s*- \(systemSoulStrip.visible \? systemSoulStrip.height/);
 assert.match(view, /interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
 assert.match(view, /onContributorSourceIdChanged: \{\s*resetContributorScroll\(\);\s*closeContributorReview\(\);/);
 assert.match(view, /controller.runSystemComponentAction\(\s*systemMonitorBody.currentComponent,\s*modelData.action/);
@@ -20,7 +20,7 @@ assert.match(scrollBlock, /&& cpuPlusWindow.selectedModeIndex !== 3/);
 for (const sub of ["TIME", "CONNECTIONS", "LOCATION"]) assert.ok(scrollBlock.includes('settingsSubMode === "' + sub + '"'));
 assert.match(cpu, /height: visible \? \(showingSystem \? 74 : 122\) : 0/);
 assert.match(view, /compactMemoryReading: pinnedInstrument && categoryName === "MEMORY"/);
-assert.match(view, /id: combinedMemory[\s\S]*?id: availableMemory[\s\S]*?safeComponent.detail[\s\S]*?id: memoryDivider[\s\S]*?text: " \/\/ "[\s\S]*?id: usedMemory[\s\S]*?safeComponent.secondary/);
+assert.match(view, /id: combinedMemory[\s\S]*?id: availableMemory[\s\S]*?safeComponent.detail[\s\S]*?id: memoryDivider[\s\S]*?plainValue: " \/\/ "[\s\S]*?id: usedMemory[\s\S]*?safeComponent.secondary/);
 assert.equal((view.match(/visible: !systemMonitorBody.compactMemoryReading/g)||[]).length,2);
 console.log("CPU++ fixed system instruments / contributor scroll source PASS");
 
@@ -99,3 +99,19 @@ statusBody.contributorTermGate.pending = {id:2};
 queued.shift()();
 assert.match(statusBody.contributorTermFeedback,/RESULT UNAVAILABLE/);
 assert.equal(statusBody.contributorTermGate.pending.id,2);
+
+const soulSource = read("components/SystemHelpPolicy.js");
+const soul = new Function(soulSource.replace(/^\.pragma library/m,"") + "\nreturn {slashInk,page};")();
+assert.equal(soul.slashInk("R/W & <live>: n%"), 'R<font color="#ffffff">/</font>W &amp; &lt;live&gt;: n%');
+assert.equal(soul.slashInk("CPU // LOAD"), 'CPU <font color="#ffffff">//</font> LOAD');
+for (const category of ["CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP","PSU"]) {
+    const entry = soul.page(category);
+    assert.equal(entry.length,4);
+    assert.ok(entry.slice(1).every(value=>value.length>25),category+" needs role/readout/control explanation");
+    assert.notEqual(entry[0],"SYSTEM");
+}
+assert.equal(soul.page("__proto__")[0],"SYSTEM");
+assert.match(view,/SoulButton\s*\{\s*id: systemSoulButton/);
+assert.match(view,/sourceComponent: SoulPopup\s*\{\s*id: systemSoulPopup/);
+assert.ok(view.indexOf('id: systemSoulStrip') < view.indexOf('objectName: "systemMonitorMetricBox"'));
+assert.match(read("components/SystemSlashText.qml"),/color === Colors.white \? Colors.cyan/);

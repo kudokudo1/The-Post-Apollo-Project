@@ -8,6 +8,7 @@ Column {
     objectName: "psuMonitorPane"
     required property var telemetry
     property bool advanced: false
+    property bool measuredCardsInHost: false
     property bool calibrating: false
     property string notice: ""
     readonly property bool editingText: !!(anchorsEditor.item && anchorsEditor.item.editingText)
@@ -31,7 +32,7 @@ Column {
     }
 
     Repeater {
-        model: root.advanced ? [] : [
+        model: root.advanced || root.measuredCardsInHost ? [] : [
             ["WALL INPUT // MEASURED AC", root.watts(root.reading.measuredAcWatts)],
             ["POWER SUPPLY // MEASURED DC", root.watts(root.reading.measuredDcWatts)],
             ["WALL INPUT // ESTIMATED AC", root.estimateLabel()]
@@ -64,6 +65,17 @@ Column {
                 }
             }
         }
+    }
+    GohuText {
+        objectName: "cpuplusPsuSupplementalDc"
+        visible: root.measuredCardsInHost && !root.advanced
+            && typeof root.reading.measuredAcWatts === "number"
+            && typeof root.reading.measuredDcWatts === "number"
+        width: parent.width
+        text: "MEASURED DC " + root.watts(root.reading.measuredDcWatts)
+        color: Colors.white
+        font.pixelSize: 10
+        wrapMode: Text.Wrap
     }
     SystemSlashText {
         visible: !root.advanced

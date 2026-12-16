@@ -1097,6 +1097,7 @@ PanelWindow {
             managedWashSafePerimeter: true
             managedDividerColor: Colors.cyan
             managedCloseAccessibleName: "Close CPU++ window"
+            managedCloseBlackBacking: true
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
             prismExplanation: "Orange identifies the CPU++ chassis. The badge follows actual CPU or network observations."
             currentSize: cpuPlusWindow.managedSizeIds[cpuPlusWindow.resizeLevel]
@@ -1657,6 +1658,7 @@ PanelWindow {
                             parent.width
                             - selectedMonitorIdentityIconBox.width
                             - parent.spacing
+                            - (systemSoulCrevice.visible ? systemSoulCrevice.width + parent.spacing : 0)
                         )
 
                     anchors.verticalCenter: parent.verticalCenter
@@ -1967,9 +1969,22 @@ PanelWindow {
 
         // SYSTEM uses a fixed upper instrument with an independently
         // scrolling contributor viewport. Other modes retain their old host.
+        Item {
+            id: systemSoulCrevice
+            objectName: "cpuPlusSystemSoulCrevice"
+            visible: selectedMonitorIdentity.visible && selectedMonitorIdentity.showingSystem
+            anchors.right: selectedMonitorIdentity.right
+            anchors.top: selectedMonitorIdentity.top
+            width: 26
+            height: selectedMonitorIdentityTop.height
+            z: 2
+        }
+
         SystemMonitorView {
             id: systemMonitorBody
             pinnedInstrument: true
+            soulButtonMount: systemSoulCrevice
+            soulOverlayHost: sharedInstrumentPane
             psuTelemetry: cpuPlusWindow.systemTelemetry
             psuActive: cpuPlusWindow.menuOpen
             controller: monitorHost

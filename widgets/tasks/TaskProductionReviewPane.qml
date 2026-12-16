@@ -71,6 +71,41 @@ Rectangle {
                 color:Colors.magenta
             }
             TaskGlowText {
+                visible: !!pane.identity
+                width: parent.width
+                color: Colors.yellow
+                wrapMode: Text.WordWrap
+                text: !pane.readOnlyPreview ? "READ-ONLY LIST UNAVAILABLE // INSPECTION AND CONFIRM STILL AVAILABLE"
+                    : pane.readOnlyPreview.total === 0 ? "READ-ONLY PREVIEW // NO TASKS"
+                    : "READ-ONLY PREVIEW // " + pane.readOnlyPreview.items.length + " OF " + pane.readOnlyPreview.total
+            }
+            ListView {
+                id: previewList
+                width: body.width
+                height: Math.min(contentHeight, 160)
+                visible: count > 0
+                clip: true
+                model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []
+                delegate: TaskGlowText {
+                    required property var modelData
+                    width: previewList.width
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: Colors.white
+                    text: (modelData.done ? "DONE // " : "OPEN // ") + modelData.title
+                }
+            }
+            ActionButton {
+                objectName:"productionConfirm"
+                visible:!!pane.identity
+                width:parent.width;height:38
+                label:"CONFIRM / OPEN TASKS"
+                accentColor:Colors.green
+                available:pane.canConfirm
+                keyboardActivationSignal:"leftClicked"
+                onLeftClicked: if(pane.canConfirm)pane.provider.confirmProductionReview(pane.identity,true)
+            }
+            TaskGlowText {
                 width:parent.width
                 text:pane.startupRoute==="CHECKING"
                     ? "Checking the storage route. Editing is closed."
@@ -120,36 +155,6 @@ Rectangle {
                 wrapMode:Text.WordWrap
                 color:Colors.white
                 font.pixelSize:11
-            }
-            ActionButton {
-                objectName:"productionConfirm"
-                visible:!!pane.identity
-                width:parent.width;height:38
-                label:"CONFIRM / OPEN TASKS"
-                accentColor:Colors.green
-                available:pane.canConfirm
-                keyboardActivationSignal:"leftClicked"
-                onLeftClicked: if(pane.canConfirm)pane.provider.confirmProductionReview(pane.identity,true)
-            }
-            TaskGlowText {
-                visible: !!pane.identity
-                width: parent.width
-                color: Colors.yellow
-                wrapMode: Text.WordWrap
-                text: !pane.readOnlyPreview ? "READ-ONLY LIST UNAVAILABLE // INSPECTION AND CONFIRM STILL AVAILABLE"
-                    : pane.readOnlyPreview.total === 0 ? "READ-ONLY PREVIEW // NO TASKS"
-                    : "READ-ONLY PREVIEW // " + pane.readOnlyPreview.items.length + " OF " + pane.readOnlyPreview.total
-            }
-            Repeater {
-                model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []
-                delegate: TaskGlowText {
-                    required property var modelData
-                    width: body.width
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                    color: Colors.white
-                    text: (modelData.done ? "DONE // " : "OPEN // ") + modelData.title
-                }
             }
         }
     }

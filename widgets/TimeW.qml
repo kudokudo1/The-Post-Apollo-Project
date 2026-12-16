@@ -103,6 +103,14 @@ PanelWindow {
           + "//" + displayLocalTimeSnapshot.meridiem
         : "--:--:--//--"
 
+    // Style only the Clock view's readouts; plain text remains available to
+    // the rest of TimeW. Escape before applying the limited markup.
+    function clockReadoutMarkup(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/[:/]+/g, separator => '<font color="#ffffff">' + separator + '</font>');
+    }
+
     // Two CALC views, with MATH split into duration shift vs. interval.
     property string calcView: "convert"
     property string mathView: "elapsed"
@@ -3319,13 +3327,15 @@ PanelWindow {
                         Row {
                             id: localClockHeader
                             width: parent.width
-                            height: Math.max(clockHeaderFace.height, clockHeaderData.implicitHeight)
+                            height: clockHeaderData.implicitHeight
                             spacing: Math.min(14, Math.floor(width * 0.05))
 
                             Loader {
                                 id: clockHeaderFace
-                                width: Math.min(104, Math.floor(localClockHeader.width * 0.30))
-                                height: width
+                                // Match the readout stack; cap the slot only to
+                                // leave room for the readout on narrow outputs.
+                                width: Math.min(height, Math.floor(localClockHeader.width * 0.30))
+                                height: clockHeaderData.implicitHeight
                                 anchors.verticalCenter: parent.verticalCenter
                                 active: timew.menuOpen && timew.selectedMode === "clock"
                                 sourceComponent: Item {
@@ -3338,24 +3348,36 @@ PanelWindow {
                                     readonly property real minutes: displayDate.getMinutes() + seconds / 60
                                     readonly property real hours: displayDate.getHours() % 12 + minutes / 60
 
-                                    Repeater {
-                                        model: ["face", "hour", "minute", "second", "hub"]
-                                        delegate: Image {
-                                            id: clockLayer
-                                            required property string modelData
-                                            anchors.fill: parent
-                                            source: "../assets/time/clock-s14-" + modelData + "-open.svg"
-                                            sourceSize.width: 208
-                                            sourceSize.height: 208
-                                            fillMode: Image.PreserveAspectFit
-                                            smooth: true
-                                            transform: Rotation {
-                                                origin.x: clockLayer.width * 0.5
-                                                origin.y: clockLayer.height * 0.405
-                                                angle: clockLayer.modelData === "hour" ? face.hours * 30
-                                                     : clockLayer.modelData === "minute" ? face.minutes * 6
-                                                     : clockLayer.modelData === "second" ? face.seconds * 6
-                                                     : 0
+                                    Item {
+                                        id: clockArtwork
+                                        // The 100-unit canvas contains roughly 84
+                                        // units of ink. Fill the height with the
+                                        // drawing, not the transparent SVG margins.
+                                        width: Math.min(face.width / 0.78, face.height / 0.84)
+                                        height: width
+                                        anchors.centerIn: parent
+
+                                        Repeater {
+                                            model: ["face", "hour", "minute", "second", "hub"]
+                                            delegate: Image {
+                                                id: clockLayer
+                                                required property string modelData
+                                                anchors.fill: parent
+                                                source: modelData === "hour"
+                                                    ? "../assets/time/clock-s14-hour-page.svg"
+                                                    : "../assets/time/clock-s14-" + modelData + ".svg"
+                                                sourceSize.width: 208
+                                                sourceSize.height: 208
+                                                fillMode: Image.PreserveAspectFit
+                                                smooth: true
+                                                transform: Rotation {
+                                                    origin.x: clockLayer.width * 0.5
+                                                    origin.y: clockLayer.height * 0.405
+                                                    angle: clockLayer.modelData === "hour" ? face.hours * 30
+                                                         : clockLayer.modelData === "minute" ? face.minutes * 6
+                                                         : clockLayer.modelData === "second" ? face.seconds * 6
+                                                         : 0
+                                                }
                                             }
                                         }
                                     }
@@ -3380,7 +3402,8 @@ PanelWindow {
                                                         - parent.spacing)
                                         height: parent.height
                                         verticalAlignment: Text.AlignVCenter
-                                        text: timew.clockReadoutText
+                                        textFormat: Text.StyledText
+                                        text: timew.clockReadoutMarkup(timew.clockReadoutText)
                                         color: timew.clockReadoutColor
                                         font.pixelSize: 22
                                         elide: Text.ElideRight
@@ -3408,7 +3431,8 @@ PanelWindow {
 
                                 GohuText {
                                     width: parent.width
-                                    text: timew.displayLocalTimeSnapshot.utcOffsetLabel
+                                    textFormat: Text.StyledText
+                                    text: timew.clockReadoutMarkup(timew.displayLocalTimeSnapshot.utcOffsetLabel)
                                     color: Colors.orange
                                     font.pixelSize: 11
                                 }
@@ -3827,20 +3851,21 @@ PanelWindow {
 
                         GohuText {
                             width: parent.width
-                            text: timew.worldTimeSnapshot.readout
+                            textFormat: Text.StyledText
+                            text: timew.clockReadoutMarkup(timew.worldTimeSnapshot.readout)
                             color: timew.clockReadoutColor
                             font.pixelSize: 22
                         }
 
                         GohuText {
                             width: parent.width
-                            text: timew.worldModeActive
-                                  && timew.selectedWorldZone === ""
-                                  ? "WORLD // SELECT A SEARCH RESULT"
-                                  : timew.worldClockReady
-                                  ? timew.selectedWorldZone + " // "
-                                    + timew.worldTimeSnapshot.utcOffsetLabel
-                                  : "ZONE LOOKUP // UNAVAILABLE OR UPDATING"
+                            textFormat: Text.StyledText
+                            text: timew.clockReadoutMarkup(
+                                timew.worldModeActive && timew.selectedWorldZone === ""
+                                ? "WORLD // SELECT A SEARCH RESULT"
+                                : timew.worldClockReady
+                                ? timew.selectedWorldZone + " // " + timew.worldTimeSnapshot.utcOffsetLabel
+                                : "ZONE LOOKUP // UNAVAILABLE OR UPDATING")
                             color: Colors.orange
                             font.pixelSize: 11
                         }

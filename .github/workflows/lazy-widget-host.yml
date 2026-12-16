@@ -98,6 +98,14 @@ jobs:
               }
               property int phase: 0
               property double openedAt: 0
+              property bool controlsPrecededMap: false
+              Connections {
+                  target: tested
+                  function onOpenContentReadyChanged() {
+                      if (tested.openContentReady)
+                          controlsPrecededMap = !tested.controlMapDemand && !tested.controlMapFrameReady;
+                  }
+              }
               function testJournalDemand() {
                   if (journalProbe.loadRequested || journalProbe.storageReady ||
                       tested.localJournalLoadRequested) return false;
@@ -150,18 +158,18 @@ jobs:
                   repeat: true
                   onTriggered: {
                       if (phase === 1) {
-                          if (!tested.openContentReady) return;
-                          if (!tested.menuOpen || tested.localJournalLoadRequested) { Qt.quit(); return; }
+                          if (!tested.openContentReady || !tested.controlMapDemand) return;
+                          if (!controlsPrecededMap || !tested.menuOpen || tested.localJournalLoadRequested) { Qt.quit(); return; }
                           console.info("GITW_FIRST_CONTROL_COLD_JOURNAL_PASS // frame-gate-ms=" + (Date.now() - openedAt));
                           tested.close();
-                          if (!tested.menuOpen && testJournalDemand())
+                          if (!tested.menuOpen && !tested.controlMapDemand && testJournalDemand())
                               console.info("GITW_JOURNAL_DEMAND_PASS");
                           Qt.quit();
                           return;
                       }
                       const arrows = ["gitRepositoryArrowPrevious", "gitRepositoryArrowNext"].map(
                           name => named(tested.contentItem, name));
-                      if (verifyColdCache() && !tested.menuOpen && !tested.controlMapShown && arrows.every(button =>
+                      if (verifyColdCache() && !tested.menuOpen && !tested.controlMapDemand && arrows.every(button =>
                           button && button.width === 28 && button.height === 28 &&
                           !button.keyboardNavigable && !button.activeFocusOnTab &&
                           button.hoverFillColor === Components.Colors.black &&
@@ -173,6 +181,14 @@ jobs:
                           arrows.forEach(button => button.leftClicked(null));
                           console.info("GITW_FULL_LOAD_PASS");
                           if (tested.localJournalLoadRequested) { Qt.quit(); return; }
+                          const mapLoader = named(tested.contentItem, "gitControlMapViewportLoader");
+                          tested.open();
+                          if (!mapLoader || mapLoader.active || tested.controlMapDemand) { Qt.quit(); return; }
+                          tested.close();
+                          if (mapLoader.active || tested.controlMapDemand ||
+                              tested.controlMapIntersectsViewport(100, 40, 100) ||
+                              tested.controlMapIntersectsViewport(-40, 40, 100) ||
+                              !tested.controlMapIntersectsViewport(90, 40, 100)) { Qt.quit(); return; }
                           phase = 1;
                           openedAt = Date.now();
                           tested.open();

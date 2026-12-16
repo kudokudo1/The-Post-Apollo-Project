@@ -1863,7 +1863,53 @@ Item {
                             bottomMargin: 3
                         }
 
-                        contentWidth: Math.max(width, branchStripRow.implicitWidth)
+                        contentWidth: Math.max(width, branchStripLayout.totalWidth)
+
+                        FontMetrics {
+                            id: branchStripMetrics
+                            font.family: "GohuFont 11 Nerd Font Mono"
+                            font.pixelSize: 13
+                        }
+
+                        // Calculate geometry without constructing one QML item per branch.
+                        readonly property var branchStripLayout: {
+                            const rows = branchWorkspaceService
+                                ? branchWorkspaceService.branches : [];
+                            const current = branchWorkspaceService
+                                ? branchWorkspaceService.currentBranch : "";
+                            const entries = [];
+                            let x = 0;
+                            for (let i = 0; i < rows.length; ++i) {
+                                const row = rows[i];
+                                const name = String(row.name || "");
+                                const label = (name === current ? "★ " : "") + name;
+                                const w = Math.max(112, Math.min(260,
+                                    Math.ceil(branchStripMetrics.advanceWidth(label)) + 24));
+                                entries.push({ row: row, x: x, width: w });
+                                x += w + 5;
+                            }
+                            return { entries: entries,
+                                totalWidth: entries.length ? x - 5 : 0 };
+                        }
+
+                        readonly property var visibleBranchEntries: {
+                            const entries = branchStripLayout.entries;
+                            const left = Math.max(0, contentX);
+                            const right = left + Math.max(0, width);
+                            let lo = 0;
+                            let hi = entries.length;
+                            while (lo < hi) {
+                                const mid = Math.floor((lo + hi) / 2);
+                                if (entries[mid].x + entries[mid].width <= left)
+                                    lo = mid + 1;
+                                else
+                                    hi = mid;
+                            }
+                            const visible = [];
+                            for (let i = lo; i < entries.length && entries[i].x < right; ++i)
+                                visible.push(entries[i]);
+                            return visible;
+                        }
                         contentHeight: height
                         flickableDirection: Flickable.HorizontalFlick
                         boundsBehavior: Flickable.StopAtBounds
@@ -1892,113 +1938,98 @@ Item {
                             }
                         }
 
-                        Row {
-                            id: branchStripRow
+                        Repeater {
+                            model: branchStripFlick.visibleBranchEntries
+                            Rectangle {
+                                required property var modelData
+                                readonly property var branchData: modelData.row
 
-                            height: parent.height
-                            spacing: 5
+                                height: 32
+                                x: modelData.x
+                                y: (branchStripFlick.height - height) / 2
+                                width: modelData.width
 
-                            Repeater {
-                                model:
+                                readonly property bool isSelected:
+                                    root.selectedBranch
+                                    === String(branchData.name || "")
+
+                                readonly property bool isCurrent:
                                     branchWorkspaceService
-                                    ? branchWorkspaceService.branches
-                                    : []
+                                    && String(branchData.name || "")
+                                    === branchWorkspaceService.currentBranch
 
-                                Rectangle {
-                                    required property var modelData
+                                readonly property var workspace:
+                                    branchWorkspaceService
+                                    ? branchWorkspaceService.worktreeForBranch(
+                                          String(branchData.name || "")
+                                      )
+                                    : null
 
-                                    height: 32
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(
-                                        112,
-                                        Math.min(
-                                            260,
-                                            branchName.implicitWidth + 24
-                                        )
-                                    )
+                                color:
+                                    isSelected
+                                    ? Colors.dark
+                                    : Colors.black
+                                border.width: isSelected ? 2 : 1
+                                border.color:
+                                    isCurrent
+                                    ? Colors.yellow
+                                    : workspace
+                                    ? Colors.magenta
+                                    : isSelected
+                                    ? Colors.orange
+                                    : Colors.blue
 
-                                    readonly property bool isSelected:
-                                        root.selectedBranch
-                                        === String(modelData.name || "")
+                                GohuText {
+                                    id: branchName
 
-                                    readonly property bool isCurrent:
-                                        branchWorkspaceService
-                                        && String(modelData.name || "")
-                                        === branchWorkspaceService.currentBranch
-
-                                    readonly property var workspace:
-                                        branchWorkspaceService
-                                        ? branchWorkspaceService.worktreeForBranch(
-                                              String(modelData.name || "")
-                                          )
-                                        : null
-
-                                    color:
-                                        isSelected
-                                        ? Colors.dark
-                                        : Colors.black
-                                    border.width: isSelected ? 2 : 1
-                                    border.color:
-                                        isCurrent
-                                        ? Colors.yellow
-                                        : workspace
-                                        ? Colors.magenta
-                                        : isSelected
-                                        ? Colors.orange
-                                        : Colors.blue
-
-                                    GohuText {
-                                        id: branchName
-
-                                        anchors {
-                                            left: parent.left
-                                            right: parent.right
-                                            verticalCenter: parent.verticalCenter
-                                            leftMargin: 8
-                                            rightMargin: 8
-                                        }
-
-                                        text:
-                                            (parent.isCurrent ? "★ " : "")
-                                            + String(parent.modelData.name || "")
-                                        font.pixelSize: 13
-                                        color:
-                                            parent.isCurrent
-                                            ? Colors.yellow
-                                            : parent.workspace
-                                            ? Colors.magenta
-                                            : parent.isSelected
-                                            ? Colors.orange
-                                            : Colors.cyan
-                                        elide: Text.ElideMiddle
-                                        horizontalAlignment: Text.AlignHCenter
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 8
+                                        rightMargin: 8
                                     }
 
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked:
-                                            root.selectBranch(
-                                                String(parent.modelData.name || "")
-                                            )
+                                    text:
+                                        (parent.isCurrent ? "★ " : "")
+                                        + String(parent.branchData.name || "")
+                                    font.pixelSize: 13
+                                    color:
+                                        parent.isCurrent
+                                        ? Colors.yellow
+                                        : parent.workspace
+                                        ? Colors.magenta
+                                        : parent.isSelected
+                                        ? Colors.orange
+                                        : Colors.cyan
+                                    elide: Text.ElideMiddle
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
 
-                                        onWheel: function(wheel) {
-                                            const step =
-                                                wheel.angleDelta.y > 0
-                                                ? -72
-                                                : 72;
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked:
+                                        root.selectBranch(
+                                            String(parent.branchData.name || "")
+                                        )
 
-                                            branchStripFlick.contentX =
-                                                Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        branchStripRail.maxContentX,
-                                                        branchStripFlick.contentX + step
-                                                    )
-                                                );
-                                            wheel.accepted = true;
-                                        }
+                                    onWheel: function(wheel) {
+                                        const step =
+                                            wheel.angleDelta.y > 0
+                                            ? -72
+                                            : 72;
+
+                                        branchStripFlick.contentX =
+                                            Math.max(
+                                                0,
+                                                Math.min(
+                                                    branchStripRail.maxContentX,
+                                                    branchStripFlick.contentX + step
+                                                )
+                                            );
+                                        wheel.accepted = true;
                                     }
                                 }
                             }

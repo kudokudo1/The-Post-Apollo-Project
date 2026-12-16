@@ -12,6 +12,9 @@ import "../services/hospital"
 // larger independently, as required by the dock/widget composition contract.
 PanelWindow {
     id: trashLauncher
+    property Item dockHost: null
+    readonly property alias dockButtonItem: trashButton
+    visible: !dockHost || menuOpen
 
     property bool menuOpen: false
     // Lifecycle navigation is presentation-only until owner-specific
@@ -1667,7 +1670,7 @@ PanelWindow {
     // Only the visible button and, when open, the panel take pointer input.
     mask: Region {
         Region {
-            item: trashButton
+            item: trashLauncher.dockHost ? null : trashButton
         }
 
         Region {
@@ -1680,9 +1683,11 @@ PanelWindow {
 
     Item {
         id: trashArea
+        parent: trashLauncher.dockHost ?? trashLauncher.contentItem
         width: trashLauncher.implicitWidth
         height: trashLauncher.implicitHeight
         anchors.left: parent.left
+        anchors.leftMargin: trashLauncher.dockHost ? 10 : 0
         anchors.bottom: parent.bottom
 
         DockButton {

@@ -24,9 +24,31 @@ assert "id: bottomCenterTrayWindow" in bottom
 screen_binding = "screen: shellRoot.bottomDockOutput"
 visibility_gate = "visible: shellRoot.bottomDockOutput !== null"
 assert screen_binding in bottom and visibility_gate + "\n" in bottom
-for owner in ("shelfDock", "shelfWindow"):
-    block = shell.split("id: " + owner + "\n", 1)[1].split("\n    }", 1)[0]
-    assert screen_binding in block and visibility_gate in (line.strip() for line in block.splitlines()), owner
+shelf_window = shell.split("id: shelfWindow\n", 1)[1].split("\n    }", 1)[0]
+assert screen_binding in shelf_window
+assert visibility_gate in (line.strip() for line in shelf_window.splitlines())
+assert shell.count("ShelfDock {") == 1 and "ShelfDock {" in bottom
+shelf = bottom.split("ShelfDock {", 1)[1].split("\n        }", 1)[0]
+for token in ("anchors.right: parent.right", "anchors.rightMargin: 83",
+              "anchors.bottom: parent.bottom", "anchors.bottomMargin: 10",
+              "menuOpen: shelfWindow.menuOpen", "onToggleRequested: shelfWindow.toggle()"):
+    assert token in shelf, token
+assert "screen:" not in shelf and "PanelWindow {" not in shelf
+assert "Region { item: shelfDock }" in bottom.split("mask: Region {", 1)[1]
+shelf_dock = (ROOT / "modules/ShelfDock.qml").read_text(encoding="utf-8")
+assert "DockButton {" in shelf_dock and "PanelWindow {" not in shelf_dock
+assert "width: 50" in shelf_dock and "height: 50" in shelf_dock
+for dock, offset in (("TomographDock", 73), ("ProjectorDock", 131)):
+    mount = bottom.split(dock + " {", 1)[1].split("\n        }", 1)[0]
+    assert f"x: {offset}" in mount
+    visual = (ROOT / "modules" / (dock + ".qml")).read_text(encoding="utf-8")
+    assert "PanelWindow {" not in visual and "buttonItem:" in visual
+for owner in ("trashWindow", "hyperVoiceReader", "powerDockOwner"):
+    mount = shell.split(f"id: {owner}\n", 1)[1].split("\n    }", 1)[0]
+    assert "dockHost: bottomCenterTrayWindow.contentItem" in mount
+    assert screen_binding in mount
+assert bottom.count("Region { item:") == 5
+assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom
 assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
 output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("Timer {", 1)[0].strip()
 assert "interval: 1800" in shell.split(output_expression, 1)[1].split("\n    }", 1)[0]

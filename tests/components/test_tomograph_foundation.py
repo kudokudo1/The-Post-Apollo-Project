@@ -14,14 +14,16 @@ class TomographFoundation(unittest.TestCase):
 
     def test_dock_order_and_toggle(self):
         shell = (ROOT / "shell.qml").read_text()
-        self.assertLess(shell.index("    Trash {"), shell.index("    TomographDock {"))
-        self.assertLess(shell.index("    TomographDock {"), shell.index("    ProjectorDock {"))
+        bottom = shell.split("// ===== BOTTOM-CENTER SYSTEM TRAY", 1)[1].split("// ===== BOTTOM UTILITIES", 1)[0]
+        self.assertLess(bottom.index("TomographDock {"), bottom.index("ProjectorDock {"))
+        self.assertIn("item: trashWindow.dockButtonItem", bottom)
         self.assertIn("onToggleRequested: tomographWindow.toggle()", shell)
         for name, margin in (("Tomograph", 73), ("Projector", 131)):
             dock = (ROOT / f"modules/{name}Dock.qml").read_text()
-            self.assertIn(f"left: {margin}", dock)
+            mount = bottom.split(f"{name}Dock {{", 1)[1].split("\n        }", 1)[0]
+            self.assertIn(f"x: {margin}", mount)
             self.assertIn("width: 50", dock)
-            self.assertIn("item: " + name.lower() + "Button", dock)
+            self.assertIn("item: " + name.lower() + "Dock.buttonItem", bottom)
 
     def test_no_execution_or_polling(self):
         for path in ("modules/TomographDock.qml", "widgets/TomographW.qml", "components/TomographButton.qml"):

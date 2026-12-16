@@ -1,13 +1,11 @@
-import Quickshell
 import QtQuick
 import QtQuick.Effects
-import Quickshell.Wayland
 import "../components"
 
-// TOMOGRAPH // Standalone bottom-left dock module, immediately beside Trash.
+// TOMOGRAPH // Shared bottom-left dock artwork, immediately beside Trash.
 // The button follows ordinary dock open/close behavior. The window owns
 // its panel frame and close controls; service inventory is deferred.
-PanelWindow {
+Item {
     id: tomographDock
     objectName: "tomographDock"
     property bool menuOpen: false
@@ -15,31 +13,9 @@ PanelWindow {
     readonly property color tomographBorderColor: tomographButton.idleBorderColor
     signal toggleRequested()
 
-    anchors {
-        top: false
-        bottom: true
-        left: true
-        right: false
-    }
-
-    // Trash's visible 50x50 face occupies screen x=25..75 and ends 20px
-    // above the bottom. Tomograph begins at x=83: an 8px dock-family gap.
-    margins {
-        top: 0
-        bottom: 10
-        left: 73
-        right: 0
-    }
-    implicitWidth: 70
-    implicitHeight: 70
-    color: "transparent"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    focusable: false
-
-    // No dead window rectangle or panel input over Trash / other widgets.
-    mask: Region {
-        item: tomographButton
-    }
+    width: 70
+    height: 70
+    readonly property alias buttonItem: tomographButton
 
     TomographButton {
         id: tomographButton

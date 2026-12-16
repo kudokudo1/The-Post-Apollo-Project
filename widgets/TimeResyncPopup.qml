@@ -7,6 +7,7 @@ import "../components"
 // reference checks. Merely opening this menu never changes Linux time.
 WindowPanelFrame {
     id: popup
+    property bool textHashGlowActive: false
 
     signal closeRequested()
 
@@ -38,7 +39,8 @@ WindowPanelFrame {
             height: 24
             spacing: 6
 
-            GohuText {
+            TimeHashText {
+                glowActive: popup.textHashGlowActive
                 width: Math.max(0, parent.width - closePopup.width - parent.spacing)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -55,7 +57,8 @@ WindowPanelFrame {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: popup.textHashGlowActive
             width: parent.width
             height: 30
             font.pixelSize: 9
@@ -125,7 +128,8 @@ WindowPanelFrame {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: popup.textHashGlowActive
             width: parent.width
             height: 37
             font.pixelSize: 10
@@ -135,7 +139,8 @@ WindowPanelFrame {
             text: "RESULT // " + TimeSettings.resyncMessage
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: popup.textHashGlowActive
             width: parent.width
             height: 27
             font.pixelSize: 9
@@ -145,7 +150,8 @@ WindowPanelFrame {
             text: "DIAG // " + TimeSettings.diagnosticMessage
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: popup.textHashGlowActive
             width: parent.width
             height: 25
             font.pixelSize: 9
@@ -157,7 +163,8 @@ WindowPanelFrame {
                      ? " // ERROR " + TimeSettings.resyncErrorCode : "")
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: popup.textHashGlowActive
             width: parent.width
             height: 43
             font.pixelSize: 9

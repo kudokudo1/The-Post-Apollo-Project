@@ -39,20 +39,30 @@ Window {
         }
     }
 
+    function sampledGlow(button) {
+        // Find the actual glow plane, not the position of a sibling. Molded
+        // key and interior glow children can change the component's order.
+        for (const child of button.contentItem.parent.children) {
+            if (child.objectName === "buttonSampledArtworkGlow")
+                return child;
+        }
+        return null;
+    }
+
     readonly property var downGlyph: downButton.contentItem.children[0]
-    readonly property var downEffect: downButton.contentItem.parent.children[1]
+    readonly property var downEffect: sampledGlow(downButton)
     readonly property var upGlyph: upButton.contentItem.children[0]
-    readonly property var upEffect: upButton.contentItem.parent.children[1]
+    readonly property var upEffect: sampledGlow(upButton)
 
     readonly property bool downAligned:
-        downEffect.labelIsLocalSource && downEffect.sourceAttached
+        !!downEffect && downEffect.labelIsLocalSource && downEffect.sourceAttached
         && Math.abs(downEffect.x - (downButton.contentItem.x + downGlyph.x)) < 0.1
         && Math.abs(downEffect.y - (downButton.contentItem.y + downGlyph.y)) < 0.1
         && Math.abs(downEffect.width - downGlyph.width) < 0.1
         && Math.abs(downEffect.height - downGlyph.height) < 0.1
 
     readonly property bool upAligned:
-        upEffect.labelIsLocalSource && upEffect.sourceAttached
+        !!upEffect && upEffect.labelIsLocalSource && upEffect.sourceAttached
         && Math.abs(upEffect.x - (upButton.contentItem.x + upGlyph.x)) < 0.1
         && Math.abs(upEffect.y - (upButton.contentItem.y + upGlyph.y)) < 0.1
         && Math.abs(upEffect.width - upGlyph.width) < 0.1

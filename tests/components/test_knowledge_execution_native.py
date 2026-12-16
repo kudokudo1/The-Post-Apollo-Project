@@ -45,6 +45,8 @@ ShellRoot {
         function onCompleted(client, requestId, receipt) {
             if (!host.check(requestId===host.token && !host.service.busy && !host.service.workerPresent && host.service.parameters===null && host.service.launchArgs.length===0,"settled and unloaded "+host.stage)) return
             if (!host.check(Reports.OwnerReports.knowledgeOutcome===receipt.status,"scalar report "+host.stage)) return
+            const account=Reports.OwnerReports.readKnowledgeAccounting()
+            if (!host.check(account && account.admitted===host.stage && account.settled===host.stage && account.launchAttempts===host.service.launches,"accounting report "+host.stage)) return
             const data=receipt.data
             switch(host.stage) {
             case 1:
@@ -128,6 +130,7 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
     shutil.copytree(ROOT/"services/knowledge", source)
     (base/"services/tomograph").mkdir()
     shutil.copyfile(ROOT/"services/tomograph/OwnerReports.qml",base/"services/tomograph/OwnerReports.qml")
+    shutil.copyfile(ROOT/"services/tomograph/KnowledgeAccountingView.js",base/"services/tomograph/KnowledgeAccountingView.js")
     (base/"services/tomograph/qmldir").write_text("module qs.services.tomograph\nsingleton OwnerReports 1.0 OwnerReports.qml\n")
     env = os.environ.copy()
     for key in ("HOME","XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_STATE_HOME","XDG_DATA_HOME","XDG_RUNTIME_DIR"):
@@ -174,6 +177,8 @@ with tempfile.TemporaryDirectory(prefix="knowledge-native-") as temp:
                 if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP settled and unloaded {i}") for line in markers)]
     missing += [f"scalar report {i}" for i in range(1,12)
                 if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP scalar report {i}") for line in markers)]
+    missing += [f"accounting report {i}" for i in range(1,12)
+                if not any(line.rstrip().endswith(f"KNOWLEDGE_NATIVE_STEP accounting report {i}") for line in markers)]
     if missing:
         print("Missing witness steps:", missing, flush=True)
     if result.returncode or missing or "KNOWLEDGE_NATIVE_PASS" not in result.stdout or "KNOWLEDGE_NATIVE_FAIL" in result.stdout:

@@ -52,6 +52,7 @@ PanelWindow {
         onTriggered: cpuPlusWindow.internetStatusClockMs=Date.now()
     }
     property var appControlWindow
+    property var dockClockAngles: null
     required property var systemTelemetry
     property var hardwareNameplates: null
     required property var fanControl
@@ -2439,11 +2440,26 @@ PanelWindow {
                                     }
                                 }
 
+                                Loader {
+                                    id: timeClockIcon
+                                    objectName: "cpuPlusSettingsTimeClock"
+                                    active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
+                                        && String(subModeButton.modelData.key) === "TIME"
+                                        && !!cpuPlusWindow.dockClockAngles
+                                    visible: active
+                                    anchors.centerIn: parent
+                                    width: Math.max(0, Math.min(32, parent.width, subModeButton.width - 4))
+                                    height: width
+                                    sourceComponent: DockAnalogClockFace {
+                                        angles: cpuPlusWindow.dockClockAngles
+                                    }
+                                }
+
                                 CpuPlusSettingsCategoryIcon {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, subModeButton.width)
                                     height: subModeButton.height
-                                    visible: cpuPlusWindow.selectedModeIndex === 6
+                                    visible: cpuPlusWindow.selectedModeIndex === 6 && !timeClockIcon.active
                                     category: String(subModeButton.modelData.key)
                                     ink: subModeButton.isPressed ? Colors.black
                                          : subModeButton.isSelected ? Colors.magenta

@@ -3191,7 +3191,8 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: parent.width - 6
                     spacing: 1
-                    GohuText {
+                    TimeHashText {
+                        glowActive: timew.menuOpen
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: 10
@@ -3202,7 +3203,8 @@ PanelWindow {
                         text: TimeSettings.clockAccuracyLabel(
                                   localClock.date.getTime())
                     }
-                    GohuText {
+                    TimeHashText {
+                        glowActive: timew.menuOpen
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: 9
@@ -3300,7 +3302,8 @@ PanelWindow {
                         return Math.max(0, height - reserved);
                     }
 
-                    GohuText {
+                    TimeHashText {
+                        glowActive: timew.menuOpen
                         id: pageTitle
                         text: timew.selectedName + " // TIMEW"
                         color: timew.semanticColor
@@ -3396,7 +3399,8 @@ PanelWindow {
                                     height: 34
                                     spacing: 8
 
-                                    GohuText {
+                                    TimeHashText {
+                                        glowActive: timew.menuOpen
                                         width: Math.max(0, parent.width
                                                         - hourFormatButton.width
                                                         - parent.spacing)
@@ -3421,7 +3425,8 @@ PanelWindow {
                                     }
                                 }
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     text: timew.displayLocalTimeSnapshot.dateLabel
                                     elide: Text.ElideRight
@@ -3429,7 +3434,8 @@ PanelWindow {
                                     font.pixelSize: 18
                                 }
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     textFormat: Text.StyledText
                                     text: timew.clockReadoutMarkup(timew.displayLocalTimeSnapshot.utcOffsetLabel)
@@ -3437,7 +3443,8 @@ PanelWindow {
                                     font.pixelSize: 11
                                 }
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: timew.displayLocalTimeSnapshot.state === "ready"
                                           ? TimeSettings.displayOffsetMs === 0
                                             ? "LOCAL CLOCK // SYSTEM TIME"
@@ -3456,7 +3463,8 @@ PanelWindow {
                             opacity: 0.5
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             text: "WORLD // CURRENT TIME"
                             color: timew.semanticColor
                             font.pixelSize: 14
@@ -3557,7 +3565,8 @@ PanelWindow {
                                 border.width: 1
                                 border.color: Colors.white
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     id: worldSearchCount
                                     x: 8
                                     y: 4
@@ -3632,7 +3641,8 @@ PanelWindow {
                                              && scrollable
                                 }
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     visible: timew.worldSearchMatches.length === 0
                                     anchors.centerIn: parent
                                     width: parent.width - 12
@@ -3702,7 +3712,8 @@ PanelWindow {
                             height: 30
                             spacing: 5
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 id: favoriteCount
                                 width: 66
                                 height: parent.height
@@ -3800,7 +3811,8 @@ PanelWindow {
                                     }
                                 }
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     visible: TimeSettings.worldFavoriteZones.length === 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "STAR A ZONE TO SAVE"
@@ -3838,7 +3850,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: TimeSettings.worldFavoriteState === "error"
                                      || TimeSettings.worldFavoriteState === "unsupported"
@@ -3849,7 +3862,8 @@ PanelWindow {
                             color: Colors.orange
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             textFormat: Text.StyledText
                             text: timew.clockReadoutMarkup(timew.worldTimeSnapshot.readout)
@@ -3857,7 +3871,8 @@ PanelWindow {
                             font.pixelSize: 22
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             textFormat: Text.StyledText
                             text: timew.clockReadoutMarkup(
@@ -3870,7 +3885,8 @@ PanelWindow {
                             font.pixelSize: 11
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.worldClockReady
                                   ? "DATE // " + timew.worldTimeSnapshot.localDate
@@ -3925,7 +3941,8 @@ PanelWindow {
                         width: parent.width
                         spacing: 12
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "TIME ZONE // DATE + TIME CONVERTER"
                             color: Colors.white
@@ -3939,7 +3956,8 @@ PanelWindow {
                             spacing: 6
                             z: 40
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: 45
                                 height: parent.height
                                 verticalAlignment: Text.AlignVCenter
@@ -3958,6 +3976,7 @@ PanelWindow {
                             }
 
                             TimeZonePicker {
+                                textHashGlowActive: timew.menuOpen
                                 id: converterSourcePicker
                                 width: Math.max(0, converterSourceRow.width
                                                 - 45 - 67
@@ -3984,7 +4003,8 @@ PanelWindow {
                             spacing: 6
                             z: 30
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: 45
                                 height: parent.height
                                 verticalAlignment: Text.AlignVCenter
@@ -4003,6 +4023,7 @@ PanelWindow {
                             }
 
                             TimeZonePicker {
+                                textHashGlowActive: timew.menuOpen
                                 id: converterTargetPicker
                                 width: Math.max(0, converterTargetRow.width
                                                 - 45 - 67
@@ -4131,7 +4152,8 @@ PanelWindow {
                             height: 44
                             spacing: 5
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 id: converterStatusLabel
                                 width: Math.max(0, parent.width
                                                 - converterOutputFormatButton.width
@@ -4178,14 +4200,16 @@ PanelWindow {
                             Column {
                                 width: converterPane.width
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     font.pixelSize: 11
                                     color: Colors.white
                                     text: "RESULT " + (index + 1)
                                           + " // " + (index === 0 ? "EARLIER" : "LATER")
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     text: ConverterFormat.formatResult(
                                               modelData.destination,
@@ -4194,7 +4218,8 @@ PanelWindow {
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     text: "SOURCE // "
                                           + ConverterFormat.formatResult(
@@ -4207,7 +4232,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             wrapMode: Text.Wrap
                             text: "FROM and TO support independent country/zone search. "
@@ -4228,7 +4254,8 @@ PanelWindow {
                         width: parent.width
                         spacing: 10
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             text: timew.mathView === "elapsed"
                                   ? "ELAPSED TIME // ADD OR SUBTRACT"
                                   : "ELAPSED TIME // BETWEEN MOMENTS"
@@ -4242,7 +4269,8 @@ PanelWindow {
                             height: 34
                             spacing: 6
                             z: 40
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: 50
                                 height: parent.height
                                 verticalAlignment: Text.AlignVCenter
@@ -4259,6 +4287,7 @@ PanelWindow {
                                 onLeftClicked: timew.cycleConverterZone("source")
                             }
                             TimeZonePicker {
+                                textHashGlowActive: timew.menuOpen
                                 id: mathZonePicker
                                 width: Math.max(0, mathZoneRow.width
                                                 - 50 - 67
@@ -4392,7 +4421,8 @@ PanelWindow {
                             spacing: 9
                             z: timew.activeConverterDropdown === "difference" ? 30 : 0
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 text: "END // DATE + TIME"
                                 color: Colors.white
                                 font.pixelSize: 12
@@ -4405,7 +4435,8 @@ PanelWindow {
                                 spacing: 6
                                 z: 30
 
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: 50
                                     height: parent.height
                                     verticalAlignment: Text.AlignVCenter
@@ -4422,6 +4453,7 @@ PanelWindow {
                                     onLeftClicked: timew.cycleDifferenceEndZone()
                                 }
                                 TimeZonePicker {
+                                    textHashGlowActive: timew.menuOpen
                                     id: differenceEndPicker
                                     width: Math.max(0, differenceEndZoneRow.width
                                                     - 50 - 67
@@ -4542,7 +4574,8 @@ PanelWindow {
                                 width: parent.width
                                 height: 40
                                 spacing: 6
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width - differenceOutputFormatButton.width
                                            - differenceResultHeader.spacing
                                     height: parent.height
@@ -4605,7 +4638,8 @@ PanelWindow {
                                         Column {
                                             width: differenceResultsColumn.width
                                             spacing: 3
-                                            GohuText {
+                                            TimeHashText {
+                                                glowActive: timew.menuOpen
                                                 width: parent.width
                                                 text: "PAIR " + (index + 1) + " // "
                                                       + modelData.sign
@@ -4615,7 +4649,8 @@ PanelWindow {
                                                 color: timew.converterOutputFormatColor
                                                 font.pixelSize: 13
                                             }
-                                            GohuText {
+                                            TimeHashText {
+                                                glowActive: timew.menuOpen
                                                 width: parent.width
                                                 text: "START // " + ConverterFormat.formatResult(
                                                           modelData.start,
@@ -4624,7 +4659,8 @@ PanelWindow {
                                                 color: Colors.orange
                                                 font.pixelSize: 11
                                             }
-                                            GohuText {
+                                            TimeHashText {
+                                                glowActive: timew.menuOpen
                                                 width: parent.width
                                                 text: "END // " + ConverterFormat.formatResult(
                                                           modelData.end,
@@ -4653,7 +4689,8 @@ PanelWindow {
                             }
                             }
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "ELAPSED DURATION // ZONES AND DST AWARE"
                                 color: Colors.white
@@ -4671,7 +4708,8 @@ PanelWindow {
                             Column {
                                 width: (mathDurationRow.width - mathDurationRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "DAYS"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -4698,7 +4736,8 @@ PanelWindow {
                             Column {
                                 width: (mathDurationRow.width - mathDurationRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "HOURS"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -4725,7 +4764,8 @@ PanelWindow {
                             Column {
                                 width: (mathDurationRow.width - mathDurationRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "MINUTES"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -4790,7 +4830,8 @@ PanelWindow {
                             width: parent.width
                             height: 42
                             spacing: 6
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width - mathResultFormatButton.width
                                        - mathResultHeader.spacing
                                 height: parent.height
@@ -4829,13 +4870,15 @@ PanelWindow {
                             Column {
                                 width: mathPane.width
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "RESULT " + (index + 1)
                                           + (index === 0 ? " // EARLIER" : " // LATER")
                                     color: Colors.white
                                     font.pixelSize: 11
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     text: ConverterFormat.formatResult(
                                               modelData.result,
@@ -4844,7 +4887,8 @@ PanelWindow {
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width
                                     text: "SOURCE // " + ConverterFormat.formatResult(
                                               modelData.source,
@@ -4856,7 +4900,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.mathView === "elapsed"
                             text: "ELAPSED // 1 DAY = 24 HOURS. "
@@ -4928,6 +4973,7 @@ PanelWindow {
                     }
 
                     AlarmManagerPane {
+                        textHashGlowActive: timew.menuOpen
                         id: alarmPlaceholderPane
                         visible: timew.selectedMode === "tools"
                                  && timew.toolsView === "alarm"
@@ -4946,13 +4992,15 @@ PanelWindow {
                         width: parent.width
                         spacing: 12
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             text: "STOPWATCH // ELAPSED TIME"
                             color: timew.semanticColor
                             font.pixelSize: 14
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: StopwatchPolicy.format(timew.stopwatchDisplayMs)
                             color: timew.stopwatchRunning ? Colors.orange
@@ -4965,7 +5013,8 @@ PanelWindow {
                         Row {
                             width: parent.width
                             height: 22
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 text: timew.stopwatchRunning ? "STATUS // RUNNING"
@@ -5031,13 +5080,15 @@ PanelWindow {
                         Row {
                             width: parent.width
                             height: 25
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width * 0.55
                                 text: "LAPS // " + timew.stopwatchLapSequence
                                 color: Colors.white
                                 font.pixelSize: 12
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width * 0.45
                                 horizontalAlignment: Text.AlignRight
                                 text: "SHOWN // " + timew.stopwatchLaps.length
@@ -5078,7 +5129,8 @@ PanelWindow {
                                         anchors.fill: parent
                                         anchors.margins: 5
                                         spacing: 5
-                                        GohuText {
+                                        TimeHashText {
+                                            glowActive: timew.menuOpen
                                             width: 60
                                             height: parent.height
                                             verticalAlignment: Text.AlignVCenter
@@ -5086,7 +5138,8 @@ PanelWindow {
                                             color: Colors.white
                                             font.pixelSize: 11
                                         }
-                                        GohuText {
+                                        TimeHashText {
+                                            glowActive: timew.menuOpen
                                             width: (parent.width - 70) * 0.48
                                             height: parent.height
                                             verticalAlignment: Text.AlignVCenter
@@ -5095,7 +5148,8 @@ PanelWindow {
                                             font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
-                                        GohuText {
+                                        TimeHashText {
+                                            glowActive: timew.menuOpen
                                             width: (parent.width - 70) * 0.52
                                             height: parent.height
                                             verticalAlignment: Text.AlignVCenter
@@ -5126,7 +5180,8 @@ PanelWindow {
                                 visible: scrollable
                             }
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 visible: timew.stopwatchLaps.length === 0
                                 anchors.centerIn: parent
                                 width: parent.width
@@ -5138,7 +5193,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             wrapMode: Text.Wrap
                             text: "MONOTONIC // CONTINUES WHILE WINDOW IS CLOSED"
@@ -5156,7 +5212,8 @@ PanelWindow {
                         width: parent.width
                         spacing: 9
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             text: "COUNTDOWN // NAMED TIMERS"
                             color: timew.semanticColor
                             font.pixelSize: 14
@@ -5167,7 +5224,8 @@ PanelWindow {
                             width: parent.width
                             height: 30
                             spacing: 8
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width - newCountdownButton.width
                                        - countdownListHeader.spacing
                                 height: parent.height
@@ -5276,7 +5334,8 @@ PanelWindow {
                             onTextEdited: timew.editCountdown("name", text)
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             height: 38
                             verticalAlignment: Text.AlignVCenter
@@ -5293,7 +5352,8 @@ PanelWindow {
                             font.pixelSize: 26
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.selectedCountdown.error !== ""
                                   ? "TIMER // " + timew.selectedCountdown.error
@@ -5316,7 +5376,8 @@ PanelWindow {
                                 width: (countdownInputRow.width
                                         - countdownInputRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "HOURS"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -5353,7 +5414,8 @@ PanelWindow {
                                 width: (countdownInputRow.width
                                         - countdownInputRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "MINUTES"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -5390,7 +5452,8 @@ PanelWindow {
                                 width: (countdownInputRow.width
                                         - countdownInputRow.spacing * 2) / 3
                                 spacing: 4
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     text: "SECONDS"
                                     color: Colors.cyan
                                     font.pixelSize: 11
@@ -5479,7 +5542,8 @@ PanelWindow {
                             opacity: 0.55
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MAX 8 TIMERS // MONOTONIC // SESSION ONLY"
                             color: Colors.white
@@ -5487,7 +5551,8 @@ PanelWindow {
                             wrapMode: Text.Wrap
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "NO AUDIO OR DESKTOP NOTIFICATION // INITIAL SLICE"
                             color: Colors.orange
@@ -5518,14 +5583,16 @@ PanelWindow {
                                 width: machineCaptureScroll.width
                                 spacing: 9
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MACHINE // SAVE DESKTOP"
                             color: Colors.white
                             font.pixelSize: 14
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "LOCAL CLOCK // " + timew.clockReadoutText
                             color: Colors.cyan
@@ -5586,7 +5653,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MARK // NAME A DESKTOP CHECKPOINT"
                             color: Colors.magenta
@@ -5639,7 +5707,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineRequestPersistentMark()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machinePersistentMarkStatus
                             color: timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
@@ -5647,7 +5716,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MARK SAVES GEOMETRY IN STORED // BRAVE TABS + EXACT RESTORE NOT YET VERIFIED"
                             color: Colors.orange
@@ -5655,7 +5725,8 @@ PanelWindow {
                             wrapMode: Text.Wrap
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineSaveBridgeStatus
                             color: timew.machineSaveBridgeStatus.startsWith("SAVED")
@@ -5663,7 +5734,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "GEOMETRY SAVE // BROWSER TABS + EXACT RESTORE STILL IN DEVELOPMENT"
                             color: Colors.orange
@@ -5672,6 +5744,7 @@ PanelWindow {
                         }
 
                         MachineSaveRecoveryPanel {
+                            textHashGlowActive: timew.menuOpen
                             width: parent.width
                             contextActive: timew.menuOpen && timew.selectedMode === "machine"
                                            && !timew.machineStoredViewOpen
@@ -5683,7 +5756,8 @@ PanelWindow {
                         // Manually copy the browser-side signature here if desired.
                         // This is a visual hint only, never a Sway window match,
                         // a stored tab list, or a prerequisite to SAVE/RESTORE.
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "BRAVE // TAB COUNT PREVIEW"
                             color: Colors.cyan
@@ -5717,13 +5791,15 @@ PanelWindow {
                             onTextEdited: timew.machineBraveTabDraft = text
                         }
                         MachineBraveTabPattern {
+                            textHashGlowActive: timew.menuOpen
                             width: parent.width
                             counts: timew.machineBraveTabCountsPreview || []
                             labelColor: Colors.cyan
                             separatorColor: Colors.white
                             numberColor: Colors.orange
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineBraveTabCountsPreview === null
                                   ? "INVALID COUNTS // USE 2 // 5 // 6"
@@ -5771,13 +5847,15 @@ PanelWindow {
                             width: parent.width
                             spacing: 8
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "CUSTOM SAVE // THIS DESKTOP CAPTURE"
                                 color: Colors.magenta
                                 font.pixelSize: 11
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "CHOOSE ITEMS // ORIGINAL WINDOW POSITIONS RETAINED"
                                 color: Colors.cyan
@@ -5797,7 +5875,8 @@ PanelWindow {
                                     available: !timew.machineSaveBridgeBusy
                                     onLeftClicked: timew.machineRequestCustomInspect()
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width - 131
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: !timew.machineCustomReview ? "NO CURRENT CAPTURE"
@@ -5844,7 +5923,8 @@ PanelWindow {
                                     available: timew.machineCustomItems.length > 1
                                     onLeftClicked: timew.machineStepCustomInspect(-1)
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: Math.max(0, parent.width - 96)
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: timew.machineCustomItems.length
@@ -5864,7 +5944,8 @@ PanelWindow {
                                     onLeftClicked: timew.machineStepCustomInspect(1)
                                 }
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 visible: !!timew.machineCustomReview
                                 width: parent.width
                                 text: !timew.machineCustomItem ? "NO ITEMS"
@@ -5905,7 +5986,8 @@ PanelWindow {
                                     available: !!timew.machineCustomItem
                                     onLeftClicked: timew.machineToggleCustomItem()
                                 }
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width - 152
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "INCLUDED // "
@@ -5921,7 +6003,8 @@ PanelWindow {
                                 width: parent.width
                                 height: 28
                                 spacing: 6
-                                GohuText {
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
                                     width: parent.width - 100
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: timew.machineCustomValidation.status === "ready"
@@ -5955,7 +6038,8 @@ PanelWindow {
                                            && timew.machineCustomValidation.status === "ready"
                                 onLeftClicked: timew.machineRequestCustomSave()
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "WINDOW TITLES + TABS ARE NOT YET CAPTURED // "
                                       + "INDIVIDUAL WINDOWS IDENTIFIED BY MONITOR + GEOMETRY"
@@ -5974,21 +6058,24 @@ PanelWindow {
                             width: parent.width
                             spacing: 9
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "ADVANCED // LEGACY CAPTURE AND TIMELINE"
                             color: Colors.magenta
                             font.pixelSize: 11
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "WINDOW INSTANCE // ELAPSED"
                             color: Colors.cyan
                             font.pixelSize: 11
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineInstanceAge
                             color: Colors.orange
@@ -5996,7 +6083,8 @@ PanelWindow {
                             horizontalAlignment: Text.AlignHCenter
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "LOCAL // " + timew.clockReadoutText
                             color: Colors.white
@@ -6016,7 +6104,8 @@ PanelWindow {
                             width: parent.width
                             height: 24
                             spacing: 8
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: (parent.width - machineActivityRow.spacing) / 2
                                 text: "STOPWATCH // "
                                       + (timew.stopwatchRunning ? "RUNNING"
@@ -6025,7 +6114,8 @@ PanelWindow {
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: (parent.width - machineActivityRow.spacing) / 2
                                 text: "TIMERS // " + timew.countdownRunningCount
                                       + " ACTIVE"
@@ -6057,7 +6147,8 @@ PanelWindow {
                                 available: !timew.machineCaptureBusy
                                 onLeftClicked: timew.requestMachineCapturePreview()
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width - 158
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineCaptureStatus
@@ -6067,7 +6158,8 @@ PanelWindow {
                             }
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineCapturePreview
                                   ? ("OUTPUTS // " + timew.machineCapturePreview.outputs.length
@@ -6115,7 +6207,8 @@ PanelWindow {
                                 available: timew.machineInspectItems.length > 1
                                 onLeftClicked: timew.stepMachineInspect(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 96)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineInspectItems.length
@@ -6136,7 +6229,8 @@ PanelWindow {
                                 onLeftClicked: timew.stepMachineInspect(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineCapturePreview !== null
                             text: !timew.machineInspectItem
@@ -6173,7 +6267,8 @@ PanelWindow {
                                 available: timew.machineInspectItem !== null
                                 onLeftClicked: timew.toggleMachineItemSelection()
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width - 149
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "INCLUDED // "
@@ -6189,7 +6284,8 @@ PanelWindow {
                             height: 27
                             spacing: 6
                             visible: timew.machineCapturePreview !== null
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 96)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineSelectionValidation.status === "ready"
@@ -6237,7 +6333,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineShowSavedCheckpoints()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineStoreStatus
                             color: Colors.orange
@@ -6245,7 +6342,8 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "LEGACY MARKERS // MEMORY ONLY // NOT RESTORABLE"
                             color: Colors.white
@@ -6305,7 +6403,8 @@ PanelWindow {
                         Row {
                             width: parent.width
                             height: 22
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "MARKERS // " + timew.machineMarkers.length
                                       + " / " + MachineTimelinePolicy.MAX_MARKERS
@@ -6351,14 +6450,16 @@ PanelWindow {
                                                     - removeMachineMarkerButton.width
                                                     - parent.spacing)
                                             spacing: 4
-                                            GohuText {
+                                            TimeHashText {
+                                                glowActive: timew.menuOpen
                                                 width: parent.width
                                                 text: "#" + modelData.id + " // " + modelData.label
                                                 color: Colors.white
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                             }
-                                            GohuText {
+                                            TimeHashText {
+                                                glowActive: timew.menuOpen
                                                 width: parent.width
                                                 text: modelData.utc
                                                 color: Colors.orange
@@ -6397,7 +6498,8 @@ PanelWindow {
                                 visible: scrollable
                             }
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 visible: timew.machineMarkers.length === 0
                                 anchors.centerIn: parent
                                 text: "NO MARKERS // NAME A MOMENT"
@@ -6414,13 +6516,15 @@ PanelWindow {
                             opacity: 0.55
                         }
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "NO SCREENSHOTS OR AUTOMATIC RESTORATION"
                             color: Colors.orange
                             font.pixelSize: 11
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MARKERS ARE TIMESTAMPS ONLY // LOST ON RESTART"
                             color: Colors.white
@@ -6471,7 +6575,8 @@ PanelWindow {
                                 width: machineStoredScroll.width
                                 spacing: 14
 
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "MACHINE // STORED CHECKPOINTS"
                             color: timew.semanticColor
@@ -6524,7 +6629,8 @@ PanelWindow {
                                            && !timew.machineStoreBusy
                                 onLeftClicked: timew.machineStepSavedCheckpoint(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 106)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineSavedCheckpoints.length
@@ -6548,14 +6654,16 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepSavedCheckpoint(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineNotesNameForItem(timew.machineSavedItem)
                             color: Colors.orange
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineSavedItem
                                   ? "SAVED // " + timew.machineSavedItem.saved_at_utc
@@ -6564,7 +6672,8 @@ PanelWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineSavedItem
                                   ? "OUTPUTS " + timew.machineSavedItem.counts.outputs
@@ -6600,14 +6709,16 @@ PanelWindow {
                             width: parent.width
                             spacing: 7
 
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "CHECKPOINT NOTES // OPTIONAL PERSONAL METADATA"
                                 color: Colors.magenta
                                 font.pixelSize: 10
                                 wrapMode: Text.Wrap
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: timew.machineNotesStatus
                                 color: timew.machineNotesStatus.startsWith("NOTES SAVED")
@@ -6615,7 +6726,8 @@ PanelWindow {
                                 font.pixelSize: 10
                                 wrapMode: Text.Wrap
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 visible: !!timew.machineNotesLoaded
                                 width: parent.width
                                 text: timew.machineNotesLoaded
@@ -6676,7 +6788,8 @@ PanelWindow {
                                 }
                                 onTextChanged: timew.machineNotesDraftText = text
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 visible: !!timew.machineNotesLoaded
                                 width: parent.width
                                 text: timew.machineNotesDraftText.length + " / 1024 // "
@@ -6713,7 +6826,8 @@ PanelWindow {
                                     onLeftClicked: timew.machineNotesDiscard()
                                 }
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 text: "ONLY NAME + NOTE CHANGE // ORIGINAL CAPTURE AND GEOMETRY STAY UNTOUCHED"
                                 color: Colors.orange
@@ -6742,7 +6856,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineVerifySelectedGeometry()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineGeometryVerifyStatus
                             color: timew.machineGeometryVerifyStatus.startsWith("GEOMETRY VERIFIED")
@@ -6750,7 +6865,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "VERIFY CHECKS SAVED DATA ONLY // EXACT RESTORE + BRAVE TABS UNFINISHED"
                             color: Colors.orange
@@ -6778,7 +6894,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineRequestV2Review()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineV2ReviewStatus
                             textFormat: Text.PlainText
@@ -6786,7 +6903,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "OBSERVATION IS NOT RESTORE AUTHORIZATION // BRAVE TABS NOT RESTORED"
                             color: Colors.orange
@@ -6810,7 +6928,8 @@ PanelWindow {
                                 available: !timew.machineV2ReviewBusy
                                 onLeftClicked: timew.machineStepV2ReviewItem(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 108)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineV2ReviewResult
@@ -6830,7 +6949,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepV2ReviewItem(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineV2ReviewItem
                             text: timew.machineV2ReviewItem
@@ -6869,7 +6989,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineRequestM5Preview()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineM5PreviewStatus
                             textFormat: Text.PlainText
@@ -6877,7 +6998,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "LOCAL DATA ONLY // NOT A NATIVE RECEIPT"
                             textFormat: Text.PlainText
@@ -6901,7 +7023,8 @@ PanelWindow {
                                 available: !timew.machineM5PreviewBusy
                                 onLeftClicked: timew.machineStepM5PreviewItem(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 108)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineM5PreviewResult
@@ -6921,7 +7044,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepM5PreviewItem(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineM5PreviewItem
                             text: timew.machineM5PreviewItem
@@ -6958,7 +7082,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineRestoreSelectedCheckpoint()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineAutoRestoreStatus
                             color: timew.machineAutoRestoreResult
@@ -6967,7 +7092,8 @@ PanelWindow {
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineAutoRestoreResult
                                      && timew.machineAutoRestoreResult.counts.skipped
@@ -7001,7 +7127,8 @@ PanelWindow {
                             width: parent.width
                             spacing: 14
                             visible: timew.machineAdvancedOpen
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: parent.width
                                 visible: !!timew.machineAutoRestoreResult
                                 text: "RESTORE RESULTS // EACH SAVED APP"
@@ -7053,14 +7180,16 @@ PanelWindow {
                                 onLeftClicked: timew.machineResolveLiveWindows()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineStoreStatus
                             color: Colors.orange
                             font.pixelSize: 11
                             elide: Text.ElideRight
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: timew.machineOpenedCheckpoint
                                   ? "OPENED // "
@@ -7075,7 +7204,8 @@ PanelWindow {
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineWindowResolution !== null
                             text: timew.machineWindowResolution
@@ -7103,7 +7233,8 @@ PanelWindow {
                                            && timew.machineWindowResolution.candidates.length > 1
                                 onLeftClicked: timew.machineStepResolverItem(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 84)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineResolverItem
@@ -7155,7 +7286,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineCheckInterruptedMoves()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineMoveReviewResult !== null
                                      || timew.machineMoveReviewBusy
@@ -7165,7 +7297,8 @@ PanelWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineMoveReviewResult
                                      && timew.machineMoveReviewResult.kind
@@ -7180,7 +7313,8 @@ PanelWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineReviewReadyForConfirmation
                             text: "TYPE EXACT PHRASE // VALIDATE OR RESTORE: "
@@ -7244,7 +7378,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineConfirmPreviewOnly()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineReviewReadyForConfirmation
                                      && timew.machineConfirmationStatus !== "NOT CONFIRMED"
@@ -7277,7 +7412,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineRestoreOneWindow()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineApplyBusy
                                      || timew.machineApplyStatus !== "NOT APPLIED"
@@ -7305,7 +7441,8 @@ PanelWindow {
                                            && timew.machineMoveReviewResult.items.length > 1
                                 onLeftClicked: timew.machineStepPendingMove(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 88)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineMovePendingItem
@@ -7330,7 +7467,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepPendingMove(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineMovePendingItem
                             text: "PENDING // NO AUTOMATIC RETRY OR UNDO"
@@ -7373,7 +7511,8 @@ PanelWindow {
                                 onLeftClicked: timew.machinePreviewRestorePlan()
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: timew.machineLayoutComparison !== null
                             text: !timew.machineLayoutComparison
@@ -7411,7 +7550,8 @@ PanelWindow {
                                            && timew.machineLayoutComparison.differences.length > 1
                                 onLeftClicked: timew.machineStepLayoutDifference(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 98)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineLayoutDifference
@@ -7433,7 +7573,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepLayoutDifference(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineLayoutComparison
                                      && timew.machineLayoutComparison.truncated === true
@@ -7441,7 +7582,8 @@ PanelWindow {
                             color: Colors.orange
                             font.pixelSize: 10
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineRestorePlan
                             text: !timew.machineRestorePlan ? ""
@@ -7472,7 +7614,8 @@ PanelWindow {
                                            && timew.machineRestorePlan.items.length > 1
                                 onLeftClicked: timew.machineStepRestorePlanItem(-1)
                             }
-                            GohuText {
+                            TimeHashText {
+                                glowActive: timew.menuOpen
                                 width: Math.max(0, parent.width - 98)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: timew.machineRestorePlanItem
@@ -7494,7 +7637,8 @@ PanelWindow {
                                 onLeftClicked: timew.machineStepRestorePlanItem(1)
                             }
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineRestorePlanItem
                             text: timew.machineRestorePlanItem
@@ -7503,7 +7647,8 @@ PanelWindow {
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineRestorePlan
                                      && timew.machineRestorePlan.truncated === true
@@ -7511,14 +7656,16 @@ PanelWindow {
                             color: Colors.orange
                             font.pixelSize: 10
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             visible: !!timew.machineRestorePlan
                             text: "PLAN ONLY // NO ACTIONS OR RESTARTS"
                             color: Colors.orange
                             font.pixelSize: 10
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: parent.width
                             text: "NO SCREENSHOTS OR AUTOMATIC RESTORATION"
                             color: Colors.orange
@@ -7581,6 +7728,7 @@ PanelWindow {
                     }
 
                     TimeSettingsPane {
+                        textHashGlowActive: timew.menuOpen
                         id: clockSettingsPane
                         width: parent.width
                         height: timePageContent.availablePaneHeight(
@@ -7598,6 +7746,7 @@ PanelWindow {
                     }
 
                     AngelPane {
+                        textHashGlowActive: timew.menuOpen
                         id: angelPane
                         width: parent.width
                         height: timePageContent.availablePaneHeight(0, true, 0)
@@ -7621,7 +7770,8 @@ PanelWindow {
                             available: alarmPlaceholderPane.canStepSelection
                             onLeftClicked: alarmPlaceholderPane.stepSelection(-1)
                         }
-                        GohuText {
+                        TimeHashText {
+                            glowActive: timew.menuOpen
                             width: Math.max(0, alarmFooterNavigation.width
                                             - 204 - 2 * alarmFooterNavigation.spacing)
                             height: parent.height
@@ -7642,7 +7792,8 @@ PanelWindow {
                         }
                     }
 
-                    GohuText {
+                    TimeHashText {
+                        glowActive: timew.menuOpen
                         id: modeFooter
                         // The floating result sheet owns this space while it
                         // is open; the footer must not overlap its entries.
@@ -7674,6 +7825,7 @@ PanelWindow {
         // Right-aligned beneath the actual resync trigger in shared chrome.
         // Outside-click detection maps the actual bounds.
         TimeResyncPopup {
+            textHashGlowActive: timew.menuOpen
             id: resyncPopup
             z: 100
             visible: timew.menuOpen && timew.resyncPopupOpen

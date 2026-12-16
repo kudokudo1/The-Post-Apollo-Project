@@ -7,6 +7,7 @@ import "../services/time/MachineV3LocalSaveRecoveryPolicy.js" as RecoveryPolicy
 // Explicit ordinary local recovery, independent of current Save/Restore.
 Column {
     id: panel
+    property bool textHashGlowActive: false
     property bool contextActive: false
     property bool blocked: false
     property bool expanded: false
@@ -316,7 +317,8 @@ Column {
                 available: !panel.blocked && !panel.busy && panel.intentIds.length > 1
                 onLeftClicked: panel.step(-1)
             }
-            GohuText {
+            TimeHashText {
+                glowActive: panel.textHashGlowActive
                 width: Math.max(0, parent.width - 90)
                 anchors.verticalCenter: parent.verticalCenter
                 text: panel.intentIds.length ? "ATTEMPT " + (panel.selectedIndex + 1)
@@ -336,7 +338,8 @@ Column {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             visible: panel.selectedIdentity !== ""
             width: parent.width
             text: panel.selectedIdentity
@@ -356,14 +359,16 @@ Column {
             onLeftClicked: panel.begin("inspect")
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             width: parent.width
             text: panel.statusText
             color: Colors.orange
             font.pixelSize: 11
             wrapMode: Text.Wrap
         }
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             visible: !!panel.displayResult
             width: parent.width
             text: "ORDINARY // " + (panel.displayResult ? panel.displayResult.ordinary : "UNKNOWN")
@@ -371,7 +376,8 @@ Column {
             font.pixelSize: 10
             wrapMode: Text.Wrap
         }
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             visible: !!panel.displayResult
             width: parent.width
             text: "FRACTIONAL // " + (panel.displayResult ? panel.displayResult.fractional : "UNKNOWN")
@@ -379,7 +385,8 @@ Column {
             font.pixelSize: 10
             wrapMode: Text.Wrap
         }
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             visible: !!panel.displayResult
             width: parent.width
             text: panel.displayResult ? panel.displayResult.detail : ""
@@ -387,7 +394,8 @@ Column {
             font.pixelSize: 10
             wrapMode: Text.Wrap
         }
-        GohuText {
+        TimeHashText {
+            glowActive: panel.textHashGlowActive
             width: parent.width
             text: "LOCAL DATA ONLY // NO RETRY OR RESTORE AUTHORITY"
             color: Colors.orange

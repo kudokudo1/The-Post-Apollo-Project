@@ -22,11 +22,11 @@ assert bottom.count("PanelWindow {") == 1
 assert bottom.count("Tray {") == 1
 assert "id: bottomCenterTrayWindow" in bottom
 screen_binding = "screen: shellRoot.bottomDockOutput"
-visibility_gate = "visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput"
-assert screen_binding in bottom and visibility_gate in bottom
+visibility_gate = "visible: shellRoot.bottomDockOutput !== null"
+assert screen_binding in bottom and visibility_gate + "\n" in bottom
 for owner in ("shelfDock", "shelfWindow"):
     block = shell.split("id: " + owner + "\n", 1)[1].split("\n    }", 1)[0]
-    assert screen_binding in block and visibility_gate in block, owner
+    assert screen_binding in block and visibility_gate in (line.strip() for line in block.splitlines()), owner
 assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
 output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("Timer {", 1)[0].strip()
 assert "interval: 1800" in shell.split(output_expression, 1)[1].split("\n    }", 1)[0]

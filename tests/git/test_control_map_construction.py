@@ -12,7 +12,8 @@ for needle in (
     "onRequestedChanged: requestConstruction()",
     "Component.onCompleted: requestConstruction()",
     "sourceComponent: FullHistoryMap.GitMapControlHost {",
-    "height: visible ? gitControlCamera.branchMapHeight : 0",
+    "anchors.fill: parent",
+    "root.controlMapIntersectsViewport(controlMapSlot.y, height, gitControlCamera.height)",
     "operatorActive: controlMapLoader.requested",
     "topologyService: controlMapLoader.topologyBackend",
     "custodyController: controlMapLoader.custodyBackend",
@@ -22,4 +23,8 @@ for needle in (
     assert needle in v, needle
 assert "active = false" not in v
 assert s[:a].rstrip().endswith("Loader {")
+assert "id: controlMapSlot" in s[:a]
+assert "height: gitControlCamera.branchMapHeight" in s[:a]
+assert "root.controlPageDemand && !root.controlMapFrameReady" in s
+assert "SHOW BRANCH MAP" not in s and "HIDE BRANCH MAP" not in s
 print("Control map first-demand incubation contracts PASS")

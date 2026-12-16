@@ -2461,8 +2461,31 @@ PanelWindow {
 
     // Give the opening chassis a render opportunity before passive page work.
     property bool openContentReady: false
-    property bool controlMapShown: false
-    readonly property bool controlMapDemand: controlPageDemand && controlMapShown
+    property bool controlMapFrameReady: false
+    readonly property bool controlMapDemand: controlPageDemand && controlMapFrameReady
+        && controlMapLoader.viewportExposed
+
+    function controlMapIntersectsViewport(top, height, viewportHeight) {
+        return height > 0 && viewportHeight > 0 && top < viewportHeight && top + height > 0;
+    }
+    onControlPageDemandChanged: {
+        if (!controlPageDemand) {
+            controlMapFrames.sawControlFrame = false;
+            controlMapFrameReady = false;
+        }
+    }
+    FrameAnimation {
+        id: controlMapFrames
+        property bool sawControlFrame: false
+        running: root.controlPageDemand && !root.controlMapFrameReady
+        onTriggered: {
+            if (!sawControlFrame) {
+                sawControlFrame = true;
+                return;
+            }
+            root.controlMapFrameReady = true;
+        }
+    }
     FrameAnimation {
         id: gitOpeningFrames
         property bool sawFirstTick: false
@@ -2488,7 +2511,6 @@ PanelWindow {
         if (!root.menuOpen) {
             gitOpeningFrames.sawFirstTick = false;
             root.openContentReady = false;
-            root.controlMapShown = false;
             pullsPrewarmTimer.stop();
             root.dialVariantsPreviewOpen = false;
             if (root.dialFxDemoRunning)
@@ -5742,56 +5764,53 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
-                        SharedComponents.ActionButton {
+                        Item {
+                            id: controlMapSlot
                             width: parent.width
-                            height: 32
-                            label: root.controlMapShown ? "HIDE BRANCH MAP" : "SHOW BRANCH MAP"
-                            selected: root.controlMapShown
-                            accentColor: Colors.orange
-                            acceptedButtons: Qt.LeftButton
-                            keyboardActivationSignal: "leftClicked"
-                            onLeftClicked: if (root.controlPageDemand) root.controlMapShown = !root.controlMapShown
-                        }
+                            height: gitControlCamera.branchMapHeight
 
-                        Loader {
-                            id: controlMapLoader
-                            width: parent.width
-                            height: visible ? gitControlCamera.branchMapHeight : 0
-                            active: false
-                            asynchronous: true
-                            visible: requested && status === Loader.Ready
+                            Loader {
+                                id: controlMapLoader
+                                objectName: "gitControlMapViewportLoader"
+                                anchors.fill: parent
+                                readonly property bool viewportExposed: gitControlCamera.visible
+                                    && width > 0 && root.controlMapIntersectsViewport(controlMapSlot.y, height, gitControlCamera.height)
+                                active: false
+                                asynchronous: true
+                                visible: requested && status === Loader.Ready
 
-                            readonly property bool requested: root.controlMapDemand
-                            readonly property var topologyBackend: gitService
-                            readonly property var custodyBackend:
-                                root.gitMapCustodyEnabled ? sharedMapCustody : null
+                                readonly property bool requested: root.controlMapDemand
+                                readonly property var topologyBackend: gitService
+                                readonly property var custodyBackend:
+                                    root.gitMapCustodyEnabled ? sharedMapCustody : null
 
-                            // First demand starts incubation; retain the host
-                            // afterward so map browsing/custody state survives.
-                            function requestConstruction() {
-                                if (requested && !active)
-                                    active = true;
-                            }
-                            onRequestedChanged: requestConstruction()
-                            Component.onCompleted: requestConstruction()
+                                // First demand starts incubation; retain the host
+                                // afterward so map browsing/custody state survives.
+                                function requestConstruction() {
+                                    if (requested && !active)
+                                        active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
 
-                            sourceComponent: FullHistoryMap.GitMapControlHost {
-                                custodyController: controlMapLoader.custodyBackend
-                                repoRoot: controlMapLoader.topologyBackend.repoIsLocal
-                                    ? controlMapLoader.topologyBackend.repoPath : ""
-                                operatorActive: controlMapLoader.requested
-                                retireInactivePages: true
+                                sourceComponent: FullHistoryMap.GitMapControlHost {
+                                    custodyController: controlMapLoader.custodyBackend
+                                    repoRoot: controlMapLoader.topologyBackend.repoIsLocal
+                                        ? controlMapLoader.topologyBackend.repoPath : ""
+                                    operatorActive: controlMapLoader.requested
+                                    retireInactivePages: true
 
-                                topologyService: controlMapLoader.topologyBackend
-                                titleText: "REPOSITORY BRANCH MAP"
-                                selectedSha: root.selectedGitCommitSha
+                                    topologyService: controlMapLoader.topologyBackend
+                                    titleText: "REPOSITORY BRANCH MAP"
+                                    selectedSha: root.selectedGitCommitSha
 
-                                onCommitSelected: function(sha) {
-                                    const candidate = String(sha || "");
-                                    root.selectedGitCommitSha =
-                                        root.selectedGitCommitSha === candidate
-                                        ? ""
-                                        : candidate;
+                                    onCommitSelected: function(sha) {
+                                        const candidate = String(sha || "");
+                                        root.selectedGitCommitSha =
+                                            root.selectedGitCommitSha === candidate
+                                            ? ""
+                                            : candidate;
+                                    }
                                 }
                             }
                         }

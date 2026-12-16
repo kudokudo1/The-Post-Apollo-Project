@@ -28,10 +28,12 @@ assert "LazyLoader {" in host and "Loader {" not in host.replace("LazyLoader {",
 assert "LazyWidgetHost 1.0 LazyWidgetHost.qml" in (ROOT / "components/qmldir").read_text()
 
 # Git map never follows ordinary shell/control demand by itself.
-assert 'readonly property bool controlMapDemand: controlPageDemand && controlMapShown' in git
+assert 'readonly property bool controlMapDemand: controlPageDemand && controlMapFrameReady' in git
+assert '&& controlMapLoader.viewportExposed' in git
 assert 'readonly property bool requested: root.controlMapDemand' in git
 assert 'operatorActive: controlMapLoader.requested' in git
-assert 'root.controlMapShown = false' in git
+assert 'controlMapFrameReady = false' in git
+assert 'SHOW BRANCH MAP' not in git and 'HIDE BRANCH MAP' not in git
 assert 'target.open();' in host.split("function completeColdHandoff()", 1)[1]
 assert 'OPENING GIT…' in shell
 

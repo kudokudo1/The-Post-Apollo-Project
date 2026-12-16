@@ -8,7 +8,7 @@ function valid(id, value) {
     if (["soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading"].includes(id)) return typeof value === "boolean";
     if (id==="hubLayoutIssue") return ["","INVALID_JSON","INVALID_LAYOUT","UNSUPPORTED_VERSION"].includes(value);
     if (["spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships"].includes(id)) return Number.isSafeInteger(value) && value>=0;
-    if (id === "todoStorage" || id === "notesStorage" || id === "placeStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
+    if (id === "todoStorage" || id === "notesStorage" || id === "placeStorage") return ["unchecked","loading","ready","empty","saving","unsupported","error"].includes(value);
     if (id === "notificationStorage") return ["loading","saving","clearing","parse-error","ready","new","load-error","saved","save-error"].includes(value);
     if (id === "alarmStorage") return ["loading","ready","empty","saving","error"].includes(value);
     if (id === "voiceState") return ["IDLE","STARTING","SPEAKING","STOPPING","FAILED"].includes(value);

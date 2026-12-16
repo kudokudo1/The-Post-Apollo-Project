@@ -621,6 +621,7 @@ SectionFrame {
     // safety, and atomic writes. The tile only passes user-initiated actions.
     ApolloHubNotesMini {
         id: notesMini
+        loadNotebookWhenVisible: true
         visible: tile.moduleId === "notes"
         notesStore: tile.notesStore
         notesSnapshot: tile.notesSnapshot

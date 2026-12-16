@@ -86,7 +86,7 @@ PanelWindow {
     readonly property string feedStatus:
         activeMode.id === "notes" ? (notesStoreState === "ready" || notesStoreState === "empty" ? "LOCAL"
             : notesStoreState === "saving" ? "SAVING"
-            : notesStoreState === "loading" ? "READING"
+            : (notesStoreState === "loading" || notesStoreState === "unchecked") ? "READING"
             : notesStoreState === "unsupported" ? "UNSUP" : "LOCKED")
         : activeMode.id === "sync" ? "PREVIEW"
         : activeMode.id !== "tasks" && activeMode.id !== "today"
@@ -483,6 +483,7 @@ PanelWindow {
             // Keep its draft mounted across mode, size and window changes.
             ApolloHubNotesMini {
                 id: taskNotes
+                loadNotebookWhenVisible: true
                 todoStore: ApolloHubTodoStore.consumerStore
                 onOpenImportedTasks: root.selectMainMode(0)
                 fullNotebookMode: true

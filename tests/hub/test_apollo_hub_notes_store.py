@@ -14,7 +14,8 @@ for needle in (
     "pragma Singleton", "import Quickshell.Io",
     'import "ApolloHubNotesPolicy.js" as NotesPolicy',
     'Quickshell.dataDir + "/apollo-hub-notes-v1.json"',
-    'property string storageState: "loading"',
+    'property string storageState: "unchecked"',
+    "function requestConsumerRefresh()", "function flushConsumerRefresh()",
     "property var document: NotesPolicy.emptyDocument()",
     "property var pendingDocument: null",
     "readonly property var snapshot:",
@@ -30,6 +31,11 @@ for needle in (
     "notes.sourceHash=data.sourceHash", "NotesPolicy.serialize(result.document)",
 ):
     assert needle in store, "Missing Notes persistence contract: "+needle
+
+assert "Component.onCompleted: reloadFromDisk()" not in store
+assert "loadNotebookWhenVisible: true" in (ROOT/"widgets/TasksW.qml").read_text()
+assert "loadNotebookWhenVisible: true" in (ROOT/"widgets/hub/ApolloHubTile.qml").read_text()
+assert "onNotesDemandChanged: refreshNotesOnEntry()" in (ROOT/"widgets/cpuplus/CpuPlusSettingsAiPermissionPreview.qml").read_text()
 
 for needle in (
     ".pragma library", "function validate(", "function parse(",

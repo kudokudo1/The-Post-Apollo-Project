@@ -12,7 +12,21 @@ Scope {
 
     readonly property string storagePath:
         Quickshell.dataDir + "/apollo-hub-notes-v1.json"
-    property string storageState: "loading"
+    // Observer bindings can resolve this singleton without reading notebook bytes.
+    property string storageState: "unchecked"
+    property bool consumerRefreshPending: false
+    function requestConsumerRefresh() {
+        if (storageState === "loading")
+            return; // A canonical load already in flight is sufficient.
+        consumerRefreshPending = true;
+        Qt.callLater(flushConsumerRefresh);
+    }
+    function flushConsumerRefresh() {
+        if (!consumerRefreshPending || authority.busy || storageState === "saving")
+            return;
+        consumerRefreshPending = false;
+        reloadFromDisk();
+    }
     property string errorCode: ""
     property string lastRejection: ""
     readonly property int maxBodyLength: NotesPolicy.MAX_BODY_LENGTH
@@ -206,7 +220,9 @@ Scope {
             document,id,expectedRevision,confirmed));
     }
 
-    Component.onCompleted: reloadFromDisk()
+    onAttachmentBusyChanged: {
+        if (!attachmentBusy && consumerRefreshPending) Qt.callLater(flushConsumerRefresh);
+    }
 
     NotesJsonWriterBridge {
         id: authority

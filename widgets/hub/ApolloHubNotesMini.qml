@@ -213,7 +213,7 @@ Item {
             return "NOTES // SAVING // NOT YET CONFIRMED";
         if (storeState === "unsupported" || storeState === "error")
             return "NOTES // " + storeState.toUpperCase() + " // WRITES LOCKED";
-        if (storeState === "loading")
+        if (storeState === "loading" || storeState === "unchecked")
             return "NOTES // LOADING";
         if (feedback.length)
             return "NOTES // " + feedback;
@@ -788,6 +788,16 @@ Item {
         }
     }
 
+    // Explicit opt-in only for production surfaces that own notebook demand.
+    property bool loadNotebookWhenVisible: false
+    readonly property bool notebookDemand: loadNotebookWhenVisible && visible
+    function refreshNotebookOnEntry() {
+        if (notebookDemand && notesStore && typeof notesStore.requestConsumerRefresh === "function")
+            notesStore.requestConsumerRefresh();
+    }
+    onNotebookDemandChanged: refreshNotebookOnEntry()
+    Component.onCompleted: refreshNotebookOnEntry()
+
     onVisibleChanged: {
         if (!visible) {
             recoveryOpen=false;
@@ -1210,7 +1220,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
             color: Colors.orange
             text: notesMini.storeState === "empty" ? "NO NOTES // CLICK NEW"
-                  : notesMini.storeState === "loading" ? "LOADING NOTES..."
+                  : (notesMini.storeState === "loading" || notesMini.storeState === "unchecked") ? "LOADING NOTES..."
                   : notesMini.storeState === "unsupported" ? "UNSUPPORTED FILE"
                   : notesMini.storeState === "error" ? "STORAGE LOCKED"
                   : notesMini.pagedNotebook && !notesMini.catalogMatches ? "PRESS ENTER TO REFRESH"

@@ -454,7 +454,7 @@ function folderRows(items,folders,parentId) {
         .concat(items.filter(function(n) {return n.folderId===parentId;}));
 }
 function displayList(storageState,doc,issue) {
-    var allowed=["ready","empty","loading","saving","error","unsupported"];
+    var allowed=["ready","empty","unchecked","loading","saving","error","unsupported"];
     var state=allowed.indexOf(storageState)>=0 ? storageState : "error";
     var usable=(state==="ready" || state==="empty" || state==="saving")
                && validate(doc).ok;

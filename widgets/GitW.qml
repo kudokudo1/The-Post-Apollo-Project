@@ -4978,7 +4978,7 @@ PanelWindow {
                                         color: Colors.blue
                                     }
 
-                                    Flickable {
+                                    ListView {
                                         id: localTargetFlick
 
                                         anchors {
@@ -4996,67 +4996,169 @@ PanelWindow {
                                         }
 
                                         clip: true
-                                        contentWidth: width
-                                        contentHeight: localTargetMenuColumn.height
+                                        orientation: ListView.Vertical
+                                        cacheBuffer: 0
+                                        reuseItems: true
+                                        model: root.localTargetRows
                                         boundsBehavior: Flickable.StopAtBounds
 
-                                        Column {
-                                            id: localTargetMenuColumn
-
-                                            width: parent.width
-                                            spacing: 0
-
+                                        header: Rectangle {
+                                            width: localTargetFlick.width
+                                            height: visible ? 30 : 0
+                                            visible: root.showTrackChoice()
+                                            color:
+                                                gitService.localTrackCheckoutMode
+                                                ? Colors.yellow
+                                                : trackChoiceMouse.containsMouse
+                                                ? Colors.dark
+                                                : Colors.black
+                                        
+                                            GohuText {
+                                                anchors {
+                                                    left: parent.left
+                                                    right: parent.right
+                                                    verticalCenter: parent.verticalCenter
+                                                    leftMargin: 8
+                                                    rightMargin: 8
+                                                }
+                                        
+                                                text:
+                                                    "TRACK // CHECKOUT REMOTE"
+                                                font.pixelSize: 10
+                                                color: Colors.white
+                                                elide: Text.ElideRight
+                                            }
+                                        
                                             Rectangle {
-                                                width: parent.width
-                                                height: visible ? 30 : 0
-                                                visible: root.showTrackChoice()
+                                                anchors {
+                                                    left: parent.left
+                                                    right: parent.right
+                                                    bottom: parent.bottom
+                                                }
+                                                height: 1
+                                                color: Colors.blue
+                                                opacity: 0.30
+                                            }
+                                        
+                                            MouseArea {
+                                                id: trackChoiceMouse
+                                        
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                        
+                                                onClicked: {
+                                                    gitService
+                                                        .selectTrackCheckoutRemote();
+                                                    root.targetMatchSource = "remote";
+                                                    root.localTargetMenuOpen = false;
+                                        
+                                                    Qt.callLater(function() {
+                                                        localTargetInput
+                                                            .syncDisplay(
+                                                                gitService
+                                                                    .localTargetDisplay
+                                                            );
+                                                    });
+                                                }
+                                            }
+                                        }
+
+                                        delegate: Rectangle {
+                                            required property int index
+                                            required property var modelData
+                                        
+                                            width: localTargetFlick.width
+                                            height: 30
+                                        
+                                            readonly property string branchName:
+                                                String(
+                                                    modelData.name
+                                                    || ""
+                                                )
+                                            readonly property bool selected:
+                                                !gitService.localTrackCheckoutMode
+                                                && branchName
+                                                   === gitService.selectedLocalBranch
+                                            readonly property bool live:
+                                                branchName
+                                                === gitService.branch
+                                        
+                                            color:
+                                                selected
+                                                ? Colors.yellow
+                                                : localChoiceMouse.containsMouse
+                                                ? Colors.dark
+                                                : Colors.black
+                                        
+                                            GohuText {
+                                                anchors {
+                                                    left: parent.left
+                                                    right: parent.right
+                                                    verticalCenter: parent.verticalCenter
+                                                    leftMargin: 8
+                                                    rightMargin: 8
+                                                }
+                                        
+                                                text:
+                                                    (parent.live
+                                                     ? "LIVE // "
+                                                     : "")
+                                                    + String(
+                                                        modelData.name
+                                                        || "UNKNOWN"
+                                                    )
+                                                font.pixelSize: 10
                                                 color:
-                                                    gitService.localTrackCheckoutMode
-                                                    ? Colors.yellow
-                                                    : trackChoiceMouse.containsMouse
-                                                    ? Colors.dark
-                                                    : Colors.black
-
-                                                GohuText {
-                                                    anchors {
-                                                        left: parent.left
-                                                        right: parent.right
-                                                        verticalCenter: parent.verticalCenter
-                                                        leftMargin: 8
-                                                        rightMargin: 8
-                                                    }
-
-                                                    text:
-                                                        "TRACK // CHECKOUT REMOTE"
-                                                    font.pixelSize: 10
-                                                    color: Colors.white
-                                                    elide: Text.ElideRight
+                                                    parent.branchName === "main"
+                                                    ? Colors.magenta
+                                                    : parent.selected
+                                                    ? Colors.magenta
+                                                    : parent.live
+                                                    ? Colors.orange
+                                                    : Colors.blue
+                                                elide: Text.ElideRight
+                                            }
+                                        
+                                            Rectangle {
+                                                anchors {
+                                                    left: parent.left
+                                                    right: parent.right
+                                                    bottom: parent.bottom
                                                 }
-
-                                                Rectangle {
-                                                    anchors {
-                                                        left: parent.left
-                                                        right: parent.right
-                                                        bottom: parent.bottom
-                                                    }
-                                                    height: 1
-                                                    color: Colors.blue
-                                                    opacity: 0.30
-                                                }
-
-                                                MouseArea {
-                                                    id: trackChoiceMouse
-
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-
-                                                    onClicked: {
+                                                height: 1
+                                                color: Colors.blue
+                                                opacity: 0.20
+                                            }
+                                        
+                                            MouseArea {
+                                                id: localChoiceMouse
+                                        
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape:
+                                                    Qt.PointingHandCursor
+                                        
+                                                onClicked: {
+                                                    const branchName =
+                                                        String(
+                                                            parent.branchName
+                                                            || ""
+                                                        );
+                                        
+                                                    if (!branchName)
+                                                        return;
+                                        
+                                                    if (
                                                         gitService
-                                                            .selectTrackCheckoutRemote();
-                                                        root.targetMatchSource = "remote";
+                                                            .selectLocalText(
+                                                                branchName
+                                                            )
+                                                    ) {
+                                                        root.targetMatchSource = "local";
+                                                        root.localTargetQuery = "";
                                                         root.localTargetMenuOpen = false;
-
+                                        
                                                         Qt.callLater(function() {
                                                             localTargetInput
                                                                 .syncDisplay(
@@ -5064,118 +5166,6 @@ PanelWindow {
                                                                         .localTargetDisplay
                                                                 );
                                                         });
-                                                    }
-                                                }
-                                            }
-
-                                            Repeater {
-                                                model: root.localTargetRows
-
-                                                Rectangle {
-                                                    required property int index
-                                                    required property var modelData
-
-                                                    width:
-                                                        localTargetMenuColumn.width
-                                                    height: 30
-
-                                                    readonly property string branchName:
-                                                        String(
-                                                            modelData.name
-                                                            || ""
-                                                        )
-                                                    readonly property bool selected:
-                                                        !gitService.localTrackCheckoutMode
-                                                        && branchName
-                                                           === gitService.selectedLocalBranch
-                                                    readonly property bool live:
-                                                        branchName
-                                                        === gitService.branch
-
-                                                    color:
-                                                        selected
-                                                        ? Colors.yellow
-                                                        : localChoiceMouse.containsMouse
-                                                        ? Colors.dark
-                                                        : Colors.black
-
-                                                    GohuText {
-                                                        anchors {
-                                                            left: parent.left
-                                                            right: parent.right
-                                                            verticalCenter: parent.verticalCenter
-                                                            leftMargin: 8
-                                                            rightMargin: 8
-                                                        }
-
-                                                        text:
-                                                            (parent.live
-                                                             ? "LIVE // "
-                                                             : "")
-                                                            + String(
-                                                                modelData.name
-                                                                || "UNKNOWN"
-                                                            )
-                                                        font.pixelSize: 10
-                                                        color:
-                                                            parent.branchName === "main"
-                                                            ? Colors.magenta
-                                                            : parent.selected
-                                                            ? Colors.magenta
-                                                            : parent.live
-                                                            ? Colors.orange
-                                                            : Colors.blue
-                                                        elide: Text.ElideRight
-                                                    }
-
-                                                    Rectangle {
-                                                        anchors {
-                                                            left: parent.left
-                                                            right: parent.right
-                                                            bottom: parent.bottom
-                                                        }
-                                                        height: 1
-                                                        color: Colors.blue
-                                                        opacity: 0.20
-                                                    }
-
-                                                    MouseArea {
-                                                        id: localChoiceMouse
-
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape:
-                                                            Qt.PointingHandCursor
-
-                                                        onClicked: {
-                                                            const branchName =
-                                                                String(
-                                                                    parent.branchName
-                                                                    || ""
-                                                                );
-
-                                                            if (!branchName)
-                                                                return;
-
-                                                            if (
-                                                                gitService
-                                                                    .selectLocalText(
-                                                                        branchName
-                                                                    )
-                                                            ) {
-                                                                root.targetMatchSource = "local";
-                                                                root.localTargetQuery = "";
-                                                                root.localTargetMenuOpen = false;
-
-                                                                Qt.callLater(function() {
-                                                                    localTargetInput
-                                                                        .syncDisplay(
-                                                                            gitService
-                                                                                .localTargetDisplay
-                                                                        );
-                                                                });
-                                                            }
-                                                        }
                                                     }
                                                 }
                                             }

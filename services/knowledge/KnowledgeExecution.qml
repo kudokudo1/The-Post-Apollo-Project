@@ -24,7 +24,8 @@ Scope {
     onLastOutcomeChanged: TomographReports.OwnerReports.publishKnowledge(lastOutcome)
     property var accounting: Accounting.create()
     property double admittedAt: 0
-    function accountingReport() { return Accounting.report(accounting); }
+    readonly property string accountingLifetime: Date.now().toString(36) + "-" + (Math.random().toString(36).slice(2) || "0")
+    function accountingReport() { return Object.assign(Accounting.report(accounting), {lifetime:accountingLifetime}); }
     function publishAccounting() { TomographReports.OwnerReports.publishKnowledgeAccounting(accountingReport()); }
     property double launches: 0
     property double settlements: 0

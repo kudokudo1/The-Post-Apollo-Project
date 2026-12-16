@@ -128,7 +128,7 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('managed: true', QML)
         self.assertIn('y: frame.managedBodyHost ? frame.managedBodyHost.y : 0', QML)
         self.assertIn('y: divider.y + divider.height + root.bodyGap', chrome)
-        self.assertIn('height: 34', chrome)
+        self.assertIn('height: root.headerPlasticMaterial ? 42 : 34', chrome)
         self.assertNotIn('compactZoomDeck', QML)
         # Browser actor may sit 10px beneath Camera's opaque deck, but
         # input still starts at the real button boundary.

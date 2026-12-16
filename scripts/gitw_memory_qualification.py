@@ -41,6 +41,27 @@ def summarize(baseline, opened, closed, initial):
 
 
 PAGES = ("repository", "operations", "history", "changes", "branches", "blame")
+# Only inspect these fixed flag names. Never emit the rest of /proc/environ.
+RETIREMENT_FLAGS = tuple("POST_APOLLO_GIT_" + page + "_RETIREMENT"
+                         for page in ("OPERATIONS", "REPOSITORY", "HISTORY", "CHANGES", "BRANCHES", "BLAME"))
+PROGRESSIVE_FLAGS = tuple("POST_APOLLO_GIT_" + page + "_PROGRESSIVE"
+                          for page in ("OPERATIONS", "REPOSITORY", "HISTORY", "CHANGES", "BRANCHES")) + ("POST_APOLLO_GITHUB_PROGRESSIVE",)
+TRIAL_FLAGS = RETIREMENT_FLAGS + PROGRESSIVE_FLAGS
+
+
+def launch_flags(raw):
+    enabled = set(raw.split(b"\x00"))
+    return {key: key.encode("ascii") + b"=1" in enabled for key in TRIAL_FLAGS}
+
+
+def validate_launch_policy(mode, flags):
+    expected = set() if mode == "legacy" else set(RETIREMENT_FLAGS)
+    if mode == "combined-candidate":
+        expected.update(PROGRESSIVE_FLAGS)
+    if {key for key, enabled in flags.items() if enabled} != expected:
+        raise ValueError("launch flags do not match declared trial mode")
+
+
 OPEN_SAMPLE_INTERVAL = 1.0
 OPEN_WINDOW_LIMIT = 60.0
 
@@ -97,8 +118,8 @@ def confirm(message):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pid", type=int, required=True, help="Explicit live Quickshell PID")
-    parser.add_argument("--mode", choices=("legacy", "retirement-candidate"), required=True,
-                        help="Operator-declared launch policy; not independently verified")
+    parser.add_argument("--mode", choices=("legacy", "retirement-candidate", "combined-candidate"), required=True,
+                        help="Trial policy checked against fixed process launch flags")
     parser.add_argument("--page", choices=PAGES, default="repository")
     parser.add_argument("--cycles", type=int, default=3, choices=range(1, 6))
     parser.add_argument("--sample-opening", action="store_true",
@@ -111,7 +132,12 @@ def main(argv=None):
     initial = None
     try:
         start = identity(path, uid)["start"]
+        flags = launch_flags((path / "environ").read_bytes())
+        if identity(path, uid)["start"] != start:
+            raise ValueError("process replaced during flag inspection")
+        validate_launch_policy(args.mode, flags)
         emit({"event": "trial", "pid": args.pid, "startTicks": start,
+              "launchFlags": flags,
               "modeDeclared": args.mode, "page": args.page,
               "cycles": args.cycles, "units": "KiB",
               "sampleOpening": args.sample_opening,

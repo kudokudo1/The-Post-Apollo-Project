@@ -43,3 +43,19 @@ except ValueError:
 else:
     raise AssertionError("expected bounded timeout")
 print("GitW opening-window sampling: PASS")
+
+# Combined-policy evidence uses only allowlisted exact enabled flags.
+from gitw_memory_qualification import launch_flags, validate_launch_policy, RETIREMENT_FLAGS, PROGRESSIVE_FLAGS
+raw = b"UNRELATED=secret\x00" + b"\x00".join((key+"=1").encode() for key in RETIREMENT_FLAGS+PROGRESSIVE_FLAGS)
+flags = launch_flags(raw)
+assert all(flags.values()) and "UNRELATED" not in flags
+validate_launch_policy("combined-candidate", flags)
+validate_launch_policy("legacy", launch_flags(b"POST_APOLLO_GIT_HISTORY_PROGRESSIVE=0"))
+validate_launch_policy("retirement-candidate", launch_flags(b"\x00".join((key+"=1").encode() for key in RETIREMENT_FLAGS)))
+try:
+    validate_launch_policy("legacy", flags)
+except ValueError:
+    pass
+else:
+    raise AssertionError("mismatched policy accepted")
+print("GitW combined launch policy evidence: PASS")

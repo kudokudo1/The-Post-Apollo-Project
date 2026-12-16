@@ -737,7 +737,7 @@ PanelWindow {
 
                 Column {
                     id: indexColumn
-                    width: prismIndex.width
+                    width: Math.max(0, prismIndex.width - prismIndexRail.reservedExtent)
                     spacing: 12
 
                     GohuText {
@@ -810,6 +810,16 @@ PanelWindow {
                         opacity: 0.7
                     }
                 }
+            }
+
+            NeonScrollBar {
+                id: prismIndexRail
+                flickable: prismIndex
+                geometryMode: "viewport"
+                handleStyle: "star"
+                railColor: Colors.cyan
+                handleColor: Colors.magenta
+                visible: prismIndex.visible && scrollable
             }
 
         }

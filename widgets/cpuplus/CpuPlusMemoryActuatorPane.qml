@@ -1382,15 +1382,17 @@ Item {
         clip: true
         MouseArea { anchors.fill: parent }
         Flickable {
+            id: memoryInfoScroll
             anchors.fill: parent
             anchors.margins: 6
             contentWidth: width
             contentHeight: infoContents.implicitHeight
             clip: true
+            flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: infoContents
-                width: parent.width
+                width: Math.max(0, memoryInfoScroll.width - memoryInfoRail.reservedExtent)
                 spacing: 4
                 Row {
                     width: parent.width
@@ -1474,6 +1476,14 @@ Item {
                     wrapMode: Text.Wrap
                 }
             }
+        }
+        NeonScrollBar {
+            id: memoryInfoRail
+            flickable: memoryInfoScroll
+            geometryMode: "viewport"
+            railColor: Colors.red
+            handleColor: Colors.magenta
+            visible: memoryInfoScroll.visible && scrollable
         }
     }
     Rectangle {

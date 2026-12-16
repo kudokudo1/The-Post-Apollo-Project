@@ -1,0 +1,15 @@
+name: GitW History row pool
+on:
+  pull_request:
+    paths:
+      - "widgets/GitHistoryView.qml"
+      - "tests/git/test_history_row_pool.py"
+      - ".github/workflows/gitw-history-row-pool.yml"
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_history_row_pool.py

@@ -78,9 +78,20 @@ class InputCategoryNavigation(unittest.TestCase):
         for forbidden in ("Process {", "swaymsg", "execDetached", "PersistentProperties"):
             self.assertNotIn(forbidden, pane)
 
+    def test_screen_subject_does_not_move_bars_or_apply_sway(self):
+        pane = (ROOT / "widgets/cpuplus/CpuPlusSettingsScreensPane.qml").read_text(encoding="utf-8")
+        middle, left = pane.split("    Flickable {", 1)[1].split("    Loader {", 1)
+        self.assertIn("pane.subjectRequested(label)", middle)
+        self.assertNotIn("pane.choose(", middle)
+        self.assertNotIn("AUTOMATIC", middle)
+        self.assertIn("USE THIS DISPLAY FOR BARS", left)
+        self.assertIn("pane.choose(pane.subject.name)", left)
+        self.assertIn('pane.choose("")', left)
+        self.assertIn('outputName: pane.subject ? pane.subject.name : ""', left)
+
     def test_sway_display_is_separate_and_explicit(self):
         editor = (ROOT / "widgets/cpuplus/CpuPlusSwayOutputEditor.qml").read_text(encoding="utf-8")
-        self.assertEqual(SOURCE.count("swayDisplayControl: cpuPlusWindow.swayDisplayControl"), 1)
+        self.assertEqual(SOURCE.count("swayDisplayControl: cpuPlusWindow.swayDisplayControl"), 3)
         self.assertIn('area: "overview"\n            displaySettings: cpuPlusWindow.shellDisplaySettings\n'
                       '            swayDisplayControl: cpuPlusWindow.swayDisplayControl', SOURCE)
         self.assertIn('"SWAY // DISPLAY"', editor)
@@ -90,7 +101,9 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn("!controller.busy && controller.previewActive", editor)
         self.assertIn("editor.controller.keep()", editor)
         self.assertIn("editor.controller.revert()", editor)
-        for forbidden in ("Process {", "swaymsg", "execDetached", "Component.onCompleted"):
+        self.assertIn("Component.onCompleted: resetDraft()", editor)
+        self.assertIn("draftOutputName === outputName", editor)
+        for forbidden in ("Process {", "swaymsg", "execDetached"):
             self.assertNotIn(forbidden, editor)
 
 

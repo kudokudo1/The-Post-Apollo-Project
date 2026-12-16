@@ -7,7 +7,9 @@ import "../../components"
 Item {
     id: editor
     required property var controller
-    property string outputName: ""
+    required property string outputName
+    property Component header: null
+    property string draftOutputName: ""
     property string modeKey: ""
     readonly property var outputs: controller ? controller.outputs || [] : []
     readonly property var selectedOutput: outputs.find(output => output.name === outputName) || null
@@ -15,7 +17,7 @@ Item {
     readonly property var selectedMode: modes.find(mode => keyFor(mode) === modeKey) || null
     readonly property bool editing: !!controller && !controller.busy && !controller.previewActive
     readonly property bool canPreview: editing && controller.previewAvailable === true
-        && !!selectedOutput && !!selectedMode
+        && draftOutputName === outputName && !!selectedOutput && !!selectedMode
         && xInput.acceptableInput && yInput.acceptableInput && scaleInput.acceptableInput
     readonly property bool canFinish: !!controller && !controller.busy && controller.previewActive
 
@@ -28,14 +30,33 @@ Item {
             + (mode.refresh / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " Hz";
     }
 
-    function draft(output) {
-        if (!editing || !output)
+    function initializeDraft() {
+        if (!selectedOutput || draftOutputName === outputName)
             return;
-        outputName = output.name;
-        modeKey = keyFor(output.currentMode);
-        xInput.text = String(output.rect ? output.rect.x : 0);
-        yInput.text = String(output.rect ? output.rect.y : 0);
-        scaleInput.text = String(output.scale || 1);
+        modeKey = keyFor(selectedOutput.currentMode);
+        xInput.text = String(selectedOutput.rect ? selectedOutput.rect.x : 0);
+        yInput.text = String(selectedOutput.rect ? selectedOutput.rect.y : 0);
+        scaleInput.text = String(selectedOutput.scale || 1);
+        draftOutputName = outputName;
+    }
+
+    function resetDraft() {
+        draftOutputName = "";
+        modeKey = "";
+        xInput.text = "";
+        yInput.text = "";
+        scaleInput.text = "";
+        initializeDraft();
+    }
+
+    Component.onCompleted: resetDraft()
+    onOutputNameChanged: Qt.callLater(resetDraft)
+    onSelectedOutputChanged: {
+        // Read-only refreshes must not discard edits for the same live subject.
+        if (!selectedOutput)
+            Qt.callLater(resetDraft);
+        else if (draftOutputName !== outputName)
+            Qt.callLater(initializeDraft);
     }
 
     Flickable {
@@ -52,15 +73,27 @@ Item {
             width: Math.max(0, scroll.width - 17)
             spacing: 7
 
+            Loader {
+                width: parent.width
+                active: editor.header !== null
+                sourceComponent: editor.header
+            }
+
             GohuText {
                 width: parent.width
                 text: "SWAY // DISPLAY"
+                visible: editor.controller !== null
                 font.pixelSize: 12
                 color: Colors.white
             }
             GohuText {
                 width: parent.width
-                text: "PREVIEW APPLIES TEMPORARILY. KEEP OR REVERT BEFORE IT EXPIRES."
+                visible: editor.controller !== null
+                text: editor.controller && editor.controller.previewActive
+                    ? "PREVIEW IS ACTIVE. KEEP OR REVERT BEFORE IT EXPIRES."
+                    : editor.controller && editor.controller.previewAvailable === true
+                    ? "PREVIEW APPLIES TEMPORARILY."
+                    : "DRAFT ONLY // NO DISPLAY CHANGES"
                 font.pixelSize: 10
                 color: Colors.orange
                 wrapMode: Text.Wrap
@@ -68,6 +101,7 @@ Item {
             ActionButton {
                 width: parent.width
                 height: 30
+                visible: editor.controller !== null
                 label: "REFRESH SCREENS"
                 accentColor: Colors.cyan
                 available: editor.editing
@@ -78,17 +112,7 @@ Item {
             ComboBox {
                 width: parent.width
                 height: 34
-                enabled: editor.editing
-                textRole: "name"
-                model: editor.outputs
-                currentIndex: editor.outputs.findIndex(output => output.name === editor.outputName)
-                displayText: currentIndex >= 0 ? currentText : "CHOOSE DISPLAY"
-                Accessible.name: "Sway display to configure"
-                onActivated: index => editor.draft(editor.outputs[index])
-            }
-            ComboBox {
-                width: parent.width
-                height: 34
+                visible: editor.controller !== null
                 enabled: editor.editing && editor.modes.length > 0
                 model: editor.modes.map(editor.labelFor)
                 currentIndex: editor.modes.findIndex(mode => editor.keyFor(mode) === editor.modeKey)
@@ -98,6 +122,7 @@ Item {
             }
             Row {
                 width: parent.width
+                visible: editor.controller !== null
                 spacing: 4
                 Repeater {
                     model: ["POSITION X", "POSITION Y", "SCALE"]
@@ -113,6 +138,7 @@ Item {
             }
             Row {
                 width: parent.width
+                visible: editor.controller !== null
                 spacing: 4
                 TextField {
                     id: xInput
@@ -148,6 +174,7 @@ Item {
             ActionButton {
                 width: parent.width
                 height: 33
+                visible: editor.controller !== null
                 label: "PREVIEW"
                 accentColor: Colors.cyan
                 available: editor.canPreview
@@ -161,6 +188,7 @@ Item {
             }
             Row {
                 width: parent.width
+                visible: editor.controller !== null
                 spacing: 6
                 ActionButton {
                     width: (parent.width - 6) / 2
@@ -186,6 +214,7 @@ Item {
             GohuText {
                 width: parent.width
                 text: editor.controller ? String(editor.controller.statusText || "") : ""
+                visible: text.length > 0
                 textFormat: Text.PlainText
                 font.pixelSize: 10
                 color: Colors.white

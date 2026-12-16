@@ -57,6 +57,7 @@ PanelWindow {
     // Shell owns display preference and persistence; CPU++ only presents it.
     property var shellDisplaySettings: null
     property var swayDisplayControl: null
+    property string screenSettingsSubject: ""
 
     property bool menuOpen: false
     property bool relationshipFocusModeActive: false
@@ -2055,6 +2056,7 @@ PanelWindow {
             area: "overview"
             displaySettings: cpuPlusWindow.shellDisplaySettings
             swayDisplayControl: cpuPlusWindow.swayDisplayControl
+            subjectName: cpuPlusWindow.screenSettingsSubject
             visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "SCREENS"
             anchors.left: parent.left
@@ -2556,6 +2558,9 @@ PanelWindow {
         CpuPlusSettingsScreensPane {
             area: "selection"
             displaySettings: cpuPlusWindow.shellDisplaySettings
+            swayDisplayControl: cpuPlusWindow.swayDisplayControl
+            subjectName: cpuPlusWindow.screenSettingsSubject
+            onSubjectRequested: name => { cpuPlusWindow.screenSettingsSubject = name; }
             visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "SCREENS"
             anchors.left: parent.left
@@ -3311,6 +3316,8 @@ PanelWindow {
         CpuPlusSettingsScreensPane {
             area: "details"
             displaySettings: cpuPlusWindow.shellDisplaySettings
+            swayDisplayControl: cpuPlusWindow.swayDisplayControl
+            subjectName: cpuPlusWindow.screenSettingsSubject
             visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "SCREENS"
             anchors.left: parent.left

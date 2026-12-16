@@ -1,65 +1,44 @@
 import QtQuick
 import "../../components"
 
-// Displays shell-owned state only. Choosing an output moves Post Apollo
-// bars; it does not configure the compositor or connected monitors.
+// The middle bay picks a subject only. Bar placement and Sway actions
+// remain separate, explicit controls in the left bay.
 Item {
     id: pane
     property string area: "selection"
+    property string subjectName: ""
     property var displaySettings: null
     property var swayDisplayControl: null
+    signal subjectRequested(string name)
     readonly property var outputs: displaySettings ? displaySettings.outputs : []
+    readonly property var subject: findScreen(outputs, subjectName)
+    readonly property var swaySubject:
+        swayDisplayControl ? findScreen(swayDisplayControl.outputs, subjectName) : null
     readonly property string preferred: displaySettings
         ? String(displaySettings.preferredOutputName || "") : ""
     readonly property var effective: displaySettings ? displaySettings.effectiveOutput : null
-    readonly property bool canSelect: displaySettings !== null
-        && displaySettings.ready && !displaySettings.saving
+    readonly property bool previewActive: !!swayDisplayControl && swayDisplayControl.previewActive === true
+    readonly property bool canPlaceBars: displaySettings !== null
+        && displaySettings.ready && !displaySettings.saving && !previewActive
         && typeof displaySettings.selectOutput === "function"
 
-    function choose(name) {
-        if (!visible || !canSelect)
-            return;
-        displaySettings.selectOutput(name);
+    function findScreen(list, name) {
+        if (!list || !name)
+            return null;
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i] && list[i].name === name)
+                return list[i];
+        }
+        return null;
     }
 
-    Column {
-        width: parent.width
-        spacing: 8
-        visible: pane.area === "overview" && pane.swayDisplayControl === null
-
-        GohuText {
-            width: parent.width
-            color: Colors.white
-            text: "POST APOLLO // BAR DISPLAY"
-            font.pixelSize: 12
-            elide: Text.ElideRight
-        }
-        GohuText {
-            width: parent.width
-            color: Colors.cyan
-            text: pane.displaySettings
-                ? ("CURRENT // " + (pane.effective ? pane.effective.name : "NO BAR OUTPUT"))
-                : "DISPLAY SETTINGS UNAVAILABLE"
-            font.pixelSize: 11
-            wrapMode: Text.Wrap
-        }
-        GohuText {
-            width: parent.width
-            color: Colors.white
-            text: "PREFERENCE // " + (pane.preferred || "AUTOMATIC")
-            font.pixelSize: 10
-            wrapMode: Text.Wrap
-            visible: pane.displaySettings !== null
-        }
-        GohuText {
-            width: parent.width
-            color: Colors.orange
-            text: pane.displaySettings ? String(pane.displaySettings.statusText || "") : ""
-            textFormat: Text.PlainText
-            font.pixelSize: 10
-            wrapMode: Text.Wrap
-            visible: text.length > 0
-        }
+    function choose(name) {
+        if (area !== "overview" || !visible || !canPlaceBars)
+            return;
+        // Empty means Automatic, never a monitor subject. Refuse stale names.
+        if (name !== "" && (!subject || name !== subject.name))
+            return;
+        displaySettings.selectOutput(name);
     }
 
     Flickable {
@@ -77,17 +56,12 @@ Item {
             width: Math.max(0, screenScroll.width - (screenScroll.contentHeight > screenScroll.height ? 17 : 0))
             spacing: 6
 
-            ActionButton {
+            GohuText {
                 width: parent.width
-                height: 34
-                label: "AUTOMATIC"
-                accentColor: Colors.cyan
-                selected: pane.displaySettings !== null && pane.preferred === ""
-                available: pane.canSelect
-                acceptedButtons: Qt.LeftButton
-                keyboardActivationSignal: "leftClicked"
-                Accessible.name: "Choose the bar display automatically"
-                onLeftClicked: pane.choose("")
+                text: pane.outputs.length ? "SELECT A MONITOR" : "NO CONNECTED MONITORS"
+                color: Colors.white
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
             }
             Repeater {
                 model: screenScroll.visible ? pane.outputs : []
@@ -97,12 +71,15 @@ Item {
                     height: 37
                     label: modelData ? String(modelData.name || "") : ""
                     accentColor: Colors.cyan
-                    selected: label.length > 0 && pane.preferred === label
-                    available: pane.canSelect && label.length > 0
+                    selected: label.length > 0 && pane.subjectName === label
+                    available: label.length > 0 && !pane.previewActive
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
-                    Accessible.name: "Move Post Apollo bars to " + label
-                    onLeftClicked: pane.choose(label)
+                    Accessible.name: "Select monitor " + label
+                    onLeftClicked: {
+                        if (pane.visible && available && pane.findScreen(pane.outputs, label))
+                            pane.subjectRequested(label);
+                    }
                 }
             }
         }
@@ -115,57 +92,101 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: pane.visible && pane.area === "overview" && pane.swayDisplayControl !== null
-        sourceComponent: CpuPlusSwayOutputEditor { controller: pane.swayDisplayControl }
+        active: pane.visible && pane.area === "overview"
+        sourceComponent: CpuPlusSwayOutputEditor {
+            controller: pane.swayDisplayControl
+            outputName: pane.subject ? pane.subject.name : ""
+            header: Component {
+                Column {
+                    spacing: 6
+                    GohuText {
+                        width: parent.width
+                        text: "POST APOLLO // BAR DISPLAY"
+                        color: Colors.white
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                    ActionButton {
+                        width: parent.width
+                        height: 32
+                        label: "USE THIS DISPLAY FOR BARS"
+                        accentColor: Colors.cyan
+                        selected: !!pane.subject && pane.preferred === pane.subject.name
+                        available: pane.canPlaceBars && !!pane.subject
+                        acceptedButtons: Qt.LeftButton
+                        keyboardActivationSignal: "leftClicked"
+                        onLeftClicked: { if (pane.subject) pane.choose(pane.subject.name); }
+                    }
+                    ActionButton {
+                        width: parent.width
+                        height: 32
+                        label: "AUTOMATIC"
+                        accentColor: Colors.cyan
+                        selected: !!pane.displaySettings && pane.preferred === ""
+                        available: pane.canPlaceBars
+                        acceptedButtons: Qt.LeftButton
+                        keyboardActivationSignal: "leftClicked"
+                        onLeftClicked: pane.choose("")
+                    }
+                    GohuText {
+                        width: parent.width
+                        text: "Bar placement does not change monitor settings."
+                        color: Colors.white
+                        font.pixelSize: 9
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
     }
 
     Column {
         width: parent.width
         spacing: 8
         visible: pane.area === "details"
+
         GohuText {
             width: parent.width
             color: Colors.white
-            text: "CONNECTED SCREENS // " + pane.outputs.length
-                + (pane.effective ? "\nBAR DISPLAY // " + pane.effective.name : "")
+            text: pane.subject ? String(pane.subject.name)
+                : pane.subjectName ? "SELECTED MONITOR DISCONNECTED" : "SELECT A MONITOR"
+            textFormat: Text.PlainText
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
+        }
+        GohuText {
+            width: parent.width
+            color: Colors.cyan
+            text: pane.subject ? pane.subject.width + " × " + pane.subject.height + " LOGICAL PX" : ""
+            visible: text.length > 0
             font.pixelSize: 11
             wrapMode: Text.Wrap
         }
-        Flickable {
-            id: detailsScroll
+        GohuText {
             width: parent.width
-            height: Math.max(0, pane.height - 88)
-            contentWidth: width
-            contentHeight: details.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            clip: true
-
-            Column {
-                id: details
-                width: parent.width
-                spacing: 5
-
-                Repeater {
-                    model: pane.visible && pane.area === "details" ? pane.outputs : []
-                    GohuText {
-                        required property var modelData
-                        width: details.width
-                        text: modelData ? (String(modelData.name || "") + " // "
-                              + modelData.width + " × " + modelData.height) : ""
-                        textFormat: Text.PlainText
-                        color: pane.effective && modelData
-                            && pane.effective.name === modelData.name ? Colors.cyan : Colors.white
-                        font.pixelSize: 10
-                        wrapMode: Text.Wrap
-                    }
-                }
-            }
+            color: Colors.white
+            text: pane.swaySubject && pane.swaySubject.rect
+                ? "POSITION // " + pane.swaySubject.rect.x + ", " + pane.swaySubject.rect.y
+                    + "   SCALE // " + pane.swaySubject.scale : ""
+            visible: text.length > 0
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
+        }
+        GohuText {
+            width: parent.width
+            color: Colors.white
+            text: "BARS // " + (pane.effective ? pane.effective.name : "NO BAR OUTPUT")
+                + "\nPREFERENCE // " + (pane.preferred || "AUTOMATIC")
+            textFormat: Text.PlainText
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
         }
         GohuText {
             width: parent.width
             color: Colors.orange
-            text: "BAR PLACEMENT ONLY // DOES NOT CHANGE SCREEN SIZE OR ARRANGEMENT"
+            text: pane.displaySettings ? String(pane.displaySettings.statusText || "") : ""
+            textFormat: Text.PlainText
+            visible: text.length > 0
             font.pixelSize: 9
             wrapMode: Text.Wrap
         }

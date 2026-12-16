@@ -15,3 +15,11 @@ Baseline 0edf16c00b399757b02283855bf4eb2b0c274d5f. K5a list/read #4010 and revie
 ## K5c reader migration candidate
 
 #4035 merged at 5705584841b6f3c10d0f35a0fa7ab29dad101bf6, CI 3/3 including native execution run 49737773708. Both reader instances now request the shared singleton with fixed client IDs, exact identity for read/asset, local request-token correlation, hide/destruction cancellation. No separate Process, collector or deadline per reader. Preserve existing view, search catalog membership checks, line jumps, formatting, diagnostics and reading memory. Native reader interaction and actual memory measurements remain outstanding. No change to Connections authorization.
+
+## K5c merged / K5d delivered
+
+#4055 merged at 97bc96a92fcaecd295b515a83c5ca4e251593373, CI 5/6. Knowledge native execution passed; this does not test actual Projector interaction. Atlas run 49744005892 failed shared resize assertion and missing Shelf registration, neither changed in #4055. Desktop acceptance and RAM measurements outstanding. K5d owner handoff delivered at #3681 comment 7764578395; acknowledgement pending, external release HOLD.
+
+## K6a inventory-only candidate
+
+Catalog entry identifies the actual singleton and consumer source. No evidence shortcut, no shell wiring or owner observation instantiation; unknown health remains unknown. K6b activity and K6c/d measurements remain separately coordinated. The catalog is not a live service census.

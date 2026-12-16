@@ -25,6 +25,7 @@ Scope {
     property var accounting: Accounting.create()
     property double admittedAt: 0
     function accountingReport() { return Accounting.report(accounting); }
+    function publishAccounting() { TomographReports.OwnerReports.publishKnowledgeAccounting(accountingReport()); }
     property double launches: 0
     property double settlements: 0
     property int lastBytes: 0
@@ -40,6 +41,7 @@ Scope {
         launchArgs = args;
         admittedAt = Date.now();
         accounting.admitted++;
+        publishAccounting();
         requestState = Policy.begin(token,client,op);
         lastOutcome = "RUNNING"; lastBytes = 0;
         // Return the correlation ID before any completion can be published.
@@ -98,6 +100,7 @@ Scope {
         launchArgs = []; parameters = null;
         Accounting.settle(accounting,receipt.status,receipt.bytes,admittedAt,Date.now());
         admittedAt = 0;
+        publishAccounting();
         lastOutcome = receipt.status; lastBytes = receipt.bytes; settlements++;
         requestState = null;
         completed(client,token,receipt);
@@ -136,6 +139,7 @@ Scope {
             }
             owner.launches++;
             owner.accounting.launchAttempts++;
+            owner.publishAccounting();
             item.launch(["/usr/bin/python3","-I","-B",
                 Quickshell.shellPath("services/knowledge/snapshot.py")].concat(owner.launchArgs));
         }

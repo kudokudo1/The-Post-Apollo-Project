@@ -28,6 +28,7 @@ with TemporaryDirectory() as directory:
     # Only the local store boundary is substituted; the view and policies are real.
     services = fixture / "services" / "finance"
     services.mkdir(parents=True)
+    shutil.copy(repo / "services/finance/FinanceInputPolicy.js", services)
     common = """
 import QtQuick
 QtObject {

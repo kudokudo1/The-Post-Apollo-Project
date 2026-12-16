@@ -34,6 +34,11 @@ Column {
                 : "SAVED SCOPE NOT CONFIRMED // REVIEW AGAIN";
         }
     }
+    readonly property bool notesDemand: expanded && visible
+    function refreshNotesOnEntry() {
+        if (notesDemand) ApolloHubNotesStore.requestConsumerRefresh();
+    }
+    onNotesDemandChanged: refreshNotesOnEntry()
     readonly property var selection: expanded && visible ? ApolloHubNotesStore.aiSelection() : null
     readonly property var candidate: PreviewPolicy.savedReview(draft, selection, selectedId)
 

@@ -61,7 +61,7 @@ function extraObservation(id, active, historyEnabled, notificationStorage, armed
 // Only lifecycle tokens, never documents, counts, paths or error text.
 function storageObservation(id, todoStorage, notesStorage, notesAttachmentBusy, placeStorage) {
     const state=id==="apollo-hub-todo-store"?todoStorage:id==="apollo-hub-notes-store"?notesStorage:id==="place-registry"?placeStorage:null;
-    if(!["loading","ready","empty","saving","unsupported","error"].includes(state))return null;
+    if(!["unchecked","loading","ready","empty","saving","unsupported","error"].includes(state))return null;
     if(id==="apollo-hub-notes-store" && typeof notesAttachmentBusy!=="boolean")return null;
     return {instance:"OWNER CONNECTED",activity:"STORE "+state.toUpperCase()+
         (id==="apollo-hub-notes-store"?(notesAttachmentBusy?" / ATTACHMENT BUSY":" / NO ATTACHMENT BUSY FLAG"):""),

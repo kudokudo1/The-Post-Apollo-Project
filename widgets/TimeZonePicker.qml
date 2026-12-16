@@ -7,6 +7,7 @@ import "../services/time/WorldZoneSearch.js" as ZoneSearch
 // the parent arbitrates which selector may remain open.
 Item {
     id: picker
+    property bool textHashGlowActive: false
 
     property var catalog: []
     property var countryIndex: ({})
@@ -136,7 +137,8 @@ Item {
         border.width: 1
         border.color: Colors.white
 
-        GohuText {
+        TimeHashText {
+            glowActive: picker.textHashGlowActive
             id: countHeader
             x: 8
             y: 4
@@ -210,7 +212,8 @@ Item {
             visible: picker.expanded && scrollable
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: picker.textHashGlowActive
             visible: picker.matches.length === 0
             anchors.centerIn: parent
             width: parent.width - 12

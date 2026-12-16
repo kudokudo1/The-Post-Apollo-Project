@@ -6188,7 +6188,9 @@ PanelWindow {
                                 GohuText {
                                     id: localOutputText
                                     width: parent.width
-                                    text: gitOutputPanel.showDetails
+                                    // Do not format or lay out retained output while Control is hidden.
+                                    text: !root.controlPageDemand ? ""
+                                        : gitOutputPanel.showDetails
                                         ? gitService.actionOutput
                                         : gitOutputPanel.normalGitOutput(
                                             gitService.actionOutput,

@@ -203,12 +203,10 @@ ShellRoot {
                     if (!smoke.check(fakeController.mockFocused === 3000,"Go To verified single owner")) return;
                     fakeController.mockGotoWindows = [{id:3001},{id:3002}];
                     view.openMemoryDestination(entry);
-                    const picker = smoke.find(view,"systemMonitorMemoryWindowPicker");
-                    if (!smoke.check(picker && picker.visible && fakeController.mockFocused === 3000,
+                    if (!smoke.check(view.memoryWindowPickerVisible && fakeController.mockFocused === 3000,
                             "several windows show picker without focusing")) return;
-                    view.focusMemoryDestination(entry,3002);
+                    view.selectMemoryWindow(3002);
                     if (!smoke.check(fakeController.mockFocused === 3002,"explicit picker choice routes exact ID")) return;
-                    picker.close();
                     folder.leftClicked(null);
                     smoke.folderStage++;
                     return;

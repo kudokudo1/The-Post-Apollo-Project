@@ -38,6 +38,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") === "1"
     readonly property bool gitHistoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
+    readonly property bool gitChangesProgressiveCandidate:
+        Quickshell.env("POST_APOLLO_GIT_CHANGES_PROGRESSIVE") === "1"
     readonly property bool gitChangesRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"
     readonly property bool gitBranchesRetirementCandidate:
@@ -6564,6 +6566,7 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        readonly property bool progressive: root.gitChangesProgressiveCandidate === true
                         property var retainedState: null
                         readonly property var changesBackend: changesService
                         readonly property var gitBackend: gitService
@@ -6578,8 +6581,18 @@ PanelWindow {
                             && !conflictBackend.loading && !conflictBackend.busy
                         readonly property bool retirementPending:
                             root.gitChangesRetirementCandidate && !root.menuOpen
-                            && active && servicesIdle && !root.activeTextEditor
+                            && active && status === Loader.Ready && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
+                            asynchronous = false;
+                            return startConstruction();
+                        }
+                        function requestConstruction() {
+                            if (!requested || active)
+                                return;
+                            asynchronous = progressive;
+                            startConstruction();
+                        }
+                        function startConstruction() {
                             if (!active) {
                                 if (root.gitLifecycleTraceEnabled === true)
                                     root.traceGitLifecycle("changes", "construct-enter", "");
@@ -6590,9 +6603,9 @@ PanelWindow {
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "changes"
-                            && (!root.gitChangesRetirementCandidate || root.menuOpen)
-                        onRequestedChanged: if (requested) ensureLoaded()
-                        Component.onCompleted: if (requested) ensureLoaded()
+                            && (!(root.gitChangesRetirementCandidate || progressive) || root.menuOpen)
+                        onRequestedChanged: requestConstruction()
+                        Component.onCompleted: requestConstruction()
                         onLoaded: {
                             if (root.gitLifecycleTraceEnabled === true)
                                 root.traceGitLifecycle("changes", "loader-loaded", "");
@@ -6627,7 +6640,7 @@ PanelWindow {
     
     
                             visible: root.gitView === "changes"
-                                && (!root.gitChangesRetirementCandidate || root.menuOpen)
+                                && (!(root.gitChangesRetirementCandidate || gitChangesViewLoader.progressive) || root.menuOpen)
     
                             changesService: gitChangesViewLoader.changesBackend
                             gitService: gitChangesViewLoader.gitBackend

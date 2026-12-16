@@ -1247,6 +1247,11 @@ PanelWindow {
                         text: "GIT // LOCAL REPOSITORY"
                         color: Colors.orange
                     }
+                    GohuText {
+                        anchors.centerIn: parent
+                        text: "OPENING GIT…"
+                        color: Colors.white
+                    }
                     Rectangle {
                         anchors { top: parent.top; right: parent.right; margins: 8 }
                         width: 54

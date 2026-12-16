@@ -25,6 +25,7 @@ Scope {
 
     property bool asynchronousFirstOpen: false
     property bool menuOpen: false
+    property bool coldHandoffPending: false
     // Latches true on the first open (or the first withWindow/build call).
     // Never resets: the window is never unloaded.
     property bool everOpened: false
@@ -37,8 +38,10 @@ Scope {
     readonly property bool built: loader.active
 
     onMenuOpenChanged: {
-        if (menuOpen && asynchronousFirstOpen && !built)
+        if (menuOpen && asynchronousFirstOpen && !built) {
+            coldHandoffPending = true;
             loader.loading = true;
+        }
         else if (menuOpen)
             everOpened = true;
     }
@@ -60,6 +63,10 @@ Scope {
     // Prefer the window's own open/close/toggle so its side effects
     // (keyboard ownership requests, sub-menu resets) are unchanged.
     function open() {
+        if (coldHandoffPending) {
+            menuOpen = true;
+            return;
+        }
         if (asynchronousFirstOpen && !built) {
             menuOpen = true;
             return;
@@ -70,6 +77,10 @@ Scope {
     }
 
     function close() {
+        if (coldHandoffPending) {
+            menuOpen = false;
+            return;
+        }
         const target = host.window;
         if (target && typeof target.close === "function") target.close();
         else menuOpen = false;
@@ -86,6 +97,23 @@ Scope {
         // the item immediately.
         active: host.everOpened || host.prewarmed
         component: host.component
+        onActiveChanged: {
+            if (!active || !host.coldHandoffPending)
+                return;
+            // Never touch item until fully incubated; closing only cancels
+            // the visible intent, not this one bounded warm construction.
+            host.everOpened = true;
+            Qt.callLater(host.completeColdHandoff);
+        }
+    }
+
+    function completeColdHandoff() {
+        if (!coldHandoffPending || !built)
+            return;
+        const target = host.window;
+        if (menuOpen && target && typeof target.open === "function")
+            target.open();
+        coldHandoffPending = false;
     }
 
     // Host -> window. RestoreNone: the window's own writes stand until the
@@ -94,7 +122,7 @@ Scope {
         target: host.window
         property: "menuOpen"
         value: host.menuOpen
-        when: host.built
+        when: host.built && !host.coldHandoffPending
         restoreMode: Binding.RestoreNone
     }
 

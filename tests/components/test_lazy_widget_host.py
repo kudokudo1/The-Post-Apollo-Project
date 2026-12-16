@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 host = (ROOT / "components/LazyWidgetHost.qml").read_text()
 shell = (ROOT / "shell.qml").read_text()
+git = (ROOT / "widgets/GitW.qml").read_text()
 appcontrol = (ROOT / "widgets/AppControlW.qml").read_text()
 
 # No teardown: active only latches on first open or the prewarm env flag.
@@ -25,6 +26,14 @@ assert "loader.loading = true" in host
 assert 'Quickshell.env("POST_APOLLO_PREWARM_WIDGETS")' in host
 assert "LazyLoader {" in host and "Loader {" not in host.replace("LazyLoader {", "")
 assert "LazyWidgetHost 1.0 LazyWidgetHost.qml" in (ROOT / "components/qmldir").read_text()
+
+# Git map never follows ordinary shell/control demand by itself.
+assert 'readonly property bool controlMapDemand: controlPageDemand && controlMapShown' in git
+assert 'readonly property bool requested: root.controlMapDemand' in git
+assert 'operatorActive: controlMapLoader.requested' in git
+assert 'root.controlMapShown = false' in git
+assert 'target.open();' in host.split("function completeColdHandoff()", 1)[1]
+assert 'OPENING GIT…' in shell
 
 # The windows are declared only inside their hosts' components.
 for host_id, widget, window_id in (("appControlHost", "AppControlW", "appControlWindow"),
@@ -60,9 +69,9 @@ if quickshell:
         passed = re.findall(r"PASS ([^\n\x1b]+)", out)
         failed = re.findall(r"FAIL ([^\n\x1b]+)", out)
         assert not failed, failed
-        assert len(passed) == 13, (passed, out[-2000:])
+        assert len(passed) == 14, (passed, out[-2000:])
         assert "TypeError" not in out, out[-2000:]
-    print("LazyWidgetHost native fixture: PASS (13 checks)")
+    print("LazyWidgetHost native fixture: PASS (14 checks)")
 else:
     print("LazyWidgetHost native fixture: SKIP (no quickshell)")
 print("LazyWidgetHost contract: PASS")

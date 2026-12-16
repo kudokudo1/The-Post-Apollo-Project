@@ -23,7 +23,34 @@ ShellRoot {
     LazyWidgetHost {
         id: asyncHost
         asynchronousFirstOpen: true
-        component: Component { QtObject { property bool menuOpen: false } }
+        component: Component { QtObject {
+            property bool menuOpen: false
+            property int opens: 0
+            function open() { opens++; menuOpen = true }
+            function close() { menuOpen = false }
+        } }
+    }
+    LazyWidgetHost {
+        id: firstOpenHost
+        asynchronousFirstOpen: true
+        component: Component { QtObject {
+            property bool menuOpen: false
+            property int opens: 0
+            function open() { opens++; menuOpen = true }
+        } }
+    }
+    Timer {
+        id: settle
+        interval: 50; repeat: true
+        onTriggered: {
+            if (!asyncHost.built || asyncHost.coldHandoffPending || !firstOpenHost.built || firstOpenHost.coldHandoffPending) return;
+            stop();
+            rootShell.check("cold open invokes actual window open exactly once", firstOpenHost.menuOpen && firstOpenHost.window.menuOpen && firstOpenHost.window.opens === 1);
+            rootShell.check("close survives natural async completion", !asyncHost.menuOpen && !asyncHost.window.menuOpen && asyncHost.window.opens === 0);
+            asyncHost.open();
+            rootShell.check("reopen calls window open exactly once", asyncHost.menuOpen && asyncHost.window.opens === 1);
+            Qt.quit();
+        }
     }
     function check(name, ok) { console.warn((ok ? "PASS " : "FAIL ") + name) }
     Component.onCompleted: check("unbuilt at startup", host.window === null && rootShell.built === 0 && !host.everOpened)
@@ -47,11 +74,7 @@ ShellRoot {
         asyncHost.open()
         check("cold click records intent", asyncHost.menuOpen)
         asyncHost.close()
-        asyncHost.withWindow(function(w) {
-            check("close while loading survives completion", !asyncHost.menuOpen && !w.menuOpen)
-        })
-        asyncHost.open()
-        check("reopen uses built window", asyncHost.built && asyncHost.menuOpen)
-        Qt.quit()
+        firstOpenHost.open()
+        settle.start()
     }
 }

@@ -178,7 +178,7 @@ Item {
 
             Column {
                 id: layout
-                width: scroll.width
+                width: Math.max(0, scroll.width - recoveryFormRail.reservedExtent)
                 spacing: 11
 
                 Row {
@@ -295,7 +295,7 @@ Item {
                             readonly property var candidate: modelData
                             readonly property bool picked:
                                 String(candidate.path || "") === root.selectedPath
-                            width: ListView.view.width
+                            width: Math.max(0, results.width - recoveryCandidatesRail.reservedExtent)
                             height: 43
                             color: picked ? Colors.dark : Colors.black
                             border.color: picked ? Colors.orange : Colors.cyan
@@ -331,6 +331,15 @@ Item {
                                     String(candidateRow.candidate.path || "")
                             }
                         }
+                    }
+
+                    NeonScrollBar {
+                        id: recoveryCandidatesRail
+                        flickable: results
+                        handleStyle: "star"
+                        geometryMode: "viewport"
+                        accountForContentOrigin: true
+                        rightInset: 2
                     }
 
                     GohuText {
@@ -436,6 +445,14 @@ Item {
                     }
                 }
             }
+        }
+
+        NeonScrollBar {
+            id: recoveryFormRail
+            flickable: scroll
+            handleStyle: "star"
+            geometryMode: "viewport"
+            rightInset: 2
         }
     }
 }

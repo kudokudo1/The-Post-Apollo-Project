@@ -10,6 +10,7 @@ Item {
     property color fillColor: Colors.black
     property real fillOpacity: 1.0
     property bool fillVisible: true
+    property bool interiorGlowEnabled: false
 
     property color borderColor: Colors.cyan
     property real borderOpacity: 1.0
@@ -34,6 +35,15 @@ Item {
         color: surfaceFrame.fillColor
         opacity: surfaceFrame.fillOpacity
         radius: surfaceFrame.radius
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible
+        sourceComponent: InteriorStrokeGlow {
+            tint: surfaceFrame.borderColor
+            corner: surfaceFrame.radius
+        }
     }
 
     Item {

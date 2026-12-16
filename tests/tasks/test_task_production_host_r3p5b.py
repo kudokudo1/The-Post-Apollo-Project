@@ -243,7 +243,7 @@ class InstalledHost(unittest.TestCase):
             self.assertEqual(bound_inspection["review"],{"confirmed":False,"identity":origin})
             preview=bound_inspection["preview"]
             self.assertFalse(preview["writable"])
-            task_rows=observe(candidate/"hierarchy-r3c2.db")["result"]["state"]["model"]["tasks"]
+            task_rows=read_independent()["result"]["state"]["model"]["tasks"]
             self.assertEqual(preview["total"],len(task_rows))
             self.assertEqual(preview["items"],[{"title":t["title"],"done":t["done"]} for t in task_rows])
             self.assertLessEqual(len(bound.stdout),16384)

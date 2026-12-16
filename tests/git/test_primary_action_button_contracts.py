@@ -150,13 +150,15 @@ for token in (
 # Each action owns its identity. The remote-only CLONE retains its existing
 # blue exception; the local PULL and even disabled PUSH use magenta.
 action_starts = list(re.finditer(r"(?m)^( +)GitPrimaryAction \{", GIT))
-assert len(action_starts) == 7, "Expected seven local Git primary actions"
 action_blocks = []
 for match in action_starts:
     indent = match.group(1)
     close = re.search(r"(?m)^" + re.escape(indent) + r"\}", GIT[match.end():])
     assert close, "Unclosed GitPrimaryAction instance"
-    action_blocks.append(GIT[match.start():match.end() + close.end()])
+    block = GIT[match.start():match.end() + close.end()]
+    if "compactRepositoryArrow: true" not in block:
+        action_blocks.append(block)
+assert len(action_blocks) == 7, "Expected seven local Git primary actions"
 
 
 def action_by_handler(handler: str) -> str:

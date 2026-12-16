@@ -566,18 +566,10 @@ PanelWindow {
         Quickshell.screens.find(s => s.name === "DP-5") ?? null
     screen: preferredShellOutput
 
-    // Do not flash Shelf or the tray on a temporary default output. On a
-    // setup without DP-5, fall back to the mapped top bar after a short wait.
-    property bool bottomOutputFallbackReady: false
+    // If the preferred output is not advertised, follow the top bar as
+    // soon as its backing surface has a screen. No bottom-only wait.
     readonly property var bottomDockOutput:
-        preferredShellOutput ?? (bottomOutputFallbackReady && backingWindowVisible ? screen : null)
-    Timer {
-        interval: 1800
-        repeat: false
-        running: !shellRoot.preferredShellOutput && !shellRoot.bottomOutputFallbackReady
-                 && shellRoot.backingWindowVisible && !!shellRoot.screen
-        onTriggered: shellRoot.bottomOutputFallbackReady = true
-    }
+        preferredShellOutput ?? (backingWindowVisible ? screen : null)
 
     anchors {
         top: true

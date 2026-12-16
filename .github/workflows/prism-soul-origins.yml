@@ -11,6 +11,8 @@ on:
       - 'services/prism/SoulOrigins.js'
       - 'services/knowledge/DocumentOutline.js'
       - 'services/knowledge/SourceReference.js'
+      - 'services/knowledge/KnowledgeExecution.qml'
+      - 'services/knowledge/KnowledgeRequestPolicy.js'
       - 'tests/components/test_prism_soul_origins.cjs'
       - '.github/workflows/prism-soul-origins.yml'
   push:
@@ -25,6 +27,8 @@ on:
       - 'services/prism/SoulOrigins.js'
       - 'services/knowledge/DocumentOutline.js'
       - 'services/knowledge/SourceReference.js'
+      - 'services/knowledge/KnowledgeExecution.qml'
+      - 'services/knowledge/KnowledgeRequestPolicy.js'
       - 'tests/components/test_prism_soul_origins.cjs'
       - '.github/workflows/prism-soul-origins.yml'
 concurrency:

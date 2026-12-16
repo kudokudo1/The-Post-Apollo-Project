@@ -9,6 +9,7 @@ ShellRoot {
         width: 1100; height: 720; visible: true
         property bool menuOpen: false
         property bool gitOperationsRetirementCandidate: true
+        property bool gitOperationsProgressiveCandidate: true
         property bool gitCanGoBack: false
         property string activePage: "git"
         property string gitView: "operations"
@@ -44,6 +45,11 @@ ShellRoot {
                 if (root.phase===0) {
                     if (!root.require(!loader.item,"initially dormant")) return;
                     root.menuOpen=true;
+                    if (!root.require(loader.active && loader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false;
+                    root.menuOpen=true;
+                    const immediate=loader.ensureLoaded();
+                    if (!root.require(immediate && immediate===loader.item && !loader.asynchronous,"synchronous fallback")) return;
                     root.phase=1;
                 } else if (root.phase===1) {
                     if (!loader.item || loader.item.entries.length!==1) return;
@@ -81,6 +87,7 @@ ShellRoot {
                 } else if (root.phase===6) {
                     if (loader.item) return;
                     if (!root.require(root.visible,"chassis remains mapped")) return;
+                    root.gitOperationsProgressiveCandidate=false;
                     root.gitOperationsRetirementCandidate=false;
                     root.menuOpen=true;
                     root.phase=7;
@@ -89,7 +96,7 @@ ShellRoot {
                     root.menuOpen=false;
                     root.phase=8;
                 } else {
-                    if (!root.require(!!loader.item,"default policy retains page")) return;
+                    if (!root.require(!!loader.item && !loader.asynchronous,"default policy retains synchronous page")) return;
                     console.log("GIT_RETIREMENT_INTEGRATION_PASS");
                     Qt.exit(0);
                 }

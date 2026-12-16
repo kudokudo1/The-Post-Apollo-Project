@@ -11,7 +11,8 @@ Item {
     property color highlight: "#907B9D"
     property int pixelSize: 10
     property int alignment: Text.AlignLeft
-    readonly property color glowInk: Qt.colorEqual(ink, Colors.white) ? Colors.cyan : ink
+    readonly property bool whiteInk: Qt.colorEqual(ink, Colors.white)
+    readonly property color glowInk: whiteInk ? Colors.cyan : ink
 
     implicitWidth: face.implicitWidth
     implicitHeight: Math.max(15, face.implicitHeight)
@@ -23,7 +24,7 @@ Item {
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.highlight
-        opacity: 0.70
+        opacity: 0.90
         font.pixelSize: engraving.pixelSize
         horizontalAlignment: engraving.alignment
         verticalAlignment: Text.AlignVCenter
@@ -34,6 +35,8 @@ Item {
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.recess
+        // Keep a dark groove visible above the illuminated floor.
+        anchors.bottomMargin: 2
         font.pixelSize: engraving.pixelSize
         font.bold: true
         horizontalAlignment: engraving.alignment
@@ -46,9 +49,9 @@ Item {
         requestedVisible: engraving.visible
         foregroundColor: engraving.ink
         preferredGlowColor: engraving.glowInk
-        radius: 2
-        samples: 5
-        opacity: 0.66
+        radius: 3
+        samples: 7
+        opacity: 0.18
     }
     GohuText {
         id: face
@@ -57,6 +60,8 @@ Item {
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.ink
+        // Colored ink is light inside the cut, not a fresh opaque print.
+        opacity: engraving.whiteInk ? 1.0 : 0.48
         font.pixelSize: engraving.pixelSize
         horizontalAlignment: engraving.alignment
         verticalAlignment: Text.AlignVCenter

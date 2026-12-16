@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 from MachineV2FloatingPilot import (
-    APPROVAL_KIND, RehearsalRefused, prepare, execute_disposable,
+    APPROVAL_KIND, RehearsalRefused, prepare, execute_disposable, placement_witness,
 )
 from MachineV2GeometryJournal import GeometryJournal
 from MachineV2PairConsent import (
@@ -65,6 +65,7 @@ def execute_fixture(*, checkpoint_id, window_key, live_con_id,
                            read_runner=read_runner)
     except (RehearsalRefused, ValueError, KeyError, TypeError):
         refuse()
+    reviewed_placement = placement_witness(proposal, live_con_id)
     target, live = proposal["target"], proposal["current"]
     intent = {
         "checkpoint_id": checkpoint_id,
@@ -105,7 +106,8 @@ def execute_fixture(*, checkpoint_id, window_key, live_con_id,
         outcome = execute_disposable(
             request, read_runner=read_runner, command_runner=command_runner,
             journal=geometry_journal, legacy_reader=legacy_reader,
-            geometry_reader=geometry_reader, authority_guard=still_valid)
+            geometry_reader=geometry_reader, authority_guard=still_valid,
+            expected_placement=reviewed_placement)
     except (RehearsalRefused, ValueError, TypeError, KeyError):
         refuse()
     return {

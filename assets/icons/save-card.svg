@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 2 56 72" width="56" height="72">
+  <g id="card" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <!-- body outline (front view), clipped top-right corner, rectangular lock notch on left edge, small counter notch on right edge -->
+      <path d="M7.5 4 H50 L58 12 V24.75 H56.1 V28.25 H58 V70.74 L56.5 72 H7.5 L6 70.74 V35.45 H9.6 V18.55 H6 V5.26 Z" stroke="#ffffff" stroke-width="1.15"/>
+      <!-- write-lock slider on the left edge (magenta, subtle trapezoid lean, half length, slid to the top of the notch like a real switch) -->
+      <polygon points="6.55,20.6 7.95,20 8.15,20.2 8.15,26.8 7.95,27 6.55,26.4" fill="#ff2bd6" stroke="none"/>
+      <!-- label art shifted right to sit centred between the two notches -->
+      <g transform="translate(0.85,0)">
+      <!-- maker's mark: small filled four-point star, top-left -->
+      <text x="13.5" y="19.5" fill="#ff8c1a" stroke="none" font-family="monospace" font-weight="bold" font-size="7">SAVE</text>
+      <!-- brand-name lines beside the logo -->
+      <path d="M15 24.75 Q15.19 26.06 16.3 26.25 Q15.19 26.44 15 27.75 Q14.81 26.44 13.7 26.25 Q14.81 26.06 15 24.75 Z" fill="#ff8c1a" stroke="none"/>
+      <line x1="17.5" y1="26.25" x2="31" y2="26.25" stroke="#ff2bd6" stroke-width="1.2" opacity="0.8"/>
+      <path d="M15 29.25 Q15.19 30.56 16.3 30.75 Q15.19 30.94 15 32.25 Q14.81 30.94 13.7 30.75 Q14.81 30.56 15 29.25 Z" fill="#ff8c1a" stroke="none"/>
+      <line x1="17.5" y1="30.75" x2="25" y2="30.75" stroke="#ff2bd6" stroke-width="1" opacity="0.5"/>
+      <!-- maker's star, small, right side under the divider (SDXC-logo spot) -->
+      <path d="M48 24.4 Q48.45 27.55 51.15 28 Q48.45 28.45 48 31.6 Q47.55 28.45 44.85 28 Q47.55 27.55 48 24.4 Z" fill="#ff8c1a" stroke="#ff8c1a" stroke-width="0.4"/>
+      <!-- white divider under the wordmark block -->
+      <line x1="13" y1="23" x2="51" y2="23" stroke="#ffffff" stroke-width="0.8"/>
+      <!-- model string riding just above the cyan line -->
+      <text x="13" y="46.4" stroke="none" font-family="monospace" font-weight="bold" font-size="7"><tspan fill="#ff8c1a">2008</tspan><tspan fill="#ffffff">/</tspan><tspan dx="-0.5" fill="#ffffff">/</tspan><tspan dx="0.5" dy="1" font-size="4.8" fill="#ff8c1a">PA</tspan></text>
+      <!-- cyan line sitting directly on top of the white section (dropped) -->
+      <line x1="11" y1="49" x2="53" y2="49" stroke="#00e5ff" stroke-width="0.8" stroke-linecap="butt"/>
+      <!-- filled white section, touching the cyan line -->
+      <rect x="11" y="49.4" width="42" height="6.6" fill="#ffffff" stroke="none"/>
+      <!-- magenta banner: grew 3 units upward, white lost 3 from its bottom -->
+      <polygon points="11,56 53,56 53,65.74 51.5,67 12.5,67 11,65.74" fill="#ff2bd6" stroke="none"/>
+      <!-- banner wordmark -->
+      <text x="32" y="63.4" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.3" stroke-linejoin="miter" font-family="monospace" font-weight="bold" font-size="5.5">POST-APOLLO</text>
+      <!-- inner label border: cyan, top layer -->
+      <path d="M12.5 11 H51.5 L53 12.26 V65.74 L51.5 67 H12.5 L11 65.74 V12.26 Z" stroke="#00e5ff" stroke-width="1"/>
+      </g>
+    </g>
+</svg>

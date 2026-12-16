@@ -26,6 +26,8 @@ PanelWindow {
     }
     property bool gitDiagnosticsOpen: false
     // Development-only candidate; default behavior remains unchanged.
+    readonly property bool gitOperationsProgressiveCandidate:
+        Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") === "1"
     readonly property bool gitOperationsRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"
     readonly property bool gitRepositoryRetirementCandidate:
@@ -6626,15 +6628,27 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        readonly property bool progressive: root.gitOperationsProgressiveCandidate === true
                         property string retainedStatus: ""
                         property bool requested:
                             root.activePage === "git" && root.gitView === "operations"
-                            && (!root.gitOperationsRetirementCandidate || root.menuOpen)
+                            && (!(root.gitOperationsRetirementCandidate || progressive) || root.menuOpen)
                         readonly property bool retirementPending:
                             root.gitOperationsRetirementCandidate && !root.menuOpen
-                            && active && !operationRecoveryService.busy
+                            && active && status === Loader.Ready && !operationRecoveryService.busy
 
                         function ensureLoaded() {
+                            // Setting asynchronous false also completes in-flight incubation.
+                            asynchronous = false;
+                            return startConstruction();
+                        }
+                        function requestConstruction() {
+                            if (!requested || active)
+                                return;
+                            asynchronous = progressive;
+                            startConstruction();
+                        }
+                        function startConstruction() {
                             if (!active) {
                                 if (root.gitLifecycleTraceEnabled === true)
                                     root.traceGitLifecycle("operations", "construct-enter", "");
@@ -6644,8 +6658,8 @@ PanelWindow {
                             }
                             return item;
                         }
-                        onRequestedChanged: if (requested) ensureLoaded()
-                        Component.onCompleted: if (requested) ensureLoaded()
+                        onRequestedChanged: requestConstruction()
+                        Component.onCompleted: requestConstruction()
                         onLoaded: {
                             if (root.gitLifecycleTraceEnabled === true)
                                 root.traceGitLifecycle("operations", "loader-loaded", "");
@@ -6696,7 +6710,7 @@ PanelWindow {
                             // Inactive views must not materialize journal rows.
                             visible: root.activePage === "git"
                                 && root.gitView === "operations"
-                                && (!root.gitOperationsRetirementCandidate || root.menuOpen)
+                                && (!(root.gitOperationsRetirementCandidate || gitOperationsViewLoader.progressive) || root.menuOpen)
                             operationJournal: operationJournalService
                             recoveryService: operationRecoveryService
                             keyboardHost: root

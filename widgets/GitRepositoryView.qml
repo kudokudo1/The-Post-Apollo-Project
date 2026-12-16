@@ -227,6 +227,8 @@ Item {
         return Colors.green;
     }
 
+    readonly property var projectLineRows: root.subMode === "files" ? root.projectLinesForView() : []
+
     function projectLinesForView() {
         const source = root.projectLines();
         const needle =
@@ -1790,128 +1792,118 @@ Item {
                     border.width: 1
                     border.color: Colors.orange
 
-                    Flickable {
+                    ListView {
                         id: repositoryScroll3
                         anchors {
                             fill: parent
                             margins: 7
                         }
                         clip: true
-                        contentWidth: width
-                        contentHeight: tagColumn.implicitHeight
+                        orientation: ListView.Vertical
+                        cacheBuffer: 0
+                        reuseItems: true
+                        spacing: 3
+                        model: root.repositoryService ? root.repositoryService.tags : []
                         boundsBehavior: Flickable.StopAtBounds
 
-                        Column {
-                            id: tagColumn
-                            width: parent.width
-                            spacing: 3
+                        delegate: Rectangle {
+                            id: tagRow
+                            required property var modelData
 
-                            Repeater {
-                                model:
-                                    root.repositoryService
-                                    ? root.repositoryService.tags
-                                    : []
+                            width: repositoryScroll3.width
+                            height: 62
+                            color:
+                                tagMouse.containsMouse
+                                || root.selectedTag
+                                   === String(modelData.name || "")
+                                ? Colors.black
+                                : "transparent"
+                            border.width:
+                                root.selectedTag
+                                === String(modelData.name || "")
+                                ? 1 : 0
+                            border.color: Colors.orange
 
-                                Rectangle {
-                                    id: tagRow
-                                    required property var modelData
+                            Column {
+                                anchors {
+                                    fill: parent
+                                    margins: 7
+                                }
+                                spacing: 2
 
-                                    width: tagColumn.width
-                                    height: 62
+                                GohuText {
+                                    width: parent.width
+                                    text:
+                                        String(tagRow.modelData.name || "")
+                                        + " // "
+                                        + root.tagKindLabel(
+                                            tagRow.modelData
+                                        )
+                                        + (
+                                            Boolean(
+                                                tagRow.modelData.atHead
+                                            )
+                                            ? " // HEAD ✓"
+                                            : ""
+                                          )
+                                    font.pixelSize: 11
                                     color:
-                                        tagMouse.containsMouse
-                                        || root.selectedTag
-                                           === String(modelData.name || "")
-                                        ? Colors.black
-                                        : "transparent"
-                                    border.width:
-                                        root.selectedTag
-                                        === String(modelData.name || "")
-                                        ? 1 : 0
-                                    border.color: Colors.orange
+                                        root.tagKindColor(
+                                            tagRow.modelData
+                                        )
+                                    elide: Text.ElideRight
+                                }
 
-                                    Column {
-                                        anchors {
-                                            fill: parent
-                                            margins: 7
-                                        }
-                                        spacing: 2
+                                GohuText {
+                                    width: parent.width
+                                    text:
+                                        String(
+                                            tagRow.modelData.targetType
+                                            || "object"
+                                        ).toUpperCase()
+                                        + " // "
+                                        + String(
+                                            tagRow.modelData.targetSha
+                                            || tagRow.modelData.shortSha
+                                            || ""
+                                          ).slice(0, 10)
+                                        + " // AGE "
+                                        + root.ageLabel(
+                                            tagRow.modelData.epoch
+                                        )
+                                    font.pixelSize: 8
+                                    color: Colors.cyan
+                                    elide: Text.ElideRight
+                                }
 
-                                        GohuText {
-                                            width: parent.width
-                                            text:
-                                                String(tagRow.modelData.name || "")
-                                                + " // "
-                                                + root.tagKindLabel(
-                                                    tagRow.modelData
-                                                )
-                                                + (
-                                                    Boolean(
-                                                        tagRow.modelData.atHead
-                                                    )
-                                                    ? " // HEAD ✓"
-                                                    : ""
-                                                  )
-                                            font.pixelSize: 11
-                                            color:
-                                                root.tagKindColor(
-                                                    tagRow.modelData
-                                                )
-                                            elide: Text.ElideRight
-                                        }
+                                GohuText {
+                                    width: parent.width
+                                    text:
+                                        String(
+                                            tagRow.modelData.subject || ""
+                                        )
+                                    font.pixelSize: 9
+                                    color: Colors.white
+                                    elide: Text.ElideRight
+                                }
+                            }
 
-                                        GohuText {
-                                            width: parent.width
-                                            text:
-                                                String(
-                                                    tagRow.modelData.targetType
-                                                    || "object"
-                                                ).toUpperCase()
-                                                + " // "
-                                                + String(
-                                                    tagRow.modelData.targetSha
-                                                    || tagRow.modelData.shortSha
-                                                    || ""
-                                                  ).slice(0, 10)
-                                                + " // AGE "
-                                                + root.ageLabel(
-                                                    tagRow.modelData.epoch
-                                                )
-                                            font.pixelSize: 8
-                                            color: Colors.cyan
-                                            elide: Text.ElideRight
-                                        }
-
-                                        GohuText {
-                                            width: parent.width
-                                            text:
-                                                String(
-                                                    tagRow.modelData.subject || ""
-                                                )
-                                            font.pixelSize: 9
-                                            color: Colors.white
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: tagMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.selectedTag =
-                                                String(
-                                                    tagRow.modelData.name || ""
-                                                );
-                                            tagNameInput.text =
-                                                root.selectedTag;
-                                            if (root.repositoryService)
-                                                root.repositoryService
-                                                    .clearTagRemoteCheck();
-                                            root.armedAction = "";
-                                        }
-                                    }
+                            MouseArea {
+                                id: tagMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.selectedTag =
+                                        String(
+                                            tagRow.modelData.name || ""
+                                        );
+                                    tagNameInput.text =
+                                        root.selectedTag;
+                                    if (root.repositoryService)
+                                        root.repositoryService
+                                            .clearTagRemoteCheck();
+                                    root.armedAction = "";
                                 }
                             }
                         }
@@ -3145,7 +3137,7 @@ Item {
                                 anchors.verticalCenter:
                                     parent.verticalCenter
                                 text:
-                                    String(root.projectLinesForView().length)
+                                    String(root.projectLineRows.length)
                                     + " SHOWN / "
                                     + String(root.projectLines().length)
                                     + " LINES"
@@ -3177,159 +3169,152 @@ Item {
                             height: Math.max(0, parent.height - 68)
                             clip: false
 
-                            Flickable {
+                            ListView {
                                 id: repositoryScroll7
 
                                 anchors.fill: parent
                                 clip: true
-                                contentWidth: width
-                                contentHeight:
-                                    projectLineColumn.implicitHeight
+                                orientation: ListView.Vertical
+                                cacheBuffer: 0
+                                reuseItems: true
+                                spacing: 2
+                                model: root.projectLineRows
                                 boundsBehavior:
                                     Flickable.StopAtBounds
 
-                                Column {
-                                    id: projectLineColumn
-                                    width: parent.width
-                                    spacing: 2
+                                header: GohuText {
+                                    visible:
+                                        root.projectLineRows.length
+                                        === 0
+                                    width: repositoryScroll7.width
+                                    height: visible ? implicitHeight : 0
+                                    topPadding: 24
+                                    text:
+                                        root.projectLineFilterText
+                                        ? "NO RULES MATCH FILTER"
+                                        : "FILE IS EMPTY"
+                                    horizontalAlignment:
+                                        Text.AlignHCenter
+                                    font.pixelSize: 11
+                                    color: Colors.cyan
+                                }
+
+                                delegate: Rectangle {
+                                    id: projectLineRow
+                                    required property var modelData
+
+                                    width: repositoryScroll7.width
+                                    height: 32
+                                    color:
+                                        projectLineMouse.containsMouse
+                                        || (
+                                            root.selectedProjectLine
+                                            === Number(
+                                                modelData.line
+                                                || 0
+                                            )
+                                            && root.selectedProjectText
+                                               === String(
+                                                   modelData.text
+                                                   || ""
+                                               )
+                                           )
+                                        ? Colors.black
+                                        : "transparent"
+                                    border.width:
+                                        root.selectedProjectLine
+                                        === Number(
+                                            modelData.line
+                                            || 0
+                                        )
+                                        && root.selectedProjectText
+                                           === String(
+                                               modelData.text
+                                               || ""
+                                           )
+                                        ? 1
+                                        : 0
+                                    border.color:
+                                        root.projectLineColor(
+                                            modelData.type
+                                        )
 
                                     GohuText {
-                                        visible:
-                                            root.projectLinesForView().length
-                                            === 0
-                                        width: parent.width
-                                        topPadding: 24
+                                        anchors {
+                                            left: parent.left
+                                            verticalCenter:
+                                                parent.verticalCenter
+                                        }
+                                        width: 34
                                         text:
-                                            root.projectLineFilterText
-                                            ? "NO RULES MATCH FILTER"
-                                            : "FILE IS EMPTY"
-                                        horizontalAlignment:
-                                            Text.AlignHCenter
-                                        font.pixelSize: 11
+                                            String(
+                                                projectLineRow.modelData.line
+                                                || 0
+                                            )
+                                        font.pixelSize: 9
                                         color: Colors.cyan
                                     }
 
-                                    Repeater {
-                                        model: root.projectLinesForView()
-
-                                        Rectangle {
-                                            id: projectLineRow
-                                            required property var modelData
-
-                                            width: projectLineColumn.width
-                                            height: 32
-                                            color:
-                                                projectLineMouse.containsMouse
-                                                || (
-                                                    root.selectedProjectLine
-                                                    === Number(
-                                                        modelData.line
-                                                        || 0
-                                                    )
-                                                    && root.selectedProjectText
-                                                       === String(
-                                                           modelData.text
-                                                           || ""
-                                                       )
-                                                   )
-                                                ? Colors.black
-                                                : "transparent"
-                                            border.width:
-                                                root.selectedProjectLine
-                                                === Number(
-                                                    modelData.line
-                                                    || 0
-                                                )
-                                                && root.selectedProjectText
-                                                   === String(
-                                                       modelData.text
-                                                       || ""
-                                                   )
-                                                ? 1
-                                                : 0
-                                            border.color:
-                                                root.projectLineColor(
-                                                    modelData.type
-                                                )
-
-                                            GohuText {
-                                                anchors {
-                                                    left: parent.left
-                                                    verticalCenter:
-                                                        parent.verticalCenter
-                                                }
-                                                width: 34
-                                                text:
-                                                    String(
-                                                        projectLineRow.modelData.line
-                                                        || 0
-                                                    )
-                                                font.pixelSize: 9
-                                                color: Colors.cyan
-                                            }
-
-                                            GohuText {
-                                                anchors {
-                                                    left: parent.left
-                                                    verticalCenter:
-                                                        parent.verticalCenter
-                                                    leftMargin: 38
-                                                }
-                                                width: 68
-                                                text:
-                                                    root.projectLineTypeLabel(
-                                                        projectLineRow.modelData.type
-                                                    )
-                                                font.pixelSize: 8
-                                                color:
-                                                    root.projectLineColor(
-                                                        projectLineRow.modelData.type
-                                                    )
-                                                elide: Text.ElideRight
-                                            }
-
-                                            GohuText {
-                                                anchors {
-                                                    left: parent.left
-                                                    right: parent.right
-                                                    verticalCenter:
-                                                        parent.verticalCenter
-                                                    leftMargin: 112
-                                                    rightMargin: 7
-                                                }
-                                                text:
-                                                    String(
-                                                        projectLineRow.modelData.text
-                                                        || ""
-                                                    )
-                                                font.pixelSize: 10
-                                                color:
-                                                    projectLineRow.modelData.type
-                                                    === "comment"
-                                                    || projectLineRow.modelData.type
-                                                       === "blank"
-                                                    ? Colors.cyan
-                                                    : Colors.white
-                                                opacity:
-                                                    projectLineRow.modelData.type
-                                                    === "blank"
-                                                    ? 0.38
-                                                    : 1.0
-                                                elide: Text.ElideRight
-                                            }
-
-                                            MouseArea {
-                                                id: projectLineMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape:
-                                                    Qt.PointingHandCursor
-                                                onClicked:
-                                                    root.selectProjectLine(
-                                                        projectLineRow.modelData
-                                                    )
-                                            }
+                                    GohuText {
+                                        anchors {
+                                            left: parent.left
+                                            verticalCenter:
+                                                parent.verticalCenter
+                                            leftMargin: 38
                                         }
+                                        width: 68
+                                        text:
+                                            root.projectLineTypeLabel(
+                                                projectLineRow.modelData.type
+                                            )
+                                        font.pixelSize: 8
+                                        color:
+                                            root.projectLineColor(
+                                                projectLineRow.modelData.type
+                                            )
+                                        elide: Text.ElideRight
+                                    }
+
+                                    GohuText {
+                                        anchors {
+                                            left: parent.left
+                                            right: parent.right
+                                            verticalCenter:
+                                                parent.verticalCenter
+                                            leftMargin: 112
+                                            rightMargin: 7
+                                        }
+                                        text:
+                                            String(
+                                                projectLineRow.modelData.text
+                                                || ""
+                                            )
+                                        font.pixelSize: 10
+                                        color:
+                                            projectLineRow.modelData.type
+                                            === "comment"
+                                            || projectLineRow.modelData.type
+                                               === "blank"
+                                            ? Colors.cyan
+                                            : Colors.white
+                                        opacity:
+                                            projectLineRow.modelData.type
+                                            === "blank"
+                                            ? 0.38
+                                            : 1.0
+                                        elide: Text.ElideRight
+                                    }
+
+                                    MouseArea {
+                                        id: projectLineMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape:
+                                            Qt.PointingHandCursor
+                                        onClicked:
+                                            root.selectProjectLine(
+                                                projectLineRow.modelData
+                                            )
                                     }
                                 }
 

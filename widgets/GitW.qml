@@ -34,6 +34,8 @@ PanelWindow {
         Quickshell.env("POST_APOLLO_GIT_REPOSITORY_PROGRESSIVE") === "1"
     readonly property bool gitRepositoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_REPOSITORY_RETIREMENT") === "1"
+    readonly property bool gitHistoryProgressiveCandidate:
+        Quickshell.env("POST_APOLLO_GIT_HISTORY_PROGRESSIVE") === "1"
     readonly property bool gitHistoryRetirementCandidate:
         Quickshell.env("POST_APOLLO_GIT_HISTORY_RETIREMENT") === "1"
     readonly property bool gitChangesRetirementCandidate:
@@ -6344,6 +6346,7 @@ PanelWindow {
                         }
                         active: false
                         asynchronous: false
+                        readonly property bool progressive: root.gitHistoryProgressiveCandidate === true
                         property var retainedState: null
                         readonly property var gitServiceBackend: gitService
                         readonly property var historyServiceBackend: historyService
@@ -6370,11 +6373,21 @@ PanelWindow {
                                 && !service.previewBusy && !service.executionBusy)
                         property bool requested:
                             root.activePage === "git" && root.gitView === "history"
-                            && (!root.gitHistoryRetirementCandidate || root.menuOpen)
+                            && (!(root.gitHistoryRetirementCandidate || progressive) || root.menuOpen)
                         readonly property bool retirementPending:
                             root.gitHistoryRetirementCandidate && !root.menuOpen
-                            && active && servicesIdle && !root.activeTextEditor
+                            && active && status === Loader.Ready && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
+                            asynchronous = false;
+                            return startConstruction();
+                        }
+                        function requestConstruction() {
+                            if (!requested || active)
+                                return;
+                            asynchronous = progressive;
+                            startConstruction();
+                        }
+                        function startConstruction() {
                             if (!active) {
                                 if (root.gitLifecycleTraceEnabled === true)
                                     root.traceGitLifecycle("history", "construct-enter", "");
@@ -6384,8 +6397,8 @@ PanelWindow {
                             }
                             return item;
                         }
-                        onRequestedChanged: if (requested) ensureLoaded()
-                        Component.onCompleted: if (requested) ensureLoaded()
+                        onRequestedChanged: requestConstruction()
+                        Component.onCompleted: requestConstruction()
                         onLoaded: {
                             if (root.gitLifecycleTraceEnabled === true)
                                 root.traceGitLifecycle("history", "loader-loaded", "");
@@ -6420,7 +6433,7 @@ PanelWindow {
     
     
                             visible: root.gitView === "history"
-                                && (!root.gitHistoryRetirementCandidate || root.menuOpen)
+                                && (!(root.gitHistoryRetirementCandidate || gitHistoryViewLoader.progressive) || root.menuOpen)
                             retirementReconstruction: gitHistoryViewLoader.retainedState !== null
                                 && gitHistoryViewLoader.retainedState.repositoryPath
                                     === gitHistoryViewLoader.historyServiceBackend.repositoryPath

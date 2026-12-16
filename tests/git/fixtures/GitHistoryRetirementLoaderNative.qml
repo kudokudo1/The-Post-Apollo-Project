@@ -8,6 +8,7 @@ ShellRoot {
         width: 900; height: 650; visible: true
         property bool menuOpen: false
         property bool gitHistoryRetirementCandidate: true
+        property bool gitHistoryProgressiveCandidate: true
         property bool gitCanGoBack: false
         property var activeTextEditor: null
         property string activePage: "git"
@@ -122,7 +123,12 @@ ShellRoot {
                 const view=loader.item;
                 if (root.phase===0) {
                     if (!root.require(!view,"initially dormant")) return;
-                    root.menuOpen=true;root.phase=1;
+                    root.menuOpen=true;
+                    if (!root.require(loader.active && loader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false;root.menuOpen=true;
+                    const immediate=loader.ensureLoaded();
+                    if (!root.require(immediate && immediate===loader.item && !loader.asynchronous,"synchronous fallback")) return;
+                    root.phase=1;
                 } else if (root.phase===1) {
                     if (!view) return;
                     if (!root.require(view.gitService===gitService && view.historyService===historyService
@@ -156,8 +162,15 @@ ShellRoot {
                     if (!view) return;
                     if (!root.require(view.searchQuery==="" && root.initialRefreshes===2,"different target cold construction")) return;
                     view.subMode="surgery";view.subMode="log";root.menuOpen=false;root.phase=8;
-                } else {
+                } else if (root.phase===8) {
                     if (!root.require(view && view.editingSurfaceVisited && root.visible,"visited editor prevents destruction")) return;
+                    // Dispose synthetic instance only to exercise default construction.
+                    loader.active=false;
+                    root.gitHistoryProgressiveCandidate=false;
+                    root.gitHistoryRetirementCandidate=false;
+                    root.menuOpen=true;root.phase=9;
+                } else {
+                    if (!root.require(view && !loader.asynchronous && root.visible,"default synchronous construction")) return;
                     console.log("HISTORY_RETIREMENT_PASS");
                     Qt.exit(0);
                 }

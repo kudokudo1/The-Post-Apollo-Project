@@ -1944,6 +1944,7 @@ PanelWindow {
         frameColor: tomographDock.tomographBorderColor
         resourceReader: function() { return KillBackend.KillStore.miniHistoryResourceUsage(); }
         telemetryResourceReader: function() { return KillBackend.KillStore.telemetryResourceUsage(); }
+        knowledgeResourceReader: function() { return TomographReports.OwnerReports.readKnowledgeAccounting(); }
         systemResourceReader: function() { return sharedSystemTelemetry.readAcquisitionAccounting(); }
         systemLoading: sharedSystemTelemetry.loading
         weatherResourceReader: function() { return weatherService.readProviderAccounting(); }

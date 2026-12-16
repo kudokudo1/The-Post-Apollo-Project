@@ -5764,48 +5764,53 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
-                        Loader {
-                            id: controlMapLoader
-                            objectName: "gitControlMapViewportLoader"
+                        Item {
+                            id: controlMapSlot
                             width: parent.width
                             height: gitControlCamera.branchMapHeight
-                            readonly property bool viewportExposed: gitControlCamera.visible
-                                && width > 0 && root.controlMapIntersectsViewport(y, height, gitControlCamera.height)
-                            active: false
-                            asynchronous: true
-                            visible: requested && status === Loader.Ready
 
-                            readonly property bool requested: root.controlMapDemand
-                            readonly property var topologyBackend: gitService
-                            readonly property var custodyBackend:
-                                root.gitMapCustodyEnabled ? sharedMapCustody : null
+                            Loader {
+                                id: controlMapLoader
+                                objectName: "gitControlMapViewportLoader"
+                                anchors.fill: parent
+                                readonly property bool viewportExposed: gitControlCamera.visible
+                                    && width > 0 && root.controlMapIntersectsViewport(controlMapSlot.y, height, gitControlCamera.height)
+                                active: false
+                                asynchronous: true
+                                visible: requested && status === Loader.Ready
 
-                            // First demand starts incubation; retain the host
-                            // afterward so map browsing/custody state survives.
-                            function requestConstruction() {
-                                if (requested && !active)
-                                    active = true;
-                            }
-                            onRequestedChanged: requestConstruction()
-                            Component.onCompleted: requestConstruction()
+                                readonly property bool requested: root.controlMapDemand
+                                readonly property var topologyBackend: gitService
+                                readonly property var custodyBackend:
+                                    root.gitMapCustodyEnabled ? sharedMapCustody : null
 
-                            sourceComponent: FullHistoryMap.GitMapControlHost {
-                                custodyController: controlMapLoader.custodyBackend
-                                repoRoot: controlMapLoader.topologyBackend.repoIsLocal
-                                    ? controlMapLoader.topologyBackend.repoPath : ""
-                                operatorActive: controlMapLoader.requested
-                                retireInactivePages: true
+                                // First demand starts incubation; retain the host
+                                // afterward so map browsing/custody state survives.
+                                function requestConstruction() {
+                                    if (requested && !active)
+                                        active = true;
+                                }
+                                onRequestedChanged: requestConstruction()
+                                Component.onCompleted: requestConstruction()
 
-                                topologyService: controlMapLoader.topologyBackend
-                                titleText: "REPOSITORY BRANCH MAP"
-                                selectedSha: root.selectedGitCommitSha
+                                sourceComponent: FullHistoryMap.GitMapControlHost {
+                                    custodyController: controlMapLoader.custodyBackend
+                                    repoRoot: controlMapLoader.topologyBackend.repoIsLocal
+                                        ? controlMapLoader.topologyBackend.repoPath : ""
+                                    operatorActive: controlMapLoader.requested
+                                    retireInactivePages: true
 
-                                onCommitSelected: function(sha) {
-                                    const candidate = String(sha || "");
-                                    root.selectedGitCommitSha =
-                                        root.selectedGitCommitSha === candidate
-                                        ? ""
-                                        : candidate;
+                                    topologyService: controlMapLoader.topologyBackend
+                                    titleText: "REPOSITORY BRANCH MAP"
+                                    selectedSha: root.selectedGitCommitSha
+
+                                    onCommitSelected: function(sha) {
+                                        const candidate = String(sha || "");
+                                        root.selectedGitCommitSha =
+                                            root.selectedGitCommitSha === candidate
+                                            ? ""
+                                            : candidate;
+                                    }
                                 }
                             }
                         }

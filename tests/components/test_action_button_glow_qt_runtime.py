@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         nearly(button.property("contentGlowSamples"), 7, "preserved glyph samples")
         assert button.setProperty("label", "ARCHIVE / CONFIRM")
         inspect("new label")
+        assert button.property("label") == "ARCHIVE / CONFIRM"
+        glyph = window.property("sourceGlyph")
+        assert 'ARCHIVE <font color="#ffffff">/</font> CONFIRM' in glyph.property("text")
         assert button.setProperty("width", 250)
         inspect("resized button")
         assert button.setProperty("contentPadding", 29)

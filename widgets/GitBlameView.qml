@@ -30,6 +30,56 @@ SectionFrame {
         return visibleRows[selectedIndex];
     }
 
+    function retirementRecordKey(row, grouped) {
+        if (!row)
+            return "";
+        return JSON.stringify([String(row.sha || ""), String(row.sourcePath || ""),
+            grouped ? Number(row.startLine || 0) : Number(row.finalLine || 0),
+            grouped ? Number(row.endLine || 0) : Number(row.finalLine || 0),
+            grouped ? Number(row.originalStartLine || 0) : Number(row.originalLine || 0)]);
+    }
+
+    function captureRetirementState() {
+        const service = root.blameService;
+        if (!service || !service.repositoryPath || service.busy || provenanceList.moving
+                || Math.abs(provenanceList.contentY - provenanceList.originY) > 1)
+            return null;
+        return {
+            version: 1, repositoryPath: service.repositoryPath,
+            pathText: root.pathText, revisionText: root.revisionText,
+            startLineText: root.startLineText, endLineText: root.endLineText,
+            groupedMode: root.groupedMode,
+            loadedPath: service.filePath, loadedRevision: service.revision,
+            loadedStart: service.requestedStartLine, loadedEnd: service.requestedEndLine,
+            selection: root.retirementRecordKey(root.selectedRecord(), root.groupedMode)
+        };
+    }
+
+    function restoreRetirementState(state) {
+        const service = root.blameService;
+        if (!state || state.version !== 1 || !service || service.busy
+                || !state.repositoryPath || state.repositoryPath !== service.repositoryPath
+                || typeof state.pathText !== "string" || typeof state.revisionText !== "string"
+                || typeof state.startLineText !== "string" || typeof state.endLineText !== "string"
+                || typeof state.groupedMode !== "boolean" || typeof state.selection !== "string")
+            return false;
+        root.pathText = state.pathText;
+        root.revisionText = state.revisionText;
+        root.startLineText = state.startLineText;
+        root.endLineText = state.endLineText;
+        root.groupedMode = state.groupedMode;
+        root.selectedIndex = -1;
+        if (state.selection && state.loadedPath === service.filePath
+                && state.loadedRevision === service.revision
+                && state.loadedStart === service.requestedStartLine
+                && state.loadedEnd === service.requestedEndLine) {
+            const rows = root.groupedMode ? service.groups : service.rows;
+            root.selectedIndex = rows.findIndex(row =>
+                root.retirementRecordKey(row, root.groupedMode) === state.selection);
+        }
+        return true;
+    }
+
     function numericLine(value) {
         const parsed = Number(String(value || "").trim());
         return Number.isFinite(parsed) && parsed > 0

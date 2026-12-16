@@ -272,6 +272,7 @@ Item {
                     height: 32
                     label: "SAMPLE LED ONCE"
                     labelPixelSize: 10
+                    accentColor: Colors.magenta
                     available: !KeyboardLedObservation.sampling
                     onLeftClicked: KeyboardLedObservation.sampleOnce()
                 }
@@ -290,6 +291,7 @@ Item {
                     height: 32
                     label: "REFRESH CONFIG STATUS"
                     labelPixelSize: 10
+                    accentColor: Colors.magenta
                     available: !KeyboardLockSettings.inspecting && !KeyboardLockSettings.applying
                     onLeftClicked: KeyboardLockSettings.inspectHost()
                 }
@@ -332,6 +334,7 @@ Item {
                     height: 34
                     label: "COPY FRESH LED VALUES"
                     labelPixelSize: 10
+                    accentColor: Colors.magenta
                     available: KeyboardLedObservation.canCopyToStartup
                     onLeftClicked: KeyboardLedObservation.copyObservedToStartup()
                 }
@@ -348,6 +351,7 @@ Item {
                     height: 34
                     label: "PREPARE STARTUP RULES"
                     labelPixelSize: 10
+                    accentColor: Colors.green
                     available: KeyboardLockSettings.canApply
                     selected: KeyboardLockSettings.confirmRequired
                     onLeftClicked: KeyboardLockSettings.prepareApply(

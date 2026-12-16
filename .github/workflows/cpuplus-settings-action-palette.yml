@@ -1,0 +1,24 @@
+name: CPU++ Settings action palette
+on:
+  pull_request:
+    paths:
+      - "widgets/cpuplus/CpuPlusSettingsConnectionsDetailsPane.qml"
+      - "widgets/cpuplus/CpuPlusSettingsConnectionsOverviewPane.qml"
+      - "widgets/cpuplus/CpuPlusSettingsKeyboardPane.qml"
+      - "widgets/cpuplus/CpuPlusSettingsMouseScrollPane.qml"
+      - "tests/cpuplus/test_settings_action_palette.py"
+      - ".github/workflows/cpuplus-settings-action-palette.yml"
+permissions:
+  contents: read
+jobs:
+  syntax-and-palette:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+      - run: |
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSettingsConnectionsDetailsPane.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSettingsConnectionsOverviewPane.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSettingsKeyboardPane.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSettingsMouseScrollPane.qml >/dev/null
+          python3 -B tests/cpuplus/test_settings_action_palette.py

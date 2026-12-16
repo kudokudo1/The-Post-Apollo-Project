@@ -178,7 +178,7 @@ Item {
                     label: ConnectionsBroker.checking
                            ? "CHECKING..." : "CHECK KEYRING"
                     labelPixelSize: 10
-                    accentColor: Colors.cyan
+                    accentColor: Colors.yellow
                     available: !ConnectionsBroker.checking
                     onClicked: ConnectionsBroker.checkAvailability()
                 }
@@ -239,7 +239,7 @@ Item {
                     label: ConnectionsBroker.checking
                            ? "CHECKING..." : "CHECK KEYRING"
                     labelPixelSize: 10
-                    accentColor: Colors.cyan
+                    accentColor: Colors.yellow
                     available: !ConnectionsBroker.checking
                     onClicked: ConnectionsBroker.checkAvailability()
                 }
@@ -447,7 +447,7 @@ Item {
                                ? "CHECKING LOCAL HOST..."
                                : "INSPECT LOCAL HOST"
                         labelPixelSize: 10
-                        accentColor: Colors.cyan
+                        accentColor: Colors.yellow
                         available: !ConnectionsHostObservation.checking
                         onClicked: ConnectionsHostObservation.inspect()
                     }
@@ -481,7 +481,7 @@ Item {
                 height: 30
                 label: "RELOAD SOCIAL"
                 labelPixelSize: 10
-                accentColor: Colors.cyan
+                accentColor: Colors.yellow
                 onClicked: ConnectionsRegistry.refreshSocial()
             }
             // Telegram uses its already-running native Social provider
@@ -531,7 +531,7 @@ Item {
                     height: 32
                     label: "OPEN TELEGRAM"
                     labelPixelSize: 10
-                    accentColor: Colors.cyan
+                    accentColor: Colors.green
                     onClicked: details.telegramOpenRequested()
                 }
                 ActionButton {
@@ -540,7 +540,7 @@ Item {
                     height: 32
                     label: "RECHECK SESSION"
                     labelPixelSize: 10
-                    accentColor: Colors.magenta
+                    accentColor: Colors.yellow
                     interactive: details.telegramStatus.canRecheck
                     onClicked: details.telegramRecheckRequested()
                 }

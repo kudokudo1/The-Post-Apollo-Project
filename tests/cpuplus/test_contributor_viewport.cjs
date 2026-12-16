@@ -25,9 +25,9 @@ test("row geometry, source order, note and action remain intact",()=>{
     assert.match(list,/required property var modelData/);
     assert.match(list,/String\(contributorRow.modelData.name \|\| "PROCESS"\)/);
     assert.match(list,/String\(contributorRow.modelData.valueText \|\| ""\)/);
-    assert.match(list,/!!contributorRow.modelData.killable\s*&& Number\(contributorRow.modelData.pid \|\| 0\) > 1/);
-    assert.match(list,/controller.terminateSystemContributor\(\s*contributorRow.modelData\s*\)/);
-    assert.match(list,/text: "TERM"/);
+    assert.match(list,/!!contributorRow.modelData.killable\s*&& Number\.isSafeInteger\(contributorRow.modelData.pid\)\s*&& contributorRow.modelData.pid > 1/);
+    assert.match(list,/systemMonitorBody.beginContributorReview\(\s*contributorRow.modelData\s*\)/);
+    assert.match(list,/text: contributorRow.modelData.startTicks > 0 \? "TERM" : "NO ID"/);
     assert.match(list,/text: "⚙"/);
     assert.match(list,/NO PER-PROCESS ATTRIBUTION AVAILABLE/);
     assert.match(list,/visible: contributorScroll.count === 0/);

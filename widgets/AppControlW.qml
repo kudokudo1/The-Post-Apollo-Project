@@ -1487,19 +1487,30 @@ PanelWindow {
         }
     }
 
-    function terminateSystemContributor(entry) {
-        if (!entry
-                || !entry.killable
-                || Number(entry.pid || 0) <= 1)
-            return;
+    readonly property var systemContributorTermGate: hubProcessActionGate
 
-        Quickshell.execDetached([
-            "kill",
-            "-TERM",
-            String(entry.pid)
-        ]);
+    function beginSystemContributorTermReview(entry) {
+        const gate = systemContributorTermGate;
+        if (!entry || !entry.killable || !Number.isSafeInteger(entry.pid)
+                || entry.pid <= 1 || !Number.isSafeInteger(entry.startTicks)
+                || entry.startTicks <= 0 || typeof entry.comm !== "string" || !entry.comm)
+            return { receipt: null, message: "PROCESS IDENTITY UNAVAILABLE // NO ACTION" };
+        if (!gate.prepare(entry.pid, entry.startTicks, entry.comm, "end", 0)) {
+            if (!gate.exactRow(entry.pid, entry.startTicks, entry.comm))
+                KillBackend.KillStore.refreshSnapshot();
+            return { receipt: null, message: gate.feedback };
+        }
+        return { receipt: gate.pending, message: gate.feedback };
+    }
 
-        systemControlRefreshTimer.restart();
+    function confirmSystemContributorTerm(receipt) {
+        const gate = systemContributorTermGate;
+        return !!receipt && gate.pending === receipt && gate.confirm();
+    }
+
+    function cancelSystemContributorTerm(receipt) {
+        const gate = systemContributorTermGate;
+        return !!receipt && gate.pending === receipt && gate.cancel();
     }
 
     Timer {

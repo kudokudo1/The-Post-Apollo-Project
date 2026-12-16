@@ -85,4 +85,14 @@ for needle, message in (
     require(SOCIAL, needle, message)
 assert "id: messagingBackground" not in SOCIAL
 
+for path, label in (
+    ("widgets/AppControlW.qml", "Close Application Control"),
+    ("widgets/notifications/NotificationsHubW.qml", "Close Notifications Hub"),
+):
+    mounted = (ROOT / path).read_text(encoding="utf-8")
+    require(mounted, 'managedCloseBlackBacking: true', label + " opts into black backing")
+    import re
+    assert re.search(r'managedCloseBlackBacking: true\s+managedCloseAccessibleName: "' + label + '"', mounted), label
+
 print("Window panel frame contracts: PASS")
+

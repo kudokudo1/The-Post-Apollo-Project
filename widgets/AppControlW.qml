@@ -1188,7 +1188,7 @@ PanelWindow {
             return Colors.blue;
         if (category === "NETWORK")
             return Colors.cyan;
-        if (category === "SWAP")
+        if (category === "SWAP" || category === "PSU")
             return Colors.yellow;
 
         return Colors.white;
@@ -1251,6 +1251,8 @@ PanelWindow {
             return "🛰";
         if (category === "SWAP")
             return "⇄";
+        if (category === "PSU")
+            return "⚡";
 
         return "🖳";
     }
@@ -20630,6 +20632,8 @@ PanelWindow {
             SystemMonitorView {
                 id: systemMonitorBody
                 controller: appControlWindow
+                psuTelemetry: appControlWindow.systemTelemetry
+                psuActive: appControlWindow.menuOpen
             }
 
             TaskManagerView {

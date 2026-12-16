@@ -7,6 +7,8 @@ import "../../components"
             id: systemMonitorBody
 
 required property var controller
+            required property var psuTelemetry
+            property bool psuActive: false
 
             width: parent.width
             spacing: pinnedInstrument ? 5 : 12
@@ -38,8 +40,28 @@ required property var controller
                 && String(safeComponent.detail || "").startsWith("AVAILABLE ")
                 && String(safeComponent.secondary || "").length > 0
 
+            Loader {
+                width: systemMonitorBody.width
+                height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.height
+                    : (item ? item.contentExtent : 0)
+                active: systemMonitorBody.psuActive && systemMonitorBody.visible
+                        && systemMonitorBody.categoryName === "PSU"
+                visible: active
+                sourceComponent: NeonScrollPaneV2 {
+                    availableExtent: height
+                    contentExtent: psuCompact.implicitHeight + 4
+                    PsuMonitorPane {
+                        id: psuCompact
+                        width: Math.max(0, parent.width - 22)
+                        telemetry: systemMonitorBody.psuTelemetry
+                        observe: true
+                    }
+                }
+            }
+
             Column {
                 id: fixedInstrument
+                visible: systemMonitorBody.categoryName !== "PSU"
                 objectName: "systemMonitorFixedInstrument"
                 width: systemMonitorBody.width
                 spacing: systemMonitorBody.spacing
@@ -766,6 +788,7 @@ required property var controller
 
             }
             Item {
+                visible: systemMonitorBody.categoryName !== "PSU"
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument
                     ? Math.max(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing)

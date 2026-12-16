@@ -149,6 +149,8 @@ Item {
         settingsModels=[];settingsSpokenReplies=false;settingsAllowedActions=[];
     }
     property bool inputReady: false
+    property bool developmentStartAvailable: false
+    signal developmentStartRequested()
     property var viewLease: null
     property var allowedActions: []
     // Separate local editor playback capability. No canonical input lease,
@@ -872,25 +874,30 @@ Item {
                     plasticMaterial: draftField.plasticMaterial
                     anchors.fill:composerRow.primaryGuide
                     visible:composerRow.primaryVisible
-                    readonly property string action:conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"
+                    readonly property string action:root.developmentStartAvailable?"DEV_START":conversation.rendered&&conversation.rendered.canStop===true?"STOP_REPLY":"SEND"
                     property var capturedInput:null
                     property string capturedAction:""
-                    askLabel:action==="STOP_REPLY"?"STOP":"SEND"
+                    property double capturedDevelopmentEpoch:-1
+                    askLabel:action==="DEV_START"?"DEV CHAT":action==="STOP_REPLY"?"STOP":"SEND"
                     idleAccent:Shared.Colors.green
                     allowSecondaryAction:false
-                    enabledAction:visible&&root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(action)>=0
+                    enabledAction:visible&&(action==="DEV_START"?root.developmentStartAvailable:
+                        root.inputReady&&!!root.viewLease&&root.allowedActions.indexOf(action)>=0
                         &&(!conversation.ownerClient||!!conversation.rendered&&(action==="SEND"
-                            ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true))
+                            ?conversation.rendered.canSubmit===true:conversation.rendered.canStop===true)))
                     onPressStateChanged:pressed=>{
                         if(pressed){
                             capturedInput=enabledAction?root.captureEditorSelection():null;
                             capturedAction=action;
+                            capturedDevelopmentEpoch=action==="DEV_START"?root.surfaceEpoch:-1;
                         }
                     }
                     onPrimaryRequested:{
-                        const c=capturedInput,a=capturedAction;
-                        capturedInput=null;capturedAction="";
-                        if(enabledAction&&a===action&&root.currentCapture(c))
+                        const c=capturedInput,a=capturedAction,e=capturedDevelopmentEpoch;
+                        capturedInput=null;capturedAction="";capturedDevelopmentEpoch=-1;
+                        if(enabledAction&&a===action&&a==="DEV_START"&&root.surface==="CHAT"&&e===root.surfaceEpoch)
+                            root.developmentStartRequested();
+                        else if(enabledAction&&a===action&&root.currentCapture(c))
                             root.request(a,c.lease,c.surface,c);
                     }
                 }

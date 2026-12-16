@@ -5,10 +5,10 @@
 // Held composition candidate. Only the mounting owner supplies the binding,
 // recipient verifier, original host and authoritative current draft revision.
 // Client-facing methods do not expose transport or raw request owner.
-function createOwner(host, binding, verifyRecipient, currentDraftRevision) {
+function createOwner(host, binding, verifyRecipient, currentDraftRevision, development=false) {
     const fixed=Object.freeze(Object.assign({},binding));
     const guard=Lease.createViewLeaseGuard(fixed);
-    const projection=Projection.createProjection();
+    const projection=Projection.createProjection(undefined,development === true);
     const request=Request.createLocalRequestOwner();
     const clients=new Map();
     const epoch=1; // one operation for this bounded candidate, never rearmed

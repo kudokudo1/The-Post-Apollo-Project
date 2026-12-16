@@ -36,6 +36,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Exercise explicit development chat on a disposable loopback peer
+        run: |
+          python3 -m unittest discover -s tests/forest -p 'test_development_local_chat.py' -v
+          python3 -m unittest discover -s tests/forest -p 'test_real_local_runtime_stdio.py' -v
       - name: Run actual held child from fixed nonroot scene
         run: |
           set -eu

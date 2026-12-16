@@ -1,9 +1,9 @@
 // Real Runtime stdio parent controller. One child, one original submission.
 // Transport owner supplies write/retire and monotonic tick. No admission grant.
-function createController(io, events, protocol=1) {
+function createController(io, events, protocol=1, development=false) {
     // Only the original mounting host selects a version before start.
     // v2 remains a held negotiation/control path, not native admission.
-    if(protocol!==1&&protocol!==2)throw Error("PROTOCOL");
+    if((protocol!==1&&protocol!==2)||(development!==false&&development!==true)||(development&&protocol!==1))throw Error("PROTOCOL");
     const INPUT=32768, OUTPUT=100000, TOTAL=512000, ACTIONS=1024;
     // Slow native work must not spend the entire wire budget at the UI tick rate.
     // Initial poll remains immediate; repeated PENDING polls are paced.
@@ -80,10 +80,14 @@ function createController(io, events, protocol=1) {
         const s=r.snapshot;
         return exact(s,["sequence","status","text","local_outcome","provisional","native_admitted"])
             &&positive(s.sequence)&&s.sequence>lastSnapshot
-            &&["PREPARED","LOCAL_RESERVED","GENERATING","STOP_REQUESTED","LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(s.status)
-            &&bounded(s.text,16000,true)&&["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(s.local_outcome)
-            &&typeof s.provisional==="boolean"&&typeof s.native_admitted==="boolean"
-            &&(!s.text||s.native_admitted);
+            &&bounded(s.text,16000,true)&&typeof s.provisional==="boolean"&&typeof s.native_admitted==="boolean"
+            &&(development ? (!s.native_admitted && (
+                (s.status==="DEVELOPMENT_GENERATING" && s.local_outcome==="UNKNOWN_HOLD" && s.provisional===!!s.text)
+                ||(s.status==="DEVELOPMENT_COMPLETE" && s.local_outcome==="DEVELOPMENT_EPHEMERAL" && !s.provisional && !!s.text)
+                ||(s.status==="UNKNOWN_HOLD" && s.local_outcome==="UNKNOWN_HOLD" && !s.provisional && !s.text)))
+                : (["PREPARED","LOCAL_RESERVED","GENERATING","STOP_REQUESTED","LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(s.status)
+                    &&["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(s.local_outcome)
+                    &&(!s.text||s.native_admitted)));
     }
     function consume(o){
         if(!pending||o.seq!==pending.seq)return fail();
@@ -92,9 +96,9 @@ function createController(io, events, protocol=1) {
         case "HELLO":
             if(phase!=="HELLO"||identity!==null||!exact(r,["protocol","ownerId","sessionId","admission","nextTurnAllowed"])
                 ||r.protocol!==protocol||!token(r.ownerId)||r.sessionId!==null
-                ||r.admission!=="HOLD"||r.nextTurnAllowed!==false)return fail();
+                ||r.admission!==(development?"DEVELOPMENT_LOCAL":"HOLD")||r.nextTurnAllowed!==false)return fail();
             identity=Object.freeze({protocol:r.protocol,ownerId:r.ownerId,
-                sessionId:null,admission:"HOLD",nextTurnAllowed:false});
+                sessionId:null,admission:r.admission,nextTurnAllowed:false});
             phase=ending?"CLOSE":"IDLE";emit("identified",identity);break;
         case "OBSERVE":
             if(typeof r!=="boolean")return fail();
@@ -140,7 +144,7 @@ function createController(io, events, protocol=1) {
             if(r!==null){
                 if(!validSnapshot(r))return fail();
                 lastSnapshot=r.snapshot.sequence;
-                const terminal=["LOCAL_COMMITTED","UNKNOWN_HOLD"].includes(r.snapshot.status);
+                const terminal=["LOCAL_COMMITTED","DEVELOPMENT_COMPLETE","UNKNOWN_HOLD"].includes(r.snapshot.status);
                 if(!withdrawing&&(!stopWanted||terminal||r.snapshot.status==="STOP_REQUESTED"))
                     emit("snapshotReceived",epoch,corr,r.snapshot);
                 if(terminal){terminalStatus=r.snapshot.status;terminalOutcome=r.snapshot.local_outcome;phase="CLOSE";attached=false;break;}
@@ -152,7 +156,7 @@ function createController(io, events, protocol=1) {
         case "WITHDRAW":
             if(r!==true)return fail();attached=false;phase="CLOSE";break;
         case "CLOSE":
-            if(!["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].includes(r))return fail();
+            if(!(development?["UNKNOWN_HOLD","DEVELOPMENT_EPHEMERAL"]:["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"]).includes(r))return fail();
             // A contradictory local close report cannot establish a clean original.
             if(terminalOutcome!==null&&r!==terminalOutcome)return fail();
             if((submission===null||submission==="HELD"||submission==="REFUSED")&&r!=="UNKNOWN_HOLD")return fail();

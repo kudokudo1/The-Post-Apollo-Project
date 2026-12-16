@@ -2037,6 +2037,8 @@ PanelWindow {
         dockRightMargin: 131 // Shift left one 50px face + 8px utility gap.
         // Operator-selected primary Cherry interface; EXIT PREVIEW retains legacy.
         heldCompactPreview: true
+        // Explicit DEV CHAT gesture only; no automatic inference.
+        allowDevelopmentChat: true
         geometryStore: widgetGeometryStore
         // Reuse the existing ForestW local preference owner. Settings access
         // does not provide a conversation, microphone or inference grant.

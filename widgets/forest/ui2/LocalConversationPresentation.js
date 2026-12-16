@@ -3,7 +3,7 @@
 // UI1 owns the feed and independently observes every view incarnation change.
 // Runtime owns accepted submit, original operation correlation and snapshots.
 // Never derive currentness or admission authority from a received snapshot.
-function createPresentation(feed, priorRows) {
+function createPresentation(feed, priorRows, development=false) {
     // Optional prefix is display-only, supplied by the independently owned
     // current session. Never use these rows as model input or history authority.
     let prefix = [];
@@ -23,7 +23,8 @@ function createPresentation(feed, priorRows) {
     let localOutcome = "UNKNOWN_HOLD";
     let admitted = false, terminal = false, baseline = "", stopFrozen = false;
     const ranks = {PREPARED:1, LOCAL_RESERVED:2, GENERATING:3,
-        STOP_REQUESTED:4, LOCAL_COMMITTED:5, UNKNOWN_HOLD:5};
+        STOP_REQUESTED:4, LOCAL_COMMITTED:5, UNKNOWN_HOLD:5,
+        DEVELOPMENT_GENERATING:3, DEVELOPMENT_COMPLETE:5};
     const keys = ["sequence","status","text","local_outcome","provisional","native_admitted"];
     function validEpoch(v) { return Number.isSafeInteger(v) && v > 0; }
     function bounded(s, max, allowEmpty) {
@@ -100,6 +101,19 @@ function createPresentation(feed, priorRows) {
                 || (admitted && !s.native_admitted)
                 || (ranks[status] && ranks[s.status] < ranks[status]))
             return false;
+        if (development === true) {
+            if (s.native_admitted) return false;
+            if (s.status === "DEVELOPMENT_COMPLETE")
+                return s.local_outcome === "DEVELOPMENT_EPHEMERAL" && !s.provisional
+                    && !!s.text && s.text.indexOf(text) === 0;
+            if (s.status === "DEVELOPMENT_GENERATING")
+                return s.local_outcome === "UNKNOWN_HOLD" && s.provisional === !!s.text
+                    && s.text.indexOf(text) === 0;
+            return s.status === "UNKNOWN_HOLD" && s.local_outcome === "UNKNOWN_HOLD"
+                && !s.text && !s.provisional;
+        }
+        if (s.status === "DEVELOPMENT_GENERATING" || s.status === "DEVELOPMENT_COMPLETE")
+            return false;
         if (s.status === "UNKNOWN_HOLD")
             return s.text === "" && !s.provisional
                 && ["UNKNOWN_HOLD","ABORTED_LOCAL","COMMITTED_LOCAL"].indexOf(s.local_outcome)>=0;
@@ -131,7 +145,7 @@ function createPresentation(feed, priorRows) {
             return false;
         // In-flight pre-STOP snapshots can arrive after the owner fence.
         // Do not grow or erase the visible partial in response to them.
-        if (stopFrozen && s && ["PREPARED","LOCAL_RESERVED","GENERATING"].indexOf(s.status)>=0)
+        if (stopFrozen && s && ["PREPARED","LOCAL_RESERVED","GENERATING","DEVELOPMENT_GENERATING"].indexOf(s.status)>=0)
             return false;
         if (!validSnapshot(s)) return hold();
         if (s.status === "UNKNOWN_HOLD") {
@@ -143,7 +157,7 @@ function createPresentation(feed, priorRows) {
         if (s.status === "STOP_REQUESTED") stopFrozen = true;
         // Only the original independently correlated commit-won terminal
         // can replace the frozen text. STOP alone never settles the attempt.
-        const show = !stopFrozen || s.status === "LOCAL_COMMITTED";
+        const show = !stopFrozen || s.status === "LOCAL_COMMITTED" || s.status === "DEVELOPMENT_COMPLETE";
         if (show && s.text) {
             if (!baseline) {
                 baseline = s.text;
@@ -156,7 +170,7 @@ function createPresentation(feed, priorRows) {
         sequence = s.sequence; status = s.status;
         localOutcome = s.local_outcome;
         admitted = s.native_admitted;
-        terminal = status === "LOCAL_COMMITTED";
+        terminal = status === "LOCAL_COMMITTED" || status === "DEVELOPMENT_COMPLETE";
         return true;
     }
     function withdraw(v) {
@@ -174,6 +188,8 @@ function createPresentation(feed, priorRows) {
         case "GENERATING": return "GENERATING // PROVISIONAL";
         case "STOP_REQUESTED": return "STOP REQUESTED // OUTCOME PENDING";
         case "LOCAL_COMMITTED": return "RESPONSE COMPLETE // LOCAL";
+        case "DEVELOPMENT_GENERATING": return "DEV CHAT // GENERATING";
+        case "DEVELOPMENT_COMPLETE": return "DEV CHAT // COMPLETE (NOT SAVED)";
         case "WITHDRAWN": return "VIEW WITHDRAWN";
         case "UNKNOWN_HOLD":
             if (localOutcome === "ABORTED_LOCAL")
@@ -187,7 +203,7 @@ function createPresentation(feed, priorRows) {
     function state() {
         return {status:status,sequence:sequence,terminal:terminal,
             nativeAdmitted:admitted,localOutcome:localOutcome,
-            provisional:!!text && status !== "LOCAL_COMMITTED",
+            provisional:!!text && status !== "LOCAL_COMMITTED" && status !== "DEVELOPMENT_COMPLETE",
             displayLabel:displayLabel()};
     }
     // Explicit handoff of a completed visible turn only. The session owner

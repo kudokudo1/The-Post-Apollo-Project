@@ -20,6 +20,7 @@ from dataclasses import dataclass
 # A reviewed absolute script under Python -I imports only its siblings.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from first_light_delivery import RealLocalRequestBridge
+from development_local_chat import DevelopmentLocalRequestBridge
 from first_light_trial_host import MODEL, PROMPT, FOLLOWUP_PROMPTS
 
 INPUT_CAP = 32768
@@ -307,14 +308,15 @@ class Pipe:
 
 class Worker:
     """Original owner thread only for submit, advance and close."""
-    def __init__(self, *, owner_lifetime_deadline_ns):
+    def __init__(self, *, owner_lifetime_deadline_ns, development=False):
+        self.development = development is True
         self.owner_id = secrets.token_hex(16)
         self.hello_sent = False
         self.protocol = 1
         self.v2_spent = False
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.bridge = self.pool.submit(
-            RealLocalRequestBridge,
+            DevelopmentLocalRequestBridge if self.development else RealLocalRequestBridge,
             owner_lifetime_deadline_ns=owner_lifetime_deadline_ns).result(timeout=5)
         self.pending = None
         self.kind = None
@@ -332,9 +334,12 @@ class Worker:
             if self.hello_sent or self.pending is not None or self.observed_epoch is not None:
                 return "REFUSED"
             self.protocol = data.get("version", 1)
+            if self.development and self.protocol != 1:
+                raise Refusal()
             self.hello_sent = True
             return {"protocol": self.protocol, "ownerId": self.owner_id,
-                    "sessionId": None, "admission": "HOLD", "nextTurnAllowed": False}
+                    "sessionId": None, "admission": ("DEVELOPMENT_LOCAL" if self.development else "HOLD"),
+                    "nextTurnAllowed": False}
         if op in V2_RECONCILE_FIELDS:
             # No original v2 acceptance or independently authenticated
             # settlement can currently exist. Refuse without touching
@@ -452,6 +457,8 @@ class Worker:
         # No foreign-thread generator close, no replacement or retry.
         # Current native HOLD has no I/O. A future admitted parent must
         # independently enforce whole-process deadline and provider cleanup.
+        if self.development:
+            self.bridge.cancel.set()
         if self.pending is not None:
             self.pending.result(timeout=5)
             if self.kind == "CANCEL_CLOSE":
@@ -462,12 +469,13 @@ class Worker:
 
 
 def main():
-    if len(sys.argv) != 1:
+    if sys.argv[1:] not in ([], ["--development-chat"]):
         return 2
+    development = sys.argv[1:] == ["--development-chat"]
     worker = None
     try:
         pipe = Pipe()
-        worker = Worker(owner_lifetime_deadline_ns=pipe.end_ns)
+        worker = Worker(owner_lifetime_deadline_ns=pipe.end_ns, development=development)
         for seq in range(1, ACTIONS + 1):
             raw = pipe.read()
             if raw is None:

@@ -3253,15 +3253,48 @@ PanelWindow {
             active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3
                 && String((cpuPlusWindow.selectedMonitorEntry() || {}).category || "") === "PSU"
             visible: active
-            sourceComponent: NeonScrollPaneV2 {
-                availableExtent: height
-                contentExtent: psuAdvanced.implicitHeight + 4
+            sourceComponent: Item {
                 readonly property bool editingText: psuAdvanced.editingText
-                PsuMonitorPane {
-                    id: psuAdvanced
-                    width: Math.max(0, parent.width - 22)
-                    telemetry: cpuPlusWindow.systemTelemetry
-                    advanced: true
+
+                Row {
+                    id: psuMenuRail
+                    objectName: "cpuplusPsuMenuRail"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 28
+                    spacing: 4
+                    readonly property int columns: width >= 240 ? 6 : 3
+                    ActionButton {
+                        objectName: "cpuplusPsuMode-CAL"
+                        width: Math.max(0, Math.floor((psuMenuRail.width
+                            - (psuMenuRail.columns - 1) * psuMenuRail.spacing) / psuMenuRail.columns))
+                        height: 28
+                        label: "CAL"
+                        contentPadding: 2
+                        selected: true
+                        accentColor: Colors.yellow
+                        selectedForegroundColor: Colors.yellow
+                        selectedBorderColor: Colors.yellow
+                        normalFace: true
+                        Accessible.name: "Power supply calibration"
+                    }
+                }
+                NeonScrollPaneV2 {
+                    objectName: "cpuplusPsuCalibrationScroll"
+                    anchors.top: psuMenuRail.bottom
+                    anchors.topMargin: 4
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    availableExtent: height
+                    contentExtent: psuAdvanced.implicitHeight + 4
+                    PsuMonitorPane {
+                        id: psuAdvanced
+                        width: Math.max(0, parent.width - 22)
+                        telemetry: cpuPlusWindow.systemTelemetry
+                        advanced: true
+                    }
                 }
             }
         }

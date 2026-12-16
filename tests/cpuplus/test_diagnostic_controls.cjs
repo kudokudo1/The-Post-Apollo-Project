@@ -896,3 +896,10 @@ assert.match(ui,/objectName: "cpuplusDumpEvidence"/);
     assert.equal(policy.dumpEvidence(JSON.stringify({...late,observedPrefix:{...late.observedPrefix,status:"COMPLETE"}})),null);
     assert.equal(policy.dumpSummary({schema:late.schema,status:"FAILED",reason:late.reason}),"DUMP FAILED // COMPLETION CALLBACK LATE");
 }
+
+const psuRight = read("widgets/CpuPlusW.qml").split("id: psuActuatorLoader")[1].split("id: cpuResourceDiagnosticsLoader")[0];
+assert.equal((psuRight.match(/ActionButton\s*\{/g)||[]).length,1);
+assert.match(psuRight,/objectName: "cpuplusPsuMode-CAL"[\s\S]*?label: "CAL"[\s\S]*?selected: true[\s\S]*?accentColor: Colors.yellow/);
+assert.match(psuRight,/NeonScrollPaneV2\s*\{[\s\S]*?anchors.top: psuMenuRail.bottom[\s\S]*?PsuMonitorPane\s*\{[\s\S]*?advanced: true/);
+assert.match(psuRight,/readonly property bool editingText: psuAdvanced.editingText/);
+assert.match(psuRight,/telemetry: cpuPlusWindow.systemTelemetry/);

@@ -15,7 +15,7 @@ assert "component GitActionButton: Rectangle {" in GIT, (
 )
 assert GIT.count("\n                                GitPrimaryAction {") == 3
 assert GIT.count("\n                            GitPrimaryAction {") == 4
-assert len(re.findall(r"(?m)^\s*GitPrimaryAction\s*\{", GIT)) == 7
+assert len(re.findall(r"(?m)^\s*GitPrimaryAction\s*\{", GIT)) == 9
 assert "default property alias contentData: contentHost.data" in SHARED
 
 start = GIT.index("component GitPrimaryAction:")
@@ -35,7 +35,7 @@ for needle in (
     "selected: selectedAction",
     "property int keyboardRow: -1",
     "scale:",
-    "contentItem.clip: true",
+    "contentItem.clip: !compactRepositoryArrow",
     "Accessible.name: label",
     "fontSizeMode: Text.HorizontalFit",
     "minimumPixelSize: 8",
@@ -45,10 +45,10 @@ for needle in (
     "softGlowIdleOpacity: 0.25",
     "softGlowHoverOpacity: 0.55",
     "softGlowPressedOpacity: 0.60",
-    "wideGlowEnabled: true",
+    "wideGlowEnabled: !compactRepositoryArrow",
     "wideGlowSpread: 10",
     "wideGlowPressedOpacity: 0.10",
-    "unavailableContentOpacity: 0.34",
+    "unavailableContentOpacity: compactRepositoryArrow ? 1 : 0.34",
 ):
     assert needle in pilot, needle
 
@@ -98,11 +98,11 @@ for key, value in idle.items():
     assert f"{key}: {value}" in pilot, f"{key} lost its idle identity"
 
 interaction = {
-    "hoverFillColor": "Colors.yellow",
+    "hoverFillColor": "compactRepositoryArrow ? Colors.black : Colors.yellow",
     "selectedFillColor": "Colors.yellow",
     "keyboardSelectedFillColor": "Colors.yellow",
     "pressedFillColor": "redAccent ? Colors.red : Colors.magenta",
-    "hoverForegroundColor": "Colors.orange",
+    "hoverForegroundColor": "compactRepositoryArrow ? Colors.cyan : Colors.orange",
     "selectedForegroundColor": "Colors.magenta",
     "keyboardSelectedForegroundColor": "Colors.magenta",
     "pressedForegroundColor": "Colors.black",
@@ -131,7 +131,7 @@ for key in (
     "selectedForegroundColor", "pressedForegroundColor", "hoverBorderColor",
     "selectedBorderColor", "keyboardSelectedBorderColor",
 ):
-    assert interaction[key] in SHARED, (
+    assert interaction[key].rsplit(": ", 1)[-1] in SHARED, (
         f"Unexpected shared ActionButton state contract for {key}"
     )
 
@@ -251,3 +251,8 @@ assert "property bool managedWashSafePerimeter: false" in FRAME
 assert "washSafePerimeter: panelFrame.managedWashSafePerimeter" in FRAME
 assert CHROME.count("washSafePerimeter: root.washSafePerimeter") == 2
 assert re.search(r"id: gitDiagnosticsButton\s+washSafePerimeter: true", GIT)
+
+for direction, delta in (("Previous", -1), ("Next", 1)):
+    arrow = GIT.split('objectName: "gitRepositoryArrow' + direction + '"', 1)[1].split("}", 1)[0]
+    for needle in ("width: 28", "height: 28", "compactRepositoryArrow: true", "keyboardNavigable: false", "activeFocusOnTab: false", "enabledAction: gitService.repoCount > 1", f"onLeftClicked: if (enabledAction) gitService.cycleRepo({delta})"):
+        assert needle in arrow, (direction, needle)

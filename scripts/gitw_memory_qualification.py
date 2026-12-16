@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import statistics
+import select
 import sys
 import time
 
@@ -39,6 +40,50 @@ def summarize(baseline, opened, closed, initial):
     return result
 
 
+PAGES = ("repository", "operations", "history", "changes", "branches", "blame")
+OPEN_SAMPLE_INTERVAL = 1.0
+OPEN_WINDOW_LIMIT = 60.0
+
+
+def sampled_peak(samples):
+    if not samples:
+        raise ValueError("no opening samples")
+    return {key: max(row[key] for row in samples) for key in samples[0]}
+
+
+def opening_window(sample, ready, clock=time.monotonic, interval=OPEN_SAMPLE_INTERVAL,
+                   limit=OPEN_WINDOW_LIMIT):
+    """Sample until operator confirmation; return observed samples and elapsed proxy.
+
+    ready(timeout) waits for terminal input and consumes confirmation when present.
+    Never infer a rendered frame or an actual peak from this window.
+    """
+    start = clock()
+    deadline = start + limit
+    samples = []
+    next_sample = start
+    while True:
+        now = clock()
+        if now >= deadline:
+            raise ValueError("opening confirmation timeout")
+        if now >= next_sample:
+            samples.append(sample(start))
+            next_sample = clock() + interval
+        remaining = min(next_sample, deadline) - clock()
+        if remaining > 0 and ready(remaining):
+            if clock() >= deadline:
+                raise ValueError("opening confirmation timeout")
+            return samples, clock() - start
+
+
+def terminal_ready(timeout):
+    if not select.select([sys.stdin], [], [], timeout)[0]:
+        return False
+    if not sys.stdin.readline():
+        raise EOFError("operator input ended")
+    return True
+
+
 def emit(record):
     print(json.dumps(record, sort_keys=True), flush=True)
 
@@ -54,8 +99,10 @@ def main(argv=None):
     parser.add_argument("--pid", type=int, required=True, help="Explicit live Quickshell PID")
     parser.add_argument("--mode", choices=("legacy", "retirement-candidate"), required=True,
                         help="Operator-declared launch policy; not independently verified")
-    parser.add_argument("--page", choices=("repository", "operations"), default="repository")
+    parser.add_argument("--page", choices=PAGES, default="repository")
     parser.add_argument("--cycles", type=int, default=3, choices=range(1, 6))
+    parser.add_argument("--sample-opening", action="store_true",
+                        help="Bounded opening samples and manual ready timing (not frame latency)")
     args = parser.parse_args(argv)
     if args.pid <= 1 or not sys.stdin.isatty():
         parser.error("Explicit live PID and interactive terminal input required")
@@ -67,6 +114,9 @@ def main(argv=None):
         emit({"event": "trial", "pid": args.pid, "startTicks": start,
               "modeDeclared": args.mode, "page": args.page,
               "cycles": args.cycles, "units": "KiB",
+              "sampleOpening": args.sample_opening,
+              "openingIntervalSeconds": OPEN_SAMPLE_INTERVAL if args.sample_opening else None,
+              "openingWindowLimitSeconds": OPEN_WINDOW_LIMIT if args.sample_opening else None,
               "timingBasis": "operator confirmation; not actual UI event",
               "scope": "aggregate Quickshell process, not widget attribution"})
 
@@ -90,8 +140,21 @@ def main(argv=None):
             if initial is None:
                 initial = baseline.copy()
 
-            confirm(f"Open GitW > {args.page.upper()}. Wait for data to settle. "
-                    "Do not edit or run Git actions. Press Enter.")
+            opening = None
+            if args.sample_opening:
+                confirm("Prepare to open the requested page. Press Enter, then immediately open GitW.")
+                print(f"Open GitW > {args.page.upper()} now. Press Enter when usable. "
+                      "Do not edit or run Git actions. Timeout: 60 seconds.",
+                      file=sys.stderr, flush=True)
+                samples, elapsed = opening_window(
+                    lambda start: sample(cycle, "opening_window", start), terminal_ready)
+                opening = {"operatorReadySeconds": round(elapsed, 3),
+                           "samples": len(samples),
+                           "sampledPeakKiB": sampled_peak(samples)}
+                confirm("Wait for data to settle, then press Enter.")
+            else:
+                confirm(f"Open GitW > {args.page.upper()}. Wait for data to settle. "
+                        "Do not edit or run Git actions. Press Enter.")
             stamp = time.monotonic()
             opened = sample(cycle, "settled_open", stamp)
 
@@ -102,7 +165,8 @@ def main(argv=None):
                 time.sleep(max(0, stamp+offset-time.monotonic()))
                 after = sample(cycle, f"post_close_{offset}s", stamp)
             emit({"event":"cycle_summary", "cycle":cycle,
-                  "metrics":summarize(baseline, opened, after, initial)})
+                  "metrics":summarize(baseline, opened, after, initial),
+                  "opening": opening})
         emit({"event":"complete", "pid":args.pid, "startTicks":start,
               "cycles":args.cycles})
         return 0

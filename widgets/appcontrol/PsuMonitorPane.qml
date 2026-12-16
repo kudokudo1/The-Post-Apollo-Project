@@ -7,6 +7,7 @@ Column {
     id: root
     required property var telemetry
     property bool advanced: false
+    required property string demandToken
     property bool observe: false
     property bool calibrating: false
     property bool heldDemand: false
@@ -21,9 +22,9 @@ Column {
             return;
         heldDemand = wanted;
         if (wanted)
-            telemetry.acquirePsuDemand(root);
+            telemetry.acquirePsuDemand(demandToken);
         else
-            telemetry.releasePsuDemand(root);
+            telemetry.releasePsuDemand(demandToken);
     }
     Component.onCompleted: syncDemand()
     Component.onDestruction: if (heldDemand && telemetry) telemetry.releasePsuDemand(root)
@@ -82,8 +83,8 @@ Column {
     GohuText {
         visible: !root.advanced
         width: parent.width
-        text: root.reading.source ? "SOURCE // " + root.reading.source
-            : "NO COMPATIBLE AC/DC METER FOUND"
+        text: typeof root.reading.measuredAcWatts === "number" || typeof root.reading.measuredDcWatts === "number"
+            ? "METER SOURCE // " + root.reading.source : "NO COMPATIBLE AC/DC METER FOUND"
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Colors.white

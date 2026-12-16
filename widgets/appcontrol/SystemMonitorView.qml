@@ -9,6 +9,7 @@ import "../../components"
 required property var controller
             required property var psuTelemetry
             property bool psuActive: false
+            readonly property string psuDemandToken: pinnedInstrument ? "cpuplus-system-psu" : "appcontrol-system-psu"
 
             width: parent.width
             spacing: pinnedInstrument ? 5 : 12
@@ -43,17 +44,30 @@ required property var controller
             Loader {
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.height
-                    : (item ? item.contentExtent : 0)
+                    : (item ? item.implicitHeight : 0)
                 active: systemMonitorBody.psuActive && systemMonitorBody.visible
                         && systemMonitorBody.categoryName === "PSU"
                 visible: active
-                sourceComponent: NeonScrollPaneV2 {
+                sourceComponent: systemMonitorBody.pinnedInstrument ? pinnedPsu : compactPsu
+            }
+            Component {
+                id: compactPsu
+                PsuMonitorPane {
+                    telemetry: systemMonitorBody.psuTelemetry
+                    demandToken: systemMonitorBody.psuDemandToken
+                    observe: true
+                }
+            }
+            Component {
+                id: pinnedPsu
+                NeonScrollPaneV2 {
                     availableExtent: height
                     contentExtent: psuCompact.implicitHeight + 4
                     PsuMonitorPane {
                         id: psuCompact
                         width: Math.max(0, parent.width - 22)
                         telemetry: systemMonitorBody.psuTelemetry
+                        demandToken: systemMonitorBody.psuDemandToken
                         observe: true
                     }
                 }

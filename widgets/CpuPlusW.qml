@@ -3228,6 +3228,7 @@ PanelWindow {
                     id: psuAdvanced
                     width: Math.max(0, parent.width - 22)
                     telemetry: cpuPlusWindow.systemTelemetry
+                    demandToken: "cpuplus-system-psu-advanced"
                     advanced: true
                 }
             }

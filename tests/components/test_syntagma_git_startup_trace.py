@@ -71,10 +71,10 @@ for widget in (git, hospital):
 
 # Avoid rescan of a growing remote-branch model while Git UI is closed.
 # The original widgets still compute activity and suggestions when opened.
-assert 'root.menuOpen\n                && root.activePage === "git"' in git_panel
-assert '&& root.gitView === "control"\n                ? root.remoteActivityPoints()' in git_panel
-assert 'root.menuOpen && root.remoteTargetMenuOpen\n                                        ? root.remoteTargetResults(7)' in git_panel
-assert 'root.menuOpen && root.remoteTargetMenuOpen\n                                                ? root.remoteTargetResults(7)' in git_panel
+assert 'root.menuOpen && root.activePage === "git" && root.gitView === "control"' in git_panel
+assert 'controlPageDemand ? root.remoteActivityPoints() : []' in git_panel
+assert 'controlPageDemand && root.remoteTargetMenuOpen ? root.remoteTargetResults(7) : []' in git_panel
+assert 'model: root.remoteTargetRows' in git_panel
 
 # Reopening a fresh Git menu must not rebuild the entire branch model.
 # Explicit/manual requests and different repo selections remain unaffected.

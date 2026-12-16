@@ -1672,6 +1672,19 @@ PanelWindow {
         branchWorkspaceService.refresh();
     }
 
+    // A single demand-bound snapshot per selector. Hidden dropdowns must
+    // not query, sort or materialize branch delegates.
+    readonly property bool controlPageDemand:
+        root.menuOpen && root.activePage === "git" && root.gitView === "control"
+    readonly property var localTargetRows:
+        controlPageDemand && root.localTargetMenuOpen ? root.localTargetResults() : []
+    readonly property var remoteTargetRows:
+        controlPageDemand && root.remoteTargetMenuOpen ? root.remoteTargetResults(7) : []
+    readonly property var controlRemoteActivity:
+        controlPageDemand ? root.remoteActivityPoints() : []
+    readonly property var controlLocalActivity:
+        controlPageDemand && root.localTargetMenuOpen ? root.localActivityPoints() : []
+
     function localTargetResults() {
         const count = gitService.localBranchCount;
         const revision = gitService.topologyRevision;
@@ -1754,7 +1767,7 @@ PanelWindow {
 
     function remoteRecentRank(branchName) {
         const needle = String(branchName || "");
-        const points = root.remoteActivityPoints();
+        const points = root.controlRemoteActivity;
 
         for (let i = 0; i < points.length; ++i) {
             if (String(points[i].label || "") === needle)
@@ -1765,7 +1778,7 @@ PanelWindow {
     }
 
     function localActivityPoints() {
-        const rows = root.localTargetResults();
+        const rows = root.localTargetRows;
         const candidates = [];
 
         for (let i = 0; i < rows.length; ++i) {
@@ -4285,12 +4298,7 @@ PanelWindow {
             activityGlowColor: Colors.orange
             // The Git panel is kept alive while closed. Avoid repeatedly
             // rescanning every remote row as GitService populates the model.
-            activityPoints:
-                root.menuOpen
-                && root.activePage === "git"
-                && root.gitView === "control"
-                ? root.remoteActivityPoints()
-                : []
+            activityPoints: root.controlRemoteActivity
             sideLabel: "REMOTE"
 
             onIndexRequested: function(index) {
@@ -4940,7 +4948,7 @@ PanelWindow {
                                     id: localTargetDropdown
 
                                     parent: gitLocalPage
-                                    visible: root.localTargetMenuOpen
+                                    visible: root.controlPageDemand && root.localTargetMenuOpen
                                     z: 1600
                                     x:
                                         branchControlStrip.x
@@ -4953,7 +4961,7 @@ PanelWindow {
                                     width: localTargetCard.width - 16
                                     height:
                                         Math.min(
-                                            root.localTargetResults().length
+                                            root.localTargetRows.length
                                             + (root.showTrackChoice() ? 1 : 0),
                                             7
                                         ) * 30 + 8
@@ -5061,7 +5069,7 @@ PanelWindow {
                                             }
 
                                             Repeater {
-                                                model: root.localTargetResults()
+                                                model: root.localTargetRows
 
                                                 Rectangle {
                                                     required property int index
@@ -5208,7 +5216,7 @@ PanelWindow {
                                             )
 
                                         Repeater {
-                                            model: root.localActivityPoints()
+                                            model: root.controlLocalActivity
 
                                             Item {
                                                 required property int index
@@ -5220,7 +5228,7 @@ PanelWindow {
                                                 z: 6
 
                                                 y:
-                                                    root.localTargetResults().length <= 1
+                                                    root.localTargetRows.length <= 1
                                                     ? (
                                                         localTargetScrollRail.height
                                                         - height
@@ -5234,7 +5242,7 @@ PanelWindow {
                                                         )
                                                       / Math.max(
                                                           1,
-                                                          root.localTargetResults().length
+                                                          root.localTargetRows.length
                                                           - 1
                                                         )
 
@@ -5489,10 +5497,8 @@ PanelWindow {
                                     id: remoteTargetDropdown
 
                                     parent: gitLocalPage
-                                    visible:
-                                        root.menuOpen
-                                        && root.remoteTargetMenuOpen
-                                        && root.remoteTargetResults(7).length > 0
+                                    visible: root.controlPageDemand && root.remoteTargetMenuOpen
+                                        && root.remoteTargetRows.length > 0
                                     z: 1600
                                     x:
                                         branchControlStrip.x
@@ -5503,10 +5509,8 @@ PanelWindow {
                                         + remoteTargetCard.y
                                         + 63
                                     width: remoteTargetCard.width - 16
-                                    height:
-                                        root.menuOpen && root.remoteTargetMenuOpen
-                                        ? root.remoteTargetResults(7).length * 30 + 8
-                                        : 0
+                                    height: root.remoteTargetRows.length > 0
+                                        ? root.remoteTargetRows.length * 30 + 8 : 0
                                     color: Colors.black
                                     border.width: 1
                                     border.color: Colors.magenta
@@ -5530,10 +5534,7 @@ PanelWindow {
                                             // Building suggestions while closed caused
                                             // every remote-branch append to scan
                                             // the growing model again.
-                                            model:
-                                                root.menuOpen && root.remoteTargetMenuOpen
-                                                ? root.remoteTargetResults(7)
-                                                : []
+                                            model: root.remoteTargetRows
 
                                             Rectangle {
                                                 required property int index

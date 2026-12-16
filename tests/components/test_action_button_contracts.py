@@ -837,7 +837,7 @@ for needle in (
     "property bool washSafePerimeter: normalFace || (!redActionFace && !wideGlowEnabled)",
     "property bool perimeterGlowEnabled: normalFace || (washSafePerimeter && softGlowEnabled)",
     "property real perimeterGlowOpacity: effectiveSoftGlowOpacity",
-    "active: actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled",
+    "active: !actionButton.plasticFace && actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled",
     "!actionButton.washSafePerimeter && actionButton.softGlowEnabled",
     "!actionButton.washSafePerimeter && actionButton.wideGlowEnabled",
     "shadowColor: actionButton.softGlowColor",

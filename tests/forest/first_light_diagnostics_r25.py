@@ -463,7 +463,15 @@ _CONTEXT_CODES = frozenset(
     for some in _PRESSURE_DELTAS for full in _PRESSURE_DELTAS
     if (some, full) != ("UNCHANGED", "UNCHANGED")
 )
-_PUBLIC_FAILURE_CODES = _CODES | _CONTEXT_CODES
+_ANCESTOR_SCOPES = ("SHARED_SLICE", "DEDICATED_UNIT", "OTHER")
+_ANCESTOR_FIELDS = ("IDENTITY", "MEMORY_MAX", "MEMORY_HIGH", "CPU_QUOTA",
+                    "CPUSET", "PIDS_MAX", "EVENT_LOW", "EVENT_HIGH",
+                    "EVENT_MAX", "EVENT_OOM", "EVENT_OOM_KILL",
+                    "EVENT_OOM_GROUP_KILL", "EVENT_ROLLBACK")
+_PUBLIC_FAILURE_CODES = _CODES | _CONTEXT_CODES | frozenset(
+    "ANCESTOR_" + scope + "_" + field
+    for scope in _ANCESTOR_SCOPES for field in _ANCESTOR_FIELDS
+)
 
 
 def reason(exc):
@@ -507,9 +515,22 @@ def report_pressure(exc):
         emit("PRESSURE_" + comparison + "_" + some + "_" + full, failure=True)
 
 
+def report_ancestor(exc):
+    from h14d_resource_witness import Hold, AncestorChange
+    if type(exc) is not Hold or reason(exc) != "ANCESTOR_CHANGED":
+        return
+    evidence = getattr(exc, "ancestor_change", None)
+    if (type(evidence) is AncestorChange and type(evidence.scope) is str
+            and type(evidence.field) is str
+            and evidence.scope in _ANCESTOR_SCOPES
+            and evidence.field in _ANCESTOR_FIELDS):
+        emit("ANCESTOR_" + evidence.scope + "_" + evidence.field, failure=True)
+
+
 def report_primary(exc):
     emit("PRIMARY_" + reason(exc), failure=True)
     report_pressure(exc)
+    report_ancestor(exc)
 
 
 def report_cleanup(exc):

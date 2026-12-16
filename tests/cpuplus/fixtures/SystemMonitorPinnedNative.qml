@@ -32,6 +32,14 @@ ShellRoot {
             : {name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false})
         property double testGraphClock: Date.now()
         readonly property var memoryProcessGraph: rows.map(row => Object.assign({cpuParsedAtMs:testGraphClock}, row))
+        property var mockGotoWindows: []
+        property int mockFocused: 0
+        function memoryWindowsFor(entry) { return entry.pid === 1000 ? mockGotoWindows : []; }
+        function focusMemoryWindow(entry, id) {
+            if (!memoryWindowsFor(entry).some(window => window.id === id)) return false;
+            mockFocused=id;
+            return true;
+        }
         function selectedResultIsSystemComponent() { return true; }
         function selectedResult() { return record; }
         function favoriteSourceItem(entry) { return entry; }
@@ -186,6 +194,21 @@ ShellRoot {
                     if (!smoke.check(roleLabel && rolePid && folder.selected
                         && scroll.count === fakeController.rows.length + 1,
                         "expanded role label and collision-safe PID")) return;
+                    const entry = {pid:1000,startTicks:12,comm:fakeController.rows[0].comm};
+                    view.openMemoryDestination(entry);
+                    if (!smoke.check(view.memoryGotoFeedback.includes("UNAVAILABLE") && !fakeController.mockFocused,
+                            "Go To unavailable without a window")) return;
+                    fakeController.mockGotoWindows = [{id:3000}];
+                    view.openMemoryDestination(entry);
+                    if (!smoke.check(fakeController.mockFocused === 3000,"Go To verified single owner")) return;
+                    fakeController.mockGotoWindows = [{id:3001},{id:3002}];
+                    view.openMemoryDestination(entry);
+                    const picker = smoke.find(view,"systemMonitorMemoryWindowPicker");
+                    if (!smoke.check(picker && picker.visible && fakeController.mockFocused === 3000,
+                            "several windows show picker without focusing")) return;
+                    view.focusMemoryDestination(entry,3002);
+                    if (!smoke.check(fakeController.mockFocused === 3002,"explicit picker choice routes exact ID")) return;
+                    picker.close();
                     folder.leftClicked(null);
                     smoke.folderStage++;
                     return;

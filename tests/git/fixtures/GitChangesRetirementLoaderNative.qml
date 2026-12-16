@@ -8,6 +8,7 @@ ShellRoot {
         width: 900; height: 650; visible: true
         property bool menuOpen: false
         property bool gitChangesRetirementCandidate: true
+        property bool gitChangesProgressiveCandidate: true
         property bool gitCanGoBack: false
         property var activeTextEditor: null
         property string activePage: "git"
@@ -105,7 +106,12 @@ ShellRoot {
                 const view=loader.item;
                 if (root.phase===0) {
                     if (!root.require(!view,"initially dormant")) return;
-                    root.menuOpen=true; root.phase=1;
+                    root.menuOpen=true;
+                    if (!root.require(loader.active && loader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false; root.menuOpen=true;
+                    const immediate=loader.ensureLoaded();
+                    if (!root.require(immediate && immediate===loader.item && !loader.asynchronous,"synchronous fallback")) return;
+                    root.phase=1;
                 } else if (root.phase===1) {
                     if (!view) return;
                     if (!root.require(view.changesService===changesService && view.gitService===gitService
@@ -140,9 +146,15 @@ ShellRoot {
                 } else if (root.phase===9) {
                     if (!view) return;
                     if (!root.require(view.selectedPath==="","different repo refused")) return;
-                    root.gitChangesRetirementCandidate=false; root.menuOpen=false; root.phase=10;
+                    loader.active=false;
+                    root.gitChangesProgressiveCandidate=false;
+                    root.gitChangesRetirementCandidate=false; root.phase=10;
                 } else {
-                    if (!root.require(view && root.visible,"legacy retention")) return;
+                    if (!root.require(view && !loader.asynchronous && root.visible,"default synchronous construction")) return;
+                    root.menuOpen=false; root.phase=11;
+                }
+                if (root.phase===11 && !root.menuOpen) {
+                    if (!root.require(loader.item && root.visible,"legacy retention")) return;
                     console.log("CHANGES_RETIREMENT_PASS"); Qt.exit(0);
                 }
             }

@@ -4,6 +4,7 @@ import QtQuick
 // Consumers supply acknowledged state and handle requests in their own window.
 Item {
     id: root
+    property var headingTextFormatter: null
     property bool interiorGlowEnabled: false
     objectName: "managedWidgetChrome"
     property Component bodyComponent
@@ -194,7 +195,8 @@ Item {
                 height: header.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                text: root.heading
+                textFormat: root.headingTextFormatter ? Text.StyledText : Text.AutoText
+                text: root.headingTextFormatter ? root.headingTextFormatter(root.heading) : root.heading
                 color: root.headingColor
                 font.pixelSize: 16
             }

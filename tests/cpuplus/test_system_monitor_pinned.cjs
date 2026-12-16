@@ -129,4 +129,4 @@ assert.match(cpu,/managedCloseBlackBacking: true/);
 assert.match(frame,/property bool managedCloseBlackBacking: false/);
 assert.match(frame,/closeBlackBacking: panelFrame.managedCloseBlackBacking/);
 assert.match(chrome,/washSafePerimeter: root.washSafePerimeter \|\| root.closeBlackBacking/);
-assert.match(chrome,/pressedFillColor: root.closeBlackBacking \? Colors.black : Colors.red/);
+assert.match(chrome,/pressedFillColor: root.closeBlackBacking \? "#000000" : Colors.red/);

@@ -5693,7 +5693,7 @@ PanelWindow {
 
                         // ===== BRANCH MAP ==============================
 
-                        ActionButton {
+                        SharedComponents.ActionButton {
                             width: parent.width
                             height: 32
                             label: root.controlMapShown ? "HIDE BRANCH MAP" : "SHOW BRANCH MAP"

@@ -212,7 +212,7 @@ ForestModelMenu {
             id: modelEntry
             required property var modelData
             modelName: String(modelData.name || "")
-            width: modelList.width
+            width: Math.max(1, modelList.width - modelInventoryRail.reservedExtent)
             selectedModelName: modelPopup.owner.selectedLocalModel
             equipment: modelPopup.owner.selectedEquipment
             diskProfile: InventoryPolicy.diskProfile(modelPopup.owner.modelDiskComparison, modelName)
@@ -246,6 +246,17 @@ ForestModelMenu {
                 function onCommittedChanged() { modelEntry.invalidateGestures(); }
             }
         }
+    }
+
+    // Inventory scrolling and the independent FORM selector use separate lanes.
+    NeonScrollBar {
+        id: modelInventoryRail
+        flickable: modelList
+        handleStyle: "star"
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        visible: modelList.visible && scrollable
+        Accessible.ignored: !visible
     }
 
     // The standard vertical SelectorSlider shares the existing

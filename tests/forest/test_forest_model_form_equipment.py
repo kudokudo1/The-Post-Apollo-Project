@@ -224,5 +224,15 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_inventory_has_own_scrollbar_separate_from_form_selector(self):
+        workspace = (ROOT / "widgets/ForestModelWorkspace.qml").read_text()
+        self.assertIn("width: Math.max(1, modelList.width - modelInventoryRail.reservedExtent)", workspace)
+        self.assertIn("anchors.rightMargin: modelFormSlider.visible ? 53 : 7", workspace)
+        self.assertRegex(workspace, r"NeonScrollBar\s*\{\s*id: modelInventoryRail\s*flickable: modelList")
+        self.assertIn("accountForContentOrigin: true", workspace)
+        self.assertIn("visible: modelList.visible && scrollable", workspace)
+        self.assertRegex(workspace, r"SelectorSlider\s*\{\s*id: modelFormSlider")
+
+
 if __name__ == "__main__":
     unittest.main()

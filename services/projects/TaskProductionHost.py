@@ -138,7 +138,7 @@ def main():
         now,actual=activation_identity(generation,release_digest)
         require(actual==anchor and now==record,"ACTIVATION_REVOKED")
     if sys.argv[1] in ("--inspect","--inspect-for"):
-        print(json.dumps(inspect_session(record,recheck,anchor),sort_keys=True),flush=True)
+        print(json.dumps(inspect_session(record,recheck,anchor,include_preview=sys.argv[1]=="--inspect-for"),sort_keys=True),flush=True)
         return
     review=json.loads(sys.argv[-1],object_pairs_hook=unique)
     with ProductionSession(record,review,recheck,anchor) as owned:

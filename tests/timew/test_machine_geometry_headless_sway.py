@@ -32,7 +32,7 @@ from MachineWindowResolver import _walk_live
 from MachineCaptureSaveV2 import capture_and_save
 from MachineSaveBridgeV2 import inspect as inspect_for_save, save_request
 from MachineGeometryStoreV2 import load_geometry
-from MachineV2FloatingPilot import (prepare as preview_float, execute_disposable, APPROVAL_KIND)
+from MachineV2FloatingPilot import (prepare as preview_float, execute_disposable, APPROVAL_KIND, review_selection)
 from MachineV2GeometryJournal import GeometryJournal, DB_NAME
 from MachineV2PairedRehearsal import execute_fixture as execute_signed_fixture
 import MachineV2PairConsent as pc
@@ -485,7 +485,12 @@ with tempfile.TemporaryDirectory(prefix="machine-m2-headless-") as temp:
                 "approval_kind": APPROVAL_KIND,
             }
             bound = lambda argv, **options: run_ipc(argv)
+            reviewed = review_selection(cid, float_saved["window_key"], float_id, read_runner=bound)
+            assert reviewed["read_only"] and not reviewed["production_restore_allowed"]
+            assert reviewed["saved_rect"] == saved_rect and not reviewed["geometry_matches"]
+            assert reviewed["coordinate_space"] == "sway_logical_integer_px"
             proposed = preview_float(floating_request, read_runner=bound)
+            assert reviewed["current_rect"] == proposed["current"]["rect"]
             assert proposed["status"] == "manual_fixture_candidate"
             assert proposed["production_restore_allowed"] is False
             assert proposed["persistent_identity_verified"] is False

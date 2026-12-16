@@ -184,7 +184,21 @@ try:
                          live_con_id=111)
 
         sway = FakeSway()
+        preview = pilot.review_selection(request_a["checkpoint_id"],
+            request_a["checkpoint_window_key"], request_a["live_con_id"], read_runner=sway.read)
+        assert preview["read_only"] and not preview["production_restore_allowed"]
+        assert preview["current_rect"] == sway.win(110)["rect"]
+        assert preview["saved_rect"] != preview["current_rect"]
+        assert not sway.commands
         first = pilot.prepare(request_a, read_runner=sway.read)
+        changed = FakeSway()
+        changed.win(110)["rect"]["x"] += 1
+        no_write = FixtureJournal()
+        rejects(lambda: pilot.execute_disposable(request_a, read_runner=changed.read,
+            command_runner=changed.command, journal=no_write,
+            expected_placement=pilot.placement_witness(first,request_a["live_con_id"])))
+        assert not changed.commands
+        assert not no_write.phases
         assert first["status"] == "manual_fixture_candidate"
         assert first["production_restore_allowed"] is False
         assert first["persistent_identity_verified"] is False

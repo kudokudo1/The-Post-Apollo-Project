@@ -57,3 +57,11 @@ The dedicated workflow also runs the existing V2 read-only planner, atomic geome
 ## NEXT / DECISIONS
 
 Keep as a **draft** until exact-head CI and independent review. The next serious implementation is a stock Sway disposable geometry test with a crash-safe **geometry-specific** journal, then independently authenticated manual multi-window pairing. Do not wire this helper to TimeW or the production compositor from this PR. No local machine writes, C3e/C5 changes, archive migration, protected Brave access or production activation.
+
+## Single-window exact review contract
+
+The read-only `review_selection` presentation accepts an explicit saved window key and explicit current container. It shares the tested preflight (same output/workspace, compatible output geometry, floating only), reports exact saved/current Sway logical integer rectangles, and requires no execution approval field. It does not claim the saved key is durable application identity. Neither preview nor execution rounds or applies a fractional SwayPX representation.
+
+Signed fixture admission now preserves the reviewed before-state across grant spending: the execution preflight must match the original selected container and both reviewed rectangles before the journal begins. A stale reviewed placement refuses without issuing geometry commands, even if the container still resolves.
+
+**Before a production APPLY can exist:** an independently trusted current-window identity and active-seat signer must issue a one-use consent bound to this saved key, verified current container incarnation, same compositor session, exact before and target geometry, and expiry. The existing fixture-only keys/ledgers and read-only review are not that protocol. The existing protected checkpoint store, live compositor and browser recovery stay unchanged.

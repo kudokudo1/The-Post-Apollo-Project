@@ -144,6 +144,10 @@ def prepare(request, *, legacy_reader=load_legacy,
             geometry_reader=load_geometry, read_runner):
     """Read-only fresh preflight. No executable permission is returned."""
     request = _request(request)
+    return _prepare_selection(request, legacy_reader, geometry_reader, read_runner)
+
+
+def _prepare_selection(request, legacy_reader, geometry_reader, read_runner):
     saved = _saved(request["checkpoint_id"], legacy_reader, geometry_reader)
     live, mapping = _sample(read_runner)
     target, current, signature = _window_checked(saved, live, mapping, request)
@@ -156,6 +160,35 @@ def prepare(request, *, legacy_reader=load_legacy,
         "persistent_identity_verified": False,
         "browser_tabs_restorable": False,
     }
+
+
+def placement_witness(prepared, con_id):
+    """The exact reviewed geometry and manually chosen live container."""
+    target, current = prepared["target"], prepared["current"]
+    return {
+        "live_con_id": con_id, "window_key": target["window_key"],
+        "app_id": target["app_id"], "output": target["output"],
+        "workspace": target["workspace"], "saved_rect": dict(target["rect"]),
+        "current_rect": dict(current["rect"]),
+    }
+
+
+def review_selection(checkpoint_id, window_key, live_con_id, *,
+                     read_runner, legacy_reader=load_legacy, geometry_reader=load_geometry):
+    """Read-only explicit selection. No grant, operator flag or command runner."""
+    _uuid(checkpoint_id, version=4)
+    _uuid(window_key)
+    if not valid_con_id(live_con_id):
+        refuse("INVALID LIVE WINDOW")
+    request = {"checkpoint_id": checkpoint_id, "checkpoint_window_key": window_key,
+               "live_con_id": live_con_id}
+    prepared = _prepare_selection(request, legacy_reader, geometry_reader, read_runner)
+    report = placement_witness(prepared, live_con_id)
+    return {"checkpoint_id": checkpoint_id, **report,
+            "coordinate_space": "sway_logical_integer_px",
+            "geometry_matches": report["saved_rect"] == report["current_rect"],
+            "read_only": True, "production_restore_allowed": False,
+            "persistent_identity_verified": False}
 
 
 def _command_ok(result):
@@ -185,7 +218,7 @@ def _response(status, *, dispatched=0):
 
 def execute_disposable(request, *, read_runner, command_runner, journal,
                        legacy_reader=load_legacy, geometry_reader=load_geometry,
-                       authority_guard=None):
+                       authority_guard=None, expected_placement=None):
     """Test-only two-command resize+position. No production entrypoint.
 
     The injected journal must record BEGIN and DISPATCHING before any command.
@@ -205,6 +238,11 @@ def execute_disposable(request, *, read_runner, command_runner, journal,
     prepared = prepare(request, legacy_reader=legacy_reader,
                        geometry_reader=geometry_reader,
                        read_runner=read_runner)
+    # Do not silently replace the signed/reviewed before-state with a later
+    # same-container sample between admission and dispatch.
+    if (expected_placement is not None
+            and placement_witness(prepared, request["live_con_id"]) != expected_placement):
+        refuse("REVIEWED WINDOW OR RECTANGLE CHANGED")
     if prepared["status"] == "already":
         return _response("already_observed")
     if authority_guard is not None and authority_guard() is not True:

@@ -41,6 +41,18 @@ assert 'visible: timew.machineAdvancedOpen' in ui
 save_pane = ui.split("id: machineCaptureViewport", 1)[1].split(
     "id: machineStoredViewport", 1)[0]
 restore_pane = ui.split("id: machineStoredViewport", 1)[1]
+# Both Machine viewports extend the clip, not the content. Keep ink,
+# pointer geometry, vertical clipping and the right scrollbar in place.
+for pane, scroll in ((save_pane, "machineCaptureScroll"),
+                     (restore_pane, "machineStoredScroll")):
+    viewport = pane.split(f"id: {scroll}", 1)[1].split("spacing:", 1)[0]
+    assert "anchors.leftMargin: -textGlowGutter" in viewport
+    assert "VisualLanguage.textHashRadius" in viewport
+    assert "timePageContent.anchors.margins - 1" in viewport
+    assert "clip: true" in viewport
+    assert f"x: {scroll}.textGlowGutter" in viewport
+    assert f"width: Math.max(0, {scroll}.width - x)" in viewport
+    assert f"flickable: {scroll}" in pane
 assert "timew.machineSaveAdvancedOpen" in save_pane
 assert "timew.machineAdvancedOpen" not in save_pane
 assert "timew.machineAdvancedOpen" in restore_pane

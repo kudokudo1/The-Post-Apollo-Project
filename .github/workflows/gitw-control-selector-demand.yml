@@ -1,0 +1,15 @@
+name: GitW Control selector demand
+on:
+  pull_request:
+    paths:
+      - "widgets/GitW.qml"
+      - "tests/git/test_control_selector_demand.py"
+      - ".github/workflows/gitw-control-selector-demand.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_control_selector_demand.py

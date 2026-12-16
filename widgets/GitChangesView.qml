@@ -1474,25 +1474,28 @@ Item {
                             }
                         }
 
-                        Flickable {
+                        ListView {
                             id: changesScroll3
                             width: parent.width
                             height: parent.height - 34
                             clip: true
-                            contentWidth: width
-                            contentHeight: hunkColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 4
+                            model: root.changesService ? root.changesService.hunks : []
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: hunkColumn
-                                width: parent.width
-                                spacing: 4
-
+                            header: Column {
+                                width: changesScroll3.width
+                                height: implicitHeight
+                                spacing: 0
                                 GohuText {
                                     visible:
                                         root.selectedFile
                                         && Boolean(root.selectedFile.untracked)
                                     width: parent.width
+                                    height: visible ? implicitHeight : 0
                                     topPadding: 20
                                     text:
                                         "UNTRACKED FILE // STAGE WHOLE FILE FIRST"
@@ -1500,7 +1503,6 @@ Item {
                                     font.pixelSize: 11
                                     color: Colors.magenta
                                 }
-
                                 GohuText {
                                     visible:
                                         root.changesService
@@ -1512,79 +1514,73 @@ Item {
                                             && Boolean(root.selectedFile.untracked)
                                         )
                                     width: parent.width
+                                    height: visible ? implicitHeight : 0
                                     topPadding: 20
                                     text: "NO HUNKS IN THIS SIDE"
                                     horizontalAlignment: Text.AlignHCenter
                                     font.pixelSize: 11
                                     color: Colors.cyan
                                 }
+                            }
 
-                                Repeater {
-                                    model:
-                                        root.changesService
-                                        ? root.changesService.hunks
-                                        : []
+                            delegate: Rectangle {
+                                id: hunkRow
+                                required property int index
+                                required property var modelData
 
-                                    Rectangle {
-                                        id: hunkRow
-                                        required property int index
-                                        required property var modelData
+                                width: changesScroll3.width
+                                height: 54
+                                color:
+                                    hunkMouse.containsMouse
+                                    || root.selectedHunkIndex === index
+                                    ? Colors.black
+                                    : "transparent"
+                                border.width:
+                                    root.selectedHunkIndex === index
+                                    ? 1 : 0
+                                border.color: Colors.orange
 
-                                        width: hunkColumn.width
-                                        height: 54
-                                        color:
-                                            hunkMouse.containsMouse
-                                            || root.selectedHunkIndex === index
-                                            ? Colors.black
-                                            : "transparent"
-                                        border.width:
-                                            root.selectedHunkIndex === index
-                                            ? 1 : 0
-                                        border.color: Colors.orange
+                                Column {
+                                    anchors {
+                                        fill: parent
+                                        margins: 7
+                                    }
+                                    spacing: 3
 
-                                        Column {
-                                            anchors {
-                                                fill: parent
-                                                margins: 7
-                                            }
-                                            spacing: 3
+                                    GohuText {
+                                        width: parent.width
+                                        text: String(hunkRow.modelData.header || "")
+                                        font.pixelSize: 10
+                                        color: Colors.orange
+                                        elide: Text.ElideRight
+                                    }
 
-                                            GohuText {
-                                                width: parent.width
-                                                text: String(hunkRow.modelData.header || "")
-                                                font.pixelSize: 10
-                                                color: Colors.orange
-                                                elide: Text.ElideRight
-                                            }
+                                    GohuText {
+                                        width: parent.width
+                                        text:
+                                            "+"
+                                            + String(
+                                                hunkRow.modelData.added || 0
+                                              )
+                                            + "  -"
+                                            + String(
+                                                hunkRow.modelData.removed || 0
+                                              )
+                                        font.pixelSize: 10
+                                        color: Colors.cyan
+                                    }
+                                }
 
-                                            GohuText {
-                                                width: parent.width
-                                                text:
-                                                    "+"
-                                                    + String(
-                                                        hunkRow.modelData.added || 0
-                                                      )
-                                                    + "  -"
-                                                    + String(
-                                                        hunkRow.modelData.removed || 0
-                                                      )
-                                                font.pixelSize: 10
-                                                color: Colors.cyan
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: hunkMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                root.selectedHunkIndex =
-                                                    hunkRow.index;
-                                                root.selectedLineIndex = -1;
-                                                root.clearArm();
-                                            }
-                                        }
+                                MouseArea {
+                                    id: hunkMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.selectedHunkIndex =
+                                            hunkRow.index;
+                                        root.selectedLineIndex = -1;
+                                        root.clearArm();
                                     }
                                 }
                             }
@@ -1811,26 +1807,28 @@ Item {
 
                         }
 
-                        Flickable {
+                        ListView {
                             id: changesScroll4
 
                             width: parent.width
                             height: parent.height - 66
                             clip: true
-                            contentWidth: width
-                            contentHeight: lineColumn.implicitHeight
+                            orientation: ListView.Vertical
+                            cacheBuffer: 0
+                            reuseItems: true
+                            spacing: 1
+                            model: root.selectedHunkLines()
                             boundsBehavior: Flickable.StopAtBounds
 
-                            Column {
-                                id: lineColumn
-
-                                width: parent.width
-                                spacing: 1
-
+                            header: Column {
+                                width: changesScroll4.width
+                                height: implicitHeight
+                                spacing: 0
                                 GohuText {
                                     visible:
                                         root.selectedHunkIndex < 0
                                     width: parent.width
+                                    height: visible ? implicitHeight : 0
                                     topPadding: 24
                                     text: "SELECT A HUNK"
                                     horizontalAlignment:
@@ -1838,162 +1836,158 @@ Item {
                                     font.pixelSize: 11
                                     color: Colors.cyan
                                 }
+                            }
 
-                                Repeater {
-                                    model: root.selectedHunkLines()
+                            delegate: Rectangle {
+                                id: lineRow
 
-                                    Rectangle {
-                                        id: lineRow
+                                required property int index
+                                required property var modelData
 
-                                        required property int index
-                                        required property var modelData
+                                width: changesScroll4.width
+                                height: 25
 
-                                        width: lineColumn.width
-                                        height: 25
+                                color:
+                                    root.selectedLineIndex
+                                    === index
+                                    ? Colors.dark
+                                    : lineMouse.containsMouse
+                                      && Boolean(
+                                          modelData.selectable
+                                      )
+                                    ? Colors.black
+                                    : "transparent"
 
-                                        color:
-                                            root.selectedLineIndex
-                                            === index
-                                            ? Colors.dark
-                                            : lineMouse.containsMouse
-                                              && Boolean(
-                                                  modelData.selectable
-                                              )
-                                            ? Colors.black
-                                            : "transparent"
+                                border.width:
+                                    root.selectedLineIndex
+                                    === index
+                                    ? 1
+                                    : 0
 
-                                        border.width:
-                                            root.selectedLineIndex
-                                            === index
-                                            ? 1
-                                            : 0
+                                border.color:
+                                    modelData.kind === "+"
+                                    ? Colors.green
+                                    : modelData.kind === "-"
+                                    ? Colors.orange
+                                    : Colors.cyan
 
-                                        border.color:
-                                            modelData.kind === "+"
-                                            ? Colors.green
-                                            : modelData.kind === "-"
-                                            ? Colors.orange
-                                            : Colors.cyan
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                    }
+                                    width: 42
+                                    horizontalAlignment:
+                                        Text.AlignRight
+                                    text:
+                                        lineRow.modelData.oldLine
+                                        ? String(
+                                            lineRow.modelData.oldLine
+                                          )
+                                        : ""
+                                    font.pixelSize: 9
+                                    color: Colors.white
+                                    opacity: 0.44
+                                }
 
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                            }
-                                            width: 42
-                                            horizontalAlignment:
-                                                Text.AlignRight
-                                            text:
-                                                lineRow.modelData.oldLine
-                                                ? String(
-                                                    lineRow.modelData.oldLine
-                                                  )
-                                                : ""
-                                            font.pixelSize: 9
-                                            color: Colors.white
-                                            opacity: 0.44
-                                        }
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 48
+                                    }
+                                    width: 42
+                                    horizontalAlignment:
+                                        Text.AlignRight
+                                    text:
+                                        lineRow.modelData.newLine
+                                        ? String(
+                                            lineRow.modelData.newLine
+                                          )
+                                        : ""
+                                    font.pixelSize: 9
+                                    color: Colors.white
+                                    opacity: 0.44
+                                }
 
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 48
-                                            }
-                                            width: 42
-                                            horizontalAlignment:
-                                                Text.AlignRight
-                                            text:
-                                                lineRow.modelData.newLine
-                                                ? String(
-                                                    lineRow.modelData.newLine
-                                                  )
-                                                : ""
-                                            font.pixelSize: 9
-                                            color: Colors.white
-                                            opacity: 0.44
-                                        }
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 98
+                                    }
+                                    width: 18
+                                    horizontalAlignment:
+                                        Text.AlignHCenter
+                                    text:
+                                        String(
+                                            lineRow.modelData.kind
+                                            || " "
+                                        )
+                                    font.pixelSize: 11
+                                    color:
+                                        lineRow.modelData.kind === "+"
+                                        ? Colors.green
+                                        : lineRow.modelData.kind === "-"
+                                        ? Colors.orange
+                                        : Colors.cyan
+                                }
 
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 98
-                                            }
-                                            width: 18
-                                            horizontalAlignment:
-                                                Text.AlignHCenter
-                                            text:
-                                                String(
-                                                    lineRow.modelData.kind
-                                                    || " "
-                                                )
-                                            font.pixelSize: 11
-                                            color:
-                                                lineRow.modelData.kind === "+"
-                                                ? Colors.green
-                                                : lineRow.modelData.kind === "-"
-                                                ? Colors.orange
-                                                : Colors.cyan
-                                        }
+                                GohuText {
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        verticalCenter:
+                                            parent.verticalCenter
+                                        leftMargin: 122
+                                        rightMargin: 12
+                                    }
+                                    text:
+                                        String(
+                                            lineRow.modelData.text
+                                            || ""
+                                        )
+                                    font.pixelSize: 10
+                                    color:
+                                        lineRow.modelData.kind === "+"
+                                        ? Colors.green
+                                        : lineRow.modelData.kind === "-"
+                                        ? Colors.orange
+                                        : Colors.white
+                                    opacity:
+                                        Boolean(
+                                            lineRow
+                                                .modelData
+                                                .selectable
+                                        )
+                                        ? 1.0
+                                        : 0.58
+                                    elide: Text.ElideRight
+                                }
 
-                                        GohuText {
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                verticalCenter:
-                                                    parent.verticalCenter
-                                                leftMargin: 122
-                                                rightMargin: 12
-                                            }
-                                            text:
-                                                String(
-                                                    lineRow.modelData.text
-                                                    || ""
-                                                )
-                                            font.pixelSize: 10
-                                            color:
-                                                lineRow.modelData.kind === "+"
-                                                ? Colors.green
-                                                : lineRow.modelData.kind === "-"
-                                                ? Colors.orange
-                                                : Colors.white
-                                            opacity:
-                                                Boolean(
-                                                    lineRow
-                                                        .modelData
-                                                        .selectable
-                                                )
-                                                ? 1.0
-                                                : 0.58
-                                            elide: Text.ElideRight
-                                        }
+                                MouseArea {
+                                    id: lineMouse
 
-                                        MouseArea {
-                                            id: lineMouse
+                                    anchors.fill: parent
+                                    enabled:
+                                        Boolean(
+                                            lineRow
+                                                .modelData
+                                                .selectable
+                                        )
+                                    hoverEnabled: true
+                                    cursorShape:
+                                        enabled
+                                        ? Qt.PointingHandCursor
+                                        : Qt.ArrowCursor
 
-                                            anchors.fill: parent
-                                            enabled:
-                                                Boolean(
-                                                    lineRow
-                                                        .modelData
-                                                        .selectable
-                                                )
-                                            hoverEnabled: true
-                                            cursorShape:
-                                                enabled
-                                                ? Qt.PointingHandCursor
-                                                : Qt.ArrowCursor
-
-                                            onClicked: {
-                                                root.selectedLineIndex =
-                                                    lineRow.index;
-                                                root.clearArm();
-                                            }
-                                        }
+                                    onClicked: {
+                                        root.selectedLineIndex =
+                                            lineRow.index;
+                                        root.clearArm();
                                     }
                                 }
                             }

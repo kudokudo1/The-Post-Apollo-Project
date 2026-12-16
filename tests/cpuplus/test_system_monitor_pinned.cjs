@@ -165,3 +165,21 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
         "managed divider must clear the CPU++ mode buttons");
     assert.match(modes,/anchors\.leftMargin: 8\s*anchors\.rightMargin: 8/);
 }
+
+{
+    const appControl = read("widgets/AppControlW.qml");
+    const telemetry = read("services/system/SystemTelemetry.qml");
+    const method = appControl.match(/    function systemIconFor\(entry\) \{[\s\S]*?\n    \}/)[0];
+    const icon = require("node:vm").runInNewContext("(" + method.trim() + ")");
+    // These are the glyphs the shared role icon and CPU++ selector render.
+    assert.match(view, /controller\.systemIconFor\(/);
+    assert.match(cpu, /return appControlWindow\.monitorResultIcon\(entry\)/);
+    assert.match(appControl, /if \(entry\._systemRecord\)\s*return systemIconFor\(entry\)/);
+    assert.ok(telemetry.includes('DEVTYPE=drm_connector'));
+    for (const name of ["Radeon Ellesmere", "Quadro K4200", "CARD42-Future Silicon"]) {
+        assert.equal(icon({category:"GPU", drmKind:"card", displayRelated:true, name}), "󰢮");
+    }
+    assert.equal(icon({category:"GPU", drmKind:"connector", name:"External screen"}), "󰍹");
+    assert.equal(icon({category:"GPU", drmKind:"connector", name:"CARD1-DP-1", displayRelated:false}), "󰍹");
+    assert.equal(icon({category:"CPU"}), "");
+}

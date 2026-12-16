@@ -1,0 +1,26 @@
+name: CPU++ Location viewport scroll rails
+on:
+  pull_request:
+    paths:
+      - "widgets/cpuplus/CpuPlusSettingsLocationSelectionPane.qml"
+      - "widgets/cpuplus/CpuPlusPlaceSearchPanel.qml"
+      - ".github/workflows/cpuplus-location-scrollrails.yml"
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+      - run: |
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusSettingsLocationSelectionPane.qml >/dev/null
+          /usr/lib/qt6/bin/qmlformat widgets/cpuplus/CpuPlusPlaceSearchPanel.qml >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          saved = Path("widgets/cpuplus/CpuPlusSettingsLocationSelectionPane.qml").read_text()
+          matches = Path("widgets/cpuplus/CpuPlusPlaceSearchPanel.qml").read_text()
+          assert "anchors.top: placeSearchPanel.bottom" in saved
+          assert "flickable: selectedPlacesScroll\n            mountingParent: savedPlacesViewport\n            geometryHost: savedPlacesViewport\n            rightInset: 6" in saved
+          assert "flickable: matchesScroll\n                mountingParent: matchesViewport\n                geometryHost: matchesViewport\n                rightInset: 7" in matches
+          PY

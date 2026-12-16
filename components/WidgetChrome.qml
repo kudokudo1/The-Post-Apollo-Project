@@ -332,9 +332,14 @@ Item {
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
-                hoverFillColor: root.closeBlackBacking ? Colors.black : Colors.yellow
-                pressedFillColor: root.closeBlackBacking ? Colors.black : Colors.red
-                keyboardSelectedFillColor: root.closeBlackBacking ? Colors.black
+                // The theme's Colors.black is deep purple. This local
+                // backing is neutral black; the stock palette remains default.
+                idleFillColor: root.closeBlackBacking ? "#000000" : Colors.black
+                hoverFillColor: root.closeBlackBacking ? "#000000" : Colors.yellow
+                pressedFillColor: root.closeBlackBacking ? "#000000" : Colors.red
+                selectedFillColor: root.closeBlackBacking ? "#000000"
+                    : redActionFace ? Colors.black : Colors.yellow
+                keyboardSelectedFillColor: root.closeBlackBacking ? "#000000"
                     : redActionFace ? Colors.yellow : selectedFillColor
                 // The stock black press glyph assumes a red face; keep this
                 // opt-in black face legible without changing the glyph asset.

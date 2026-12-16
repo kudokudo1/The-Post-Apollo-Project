@@ -258,7 +258,7 @@ function orderedEntries(rows) {
 function coverage(id) {
     if(id==="tomograph-self")return {activity:true,resources:true,comparison:true};
     const links=evidenceLinks(id);
-    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="process-telemetry"||id==="system-telemetry"||id==="weather-service"||id==="space-service"};
+    return {activity:!!links.activity,resources:!!links.resource,comparison:id==="knowledge-execution"||id==="process-telemetry"||id==="system-telemetry"||id==="weather-service"||id==="space-service"};
 }
 function coverageSummary(rows) {
     return {catalogued:rows.length,activity:rows.filter(r=>coverage(r.id).activity).length,

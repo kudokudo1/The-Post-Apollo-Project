@@ -26,3 +26,26 @@ function resolve(value, documents) {
         d.id === ref.id && d.revision === ref.revision && d.blob === ref.blob);
     return matches.length === 1 ? {document: matches[0], line: ref.line} : null;
 }
+
+// Explicit standalone reference lines only, not executable links or embedded URLs.
+// Preserve source bytes; skip fenced examples, bound work and visible rows.
+function noteReferences(body) {
+    if (typeof body !== "string" || body.length > 65536) return [];
+    const rows=[], seen=Object.create(null);
+    let fence="", fenceLength=0;
+    for (const line of body.split(/\r?\n/)) {
+        const marker=/^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+        if(marker) {
+            if(!fence) { fence=marker[1][0]; fenceLength=marker[1].length; }
+            else if(marker[1][0]===fence && marker[1].length>=fenceLength && !marker[2].trim()) { fence=""; fenceLength=0; }
+            continue;
+        }
+        if(fence || /^ {4}|^\t/.test(line)) continue;
+        const value=line.trim(), ref=decode(value);
+        if(!ref||seen[value]) continue;
+        seen[value]=true;
+        rows.push({value:value,id:ref.id,revision:ref.revision,line:ref.line});
+        if(rows.length>=16) break;
+    }
+    return rows;
+}

@@ -159,7 +159,8 @@ jobs:
                   onTriggered: {
                       if (phase === 1) {
                           if (!tested.openContentReady || !tested.controlMapDemand) return;
-                          if (!controlsPrecededMap || !tested.menuOpen || tested.localJournalLoadRequested) { Qt.quit(); return; }
+                          const mapLoader = named(tested.contentItem, "gitControlMapViewportLoader");
+                          if (!mapLoader || mapLoader.height !== reservedMapHeight || !controlsPrecededMap || !tested.menuOpen || tested.localJournalLoadRequested) { Qt.quit(); return; }
                           console.info("GITW_FIRST_CONTROL_COLD_JOURNAL_PASS // frame-gate-ms=" + (Date.now() - openedAt));
                           tested.close();
                           if (!tested.menuOpen && !tested.controlMapDemand && testJournalDemand())
@@ -183,7 +184,8 @@ jobs:
                           if (tested.localJournalLoadRequested) { Qt.quit(); return; }
                           const mapLoader = named(tested.contentItem, "gitControlMapViewportLoader");
                           tested.open();
-                          if (!mapLoader || mapLoader.active || tested.controlMapDemand) { Qt.quit(); return; }
+                          if (!mapLoader || mapLoader.height <= 0 || mapLoader.active || tested.controlMapDemand) { Qt.quit(); return; }
+                          reservedMapHeight = mapLoader.height;
                           tested.close();
                           if (mapLoader.active || tested.controlMapDemand ||
                               tested.controlMapIntersectsViewport(100, 40, 100) ||

@@ -11,6 +11,8 @@ Item {
     property color highlight: "#907B9D"
     property int pixelSize: 10
     property int alignment: Text.AlignLeft
+    property real innerStrength: 0.32
+    property real outerStrength: 0.24
     readonly property bool whiteInk: Qt.colorEqual(ink, Colors.white)
     // Reserve room for the standard halo at a left-aligned title slot edge.
     // Centered hardware keys already have side clearance.
@@ -58,7 +60,7 @@ Item {
         foregroundColor: engraving.ink
         preferredGlowColor: engraving.glowInk
         // Keep the shared Post Apollo hash radius and taps; only dim the ink.
-        opacity: 0.24
+        opacity: engraving.outerStrength
     }
     GohuText {
         id: face
@@ -75,5 +77,30 @@ Item {
         horizontalAlignment: engraving.alignment
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
+    }
+    // Light the bottom of the cut using the same glyph mask, not a blue
+    // rectangle or a second opaque face. The stock hash samples face alone.
+    Item {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: Math.floor(engraving.height / 2)
+        height: Math.ceil(face.contentHeight / 2)
+        z: 3
+        visible: !engraving.whiteInk && engraving.innerStrength > 0
+        clip: true
+        GohuText {
+            x: face.x
+            y: -parent.y
+            width: face.width
+            height: face.height
+            text: face.text
+            textFormat: face.textFormat
+            color: engraving.ink
+            opacity: engraving.innerStrength
+            font.pixelSize: engraving.pixelSize
+            horizontalAlignment: engraving.alignment
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
 }

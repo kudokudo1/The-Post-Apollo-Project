@@ -18,6 +18,7 @@ Item {
     property color dividerColor: borderColor
     property color reloadColor: Colors.yellow
     property bool washSafePerimeter: false
+    property bool closeBlackBacking: false
     property var headerPlasticMaterial: null
     property string closeAccessibleName: "Close " + widgetName
     property string reloadAccessibleName: "Reload " + widgetName
@@ -329,8 +330,15 @@ Item {
                 }
             }
             CrossCloseButton {
-                washSafePerimeter: root.washSafePerimeter
+                washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
+                hoverFillColor: root.closeBlackBacking ? Colors.black : Colors.yellow
+                pressedFillColor: root.closeBlackBacking ? Colors.black : Colors.red
+                keyboardSelectedFillColor: root.closeBlackBacking ? Colors.black
+                    : redActionFace ? Colors.yellow : selectedFillColor
+                // The stock black press glyph assumes a red face; keep this
+                // opt-in black face legible without changing the glyph asset.
+                pressedForegroundColor: root.closeBlackBacking ? Colors.white : Colors.black
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 width: root.headerPlasticMaterial ? 42 : implicitWidth

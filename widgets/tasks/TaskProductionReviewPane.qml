@@ -9,6 +9,7 @@ Rectangle {
     property var provider: null
     readonly property var review: provider ? provider.productionReview : null
     readonly property var identity: review ? review.review.identity : null
+    readonly property var readOnlyPreview: review && review.preview ? review.preview : null
     readonly property bool canInspect: !!provider && provider.productionReviewAvailable
     readonly property bool canConfirm: canInspect && !!identity
 
@@ -129,6 +130,26 @@ Rectangle {
                 available:pane.canConfirm
                 keyboardActivationSignal:"leftClicked"
                 onLeftClicked: if(pane.canConfirm)pane.provider.confirmProductionReview(pane.identity,true)
+            }
+            TaskGlowText {
+                visible: !!pane.identity
+                width: parent.width
+                color: Colors.yellow
+                wrapMode: Text.WordWrap
+                text: !pane.readOnlyPreview ? "READ-ONLY LIST UNAVAILABLE // INSPECTION AND CONFIRM STILL AVAILABLE"
+                    : pane.readOnlyPreview.total === 0 ? "READ-ONLY PREVIEW // NO TASKS"
+                    : "READ-ONLY PREVIEW // " + pane.readOnlyPreview.items.length + " OF " + pane.readOnlyPreview.total
+            }
+            Repeater {
+                model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []
+                delegate: TaskGlowText {
+                    required property var modelData
+                    width: body.width
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: Colors.white
+                    text: (modelData.done ? "DONE // " : "OPEN // ") + modelData.title
+                }
             }
         }
     }

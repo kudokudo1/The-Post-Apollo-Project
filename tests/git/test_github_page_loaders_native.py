@@ -13,6 +13,7 @@ menu = (ROOT / "widgets/GitW.qml").read_text()
 start = menu.index("                            Loader {\n                                id: githubLibraryLoader")
 end = menu.index("\n                        }\n\n                        // ===== APPCONTROL-STYLE GITHUB MODE RAIL", start)
 loaders = menu[start:end]
+assert 'Quickshell.env("POST_APOLLO_GITHUB_PROGRESSIVE") === "1"' in menu
 scene = """
 import QtQuick
 import QtQuick.Window
@@ -22,6 +23,7 @@ ShellRoot {
         id: root
         width: 900; height: 650; visible: true
         property bool menuOpen: false
+        property bool githubProgressiveCandidate: true
         property string activePage: "git"
         property string githubView: "control"
         property bool projectsExpanded: false
@@ -154,7 +156,12 @@ ShellRoot {
                     root.phase=1;
                 } else if (root.phase===1) {
                     if (!root.require(root.created===0,"closed navigation does not allocate")) return;
-                    root.menuOpen=true;root.phase=2;
+                    root.menuOpen=true;
+                    if (!root.require(githubLibraryLoader.active && githubLibraryLoader.asynchronous,"progressive demand")) return;
+                    root.menuOpen=false;root.menuOpen=true;
+                    const immediate=githubLibraryLoader.ensureLoaded();
+                    if (!root.require(immediate && immediate===githubLibraryLoader.item && !githubLibraryLoader.asynchronous,"synchronous fallback")) return;
+                    root.phase=2;
                 } else if (root.phase===2) {
                     const view=githubLibraryLoader.item;
                     if (!view) return;
@@ -200,6 +207,12 @@ ShellRoot {
                 } else {
                     root.menuOpen=true;root.githubView="issues";
                     if (!root.require(root.created===7 && issueControlViewLoader.item.draft==="synthetic unsaved draft" && repositoryProfileViewLoader.item.profileMode==="account","visited state retained")) return;
+                    if (!root.require(githubIssuesListViewLoader.asynchronous && pullRequestControlViewLoader.asynchronous,"progressive list and editor demand")) return;
+                    root.githubView="control";
+                    githubLibraryLoader.active=false;
+                    root.githubProgressiveCandidate=false;
+                    root.githubView="library";
+                    if (!root.require(githubLibraryLoader.item && !githubLibraryLoader.asynchronous,"legacy synchronous construction")) return;
                     console.log("GITHUB_LOADER_PASS // initial=0 visited=7 retained=7");
                     Qt.exit(0);
                 }

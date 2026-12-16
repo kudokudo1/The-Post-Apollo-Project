@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 assert os.environ.get("POST_APOLLO_CHANGES_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
 menu = (ROOT / "widgets/GitW.qml").read_text()
 source = (ROOT / "widgets/GitChangesView.qml").read_text()
-assert 'Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") === "1"' in menu
-assert 'Quickshell.env("POST_APOLLO_GIT_CHANGES_PROGRESSIVE") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_CHANGES_RETIREMENT") !== "0"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_CHANGES_PROGRESSIVE") !== "0"' in menu
 start = menu.index("                    Loader {\n                        id: gitChangesViewLoader")
 end = menu.index("                    Loader {\n                        id: gitOperationsViewLoader", start)
 a = source.index("    function captureRetirementState()")

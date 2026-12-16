@@ -36,8 +36,8 @@ with tempfile.TemporaryDirectory(prefix="git-inner-retirement-") as tmp:
     assert not any(marker in result.stdout for marker in
         ("GIT_INNER_RETIREMENT_FAIL","TypeError:","ReferenceError:","Binding loop detected","Unable to assign"))
     menu = (ROOT / "widgets/GitW.qml").read_text()
-    assert 'Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") === "1"' in menu
-    assert 'Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") === "1"' in menu
+    assert 'Quickshell.env("POST_APOLLO_GIT_OPERATIONS_RETIREMENT") !== "0"' in menu
+    assert 'Quickshell.env("POST_APOLLO_GIT_OPERATIONS_PROGRESSIVE") !== "0"' in menu
     start = menu.index("                    Loader {\n                        id: gitOperationsViewLoader")
     end = menu.index("                    Loader {\n                        id: gitBranchesViewLoader", start)
     integration = (ROOT / "tests/git/fixtures/GitOperationsRetirementIntegration.qml").read_text()

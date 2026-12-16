@@ -23,6 +23,7 @@ Scope {
     // Id used by POST_APOLLO_PREWARM_WIDGETS.
     property string widgetId: ""
 
+    property bool asynchronousFirstOpen: false
     property bool menuOpen: false
     // Latches true on the first open (or the first withWindow/build call).
     // Never resets: the window is never unloaded.
@@ -32,10 +33,15 @@ Scope {
             .split(",").map(function(value) { return value.trim(); })
             .indexOf(host.widgetId) !== -1
 
-    readonly property var window: loader.item
-    readonly property bool built: loader.item !== null
+    readonly property var window: loader.active ? loader.item : null
+    readonly property bool built: loader.active
 
-    onMenuOpenChanged: if (menuOpen) everOpened = true
+    onMenuOpenChanged: {
+        if (menuOpen && asynchronousFirstOpen && !built)
+            loader.loading = true;
+        else if (menuOpen)
+            everOpened = true;
+    }
 
     // Build without opening. Returns the window (synchronous build).
     function build() {
@@ -54,13 +60,17 @@ Scope {
     // Prefer the window's own open/close/toggle so its side effects
     // (keyboard ownership requests, sub-menu resets) are unchanged.
     function open() {
+        if (asynchronousFirstOpen && !built) {
+            menuOpen = true;
+            return;
+        }
         const target = build();
         if (target && typeof target.open === "function") target.open();
         else menuOpen = true;
     }
 
     function close() {
-        const target = loader.item;
+        const target = host.window;
         if (target && typeof target.close === "function") target.close();
         else menuOpen = false;
     }
@@ -81,21 +91,21 @@ Scope {
     // Host -> window. RestoreNone: the window's own writes stand until the
     // host value next changes, and they are mirrored back below.
     Binding {
-        target: loader.item
+        target: host.window
         property: "menuOpen"
         value: host.menuOpen
-        when: loader.item !== null
+        when: host.built
         restoreMode: Binding.RestoreNone
     }
 
     // Window -> host: close buttons, Escape, and the window's own
     // open/close functions keep working through the single host value.
     Connections {
-        target: loader.item
+        target: host.window
         ignoreUnknownSignals: true
         function onMenuOpenChanged() {
-            if (loader.item && host.menuOpen !== loader.item.menuOpen)
-                host.menuOpen = loader.item.menuOpen;
+            if (host.window && host.menuOpen !== host.window.menuOpen)
+                host.menuOpen = host.window.menuOpen;
         }
     }
 }

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 assert os.environ.get("POST_APOLLO_BLAME_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
 menu = (ROOT / "widgets/GitW.qml").read_text()
 source = (ROOT / "widgets/GitBlameView.qml").read_text()
-assert 'Quickshell.env("POST_APOLLO_GIT_BLAME_RETIREMENT") === "1"' in menu
+assert 'Quickshell.env("POST_APOLLO_GIT_BLAME_RETIREMENT") !== "0"' in menu
 start = menu.index("                    Loader {\n                        id: gitBlameViewLoader")
 end = menu.index("                    Loader {\n                        id: gitChangesViewLoader", start)
 a = source.index("    function retirementRecordKey(")

@@ -50,8 +50,11 @@ raw = b"UNRELATED=secret\x00" + b"\x00".join((key+"=1").encode() for key in RETI
 flags = launch_flags(raw)
 assert all(flags.values()) and "UNRELATED" not in flags
 validate_launch_policy("combined-candidate", flags)
-validate_launch_policy("legacy", launch_flags(b"POST_APOLLO_GIT_HISTORY_PROGRESSIVE=0"))
-validate_launch_policy("retirement-candidate", launch_flags(b"\x00".join((key+"=1").encode() for key in RETIREMENT_FLAGS)))
+validate_launch_policy("production", launch_flags(b""))
+def disabled(keys):
+    return b"\x00".join((key + "=0").encode() for key in keys)
+validate_launch_policy("legacy", launch_flags(disabled(RETIREMENT_FLAGS + PROGRESSIVE_FLAGS)))
+validate_launch_policy("retirement-candidate", launch_flags(disabled(PROGRESSIVE_FLAGS)))
 try:
     validate_launch_policy("legacy", flags)
 except ValueError:

@@ -20,6 +20,11 @@ ShellRoot {
     }
     LazyWidgetHost { id: prewarmHost; widgetId: "warm"
         component: Component { QtObject { property bool menuOpen: false } } }
+    LazyWidgetHost {
+        id: asyncHost
+        asynchronousFirstOpen: true
+        component: Component { QtObject { property bool menuOpen: false } }
+    }
     function check(name, ok) { console.warn((ok ? "PASS " : "FAIL ") + name) }
     Component.onCompleted: check("unbuilt at startup", host.window === null && rootShell.built === 0 && !host.everOpened)
     Timer { interval: 200; running: true; onTriggered: rootShell.runChecks() }
@@ -39,6 +44,14 @@ ShellRoot {
         check("never torn down", host.window !== null && rootShell.built === 1 && host.everOpened)
         const r = host.withWindow(function(w) { return w.opens })
         check("withWindow returns action result", r === 1 && rootShell.built === 1)
+        asyncHost.open()
+        check("cold click records intent", asyncHost.menuOpen)
+        asyncHost.close()
+        asyncHost.withWindow(function(w) {
+            check("close while loading survives completion", !asyncHost.menuOpen && !w.menuOpen)
+        })
+        asyncHost.open()
+        check("reopen uses built window", asyncHost.built && asyncHost.menuOpen)
         Qt.quit()
     }
 }

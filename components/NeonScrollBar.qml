@@ -560,8 +560,12 @@ Item {
         const travel = Math.max(0, trackLength - extent);
         const offset = handleOffset === undefined || handleOffset === null
             ? extent / 2 : Number(handleOffset);
-        const ratio = travel > 0
-            ? clamp((Number(pointerAxis || 0) - offset) / travel, 0, 1) : 0;
+        // A thumb that fills the track has no position to map. Resizing a
+        // live pane (or using a very short rail) must not snap its view home.
+        const pointer = Number(pointerAxis);
+        if (travel <= 0 || !Number.isFinite(pointer) || !Number.isFinite(offset))
+            return;
+        const ratio = clamp((pointer - offset) / travel, 0, 1);
         if (horizontal)
             flickable.contentX = contentStart + ratio * maxContentExtent;
         else

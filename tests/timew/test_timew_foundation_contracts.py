@@ -194,7 +194,11 @@ assert 'text: timew.clockReadoutMarkup(timew.clockReadoutText)' in window
 assert 'color: timew.clockReadoutColor' in window
 assert 'accentColor: timew.clockReadoutColor' in window
 assert "text: timew.localTimeSnapshot.displayTime" not in window
-assert "text: timew.displayLocalTimeSnapshot.dateLabel" in window
+assert "text: timew.clockDateMarkup(timew.displayLocalTimeSnapshot.dateLabel)" in window
+assert 'String(Colors.magenta)' in window
+assert 'managedDividerDecoration: Component {' in window
+assert 'safeSource: clockInk' in window
+assert 'source: "../assets/time/clock-s14-" + clockLayer.modelData + ".svg"' in window
 assert "text: timew.clockReadoutMarkup(timew.displayLocalTimeSnapshot.utcOffsetLabel)" in window
 # Both local display modes now share the exact same font size.
 assert "font.pixelSize: 22" in window
@@ -217,7 +221,8 @@ assert "worldLookup.running" in window
 assert 'onLeftClicked:' in window
 assert 'timew.chooseWorldZone(modelData.id)' in window
 assert 'text: timew.clockReadoutMarkup(timew.worldTimeSnapshot.readout)' in window
-assert 'text: timew.worldClockReady' in window
+assert 'text: timew.clockIsoDateMarkup(timew.worldClockReady' in window
+assert 'clockZoneMarkup(timew.selectedWorldZone,' in window
 assert 'text: "WORLD // CURRENT TIME"' in window
 # Keep exactly four presets, plus WORLD as the searchable-mode selector.
 assert 'property bool worldModeActive: false' in window

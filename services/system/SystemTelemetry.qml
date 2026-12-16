@@ -22,8 +22,7 @@ Scope {
 
     property var thermalRows: []
     property var fanRows: []
-    property var sampledSystemRows: []
-    readonly property var systemRows: sampledSystemRows.concat([psuSystemRow])
+    property var systemRows: []
 
     property var psuDemand: []
     // Namespaced local preferences only. No samples, device controls or
@@ -256,7 +255,7 @@ Scope {
         const system = Array.isArray(payload.system) ? payload.system : [];
         if (!sameObservationValue(thermalRows, thermal)) thermalRows = thermal;
         if (!sameObservationValue(fanRows, fans)) fanRows = fans;
-        if (!sameObservationValue(sampledSystemRows, system)) sampledSystemRows = system;
+        if (!sameObservationValue(systemRows, system)) systemRows = system;
     }
 
     function refresh() {
@@ -275,7 +274,7 @@ Scope {
             monitorScript(),
             contributorDemand.join(","),
             observationHistoryBank ? "history" : "",
-            psuDemand.length ? "psu" : ""
+            systemTelemetry.psuDemand && systemTelemetry.psuDemand.length ? "psu" : ""
         ]);
     }
 
@@ -322,7 +321,7 @@ Scope {
                 throw new Error("Incomplete collector observation");
             systemTelemetry.traceSubprocessLag("publish:begin",
                 payload.thermal.length + payload.fans.length + payload.system.length);
-            systemTelemetry.psuSample = systemTelemetry.psuDemand.length ? payload.psu || null : null;
+            systemTelemetry.psuSample = systemTelemetry.psuDemand && systemTelemetry.psuDemand.length ? payload.psu || null : null;
             systemTelemetry.psuSampleAt = systemTelemetry.psuSample ? Date.now() : 0;
             systemTelemetry.publishObservationRows(payload);
             systemTelemetry.errorText = "";
@@ -361,6 +360,8 @@ Scope {
         state.reported = true;
         state.stdout = "";
         state.stderr = "";
+        systemTelemetry.psuSample = null;
+        systemTelemetry.psuSampleAt = 0;
         systemTelemetry.publishObservationRows({});
         systemTelemetry.errorText = "MONITOR: acquisition timed out";
         systemTelemetry.recordHistoryOutcome(null, "timeout");

@@ -9,7 +9,7 @@ class TomographCatalog(unittest.TestCase):
     def test_source_records(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
-        self.assertEqual(len(rows), 18)
+        self.assertEqual(len(rows), 19)
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         for row in rows:
             self.assertTrue((ROOT / row["source"]).is_file())
@@ -24,6 +24,14 @@ class TomographCatalog(unittest.TestCase):
                               (path.parent / "qmldir").read_text())
         self.assertNotIn("Process {", source)
         self.assertNotIn("Timer {", source)
+
+    def test_knowledge_inventory_only(self):
+        source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
+        rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
+        row = next(r for r in rows if r["id"] == "knowledge-execution")
+        self.assertEqual(row["source"], "services/knowledge/KnowledgeExecution.qml")
+        self.assertIn("Inventory only", row["detail"])
+        self.assertNotIn("knowledge-execution", source.split("function evidenceLinks", 1)[1])
 
     def test_view_is_read_only(self):
         source = (ROOT / "widgets/TomographW.qml").read_text()

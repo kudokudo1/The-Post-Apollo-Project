@@ -93,9 +93,9 @@ Window {
     readonly property var sourceGlyph:
         labelButton.contentItem.children[0]
     readonly property var glyphEffect:
-        labelButton.contentItem.parent.children[1]
+        labelButton.contentItem.parent.children.find(child => child.objectName === "buttonSampledArtworkGlow")
     readonly property var customEffect:
-        customButton.contentItem.parent.children[1]
+        customButton.contentItem.parent.children.find(child => child.objectName === "buttonSampledArtworkGlow")
 
     readonly property real expectedX:
         labelButton.contentItem.x + sourceGlyph.x

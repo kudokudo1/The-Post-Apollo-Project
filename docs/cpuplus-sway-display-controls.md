@@ -32,7 +32,13 @@ away and back). Keep changes only the compositor session. No files are written.
 Before enabling in production, build and audit the native transport with generated
 `wayland-scanner` bindings to wlroots output management v4 (adaptive sync), preserve
 all head attributes, bind readback to the specific successful apply, and qualify
-on a disposable compositor with at least two advertised modes. Prove unchanged
+on a disposable compositor with at least two advertised modes. SwayPX also stores
+per-head configuration from a successful generic output-management request. An
+unchanged visible position is not proof that automatic placement is unchanged;
+supplying coordinates for every head can replace automatic placement with fixed
+positions. A logically enabled head can also be powered off. Qualify these
+concepts separately; if the whole-layout protocol cannot preserve the original
+policy, use a narrowly scoped compositor-owned transaction instead. Prove unchanged
 other outputs, refusal after an intervening serial, timeout, UI process exit,
 manual Keep/Revert, and hot unplug. If the transport cannot establish mutation
 ownership reliably, leave it unavailable. A plain `swaymsg output` command or

@@ -70,7 +70,9 @@ ShellRoot {
         visible: smoke.armed
         width: 390
         height: 450
-        readonly property Item systemMonitorBody: scene.item || win.contentItem
+        // The Loader is the direct sibling in this fixture. In production
+        // SystemMonitorView itself is the direct sibling of the crevice.
+        readonly property Item systemMonitorBody: scene
         Item {
             id: selectedMonitorIdentity
             y: 12

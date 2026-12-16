@@ -68,6 +68,25 @@ test("overview and event map combine only EARTH observations in one subject", ()
   assert.equal(earth.showsLayer("earth/fires/hotspots","eonet"),false);
 });
 
+test("all non-map EARTH routes safely refuse map layers and preserve source admission", () => {
+  const routes = {
+    "earth/water/rivers": ["ground", "river"],
+    "earth/water/marine": ["ground"],
+    "earth/water/coast": ["ground"],
+    "earth/ground/full": ["ground", "seismic", "river"],
+    "earth/services/health": ["services", "seismic", "lightning", "river"]
+  };
+  assert.deepEqual(Object.keys(earth.ROUTES).filter(route =>
+    !Object.hasOwn(earth.ROUTES[route], "layers")).sort(), Object.keys(routes).sort());
+  for (const [route, [kind, ...admitted]] of Object.entries(routes)) {
+    assert.equal(earth.kindForRoute(route), kind, route);
+    for (const layer of ["quakes", "eonet", "gdacs", "firms", "smoke"])
+      assert.equal(earth.showsLayer(route, layer), false, route + " " + layer);
+    for (const source of ["seismic", "eonet", "gdacs", "river", "lightning", "firms", "smoke"])
+      assert.equal(earth.needsSource(route, source), admitted.includes(source), route + " " + source);
+  }
+});
+
 test("seismic, EONET and GDACS use existing fetchers and only poll on admitted routes", () => {
   const cases = {
     "earth/overview":["seismic","eonet","gdacs"],

@@ -15,7 +15,8 @@ test("one contributor model uses a native finite viewport in the pinned host",()
     assert.match(list,/reuseItems: false/);
     assert.match(list,/clip: systemMonitorBody.pinnedInstrument/);
     assert.match(list,/interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
-    assert.match(qml,/systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing\s*- \(systemSoulStrip.visible \? systemSoulStrip.height[^\n]*\)\)\s*: contributorScroll.fullFlowHeight/);
+        assert.match(qml,/readonly property real pinnedDetailsHeight:\s*Math.max\(0, height - fixedInstrument.height - spacing/);
+    assert.match(qml,/height: systemMonitorBody.pinnedInstrument \? systemMonitorBody.pinnedDetailsHeight\s*: contributorScroll.fullFlowHeight/);
     assert.match(qml,/flickable: contributorScroll/);
     assert.match(qml,/contributorScroll.positionViewAtBeginning\(\)/);
 });

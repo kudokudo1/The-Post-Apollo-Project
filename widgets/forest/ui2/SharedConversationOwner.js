@@ -8,10 +8,10 @@
 function createOwner(host, binding, verifyRecipient, currentDraftRevision, development=false) {
     const fixed=Object.freeze(Object.assign({},binding));
     const guard=Lease.createViewLeaseGuard(fixed);
-    const projection=Projection.createProjection(undefined,development === true);
-    const request=Request.createLocalRequestOwner();
+    let projection=Projection.createProjection(undefined,development === true);
+    let request=Request.createLocalRequestOwner();
     const clients=new Map();
-    const epoch=1; // one operation for this bounded candidate, never rearmed
+    let epoch=1; // development may arm exactly one follow-up after a known success
     let closed=false, started=false;
     function verified(view) {
         try { return verifyRecipient(view,fixed)===true; } catch (_) { return false; }
@@ -79,7 +79,21 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
         cancellationFinished:function(h,e,result){return !closed&&request.cancellationFinished(h,e,result);},
         stopFinished:function(h,e,c,result){return !closed&&request.stopFinished(h,e,c,result);},
         fault:function(h,e,c){return !closed&&request.fault(h,e,c);},
-        receive:function(h,e,c,s){return !closed&&h===host&&request.receive(e,c,s);}
+        receive:function(h,e,c,s){
+            if(closed||h!==host||!request.receive(e,c,s))return false;
+            if(development===true && e===1 && s.status==="DEVELOPMENT_COMPLETE"
+                    && request.state().status==="DEVELOPMENT_COMPLETE"){
+                const original=request;
+                Qt.callLater(function(){
+                    if(closed||request!==original||epoch!==1)return;
+                    projection=Projection.createProjection(projection.snapshot().rows,true);
+                    request=Request.createLocalRequestOwner();
+                    epoch=2;
+                    if(!request.observe(host,epoch,fixed.model,projection))host.end();
+                });
+            }
+            return true;
+        }
     };
     return {start:start,transport:transport,client:{subscribe:subscribe,detach:detach,
         acquire:acquire,transfer:transfer,read:read,verifyLease:verifyLease,verifyDraft:verifyDraft,submit:submit,stop:stop,end:end}};

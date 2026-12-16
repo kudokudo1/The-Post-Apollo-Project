@@ -7,6 +7,8 @@ import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 import "../services/speech" as Speech
 import "../widgets/forest/ui2" as ForestUI
 import "../widgets" as ForestWidgets
+import "../services/forest" as ForestServices
+import "../widgets/forest/ui2/SharedConversationOwner.js" as SharedOwner
 
 // Cherry is a new utility next to Power, not a replacement for Forest's tree.
 Scope {
@@ -37,6 +39,67 @@ Scope {
     // recipient custody is independent of conversation/audio input custody.
     // No preference store, inventory scan or automatic LOAD/SAVE here.
     property var preferenceOwner: null
+    // C1: explicit text-only development connection, never startup dispatch.
+    // No protected journal, tool, attachment, audio or resource-policy grant.
+    property bool allowDevelopmentChat: false
+    property bool developmentRequested: false
+    property var developmentOwner: null
+    readonly property bool developmentStartAvailable: allowDevelopmentChat && menuOpen
+        && heldCompactPreview && heldPreviewMounted
+        && !!compactPreviewLoader.item && compactPreviewLoader.item.surface==="CHAT"
+        && (!heldPreviewOwner || heldPreviewOwner===developmentOwner)
+        && !heldPreviewAttaching && !heldPreviewDetaching && !heldPreviewDetachUnknown
+        && !compactAudioCoordinator.occupied && !compactAudioCoordinator.held
+        && (!developmentRequested || (!!developmentRuntimeLoader.item && developmentRuntimeLoader.item.reaped))
+    function refreshDevelopmentChat() {
+        const view=compactPreviewLoader.item;
+        if(view && developmentOwner && heldPreviewOwner===developmentOwner)
+            view.conversationClient.refresh();
+    }
+    function endDevelopmentChat() {
+        if (!developmentRequested) return;
+        const host=developmentRuntimeLoader.item;
+        if (developmentOwner && heldPreviewOwner===developmentOwner && !releaseHeldPreviewOwner()) {
+            if(host && !host.reaped)host.end();
+            return;
+        }
+        developmentOwner=null;
+        if(host && !host.reaped)host.end();
+        else developmentRequested=false;
+    }
+    function startDevelopmentChat(view) {
+        if(!developmentStartAvailable || view!==compactPreviewLoader.item) return false;
+        if(developmentRequested) {
+            endDevelopmentChat();
+            if(developmentRequested || heldPreviewOwner) return false;
+        }
+        developmentRequested=true;
+        return true;
+    }
+    function attachDevelopmentChat(host) {
+        const view=compactPreviewLoader.item, identity=host.runtimeIdentity;
+        if (!developmentRequested || host!==developmentRuntimeLoader.item || !host.ready
+                || !identity || identity.admission!=="DEVELOPMENT_LOCAL"
+                || !menuOpen || !heldCompactPreview || !heldPreviewMounted || !view
+                || view.surface!=="CHAT" || heldPreviewOwner || developmentOwner) {
+            host.end();return false;
+        }
+        const binding={ownerId:identity.ownerId,sessionId:"dev-"+identity.ownerId,
+            treeKey:"CHERRY",revision:0,model:"Cherry:Tree"};
+        const owner=SharedOwner.createOwner(host,binding,
+            function(v,b) {return developmentRequested && developmentOwner===owner
+                && host===developmentRuntimeLoader.item && v===view
+                && v===compactPreviewLoader.item && menuOpen && heldCompactPreview && v.visible;},
+            function(v) {return v===view?v.chatRevision:-1;},true);
+        developmentOwner=owner;
+        if(!attachHeldPreviewOwner(owner,binding.sessionId,
+                function(o,v,session){return o===owner && v===view && session===binding.sessionId;},true)
+                || !owner.start()) {
+            endDevelopmentChat();return false;
+        }
+        refreshDevelopmentChat();
+        return true;
+    }
     property var heldPreviewOwner: null
     property var heldPreviewSubscription: null
     property var heldPreviewClient: null
@@ -74,7 +137,10 @@ Scope {
             view.inputReady=true;
             // No audio grant, no reply resolver and no dispatch in this slice.
             view.allowedActions=[];
-            accepted=compactAudioBinding.bindSharedOwner(owner,sub,lease,session,null,true);
+            if (owner===developmentOwner && developmentRequested) {
+                view.allowedActions=["SEND","STOP_REPLY"];
+                accepted=true;
+            } else accepted=compactAudioBinding.bindSharedOwner(owner,sub,lease,session,null,true);
             return accepted;
         } catch (_) { return false; }
         finally {
@@ -105,11 +171,11 @@ Scope {
                 && view.viewLease===lease && view.conversationClient.ownerClient===client
                 && view.conversationClient.subscription===sub && client.verifyLease(sub,lease)===true;
         } catch (_) {}
-        if (!valid || !compactAudioBinding.bound) {
+        if (!valid || (owner!==developmentOwner && !compactAudioBinding.bound)) {
             releaseHeldPreviewOwner();
             return false;
         }
-        return compactAudioBinding.notifyReviewAuthorityChanged(candidateOwner);
+        return owner===developmentOwner ? true : compactAudioBinding.notifyReviewAuthorityChanged(candidateOwner);
     }
     function releaseHeldPreviewOwner() {
         const owner=heldPreviewOwner, sub=heldPreviewSubscription, client=heldPreviewClient;
@@ -406,12 +472,12 @@ Scope {
     }
     onMenuOpenChanged: {
         if (!menuOpen) {
-            if (heldCompactPreview) { retireLocalReader(); releaseHeldPreviewOwner(); return; }
+            if (heldCompactPreview) { retireLocalReader(); endDevelopmentChat(); releaseHeldPreviewOwner(); return; }
             if (voiceSession.active) voiceSession.control("END", false);
             else if (voiceInput.busy) voiceInput.cancel();
         }
     }
-    onHeldCompactPreviewChanged: if (!heldCompactPreview) releaseHeldPreviewOwner()
+    onHeldCompactPreviewChanged: if (!heldCompactPreview) { endDevelopmentChat(); releaseHeldPreviewOwner(); }
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
     property bool dimensionLocked: false
@@ -543,6 +609,31 @@ Scope {
     // object, its request text, or execution methods.
     readonly property string tomographVoiceState: speech.state
     readonly property bool tomographVoiceBusy: speech.busy
+    // Retain the original process outside the compact view until retirement.
+    Loader {
+        id: developmentRuntimeLoader
+        active: root.developmentRequested
+        sourceComponent: Component {
+            ForestServices.ForestRuntimeProcess {
+                // No file writes or database in C1. No user home is exposed
+                // as the child's HOME/TMPDIR; the operator service is separate.
+                privateDirectory: "/"
+            }
+        }
+        onLoaded: if(!item.start(1,true)) root.developmentRequested=false
+    }
+    Connections {
+        target: developmentRuntimeLoader.item
+        function onReadyChanged(){if(target.ready)root.attachDevelopmentChat(target);}
+        function onObserved(e,r){if(root.developmentOwner)root.developmentOwner.transport.observed(target,e,r);root.refreshDevelopmentChat();}
+        function onSubmissionFinished(e,r){if(root.developmentOwner)root.developmentOwner.transport.submissionFinished(target,e,r);root.refreshDevelopmentChat();}
+        function onAttachmentFinished(e,c,r){if(root.developmentOwner)root.developmentOwner.transport.attachmentFinished(target,e,c,r);root.refreshDevelopmentChat();}
+        function onSnapshotReceived(e,c,s){if(root.developmentOwner)root.developmentOwner.transport.receive(target,e,c,s);root.refreshDevelopmentChat();}
+        function onCancellationFinished(e,r){if(root.developmentOwner)root.developmentOwner.transport.cancellationFinished(target,e,r);root.refreshDevelopmentChat();}
+        function onStopFinished(e,c,r){if(root.developmentOwner)root.developmentOwner.transport.stopFinished(target,e,c,r);root.refreshDevelopmentChat();}
+        function onFault(e,c){if(root.developmentOwner)root.developmentOwner.transport.fault(target,e,c);root.refreshDevelopmentChat();}
+        function onFinished(){root.refreshDevelopmentChat();if(target.reaped && !root.developmentOwner)root.developmentRequested=false;}
+    }
     Speech.HyperVoiceService { id: speech }
     Speech.HyperVoiceInputService {
         id: voiceInput
@@ -911,7 +1002,7 @@ Scope {
                     noticeObjectName: "cherryPreviewDraftNotice"
                     trailingActive: root.heldCompactPreview && !panel.previewActionsInChrome
                     trailingComponent: previewActions
-                    leftText: "HELD // TEMPORARY DRAFTS"
+                    leftText: root.developmentRequested ? "DEV CHAT // NOT SAVED" : "HELD // TEMPORARY DRAFTS"
                     leftTextColor: Colors.orange
                 }
                 Loader {
@@ -930,6 +1021,8 @@ Scope {
                             inputReady: false
                             viewLease: null
                             allowedActions: []
+                            developmentStartAvailable: root.developmentStartAvailable
+                            onDevelopmentStartRequested: root.startDevelopmentChat(heldCompactSurface)
                             statusObservation: root.preferenceOwner ? root.preferenceOwner.cherryStatusObservation || null : null
                             localTransportComponent: readerTransport
                             localReaderStatus: speech.retirementUnknown ? "AUDIO CUSTODY UNKNOWN // RESTART REQUIRED"

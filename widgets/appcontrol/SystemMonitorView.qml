@@ -82,28 +82,37 @@ required property var controller
                 if (!memoryWindowPicker.visible
                         || !memoryWindowPicker.choices.some(window => window.id === containerId)) return;
                 const entry = memoryWindowPicker.target;
+                const appOwner = memoryWindowPicker.appOwner;
                 memoryWindowPicker.close();
-                focusMemoryDestination(entry, containerId);
+                focusMemoryDestination(entry, containerId, appOwner);
             }
             function openMemoryDestination(entry) {
                 if (!visible || !psuActive || !compactMemoryReading || !controller.memoryWindowsFor
                         || !entry || entry._memoryGroupHeader) return;
-                const windows = controller.memoryWindowsFor(entry);
+                let windows = controller.memoryWindowsFor(entry);
+                let appOwner = null;
+                if (windows.length === 0 && controller.memoryAppRootFor) {
+                    appOwner = controller.memoryAppRootFor(entry, contributorScroll.rawRows);
+                    if (appOwner) windows = controller.memoryWindowsFor(appOwner);
+                }
                 memoryGotoFeedback = "";
                 if (windows.length === 0)
                     memoryGotoFeedback = "GO TO UNAVAILABLE // NO VERIFIED WINDOW FOR THIS PID";
                 else if (windows.length === 1)
-                    focusMemoryDestination(entry, windows[0].id);
+                    focusMemoryDestination(entry, windows[0].id, appOwner);
                 else {
                     memoryWindowPicker.target = {pid:entry.pid, comm:entry.comm, startTicks:entry.startTicks};
+                    memoryWindowPicker.appOwner = appOwner
+                        ? {pid:appOwner.pid, comm:appOwner.comm, startTicks:appOwner.startTicks} : null;
                     memoryWindowPicker.choices = windows;
                     memoryWindowPicker.open();
                 }
             }
-            function focusMemoryDestination(entry, containerId) {
+            function focusMemoryDestination(entry, containerId, appOwner) {
                 if (!visible || !psuActive || !compactMemoryReading || !controller.focusMemoryWindow) return;
-                if (!controller.focusMemoryWindow(entry, containerId))
-                    memoryGotoFeedback = "GO TO UNAVAILABLE // WINDOW CHANGED";
+                const routed = controller.focusMemoryWindow(entry, containerId, contributorScroll.rawRows, appOwner);
+                if (!routed) memoryGotoFeedback = "GO TO UNAVAILABLE // WINDOW OR APP OWNERSHIP CHANGED";
+                else if (appOwner) memoryGotoFeedback = "GO TO // APP WINDOW REQUESTED, NOT A TAB";
             }
             Controls.Popup {
                 id: memoryWindowPicker
@@ -113,12 +122,13 @@ required property var controller
                 width: Math.min(360, Math.max(0, systemMonitorBody.width - 16))
                 property var target: null
                 property var choices: []
+                property var appOwner: null
                 focus: true
                 closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-                onClosed: { target = null; choices = []; }
+                onClosed: { target = null; appOwner = null; choices = []; }
                 background: Rectangle { color: Colors.black; border.color: systemMonitorBody.accent }
                 contentItem: ColumnLayout {
-                    GohuText { text: "GO TO // CHOOSE WINDOW"; color: Colors.white; font.pixelSize: 11 }
+                    GohuText { text: memoryWindowPicker.appOwner ? "OPEN APP WINDOW // CHOOSE WINDOW" : "GO TO // CHOOSE WINDOW"; color: Colors.white; font.pixelSize: 11 }
                     ListView {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(180, count * 33)

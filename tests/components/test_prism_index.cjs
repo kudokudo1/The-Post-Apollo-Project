@@ -56,7 +56,7 @@ test("managed header preserves original right-edge order and fixed control sizes
     assert.match(cube,/height: width \* 16 \/ 17/);
     assert.match(cube,/property real iconScale: 1.0/);
     assert.match(cube,/width: root.artworkSize/);
-    assert.match(cube,/Math.min\(width,height\)/);
+    assert.match(cube,/Math\.min\(artworkFaceWidth,artworkFaceHeight\)/);
 });
 
 test("structural glows reuse the Prism button spectrum",()=>{

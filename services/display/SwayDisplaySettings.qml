@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Read-only until the compositor can provide safe transaction ownership.
+// Do not enable until the native output-management guardian is qualified.
 Scope {
     id: owner
     property var outputs: []
@@ -10,7 +10,9 @@ Scope {
     property bool busy: false
     readonly property bool previewAvailable: false
     readonly property bool previewActive: false
-    readonly property string previewUnavailableReason: "Preview unavailable: Sway does not provide a guarded automatic rollback"
+    readonly property int previewRemainingSeconds: 0
+    readonly property string previewOutputName: ""
+    readonly property string previewUnavailableReason: "Preview unavailable: the compositor preview and rollback path is not verified"
     property bool exitSeen: false
     property bool streamSeen: false
     property int exitCode: -1
@@ -28,7 +30,12 @@ Scope {
         return true;
     }
 
+    function previewMode(outputName, mode) {
+        statusText = previewUnavailableReason;
+        return false;
+    }
     function preview(outputName, mode, x, y, scale) {
+        // Refuse legacy compound drafts rather than silently dropping fields.
         statusText = previewUnavailableReason;
         return false;
     }

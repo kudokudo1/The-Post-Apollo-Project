@@ -16,3 +16,24 @@ The Sway section reads live output inventory only on request. Draft controls are
 - A short preview must have a working rollback outside the settings pane. Verify timeout and Quickshell exit, hot unplug, failure to apply, and a concurrent external layout change; fail closed instead of overwriting someone else's change.
 - Keep commits only the session preview. Revert restores the pre-preview state if it is still safe. Saving a permanent Sway configuration is a separate feature.
 - Stage Director remains the owner of window/widget placement. This screen route is for physical outputs and does not grant Stage Director or CPU++ a new general command capability.
+
+## Mode-only transaction
+
+The guarded transaction policy and a disposable compositor-shaped fixture live in
+`services/display/SwayDisplayModePreview.py` and its adjacent test. This is not
+a live backend: the UI continues to report preview unavailable. The transaction
+uses a same-session preflight snapshot, supports only uniquely advertised mode
+tuples for an already-enabled output, checks test vs. apply for staleness, and
+requires exact post-apply readback for all heads. A 15-second private decision
+channel accepts Keep or Revert. Loss of the UI endpoint causes a restore attempt,
+but any newer serial or changed topology refuses restoration (including a change
+away and back). Keep changes only the compositor session. No files are written.
+
+Before enabling in production, build and audit the native transport with generated
+`wayland-scanner` bindings to wlroots output management v4 (adaptive sync), preserve
+all head attributes, bind readback to the specific successful apply, and qualify
+on a disposable compositor with at least two advertised modes. Prove unchanged
+other outputs, refusal after an intervening serial, timeout, UI process exit,
+manual Keep/Revert, and hot unplug. If the transport cannot establish mutation
+ownership reliably, leave it unavailable. A plain `swaymsg output` command or
+wlr-randr apply alone is not a replacement.

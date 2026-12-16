@@ -10,6 +10,7 @@ import "../services/time/AngelObservationPolicy.js" as AngelPolicy
 // history. Reference interpretations and MAGICK astronomy are separate lanes.
 Item {
     id: pane
+    property bool textHashGlowActive: false
     property double currentEpochMs: 0
     property string selectedId: ""
     property string pendingDeleteId: ""
@@ -316,7 +317,8 @@ Item {
         visible: pane.activeView === "journal"
         spacing: 7
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             text: "ANGEL // PERSONAL OBSERVATIONS"
             font.pixelSize: 13
@@ -328,7 +330,8 @@ Item {
             height: 34
             spacing: 7
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: Math.max(0, parent.width - recordClockButton.width
                                 - parent.spacing)
                 height: parent.height
@@ -407,7 +410,8 @@ Item {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             font.pixelSize: 9
             color: Colors.cyan
@@ -426,27 +430,32 @@ Item {
             width: parent.width
             height: 18
             spacing: 4
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: "HISTORY //"
                 font.pixelSize: 12
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: String(pane.filteredRows.length)
                 font.pixelSize: 12
                 color: Colors.magenta
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: "SHOWN //"
                 font.pixelSize: 12
                 color: Colors.white
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: String(AngelObservationsStore.total)
                 font.pixelSize: 12
                 color: Colors.orange
             }
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 text: "SAVED"
                 font.pixelSize: 12
                 color: Colors.white
@@ -522,7 +531,8 @@ Item {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             text: "OTHER = NO PATTERN // ERR = OTHER + USER-MARKED"
             font.pixelSize: 9
@@ -539,7 +549,8 @@ Item {
                      || (AngelObservationsStore.storageState === "stalled"
                          && AngelObservationsStore.pendingKind === "note")
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: parent.width
                 font.pixelSize: 9
                 color: Colors.orange
@@ -720,7 +731,8 @@ Item {
                 visible: scrollable
             }
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 anchors.centerIn: angelHistoryList
                 visible: pane.filteredRows.length === 0
                 width: angelHistoryList.width - 10
@@ -798,7 +810,8 @@ Item {
             height: 31
             spacing: 7
 
-            GohuText {
+            TimeHashText {
+                glowActive: pane.textHashGlowActive
                 width: Math.max(0, parent.width - errMarkButton.width
                                 - deleteButton.width - cancelDelete.width
                                 - parent.spacing * 3)
@@ -878,7 +891,8 @@ Item {
             }
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             text: pane.noteSaveFeedback
             visible: pane.noteSaveFeedback !== ""
@@ -887,7 +901,8 @@ Item {
             elide: Text.ElideRight
         }
 
-        GohuText {
+        TimeHashText {
+            glowActive: pane.textHashGlowActive
             width: parent.width
             text: "STORE // " + AngelObservationsStore.storageState.toUpperCase()
                   + " // " + AngelObservationsStore.feedback

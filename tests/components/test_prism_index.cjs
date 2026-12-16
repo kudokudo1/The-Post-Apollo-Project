@@ -206,7 +206,8 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
             last=pos;
         }
     }
-    assert.equal(seen.size,23);
+    assert.equal(seen.size,25);
+    assert.deepEqual(Array.from(zones[4].entries,e=>e.mount),["Tray","TomographDock","ProjectorDock","ShelfDock"]);
     const copy=atlas.mapZones();
     copy[0].entries[0].name="EDIT";
     assert.equal(atlas.mapZones()[0].entries[0].name,"APP CONTROL");
@@ -232,7 +233,9 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     const atlas=vm.createContext({});
     vm.runInContext(file("services/prism/PrismAtlas.js").replace(/^\s*\.pragma library\s*/,""),atlas);
     const rows=atlas.guideEntries();
-    assert.equal(rows.length,23);
+    assert.equal(rows.length,25);
+    assert.ok(atlas.guideFor("TomographDock"));
+    assert.ok(atlas.guideFor("ShelfDock"));
     for(const row of rows){
         assert.ok(row.key&&row.title&&row.purpose&&row.path&&row.detail);
         for(const key of row.related) assert.ok(atlas.guideFor(key));

@@ -30,11 +30,13 @@ var zones = [
         { name: "NOTIFICATIONS", mount: "NotificationsHubW" }
     ] },
     { id: "bottom-left", label: "BOTTOM LEFT", entries: [
-        { name: "TRASH", mount: "Trash" },
-        { name: "PROJECTOR", mount: "ProjectorDock" }
+        { name: "TRASH", mount: "Trash" }
     ] },
     { id: "bottom-center", label: "BOTTOM CENTER", entries: [
-        { name: "SYSTEM TRAY", mount: "Tray" }
+        { name: "SYSTEM TRAY", mount: "Tray" },
+        { name: "TOMOGRAPH", mount: "TomographDock" },
+        { name: "PROJECTOR", mount: "ProjectorDock" },
+        { name: "SHELF", mount: "ShelfDock" }
     ] },
     { id: "bottom-right", label: "BOTTOM RIGHT", entries: [
         { name: "POWER", mount: "Power" }
@@ -113,6 +115,8 @@ var guides = {
     TimeW: { title:"CLOCK / TIME",path:"CLOCK > TIME",purpose:"Navigate clocks, time zones and time tools.",detail:"The Clock dock opens TimeW, which owns the time-tool views and timer state. Other widgets may present the same owner-controlled timers.",related:["ApolloHubW"] },
     NotificationsHubW: { title:"NOTIFICATIONS",path:"TOP DOCK > NOTIFICATIONS",purpose:"Find notification history and controls.",detail:"The shell mounts a separate incoming-notification popup and the notification history/control hub. Detailed mode navigation still needs a guide.",related:[] },
     Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW"] },
+    TomographDock: { title:"TOMOGRAPH",path:"BOTTOM DOCK > TOMOGRAPH",purpose:"Inspect available resource and activity observations.",detail:"Opens the Tomograph observation workspace. Reported observations are not proof of native placement or service authority.",related:["CpuPlusW","ProjectorDock"] },
+    ShelfDock: { title:"SHELF",path:"BOTTOM DOCK > SHELF",purpose:"Open the independent file-manager chassis.",detail:"The current explorer is a visual preview with sample records; file browsing is not connected yet.",related:["Trash"] },
     Tray: { title:"SYSTEM TRAY",path:"BOTTOM CENTER > SYSTEM TRAY",purpose:"See application-provided tray items.",detail:"The shell displays a tray area independent of the Post Apollo widget dock; its contents depend on registered tray items.",related:[] },
     Power: { title:"POWER",path:"BOTTOM RIGHT > POWER",purpose:"Find system power controls.",detail:"The power menu is separate from the help system. Atlas never triggers power actions.",related:[] }
 };

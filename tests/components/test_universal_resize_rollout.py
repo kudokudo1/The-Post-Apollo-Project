@@ -121,7 +121,21 @@ assert "managementEnabled: true" in cube
 assert "onResizeStepRequested: delta => root.stepSize(delta)" in cube
 assert "onMenuRequested:" in cube
 assert "onLeftClicked:" not in cube and "onRightClicked:" not in cube
-assert not re.search(r"(?m)^\s*(?:label|accentColor|height|width|\w*Color|\w*Glow\w*):", cube)
+# Opted-in molded keys use the common header socket; flat headers retain the
+# canonical cube footprint. The chassis still cannot repaint the cube.
+assert re.findall(r"(?m)^\s*width:\s*([^\n]+)", cube) == [
+    "root.headerPlasticMaterial ? 42 : implicitWidth"
+]
+assert re.findall(r"(?m)^\s*height:\s*([^\n]+)", cube) == [
+    "root.headerPlasticMaterial ? 40 : width * 16 / 17"
+]
+canonical_cube = (ROOT / "components/ResizeCubeButton.qml").read_text(encoding="utf-8")
+assert "implicitWidth: 34" in canonical_cube
+assert "implicitHeight: 32" in canonical_cube
+assert re.findall(r"(?m)^\s*(\w*Glow\w*):\s*([^\n]+)", cube) == [
+    ("interiorGlowEnabled", "root.interiorGlowEnabled")
+]
+assert not re.search(r"(?m)^\s*(?:label|accentColor|\w*Color):", cube)
 assert "Math.max(0, Math.min(sizeOptions.length - 1," in chrome
 assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in chrome
 assert "!contextActive || !geometryReady || dimensionLocked" in chrome

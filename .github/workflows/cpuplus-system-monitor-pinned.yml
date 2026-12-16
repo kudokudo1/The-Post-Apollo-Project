@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'widgets/CpuPlusW.qml'
+      - 'widgets/AppControlW.qml'
+      - 'widgets/cpuplus/CpuPlusMonitorHost.qml'
+      - 'services/system/SystemTelemetry.qml'
+      - 'tests/cpuplus/test_system_contributor_identity.py'
       - 'widgets/appcontrol/SystemMonitorView.qml'
       - 'tests/cpuplus/test_system_monitor_pinned.cjs'
       - 'tests/cpuplus/test_system_monitor_pinned_native.py'
@@ -20,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node tests/cpuplus/test_system_monitor_pinned.cjs
+      - run: python3 -B tests/cpuplus/test_system_contributor_identity.py
       - run: node tests/cpuplus/test_favorites_system_watch_u7bj.cjs
   native:
     runs-on: ubuntu-latest

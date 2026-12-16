@@ -145,8 +145,19 @@ QtObject {
             appControlWindow.runSystemComponentAction(entry, action);
     }
 
-    function terminateSystemContributor(entry) {
-        if (appControlWindow)
-            appControlWindow.terminateSystemContributor(entry);
+    readonly property var systemContributorTermGate: appControlWindow
+        ? appControlWindow.systemContributorTermGate : null
+
+    function beginSystemContributorTermReview(entry) {
+        return appControlWindow ? appControlWindow.beginSystemContributorTermReview(entry)
+            : { receipt: null, message: "PROCESS OWNER UNAVAILABLE // NO ACTION" };
+    }
+
+    function confirmSystemContributorTerm(receipt) {
+        return !!appControlWindow && appControlWindow.confirmSystemContributorTerm(receipt);
+    }
+
+    function cancelSystemContributorTerm(receipt) {
+        return !!appControlWindow && appControlWindow.cancelSystemContributorTerm(receipt);
     }
 }

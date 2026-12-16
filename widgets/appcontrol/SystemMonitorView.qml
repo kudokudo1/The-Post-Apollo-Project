@@ -24,15 +24,57 @@ required property var controller
             onPsuDemandActiveChanged: settlePsuDemand()
             onPsuDemandTokenChanged: settlePsuDemand()
             Component.onCompleted: settlePsuDemand()
-            Component.onDestruction: if (heldPsuToken && psuTelemetry) psuTelemetry.releasePsuDemand(heldPsuToken)
+            Component.onDestruction: {
+                closeContributorReview();
+                if (heldPsuToken && psuTelemetry) psuTelemetry.releasePsuDemand(heldPsuToken);
+            }
 
             width: parent.width
             spacing: pinnedInstrument ? 5 : 12
             // CPU++ owns a finite viewport; legacy hosts retain full-height flow.
             property bool pinnedInstrument: false
             readonly property string contributorSourceId: String(safeComponent.id || "")
-            onContributorSourceIdChanged: resetContributorScroll()
-            onVisibleChanged: if (!visible) resetContributorScroll()
+            onContributorSourceIdChanged: {
+                resetContributorScroll();
+                closeContributorReview();
+            }
+            onVisibleChanged: if (!visible) {
+                resetContributorScroll();
+                closeContributorReview();
+            }
+            onPsuActiveChanged: if (!psuActive) closeContributorReview()
+            property var contributorTermReceipt: null
+            property string contributorTermFeedback: ""
+            readonly property var contributorTermGate: controller.systemContributorTermGate
+            readonly property bool contributorTermPending: !!contributorTermReceipt
+                && !!contributorTermGate && contributorTermGate.pending === contributorTermReceipt
+            function closeContributorReview() {
+                if (contributorTermPending)
+                    controller.cancelSystemContributorTerm(contributorTermReceipt);
+                contributorTermReceipt = null;
+                contributorTermFeedback = "";
+            }
+            function beginContributorReview(entry) {
+                if (!psuActive || !visible || contributorTermReceipt) return;
+                const result = controller.beginSystemContributorTermReview(entry);
+                contributorTermReceipt = result.receipt;
+                contributorTermFeedback = result.message;
+            }
+            Connections {
+                target: systemMonitorBody.contributorTermGate
+                function onPendingChanged() {
+                    if (!systemMonitorBody.contributorTermReceipt || systemMonitorBody.contributorTermPending)
+                        return;
+                    // The gate writes its final status after clearing pending.
+                    const receipt = systemMonitorBody.contributorTermReceipt;
+                    Qt.callLater(function() {
+                        if (systemMonitorBody.contributorTermReceipt !== receipt
+                                || systemMonitorBody.contributorTermPending) return;
+                        systemMonitorBody.contributorTermFeedback = systemMonitorBody.contributorTermGate.feedback;
+                        systemMonitorBody.contributorTermReceipt = null;
+                    });
+                }
+            }
             function resetContributorScroll() { if (contributorScroll) contributorScroll.positionViewAtBeginning(); }
 
             visible:
@@ -787,6 +829,51 @@ required property var controller
                     }
                 }
 
+                Column {
+                    width: parent.width
+                    visible: systemMonitorBody.categoryName !== "PSU"
+                        && (systemMonitorBody.contributorTermPending || feedback.text.length > 0)
+                    spacing: 4
+
+                    GohuText {
+                        id: feedback
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Colors.yellow
+                        font.pixelSize: 10
+                        text: systemMonitorBody.contributorTermPending
+                            ? "TERM // " + systemMonitorBody.contributorTermReceipt.name
+                                + " / PID " + systemMonitorBody.contributorTermReceipt.pid
+                                + "\n" + (systemMonitorBody.contributorTermFeedback === "TERM NOT SENT // CANCEL OR RETRY"
+                                    ? systemMonitorBody.contributorTermFeedback : systemMonitorBody.contributorTermGate.feedback)
+                            : systemMonitorBody.contributorTermFeedback
+                    }
+                    Row {
+                        visible: systemMonitorBody.contributorTermPending
+                            && !systemMonitorBody.contributorTermGate.busy
+                        spacing: 6
+                        ActionButton {
+                            objectName: "systemContributorTermCancel"
+                            width: 84
+                            height: 26
+                            label: "CANCEL"
+                            onTriggered: controller.cancelSystemContributorTerm(systemMonitorBody.contributorTermReceipt)
+                        }
+                        ActionButton {
+                            objectName: "systemContributorTermConfirm"
+                            width: 120
+                            height: 26
+                            label: "CONFIRM TERM"
+                            onTriggered: {
+                                if (!controller.confirmSystemContributorTerm(systemMonitorBody.contributorTermReceipt)
+                                        && systemMonitorBody.contributorTermPending)
+                                    systemMonitorBody.contributorTermFeedback = "TERM NOT SENT // CANCEL OR RETRY";
+                            }
+                        }
+                    }
+                }
+
                 Item {
                     width: systemMonitorBody.pinnedInstrument ? parent.width : systemContributorHeader.implicitWidth + 32
                     height: systemContributorHeader.implicitHeight + (systemMonitorBody.pinnedInstrument ? 8 : 16)
@@ -934,7 +1021,12 @@ required property var controller
 
                                         property bool canKill:
                                             !!contributorRow.modelData.killable
-                                            && Number(contributorRow.modelData.pid || 0) > 1
+                                            && Number.isSafeInteger(contributorRow.modelData.pid)
+                                            && contributorRow.modelData.pid > 1
+                                            && Number.isSafeInteger(contributorRow.modelData.startTicks)
+                                            && contributorRow.modelData.startTicks > 0
+                                            && !!contributorRow.modelData.comm
+                                            && !systemMonitorBody.contributorTermReceipt
 
                                         color:
                                             contributorKillMouse.pressed
@@ -954,7 +1046,7 @@ required property var controller
                                         GohuText {
                                             anchors.centerIn: parent
 
-                                            text: "TERM"
+                                            text: contributorRow.modelData.startTicks > 0 ? "TERM" : "NO ID"
                                             font.pixelSize: 9
                                             color:
                                                 contributorKillMouse.pressed
@@ -992,7 +1084,7 @@ required property var controller
                                             hoverEnabled: true
 
                                             onClicked: {
-                                                controller.terminateSystemContributor(
+                                                systemMonitorBody.beginContributorReview(
                                                     contributorRow.modelData
                                                 );
                                             }

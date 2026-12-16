@@ -8,9 +8,9 @@ assert.match(view, /property bool pinnedInstrument: false/);
 assert.match(view, /id: fixedInstrument[\s\S]*?UTILIZATION[\s\S]*?SYSTEM STATE[\s\S]*?SYSTEM CONTROL[\s\S]*?PROCESS \/ APP CONTRIBUTORS[\s\S]*?id: contributorScroll/);
 assert.match(view, /height: systemMonitorBody.pinnedInstrument\s*\? Math.max\(0, systemMonitorBody.height - fixedInstrument.height - systemMonitorBody.spacing\)/);
 assert.match(view, /interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
-assert.match(view, /onContributorSourceIdChanged: resetContributorScroll\(\)/);
+assert.match(view, /onContributorSourceIdChanged: \{\s*resetContributorScroll\(\);\s*closeContributorReview\(\);/);
 assert.match(view, /controller.runSystemComponentAction\(\s*systemMonitorBody.currentComponent,\s*modelData.action/);
-assert.match(view, /controller.terminateSystemContributor\(\s*contributorRow.modelData/);
+assert.match(view, /systemMonitorBody.beginContributorReview\(\s*contributorRow.modelData/);
 assert.doesNotMatch(view, /\b(?:Process|Timer|execDetached|pkexec|sudo)\b\s*\{/);
 assert.equal((cpu.match(/SystemMonitorView\s*\{/g)||[]).length,1);
 assert.match(cpu, /SystemMonitorView\s*\{\s*id: systemMonitorBody\s*pinnedInstrument: true[\s\S]*?anchors.top: selectedMonitorIdentity.bottom/);
@@ -23,3 +23,55 @@ assert.match(view, /compactMemoryReading: pinnedInstrument && categoryName === "
 assert.match(view, /id: combinedMemory[\s\S]*?id: availableMemory[\s\S]*?safeComponent.detail[\s\S]*?id: memoryDivider[\s\S]*?text: " \/\/ "[\s\S]*?id: usedMemory[\s\S]*?safeComponent.secondary/);
 assert.equal((view.match(/visible: !systemMonitorBody.compactMemoryReading/g)||[]).length,2);
 console.log("CPU++ fixed system instruments / contributor scroll source PASS");
+
+const owner = read("widgets/AppControlW.qml");
+const adapter = read("widgets/cpuplus/CpuPlusMonitorHost.qml");
+const term = owner.split("function beginSystemContributorTermReview(entry)")[1].split("\n    Timer {")[0];
+assert.match(term, /gate\.prepare\(entry.pid, entry.startTicks, entry.comm, "end", 0\)/);
+assert.match(term, /gate.pending === receipt && gate.confirm\(\)/);
+assert.match(term, /gate.pending === receipt && gate.cancel\(\)/);
+assert.doesNotMatch(term, /execDetached|sendSignal|identitySignalCommand/);
+assert.match(adapter, /appControlWindow.beginSystemContributorTermReview\(entry\)/);
+assert.match(adapter, /appControlWindow.confirmSystemContributorTerm\(receipt\)/);
+assert.match(view, /onPsuActiveChanged: if \(!psuActive\) closeContributorReview\(\)/);
+assert.match(view, /objectName: "systemContributorTermConfirm"[\s\S]*?onTriggered:[\s\S]*?controller.confirmSystemContributorTerm/);
+
+// Execute the production AppControl entrypoints twice against one test gate;
+ // these represent AppControl and the CPU++ adapter's shared owner.
+const gate = {
+    pending: null, feedback: "", calls: 0,
+    exactRow(pid, birth, comm) { return pid === 42 && birth === 123 && comm === "fixture"; },
+    prepare(pid, birth, comm, kind) {
+        assert.equal(kind, "end");
+        if (this.pending || !this.exactRow(pid, birth, comm)) {
+            this.feedback = "REFUSED";
+            return false;
+        }
+        this.pending = Object.freeze({pid, startTicks: birth, name: comm});
+        return true;
+    },
+    confirm() { this.calls++; this.pending = null; return true; },
+    cancel() { this.pending = null; return true; }
+};
+const actual = "function beginSystemContributorTermReview(entry)" + term;
+const invoke = new Function("systemContributorTermGate", "KillBackend",
+    actual + "\nreturn {beginSystemContributorTermReview, confirmSystemContributorTerm, cancelSystemContributorTerm};");
+const refreshOnly = {KillStore:{refreshSnapshot(){}}};
+const ac = invoke(gate, refreshOnly);
+const cpuOwner = invoke(gate, refreshOnly);
+const selected = {pid:42, startTicks:123, comm:"fixture", killable:true};
+assert.equal(ac.beginSystemContributorTermReview({...selected,startTicks:122}).receipt, null);
+assert.equal(ac.beginSystemContributorTermReview({...selected,comm:"other"}).receipt, null);
+assert.equal(ac.beginSystemContributorTermReview({...selected,startTicks:0}).receipt, null);
+const receipt = ac.beginSystemContributorTermReview(selected).receipt;
+assert.ok(receipt);
+assert.equal(cpuOwner.beginSystemContributorTermReview(selected).receipt, null);
+assert.equal(cpuOwner.cancelSystemContributorTerm({...receipt}), false);
+assert.equal(cpuOwner.confirmSystemContributorTerm({...receipt}), false);
+assert.equal(gate.calls, 0);
+assert.equal(ac.cancelSystemContributorTerm(receipt), true);
+assert.equal(ac.confirmSystemContributorTerm(receipt), false);
+const next = cpuOwner.beginSystemContributorTermReview(selected).receipt;
+assert.equal(cpuOwner.confirmSystemContributorTerm(next), true);
+assert.equal(cpuOwner.confirmSystemContributorTerm(next), false);
+assert.equal(gate.calls, 1);

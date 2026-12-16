@@ -33,7 +33,33 @@ ShellRoot {
         function systemComponentWarning(entry) { return "TEST ONLY"; }
         function runSystemComponentAction(entry, action) { calls++; }
         function contributorRows(entry) { return rows; }
-        function terminateSystemContributor(entry) { calls++; }
+        property var systemContributorTermGate: fakeGate
+        function beginSystemContributorTermReview(entry) {
+            if (fakeGate.pending || entry.startTicks !== 42 || entry.comm !== "fixture process")
+                return {receipt: null, message: "STALE // NO ACTION"};
+            fakeGate.pending = {pid:entry.pid, startTicks:entry.startTicks, name:entry.comm};
+            fakeGate.feedback = "REVIEW ONLY";
+            return {receipt: fakeGate.pending, message: fakeGate.feedback};
+        }
+        function confirmSystemContributorTerm(receipt) {
+            if (fakeGate.pending !== receipt || !receipt) return false;
+            calls++;
+            fakeGate.pending = null;
+            fakeGate.feedback = "FIXTURE DISPATCH";
+            return true;
+        }
+        function cancelSystemContributorTerm(receipt) {
+            if (fakeGate.pending !== receipt || !receipt) return false;
+            fakeGate.pending = null;
+            fakeGate.feedback = "CANCELLED";
+            return true;
+        }
+    }
+    QtObject {
+        id: fakeGate
+        property var pending: null
+        property bool busy: false
+        property string feedback: ""
     }
     Window {
         id: win
@@ -47,6 +73,7 @@ ShellRoot {
             sourceComponent: SystemMonitorView {
                 pinnedInstrument: true
                 psuTelemetry: null
+                psuActive: true
                 controller: fakeController
             }
         }
@@ -127,6 +154,24 @@ ShellRoot {
             if (!smoke.check(!smoke.find(view, "systemMonitorCombinedMemory").visible, "legacy memory layout changed")) return;
             if (!smoke.check(!scroll.interactive && Math.abs(scroll.height-scroll.contentHeight)<1,
                 "legacy full-height flow")) return;
+            if (smoke.phase === 4) {
+                view.beginContributorReview({pid:2000, startTicks:41, comm:"fixture process"});
+                if (!smoke.check(!fakeGate.pending && fakeController.calls === 0, "stale identity passed")) return;
+                view.beginContributorReview({pid:2000, startTicks:42, comm:"fixture process"});
+                if (!smoke.check(fakeGate.pending && fakeController.calls === 0, "click dispatched before confirm")) return;
+                view.psuActive = false;
+                if (!smoke.check(!fakeGate.pending && fakeController.calls === 0, "close did not cancel")) return;
+                view.psuActive = true;
+                view.beginContributorReview({pid:2000, startTicks:42, comm:"fixture process"});
+                const confirm = smoke.find(view, "systemContributorTermConfirm");
+                if (!smoke.check(confirm && confirm.visible, "confirm button missing")) return;
+                confirm.triggered();
+                confirm.triggered();
+                if (!smoke.check(!fakeGate.pending && fakeController.calls === 1, "confirm not exactly once")) return;
+                smoke.phase++;
+                return;
+            }
+            if (!smoke.check(view.contributorTermFeedback === "FIXTURE DISPATCH", "result not visible")) return;
             console.log("SYSTEM_PIN_NATIVE_PASS");
             smoke.done = true;
             Qt.quit();

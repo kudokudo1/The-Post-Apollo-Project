@@ -11,6 +11,7 @@ Item {
     property var topologyService: null
     property string repoRoot: ""
     property bool operatorActive: false
+    property bool retireInactivePages: false
     property string titleText: "REPOSITORY BRANCH MAP"
     property string selectedSha: ""
     signal commitSelected(string sha)
@@ -130,7 +131,8 @@ Item {
         if (!operatorActive) searchEpoch++;
         if (operatorActive) {
             custodyLost=false;
-            if (!pendingResult && !busy && !buildQueued) lookupQueued = true;
+            if (!pendingResult && !busy && !buildQueued && (!retireInactivePages || !fullVisible))
+                lookupQueued = true;
             schedule();
         }
     }
@@ -144,7 +146,7 @@ Item {
             if (!service || service.repoPath!==root.repoRoot || service.repoRoot!==root.repoRoot
                     || !Policy.sha(String(service.headFull))) return;
             const head=String(service.headFull);
-            if (root.observedHead && root.observedHead!==head && root.operatorActive && !root.custodyLost) {
+            if (root.observedHead && root.observedHead!==head && (root.operatorActive || root.retireInactivePages) && !root.custodyLost) {
                 root.lookupQueued=true;
                 root.schedule();
             }
@@ -507,6 +509,7 @@ Item {
         recentRepo: root.repoRoot
         titleText: root.titleText
         requestsEnabled: root.operatorActive && root.fullVisible
+        retireInactivePages: root.retireInactivePages
         custodyBase: root.custodyBase
         custodyLease: root.custodyV2 ? root.activeLease : null
         onCustodyFault: function(g) { Qt.callLater(()=>{ if (root.custodyV2 && root.activeLease && root.sameCustody(root.activeLease.generation,g)) root.invalidateCustodyV2(); }); }

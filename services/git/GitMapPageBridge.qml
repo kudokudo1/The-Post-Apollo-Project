@@ -16,7 +16,23 @@ Scope {
     signal custodyFault(var g)
     function sameCustody(a,b) { return a && b && a.directory===b.directory && a.repoId===b.repoId && a.key===b.key && a.manifest.snapshot===b.manifest.snapshot && a.device===b.device && a.inode===b.inode; }
     property bool requestsEnabled: true
-    onRequestsEnabledChanged: if (requestsEnabled) schedule()
+    property bool retireInactivePages: false
+    onRequestsEnabledChanged: {
+        if (requestsEnabled) schedule();
+        else if (retireInactivePages) Qt.callLater(trimInactivePages);
+    }
+    onReaderBusyChanged: if (retireInactivePages && !readerBusy && !requestsEnabled)
+        Qt.callLater(trimInactivePages)
+
+    function trimInactivePages() {
+        if (!retireInactivePages || requestsEnabled || readerBusy)
+            return false;
+        const next = Policy.retirePages(state);
+        if (next === state)
+            return false;
+        state = next;
+        return true;
+    }
     property string directory: ""
     property var activeRequest: null
     property string activeDirectory: ""
@@ -102,7 +118,10 @@ Scope {
                 } else try { accepted = Policy.accept(state,request,JSON.parse(output)); }
                 catch (error) {}
             }
-            state = accepted || Policy.fail(state,request);
+            const result = accepted || Policy.fail(state,request);
+            // A reader that settled after hide must not publish decoded side
+            // pages again, even briefly. Reopen requests from the held index.
+            state = retireInactivePages && !requestsEnabled ? Policy.retirePages(result) : result;
             if (!accepted && requestCustody && sameCustody(requestCustody,custodyGeneration)) { custodyRefused=true; custodyFault(requestCustody); }
         }
         output = "";

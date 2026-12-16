@@ -5769,6 +5769,7 @@ PanelWindow {
                                 repoRoot: controlMapLoader.topologyBackend.repoIsLocal
                                     ? controlMapLoader.topologyBackend.repoPath : ""
                                 operatorActive: controlMapLoader.requested
+                                retireInactivePages: true
 
                                 topologyService: controlMapLoader.topologyBackend
                                 titleText: "REPOSITORY BRANCH MAP"

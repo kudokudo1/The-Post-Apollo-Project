@@ -20,11 +20,11 @@ function createPresentation(feed, priorRows, development=false) {
     }
     let observed = null, epoch = null, scope = "", used = false;
     let prompt = "", text = "", sequence = 0, status = "IDLE";
-    let localOutcome = "UNKNOWN_HOLD";
+    let localOutcome = "UNKNOWN_HOLD", developmentReason = "";
     let admitted = false, terminal = false, baseline = "", stopFrozen = false;
     const ranks = {PREPARED:1, LOCAL_RESERVED:2, GENERATING:3,
         STOP_REQUESTED:4, LOCAL_COMMITTED:5, UNKNOWN_HOLD:5,
-        DEVELOPMENT_GENERATING:3, DEVELOPMENT_COMPLETE:5};
+        DEVELOPMENT_GENERATING:3, DEVELOPMENT_COMPLETE:5, DEVELOPMENT_FAILED:5};
     const keys = ["sequence","status","text","local_outcome","provisional","native_admitted"];
     function validEpoch(v) { return Number.isSafeInteger(v) && v > 0; }
     function bounded(s, max, allowEmpty) {
@@ -91,7 +91,7 @@ function createPresentation(feed, priorRows, development=false) {
     }
     function validSnapshot(s) {
         if (!s || typeof s !== "object" || Array.isArray(s)
-                || Object.keys(s).length !== keys.length
+                || Object.keys(s).length !== keys.length + (development === true && s.status === "DEVELOPMENT_FAILED" ? 1 : 0)
                 || !keys.every(k=>Object.prototype.hasOwnProperty.call(s,k))
                 || !Number.isSafeInteger(s.sequence) || s.sequence <= sequence
                 || typeof s.status !== "string"
@@ -103,6 +103,9 @@ function createPresentation(feed, priorRows, development=false) {
             return false;
         if (development === true) {
             if (s.native_admitted) return false;
+            if (s.status === "DEVELOPMENT_FAILED")
+                return s.local_outcome === "UNKNOWN_HOLD" && !s.provisional && !s.text
+                    && Object.prototype.hasOwnProperty.call(s,"reason") && ["OLLAMA_TIMEOUT","OLLAMA_UNAVAILABLE","OLLAMA_HTTP_ERROR","OLLAMA_CANCELLED","OLLAMA_STREAM_DEADLINE","OLLAMA_EMPTY_RESPONSE","OLLAMA_STREAM_CONTENT_TYPE","OLLAMA_STREAM_SCHEMA","OLLAMA_STREAM_ERROR","OLLAMA_RESPONSE_MODEL_MISMATCH","OLLAMA_RESPONSE_OUTPUT_LIMIT","OLLAMA_RESPONSE_CONTEXT_LIMIT","OLLAMA_TOOLS_UNAUTHORIZED","OLLAMA_STREAM_TOO_LARGE","OLLAMA_STREAM_LINE_LIMIT","OLLAMA_OUTPUT_TOO_LARGE","OLLAMA_STREAM_AFTER_DONE","OLLAMA_STREAM_TRUNCATED","INVALID_STREAM_JSON","OLLAMA_CONNECTION_LOST","OLLAMA_CONNECTION_CHANGED","REQUEST_BINDING_MISMATCH","DEVELOPMENT_RESPONSE_LIMIT","DEVELOPMENT_INCOMPLETE","DEVELOPMENT_TRANSPORT_FAILURE"].includes(s.reason);
             if (s.status === "DEVELOPMENT_COMPLETE")
                 return s.local_outcome === "DEVELOPMENT_EPHEMERAL" && !s.provisional
                     && !!s.text && s.text.indexOf(text) === 0;
@@ -112,7 +115,7 @@ function createPresentation(feed, priorRows, development=false) {
             return s.status === "UNKNOWN_HOLD" && s.local_outcome === "UNKNOWN_HOLD"
                 && !s.text && !s.provisional;
         }
-        if (s.status === "DEVELOPMENT_GENERATING" || s.status === "DEVELOPMENT_COMPLETE")
+        if (s.status === "DEVELOPMENT_GENERATING" || s.status === "DEVELOPMENT_COMPLETE" || s.status === "DEVELOPMENT_FAILED")
             return false;
         if (s.status === "UNKNOWN_HOLD")
             return s.text === "" && !s.provisional
@@ -148,6 +151,11 @@ function createPresentation(feed, priorRows, development=false) {
         if (stopFrozen && s && ["PREPARED","LOCAL_RESERVED","GENERATING","DEVELOPMENT_GENERATING"].indexOf(s.status)>=0)
             return false;
         if (!validSnapshot(s)) return hold();
+        if (s.status === "DEVELOPMENT_FAILED") {
+            hold();
+            sequence=s.sequence; status=s.status; developmentReason=s.reason;
+            return true;
+        }
         if (s.status === "UNKNOWN_HOLD") {
             hold();
             sequence = s.sequence; admitted = s.native_admitted;
@@ -190,6 +198,7 @@ function createPresentation(feed, priorRows, development=false) {
         case "LOCAL_COMMITTED": return "RESPONSE COMPLETE // LOCAL";
         case "DEVELOPMENT_GENERATING": return "DEV CHAT // GENERATING";
         case "DEVELOPMENT_COMPLETE": return "DEV CHAT // COMPLETE (NOT SAVED)";
+        case "DEVELOPMENT_FAILED": return "DEV CHAT // " + developmentReason;
         case "WITHDRAWN": return "VIEW WITHDRAWN";
         case "UNKNOWN_HOLD":
             if (localOutcome === "ABORTED_LOCAL")

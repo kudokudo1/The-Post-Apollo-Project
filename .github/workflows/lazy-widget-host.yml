@@ -49,6 +49,37 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui python3 git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg python3 git
       - uses: actions/checkout@v4
       - run: python3 -B -I tests/components/test_lazy_widget_host.py
+      - name: Instantiate complete GitW without opening it
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-gitw-load.qml"
+          trap 'rm -f "$fixture"; rm -rf "$work"' EXIT
+          mkdir -p "$work/home" "$work/runtime" "$work/bin"
+          chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
+          chmod +x "$work/bin/git"
+          cat > "$fixture" <<'QML'
+          import QtQuick
+          import Quickshell
+          import "widgets"
+          ShellRoot {
+              GitW { id: tested; menuOpen: false }
+              Timer {
+                  interval: 250
+                  running: true
+                  onTriggered: {
+                      if (!tested.menuOpen && !tested.controlMapShown)
+                          console.info("GITW_FULL_LOAD_PASS");
+                      Qt.quit();
+                  }
+              }
+          }
+          QML
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software WAYLAND_DISPLAY= DISPLAY= \
+            timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q 'INFO qml: GITW_FULL_LOAD_PASS' "$work/log"

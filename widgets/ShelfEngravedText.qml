@@ -12,6 +12,10 @@ Item {
     property int pixelSize: 10
     property int alignment: Text.AlignLeft
     readonly property bool whiteInk: Qt.colorEqual(ink, Colors.white)
+    // Reserve room for the standard halo at a left-aligned title slot edge.
+    // Centered hardware keys already have side clearance.
+    readonly property real haloInset: alignment === Text.AlignLeft
+        ? Math.min(VisualLanguage.textHashRadius, Math.floor(width / 14)) : 0
     readonly property color glowInk: whiteInk ? Colors.cyan : ink
 
     implicitWidth: face.implicitWidth
@@ -20,6 +24,8 @@ Item {
 
     GohuText {
         anchors.fill: parent
+        anchors.leftMargin: engraving.haloInset
+        anchors.rightMargin: engraving.haloInset
         anchors.topMargin: 1
         text: engraving.text
         textFormat: Text.PlainText
@@ -32,6 +38,8 @@ Item {
     }
     GohuText {
         anchors.fill: parent
+        anchors.leftMargin: engraving.haloInset
+        anchors.rightMargin: engraving.haloInset
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.recess
@@ -56,6 +64,8 @@ Item {
         id: face
         z: 2
         anchors.fill: parent
+        anchors.leftMargin: engraving.haloInset
+        anchors.rightMargin: engraving.haloInset
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.ink

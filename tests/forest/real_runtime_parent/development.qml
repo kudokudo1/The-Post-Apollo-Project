@@ -36,7 +36,7 @@ ShellRoot {
                 ||!root.owner.client.read(root.sub,root.lease).canSubmit){
                 root.fail("observe");return;
             }
-            root.owner.client.submit(root.lease,e===1?"Reply with READY.":"What did you just say?",0);
+            root.owner.client.submit(root.lease,"Prompt "+e,0);
             if(root.owner.client.read(root.sub,root.lease).state.status!=="SUBMITTING")root.fail("send");
         }
         onSubmissionFinished: function(e,r) {
@@ -53,13 +53,14 @@ ShellRoot {
             const result=root.owner.client.read(root.sub,root.lease);
             if(s.status==="DEVELOPMENT_FAILED"){root.fail(s.reason);return;}
             if(s.status==="DEVELOPMENT_COMPLETE"){
-                if(result.rows.length!==(e===1?2:4)||result.rows[0].body!=="Reply with READY."
-                    ||result.rows[1].body!=="READY"||result.state.status!=="DEVELOPMENT_COMPLETE"
+                if(result.rows.length!==2*e||result.state.status!=="DEVELOPMENT_COMPLETE"
                     ||result.canSubmit||result.canStop){root.fail("display");return;}
-                if(e===2){
-                    if(result.rows[2].body!=="What did you just say?"||result.rows[3].body!=="I said READY."){root.fail("follow-up display");return;}
-                    root.complete=true;
+                for(let turn=1;turn<=e;turn++){
+                    if(result.rows[2*turn-2].body!=="Prompt "+turn||result.rows[2*turn-1].body!=="Answer "+turn){
+                        root.fail("history display");return;
+                    }
                 }
+                root.complete=e===4;
             }
         }
         onFault: root.fail("runtime fault")

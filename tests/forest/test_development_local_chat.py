@@ -102,6 +102,28 @@ class DevelopmentChatTests(unittest.TestCase):
         self.assertEqual(len(FakeOllama.observed), 1)
         self.assertFalse(self.command("OBSERVE", epoch=3))
 
+    def test_utf8_history_limit_preserves_existing_exchange_without_another_post(self):
+        prompt, reply = "é" * 2048, "界" * 1365
+        FakeOllama.lines = [packet(reply, done=True)]
+        self.assertEqual(self.command("HELLO")["admission"], "DEVELOPMENT_LOCAL")
+        for turn in (1, 2):
+            self.assertTrue(self.command("OBSERVE", epoch=turn))
+            self.assertEqual(self.command("SUBMIT_BEGIN", epoch=turn,
+                                          model="Cherry:Tree", prompt=prompt), "PENDING")
+            self.worker.pending.result(timeout=5)
+            token = self.command("SUBMIT_POLL")["correlation"]
+            self.assertTrue(self.command("ATTACH", correlation=token))
+            for _ in range(3):
+                snapshot = self.step(token)
+            self.assertEqual(snapshot["status"], "DEVELOPMENT_COMPLETE")
+            self.assertEqual(snapshot["text"], reply)
+        self.assertFalse(self.command("OBSERVE", epoch=3))
+        self.assertEqual(len(FakeOllama.observed), 2)
+        self.assertEqual(FakeOllama.observed[-1][2]["messages"], [
+            {"role": "user", "content": prompt}, {"role": "assistant", "content": reply},
+            {"role": "user", "content": prompt}])
+        self.assertEqual(self.command("CLOSE"), "DEVELOPMENT_EPHEMERAL")
+
     def test_provider_failure_is_reported_without_raw_body(self):
         FakeOllama.lines = [packet("", done=True)]
         c=self.begin()

@@ -146,8 +146,15 @@ require_regex(
 require_regex(
     GITW,
     r"GitChangesView {.*"
-    r"conflictEditorService: conflictEditorService",
+    r"conflictEditorService: gitChangesViewLoader\.conflictBackend",
     "GitW must pass the conflict editor into CHANGES",
 )
 
 print("Git rich three-way conflict editor UI contracts: PASS")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var conflictBackend: conflictEditorService" in gitw_source
+
+check_loader_backend_owner()

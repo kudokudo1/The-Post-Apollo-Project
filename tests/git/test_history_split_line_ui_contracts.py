@@ -125,8 +125,15 @@ require_regex(
 require_regex(
     GITW,
     r"GitHistoryView \{.*"
-    r"historySplitLineService: historySplitLineService",
+    r"historySplitLineService: gitHistoryViewLoader\.historySplitLineServiceBackend",
     "GitW must pass line Split into HISTORY",
 )
 
 print("Git HISTORY line Split UI contracts: PASS")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var historySplitLineServiceBackend: historySplitLineService" in gitw_source
+
+check_loader_backend_owner()

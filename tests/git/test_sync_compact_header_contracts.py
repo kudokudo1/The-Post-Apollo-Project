@@ -15,7 +15,7 @@ header = view.split("id: syncTimingHeader", 1)[1].split(
 # No duplicate end-to-end row remains in the scrollable Git output.
 assert 'actionOutput += "\\nSYNC TIMELINE' not in service
 # Normal/Details now owns presentation while preserving raw Details output.
-assert 'text: gitOutputPanel.showDetails' in view
+assert re.search(r'id: localOutputText\s+[^{}]*?text: !root\.controlPageDemand \? ""\s*:\s*gitOutputPanel\.showDetails\s*\? gitService\.actionOutput', view)
 assert '? gitService.actionOutput' in view
 assert 'gitOutputPanel.normalGitOutput(' in view
 assert 'journalProfileLine(' in service

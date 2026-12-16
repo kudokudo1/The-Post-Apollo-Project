@@ -227,11 +227,21 @@ require_regex(
 require_regex(
     GITW,
     r"GitHistoryView \{.*"
-    r"historyFoldService: historyFoldService.*"
-    r"historySplitService: historySplitService.*"
-    r"historySplitPatchService: historySplitPatchService.*"
-    r"historyAbsorbService: historyAbsorbService",
+    r"historyFoldService: gitHistoryViewLoader\.historyFoldServiceBackend.*"
+    r"historySplitService: gitHistoryViewLoader\.historySplitServiceBackend.*"
+    r"historySplitPatchService: gitHistoryViewLoader\.historySplitPatchServiceBackend.*"
+    r"historyAbsorbService: gitHistoryViewLoader\.historyAbsorbServiceBackend",
     "GitW must pass Fold + Split + Absorb into HISTORY",
 )
 
 print("Git HISTORY Surgery Fold + Split + Absorb UI contracts: PASS")
+
+
+def check_loader_backend_owner():
+    gitw_source = (Path(__file__).resolve().parents[2] / "widgets/GitW.qml").read_text(encoding="utf-8")
+    assert "readonly property var historyFoldServiceBackend: historyFoldService" in gitw_source
+    assert "readonly property var historySplitServiceBackend: historySplitService" in gitw_source
+    assert "readonly property var historySplitPatchServiceBackend: historySplitPatchService" in gitw_source
+    assert "readonly property var historyAbsorbServiceBackend: historyAbsorbService" in gitw_source
+
+check_loader_backend_owner()

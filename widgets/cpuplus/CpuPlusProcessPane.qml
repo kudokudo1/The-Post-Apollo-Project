@@ -3,6 +3,8 @@ import qs.services.diagnostics
 import "../../services/diagnostics/CpuPlusDiagnosticsPolicy.js" as Policy
 import "../../components"
 import "CpuPlusProcessPresentation.js" as Census
+import "../../components/MemoryProcessLabel.js" as MemoryLabel
+import "../../components/SystemHelpPolicy.js" as SystemHelp
 
 // Demand-loaded view of the existing shared diagnostic owner. No new poller.
 Column {
@@ -147,10 +149,10 @@ Column {
                 spacing: 2
                 GohuText {
                     width: parent.width
-                    text: modelData.name+" // PID "+modelData.pid
+                    text: SystemHelp.slashInk(MemoryLabel.presentation(modelData, false).label)
                     color: Colors.magenta
                     font.pixelSize: 11
-                    textFormat: Text.PlainText
+                    textFormat: Text.StyledText
                     wrapMode: Text.Wrap
                 }
                 GohuText {

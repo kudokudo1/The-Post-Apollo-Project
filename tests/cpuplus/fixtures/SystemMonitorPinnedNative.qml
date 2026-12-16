@@ -25,7 +25,9 @@ ShellRoot {
         property var record: ({id:"memory:test", category:"MEMORY", usage:70, metric:"22 / 32 GiB",
             role:"ACTIVE RAM ALLOCATION", secondary:"22 GiB / 32 GiB", detail:"AVAILABLE 10 GiB",
             contributorNote:"Synthetic contributors", canDisconnect:false, canReconnect:false, canReboot:true})
-        property var rows: Array.from({length:24}, (_,i)=>({name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false}))
+        property var rows: Array.from({length:24}, (_,i)=>i===0
+            ? {name:"brave",comm:"brave",args:"brave --type=renderer --private-value=discarded",pid:1000,valueText:"12 MiB",killable:false}
+            : {name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false})
         function selectedResultIsSystemComponent() { return true; }
         function selectedResult() { return record; }
         function favoriteSourceItem(entry) { return entry; }
@@ -154,6 +156,11 @@ ShellRoot {
                     "combined available-first memory row")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
                     "contributor viewport " + scroll.height + "/" + scroll.contentHeight)) return;
+                const roleLabel = smoke.find(scroll, "systemMonitorContributorLabel");
+                const rolePid = smoke.find(scroll, "systemMonitorContributorRolePid");
+                if (!smoke.check(roleLabel && rolePid && rolePid.visible && rolePid.text === "PID 1000"
+                    && roleLabel.text === 'Brave <font color="#ffffff">//</font> RENDERER',
+                    "role label and collision-safe PID")) return;
                 const delegates = smoke.countNamed(scroll, "systemMonitorContributorRow");
                 if (!smoke.check(delegates > 0 && delegates < fakeController.rows.length,
                     "bounded delegates " + delegates + "/" + fakeController.rows.length)) return;

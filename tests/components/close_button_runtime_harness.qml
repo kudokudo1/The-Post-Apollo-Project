@@ -21,7 +21,7 @@ Window {
     }
 
     readonly property var glyph: button.contentItem.children[0]
-    readonly property var glow: button.contentItem.parent.children[1]
+    readonly property var glow: button.contentItem.parent.children.find(child => child.objectName === "buttonSampledArtworkGlow")
     readonly property bool sourceAligned:
         glow.labelIsLocalSource && glow.sourceAttached
         && Math.abs(glow.x - (button.contentItem.x + glyph.x)) < 0.1

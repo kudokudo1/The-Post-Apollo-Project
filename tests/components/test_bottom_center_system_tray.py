@@ -21,7 +21,39 @@ bottom = shell.split("// ===== BOTTOM-CENTER SYSTEM TRAY", 1)[1].split(
 assert bottom.count("PanelWindow {") == 1
 assert bottom.count("Tray {") == 1
 assert "id: bottomCenterTrayWindow" in bottom
-assert "screen: shellRoot.screen" in bottom
+screen_binding = "screen: shellRoot.bottomDockOutput"
+visibility_gate = "visible: shellRoot.bottomDockOutput !== null && screen === shellRoot.bottomDockOutput"
+assert screen_binding in bottom and visibility_gate in bottom
+for owner in ("shelfDock", "shelfWindow"):
+    block = shell.split("id: " + owner + "\n", 1)[1].split("\n    }", 1)[0]
+    assert screen_binding in block and visibility_gate in block, owner
+assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
+output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("Timer {", 1)[0].strip()
+assert "interval: 1800" in shell.split(output_expression, 1)[1].split("\n    }", 1)[0]
+output_probe = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const secondary = {name:"HDMI-1"};
+const preferred = {name:"DP-5"};
+const state = {preferredShellOutput:null, bottomOutputFallbackReady:false,
+               backingWindowVisible:false, screen:secondary};
+const choice = () => vm.runInNewContext(process.argv[1], state);
+assert.equal(choice(), null, "do not map on an early secondary output");
+state.backingWindowVisible = true;
+assert.equal(choice(), null, "top bar fallback must wait");
+state.preferredShellOutput = preferred;
+assert.equal(choice(), preferred, "preferred output is used immediately");
+state.preferredShellOutput = null;
+state.bottomOutputFallbackReady = true;
+assert.equal(choice(), secondary, "keep the dock available without DP-5");
+state.preferredShellOutput = preferred;
+assert.equal(choice(), preferred, "the explicit preference wins over fallback");
+"""
+output_check = subprocess.run(
+    ["node", "-e", output_probe, output_expression],
+    check=False, capture_output=True, text=True, timeout=12
+)
+assert output_check.returncode == 0, output_check.stdout + "\n" + output_check.stderr
 # Both edges are bound to the whole DP-5 output, not top-bar leftModules.
 for token in ("top: false", "bottom: true", "left: true",
               "right: true", "left: 0", "right: 0", "bottom: 10",
@@ -38,7 +70,6 @@ assert "WlrLayershell.layer: WlrLayer.Top" in bottom
 assert "WlrLayershell.layer: WlrLayer.Overlay" not in bottom
 assert "readonly property bool fullscreenWidgetActive:" in bottom
 assert "visible: !bottomCenterTrayWindow.fullscreenWidgetActive" in bottom
-assert "visible: true" in bottom  # Surface remains mapped while art + input hide
 for owner in (
     "gitHost", "apolloHubWindow", "cpuPlusWindow", "financeWindow",
     "weatherStationWindow", "companyNetworkWindow", "hospitalWindow",
@@ -58,7 +89,6 @@ assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in bottom
 assert "focusable: false" in bottom
 assert 'color: "transparent"' in bottom
 assert "surfaceFormat.opaque: false" in bottom
-assert "visible: true" in bottom
 
 # Execute the actual source boolean in JavaScript against every known
 # internal fullscreen tier; none should leave visible tray artwork or input.

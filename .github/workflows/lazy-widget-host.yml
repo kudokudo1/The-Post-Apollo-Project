@@ -8,6 +8,8 @@ on:
       - "components/qmldir"
       - "widgets/AppControlW.qml"
       - "widgets/GitW.qml"
+      - "services/git/GitMapPageBridge.qml"
+      - "services/git/GitMapViewportPolicy.js"
       - "tests/components/test_lazy_widget_host.py"
       - "tests/components/fixtures/lazy_widget_host/**"
       - ".github/workflows/lazy-widget-host.yml"
@@ -68,6 +70,8 @@ jobs:
           import QtQuick
           import Quickshell
           import "widgets"
+          import "services/git" as GitServices
+          import "services/git/GitMapViewportPolicy.js" as MapPolicy
           import qs.components as Components
           ShellRoot {
               function named(item, name) {
@@ -80,13 +84,47 @@ jobs:
                   return null;
               }
               GitW { id: tested; menuOpen: false }
+              GitServices.GitMapPageBridge {
+                  id: mapReader
+                  requestsEnabled: false
+                  retireInactivePages: true
+              }
+              function verifyColdCache() {
+                  const anchorSha = "1111111111111111111111111111111111111111";
+                  const page = {start:128, rows:[{sha:anchorSha}], frontier:[]};
+                  mapReader.state = {schema:"fixture", snapshot:"fixture-generation", repoId:"fixture-repo",
+                      y:1283, rowHeight:10, viewportHeight:18, total:500,
+                      epoch:3, sequence:8, direction:1, errors:{},
+                      pending:{256:{}}, cache:{0:{rows:[]}, 128:page, 256:{rows:[]}}};
+                  mapReader.activeRequest = {};
+                  if (mapReader.trimInactivePages() || Object.keys(mapReader.state.cache).length !== 3)
+                      return false;
+                  mapReader.activeRequest = null;
+                  if (!mapReader.trimInactivePages())
+                      return false;
+                  const cooled = mapReader.state;
+                  if (cooled.y !== 1283 || cooled.snapshot !== "fixture-generation" ||
+                      cooled.repoId !== "fixture-repo" || cooled.cache[128] !== page ||
+                      Object.keys(cooled.cache).length !== 1 || Object.keys(cooled.pending).length !== 0)
+                      return false;
+                  const anchor = MapPolicy.anchorOf(cooled);
+                  const reopen = MapPolicy.requests(cooled);
+                  if (!anchor || anchor.sha !== anchorSha || anchor.offset !== 3 ||
+                      !reopen.state.pending[0] || !reopen.state.pending[256] || reopen.state.pending[128])
+                      return false;
+                  mapReader.state = Object.assign({}, cooled, {y:0});
+                  if (!mapReader.trimInactivePages() || Object.keys(mapReader.state.cache).length !== 0)
+                      return false;
+                  console.info("GITW_MAP_COLD_CACHE_PASS");
+                  return true;
+              }
               Timer {
                   interval: 250
                   running: true
                   onTriggered: {
                       const arrows = ["gitRepositoryArrowPrevious", "gitRepositoryArrowNext"].map(
                           name => named(tested.contentItem, name));
-                      if (!tested.menuOpen && !tested.controlMapShown && arrows.every(button =>
+                      if (verifyColdCache() && !tested.menuOpen && !tested.controlMapShown && arrows.every(button =>
                           button && button.width === 28 && button.height === 28 &&
                           !button.keyboardNavigable && !button.activeFocusOnTab &&
                           button.hoverFillColor === Components.Colors.black &&
@@ -124,3 +162,4 @@ jobs:
             QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software WAYLAND_DISPLAY="$socket" DISPLAY= \
             timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q 'INFO qml: GITW_FULL_LOAD_PASS' "$work/log"
+          grep -q 'INFO qml: GITW_MAP_COLD_CACHE_PASS' "$work/log"

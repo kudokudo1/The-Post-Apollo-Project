@@ -111,7 +111,7 @@ function createPresentation(feed, priorRows, development=false) {
                     && !!s.text && s.text.indexOf(text) === 0;
             if (s.status === "DEVELOPMENT_GENERATING")
                 return s.local_outcome === "UNKNOWN_HOLD" && s.provisional === !!s.text
-                    && s.text.indexOf(text) === 0;
+                    && (!text || s.text.indexOf(text) === 0);
             return s.status === "UNKNOWN_HOLD" && s.local_outcome === "UNKNOWN_HOLD"
                 && !s.text && !s.provisional;
         }

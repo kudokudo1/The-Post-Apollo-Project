@@ -113,4 +113,13 @@ assert "gitService.discoverRepos();" in git_panel
 assert "function selectRepo(index)" in service
 assert "function refresh()" in service
 
+# Ordinary History navigation must not bypass the existing passive cache.
+history_navigation = git_panel.split("function showGitHistory()", 1)[1].split("function showGitRepository()", 1)[0]
+assert "root.ensureGitSnapshot();" in history_navigation
+assert "gitService.refresh();" not in history_navigation
+assert 'historyService.refresh(historyService.selectedRef || "ALL");' in history_navigation
+branch_navigation = git_panel.split("function openHistoryForBranch(", 1)[1].split("function openHistoryForPath(", 1)[0]
+assert "gitService.refresh();" in branch_navigation
+assert "openBranchScope(branch)" in branch_navigation
+
 print("SYNTAGMA GIT STARTUP TRACE // SOURCE GUARDS PASS; RUNTIME UNTESTED")

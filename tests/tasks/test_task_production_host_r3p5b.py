@@ -239,7 +239,15 @@ class InstalledHost(unittest.TestCase):
             bound=subprocess.run([sys.executable,"-B","-I",str(RELEASE/ENTRY),"--inspect-for",str(data)],
                                  capture_output=True,text=True,timeout=15,**child_args)
             self.assertEqual(bound.returncode,0,bound.stderr)
-            self.assertEqual(json.loads(bound.stdout)["review"],{"confirmed":False,"identity":origin})
+            bound_inspection=json.loads(bound.stdout)
+            self.assertEqual(bound_inspection["review"],{"confirmed":False,"identity":origin})
+            preview=bound_inspection["preview"]
+            self.assertFalse(preview["writable"])
+            task_rows=observe(candidate/"hierarchy-r3c2.db")["result"]["state"]["model"]["tasks"]
+            self.assertEqual(preview["total"],len(task_rows))
+            self.assertEqual(preview["items"],[{"title":t["title"],"done":t["done"]} for t in task_rows])
+            self.assertLessEqual(len(bound.stdout),16384)
+            self.assertFalse(bound_inspection["writeReady"])
             self.assertFalse((candidate/"writer-owner.lock").exists())
             self.assertFalse((candidate/"writer-owner.sqlite").exists())
             p,first=launch(review)

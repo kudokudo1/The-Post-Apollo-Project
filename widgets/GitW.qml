@@ -14,6 +14,16 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    readonly property bool gitLifecycleTraceEnabled:
+        Quickshell.env("POST_APOLLO_GIT_LIFECYCLE_TRACE") === "1"
+    property int gitLifecycleSequence: 0
+    function traceGitLifecycle(page, event, detail) {
+        if (!gitLifecycleTraceEnabled)
+            return;
+        console.info("GITW_LIFECYCLE // seq=" + (++gitLifecycleSequence)
+            + " wallMs=" + Date.now() + " page=" + page + " event=" + event
+            + " " + detail);
+    }
     property bool gitDiagnosticsOpen: false
     // Development-only candidate; default behavior remains unchanged.
     readonly property bool gitOperationsRetirementCandidate:
@@ -2410,6 +2420,8 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
+        if (root.gitLifecycleTraceEnabled)
+            root.traceGitLifecycle("menu", root.menuOpen ? "open-handler-enter" : "close-handler-enter", "");
         if (root.menuOpen && root.keyboardActive)
             gitOpenFocusRetry.restart();
         else if (!root.menuOpen)
@@ -2420,6 +2432,8 @@ PanelWindow {
             if (root.dialFxDemoRunning)
                 root.stopDialFxDemo();
             root.clearGitKeyboardControl();
+            if (root.gitLifecycleTraceEnabled)
+                root.traceGitLifecycle("menu", "close-handler-return", "");
             return;
         }
 
@@ -2448,6 +2462,8 @@ PanelWindow {
 
         Qt.callLater(root.ensureGitKeyboardControl);
         root.restoreGitKeyboardFocus(true);
+        if (root.gitLifecycleTraceEnabled)
+            root.traceGitLifecycle("menu", "open-handler-return", "");
     }
 
     GitService {
@@ -6245,19 +6261,28 @@ PanelWindow {
                             && !root.activeTextEditor
 
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("repository", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("repository", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("repository", "loader-loaded", "");
                             if (!root.gitRepositoryRetirementCandidate || !retainedState)
                                 return;
                             // The snapshot contains browsing state only. Never
                             // apply one repository's state to a different target.
                             item.restoreRetirementState(retainedState);
                             retainedState = null;
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("repository", "restore-return", "");
                         }
                         Timer {
                             interval: 0
@@ -6271,7 +6296,11 @@ PanelWindow {
                                 if (!state)
                                     return;
                                 loader.retainedState = state;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("repository", "retire-enter", "");
                                 loader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("repository", "retire-return", "item=" + !!loader.item);
                             }
                         }
                         sourceComponent: GitRepositoryView {
@@ -6327,17 +6356,26 @@ PanelWindow {
                             root.gitHistoryRetirementCandidate && !root.menuOpen
                             && active && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("history", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("history", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("history", "loader-loaded", "");
                             if (!root.gitHistoryRetirementCandidate || !retainedState)
                                 return;
                             item.restoreRetirementState(retainedState);
                             retainedState = null;
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("history", "restore-return", "");
                         }
                         Timer {
                             interval: 0
@@ -6351,7 +6389,11 @@ PanelWindow {
                                 if (!state)
                                     return;
                                 loader.retainedState = state;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("history", "retire-enter", "");
                                 loader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("history", "retire-return", "item=" + !!loader.item);
                             }
                         }
                         sourceComponent: GitHistoryView {
@@ -6420,8 +6462,13 @@ PanelWindow {
                             && (!root.menuOpen || !root.blameOpen)
                             && !blameBackend.busy && !root.activeTextEditor
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("blame", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("blame", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "history" && root.blameOpen
@@ -6429,10 +6476,14 @@ PanelWindow {
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("blame", "loader-loaded", "");
                             if (!root.gitBlameRetirementCandidate || !retainedState)
                                 return;
                             item.restoreRetirementState(retainedState);
                             retainedState = null;
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("blame", "restore-return", "");
                         }
                         Timer {
                             interval: 0
@@ -6446,7 +6497,11 @@ PanelWindow {
                                 if (!state)
                                     return;
                                 loader.retainedState = state;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("blame", "retire-enter", "");
                                 loader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("blame", "retire-return", "item=" + !!loader.item);
                             }
                         }
                         sourceComponent: GitBlameView {
@@ -6493,8 +6548,13 @@ PanelWindow {
                             root.gitChangesRetirementCandidate && !root.menuOpen
                             && active && servicesIdle && !root.activeTextEditor
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("changes", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("changes", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "changes"
@@ -6502,10 +6562,14 @@ PanelWindow {
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("changes", "loader-loaded", "");
                             if (!root.gitChangesRetirementCandidate || !retainedState)
                                 return;
                             item.restoreRetirementState(retainedState);
                             retainedState = null;
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("changes", "restore-return", "");
                         }
                         Timer {
                             interval: 0
@@ -6519,7 +6583,11 @@ PanelWindow {
                                 if (!state)
                                     return;
                                 loader.retainedState = state;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("changes", "retire-enter", "");
                                 loader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("changes", "retire-return", "item=" + !!loader.item);
                             }
                         }
                         sourceComponent: GitChangesView {
@@ -6563,15 +6631,24 @@ PanelWindow {
                             && active && !operationRecoveryService.busy
 
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("operations", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("operations", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("operations", "loader-loaded", "");
                             if (root.gitOperationsRetirementCandidate)
                                 item.statusText = retainedStatus;
+                            if (root.gitLifecycleTraceEnabled === true && root.gitOperationsRetirementCandidate)
+                                root.traceGitLifecycle("operations", "restore-return", "");
                         }
 
                         // Defer destruction until close handlers have released
@@ -6587,7 +6664,11 @@ PanelWindow {
                                     return;
                                 gitOperationsViewLoader.retainedStatus =
                                     gitOperationsViewLoader.item.statusText;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("operations", "retire-enter", "");
                                 gitOperationsViewLoader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("operations", "retire-return", "item=" + !!gitOperationsViewLoader.item);
                             }
                         }
 
@@ -6641,8 +6722,13 @@ PanelWindow {
                             root.gitBranchesRetirementCandidate && !root.menuOpen
                             && active && item && item.retirementReady && !root.activeTextEditor
                         function ensureLoaded() {
-                            if (!active)
+                            if (!active) {
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("branches", "construct-enter", "");
                                 active = true;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("branches", "construct-return", "item=" + !!item);
+                            }
                             return item;
                         }
                         property bool requested: root.activePage === "git" && root.gitView === "branches"
@@ -6650,10 +6736,14 @@ PanelWindow {
                         onRequestedChanged: if (requested) ensureLoaded()
                         Component.onCompleted: if (requested) ensureLoaded()
                         onLoaded: {
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("branches", "loader-loaded", "");
                             if (!root.gitBranchesRetirementCandidate || !retainedState)
                                 return;
                             item.restoreRetirementState(retainedState);
                             retainedState = null;
+                            if (root.gitLifecycleTraceEnabled === true)
+                                root.traceGitLifecycle("branches", "restore-return", "");
                         }
                         Timer {
                             interval: 0
@@ -6667,7 +6757,11 @@ PanelWindow {
                                 if (!state)
                                     return;
                                 loader.retainedState = state;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("branches", "retire-enter", "");
                                 loader.active = false;
+                                if (root.gitLifecycleTraceEnabled === true)
+                                    root.traceGitLifecycle("branches", "retire-return", "item=" + !!loader.item);
                             }
                         }
                         sourceComponent: GitBranchesView {

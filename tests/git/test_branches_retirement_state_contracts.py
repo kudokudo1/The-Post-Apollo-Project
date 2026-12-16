@@ -11,6 +11,10 @@ assert "onSelectedBranchChanged: {\n        if (root.retirementRestoring)" in so
 assert 'onManagementModeChanged: if (managementMode !== "") retirementManagerVisited = true' in source
 map = (ROOT / "widgets/git/GitMapControlHost.qml").read_text()
 assert "retirementWorkerIdle: !busy && !worker.running && !candidate.readerBusy" in map
+qml_binding_start = source.index("    readonly property bool retirementReady:", start)
+qml_binding_end = source.index("    function captureRetirementState()", qml_binding_start)
+assert qml_binding_start < qml_binding_end < end
+functions = source[start:qml_binding_start] + source[qml_binding_end:end]
 script = r"""
 const assert=require("node:assert/strict");
 const vm=require("node:vm");
@@ -63,6 +67,6 @@ assert.equal(restore({...state,repositoryPath:"/other"}),false);
 assert.equal(restore({...state,version:2}),false);
 console.log("Branches retirement state: draft, stack, map, and identity guards PASS");
 """
-result = subprocess.run(["node","-e",script,source[start:end]],capture_output=True,text=True,timeout=20)
+result = subprocess.run(["node","-e",script,functions],capture_output=True,text=True,timeout=20)
 assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())

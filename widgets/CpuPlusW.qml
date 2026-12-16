@@ -1246,6 +1246,7 @@ PanelWindow {
                     readonly property bool isHovered: hovered
                     readonly property bool isPressed: pressed
                     readonly property color contentColor: primaryColor
+                    labelGlowColor: isSelected || isHovered ? primaryGlowColor : Colors.white
 
                     width:
                         (
@@ -1374,8 +1375,8 @@ PanelWindow {
                             
                         }
 
-                        // AppControl hierarchy: secondary mode name stays dim
-                        // white while the icon takes the primary state color.
+                        // Secondary captions stay quieter than the icon but
+                        // use its semantic ink when hovered, selected or pressed.
                         // Column lays out a semantic caption slot, not its
                         // source-attached glow as an independent child.
                         Item {
@@ -1391,8 +1392,8 @@ PanelWindow {
 
                                 text: modelData.displayName || modelData.name
                                 font.pixelSize: 10
-                                color: modeButton.isPressed
-                                       ? Colors.black : Colors.white
+                                color: modeButton.isPressed || modeButton.isSelected || modeButton.isHovered
+                                       ? modeButton.primaryColor : Colors.white
                                 quietOpacity:
                                     modeButton.isPressed ? 0.42
                                     : modeButton.isHovered || modeButton.isSelected

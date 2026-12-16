@@ -8,6 +8,7 @@ ShellRoot {
     property bool done: false
     property int tick: 0
     property int phase: 0
+    property bool checkedCompactFilters: false
     AutoscrollAnchorOverlay {
         id: autoscrollOverlay
         authorized: false
@@ -31,7 +32,7 @@ ShellRoot {
                 id: devicesPane
                 x: 8
                 y: 10
-                width: 365
+                width: root.checkedCompactFilters ? 365 : 186
                 height: parent.height - 20
                 area: "devices"
             }
@@ -85,6 +86,35 @@ ShellRoot {
             }
             if (SwayScrollSettings.applying || SwayScrollSettings.confirmationRequired) {
                 root.fail("UNAUTHORIZED_APPLY");return;
+            }
+            const footer = root.findNamed(devicesPane, "cpuPlusMouseFilterFooter");
+            const cursor = root.findNamed(devicesPane, "cpuPlusCursorSettingsButton");
+            const middle = root.findNamed(devicesPane, "cpuPlusMiddleClickFilter");
+            const kitty = root.findNamed(devicesPane, "cpuPlusKittyScrollFilter");
+            if (!footer || !cursor || !middle || !kitty || !footer.visible
+                    || cursor.parent !== footer || middle.parent !== footer
+                    || kitty.parent !== footer || footer.y + footer.height !== devicesPane.height
+                    || cursor.x + cursor.width > middle.x || middle.x + middle.width > kitty.x
+                    || kitty.x + kitty.width > footer.width + 0.01
+                    || (root.checkedCompactFilters && devicesPane.width !== 365)) {
+                root.fail("FILTER_FOOTER_LAYOUT"); return;
+            }
+            if (!root.checkedCompactFilters) {
+                if (!cursor.activeFocusOnTab || !middle.activeFocusOnTab || !kitty.activeFocusOnTab
+                        || cursor.width < 50 || middle.width < 50 || kitty.width < 50) {
+                    root.fail("COMPACT_FILTER_ACCESS"); return;
+                }
+                cursor.leftClicked(null);
+                if (!cursor.selected || !devicesPane.cursorControlsOpen) {
+                    root.fail("CURSOR_FILTER_OPEN"); return;
+                }
+                cursor.leftClicked(null);
+                if (cursor.selected || devicesPane.cursorControlsOpen) {
+                    root.fail("CURSOR_FILTER_CLOSE"); return;
+                }
+                root.checkedCompactFilters = true;
+                console.log("MOUSE_FILTER_NATIVE_PASS // COMPACT_PINNED_ROW_AND_CURSOR");
+                return;
             }
             if (root.phase === 3) {
                 if (ScrollModeSettings.busy)
@@ -174,9 +204,11 @@ ShellRoot {
                 }
                 console.log("ZELLIJ_NATIVE_PASS // STAGED_NO_CONFIG_WRITE");
                 root.phase = 3;
-                if (!ZellijScrollSettings.close()
-                        || !KittyScrollSettings.chooseMode(false)
-                        || !ScrollModeSettings.openModePage()) {
+                if (!ZellijScrollSettings.close()) {
+                    root.fail("ZELLIJ_CLOSE_REFUSED"); return;
+                }
+                middle.leftClicked(null);
+                if (KittyScrollSettings.terminalMode || !middle.selected) {
                     root.fail("SCROLL_MODE_ROUTE_REFUSED");return;
                 }
                 return;
@@ -244,7 +276,8 @@ ShellRoot {
             }
             console.log("MOUSE_NATIVE_PASS // THREE_BAYS_STAGED_NO_HOST_MUTATION");
             root.phase = 1;
-            if (!KittyScrollSettings.chooseMode(true)) {
+            kitty.leftClicked(null);
+            if (!kitty.selected || !KittyScrollSettings.terminalMode) {
                 root.fail("KITTY_MODE_UNAVAILABLE"); return;
             }
         }

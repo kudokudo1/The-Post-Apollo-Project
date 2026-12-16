@@ -82,7 +82,7 @@ Rectangle {
             ListView {
                 id: previewList
                 width: body.width
-                height: Math.min(contentHeight, 160)
+                height: Math.min(Math.max(contentHeight, count > 0 ? 24 : 0), 160)
                 visible: count > 0
                 clip: true
                 model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []

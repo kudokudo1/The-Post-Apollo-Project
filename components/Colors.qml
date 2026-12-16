@@ -45,6 +45,7 @@ QtObject {
         case "SIGNALS": return cyan;
         case "PID":
         case "IDENTITY": return purple;
+        case "PSU":
         case "SWAP": return yellow;
         case "GPU":
         case "FAN":

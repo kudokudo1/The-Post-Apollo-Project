@@ -1090,7 +1090,7 @@ PanelWindow {
         ? systemTelemetry.fanRows : []
     readonly property var systemRows:
         systemTelemetry && Array.isArray(systemTelemetry.systemRows)
-        ? systemTelemetry.systemRows : []
+        ? systemTelemetry.systemRows.concat(systemTelemetry.psuSystemRow ? [systemTelemetry.psuSystemRow] : []) : []
     readonly property bool killMonitorLoading:
         systemTelemetry ? !!systemTelemetry.loading : false
     readonly property string killMonitorError:

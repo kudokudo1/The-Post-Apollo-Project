@@ -8,31 +8,13 @@ Column {
     objectName: "psuMonitorPane"
     required property var telemetry
     property bool advanced: false
-    required property string demandToken
-    property bool observe: false
     property bool calibrating: false
-    property bool heldDemand: false
     property string notice: ""
     readonly property bool editingText: !!(anchorsEditor.item && anchorsEditor.item.editingText)
         || !!(identityEditor.item && identityEditor.item.editingText)
     readonly property var reading: telemetry ? telemetry.psuReading || ({}) : ({})
     readonly property int captures: telemetry ? telemetry.psuCalibrationCount || 0 : 0
     spacing: 6
-
-    function syncDemand() {
-        const wanted = observe && visible && !!telemetry;
-        if (wanted === heldDemand || !telemetry)
-            return;
-        heldDemand = wanted;
-        if (wanted)
-            telemetry.acquirePsuDemand(demandToken);
-        else
-            telemetry.releasePsuDemand(demandToken);
-    }
-    Component.onCompleted: syncDemand()
-    Component.onDestruction: if (heldDemand && telemetry) telemetry.releasePsuDemand(root)
-    onVisibleChanged: syncDemand()
-    onObserveChanged: syncDemand()
 
     function watts(value) {
         return typeof value === "number" && Number.isFinite(value)

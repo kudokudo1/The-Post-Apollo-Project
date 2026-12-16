@@ -12,7 +12,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-system-pin-") as tmp:
     config = base / "scene"
     (config / "widgets/appcontrol").mkdir(parents=True)
     shutil.copytree(ROOT / "components", config / "components")
-    shutil.copy2(ROOT / "widgets/appcontrol/SystemMonitorView.qml", config / "widgets/appcontrol")
+    for name in ("SystemMonitorView.qml", "PsuMonitorPane.qml"):
+        shutil.copy2(ROOT / "widgets/appcontrol" / name, config / "widgets/appcontrol")
     shutil.copy2(ROOT / "tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml", config / "smoke.qml")
     env = os.environ.copy()
     for key in ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"):

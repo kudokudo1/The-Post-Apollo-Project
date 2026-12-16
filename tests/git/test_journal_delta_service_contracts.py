@@ -26,9 +26,9 @@ assert 'undoState: String(row.undoState || "NOT_IMPLEMENTED")' in journal
 # files are read-only migration sources and never written.
 assert 'Quickshell.dataDir + "/git-operation-journal.json"' in journal
 assert 'Quickshell.dataDir + "/git-operation-journal-delta.json"' in journal
-assert 'path: root.journalPath' in journal and 'path: root.deltaPath' in journal
-assert journal.count('path: Qt.resolvedUrl("../../git-operation-journal.json")') == 1
-assert journal.count('path: Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
+assert 'path: root.loadRequested ? root.journalPath' in journal and 'path: root.loadRequested ? root.deltaPath' in journal
+assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal.json")') == 1
+assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
 assert 'legacyJournalFile.setText' not in journal and 'legacyDeltaFile.setText' not in journal
 migrate=section('function migrateLegacyStorage() {','\n    function load() {')
 assert migrate.index('deltaFile, deltaVerifyFile') < migrate.index('journalFile, journalVerifyFile'), \
@@ -118,3 +118,8 @@ assert 'operationJournal.completeOperation(' in control
 assert 'operationJournal.failOperation(' in control
 
 print("Git journal opt-in partition storage source contracts: PASS")
+
+assert 'if (!deferInitialLoad && !storageReady)' in journal
+assert 'if (!needle || !ensureLoaded())' in journal
+assert journal.count('path: root.loadRequested ?') == 4
+assert journal.index('ensureLoaded();', journal.index('function beginOperation')) < journal.index('if (!repo || !operationKind || !storageReady)')

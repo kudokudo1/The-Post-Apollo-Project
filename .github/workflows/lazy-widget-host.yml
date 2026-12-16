@@ -69,6 +69,7 @@ jobs:
           cat > "$fixture" <<'QML'
           import QtQuick
           import Quickshell
+          import Quickshell.Io
           import "widgets"
           import "services/git" as GitServices
           import "services/git/GitMapViewportPolicy.js" as MapPolicy
@@ -84,6 +85,31 @@ jobs:
                   return null;
               }
               GitW { id: tested; menuOpen: false }
+              GitServices.GitOperationJournalService {
+                  id: journalProbe
+                  deferInitialLoad: true
+                  repositoryPath: "/fixture/repository"
+              }
+              FileView {
+                  id: fixtureJournal
+                  path: Quickshell.dataDir + "/git-operation-journal.json"
+                  blockWrites: true
+                  atomicWrites: true
+              }
+              property int phase: 0
+              property double openedAt: 0
+              function testJournalDemand() {
+                  if (journalProbe.loadRequested || journalProbe.storageReady ||
+                      tested.localJournalLoadRequested) return false;
+                  fixtureJournal.setText(JSON.stringify({schemaVersion:1,entries:[
+                      {id:"existing-record", repository:"/fixture/repository", kind:"fixture", status:"COMPLETE"}
+                  ]}));
+                  if (journalProbe.entryIndex("existing-record") !== 0 || !journalProbe.storageReady)
+                      return false;
+                  const created = journalProbe.beginOperation("fixture", {}, {});
+                  return !!created && journalProbe.entryIndex("existing-record") === 1 &&
+                      journalProbe.completeOperation(created, {}, "fixture only");
+              }
               GitServices.GitMapPageBridge {
                   id: mapReader
                   requestsEnabled: false
@@ -121,7 +147,18 @@ jobs:
               Timer {
                   interval: 250
                   running: true
+                  repeat: true
                   onTriggered: {
+                      if (phase === 1) {
+                          if (!tested.openContentReady) return;
+                          if (!tested.menuOpen || tested.localJournalLoadRequested) { Qt.quit(); return; }
+                          console.info("GITW_FIRST_CONTROL_COLD_JOURNAL_PASS // frame-gate-ms=" + (Date.now() - openedAt));
+                          tested.close();
+                          if (!tested.menuOpen && testJournalDemand())
+                              console.info("GITW_JOURNAL_DEMAND_PASS");
+                          Qt.quit();
+                          return;
+                      }
                       const arrows = ["gitRepositoryArrowPrevious", "gitRepositoryArrowNext"].map(
                           name => named(tested.contentItem, name));
                       if (verifyColdCache() && !tested.menuOpen && !tested.controlMapShown && arrows.every(button =>
@@ -135,6 +172,11 @@ jobs:
                           !button.enabledAction)) {
                           arrows.forEach(button => button.leftClicked(null));
                           console.info("GITW_FULL_LOAD_PASS");
+                          if (tested.localJournalLoadRequested) { Qt.quit(); return; }
+                          phase = 1;
+                          openedAt = Date.now();
+                          tested.open();
+                          return;
                       } else {
                           console.error("GITW_COMPACT_REPO_ARROW_FAIL", arrows);
                       }
@@ -163,3 +205,5 @@ jobs:
             timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q 'INFO qml: GITW_FULL_LOAD_PASS' "$work/log"
           grep -q 'INFO qml: GITW_MAP_COLD_CACHE_PASS' "$work/log"
+          grep -q 'INFO qml: GITW_FIRST_CONTROL_COLD_JOURNAL_PASS' "$work/log"
+          grep -q 'INFO qml: GITW_JOURNAL_DEMAND_PASS' "$work/log"

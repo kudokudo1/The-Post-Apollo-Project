@@ -4,6 +4,7 @@ import QtQuick
 // Consumers supply acknowledged state and handle requests in their own window.
 Item {
     id: root
+    property bool interiorGlowEnabled: false
     objectName: "managedWidgetChrome"
     property Component bodyComponent
     property Item externalBody
@@ -209,6 +210,7 @@ Item {
             }
             SoulButton {
                 id: soul
+                interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 objectName: "managedHeaderSoul"
                 visible: root.contextualControlsFit
@@ -220,6 +222,7 @@ Item {
             }
             PrismButton {
                 id: prism
+                interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 objectName: "managedHeaderPrism"
                 visible: root.contextualControlsFit
@@ -275,6 +278,7 @@ Item {
             ReloadButton {
                 washSafePerimeter: root.washSafePerimeter
                 id: reload
+                interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 width: root.headerPlasticMaterial ? 42 : implicitWidth
                 height: root.headerPlasticMaterial ? 40 : implicitHeight
@@ -304,6 +308,7 @@ Item {
             }
             ResizeCubeButton {
                 id: cube
+                interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 width: root.headerPlasticMaterial ? 42 : implicitWidth
                 height: root.headerPlasticMaterial ? 40 : width * 16 / 17
@@ -323,6 +328,7 @@ Item {
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter
                 id: close
+                interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 width: root.headerPlasticMaterial ? 42 : implicitWidth
                 height: root.headerPlasticMaterial ? 40 : width * 16 / 17

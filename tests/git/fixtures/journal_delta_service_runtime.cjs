@@ -33,21 +33,21 @@ function extract(name) {
 const names=[
     "nowIso","cloneValue","nextOperationId","entryIndex","beginOperation",
     "completedRecoveryClass","completeOperation","failOperation",
-    "migrationWrite","migrateLegacyStorage","load",
+    "migrationWrite","migrateLegacyStorage","load","ensureLoaded",
     "markUndoResult","blockStorage","requireWriteAck","markMutationProfile","persist"
 ];
 const funcs=names.map(extract).join("\n");
 const delta=fs.readFileSync("services/git/GitJournalDelta.js","utf8");
 const journal=fs.readFileSync("services/git/GitJournalSerialization.js","utf8");
 
-function create(disk, requested=true, limit=48) {
+function create(disk, requested=true, limit=48, cold=false) {
     const events = [];
     const context = {
         console, JSON, Date, String, Number, Boolean, Array, Object, Math,
         repositoryPath:"/synthetic/repo", schemaVersion:1,
         maxEntries:500, serial:0, entries:[], encodedEntries:[],
         deltaRequested:requested, deltaActive:false,
-        storageReady:false, storageError:"", checkpointGeneration:0,
+        loadRequested:false, storageReady:false, storageError:"", checkpointGeneration:0,
         journalWriteStatus:0, journalWriteError:"",
         deltaWriteStatus:0, deltaWriteError:"",
         deltaRecords:[],encodedDeltaRecords:[],maxDeltaRecords:limit,
@@ -68,7 +68,7 @@ function create(disk, requested=true, limit=48) {
         operationStarted(id,record){events.push(["start",id,record.status]);},
         operationFinished(id,ok,record){events.push(["finish",id,ok,record.status]);},
         journalFile:{
-            text(){return disk.main||"";},
+            text(){disk.baseReads = (disk.baseReads || 0) + 1; return disk.main||"";},
             setText(content){
                 if(disk.failBaseWrite){
                     disk.failBaseWrite=false;
@@ -106,7 +106,7 @@ function create(disk, requested=true, limit=48) {
     vm.runInContext(journal,context.JournalCodec);
     const scope=vm.createContext(context);
     vm.runInContext(funcs,scope);
-    vm.runInContext("load()",scope);
+    if (!cold) vm.runInContext("load()",scope);
     return {scope,events,call(name,...args){return scope[name](...args)}};
 }
 function snapshot(){return {recoveryClass:"EVIDENCE_ONLY",refs:[{sha:"a123"}]};}
@@ -350,3 +350,12 @@ for(const storage of [
     assert.equal(fresh.delta,undefined);
 }
 console.log("Git journal service extracted-JS replay and crash windows: PASS");
+
+{
+    const disk = {main:"malformed checkpoint"};
+    const cold = create(disk, true, 48, true);
+    assert.equal(disk.baseReads, undefined);
+    assert.equal(cold.call("beginOperation", "fixture", {}, {}), "");
+    assert.ok(disk.baseReads > 0);
+    assert.equal(disk.main, "malformed checkpoint");
+}

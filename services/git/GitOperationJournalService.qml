@@ -26,7 +26,15 @@ Scope {
     readonly property bool deltaRequested:
         String(Quickshell.env("POST_APOLLO_GIT_JOURNAL_DELTA") || "").trim() === "1"
     property bool deltaActive: false
+    property bool deferInitialLoad: false
+    property bool loadRequested: false
     property bool storageReady: false
+
+    function ensureLoaded() {
+        if (!loadRequested)
+            load();
+        return storageReady;
+    }
     property string storageError: ""
     // FileView.setText() returns void. With blockWrites enabled, these
     // statuses are synchronously set by saved()/saveFailed() before it returns.
@@ -87,6 +95,8 @@ Scope {
 
     function entryIndex(operationId) {
         const needle = String(operationId || "");
+        if (!needle || !ensureLoaded())
+            return -1;
 
         for (let i = 0; i < entries.length; ++i) {
             if (String((entries[i] || {}).id || "") === needle)
@@ -111,6 +121,8 @@ Scope {
         const repo = String(repositoryPath || "").trim();
         const operationKind = String(kind || "").trim();
 
+        if (repo && operationKind)
+            ensureLoaded();
         if (!repo || !operationKind || !storageReady)
             return "";
 
@@ -312,6 +324,7 @@ Scope {
     }
 
     function load() {
+        loadRequested = true;
         // The two FileViews use blocking initial loads. Never interpret a
         // malformed sidecar as an empty record set and start new mutations.
         storageReady = false;
@@ -535,7 +548,7 @@ Scope {
     FileView {
         id: journalFile
 
-        path: root.journalPath
+        path: root.loadRequested ? root.journalPath : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -549,7 +562,7 @@ Scope {
 
     FileView {
         id: deltaFile
-        path: root.deltaPath
+        path: root.loadRequested ? root.deltaPath : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -564,14 +577,14 @@ Scope {
     // Pre-#3404 locations, read-only. Used only by migrateLegacyStorage().
     FileView {
         id: legacyJournalFile
-        path: Qt.resolvedUrl("../../git-operation-journal.json")
+        path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal.json") : ""
         blockLoading: true
         printErrors: false
     }
 
     FileView {
         id: legacyDeltaFile
-        path: Qt.resolvedUrl("../../git-operation-journal-delta.json")
+        path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal-delta.json") : ""
         blockLoading: true
         printErrors: false
     }
@@ -593,7 +606,7 @@ Scope {
     }
 
     Component.onCompleted: {
-        if (!storageReady)
-            load();
+        if (!deferInitialLoad && !storageReady)
+            ensureLoaded();
     }
 }

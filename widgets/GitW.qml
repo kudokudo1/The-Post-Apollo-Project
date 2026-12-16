@@ -2689,8 +2689,19 @@ PanelWindow {
             : ""
     }
 
+    readonly property bool localJournalLoadRequested: operationJournalService.loadRequested
+    readonly property bool localJournalReviewDemand:
+        menuOpen && activePage === "git" && gitView === "operations"
+    onLocalJournalReviewDemandChanged: if (localJournalReviewDemand)
+        Qt.callLater(loadLocalJournalForReview)
+    function loadLocalJournalForReview() {
+        if (localJournalReviewDemand)
+            operationJournalService.ensureLoaded();
+    }
+
     GitOperationJournalService {
         id: operationJournalService
+        deferInitialLoad: true
         repositoryPath:
             gitService.repoIsLocal
             ? gitService.repoRoot

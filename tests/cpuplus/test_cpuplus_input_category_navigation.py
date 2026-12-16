@@ -78,6 +78,21 @@ class InputCategoryNavigation(unittest.TestCase):
         for forbidden in ("Process {", "swaymsg", "execDetached", "PersistentProperties"):
             self.assertNotIn(forbidden, pane)
 
+    def test_sway_display_is_separate_and_explicit(self):
+        editor = (ROOT / "widgets/cpuplus/CpuPlusSwayOutputEditor.qml").read_text(encoding="utf-8")
+        self.assertEqual(SOURCE.count("swayDisplayControl: cpuPlusWindow.swayDisplayControl"), 1)
+        self.assertIn('area: "overview"\n            displaySettings: cpuPlusWindow.shellDisplaySettings\n'
+                      '            swayDisplayControl: cpuPlusWindow.swayDisplayControl', SOURCE)
+        self.assertIn('"SWAY // DISPLAY"', editor)
+        self.assertIn("modes.find(mode => keyFor(mode) === modeKey)", editor)
+        self.assertIn("editor.controller.preview(editor.outputName, editor.selectedMode,", editor)
+        self.assertIn("controller.previewAvailable === true", editor)
+        self.assertIn("!controller.busy && controller.previewActive", editor)
+        self.assertIn("editor.controller.keep()", editor)
+        self.assertIn("editor.controller.revert()", editor)
+        for forbidden in ("Process {", "swaymsg", "execDetached", "Component.onCompleted"):
+            self.assertNotIn(forbidden, editor)
+
 
 if __name__ == "__main__":
     unittest.main()

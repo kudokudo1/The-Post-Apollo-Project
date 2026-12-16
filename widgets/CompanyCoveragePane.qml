@@ -985,6 +985,7 @@ Item {
                     }
 
                     Flickable {
+                        id: coverageDirectoryScroll
                         width: parent.width
                         height: Math.max(20, detailPanel.height - 156)
                         clip: true
@@ -995,7 +996,7 @@ Item {
 
                         Column {
                             id: stateRows
-                            width: parent.width
+                            width: Math.max(0, coverageDirectoryScroll.width - coverageDirectoryRail.reservedExtent)
                             spacing: 3
 
                             Repeater {
@@ -1132,6 +1133,18 @@ Item {
                             }
                         }
                     }
+                }
+
+                // The directory is in a Column; place the rail on the
+                // detail panel so it is not another positioner row.
+                NeonScrollBar {
+                    id: coverageDirectoryRail
+                    flickable: coverageDirectoryScroll
+                    mountingParent: detailPanel
+                    handleStyle: "star"
+                    geometryMode: "viewport"
+                    rightInset: 2
+                    visible: detailPanel.visible && scrollable
                 }
             }
         }

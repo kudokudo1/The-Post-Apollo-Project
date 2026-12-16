@@ -53,15 +53,17 @@ Item {
     }
 
     Flickable {
+        id: hardwareReportScroll
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentHeight: reportColumn.height
         contentWidth: width
+        flickableDirection: Flickable.VerticalFlick
 
         Column {
             id: reportColumn
-            width: hardware.width
+            width: Math.max(0, hardwareReportScroll.width - hardwareReportRail.reservedExtent)
             spacing: 5
 
             Rectangle {
@@ -454,5 +456,13 @@ Item {
                 wrapMode: Text.WordWrap
             }
         }
+    }
+    NeonScrollBar {
+        id: hardwareReportRail
+        flickable: hardwareReportScroll
+        handleStyle: "star"
+        geometryMode: "viewport"
+        rightInset: 2
+        visible: hardware.visible && scrollable
     }
 }

@@ -106,15 +106,28 @@ assert 'property string scrollbarHandleStyle: "bar"' in source("components/Conve
 assert 'scrollbarHandleStyle: "star"' in source("widgets/HospitalRoomChatView.qml")
 assert "flickable: suggestionDetailScroll" in source("widgets/HospitalChartsView.qml")
 
-# Two independent scroll targets need their own rails and safe content lanes.
+# These specifically audited viewports need their own rails and safe content lanes.
 for rel, viewport, rail in (
     ("widgets/ProjectorW.qml", "prismIndex", "prismIndexRail"),
     ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "memoryInfoScroll", "memoryInfoRail"),
+    ("widgets/ForestHardwareCapacityView.qml", "hardwareReportScroll", "hardwareReportRail"),
+    ("widgets/CompanyCoveragePane.qml", "coverageDirectoryScroll", "coverageDirectoryRail"),
+    ("widgets/HospitalBedRecoveryDialog.qml", "scroll", "recoveryFormRail"),
+    ("widgets/HospitalBedRecoveryDialog.qml", "results", "recoveryCandidatesRail"),
 ):
     content = source(rel)
     assert re.search(r"NeonScrollBar\s*\{\s*id: " + rail
                      + r"\s*flickable: " + viewport + r"\b", content), (rel, rail)
     assert f"{viewport}.width - {rail}.reservedExtent" in content, (rel, viewport)
+
+company_directory = source("widgets/CompanyCoveragePane.qml")
+assert re.search(r"id: coverageDirectoryRail\s+flickable: coverageDirectoryScroll\s+"
+                 r"mountingParent: detailPanel", company_directory), (
+    "Company reference directory rail must not occupy another Column row"
+)
+recovery_dialog = source("widgets/HospitalBedRecoveryDialog.qml")
+assert re.search(r"id: recoveryCandidatesRail\b[^}]*accountForContentOrigin: true",
+                 recovery_dialog), "Recovery candidate rail must account for ListView origin"
 
 # Inventory all source-declared Flickable/ListView/GridView widget panes.
 # Specialized existing indicators remain explicit, source-audited exceptions.
@@ -129,7 +142,8 @@ SPECIALIZED_SCROLL_TRACKS = {
 }
 all_scroll_targets = 0
 all_neon_bars = 0
-for path in (ROOT / "widgets").rglob("*.qml"):
+deficits = []
+for path in sorted((ROOT / "widgets").rglob("*.qml")):
     rel = path.relative_to(ROOT).as_posix()
     content = path.read_text(encoding="utf-8")
     # V2 encloses one real Flickable and one Neon rail behind a wrapper.
@@ -138,12 +152,20 @@ for path in (ROOT / "widgets").rglob("*.qml"):
     targets = len(re.findall(r"\b(?:Flickable|ListView|GridView)\s*\{", content)) + wrappers
     bars = len(re.findall(r"\bNeonScrollBar\s*\{", content)) + wrappers
     exceptions = SPECIALIZED_SCROLL_TRACKS.get(rel, 0)
-    assert targets <= bars + exceptions, (
-        f"{rel}: {targets} scrollable panes but only {bars} NeonScrollBar "
-        f"instances + {exceptions} explicitly reviewed custom indicators"
-    )
+    if targets > bars + exceptions:
+        deficits.append((rel, targets, bars, exceptions))
     all_scroll_targets += targets
     all_neon_bars += bars
+
+# Keep this fail-closed. Report the full, stable backlog rather than whichever
+# directory entry happens to be traversed first on a particular checkout.
+assert not deficits, (
+    f"{len(deficits)} files / {sum(t-b-e for _, t, b, e in deficits)} "
+    "unmatched structural scrollbar declarations (not a rendered UX census):\n"
+    + "\n".join(f"{rel}: {targets} scrollable panes but only {bars} NeonScrollBar "
+                f"instances + {exceptions} explicitly reviewed custom indicators"
+                for rel, targets, bars, exceptions in deficits)
+)
 
 for rel in ("components/BranchMap.qml", "components/ConversationFeed.qml"):
     content = source(rel)

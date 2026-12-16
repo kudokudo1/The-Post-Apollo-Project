@@ -1,0 +1,99 @@
+"""C1 real B2 loopback transport via existing Runtime worker, no model."""
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"scripts/forest"))
+from real_local_runtime_stdio import Worker, Refusal
+from test_ollama_chat_transport import FakeOllama, packet
+
+
+class DevelopmentChatTests(unittest.TestCase):
+    def setUp(self):
+        FakeOllama.observed = []
+        FakeOllama.lines = [packet("Hello"),packet(" Cherry",done=True)]
+        self.server = ThreadingHTTPServer(("127.0.0.1",0),FakeOllama)
+        self.thread = threading.Thread(target=self.server.serve_forever,daemon=True)
+        self.thread.start()
+        self.endpoint = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.patch = patch("development_local_chat.ENDPOINT",self.endpoint)
+        self.patch.start()
+        self.worker = Worker(owner_lifetime_deadline_ns=time.monotonic_ns()+30_000_000_000,
+                             development=True)
+
+    def tearDown(self):
+        try:
+            self.worker.dispose()
+        finally:
+            self.patch.stop()
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(2)
+
+    def command(self,op,**data):
+        return self.worker.command(op,data)
+
+    def begin(self):
+        self.assertEqual(self.command("HELLO")["admission"],"DEVELOPMENT_LOCAL")
+        self.assertTrue(self.command("OBSERVE",epoch=1))
+        self.assertEqual(self.command("SUBMIT_BEGIN",epoch=1,model="Cherry:Tree",
+                                      prompt="A real arbitrary text prompt"),"PENDING")
+        self.worker.pending.result(timeout=5)
+        accepted=self.command("SUBMIT_POLL")
+        self.assertTrue(accepted["accepted"])
+        self.assertEqual(FakeOllama.observed,[])
+        self.assertEqual(self.command("STEP_BEGIN"),"REFUSED")
+        self.assertTrue(self.command("ATTACH",correlation=accepted["correlation"]))
+        return accepted["correlation"]
+
+    def step(self,c):
+        self.assertEqual(self.command("STEP_BEGIN"),"PENDING")
+        self.worker.pending.result(timeout=5)
+        self.assertEqual(self.command("STEP_POLL"),"DONE")
+        return self.command("TAKE",correlation=c)["snapshot"]
+
+    def test_real_transport_only_after_attach_and_explicit_ephemeral_completion(self):
+        c=self.begin()
+        snapshots=[self.step(c) for _ in range(4)]
+        self.assertEqual([s["status"] for s in snapshots],
+                         ["DEVELOPMENT_GENERATING"]*3+["DEVELOPMENT_COMPLETE"])
+        self.assertEqual(snapshots[-1]["text"],"Hello Cherry")
+        self.assertFalse(any(s["native_admitted"] for s in snapshots))
+        self.assertEqual(snapshots[-1]["local_outcome"],"DEVELOPMENT_EPHEMERAL")
+        self.assertFalse(snapshots[-1]["provisional"])
+        self.assertEqual(len(FakeOllama.observed),1)
+        method,path,body=FakeOllama.observed[0]
+        self.assertEqual((method,path),("POST","/api/chat"))
+        self.assertEqual(body["model"],"Cherry:Tree")
+        self.assertEqual(body["messages"],[{"role":"user","content":"A real arbitrary text prompt"}])
+        self.assertEqual(self.command("CLOSE"),"DEVELOPMENT_EPHEMERAL")
+
+    def test_stop_before_dispatch_does_not_call_ollama(self):
+        c=self.begin()
+        self.assertTrue(self.command("STOP",correlation=c))
+        self.assertEqual(self.step(c)["status"],"UNKNOWN_HOLD")
+        self.assertEqual(FakeOllama.observed,[])
+        self.assertEqual(self.command("CLOSE"),"UNKNOWN_HOLD")
+
+    def test_unsupported_model_refused_without_post(self):
+        self.command("HELLO")
+        self.command("OBSERVE",epoch=1)
+        self.assertEqual(self.command("SUBMIT_BEGIN",epoch=1,model="other:latest",
+                                      prompt="hello"),"PENDING")
+        self.worker.pending.result(timeout=5)
+        self.assertEqual(self.command("SUBMIT_POLL"),"REFUSED")
+        self.assertEqual(FakeOllama.observed,[])
+        self.assertEqual(self.command("CLOSE"),"UNKNOWN_HOLD")
+
+    def test_development_does_not_enable_held_v2(self):
+        with self.assertRaises(Refusal):
+            self.command("HELLO",version=2)
+        self.assertEqual(FakeOllama.observed,[])
+
+
+if __name__=="__main__":
+    unittest.main()

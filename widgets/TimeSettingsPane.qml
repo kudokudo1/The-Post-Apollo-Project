@@ -34,6 +34,7 @@ Item {
 
     TimeSettingsCompact {
         id: compactSettings
+        textHashGlowActive: pane.textHashGlowActive
         anchors.fill: parent
         visible: pane.settingsSection !== "all"
         settingsSection: pane.settingsSection
@@ -264,6 +265,7 @@ Item {
                 visible: pane.showTimezoneDetails
                 TimeZonePicker {
                     id: systemZonePicker
+                    textHashGlowActive: pane.textHashGlowActive
                     width: parent.width
                     selectedZone: TimeSettings.zoneChoice !== ""
                                   ? TimeSettings.zoneChoice
@@ -464,6 +466,7 @@ Item {
                     spacing: 6
                     SelectorDial {
                         id: autoCheckDial
+                        readoutGlowEnabled: pane.textHashGlowActive && visible && interactive
                         width: 136
                         height: 160
                         labelText: "INTERVAL"

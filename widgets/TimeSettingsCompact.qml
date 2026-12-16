@@ -8,6 +8,7 @@ import "../components"
 // The two primary pages have fixed geometry and no page Flickable.
 Item {
     id: compact
+    property bool textHashGlowActive: false
     property string settingsSection: "visual"
     property string calibratedPreview: "--:--:--//--"
     property bool dock24Hour: false
@@ -46,7 +47,9 @@ Item {
         anchors.margins: 3
         spacing: compact.visualGap
 
-        GohuText {
+        TimeHashText {
+
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             verticalAlignment: Text.AlignVCenter
@@ -55,7 +58,8 @@ Item {
             color: TimeSettings.displayOffsetMs === 0 ? Colors.white : Colors.orange
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 28
             verticalAlignment: Text.AlignVCenter
@@ -68,7 +72,8 @@ Item {
             width: parent.width
             height: 32
             spacing: 6
-            GohuText {
+            TimeHashText {
+                glowActive: compact.textHashGlowActive
                 width: Math.max(0, parent.width - 140 - 2 * parent.spacing)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -142,7 +147,8 @@ Item {
                 }
             }
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 15
             text: "DISPLAY STORE // " + TimeSettings.storageState.toUpperCase()
@@ -160,7 +166,8 @@ Item {
             width: parent.width
             height: 28
             spacing: 6
-            GohuText {
+            TimeHashText {
+                glowActive: compact.textHashGlowActive
                 width: Math.max(0, parent.width - 79 - parent.spacing)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -216,6 +223,7 @@ Item {
             z: 30
             TimeZonePicker {
                 id: compactZonePicker
+                textHashGlowActive: compact.textHashGlowActive
                 width: parent.width
                 height: 34
                 expanded: compact.zoneOpen
@@ -264,7 +272,8 @@ Item {
                 onLeftClicked: TimeSettings.cancelTimezone()
             }
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 18
             font.pixelSize: 10
@@ -273,7 +282,8 @@ Item {
             color: Colors.white
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 18
             font.pixelSize: 10
@@ -283,7 +293,8 @@ Item {
             color: Colors.orange
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             font.pixelSize: 10
@@ -292,7 +303,8 @@ Item {
             color: TimeSettings.timezoneErrorCode ? Colors.orange : Colors.cyan
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 29
             wrapMode: Text.WordWrap
@@ -312,7 +324,8 @@ Item {
         // Extra trigger controls fit without a page scroller, including
         // a visible manual RESYNC confirmation row.
         spacing: compact.syncGap
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 16
             text: "NTP // " + String(TimeSettings.hostInfo.ntpEnabled || "UNKNOWN").toUpperCase()
@@ -322,7 +335,8 @@ Item {
             color: Colors.white
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 17
             text: "AUTO // REFERENCE CHECK INTERVAL"
@@ -335,6 +349,7 @@ Item {
             spacing: 6
             SelectorDial {
                 id: syncIntervalDial
+                readoutGlowEnabled: compact.textHashGlowActive && visible && interactive
                 width: 136
                 height: 160
                 labelText: "INTERVAL"
@@ -361,7 +376,8 @@ Item {
             Column {
                 width: Math.max(0, parent.width - syncIntervalDial.width - parent.spacing)
                 spacing: 7
-                GohuText {
+                TimeHashText {
+                    glowActive: compact.textHashGlowActive
                     width: parent.width
                     height: 18
                     text: "EVERY // " + TimeSettings.autoCheckIntervalHours + " HOURS"
@@ -369,7 +385,8 @@ Item {
                     color: Colors.yellow
                     elide: Text.ElideRight
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: compact.textHashGlowActive
                     width: parent.width
                     height: 15
                     text: "MAX // 168H // 7 DAYS"
@@ -425,7 +442,8 @@ Item {
                         onLeftClicked: TimeSettings.checkTimeAccuracy()
                     }
                 }
-                GohuText {
+                TimeHashText {
+                    glowActive: compact.textHashGlowActive
                     width: parent.width
                     height: 15
                     text: "6H STOPS // NO WRAP"
@@ -468,7 +486,8 @@ Item {
             width: parent.width
             height: 18
             spacing: 6
-            GohuText {
+            TimeHashText {
+                glowActive: compact.textHashGlowActive
                 width: (parent.width - parent.spacing) / 2
                 height: 18
                 text: "LAST // " + (TimeSettings.autoCheckLastAttemptAtMs > 0
@@ -478,7 +497,8 @@ Item {
                 font.pixelSize: 10
                 elide: Text.ElideRight
             }
-            GohuText {
+            TimeHashText {
+                glowActive: compact.textHashGlowActive
                 width: (parent.width - parent.spacing) / 2
                 height: 18
                 text: "NEXT // " + (!TimeSettings.autoCheckEnabled ? "OFF"
@@ -490,7 +510,8 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             text: "AUTO // " + TimeSettings.autoCheckResult
@@ -522,7 +543,8 @@ Item {
                 onLeftClicked: TimeSettings.cancelResync()
             }
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             text: "RESYNC // " + TimeSettings.resyncMessage
@@ -530,7 +552,8 @@ Item {
             color: Colors.yellow
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             text: "CHECK // " + TimeSettings.referenceStatus.toUpperCase()
@@ -539,7 +562,8 @@ Item {
             color: Colors.cyan
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 20
             text: "DIAG // " + (TimeSettings.resyncErrorCode
@@ -548,7 +572,8 @@ Item {
             color: TimeSettings.resyncErrorCode ? Colors.orange : Colors.white
             elide: Text.ElideRight
         }
-        GohuText {
+        TimeHashText {
+            glowActive: compact.textHashGlowActive
             width: parent.width
             height: 29
             font.pixelSize: 9
@@ -592,7 +617,8 @@ Item {
                 width: parent.width
                 height: 30
                 spacing: 6
-                GohuText {
+                TimeHashText {
+                    glowActive: compact.textHashGlowActive
                     width: parent.width - detailsClose.width - parent.spacing
                     height: 30
                     verticalAlignment: Text.AlignVCenter
@@ -661,7 +687,8 @@ Item {
                             { label: "AUTH", value: TimeSettings.authFlowStage },
                             { label: "SAFETY", value: "VISUAL OFFSET NEVER MODIFIES HOST TIME. APPLY ZONE CHANGES SYSTEM LOCAL TIME WITH CONFIRMATION; UTC INSTANT IS UNCHANGED. RTC LOCAL CAN AFFECT HARDWARE CLOCK UPDATES." }
                         ]
-                        GohuText {
+                        TimeHashText {
+                            glowActive: compact.textHashGlowActive
                             required property var modelData
                             width: detailRows.width
                             wrapMode: Text.WordWrap
